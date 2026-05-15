@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      - name: Python lint
+        run: |
+          pip install black flake8
+          if [ -f backend/requirements.txt ]; then
+            black --check backend/ agent/ model-service/
+            flake8 backend/ agent/ model-service/
+          else
+            echo "No Python files yet, skipping"
+          fi
+      - name: Frontend lint
+        run: |
+          if [ -f frontend/package.json ]; then
+            cd frontend && npm ci && npm run lint
+          else
+            echo "No frontend yet, skipping"
+          fi
