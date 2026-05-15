@@ -1,4 +1,5 @@
-﻿import path from "node:path";
+/// <reference types="vitest/config" />
+import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
@@ -20,6 +21,14 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { target: apiTarget, changeOrigin: true },
         "/socket.io": { target: apiTarget, ws: true },
+      },
+    },
+    test: {
+      environment: "jsdom",
+      setupFiles: ["./tests/setup.ts"],
+      include: ["tests/**/*.test.{ts,tsx}"],
+      esbuild: {
+        jsx: "automatic",
       },
     },
   };

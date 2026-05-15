@@ -30,6 +30,17 @@ Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 I
 
 在浏览器中打开 Vite 提示的地址；登录页可使用「IAM 演示登录」（需后端 `HUAWEI_IAM_DEMO=true`），或先「注册」再使用账号密码登录。
 
+## 运行测试
+
+```bash
+# 后端（pytest）
+pip install -r requirements-dev.txt
+cd backend && pytest tests/ -v
+
+# 前端（Vitest + 构建）
+cd frontend && npm ci && npm run test && npm run build
+```
+
 ## 环境变量
 
 - 模板与说明：[.env.example](.env.example)（含后端与前端 `VITE_*`；Vite 从仓库根目录读取 `.env*`）
