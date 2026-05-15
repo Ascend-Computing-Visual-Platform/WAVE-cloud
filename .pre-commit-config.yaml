@@ -1,6 +1,8 @@
 # https://pre-commit.com
 # 安装：pip install pre-commit && pre-commit install
 # 手动跑全部：pre-commit run --all-files
+# 提交前跑与 CI 等效的完整检查：bash scripts/ci-local.sh（Windows：.\scripts\ci-local.ps1）
+# 临时跳过集成测试：SKIP=ci-integration git commit -m "…"
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -10,6 +12,8 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-json
+        # tsconfig.*.json 允许注释（JSONC），非严格 JSON
+        exclude: ^frontend/tsconfig.*\.json$
       - id: check-toml
       - id: check-added-large-files
         args: [--maxkb=1000]
@@ -40,3 +44,10 @@ repos:
         language: system
         pass_filenames: false
         files: ^frontend/
+
+      - id: ci-integration
+        name: CI parity (frontend test+build, backend pytest)
+        entry: bash scripts/ci-integration.sh
+        language: system
+        pass_filenames: false
+        always_run: true

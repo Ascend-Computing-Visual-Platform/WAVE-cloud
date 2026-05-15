@@ -19,7 +19,12 @@ def local_path_for_key(storage_key: str) -> Path:
     base = Path(settings.data_dir).resolve()
     # prevent path traversal
     key = storage_key.lstrip("/").replace("..", "")
-    return (base / key).resolve()
+    resolved = (base / key).resolve()
+    try:
+        resolved.relative_to(base)
+    except ValueError as err:
+        raise ValueError("invalid storage key") from err
+    return resolved
 
 
 def write_local_file(rel_key: str, data: bytes, content_type: str | None) -> str:
