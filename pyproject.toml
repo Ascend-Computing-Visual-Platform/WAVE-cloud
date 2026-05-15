@@ -1,0 +1,5 @@
+[project]
+name = "acvp-cloud"
+version = "0.0.0"
+requires-python = ">=3.11,<3.14"
+description = "Monorepo: Python 依赖见根目录 requirements.txt"
