@@ -9,18 +9,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version-file: '.python-version'
       - name: Python lint
         run: |
           pip install black flake8
-          if [ -f backend/requirements.txt ]; then
+          if [ -f requirements.txt ]; then
             black --check backend/ agent/ model-service/
             flake8 backend/ agent/ model-service/
           else
             echo "No Python files yet, skipping"
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
       - name: Frontend lint
         run: |
           if [ -f frontend/package.json ]; then
