@@ -18,9 +18,23 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      // Docker / 局域网用非 localhost Host 访问时，避免 Vite 拦截导致脚本加载失败（白屏）
+      host: true,
+      strictPort: true,
+      port: 5173,
+      allowedHosts: true,
+      // envDir 在仓库根目录，开发时允许解析到上级路径（与 monorepo 场景一致）
+      fs: {
+        allow: [path.resolve(__dirname, "..")],
+      },
       proxy: {
         "/api": { target: apiTarget, changeOrigin: true },
-        "/socket.io": { target: apiTarget, ws: true },
+        "/socket.io": {
+          target: apiTarget,
+          ws: true,
+          changeOrigin: true,
+          rewriteWsOrigin: true,
+        },
       },
     },
     test: {

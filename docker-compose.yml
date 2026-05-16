@@ -1,0 +1,35 @@
+# 开发编排：先复制 .env.example 为根目录 .env（compose 会加载 api 的 env_file）
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      # pip 源：国内默认 tuna；海外可改为官方并同步改 PIP_TRUSTED_HOST
+      args:
+        PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+        PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
+        # PIP_INDEX_URL: https://pypi.org/simple
+        # PIP_TRUSTED_HOST: pypi.org
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - backend_data:/app/backend/data
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      # 容器内必须指向服务名；勿用 127.0.0.1（那是 web 容器自身）
+      VITE_DEV_PROXY_TARGET: http://api:5000
+      # 与后端联调；若仅看 UI 可改为 "true" 走 mock
+      VITE_USE_MOCK: "false"
+    depends_on:
+      - api
+
+volumes:
+  backend_data:
