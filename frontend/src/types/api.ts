@@ -1,0 +1,94 @@
+﻿export type ApiEnvelope<T> =
+  | { ok: true; data: T; error?: undefined }
+  | { ok: false; data?: undefined; error: string };
+
+export type UserProfile = {
+  id: number;
+  username: string;
+  display_name?: string | null;
+  created_at?: string;
+};
+
+export type DatasetItem = {
+  id: string;
+  name: string;
+  image_count: number;
+  updated_at: string;
+};
+
+export type DatasetImageItem = {
+  id: string;
+  filename: string;
+  created_at?: string | null;
+};
+
+export type AnnotationTaskItem = {
+  id: string;
+  image_id: string;
+  filename: string;
+  status: "pending" | "in_progress" | "completed" | "skipped" | string;
+};
+
+export type PresignResponse = {
+  url: string;
+  expires_at: string;
+};
+
+export type AnnotationPayload = {
+  image_id: string;
+  width: number;
+  height: number;
+  boxes: Array<{
+    id: string;
+    label: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  }>;
+};
+
+export type JobItem = {
+  id: string;
+  name: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "paused";
+  mode: "local" | "cloud";
+  git_commit?: string;
+  obs_checkpoint_key?: string;
+  db_meta_version?: string;
+  updated_at: string;
+};
+
+export type TranslateDslResponse = {
+  preview: string;
+  commit_hint?: string;
+};
+
+export type ModelFileItem = {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  storage_key?: string;
+  created_at?: string | null;
+};
+
+export type HuaweiAuthorizeResponse = {
+  mode: string;
+  url?: string;
+  message?: string;
+};
+
+export type CodeArtsRepoItem = {
+  id: string;
+  name: string;
+  repo_url: string;
+  default_branch: string;
+  project_id?: string | null;
+  created_at?: string | null;
+  meta?: unknown;
+};
+
+export type WorkflowValidateResponse = {
+  valid: boolean;
+  errors: string[];
+};

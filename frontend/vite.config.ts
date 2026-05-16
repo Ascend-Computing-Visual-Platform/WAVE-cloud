@@ -1,0 +1,49 @@
+/// <reference types="vitest/config" />
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig(({ mode }) => {
+  const envDir = path.resolve(__dirname, "..");
+  const env = loadEnv(mode, envDir, "");
+  const apiTarget = env.VITE_DEV_PROXY_TARGET ?? "http://127.0.0.1:5000";
+
+  return {
+    envDir,
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "src"),
+      },
+    },
+    server: {
+      // Docker / 局域网用非 localhost Host 访问时，避免 Vite 拦截导致脚本加载失败（白屏）
+      host: true,
+      strictPort: true,
+      port: 5173,
+      allowedHosts: true,
+      // envDir 在仓库根目录，开发时允许解析到上级路径（与 monorepo 场景一致）
+      fs: {
+        allow: [path.resolve(__dirname, "..")],
+      },
+      proxy: {
+        "/api": { target: apiTarget, changeOrigin: true },
+        "/socket.io": {
+          target: apiTarget,
+          ws: true,
+          changeOrigin: true,
+          rewriteWsOrigin: true,
+        },
+      },
+    },
+    test: {
+      environment: "jsdom",
+      setupFiles: ["./tests/setup.ts"],
+      include: ["tests/**/*.test.{ts,tsx}"],
+      esbuild: {
+        jsx: "automatic",
+      },
+    },
+  };
+});
