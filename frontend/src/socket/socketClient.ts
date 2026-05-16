@@ -1,0 +1,67 @@
+﻿import { io, type Socket } from "socket.io-client";
+import { useConnectionStore } from "@/stores/connectionStore";
+
+let socket: Socket | null = null;
+
+function resolveSocketUrl(): string | undefined {
+  const v = import.meta.env.VITE_SOCKET_URL?.trim();
+  if (!v) return undefined;
+  return v;
+}
+
+export function getSocket(): Socket | null {
+  return socket;
+}
+
+export function disconnectSocket(): void {
+  socket?.disconnect();
+  socket = null;
+  useConnectionStore.getState().setSocketState("offline");
+}
+
+export function connectSocket(): Socket {
+  if (socket?.connected) return socket;
+
+  const url = resolveSocketUrl();
+  socket = io(url, {
+    path: "/socket.io",
+    transports: ["websocket", "polling"],
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 20_000,
+    randomizationFactor: 0.5,
+    autoConnect: true,
+  });
+
+  socket.io.on("reconnect_attempt", () => {
+    useConnectionStore.getState().setSocketState("reconnecting");
+  });
+
+  socket.on("connect", () => {
+    useConnectionStore.getState().setSocketState("online", undefined);
+  });
+
+  socket.on("disconnect", (reason) => {
+    useConnectionStore.getState().setSocketState("offline", reason);
+  });
+
+  socket.on("connect_error", (err) => {
+    useConnectionStore.getState().setSocketState("offline", err.message);
+  });
+
+  socket.on("job:log", (payload: { line?: string } | string) => {
+    const line = typeof payload === "string" ? payload : payload.line;
+    if (!line) return;
+    useConnectionStore.getState().pushLog(line);
+  });
+
+  socket.on("job:metrics", (payload: { epoch?: number; loss?: number; lr?: number }) => {
+    const loss = typeof payload.loss === "number" ? payload.loss : 0;
+    const lr = typeof payload.lr === "number" ? payload.lr : 0;
+    const t = typeof payload.epoch === "number" ? payload.epoch : Date.now();
+    useConnectionStore.getState().pushMetric({ t, loss, lr });
+  });
+
+  return socket;
+}

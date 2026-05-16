@@ -1,0 +1,53 @@
+# https://pre-commit.com
+# 安装：pip install pre-commit && pre-commit install
+# 手动跑全部：pre-commit run --all-files
+# 提交前跑与 CI 等效的完整检查：bash scripts/ci-local.sh（Windows：.\scripts\ci-local.ps1）
+# 临时跳过集成测试：SKIP=ci-integration git commit -m "…"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        # tsconfig.*.json 允许注释（JSONC），非严格 JSON
+        exclude: ^frontend/tsconfig.*\.json$
+      - id: check-toml
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  - repo: https://github.com/psf/black
+    rev: 24.10.0
+    hooks:
+      - id: black
+        language_version: python3
+        files: ^(backend|agent|model-service)/.*\.py$
+        exclude: ^backend/(\.venv|venv)/
+
+  - repo: https://github.com/PyCQA/flake8
+    rev: 7.1.1
+    hooks:
+      - id: flake8
+        args: [--config, backend/.flake8]
+        files: ^(backend|agent|model-service)/.*\.py$
+        exclude: ^backend/(\.venv|venv)/
+
+  - repo: local
+    hooks:
+      - id: frontend-eslint
+        name: eslint (frontend)
+        entry: npm --prefix frontend run lint
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+
+      - id: ci-integration
+        name: CI parity (frontend test+build, backend pytest)
+        entry: bash scripts/ci-integration.sh
+        language: system
+        pass_filenames: false
+        always_run: true

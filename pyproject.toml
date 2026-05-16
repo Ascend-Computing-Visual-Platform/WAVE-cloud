@@ -1,0 +1,10 @@
+[project]
+name = "acvp-cloud"
+version = "0.0.0"
+requires-python = ">=3.11,<3.14"
+description = "Monorepo: Python 依赖见根目录 requirements.txt"
+
+# pytest 以仓库根为 rootdir 时，须把 backend 加入 path，否则 `import app` 失败（CI：cd backend && pytest …）
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
