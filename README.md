@@ -20,7 +20,7 @@ Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 I
 cp .env.example .env
 ```
 
-按需编辑 `.env`（如 `JWT_SECRET`、`HUAWEI_IAM_DEMO=true` 以使用 IAM 演示登录）。Compose 会为 `api` 服务加载该文件；`web` 的 `VITE_DEV_PROXY_TARGET` 已在 compose 中指向 `http://api:5000`。
+按需编辑 `.env`（如 `JWT_SECRET`、`HUAWEI_IAM_DEMO=true` 以使用 IAM 演示登录）。Compose 会为 `api` 服务加载该文件；`web` 通过 `VITE_DEV_PROXY_TARGET=http://api:5000` 与 `VITE_USE_MOCK=false` 联调真实后端。
 
 **启动**（首次或 Dockerfile / 依赖变更后加 `--build`）：
 
@@ -51,7 +51,7 @@ docker compose down
 
 ## 本地开发（非 Docker）
 
-后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖；环境变量模板与说明见 [.env.example](.env.example)（Vite 从仓库根读取 `.env*`）。联调时将 `.env.local.example` 复制为根目录 `.env.local`，并设置 `VITE_USE_MOCK=false`。
+后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖。Vite 从仓库根读取 `.env*`；[.env.development](.env.development) 默认 `VITE_USE_MOCK=false`（经 Vite 代理 `/api` 到 `VITE_DEV_PROXY_TARGET`）。需覆盖代理或临时 Mock 时，复制 [.env.local.example](.env.local.example) 为 `.env.local`。
 
 ## 测试
 

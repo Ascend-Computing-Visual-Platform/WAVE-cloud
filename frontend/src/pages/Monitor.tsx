@@ -1,4 +1,4 @@
-﻿import { Line } from "@antv/g2plot";
+import { Line } from "@antv/g2plot";
 import { useEffect, useMemo, useRef } from "react";
 import { isMockEnabled } from "@/api/client";
 import { useConnectionStore } from "@/stores/connectionStore";
@@ -56,7 +56,7 @@ export function MonitorPage() {
       <div>
         <h1 className="text-xl font-semibold text-white">训练监控</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          AntV G2Plot 曲线 + Socket.io 推送（Mock 模式下本地定时注入 metrics/log）
+          AntV G2Plot 曲线 + Socket.io（`job:metrics` / `job:log`）；Mock 开启时本地定时注入假数据
         </p>
       </div>
       <div className="rounded-xl border border-white/10 bg-zinc-900/30 p-4">
