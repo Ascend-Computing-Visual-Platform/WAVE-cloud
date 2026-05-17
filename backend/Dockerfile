@@ -1,5 +1,5 @@
-# 使用 AWS Public ECR 上的 Docker Hub 官方副本，避免国内镜像站对 docker.io 返回 401 时无法构建
-FROM public.ecr.aws/docker/library/python:3.12-slim-bookworm
+# DaoCloud Docker Hub 同步（国内可匿名拉取；勿用 aliyuncs.com/library，需 ACR 鉴权）
+FROM docker.m.daocloud.io/library/python:3.12-slim-bookworm
 
 WORKDIR /app
 
