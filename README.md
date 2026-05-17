@@ -1,4 +1,4 @@
-# acvp-cloud
+# WAVE-cloud
 
 Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 IAM/OIDC、OBS、云数据库与 CodeArts 的扩展位已预留。
 
