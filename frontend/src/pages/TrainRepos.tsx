@@ -7,7 +7,7 @@ export function TrainReposPage() {
   const [error, setError] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("我的训练仓库");
-  const [repoUrl, setRepoUrl] = useState("https://codearts.cn-north-4.huaweicloud.com/example/acvp-train");
+  const [repoUrl, setRepoUrl] = useState("https://codearts.cn-north-4.huaweicloud.com/example/wave-train");
   const [branch, setBranch] = useState("main");
   const [saving, setSaving] = useState(false);
 
