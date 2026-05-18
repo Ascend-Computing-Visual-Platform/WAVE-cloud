@@ -1,0 +1,178 @@
+# 开发与 CI
+
+## Scope
+
+- **覆盖**：本地与 Docker 启动、测试命令、CI 工作流与本地脚本对齐关系。
+- **不覆盖**：环境变量详解（见 [configuration.md](configuration.md)）、网络排查（见 [deploy-network.md](deploy-network.md)）。
+
+## Key paths
+
+| 路径 | 用途 |
+|------|------|
+| `README.md` | 仓库根快速开始 |
+| `docker-compose.yml` | Docker 开发编排 |
+| `.python-version` / `.nvmrc` | Python 3.12 / Node 22 |
+| `requirements.txt` / `requirements-dev.txt` | Python 依赖 |
+| `frontend/package.json` | 前端脚本 |
+| `.github/workflows/ci.yml` | GitHub Actions |
+| `scripts/ci-local.ps1` / `ci-local.sh` | 本地完整检查 |
+| `scripts/ci-integration.sh` | 与 CI 对齐的集成步骤 |
+| `.pre-commit-config.yaml` | 提交前钩子 |
+
+## When to read
+
+- 配置开发机、跑全量检查、理解 PR CI 失败原因时。
+
+---
+
+## 运行环境版本
+
+| 组件 | 约定文件 |
+|------|----------|
+| Python | `.python-version`（3.12）；`pyproject.toml` 要求 `>=3.11,<3.14` |
+| Node.js | `.nvmrc`（22）；`frontend/package.json` `engines` |
+
+---
+
+## Docker 开发（推荐联调）
+
+```bash
+cp .env.example .env
+# 编辑 .env：至少 JWT_SECRET；开发可 HUAWEI_IAM_DEMO=true
+
+docker compose up --build
+# 后台：docker compose up --build -d
+# 停止：docker compose down
+```
+
+| 服务 | 端口 | URL |
+|------|------|-----|
+| web | 5173 | http://127.0.0.1:5173 |
+| api | 5000 | http://127.0.0.1:5000/health |
+
+远程访问将 `127.0.0.1` 换为服务器 IP；防火墙见 [deploy-network.md](deploy-network.md)。
+
+---
+
+## 本地开发（非 Docker）
+
+### 后端
+
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+source .venv/bin/activate   # Linux/macOS
+pip install -r ../requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
+```
+
+工作目录为 `backend/`；`.env` 放在**仓库根**即可被 `config.py` 加载。
+
+### 前端
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite 从仓库根读取 `.env*`；默认代理到 `http://127.0.0.1:5000`。覆盖代理或 Mock：复制 `.env.local.example` → `.env.local`。
+
+---
+
+## 测试
+
+### 后端（pytest）
+
+```bash
+# 仓库根
+pip install -r requirements-dev.txt
+cd backend && pytest tests/ -v
+```
+
+`pyproject.toml` 设置 `pythonpath = ["backend"]`。
+
+### 前端（Vitest）
+
+```bash
+cd frontend
+npm ci
+npm run test
+npm run build
+```
+
+CI 会验证 `frontend/dist/index.html` 存在。
+
+---
+
+## GitHub Actions CI
+
+文件：`.github/workflows/ci.yml`
+
+触发：`pull_request` / `push` 到 `dev`、`main`。
+
+| Job | 内容 |
+|-----|------|
+| `pre-commit` | `pre-commit run --all-files`（含前端依赖安装） |
+| `frontend` | `npm ci` → `test` → `build` → 上传 `frontend-dist` artifact |
+| `backend-test` | `pip install -r requirements-dev.txt` → `pytest` |
+
+`concurrency`：同 ref 新推送会取消进行中的 CI。
+
+---
+
+## 本地 CI 脚本
+
+| 脚本 | 平台 | 行为 |
+|------|------|------|
+| `scripts/ci-local.ps1` | Windows | pre-commit + frontend test/build + backend pytest |
+| `scripts/ci-local.sh` | Unix | pre-commit → `ci-integration.sh` |
+| `scripts/ci-integration.sh` | Unix | 与 CI 的 frontend + backend-test 对齐 |
+
+在仓库根执行。用于提交前自检，减少 PR 失败。
+
+---
+
+## pre-commit
+
+```bash
+pip install pre-commit
+pre-commit install   # 可选：安装 git hook
+pre-commit run --all-files
+```
+
+配置：`.pre-commit-config.yaml`（与 CI `pre-commit` job 一致）。
+
+### 钩子清单
+
+| 钩子 | 来源 | 说明 |
+|------|------|------|
+| `trailing-whitespace` | pre-commit-hooks | 删除行尾空格 |
+| `end-of-file-fixer` | pre-commit-hooks | 确保文件以换行结尾 |
+| `check-yaml` | pre-commit-hooks | 验证 YAML 语法 |
+| `check-json` | pre-commit-hooks | 验证 JSON 语法（排除 `tsconfig.*.json`） |
+| `check-toml` | pre-commit-hooks | 验证 TOML 语法 |
+| `check-added-large-files` | pre-commit-hooks | 禁止 >1MB 文件 |
+| `mixed-line-ending` | pre-commit-hooks | 统一 LF 换行 |
+| `black` | psf/black | Python 格式化（`backend\|agent\|model-service`） |
+| `flake8` | PyCQA/flake8 | Python lint（配置：`backend/.flake8`） |
+| `frontend-eslint` | local | `npm --prefix frontend run lint` |
+| `ci-integration` | local | `bash scripts/ci-integration.sh` |
+
+### ci-integration.sh
+
+`scripts/ci-integration.sh` 与 CI 的 `frontend` + `backend-test` job 对齐：
+
+1. `cd frontend && npm ci && npm run test && npm run build`
+2. 验证 `frontend/dist/index.html` 存在
+3. `pip install -r requirements-dev.txt`
+4. `cd backend && pytest tests/ -v --tb=short`
+
+---
+
+## 相关文档
+
+- [configuration.md](configuration.md) — 环境变量
+- [README.md](README.md) — 文档索引与任务导航
+- [mimo-proxy.md](mimo-proxy.md) — MiMo 代理（非 CI 一部分）

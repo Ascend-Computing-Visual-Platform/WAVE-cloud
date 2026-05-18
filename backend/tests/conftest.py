@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-_test_root = Path(tempfile.mkdtemp(prefix="acvp-test-"))
+_test_root = Path(tempfile.mkdtemp(prefix="wave-test-"))
 os.environ["JWT_SECRET"] = "test-secret"
 os.environ["HUAWEI_IAM_DEMO"] = "true"
 os.environ["DATABASE_URL"] = f"sqlite:///{(_test_root / 'test.db').as_posix()}"

@@ -1,5 +1,5 @@
-# 同上，绕开失效/需鉴权的 docker.io 镜像代理
-FROM public.ecr.aws/docker/library/node:22-alpine
+# DaoCloud Docker Hub 同步（国内可匿名拉取；勿用 aliyuncs.com/library，需 ACR 鉴权）
+FROM docker.m.daocloud.io/library/node:22-alpine
 
 WORKDIR /app
 
@@ -9,7 +9,10 @@ COPY frontend /app/frontend
 
 WORKDIR /app/frontend
 
-RUN npm ci
+# 默认 npmmirror；海外可改 NPM_REGISTRY=https://registry.npmjs.org/，见 docker-compose.yml
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+RUN npm config set registry "${NPM_REGISTRY}" \
+    && npm ci
 
 EXPOSE 5173
 
