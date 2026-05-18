@@ -45,8 +45,15 @@ pip install -r ..\requirements.txt
 uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
 ```
 
+生产环境建议关闭自动重载：
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 5000
+```
+
 前端 `npm run dev` 会通过 Vite 将 `/api` 代理到本服务；前端环境变量从**仓库根目录**的 `.env*` 读取。
 
 ## 健康检查
 
-`GET http://127.0.0.1:5000/health`
+- 本机：`GET http://127.0.0.1:5000/health`
+- 远程：`GET http://<server-ip>:5000/health`

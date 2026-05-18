@@ -2,8 +2,9 @@
 
 Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 IAM/OIDC、OBS、云数据库与 CodeArts 的扩展位已预留。
 
-- 功能与需求分析：[docs/requirements.md](docs/requirements.md)
-- 逐日构建排期：[plan.md](plan.md)
+- **架构文档（Agent 入口）**：[docs/README.md](docs/README.md)
+- 功能与需求分析：`docs/requirements.md`（待补充）
+- 逐日构建排期：`plan.md`（待补充）
 
 ## 运行环境
 
@@ -36,10 +37,10 @@ docker compose up --build -d
 
 **访问**：
 
-| 服务 | 地址 |
-|------|------|
-| 前端（Vite） | http://127.0.0.1:5173 |
-| 后端 API | http://127.0.0.1:5000 |
+| 场景 | 前端（Vite） | 后端 API |
+| --- | --- | --- |
+| 本机开发访问 | [http://127.0.0.1:5173](http://127.0.0.1:5173) | [http://127.0.0.1:5000](http://127.0.0.1:5000) |
+| 远程访问服务器 | `http://<server-ip>:5173` | `http://<server-ip>:5000` |
 
 停止并移除容器（保留 `backend_data` 卷中的 SQLite 等数据）：
 
@@ -48,6 +49,8 @@ docker compose down
 ```
 
 海外构建若需改用官方 PyPI，可在 `docker-compose.yml` 的 `api.build.args` 中切换注释的 `PIP_INDEX_URL` / `PIP_TRUSTED_HOST`。
+
+服务器部署后若本地电脑无法访问，请参考 [docs/deploy-network.md](docs/deploy-network.md) 排查监听地址、端口映射与防火墙策略。
 
 ## 本地开发（非 Docker）
 
