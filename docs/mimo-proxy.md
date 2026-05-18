@@ -3,7 +3,7 @@
 ## Scope
 
 - **覆盖**：`scripts/mimo_cursor_proxy.py` 的用途、数据流、环境变量与 Cursor 配置要点。
-- **不覆盖**：acvp-cloud 产品 API（见 [architecture-overview.md](architecture-overview.md)）。
+- **不覆盖**：WAVE-cloud 产品 API（见 [architecture-overview.md](architecture-overview.md)）。
 
 ## Key paths
 
@@ -24,7 +24,7 @@
 
 Cursor Agent 在带 `tool_calls` 的 assistant 消息上会**省略** `reasoning_content`。MiMo thinking 模式缺少该字段会返回 **400**。代理在请求前从 SQLite 缓存**注入**缺失字段，在响应后**写回**缓存。
 
-## 与 acvp-cloud 的关系
+## 与 WAVE-cloud 的关系
 
 | 项 | 说明 |
 |----|------|

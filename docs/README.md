@@ -1,12 +1,12 @@
-# acvp-cloud 架构文档索引
+# WAVE-cloud 架构文档索引
 
 面向 Agent 与维护者的**代码导航入口**。需求分析与排期文档（`requirements.md`、`plan.md`）尚未入库，架构说明以本目录为准。
 
 ## 项目定义
 
-**acvp-cloud** 是 Web 控制台 monorepo：React 19 + Vite（`frontend/`）+ FastAPI（`backend/`），面向数据集标注、模型文件、训练仓库绑定等能力，并预留华为 IAM/OIDC、OBS、GaussDB、CodeArts 集成位。
+**WAVE-cloud** 是 Web 控制台 monorepo：React 19 + Vite（`frontend/`）+ FastAPI（`backend/`），面向数据集标注、模型文件、训练仓库绑定等能力，并预留华为 IAM/OIDC、OBS、GaussDB、CodeArts 集成位。
 
-> **命名说明**：仓库名 `acvp-cloud` 指云平台控制台，**不是** NIST ACVP 密码学验证。仓库根 `scripts/mimo_cursor_proxy.py` 是 Cursor 开发辅助工具，**不属于**产品 API。
+> **命名说明**：**WAVE** 为本产品定名，与 NIST ACVP（密码学验证标准）无关。仓库根 `scripts/mimo_cursor_proxy.py` 是 Cursor 开发辅助工具，**不属于**产品 API。
 
 ## Agent 推荐阅读顺序
 

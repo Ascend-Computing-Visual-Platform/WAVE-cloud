@@ -208,7 +208,7 @@ export async function mockListCodeArtsRepos(): Promise<ApiEnvelope<CodeArtsRepoI
       {
         id: "ca-001",
         name: "示例训练仓库",
-        repo_url: "https://example.codearts/repo/acvp-train",
+        repo_url: "https://example.codearts/repo/wave-train",
         default_branch: "main",
         project_id: "proj-mock",
         created_at: new Date().toISOString(),

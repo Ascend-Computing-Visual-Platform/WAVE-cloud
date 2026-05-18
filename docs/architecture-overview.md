@@ -158,7 +158,7 @@ flowchart LR
 | CodeArts | 是（可选） | 无 token 时返回 stub 元数据 |
 | GaussDB / RDS | 是 | 经 `DATABASE_URL` |
 | MiMo（小米 API） | **否** | 仅 `scripts/mimo_cursor_proxy.py` |
-| NIST ACVP | **否** | 项目命名无关 |
+| NIST ACVP | **否** | 与 WAVE 产品命名无关 |
 
 ## 相关文档
 
