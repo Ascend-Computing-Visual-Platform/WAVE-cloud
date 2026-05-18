@@ -44,7 +44,7 @@ React 19、TypeScript、Vite 6、Tailwind CSS 4、React Router 7、Axios、@xyfl
 | `/models` | `ModelsPage`（lazy） | 是 | 模型文件 |
 | `/train/repos` | `TrainReposPage`（lazy） | 是 | 训练仓库绑定 |
 | `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控 UI |
-| `/jobs` | `JobsPage`（lazy） | 是 | 作业列表（后端占位） |
+| `/jobs` | `JobsPage`（lazy） | 是 | 训练任务列表、迁移云端 |
 | `*` | 重定向到 `/datasets` | — | — |
 
 重页面使用 `React.lazy` + `Suspense`，fallback 为「加载中…」。
@@ -68,7 +68,7 @@ isMockEnabled(): VITE_USE_MOCK === "true"
 | `api/datasets.ts` | 数据集、图片、任务、标注、导出 | `Datasets`, `Annotate` |
 | `api/models.ts` | 模型列表、上传、预签名 | `Models` |
 | `api/train.ts` | CodeArts 仓库 | `TrainRepos` |
-| `api/jobs.ts` | 作业列表、迁移 | `Jobs` |
+| `api/jobs.ts` | 任务列表、创建、迁移 | `Jobs` |
 | `api/editor.ts` | DSL 翻译 | `GraphEditor` |
 | `api/workflow.ts` | 工作流校验 | `GraphEditor` |
 
@@ -88,18 +88,23 @@ isMockEnabled(): VITE_USE_MOCK === "true"
 `vite.config.ts`：
 
 - `/api` → `VITE_DEV_PROXY_TARGET`（默认 `http://127.0.0.1:5000`）
-- `/socket.io` → 同上（WebSocket）；**后端尚未实现 Socket 服务**
+- `/socket.io` → 同上（WebSocket）；后端由 `app.main:asgi_app` 提供 Socket.IO 服务
 
 Docker Compose 中 `web` 服务设置 `VITE_DEV_PROXY_TARGET=http://api:5000`。
 
 ### Socket.IO 客户端（`socket/socketClient.ts`）
 
-- **连接地址**：`VITE_SOCKET_URL` 环境变量（未设则用当前页面 origin）
-- **自动重连**：无限次，延迟 500ms-20s，随机因子 0.5
-- **事件监听**：
-  - `job:log`：推送日志行到 `connectionStore.logLines`（最多 500 条）
-  - `job:metrics`：推送 `{epoch, loss, lr}` 到 `connectionStore.metrics`（最多 2000 个点）
-- **状态同步**：连接状态变化自动更新 `connectionStore.socketState`
+- **连接地址**：`VITE_SOCKET_URL`（可选）；未设则用当前页面 origin，经 Vite 代理到后端
+- **鉴权**：`auth: (cb) => cb({ token: localStorage access_token })`；无效 token 时连接被拒绝
+- **自动重连**：无限次，延迟 500ms–20s，随机因子 0.5
+- **服务端事件**：
+  - `job:log`：日志行 → `connectionStore.logLines`（最多 500 条）
+  - `job:metrics`：`{ epoch, loss, lr }` → `connectionStore.metrics`（最多 2000 个点）
+- **客户端事件**（可选）：
+  - `job_subscribe` / `job_unsubscribe`：`{ job_id }`，加入/离开 `job:{id}` 房间
+  - 导出函数：`subscribeJob(jobId)`、`unsubscribeJob(jobId)`
+- **状态同步**：`AppLayout` 挂载时 `connectSocket()`；`ConnectionBadge` 显示 online/offline/reconnecting
+- **Mock 模式**：`VITE_USE_MOCK=true` 时监控页本地定时假数据；真实联调需 `false` 且 Agent 或演示脚本上报
 
 ## 鉴权流（前端侧）
 

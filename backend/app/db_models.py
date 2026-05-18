@@ -40,6 +40,7 @@ class User(Base):
     )
 
     datasets: Mapped[list[Dataset]] = relationship(back_populates="owner")
+    training_jobs: Mapped[list[TrainingJob]] = relationship(back_populates="owner")
     oauth_accounts: Mapped[list[OAuthAccount]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
@@ -155,3 +156,26 @@ class CodeArtsBinding(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class TrainingJob(Base):
+    __tablename__ = "training_jobs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    status: Mapped[str] = mapped_column(
+        String(32), default="queued"
+    )  # queued|running|succeeded|failed|paused
+    mode: Mapped[str] = mapped_column(String(16), default="local")  # local|cloud
+    git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    obs_checkpoint_key: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    db_meta_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    owner: Mapped[User] = relationship(back_populates="training_jobs")

@@ -14,6 +14,7 @@ os.environ["JWT_SECRET"] = "test-secret"
 os.environ["HUAWEI_IAM_DEMO"] = "true"
 os.environ["DATABASE_URL"] = f"sqlite:///{(_test_root / 'test.db').as_posix()}"
 os.environ["DATA_DIR"] = str(_test_root / "files")
+os.environ["JOB_AGENT_SECRET"] = "test-agent-secret"
 
 from app.config import get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402

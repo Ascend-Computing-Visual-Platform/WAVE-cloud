@@ -9,7 +9,8 @@
 
 | 路径 | 用途 |
 |------|------|
-| `backend/app/main.py` | API 应用与 `/api` 路由挂载 |
+| `backend/app/main.py` | FastAPI + `asgi_app`（Socket.IO 合并） |
+| `backend/app/realtime.py` | 训练监控 Socket 广播 |
 | `frontend/src/App.tsx` | 前端路由 |
 | `frontend/vite.config.ts` | 开发代理 `/api` → 后端 |
 | `docker-compose.yml` | 容器编排 |
@@ -42,8 +43,8 @@ flowchart LR
     IAM[Huawei IAM OIDC]
     CodeArts[CodeArts API]
   end
-  UI --> Vite
-  Vite -->|proxy /api| API
+    UI --> Vite
+  Vite -->|proxy /api, /socket.io| API
   API --> DB
   API --> OBS
   API --> LocalFS
@@ -68,7 +69,7 @@ flowchart LR
 | 层 | 技术 |
 |----|------|
 | 前端 | React 19, Vite 6, TypeScript, Tailwind 4, React Router, Axios, xyflow（图编辑） |
-| 后端 | FastAPI, SQLAlchemy 2, Pydantic Settings, python-jose, passlib, httpx |
+| 后端 | FastAPI, SQLAlchemy 2, python-socketio, Pydantic Settings, python-jose, passlib, httpx |
 | 数据库 | 默认 SQLite；支持 MySQL（pymysql）、PostgreSQL（psycopg） |
 | 对象存储 | 华为 OBS（可选）；未配置则用 `backend/data/files` |
 | 认证 | 本地账号 + JWT；华为 OIDC（可选）；演示模式 `HUAWEI_IAM_DEMO` |
@@ -82,12 +83,16 @@ flowchart LR
         UI[React SPA]
     end
     subgraph Vite["Vite :5173"]
-        Proxy[Proxy /api]
+        Proxy[Proxy /api + /socket.io]
     end
-    subgraph FastAPI["FastAPI :5000"]
+    subgraph FastAPI["FastAPI :5000 + Socket.IO"]
         Auth[Auth]
         Biz[Business]
         Media[Media]
+        RT[Realtime]
+    end
+    subgraph Agent["Training Agent optional"]
+        Ag[HTTP ingest]
     end
     subgraph Storage
         DB[(SQLite/GaussDB)]
@@ -96,9 +101,14 @@ flowchart LR
     end
 
     UI -->|"/api/*"| Proxy
+    UI -->|"/socket.io"| Proxy
     Proxy -->|forward| Auth
     Proxy -->|forward| Biz
     Proxy -->|forward| Media
+    Proxy -->|WS| RT
+    Ag -->|POST metrics/logs| Biz
+    Biz --> RT
+    RT -->|job:metrics, job:log| UI
     Auth --> DB
     Biz --> DB
     Biz --> OBS
@@ -111,7 +121,9 @@ flowchart LR
 2. 前端请求 `baseURL` 默认为 `/api`（见 `frontend/src/api/client.ts`）。
 3. Vite 将 `/api`、`/socket.io` 代理到 `VITE_DEV_PROXY_TARGET`（默认 `http://127.0.0.1:5000`；Docker 内为 `http://api:5000`）。
 4. FastAPI 处理业务；需登录的接口校验 `Authorization: Bearer <JWT>`。
-5. 图片/模型文件：优先 OBS 预签名 URL；否则走 `/api/media/*?tk=` 媒体令牌。
+5. Socket.IO 经 `asgi_app` 与 FastAPI 合并；连接时携带 JWT（`auth.token`），加入 `user:{id}` 房间接收实时事件。
+6. 训练 Agent 通过 `POST /api/jobs/{id}/metrics|logs` + `X-Agent-Token` 上报，后端广播 `job:metrics` / `job:log`。
+7. 图片/模型文件：优先 OBS 预签名 URL；否则走 `/api/media/*?tk=` 媒体令牌。
 
 ### 存储策略
 
@@ -133,6 +145,8 @@ flowchart LR
 | 数据集 CRUD、图片上传、标注任务 | `/api/datasets` |
 | 模型文件列表/上传/下载预签名 | `/api/models` |
 | CodeArts 仓库绑定与元数据（可 stub 元数据） | `/api/train` |
+| 训练任务 CRUD、迁移、Agent 上报 | `/api/jobs` |
+| Socket.IO 训练监控推送 | `app/realtime.py` + `asgi_app` |
 | 本地媒体代理 | `/api/media` |
 | 健康检查 | `GET /health` |
 
@@ -140,12 +154,10 @@ flowchart LR
 
 | 能力 | 说明 | 代码 |
 |------|------|------|
-| 训练作业列表/迁移 | 固定示例数据，无调度 | `backend/app/routers/jobs.py` |
 | DSL → PyTorch | 返回固定 stub 代码 | `backend/app/routers/editor.py` → `/api/model/dsl/translate` |
 | 工作流校验 | 仅校验边是否指向存在节点 | `/api/model/workflow/validate` |
 | COCO 导出 | `format=coco` 返回带 `stub: true` 的结构 | `datasets.py` `export_annotations` |
-| 真实云训练流水线 | 未接入 | — |
-| Socket.IO 实时推送 | 前端有 client，后端未实现对应服务 | `frontend/src/socket/socketClient.ts` |
+| 真实云训练流水线 / 调度 worker | 未接入；`migrate` 仅更新 DB 状态 | — |
 
 > **路由易错点**：图编辑器 API 前缀是 **`/api/model`**（单数），模型文件 API 是 **`/api/models`**（复数）。
 
@@ -162,6 +174,7 @@ flowchart LR
 
 ## 相关文档
 
+- [project-progress.md](project-progress.md) — 愿景四层/四流与实现进度对照
 - [backend.md](backend.md) — API 与模块结构
 - [frontend.md](frontend.md) — 页面与 API 客户端
 - [integrations.md](integrations.md) — 华为云与媒体访问

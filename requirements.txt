@@ -10,3 +10,4 @@ pydantic-settings==2.6.1
 pymysql==1.1.1
 psycopg[binary]==3.2.3
 esdk-obs-python==3.24.6.1
+python-socketio==5.11.4

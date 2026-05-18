@@ -81,6 +81,7 @@ flowchart LR
 | `HUAWEI_IAM_DEMO` | `huawei_iam_demo` | `true` 启用演示登录 |
 | `CODEARTS_BASE_URL` | `codearts_base_url` | |
 | `CODEARTS_TOKEN` | `codearts_token` | |
+| `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
 | `DATA_DIR` | `data_dir` | 默认 `backend/data/files` |
 
 `.env.example` 中的 `SILICONFLOW_API_KEY` **未**映射到 `Settings`（历史注释）。
@@ -94,7 +95,7 @@ flowchart LR
 | `VITE_API_BASE` | API 根路径，默认 `/api` |
 | `VITE_USE_MOCK` | `true` 启用 `mockApi.ts` |
 | `VITE_DEV_PROXY_TARGET` | Vite 代理目标，默认 `http://127.0.0.1:5000` |
-| `VITE_SOCKET_URL` | Socket.IO（后端未实现） |
+| `VITE_SOCKET_URL` | Socket.IO 完整 URL（可选）；未设则连当前 origin + `/socket.io` 代理 |
 
 ### Docker Compose（`docker-compose.yml`）
 

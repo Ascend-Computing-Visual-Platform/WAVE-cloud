@@ -4,7 +4,7 @@
 
 ## 项目定义
 
-**WAVE-cloud** 是 Web 控制台 monorepo：React 19 + Vite（`frontend/`）+ FastAPI（`backend/`），面向数据集标注、模型文件、训练仓库绑定等能力，并预留华为 IAM/OIDC、OBS、GaussDB、CodeArts 集成位。
+**WAVE-cloud** 是「端云一体化低代码 AI 工作站」的 Web 控制台 monorepo：React 19 + Vite（`frontend/`）+ FastAPI（`backend/`），面向数据集标注、低代码构图、训练监控与任务迁移，并集成华为 IAM/OIDC、OBS、GaussDB、CodeArts 等能力。愿景与进度见 [project-progress.md](project-progress.md)。
 
 **命名约定**：产品展示名（UI、浏览器标题）为 **WAVE**；工程/文档/包名为 **WAVE-cloud**，Git 仓库目录为 `wave-cloud`。
 
@@ -12,15 +12,17 @@
 
 | 顺序 | 文档 | 用时 |
 |------|------|------|
-| 1 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
-| 2 | 按任务选读下方「常见任务」对应专题 | — |
-| 3 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
-| 4 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
+| 1 | [project-progress.md](project-progress.md) | **愿景 vs 当前进度**（四层、四流、攻坚点） |
+| 2 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
+| 3 | 按任务选读下方「常见任务」对应专题 | — |
+| 4 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
+| 5 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
 
 ## 文档地图
 
 | 文档 | 内容 |
 |------|------|
+| [project-progress.md](project-progress.md) | 端云一体化愿景与实现进度对照 |
 | [architecture-overview.md](architecture-overview.md) | 系统上下文、技术栈、已实现 vs stub |
 | [backend.md](backend.md) | FastAPI 模块、路由表、响应约定、扩展指南 |
 | [frontend.md](frontend.md) | 路由、API 客户端、Mock、页面映射 |
@@ -42,13 +44,15 @@
 | 无后端只看 UI | [frontend.md](frontend.md) | `VITE_USE_MOCK=true`, `frontend/src/mocks/mockApi.ts` |
 | 新增后端路由 | [backend.md](backend.md) | `backend/app/routers/`, `backend/app/main.py` |
 | 查环境变量 | [configuration.md](configuration.md) | `.env.example`, `backend/app/config.py` |
-| 区分占位 API | [architecture-overview.md](architecture-overview.md) | `jobs.py`, `editor.py`, datasets `format=coco` |
+| 区分占位 API | [architecture-overview.md](architecture-overview.md) | `editor.py`, datasets `format=coco` |
+| 训练任务 / 迁移 | [backend.md](backend.md) | `backend/app/routers/jobs.py`, `db_models.TrainingJob` |
+| Agent 上报 / 监控联调 | [backend.md](backend.md), [development-and-ci.md](development-and-ci.md) | `JOB_AGENT_SECRET`, `scripts/agent_ingest_demo.py` |
 | Cursor + MiMo | [mimo-proxy.md](mimo-proxy.md) | `scripts/mimo_cursor_proxy.py` |
 | 服务器 API 不可达 | [deploy-network.md](deploy-network.md) | `docker-compose.yml`, 防火墙 |
 | 改 ORM 模型 / 数据库 | [backend.md](backend.md) | `backend/app/db_models.py`, `backend/app/database.py` |
 | 改认证 / JWT 逻辑 | [backend.md](backend.md) | `backend/app/auth_utils.py`, `backend/app/dependencies.py` |
 | 改前端状态管理 | [frontend.md](frontend.md) | `frontend/src/stores/connectionStore.ts` |
-| 改 Socket.IO 推送 | [frontend.md](frontend.md) | `frontend/src/socket/socketClient.ts` |
+| 改 Socket.IO 推送 | [backend.md](backend.md), [frontend.md](frontend.md) | `app/realtime.py`, `frontend/src/socket/socketClient.ts` |
 | 跑本地测试 | [development-and-ci.md](development-and-ci.md) | `backend/tests/`, `frontend/tests/` |
 | 改 CI 流水线 | [development-and-ci.md](development-and-ci.md) | `.github/workflows/ci.yml`, `scripts/ci-local.*` |
 | 切换数据库 | [configuration.md](configuration.md) | `DATABASE_URL`, `backend/app/config.py` |
@@ -58,7 +62,8 @@
 
 | 路径 | 用途 |
 |------|------|
-| `backend/app/main.py` | FastAPI 入口、路由挂载 |
+| `backend/app/main.py` | FastAPI + `asgi_app`（Socket.IO） |
+| `backend/app/realtime.py` | Socket.IO 广播 |
 | `backend/app/config.py` | 后端 Settings |
 | `backend/app/db_models.py` | ORM 模型 |
 | `frontend/src/App.tsx` | 前端路由表 |
