@@ -3,7 +3,15 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -19,7 +27,9 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
-    email: Mapped[str | None] = mapped_column(String(256), nullable=True, unique=True, index=True)
+    email: Mapped[str | None] = mapped_column(
+        String(256), nullable=True, unique=True, index=True
+    )
     avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     iam_sub: Mapped[str | None] = mapped_column(
         String(256), nullable=True, unique=True, index=True
@@ -43,7 +53,9 @@ class OAuthAccount(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    provider: Mapped[str] = mapped_column(String(32))  # github|wechat|huawei_consumer|huawei_iam
+    provider: Mapped[str] = mapped_column(
+        String(32)
+    )  # github|wechat|huawei_consumer|huawei_iam
     provider_user_id: Mapped[str] = mapped_column(String(256))  # sub/openid/unionid
     email: Mapped[str | None] = mapped_column(String(256), nullable=True)
     display_name: Mapped[str | None] = mapped_column(String(256), nullable=True)

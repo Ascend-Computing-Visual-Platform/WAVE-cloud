@@ -17,7 +17,10 @@ def _db_path() -> Path:
 
 def migrate(db_path: Path) -> None:
     if not db_path.exists():
-        print(f"Database not found at {db_path}, nothing to migrate (create_all will handle it).")
+        print(
+            f"Database not found at {db_path}, "
+            "nothing to migrate (create_all will handle it)."
+        )
         return
 
     conn = sqlite3.connect(str(db_path))
@@ -72,14 +75,20 @@ def migrate(db_path: Path) -> None:
         if cur.fetchone():
             continue
         cur.execute(
-            "INSERT INTO oauth_accounts (user_id, provider, provider_user_id, display_name) VALUES (?, 'huawei_iam', ?, ?)",
+            """
+            INSERT INTO oauth_accounts
+                (user_id, provider, provider_user_id, display_name)
+            VALUES (?, 'huawei_iam', ?, ?)
+            """,
             (user_id, iam_sub, display_name),
         )
         migrated += 1
 
     conn.commit()
     conn.close()
-    print(f"Migration complete. Migrated {migrated} existing IAM users to oauth_accounts.")
+    print(
+        f"Migration complete. Migrated {migrated} existing IAM users to oauth_accounts."
+    )
 
 
 if __name__ == "__main__":

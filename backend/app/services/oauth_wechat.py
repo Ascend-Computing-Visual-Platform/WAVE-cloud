@@ -46,7 +46,9 @@ async def exchange_code(
     resp = await client.get(WECHAT_TOKEN_URL, params=params)
     data = resp.json()
     if "errcode" in data and data["errcode"] != 0:
-        return {"error": f"WeChat error {data['errcode']}: {data.get('errmsg', 'unknown')}"}
+        return {
+            "error": f"WeChat error {data['errcode']}: {data.get('errmsg', 'unknown')}"
+        }
     return data
 
 
