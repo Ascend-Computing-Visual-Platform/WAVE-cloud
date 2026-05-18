@@ -9,13 +9,14 @@
 
 | 路径 | 用途 |
 |------|------|
-| `backend/app/main.py` | FastAPI 应用、`asgi_app`（Socket.IO 合并）、lifespan 建表 |
+| `backend/app/main.py` | FastAPI 应用、`asgi_app`（Socket.IO 合并）、lifespan 建表、请求日志中间件 |
 | `backend/app/realtime.py` | Socket.IO 服务、房间广播、`job:metrics` / `job:log` |
 | `backend/app/config.py` | `Settings` 与环境变量 |
 | `backend/app/database.py` | Engine、Session、`get_db` |
 | `backend/app/db_models.py` | ORM 模型 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
+| `backend/app/logging.py` | structlog 结构化日志初始化 |
 | `backend/app/storage_local.py` | 本地文件存储（防路径穿越） |
 | `backend/app/routers/` | HTTP 路由按领域拆分 |
 | `backend/app/services/` | OIDC、OBS、CodeArts 客户端 |
@@ -34,25 +35,29 @@
 ```
 backend/
 ├── app/
-│   ├── main.py           # FastAPI + asgi_app（Socket.IO）
+│   ├── main.py           # FastAPI + asgi_app（Socket.IO）、请求日志中间件、全局异常处理
 │   ├── realtime.py       # Socket.IO 事件与广播
 │   ├── config.py         # Settings（读根目录 .env）
 │   ├── database.py       # SQLAlchemy
 │   ├── db_models.py      # ORM
 │   ├── dependencies.py   # Bearer → User、Agent 令牌校验
 │   ├── auth_utils.py
+│   ├── logging.py        # structlog 结构化日志初始化
 │   ├── storage_local.py  # 本地 data/files
 │   ├── routers/          # auth, datasets, models, train, jobs, editor, media
 │   └── services/         # oidc, obs, codearts, jobs
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
-├── Dockerfile
+├── Dockerfile            # 开发用（uvicorn）
 └── tests/
 ```
 
+生产部署配置位于 `deploy/` 目录（见「生产部署」章节）。
+
 ## 启动与生命周期
 
-- **运行（含 Socket.IO）**：`uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000`（工作目录为 `backend/`）。Docker 镜像默认使用 `asgi_app`。
+- **开发运行（含 Socket.IO）**：`uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000`（工作目录为 `backend/`）。
+- **生产运行**：`gunicorn app.main:asgi_app --bind 0.0.0.0:5000 --workers 2 --worker-class uvicorn.workers.UvicornWorker --timeout 120`。
 - **仅 HTTP 测试**：pytest 的 `TestClient` 仍挂载 `app`（FastAPI），不经过 Socket 握手。
 - **lifespan**（`main.py`）：`ensure_data_dirs()` → `Base.metadata.create_all(bind=engine)`。
 - **健康检查**：`GET /health` → `{"ok": true}`（无 `/api` 前缀）。
@@ -299,10 +304,69 @@ sequenceDiagram
 
 ## CORS
 
-`main.py` 中 `CORSMiddleware` 允许 `allow_origins=["*"]`（开发友好；生产应收紧）。
+`main.py` 中 `CORSMiddleware` 的 `allow_origins` 从 `Settings.cors_origins` 读取，默认 `["*"]`。生产环境应通过环境变量 `CORS_ORIGINS` 配置为具体域名。
+
+## 结构化日志
+
+后端使用 `structlog` 输出结构化日志（开发环境彩色文本，生产环境 JSON）。
+
+**用法**：
+```python
+from app.logging import get_logger
+logger = get_logger("app.routers.auth")
+logger.info("user_login", user_id=123, provider="local")
+```
+
+**请求日志中间件**自动记录每个请求的方法、路径、状态码和耗时（ms）。轮询端点（如 `GET /api/jobs`）的日志被过滤。
+
+## 生产部署
+
+生产部署配置位于 `deploy/` 目录：
+
+| 文件 | 用途 |
+|------|------|
+| `deploy/Dockerfile` | 多阶段构建（Node 构建前端 + Python 运行后端），使用 Gunicorn + UvicornWorker |
+| `deploy/docker-compose.prod.yml` | 生产环境 Docker Compose 编排 |
+| `deploy/nginx/nginx.conf` | Nginx 反向代理配置（含 Socket.IO WebSocket 升级） |
+| `deploy/systemd/acvp-cloud.service` | Systemd 服务文件（裸机部署） |
+
+### Docker 部署
+
+```bash
+# 构建镜像
+docker build -f deploy/Dockerfile -t acvp-cloud:latest .
+
+# 运行
+docker run -p 5000:5000 --env-file .env acvp-cloud:latest
+
+# 或使用 compose
+docker compose -f deploy/docker-compose.prod.yml up -d
+```
+
+### 裸机部署（Systemd）
+
+```bash
+# 1. 创建虚拟环境并安装依赖
+cd /opt/acvp-cloud/backend
+python -m venv ../.venv
+source ../.venv/bin/activate
+pip install -r ../requirements.txt
+
+# 2. 安装 Systemd 服务
+sudo cp deploy/systemd/acvp-cloud.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable acvp-cloud
+sudo systemctl start acvp-cloud
+
+# 3. 配置 Nginx
+sudo cp deploy/nginx/nginx.conf /etc/nginx/sites-available/acvp-cloud
+sudo ln -s /etc/nginx/sites-available/acvp-cloud /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
 
 ## 相关文档
 
 - [integrations.md](integrations.md) — OIDC、OBS、媒体 token
 - [configuration.md](configuration.md) — `Settings` 与环境变量
 - [architecture-overview.md](architecture-overview.md) — stub 清单
+- [development-and-ci.md](development-and-ci.md) — 启动与部署命令

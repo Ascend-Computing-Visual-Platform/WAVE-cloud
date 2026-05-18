@@ -98,6 +98,56 @@ Vite 从仓库根读取 `.env*`；默认代理到 `http://127.0.0.1:5000`。覆�
 
 ---
 
+## 生产部署
+
+### Docker 部署（推荐）
+
+```bash
+# 构建镜像（多阶段：Node 构建前端 + Python 运行后端）
+docker build -f deploy/Dockerfile -t acvp-cloud:latest .
+
+# 运行
+docker run -d -p 5000:5000 --env-file .env --name acvp-cloud acvp-cloud:latest
+
+# 或使用生产 compose
+docker compose -f deploy/docker-compose.prod.yml up -d
+```
+
+### 裸机部署（Systemd + Nginx）
+
+```bash
+# 1. 克隆代码
+git clone <repo-url> /opt/acvp-cloud
+cd /opt/acvp-cloud
+
+# 2. 创建虚拟环境并安装依赖
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. 构建前端
+cd frontend && npm ci && npm run build && cd ..
+
+# 4. 配置环境变量
+cp .env.example .env
+# 编辑 .env：设置 JWT_SECRET、CORS_ORIGINS 等
+
+# 5. 安装 Systemd 服务
+sudo cp deploy/systemd/acvp-cloud.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable acvp-cloud
+sudo systemctl start acvp-cloud
+
+# 6. 配置 Nginx
+sudo cp deploy/nginx/nginx.conf /etc/nginx/sites-available/acvp-cloud
+sudo ln -s /etc/nginx/sites-available/acvp-cloud /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+生产部署详细配置见 [backend.md](backend.md)「生产部署」章节。
+
+---
+
 ## 测试
 
 ### 后端（pytest）
@@ -191,5 +241,6 @@ pre-commit run --all-files
 ## 相关文档
 
 - [configuration.md](configuration.md) — 环境变量
+- [backend.md](backend.md) — 后端架构与生产部署
 - [README.md](README.md) — 文档索引与任务导航
 - [mimo-proxy.md](mimo-proxy.md) — MiMo 代理（非 CI 一部分）

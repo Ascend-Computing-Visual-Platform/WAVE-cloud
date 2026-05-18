@@ -29,6 +29,10 @@ def _default_data_dir() -> str:
     return str(_BACKEND_ROOT / "data" / "files")
 
 
+def _default_cors_origins() -> list[str]:
+    return ["*"]
+
+
 _settings_kw: dict = {"env_file_encoding": "utf-8", "extra": "ignore"}
 _env_files = _env_file_paths()
 if _env_files:
@@ -46,6 +50,12 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production-use-long-random"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
+
+    # CORS 允许的源（逗号分隔或 JSON 数组）；默认 ["*"]
+    cors_origins: list[str] = Field(default_factory=_default_cors_origins)
+
+    # 日志级别：DEBUG / INFO / WARNING / ERROR
+    log_level: str = "INFO"
 
     # Huawei OBS (optional — unset => local file storage under data/files)
     hw_ak: str | None = None

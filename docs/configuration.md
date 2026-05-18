@@ -70,6 +70,8 @@ flowchart LR
 | `JWT_SECRET` | `jwt_secret` | 生产必须修改 |
 | — | `jwt_algorithm` | `HS256` |
 | — | `jwt_expire_minutes` | `1440` |
+| `CORS_ORIGINS` | `cors_origins` | `["*"]`；生产应配置具体域名（逗号分隔） |
+| `LOG_LEVEL` | `log_level` | `INFO`；可选 `DEBUG` / `WARNING` / `ERROR` |
 | `HW_AK` | `hw_ak` | OBS Access Key |
 | `HW_SK` | `hw_sk` | OBS Secret Key |
 | `OBS_URL` | `obs_url` | 桶访问域名（一个 URL；与 AK/SK 一并配置） |
