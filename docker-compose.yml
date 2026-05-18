@@ -21,12 +21,16 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      # npm 源：国内默认 npmmirror；海外可改为官方 registry
+      args:
+        NPM_REGISTRY: https://registry.npmmirror.com
+        # NPM_REGISTRY: https://registry.npmjs.org/
     ports:
       - "5173:5173"
     environment:
       # 容器内必须指向服务名；勿用 127.0.0.1（那是 web 容器自身）
       VITE_DEV_PROXY_TARGET: http://api:5000
-      # 与后端联调；若仅看 UI 可改为 "true" 走 mock
+      # 默认真实 API；无后端时仅看 UI 可改为 "true"
       VITE_USE_MOCK: "false"
     depends_on:
       - api

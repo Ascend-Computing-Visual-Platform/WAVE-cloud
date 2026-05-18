@@ -2,46 +2,65 @@
 
 Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 IAM/OIDC、OBS、云数据库与 CodeArts 的扩展位已预留。
 
-## 运行环境版本（仓库约定）
+- **架构文档（Agent 入口）**：[docs/README.md](docs/README.md)
+- 功能与需求分析：`docs/requirements.md`（待补充）
+- 逐日构建排期：`plan.md`（待补充）
 
-- **Python**：见根目录 [.python-version](.python-version)（与 CI 一致）；兼容范围见 [pyproject.toml](pyproject.toml) 中的 `requires-python`。
-- **Node.js**：见根目录 [.nvmrc](.nvmrc)；`frontend/package.json` 中的 `engines.node` 与之对应。
+## 运行环境
 
-## 快速开始
+- **Python**： [.python-version](.python-version)（与 CI 一致）；兼容范围见 [pyproject.toml](pyproject.toml) 的 `requires-python`。
+- **Node.js**： [.nvmrc](.nvmrc)；与 `frontend/package.json` 中 `engines.node` 一致。
 
-1. **后端**（默认 `http://127.0.0.1:5000`）
+## Docker 部署
 
-   ```bash
-   cd backend
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -r ..\requirements.txt
-   copy ..\.env.example ..\.env   # 可设置 HUAWEI_IAM_DEMO=true
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
-   ```
+使用根目录 [docker-compose.yml](docker-compose.yml) 同时启动 API 与前端开发服务（基础镜像经 DaoCloud 同步 Docker Hub `library`，国内可匿名拉取）。
 
-2. **前端**（联调：将根目录 `.env.local.example` 复制为 `.env.local`，并设置 `VITE_USE_MOCK=false`）
-
-   ```bash
-   cd frontend
-   npm ci
-   npm run dev
-   ```
-
-在浏览器中打开 Vite 提示的地址；登录页可使用「IAM 演示登录」（需后端 `HUAWEI_IAM_DEMO=true`），或先「注册」再使用账号密码登录。
-
-## 运行测试
+**前置**：安装 [Docker](https://docs.docker.com/get-docker/) 与 Docker Compose v2；在仓库根目录准备环境变量：
 
 ```bash
-# 后端（pytest）
-pip install -r requirements-dev.txt
-cd backend && pytest tests/ -v
-
-# 前端（Vitest + 构建）
-cd frontend && npm ci && npm run test && npm run build
+cp .env.example .env
 ```
 
-## 环境变量
+按需编辑 `.env`（如 `JWT_SECRET`、`HUAWEI_IAM_DEMO=true` 以使用 IAM 演示登录）。Compose 会为 `api` 服务加载该文件；`web` 通过 `VITE_DEV_PROXY_TARGET=http://api:5000` 与 `VITE_USE_MOCK=false` 联调真实后端。
 
-- 模板与说明：[.env.example](.env.example)（含后端与前端 `VITE_*`；Vite 从仓库根目录读取 `.env*`）
-- 开发默认：根目录 [.env.development](.env.development)；本地覆盖：根目录 `.env.local`（请勿提交）
+**启动**（首次或 Dockerfile / 依赖变更后加 `--build`）：
+
+```bash
+docker compose up --build
+```
+
+后台运行：
+
+```bash
+docker compose up --build -d
+```
+
+**访问**：
+
+| 场景 | 前端（Vite） | 后端 API |
+| --- | --- | --- |
+| 本机开发访问 | [http://127.0.0.1:5173](http://127.0.0.1:5173) | [http://127.0.0.1:5000](http://127.0.0.1:5000) |
+| 远程访问服务器 | `http://<server-ip>:5173` | `http://<server-ip>:5000` |
+
+停止并移除容器（保留 `backend_data` 卷中的 SQLite 等数据）：
+
+```bash
+docker compose down
+```
+
+海外构建若需改用官方 PyPI，可在 `docker-compose.yml` 的 `api.build.args` 中切换注释的 `PIP_INDEX_URL` / `PIP_TRUSTED_HOST`。
+
+服务器部署后若本地电脑无法访问，请参考 [docs/deploy-network.md](docs/deploy-network.md) 排查监听地址、端口映射与防火墙策略。
+
+## 本地开发（非 Docker）
+
+后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖。Vite 从仓库根读取 `.env*`；[.env.development](.env.development) 默认 `VITE_USE_MOCK=false`（经 Vite 代理 `/api` 到 `VITE_DEV_PROXY_TARGET`）。需覆盖代理或临时 Mock 时，复制 [.env.local.example](.env.local.example) 为 `.env.local`。
+
+## 测试
+
+在已安装依赖的环境中于仓库根执行：
+
+```bash
+pip install -r requirements-dev.txt && cd backend && pytest tests/ -v
+cd frontend && npm ci && npm run test && npm run build
+```
