@@ -45,10 +45,14 @@ async def exchange_code(
         headers={"Accept": "application/json"},
     )
     if resp.status_code >= 400:
-        return {"error": f"GitHub token exchange failed: {resp.status_code} {resp.text[:200]}"}
+        return {
+            "error": f"GitHub token exchange failed: {resp.status_code} {resp.text[:200]}"
+        }
     data = resp.json()
     if "error" in data:
-        return {"error": f"GitHub error: {data.get('error_description', data['error'])}"}
+        return {
+            "error": f"GitHub error: {data.get('error_description', data['error'])}"
+        }
     return data
 
 

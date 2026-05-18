@@ -51,10 +51,14 @@ async def exchange_code(
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     if resp.status_code >= 400:
-        return {"error": f"Huawei token exchange failed: {resp.status_code} {resp.text[:200]}"}
+        return {
+            "error": f"Huawei token exchange failed: {resp.status_code} {resp.text[:200]}"
+        }
     result = resp.json()
     if "error" in result:
-        return {"error": f"Huawei error: {result.get('error_description', result['error'])}"}
+        return {
+            "error": f"Huawei error: {result.get('error_description', result['error'])}"
+        }
     return result
 
 

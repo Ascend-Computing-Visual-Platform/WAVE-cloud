@@ -65,16 +65,16 @@ def _resolve_oauth_user(
     # 2. Try to find existing user by email
     user = None
     if email:
-        user = db.execute(
-            select(User).where(User.email == email)
-        ).scalar_one_or_none()
+        user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
 
     # 3. Create new user if needed
     if not user:
         uname = (display_name or email or provider_user_id)[:120]
         base = uname
         i = 0
-        while db.execute(select(User).where(User.username == uname)).scalar_one_or_none():
+        while db.execute(
+            select(User).where(User.username == uname)
+        ).scalar_one_or_none():
             i += 1
             uname = f"{base}_{i}"
         user = User(
@@ -340,6 +340,7 @@ def huawei_demo(db: Session = Depends(get_db)) -> dict:
 # GitHub OAuth
 # ---------------------------------------------------------------------------
 
+
 @router.get("/github/authorize")
 def github_authorize() -> dict:
     """Return GitHub OAuth authorization URL."""
@@ -347,7 +348,10 @@ def github_authorize() -> dict:
 
     s = get_settings()
     if not (s.github_client_id and s.github_redirect_uri):
-        return {"ok": False, "error": "未配置 GitHub OAuth（GITHUB_CLIENT_ID / GITHUB_REDIRECT_URI）"}
+        return {
+            "ok": False,
+            "error": "未配置 GitHub OAuth（GITHUB_CLIENT_ID / GITHUB_REDIRECT_URI）",
+        }
     url = build_authorize_url(s.github_client_id, s.github_redirect_uri)
     return {"ok": True, "data": {"mode": "oauth", "url": url}}
 
@@ -359,7 +363,11 @@ class OAuthCodeBody(BaseModel):
 @router.post("/github/token")
 async def github_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> dict:
     """Exchange GitHub authorization code for app JWT."""
-    from app.services.oauth_github import exchange_code, fetch_user_email, fetch_user_info
+    from app.services.oauth_github import (
+        exchange_code,
+        fetch_user_email,
+        fetch_user_info,
+    )
 
     s = get_settings()
     if not body.code:
@@ -368,7 +376,9 @@ async def github_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> di
         return {"ok": False, "error": "GitHub OAuth 未完整配置"}
 
     async with httpx.AsyncClient(timeout=30.0) as client:
-        token_data = await exchange_code(client, body.code, s.github_client_id, s.github_client_secret)
+        token_data = await exchange_code(
+            client, body.code, s.github_client_id, s.github_client_secret
+        )
         if "error" in token_data:
             return {"ok": False, "error": token_data["error"]}
         access_token = token_data.get("access_token")
@@ -404,6 +414,7 @@ async def github_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> di
 # WeChat Open Platform OAuth
 # ---------------------------------------------------------------------------
 
+
 @router.get("/wechat/authorize")
 def wechat_authorize() -> dict:
     """Return WeChat OAuth authorization URL."""
@@ -411,7 +422,10 @@ def wechat_authorize() -> dict:
 
     s = get_settings()
     if not (s.wechat_app_id and s.wechat_redirect_uri):
-        return {"ok": False, "error": "未配置微信登录（WECHAT_APP_ID / WECHAT_REDIRECT_URI）"}
+        return {
+            "ok": False,
+            "error": "未配置微信登录（WECHAT_APP_ID / WECHAT_REDIRECT_URI）",
+        }
     url = build_authorize_url(s.wechat_app_id, s.wechat_redirect_uri)
     return {"ok": True, "data": {"mode": "oauth", "url": url}}
 
@@ -428,7 +442,9 @@ async def wechat_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> di
         return {"ok": False, "error": "微信登录未完整配置"}
 
     async with httpx.AsyncClient(timeout=30.0) as client:
-        token_data = await exchange_code(client, body.code, s.wechat_app_id, s.wechat_app_secret)
+        token_data = await exchange_code(
+            client, body.code, s.wechat_app_id, s.wechat_app_secret
+        )
         if "error" in token_data:
             return {"ok": False, "error": token_data["error"]}
 
@@ -466,6 +482,7 @@ async def wechat_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> di
 # Huawei Consumer Account OAuth
 # ---------------------------------------------------------------------------
 
+
 @router.get("/huawei-consumer/authorize")
 def huawei_consumer_authorize() -> dict:
     """Return Huawei consumer account OAuth authorization URL."""
@@ -473,13 +490,20 @@ def huawei_consumer_authorize() -> dict:
 
     s = get_settings()
     if not (s.huawei_consumer_client_id and s.huawei_consumer_redirect_uri):
-        return {"ok": False, "error": "未配置华为账号登录（HUAWEI_CONSUMER_CLIENT_ID / HUAWEI_CONSUMER_REDIRECT_URI）"}
-    url = build_authorize_url(s.huawei_consumer_client_id, s.huawei_consumer_redirect_uri)
+        return {
+            "ok": False,
+            "error": "未配置华为账号登录（HUAWEI_CONSUMER_CLIENT_ID / HUAWEI_CONSUMER_REDIRECT_URI）",
+        }
+    url = build_authorize_url(
+        s.huawei_consumer_client_id, s.huawei_consumer_redirect_uri
+    )
     return {"ok": True, "data": {"mode": "oauth", "url": url}}
 
 
 @router.post("/huawei-consumer/token")
-async def huawei_consumer_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> dict:
+async def huawei_consumer_token(
+    body: OAuthCodeBody, db: Session = Depends(get_db)
+) -> dict:
     """Exchange Huawei consumer account authorization code for app JWT."""
     from app.services.oauth_huawei_consumer import (
         decode_id_token_simple,
@@ -490,7 +514,11 @@ async def huawei_consumer_token(body: OAuthCodeBody, db: Session = Depends(get_d
     s = get_settings()
     if not body.code:
         return {"ok": False, "error": "缺少 code"}
-    if not (s.huawei_consumer_client_id and s.huawei_consumer_client_secret and s.huawei_consumer_redirect_uri):
+    if not (
+        s.huawei_consumer_client_id
+        and s.huawei_consumer_client_secret
+        and s.huawei_consumer_redirect_uri
+    ):
         return {"ok": False, "error": "华为账号登录未完整配置"}
 
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -524,7 +552,9 @@ async def huawei_consumer_token(body: OAuthCodeBody, db: Session = Depends(get_d
             hw_user = await fetch_user_info(client, access_token)
             if hw_user:
                 hw_sub = hw_sub or hw_user.get("openid") or hw_user.get("unionid")
-                hw_name = hw_name or hw_user.get("nickname") or hw_user.get("displayName")
+                hw_name = (
+                    hw_name or hw_user.get("nickname") or hw_user.get("displayName")
+                )
                 hw_avatar = hw_user.get("headimgurl") or hw_user.get("avatarUrl")
 
     if not hw_sub:
