@@ -50,9 +50,7 @@ class Settings(BaseSettings):
     # Huawei OBS (optional — unset => local file storage under data/files)
     hw_ak: str | None = None
     hw_sk: str | None = None
-    hw_region: str = "cn-east-3"
-    obs_bucket: str | None = None
-    obs_endpoint: str | None = None  # e.g. https://obs.cn-east-3.myhuaweicloud.com
+    obs_url: str | None = None  # e.g. https://my-bucket.obs.cn-east-3.myhuaweicloud.com
 
     # Huawei IAM / OIDC (optional)
     oidc_issuer: str | None = None
@@ -67,6 +65,21 @@ class Settings(BaseSettings):
     oidc_userinfo_endpoint: str | None = None
     oidc_jwks_uri: str | None = None
     huawei_iam_demo: bool = False  # if true, /auth/huawei/demo issues a demo JWT
+
+    # GitHub OAuth (optional)
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    github_redirect_uri: str | None = None
+
+    # WeChat Open Platform (optional)
+    wechat_app_id: str | None = None
+    wechat_app_secret: str | None = None
+    wechat_redirect_uri: str | None = None
+
+    # Huawei Consumer Account (optional)
+    huawei_consumer_client_id: str | None = None
+    huawei_consumer_client_secret: str | None = None
+    huawei_consumer_redirect_uri: str | None = None
 
     # CodeArts Repo API (optional)
     codearts_base_url: str | None = (

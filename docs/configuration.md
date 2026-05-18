@@ -72,9 +72,7 @@ flowchart LR
 | — | `jwt_expire_minutes` | `1440` |
 | `HW_AK` | `hw_ak` | OBS Access Key |
 | `HW_SK` | `hw_sk` | OBS Secret Key |
-| `HW_REGION` | `hw_region` | `cn-east-3` |
-| `OBS_BUCKET` | `obs_bucket` | 未设则本地存储 |
-| `OBS_ENDPOINT` | `obs_endpoint` | 可选完整 endpoint URL |
+| `OBS_URL` | `obs_url` | 桶访问域名（一个 URL；与 AK/SK 一并配置） |
 | `OIDC_ISSUER` | `oidc_issuer` | |
 | `OIDC_CLIENT_ID` | `oidc_client_id` | |
 | `OIDC_CLIENT_SECRET` | `oidc_client_secret` | |
