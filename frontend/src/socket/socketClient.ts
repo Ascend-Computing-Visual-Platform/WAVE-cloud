@@ -25,6 +25,9 @@ export function connectSocket(): Socket {
   const url = resolveSocketUrl();
   socket = io(url, {
     path: "/socket.io",
+    auth: (cb) => {
+      cb({ token: localStorage.getItem("access_token") ?? "" });
+    },
     transports: ["websocket", "polling"],
     reconnection: true,
     reconnectionAttempts: Infinity,
@@ -64,4 +67,13 @@ export function connectSocket(): Socket {
   });
 
   return socket;
+}
+
+/** 订阅指定任务房间（可选；登录后已进入 user 房间，可收该用户全部任务事件） */
+export function subscribeJob(jobId: string): void {
+  getSocket()?.emit("job_subscribe", { job_id: jobId });
+}
+
+export function unsubscribeJob(jobId: string): void {
+  getSocket()?.emit("job_unsubscribe", { job_id: jobId });
 }

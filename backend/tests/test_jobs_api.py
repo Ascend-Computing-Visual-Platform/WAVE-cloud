@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+
+def test_jobs_require_auth(client: TestClient) -> None:
+    assert client.get("/api/jobs/").status_code == 401
+
+
+def test_create_list_migrate_job(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    empty = client.get("/api/jobs/", headers=auth_headers)
+    assert empty.status_code == 200
+    assert empty.json()["ok"] is True
+    assert empty.json()["data"] == []
+
+    created = client.post(
+        "/api/jobs/",
+        headers=auth_headers,
+        json={
+            "name": "yolov8n 微调",
+            "git_commit": "a1b2c3d",
+            "status": "running",
+            "mode": "local",
+        },
+    )
+    assert created.status_code == 200
+    body = created.json()
+    assert body["ok"] is True
+    job = body["data"]
+    assert job["name"] == "yolov8n 微调"
+    assert job["status"] == "running"
+    assert job["mode"] == "local"
+    assert job["git_commit"] == "a1b2c3d"
+    assert job["db_meta_version"] == "meta-1"
+
+    listed = client.get("/api/jobs/", headers=auth_headers)
+    assert len(listed.json()["data"]) == 1
+
+    migrated = client.post(
+        f"/api/jobs/{job['id']}/migrate",
+        headers=auth_headers,
+        json={},
+    )
+    assert migrated.status_code == 200
+    mig = migrated.json()["data"]
+    assert mig["accepted"] is True
+    assert mig["job"]["mode"] == "cloud"
+    assert mig["job"]["status"] == "queued"
+    assert mig["job"]["db_meta_version"] == "meta-2"
+    assert mig["job"]["obs_checkpoint_key"].startswith("local://wave/jobs/")
+
+    again = client.post(
+        f"/api/jobs/{job['id']}/migrate",
+        headers=auth_headers,
+        json={},
+    )
+    assert again.status_code == 409
+
+
+def test_patch_job_status(client: TestClient, auth_headers: dict[str, str]) -> None:
+    created = client.post(
+        "/api/jobs/",
+        headers=auth_headers,
+        json={"name": "patch me"},
+    )
+    job_id = created.json()["data"]["id"]
+    patched = client.patch(
+        f"/api/jobs/{job_id}",
+        headers=auth_headers,
+        json={"status": "succeeded"},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["data"]["status"] == "succeeded"
+
+
+def test_jobs_isolated_per_user(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"username": "job_a", "password": "password1"},
+    )
+    a_token = client.post(
+        "/api/auth/login",
+        data={"username": "job_a", "password": "password1"},
+    ).json()["data"]["access_token"]
+    a_headers = {"Authorization": f"Bearer {a_token}"}
+
+    client.post(
+        "/api/auth/register",
+        json={"username": "job_b", "password": "password1"},
+    )
+    b_token = client.post(
+        "/api/auth/login",
+        data={"username": "job_b", "password": "password1"},
+    ).json()["data"]["access_token"]
+    b_headers = {"Authorization": f"Bearer {b_token}"}
+
+    job_id = client.post(
+        "/api/jobs/",
+        headers=a_headers,
+        json={"name": "private"},
+    ).json()["data"]["id"]
+
+    assert client.get("/api/jobs/", headers=b_headers).json()["data"] == []
+    assert (
+        client.post(
+            f"/api/jobs/{job_id}/migrate", headers=b_headers, json={}
+        ).status_code
+        == 404
+    )

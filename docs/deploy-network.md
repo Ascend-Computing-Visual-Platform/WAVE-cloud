@@ -5,9 +5,9 @@
 ## 1) 确认应用监听在 `0.0.0.0:5000`
 
 - 裸机启动建议：
-  - `uvicorn app.main:app --host 0.0.0.0 --port 5000`
+  - `uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000`
 - Docker 镜像默认命令：
-  - `uvicorn app.main:app --host 0.0.0.0 --port 5000`
+  - `uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000`
 
 在服务器上检查监听地址：
 

@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
+import socketio
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import db_models  # noqa: F401
 from app.database import Base, engine
+from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import auth, datasets, editor, jobs, media, models, train
 from app.storage_local import ensure_data_dirs
 
@@ -41,3 +43,7 @@ app.include_router(api)
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
+
+
+# Socket.IO 与 FastAPI 合并 ASGI；生产/Docker 使用 uvicorn app.main:asgi_app
+asgi_app = socketio.ASGIApp(sio, other_asgi_app=app)

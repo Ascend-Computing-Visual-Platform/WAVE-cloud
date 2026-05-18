@@ -70,6 +70,17 @@ def _obs_bucket() -> str:
     return _obs_target(url.strip())[1]
 
 
+def obs_bucket_name() -> str:
+    return _obs_bucket()
+
+
+def storage_uri(storage_key: str) -> str:
+    """Logical URI for a storage key (OBS bucket or local fallback)."""
+    if obs_configured():
+        return f"obs://{obs_bucket_name()}/{storage_key}"
+    return f"local://{storage_key}"
+
+
 def obs_configured() -> bool:
     s = get_settings()
     if not (s.hw_ak and s.hw_sk and s.obs_url):

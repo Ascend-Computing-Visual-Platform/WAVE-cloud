@@ -9,7 +9,8 @@
 
 | 路径 | 用途 |
 |------|------|
-| `backend/app/main.py` | 应用实例、`/api` 路由注册、lifespan 建表 |
+| `backend/app/main.py` | FastAPI 应用、`asgi_app`（Socket.IO 合并）、lifespan 建表 |
+| `backend/app/realtime.py` | Socket.IO 服务、房间广播、`job:metrics` / `job:log` |
 | `backend/app/config.py` | `Settings` 与环境变量 |
 | `backend/app/database.py` | Engine、Session、`get_db` |
 | `backend/app/db_models.py` | ORM 模型 |
@@ -33,22 +34,26 @@
 ```
 backend/
 ├── app/
-│   ├── main.py           # FastAPI 入口
+│   ├── main.py           # FastAPI + asgi_app（Socket.IO）
+│   ├── realtime.py       # Socket.IO 事件与广播
 │   ├── config.py         # Settings（读根目录 .env）
 │   ├── database.py       # SQLAlchemy
 │   ├── db_models.py      # ORM
-│   ├── dependencies.py   # Bearer → User
+│   ├── dependencies.py   # Bearer → User、Agent 令牌校验
 │   ├── auth_utils.py
 │   ├── storage_local.py  # 本地 data/files
 │   ├── routers/          # auth, datasets, models, train, jobs, editor, media
-│   └── services/         # oidc, obs, codearts
+│   └── services/         # oidc, obs, codearts, jobs
+├── scripts/
+│   └── agent_ingest_demo.py  # Agent 上报示例
 ├── Dockerfile
 └── tests/
 ```
 
 ## 启动与生命周期
 
-- **运行**：`uvicorn app.main:app --host 0.0.0.0 --port 5000`（工作目录为 `backend/`）。
+- **运行（含 Socket.IO）**：`uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000`（工作目录为 `backend/`）。Docker 镜像默认使用 `asgi_app`。
+- **仅 HTTP 测试**：pytest 的 `TestClient` 仍挂载 `app`（FastAPI），不经过 Socket 握手。
 - **lifespan**（`main.py`）：`ensure_data_dirs()` → `Base.metadata.create_all(bind=engine)`。
 - **健康检查**：`GET /health` → `{"ok": true}`（无 `/api` 前缀）。
 
@@ -90,8 +95,12 @@ backend/
 | GET | `/api/models/{model_id}/presign-download` | Bearer | 下载 URL |
 | GET | `/api/train/repos` | Bearer | CodeArts 绑定列表 |
 | POST | `/api/train/repos` | Bearer | 创建绑定 |
-| GET | `/api/jobs/` | **无** | 占位任务列表 |
-| POST | `/api/jobs/{job_id}/migrate` | **无** | 占位迁移 |
+| GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
+| POST | `/api/jobs/` | Bearer | 创建训练任务 |
+| PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
+| POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
+| POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
+| POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |
 | POST | `/api/model/dsl/translate` | **无** | DSL → stub PyTorch |
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
@@ -120,6 +129,7 @@ backend/
 - **Bearer JWT**：`dependencies.get_current_user` 解析 `Authorization: Bearer <token>`，`sub` 为用户 id（整数）。
 - **签发**：`auth_utils.create_access_token`，HS256，`JWT_SECRET`。
 - **媒体访问**：`create_media_token` / `decode_media_token`（`typ=media`），供 `<img src>` 无 Header 场景；见 [integrations.md](integrations.md)。
+- **训练 Agent**：`dependencies.verify_job_agent` — 已配置 `JOB_AGENT_SECRET` 时要求请求头 `X-Agent-Token`；未配置时仅开发环境允许 Bearer JWT 作为兜底。
 
 ### auth_utils 函数清单
 
@@ -142,6 +152,7 @@ backend/
 | `annotation_tasks` | `AnnotationTask` | `status`, `annotation_json` |
 | `model_files` | `ModelFile` | 用户上传的模型 artifact |
 | `codearts_bindings` | `CodeArtsBinding` | 训练仓库 URL/分支 |
+| `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version` |
 
 ### ORM 关系与约束
 
@@ -150,6 +161,7 @@ erDiagram
     users ||--o{ datasets : "owner_id"
     users ||--o{ model_files : "owner_id"
     users ||--o{ codearts_bindings : "owner_id"
+    users ||--o{ training_jobs : "owner_id"
     datasets ||--o{ dataset_images : "dataset_id (cascade delete)"
     datasets ||--o{ annotation_tasks : "dataset_id (cascade delete)"
     dataset_images ||--o| annotation_tasks : "image_id (1:1, unique)"
@@ -167,6 +179,69 @@ erDiagram
 | `in_progress` | 标注中 | 前端进入标注页时 |
 | `completed` | 已完成 | 保存标注后 |
 | `skipped` | 已跳过 | 用户主动跳过 |
+
+### TrainingJob 状态与模式
+
+| 字段 | 取值 | 说明 |
+|------|------|------|
+| `status` | `queued` \| `running` \| `succeeded` \| `failed` \| `paused` | 任务生命周期 |
+| `mode` | `local` \| `cloud` | `migrate` 后变为 `cloud` 并重新 `queued` |
+
+## Socket.IO 与 Agent 上报
+
+依赖：`python-socketio`（见仓库根 `requirements.txt`）。
+
+```mermaid
+sequenceDiagram
+  participant SPA as 浏览器
+  participant SIO as Socket.IO
+  participant API as FastAPI
+  participant Agent as 训练 Agent
+
+  SPA->>SIO: connect(auth.token=JWT)
+  SIO->>SIO: enter room user:{owner_id}
+  Agent->>API: POST /api/jobs/{id}/metrics|logs<br/>X-Agent-Token
+  API->>SIO: emit job:metrics / job:log
+  SIO-->>SPA: connectionStore 更新
+```
+
+| 房间 | 成员 | 用途 |
+|------|------|------|
+| `user:{user_id}` | 该用户所有已连接客户端 | 默认接收该用户全部任务事件 |
+| `job:{job_id}` | 显式 `job_subscribe` 的客户端 | 按任务过滤（可选） |
+
+**Socket 事件（服务端 → 客户端）**
+
+| 事件 | 载荷 | 说明 |
+|------|------|------|
+| `job:metrics` | `{ epoch, loss, lr, job_id? }` | 训练指标 |
+| `job:log` | `{ line, job_id? }` | 日志行 |
+
+**Socket 事件（客户端 → 服务端）**
+
+| 事件 | 载荷 | 说明 |
+|------|------|------|
+| `job_subscribe` | `{ job_id }` | 加入 `job:{id}`（须拥有该任务） |
+| `job_unsubscribe` | `{ job_id }` | 离开任务房间 |
+
+**Agent HTTP 上报**
+
+```bash
+# 需配置 JOB_AGENT_SECRET，请求头 X-Agent-Token
+curl -X POST http://127.0.0.1:5000/api/jobs/<JOB_ID>/metrics \
+  -H "X-Agent-Token: $JOB_AGENT_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"epoch": 1, "loss": 0.52, "lr": 0.001}'
+
+curl -X POST http://127.0.0.1:5000/api/jobs/<JOB_ID>/logs \
+  -H "X-Agent-Token: $JOB_AGENT_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"line": "epoch=1 loss=0.52"}'
+```
+
+本地演示脚本：`backend/scripts/agent_ingest_demo.py`（见 [development-and-ci.md](development-and-ci.md)）。
+
+> **注意**：未使用 `asgi_app` 启动时，REST API 仍可用，但 Socket.IO 与监控页实时推送不可用。
 
 ## 文件上传与预签名流程
 

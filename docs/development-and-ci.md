@@ -38,7 +38,7 @@
 
 ```bash
 cp .env.example .env
-# 编辑 .env：至少 JWT_SECRET；开发可 HUAWEI_IAM_DEMO=true
+# 编辑 .env：至少 JWT_SECRET；开发可 HUAWEI_IAM_DEMO=true、JOB_AGENT_SECRET（监控联调）
 
 docker compose up --build
 # 后台：docker compose up --build -d
@@ -64,10 +64,27 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 source .venv/bin/activate   # Linux/macOS
 pip install -r ../requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
+uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 ```
 
 工作目录为 `backend/`；`.env` 放在**仓库根**即可被 `config.py` 加载。
+
+> 必须使用 **`asgi_app`** 才能启用 Socket.IO；`app.main:app` 仅 REST，监控页 Socket 会一直 offline。
+
+### 训练监控联调（Socket + Agent）
+
+1. 登录前端 → **任务与迁移** 新建任务，记下 `job_id`。
+2. 打开 **训练监控**，确认连接徽标为 **online**。
+3. 在仓库根配置 `JOB_AGENT_SECRET` 后执行：
+
+```bash
+# 示例：向后端推送 5 步假指标/日志
+set JOB_AGENT_SECRET=your-secret   # Windows
+export JOB_AGENT_SECRET=your-secret # Linux/macOS
+python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
+```
+
+曲线与日志 tail 应随上报更新。详见 [backend.md](backend.md)「Socket.IO 与 Agent 上报」。
 
 ### 前端
 

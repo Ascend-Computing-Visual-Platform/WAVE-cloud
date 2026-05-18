@@ -19,6 +19,9 @@
 | `backend/app/routers/media.py` | 本地文件 HTTP 代理 |
 | `backend/app/auth_utils.py` | 应用 JWT、媒体 token |
 | `backend/app/services/codearts.py` | CodeArts 仓库 API |
+| `backend/app/realtime.py` | Socket.IO、`job:metrics` / `job:log` |
+| `backend/app/routers/jobs.py` | 训练任务、迁移、Agent 上报 |
+| `backend/scripts/agent_ingest_demo.py` | Agent 上报演示脚本 |
 | `frontend/src/pages/AuthCallback.tsx` | 统一 OAuth 回调页 |
 | `frontend/src/pages/Login.tsx` | 登录页（多 provider 按钮） |
 
@@ -308,7 +311,32 @@ sequenceDiagram
 
 API 调用：`GET {codearts_base_url}/v4/repos` + `PRIVATE-TOKEN` header。
 
-**无真实训练任务调度**；监控页主要消费前端 UI 与占位 jobs API。
+---
+
+## 训练任务与实时监控
+
+| 能力 | 路径 / 模块 |
+|------|-------------|
+| 任务持久化 | `training_jobs` 表、`routers/jobs.py` |
+| 迁移云端 | `POST /api/jobs/{id}/migrate`（Bearer） |
+| Agent 上报 | `POST /api/jobs/{id}/metrics`、`/logs`（`X-Agent-Token`） |
+| 实时推送 | `app/realtime.py` → Socket 事件 `job:metrics`、`job:log` |
+
+### 环境变量
+
+| 变量 | 说明 |
+|------|------|
+| `JOB_AGENT_SECRET` | Agent HTTP 上报密钥；与请求头 `X-Agent-Token` 一致 |
+
+未配置 `JOB_AGENT_SECRET` 时，上报接口在开发环境可接受 Bearer JWT（不推荐生产）。
+
+### 数据流
+
+1. 浏览器 Socket 连接时提交应用 JWT，进入 `user:{owner_id}` 房间。
+2. 桌面/训练进程 Agent 调用 metrics/logs API（无需用户 Cookie，仅需 Agent 密钥与 `job_id`）。
+3. 后端向 `user:{owner_id}` 与 `job:{job_id}` 广播，前端 `MonitorPage` 与 `connectionStore` 消费。
+
+**云训练调度 worker** 尚未接入；`migrate` 仅更新数据库状态（`mode=cloud`, `status=queued`）。演示上报见 `backend/scripts/agent_ingest_demo.py` 与 [development-and-ci.md](development-and-ci.md)。
 
 ---
 

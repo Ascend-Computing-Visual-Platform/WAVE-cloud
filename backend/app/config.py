@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     )
     codearts_token: str | None = None
 
+    # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
+    job_agent_secret: str | None = None
+
     data_dir: str = Field(default_factory=_default_data_dir)
 
 

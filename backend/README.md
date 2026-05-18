@@ -34,6 +34,7 @@
 
 - **华为 OBS**：`HW_AK`、`HW_SK`、`OBS_URL`；未配置时在本地 `data/files` 存文件，预签名接口返回带 `tk` 的本地媒体 URL。
 - **CodeArts**：`CODEARTS_BASE_URL`、`CODEARTS_TOKEN`（可选；未配置则仓库元数据为占位）。
+- **训练 Agent**：`JOB_AGENT_SECRET` — `POST /api/jobs/{id}/metrics|logs` 请求头 `X-Agent-Token`；事件经 Socket.IO 推送到已登录前端。
 
 ## 启动
 
@@ -42,16 +43,27 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate   # Windows
 pip install -r ..\requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
+uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 ```
 
 生产环境建议关闭自动重载：
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 5000
+uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000
 ```
 
-前端 `npm run dev` 会通过 Vite 将 `/api` 代理到本服务；前端环境变量从**仓库根目录**的 `.env*` 读取。
+> Socket.IO 与 REST 合并为 `asgi_app`；勿使用 `app.main:app` 启动，否则监控页 WebSocket 不可用。
+
+前端 `npm run dev` 会将 `/api` 与 `/socket.io` 代理到本服务；环境变量从**仓库根目录**的 `.env*` 读取。
+
+### Agent 上报演示
+
+```bash
+# 仓库根 .env 中设置 JOB_AGENT_SECRET 后
+python backend/scripts/agent_ingest_demo.py --job-id <任务UUID> --steps 10
+```
+
+详见 [`docs/backend.md`](../docs/backend.md)、[`docs/development-and-ci.md`](../docs/development-and-ci.md)。
 
 ## 健康检查
 

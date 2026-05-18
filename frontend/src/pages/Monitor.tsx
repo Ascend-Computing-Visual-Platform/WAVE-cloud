@@ -56,7 +56,7 @@ export function MonitorPage() {
       <div>
         <h1 className="text-xl font-semibold text-white">训练监控</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          AntV G2Plot 曲线 + Socket.io（`job:metrics` / `job:log`）；Mock 开启时本地定时注入假数据
+          AntV G2Plot + Socket.io（`job:metrics` / `job:log`）；真实联调时由 Agent 上报，经后端广播
         </p>
       </div>
       <div className="rounded-xl border border-white/10 bg-zinc-900/30 p-4">
