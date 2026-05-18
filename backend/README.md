@@ -32,7 +32,7 @@
 
 ### 其它
 
-- **华为 OBS**：`HW_AK`、`HW_SK`、`HW_REGION`、`OBS_BUCKET`；未配置时在本地 `data/files` 存文件，预签名接口返回带 `tk` 的本地媒体 URL。
+- **华为 OBS**：`HW_AK`、`HW_SK`、`OBS_URL`；未配置时在本地 `data/files` 存文件，预签名接口返回带 `tk` 的本地媒体 URL。
 - **CodeArts**：`CODEARTS_BASE_URL`、`CODEARTS_TOKEN`（可选；未配置则仓库元数据为占位）。
 
 ## 启动

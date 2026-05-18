@@ -117,7 +117,7 @@ flowchart LR
 
 | 场景 | 上传目标 | 访问方式 |
 |------|----------|----------|
-| OBS 已配置（`HW_AK` + `HW_SK` + `OBS_BUCKET`） | 华为 OBS | HTTPS 预签名 URL（有效期 24h） |
+| OBS 已配置（`HW_AK` + `HW_SK` + `OBS_URL`） | 华为 OBS | HTTPS 预签名 URL（有效期 24h） |
 | OBS 未配置 | `backend/data/files/` | `/api/media/*?tk=` 媒体 JWT |
 
 `storage_local.py` 提供防路径穿越的本地存储；`obs.py` 提供 OBS 预签名和直传。

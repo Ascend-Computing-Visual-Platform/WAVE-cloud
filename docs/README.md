@@ -6,7 +6,7 @@
 
 **WAVE-cloud** 是 Web 控制台 monorepo：React 19 + Vite（`frontend/`）+ FastAPI（`backend/`），面向数据集标注、模型文件、训练仓库绑定等能力，并预留华为 IAM/OIDC、OBS、GaussDB、CodeArts 集成位。
 
-> **命名说明**：**WAVE** 为本产品定名，与 NIST ACVP（密码学验证标准）无关。仓库根 `scripts/mimo_cursor_proxy.py` 是 Cursor 开发辅助工具，**不属于**产品 API。
+**命名约定**：产品展示名（UI、浏览器标题）为 **WAVE**；工程/文档/包名为 **WAVE-cloud**，Git 仓库目录为 `wave-cloud`。
 
 ## Agent 推荐阅读顺序
 
@@ -52,7 +52,7 @@
 | 跑本地测试 | [development-and-ci.md](development-and-ci.md) | `backend/tests/`, `frontend/tests/` |
 | 改 CI 流水线 | [development-and-ci.md](development-and-ci.md) | `.github/workflows/ci.yml`, `scripts/ci-local.*` |
 | 切换数据库 | [configuration.md](configuration.md) | `DATABASE_URL`, `backend/app/config.py` |
-| 配置 OBS 存储 | [integrations.md](integrations.md) | `HW_AK`, `HW_SK`, `OBS_BUCKET` |
+| 配置 OBS 存储 | [integrations.md](integrations.md) | `HW_AK`, `HW_SK`, `OBS_URL` |
 
 ## 仓库关键路径（速查）
 

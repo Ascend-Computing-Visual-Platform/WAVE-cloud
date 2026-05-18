@@ -1,6 +1,7 @@
 ﻿import { useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ConnectionBadge } from "@/components/ConnectionBadge";
+import { PRODUCT_NAME } from "@/brand";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
@@ -20,7 +21,7 @@ export function AppLayout() {
     <div className="flex min-h-full bg-zinc-950 text-zinc-50">
       <aside className="w-64 shrink-0 border-r border-white/10 bg-zinc-950/80 p-4">
         <div className="mb-6">
-          <div className="text-sm font-semibold tracking-wide text-white">EdgeDistillDet</div>
+          <div className="text-sm font-semibold tracking-wide text-white">{PRODUCT_NAME}</div>
           <div className="mt-1 text-xs text-zinc-400">表现与交互层</div>
         </div>
         <nav className="flex flex-col gap-1">

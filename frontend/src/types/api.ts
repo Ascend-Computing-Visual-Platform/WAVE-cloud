@@ -6,6 +6,8 @@ export type UserProfile = {
   id: number;
   username: string;
   display_name?: string | null;
+  email?: string | null;
+  avatar_url?: string | null;
   created_at?: string;
 };
 
