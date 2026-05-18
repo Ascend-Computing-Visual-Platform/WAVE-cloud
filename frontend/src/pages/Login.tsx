@@ -2,7 +2,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   githubAuthorize,
-  huaweiAuthorize,
   huaweiConsumerAuthorize,
   huaweiDemoLogin,
   login,
