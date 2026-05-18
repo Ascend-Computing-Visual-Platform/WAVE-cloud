@@ -11,6 +11,17 @@ export async function listJobs(): Promise<JobItem[]> {
   return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs"));
 }
 
+export async function getJob(jobId: string): Promise<JobItem> {
+  if (isMockEnabled()) {
+    const res = await mockJobs();
+    if (!res.ok) throw new Error(res.error);
+    const found = res.data.find((j) => j.id === jobId);
+    if (!found) throw new Error("任务不存在");
+    return found;
+  }
+  return unwrapApi(api.get<ApiEnvelope<JobItem>>(`/jobs/${jobId}`));
+}
+
 export async function createJob(body: {
   name: string;
   git_commit?: string;
@@ -31,6 +42,26 @@ export async function createJob(body: {
     };
   }
   return unwrapApi(api.post<ApiEnvelope<JobItem>>("/jobs", body));
+}
+
+export async function patchJob(
+  jobId: string,
+  body: { status?: JobItem["status"]; git_commit?: string; obs_checkpoint_key?: string },
+): Promise<JobItem> {
+  if (isMockEnabled()) {
+    const res = await mockJobs();
+    if (!res.ok) throw new Error(res.error);
+    return { ...res.data[0], id: jobId, ...body, updated_at: new Date().toISOString() };
+  }
+  return unwrapApi(api.patch<ApiEnvelope<JobItem>>(`/jobs/${jobId}`, body));
+}
+
+/** 控制面：标记本地任务 running（不启动真实训练进程） */
+export async function startLocalJob(jobId: string): Promise<JobItem> {
+  if (isMockEnabled()) {
+    return patchJob(jobId, { status: "running" });
+  }
+  return unwrapApi(api.post<ApiEnvelope<JobItem>>(`/jobs/${jobId}/start`, {}));
 }
 
 export async function migrateJob(jobId: string): Promise<void> {

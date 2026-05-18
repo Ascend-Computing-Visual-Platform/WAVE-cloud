@@ -43,8 +43,8 @@ React 19、TypeScript、Vite 6、Tailwind CSS 4、React Router 7、Axios、@xyfl
 | `/editor` | `GraphEditorPage`（lazy） | 是 | 工作流/DSL 图编辑 |
 | `/models` | `ModelsPage`（lazy） | 是 | 模型文件 |
 | `/train/repos` | `TrainReposPage`（lazy） | 是 | 训练仓库绑定 |
-| `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控 UI |
-| `/jobs` | `JobsPage`（lazy） | 是 | 训练任务列表、迁移云端 |
+| `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控；`?job=` 选任务、Socket 过滤 |
+| `/jobs` | `JobsPage`（lazy） | 是 | 任务 CRUD、本地运行、迁移、跳转监控 |
 | `*` | 重定向到 `/datasets` | — | — |
 
 重页面使用 `React.lazy` + `Suspense`，fallback 为「加载中…」。
@@ -68,7 +68,7 @@ isMockEnabled(): VITE_USE_MOCK === "true"
 | `api/datasets.ts` | 数据集、图片、任务、标注、导出 | `Datasets`, `Annotate` |
 | `api/models.ts` | 模型列表、上传、预签名 | `Models` |
 | `api/train.ts` | CodeArts 仓库 | `TrainRepos` |
-| `api/jobs.ts` | 任务列表、创建、迁移 | `Jobs` |
+| `api/jobs.ts` | 列表、详情、创建、patch、start、migrate | `Jobs`, `Monitor` |
 | `api/editor.ts` | DSL 翻译 | `GraphEditor` |
 | `api/workflow.ts` | 工作流校验 | `GraphEditor` |
 

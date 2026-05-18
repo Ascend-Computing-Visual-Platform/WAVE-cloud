@@ -148,8 +148,12 @@ export function GraphEditorPage() {
       <div>
         <h1 className="text-xl font-semibold text-white">模型画布（React Flow）</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          ComfyUI 风格：节点带类型化端口概念；导出 DSL JSON → 后端翻译；并支持 workflow JSON 校验。
+          ComfyUI 风格构图；DSL 导出与 workflow 校验已接通。PyTorch 生成走后端算法接口（当前 stub 预览，契约不变）。
         </p>
+      </div>
+      <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+        算法接口保持不动：<code className="text-amber-50">POST /api/model/dsl/translate</code>、
+        <code className="text-amber-50">POST /api/model/workflow/validate</code> — 翻译结果为占位预览。
       </div>
       {err ? <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div> : null}
       {wfMsg ? <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">{wfMsg}</div> : null}
