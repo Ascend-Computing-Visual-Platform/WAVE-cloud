@@ -98,6 +98,16 @@ def create_job(
     return {"ok": True, "data": jobs_service.job_to_dict(job)}
 
 
+@router.get("/{job_id}")
+def get_job(
+    job_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    job = _get_owned_job(db, user, job_id)
+    return {"ok": True, "data": jobs_service.job_to_dict(job)}
+
+
 @router.patch("/{job_id}")
 def patch_job(
     job_id: str,
@@ -159,6 +169,32 @@ async def ingest_logs(
         "ok": True,
         "data": {"accepted": True, "job_id": job.id, "count": len(lines)},
     }
+
+
+@router.post("/{job_id}/start")
+async def start_local(
+    job_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """控制面：标记本地任务为 running，并推送一条日志；不启动真实训练进程。"""
+    job = _get_owned_job(db, user, job_id)
+    if job.mode != "local":
+        raise HTTPException(status_code=409, detail="仅本地模式任务可本地运行")
+    if job.status not in ("queued", "paused"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"当前状态 {job.status} 不可启动，需为 queued 或 paused",
+        )
+    job.status = "running"
+    db.commit()
+    db.refresh(job)
+    await emit_job_log(
+        job.id,
+        job.owner_id,
+        f"[control] 任务「{job.name}」已标记为本地运行，等待 Agent 执行训练",
+    )
+    return {"ok": True, "data": jobs_service.job_to_dict(job)}
 
 
 @router.post("/{job_id}/migrate")

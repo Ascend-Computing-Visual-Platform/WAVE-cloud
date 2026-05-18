@@ -75,6 +75,28 @@ def test_patch_job_status(client: TestClient, auth_headers: dict[str, str]) -> N
     assert patched.json()["data"]["status"] == "succeeded"
 
 
+def test_get_job_and_start_local(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs/",
+        headers=auth_headers,
+        json={"name": "start me", "git_commit": "abc1234"},
+    )
+    job_id = created.json()["data"]["id"]
+
+    got = client.get(f"/api/jobs/{job_id}", headers=auth_headers)
+    assert got.status_code == 200
+    assert got.json()["data"]["git_commit"] == "abc1234"
+
+    started = client.post(f"/api/jobs/{job_id}/start", headers=auth_headers, json={})
+    assert started.status_code == 200
+    assert started.json()["data"]["status"] == "running"
+
+    again = client.post(f"/api/jobs/{job_id}/start", headers=auth_headers, json={})
+    assert again.status_code == 400
+
+
 def test_jobs_isolated_per_user(client: TestClient) -> None:
     client.post(
         "/api/auth/register",

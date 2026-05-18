@@ -97,7 +97,9 @@ backend/
 | POST | `/api/train/repos` | Bearer | 创建绑定 |
 | GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
 | POST | `/api/jobs/` | Bearer | 创建训练任务 |
+| GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
 | PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
+| POST | `/api/jobs/{job_id}/start` | Bearer | 控制面：标记本地任务 `running`（不启训练进程） |
 | POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
 | POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
 | POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |

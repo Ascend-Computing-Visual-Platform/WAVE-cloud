@@ -53,17 +53,19 @@ export function connectSocket(): Socket {
     useConnectionStore.getState().setSocketState("offline", err.message);
   });
 
-  socket.on("job:log", (payload: { line?: string } | string) => {
+  socket.on("job:log", (payload: { line?: string; job_id?: string } | string) => {
     const line = typeof payload === "string" ? payload : payload.line;
     if (!line) return;
-    useConnectionStore.getState().pushLog(line);
+    const jobId = typeof payload === "object" ? payload.job_id : undefined;
+    useConnectionStore.getState().pushLog(line, jobId);
   });
 
-  socket.on("job:metrics", (payload: { epoch?: number; loss?: number; lr?: number }) => {
+  socket.on("job:metrics", (payload: { epoch?: number; loss?: number; lr?: number; job_id?: string }) => {
     const loss = typeof payload.loss === "number" ? payload.loss : 0;
     const lr = typeof payload.lr === "number" ? payload.lr : 0;
     const t = typeof payload.epoch === "number" ? payload.epoch : Date.now();
-    useConnectionStore.getState().pushMetric({ t, loss, lr });
+    const jobId = payload.job_id;
+    useConnectionStore.getState().pushMetric({ t, loss, lr, jobId });
   });
 
   return socket;

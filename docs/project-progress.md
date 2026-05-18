@@ -49,20 +49,20 @@
 
 ```mermaid
 pie title 四层能力加权完成度（估算）
-    "表现与交互层" : 72
-    "控制与路由层" : 58
+    "表现与交互层" : 78
+    "控制与路由层" : 62
     "资产与存储层" : 55
-    "计算执行层" : 18
+    "计算执行层" : 20
 ```
 
 | 维度 | 状态 | 完成度（估算） | 说明 |
 |------|------|----------------|------|
-| 表现与交互层 | 🟡 进行中 | **~72%** | 主要页面与 Mock/真实 API 已通；监控依赖后端 Socket |
-| 控制与路由层 | 🟡 进行中 | **~58%** | 认证/数据集/任务/Socket 已实现；DSL 翻译与真调度未落地 |
+| 表现与交互层 | 🟡 进行中 | **~78%** | 任务↔监控联动、按 job 过滤 Socket；图编辑算法接口仍为 stub |
+| 控制与路由层 | 🟡 进行中 | **~62%** | 任务 GET/start/migrate + Socket + Agent 上报；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
-| 计算执行层 | 🔴 早期 | **~18%** | 无桌面 Agent 仓库；仅有 HTTP 上报 + 演示脚本 |
-| **四条数据流** | 🟡 | **~45%** | 3.1 较好；3.2/3.3/3.4 多为 UI + API 骨架 |
-| **三攻坚点** | 🟡 | **~35%** | JWT/媒体令牌部分满足 4.1；4.2/4.3 仅局部 |
+| 计算执行层 | 🔴 早期 | **~20%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本 |
+| **四条数据流** | 🟡 | **~50%** | 3.1/3.3 联调路径可演示；3.2 算法占位；3.4 仅 migrate 状态 |
+| **三攻坚点** | 🟡 | **~38%** | 三位一体字段可在任务/监控页展示；事务与 STS 未做 |
 
 图例：🟢 基本可用 · 🟡 部分实现/占位 · 🔴 未开始或仅设计
 
@@ -76,8 +76,8 @@ pie title 四层能力加权完成度（估算）
 |----------|------|------------|
 | 数据集标注、大图预览 | 🟢 | `AnnotatePage`、`/api/datasets` 上传/预签名/标注任务 |
 | 低代码图元编辑器 (React-Flow) | 🟡 | `GraphEditorPage` + xyflow；DSL 提交有，**翻译为 stub** |
-| 看板监控 (Loss/日志) | 🟡 | `MonitorPage` + AntV G2Plot + Socket.IO；**需 Agent 或演示脚本喂数** |
-| 任务与迁移 UI | 🟢 | `JobsPage`：列表/创建/迁移云端（DB 真实） |
+| 看板监控 (Loss/日志) | 🟢 | `MonitorPage`：任务选择、`job_subscribe`、按 job 过滤、Socket 状态 |
+| 任务与迁移 UI | 🟢 | `JobsPage`：创建（含 commit）、**本地运行**、监控链接、迁移云端 |
 | 模型文件管理 | 🟢 | `ModelsPage` + `/api/models` |
 | 训练仓库绑定 | 🟡 | `TrainReposPage`；元数据无 token 时为 stub |
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
@@ -93,7 +93,7 @@ pie title 四层能力加权完成度（估算）
 | IAM / JWT 鉴权 | 🟢 | `get_current_user`、华为 OIDC、`HUAWEI_IAM_DEMO` |
 | DSL → PyTorch | 🔴 | `POST /api/model/dsl/translate` **固定 stub 代码** |
 | 工作流校验 | 🟡 | 仅校验边是否指向存在节点 |
-| 任务调度 / 分发 | 🟡 | `TrainingJob` 表 + CRUD + `migrate` 改状态；**无 worker/GPU 拉起** |
+| 任务调度 / 分发 | 🟡 | CRUD + `POST .../start`（控制面）+ `migrate`；**无 worker/GPU 拉起** |
 | 实时推送 (Socket.io) | 🟢 | `app/realtime.py` + `asgi_app`；`job:metrics` / `job:log` |
 | Agent 上报入口 | 🟢 | `POST /api/jobs/{id}/metrics|logs` + `JOB_AGENT_SECRET` |
 | 大模型 / CodeArts AI 编排 | 🔴 | 未调用 CodeArts 智能体生成/审查 |
@@ -155,8 +155,8 @@ flowchart LR
 
 | 步骤 | 状态 | 备注 |
 |------|------|------|
-| 画布 → DSL JSON | 🟡 | 前端图编辑可产出结构 |
-| DSL → PyTorch | 🔴 | 后端 stub |
+| 画布 → DSL JSON | 🟢 | 前端图编辑导出/导入 DSL |
+| DSL → PyTorch | 🔴 | 后端 stub（**算法接口契约保持不动**） |
 | CodeArts AI 优化/补全 | 🔴 | 未接 |
 | 提交 CodeArts Repo | 🔴 | 仅绑定列表，无 push API 流程 |
 | 超参 JSON → OBS | 🔴 | 未与构图闭环串联 |
@@ -167,13 +167,13 @@ flowchart LR
 
 | 步骤 | 状态 | 备注 |
 |------|------|------|
-| 网页「本地运行」→ Agent | 🔴 | 无 WebSocket 指令下发 |
+| 网页「本地运行」→ Agent | 🟡 | `POST /api/jobs/{id}/start` 标记 running + 日志；**无 Agent 拉指令** |
 | Agent 拉 CodeArts / 缓存 OBS | 🔴 | 未实现 |
 | Docker 训练 + 日志/指标 | 🔴 | 无容器编排 |
-| 指标/日志 → 网页 | 🟡 | **HTTP 上报 → Socket 广播** 已通；`agent_ingest_demo.py` 可演示 |
+| 指标/日志 → 网页 | 🟢 | HTTP 上报 → Socket；监控页选任务过滤；`agent_ingest_demo.py` 可演示 |
 | checkpoint 异步上传 OBS | 🔴 | 迁移时仅生成 checkpoint **URI 字段**，无实际上传 |
 
-**完成度：~30%**
+**完成度：~42%**
 
 ### 4.4 云端迁移接力流 (3.4)
 

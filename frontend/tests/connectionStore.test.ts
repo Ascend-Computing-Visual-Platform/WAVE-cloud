@@ -6,6 +6,7 @@ describe("useConnectionStore", () => {
     useConnectionStore.setState({
       socketState: "offline",
       lastError: undefined,
+      activeJobId: undefined,
       logLines: [],
       metrics: [],
     });
@@ -31,6 +32,19 @@ describe("useConnectionStore", () => {
     expect(metrics).toHaveLength(2000);
     expect(metrics[0]?.t).toBe(10);
     expect(metrics.at(-1)?.t).toBe(2009);
+  });
+
+  it("filters events when activeJobId is set", () => {
+    useConnectionStore.setState({ activeJobId: "job-a" });
+    const { pushLog, pushMetric } = useConnectionStore.getState();
+    pushLog("for a", "job-a");
+    pushLog("for b", "job-b");
+    pushMetric({ t: 1, loss: 0.1, lr: 0, jobId: "job-a" });
+    pushMetric({ t: 2, loss: 0.2, lr: 0, jobId: "job-b" });
+    const state = useConnectionStore.getState();
+    expect(state.logLines).toEqual(["for a"]);
+    expect(state.metrics).toHaveLength(1);
+    expect(state.metrics[0]?.t).toBe(1);
   });
 
   it("resetRuntime clears logs and metrics", () => {
