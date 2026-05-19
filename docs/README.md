@@ -14,9 +14,10 @@
 |------|------|------|
 | 1 | [project-progress.md](project-progress.md) | **愿景 vs 当前进度**（四层、四流、攻坚点） |
 | 2 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
-| 3 | 按任务选读下方「常见任务」对应专题 | — |
-| 4 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
-| 5 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
+| 3 | [copilot.md](copilot.md)（若做 AI 编排 / 审批） | Copilot 与 Training Agent 区分、LangGraph 流 |
+| 4 | 按任务选读下方「常见任务」对应专题 | — |
+| 5 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
+| 6 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
 
 ## 文档地图
 
@@ -31,6 +32,7 @@
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI 脚本 |
 | [mimo-proxy.md](mimo-proxy.md) | MiMo Cursor 代理（独立工具） |
 | [deploy-network.md](deploy-network.md) | 远程无法访问 `:5000` 的网络排查 |
+| [copilot.md](copilot.md) | LangGraph Copilot 助手、审批流、Tool、联调 |
 
 ## 常见任务 → 读哪篇 → 改哪里
 
@@ -47,6 +49,7 @@
 | 区分占位 API | [architecture-overview.md](architecture-overview.md) | `editor.py`, datasets `format=coco` |
 | 训练任务 / 迁移 | [backend.md](backend.md) | `backend/app/routers/jobs.py`, `db_models.TrainingJob` |
 | Agent 上报 / 监控联调 | [backend.md](backend.md), [development-and-ci.md](development-and-ci.md) | `JOB_AGENT_SECRET`, `scripts/agent_ingest_demo.py` |
+| Copilot 一句话训练 / 审批 | [copilot.md](copilot.md) | `backend/app/copilot/`, `frontend/src/pages/Copilot.tsx` |
 | Cursor + MiMo | [mimo-proxy.md](mimo-proxy.md) | `scripts/mimo_cursor_proxy.py` |
 | 服务器 API 不可达 | [deploy-network.md](deploy-network.md) | `docker-compose.yml`, 防火墙 |
 | 改 ORM 模型 / 数据库 | [backend.md](backend.md) | `backend/app/db_models.py`, `backend/app/database.py` |

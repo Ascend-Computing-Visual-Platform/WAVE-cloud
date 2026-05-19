@@ -15,12 +15,31 @@ os.environ["HUAWEI_IAM_DEMO"] = "true"
 os.environ["DATABASE_URL"] = f"sqlite:///{(_test_root / 'test.db').as_posix()}"
 os.environ["DATA_DIR"] = str(_test_root / "files")
 os.environ["JOB_AGENT_SECRET"] = "test-agent-secret"
+os.environ["COPILOT_ENABLED"] = "true"
 
 from app.config import get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _copilot_inmemory_ckpt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[None, None, None]:
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from app.copilot import graph as copilot_graph
+    from app.copilot.checkpointer import get_checkpointer
+
+    saver = MemorySaver()
+    get_checkpointer.cache_clear()
+    monkeypatch.setattr("app.copilot.checkpointer.get_checkpointer", lambda: saver)
+    copilot_graph._compiled_graph = None
+    yield
+    copilot_graph._compiled_graph = None
+    get_checkpointer.cache_clear()
 
 
 @pytest.fixture(autouse=True)

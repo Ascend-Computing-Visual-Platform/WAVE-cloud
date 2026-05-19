@@ -146,6 +146,7 @@ flowchart LR
 | 模型文件列表/上传/下载预签名 | `/api/models` |
 | CodeArts 仓库绑定与元数据（可 stub 元数据） | `/api/train` |
 | 训练任务 CRUD、迁移、Agent 上报 | `/api/jobs` |
+| Copilot（LangGraph 编排、审批、流水线配置） | `/api/copilot` |
 | Socket.IO 训练监控推送 | `app/realtime.py` + `asgi_app` |
 | 本地媒体代理 | `/api/media` |
 | 健康检查 | `GET /health` |
@@ -158,6 +159,21 @@ flowchart LR
 | 工作流校验 | 仅校验边是否指向存在节点 | `/api/model/workflow/validate` |
 | COCO 导出 | `format=coco` 返回带 `stub: true` 的结构 | `datasets.py` `export_annotations` |
 | 真实云训练流水线 / 调度 worker | 未接入；`migrate` 仅更新 DB 状态 | — |
+| Copilot 真实 LLM / 训练执行 / 部署 | 图与 Tool 框架已接入；DSL/压缩/云 worker 仍为 stub 或控制面 | `app/copilot/` |
+
+```mermaid
+flowchart LR
+  UI[Copilot 页 /copilot] --> API[/api/copilot]
+  API --> LG[LangGraph]
+  LG --> Tools[内部 Tools]
+  Tools --> CP[数据集 / 任务 / DSL]
+  LG --> HITL[用户审批]
+  CP --> Jobs[/api/jobs start migrate]
+  TrainAgent[Training Agent HTTP] --> Jobs
+  Jobs --> SIO[Socket.IO 监控]
+```
+
+> **Training Agent**（边车上报）与 **Copilot**（LLM 编排）职责分离；Copilot 可触发 `start`/`migrate`，不替代 metrics/logs 上报。
 
 > **路由易错点**：图编辑器 API 前缀是 **`/api/model`**（单数），模型文件 API 是 **`/api/models`**（复数）。
 
@@ -175,6 +191,7 @@ flowchart LR
 ## 相关文档
 
 - [project-progress.md](project-progress.md) — 愿景四层/四流与实现进度对照
+- [copilot.md](copilot.md) — LangGraph Copilot 全流程助手（与 Training Agent 区分）
 - [backend.md](backend.md) — API 与模块结构
 - [frontend.md](frontend.md) — 页面与 API 客户端
 - [integrations.md](integrations.md) — 华为云与媒体访问

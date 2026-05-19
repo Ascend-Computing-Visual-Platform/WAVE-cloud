@@ -75,6 +75,7 @@ backend/
 | `/api/jobs` | `routers/jobs.py` | jobs |
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
+| `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
 
 ## 完整端点表
 
@@ -112,6 +113,14 @@ backend/
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
 | GET | `/api/media/model-file?tk=` | 媒体 JWT | 本地模型文件流 |
+| GET | `/api/copilot/sessions` | Bearer | Copilot 会话列表 |
+| POST | `/api/copilot/sessions` | Bearer | 创建会话（可选 `goal`） |
+| GET | `/api/copilot/sessions/{id}` | Bearer | 会话详情（含 `pipeline_config`、待审批） |
+| POST | `/api/copilot/sessions/{id}/messages` | Bearer | 发送消息，运行 LangGraph 一轮 |
+| POST | `/api/copilot/sessions/{id}/messages/stream` | Bearer | 同上，SSE 流式事件 |
+| POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
+
+> **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
 
 ## 统一响应约定
 
@@ -366,6 +375,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 相关文档
 
+- [copilot.md](copilot.md) — LangGraph Copilot、审批流、Tool 与白名单脚本
 - [integrations.md](integrations.md) — OIDC、OBS、媒体 token
 - [configuration.md](configuration.md) — `Settings` 与环境变量
 - [architecture-overview.md](architecture-overview.md) — stub 清单

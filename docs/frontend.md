@@ -45,6 +45,7 @@ React 19、TypeScript、Vite 6、Tailwind CSS 4、React Router 7、Axios、@xyfl
 | `/train/repos` | `TrainReposPage`（lazy） | 是 | 训练仓库绑定 |
 | `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控；`?job=` 选任务、Socket 过滤 |
 | `/jobs` | `JobsPage`（lazy） | 是 | 任务 CRUD、本地运行、迁移、跳转监控 |
+| `/copilot` | `CopilotPage`（lazy） | 是 | AI 助手：对话、流水线配置、敏感操作审批 |
 | `*` | 重定向到 `/datasets` | — | — |
 
 重页面使用 `React.lazy` + `Suspense`，fallback 为「加载中…」。
@@ -69,6 +70,7 @@ isMockEnabled(): VITE_USE_MOCK === "true"
 | `api/models.ts` | 模型列表、上传、预签名 | `Models` |
 | `api/train.ts` | CodeArts 仓库 | `TrainRepos` |
 | `api/jobs.ts` | 列表、详情、创建、patch、start、migrate | `Jobs`, `Monitor` |
+| `api/copilot.ts` | 会话、消息、审批、SSE 流 | `Copilot` |
 | `api/editor.ts` | DSL 翻译 | `GraphEditor` |
 | `api/workflow.ts` | 工作流校验 | `GraphEditor` |
 
@@ -173,6 +175,7 @@ npm run build   # 输出 frontend/dist/
 
 ## 相关文档
 
+- [copilot.md](copilot.md) — `/copilot` 页面、SSE、审批 UI
 - [backend.md](backend.md) — REST 端点表
 - [configuration.md](configuration.md) — `VITE_*` 变量
 - [development-and-ci.md](development-and-ci.md) — 本地启动
