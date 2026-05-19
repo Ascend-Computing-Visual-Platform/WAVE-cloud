@@ -115,7 +115,6 @@ export function LoginPage() {
   return (
     <div className="flex min-h-full items-center justify-center bg-zinc-950 p-6 text-zinc-50">
       <div className="w-full max-w-md md:max-w-3xl rounded-2xl border border-white/10 bg-zinc-900/40 p-6 md:p-8 shadow-2xl ring-1 ring-white/10 backdrop-blur">
-        
         {/* Header */}
         <div className="mb-6 text-center">
           <div className="text-2xl font-bold tracking-wide text-white">{PRODUCT_NAME}</div>
@@ -123,7 +122,6 @@ export function LoginPage() {
 
         {/* 双栏布局 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-0 md:divide-x md:divide-white/10">
-          
           {/* 左侧栏：原生登录 / 注册表单 */}
           <div className="md:pr-8 flex flex-col justify-between">
             <div>
