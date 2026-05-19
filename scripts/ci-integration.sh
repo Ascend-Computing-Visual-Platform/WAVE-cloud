@@ -29,7 +29,7 @@ cd "$ROOT/frontend"
 npm ci
 npm run test
 npm run build
-test -f "$ROOT/frontend/dist/index.html"
+test -f "$ROOT/frontend/dist/index.html" # 检查构建产物是否存在
 
 # 2. 后端体检（将裸 python 全部替换为精确路由的 $PYTHON_EXE）
 cd "$ROOT"
