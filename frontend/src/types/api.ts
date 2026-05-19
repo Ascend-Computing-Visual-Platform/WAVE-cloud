@@ -50,6 +50,46 @@ export type AnnotationPayload = {
   }>;
 };
 
+export type CopilotPendingAction = {
+  id: string;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  risk: string;
+  summary: string;
+  decision: string;
+  comment?: string | null;
+  created_at?: string | null;
+};
+
+export type CopilotMessageItem = {
+  id: string;
+  role: string;
+  content: { text?: string; [key: string]: unknown };
+  created_at?: string | null;
+};
+
+export type CopilotSessionDetail = {
+  id: string;
+  status: string;
+  goal_text?: string | null;
+  job_id?: string | null;
+  graph_thread_id: string;
+  current_step?: string | null;
+  pipeline_config: Record<string, unknown>;
+  pending_action?: CopilotPendingAction | null;
+  messages: CopilotMessageItem[];
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type CopilotSessionSummary = {
+  id: string;
+  status: string;
+  goal_text?: string | null;
+  job_id?: string | null;
+  updated_at?: string | null;
+};
+
 export type JobItem = {
   id: string;
   name: string;

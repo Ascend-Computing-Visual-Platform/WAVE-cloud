@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+// FORCE_REFRESH_CI_2026
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   githubAuthorize,
@@ -114,80 +115,74 @@ export function LoginPage() {
   return (
     <div className="flex min-h-full items-center justify-center bg-zinc-950 p-6 text-zinc-50">
       <div className="w-full max-w-md md:max-w-3xl rounded-2xl border border-white/10 bg-zinc-900/40 p-6 md:p-8 shadow-2xl ring-1 ring-white/10 backdrop-blur">
-        
         {/* Header */}
         <div className="mb-6 text-center">
           <div className="text-2xl font-bold tracking-wide text-white">{PRODUCT_NAME}</div>
-          {/* <div className="mt-1.5 text-xs text-zinc-400">选择您的授权登录渠道</div> */}
         </div>
+
+        {/* 双栏布局 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-0 md:divide-x md:divide-white/10">
-          
-          {/* Left column: Local login/register */}
+          {/* 左侧栏：原生登录 / 注册表单 */}
           <div className="md:pr-8 flex flex-col justify-between">
             <div>
-              <div className="mb-5 flex rounded-lg bg-black/40 p-1 ring-1 ring-white/10">
+              {/* Tab 切换 */}
+              <div className="flex border-b border-white/10 mb-4">
                 <button
                   type="button"
-                  className={`flex-1 rounded-md py-2 text-xs font-medium transition-all ${tab === "login" ? "bg-white/10 text-white shadow-inner" : "text-zinc-400 hover:text-zinc-200"}`}
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "text-indigo-400 border-b-2 border-indigo-500" : "text-zinc-400 hover:text-zinc-200"}`}
                   onClick={() => setTab("login")}
                 >
-                  登录
+                  快捷登录
                 </button>
                 <button
                   type="button"
-                  className={`flex-1 rounded-md py-2 text-xs font-medium transition-all ${tab === "register" ? "bg-white/10 text-white shadow-inner" : "text-zinc-400 hover:text-zinc-200"}`}
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "text-indigo-400 border-b-2 border-indigo-500" : "text-zinc-400 hover:text-zinc-200"}`}
                   onClick={() => setTab("register")}
                 >
-                  注册
+                  创建账户
                 </button>
               </div>
 
-              <div className="space-y-4">
-                <label className="block text-xs font-medium text-zinc-400">
-                  用户名
+              {/* 输入表单 */}
+              <div className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">用户名</label>
                   <input
-                    className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                    type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    autoComplete="username"
-                    placeholder="输入用户名"
+                    className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                    placeholder="请输入账户名"
                   />
-                  {username.length > 0 && username.length < 3 && (
-                    <span className="mt-1 block text-xs text-yellow-400 animate-fade-in">
-                      用户名至少3个字符
-                    </span>
-                  )}
-                </label>
-                <label className="block text-xs font-medium text-zinc-400">
-                  密码
-                  <input
-                    className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    type="password"
-                    autoComplete={tab === "login" ? "current-password" : "new-password"}
-                    placeholder="输入密码"
-                  />
-                  {password.length > 0 && password.length < 6 && (
-                    <span className="mt-1 block text-xs text-yellow-400 animate-fade-in">
-                      密码至少6个字符
-                    </span>
-                  )}
-                </label>
-                {tab === "register" ? (
-                  <label className="block text-xs font-medium text-zinc-400">
-                    全局显示名（可选）
+                </div>
+
+                {tab === "register" && (
+                  <div className="animate-fade-in">
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">个性昵称 (可选)</label>
                     <input
-                      className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                      type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="例如：管理员"
+                      className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                      placeholder="对外显示的通用昵称"
                     />
-                  </label>
-                ) : null}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">安全密码</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                    placeholder="请输入密码"
+                  />
+                </div>
               </div>
             </div>
 
+            {/* 错误提示与提交按钮 */}
             <div className="mt-4">
               {error ? (
                 <div className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm animate-fade-in">
@@ -206,10 +201,10 @@ export function LoginPage() {
             </div>
           </div>
 
-          {/* Right column: Divider (mobile only) + OAuth */}
+          {/* 右侧栏：手机端分割线 + 第三方 OAuth */}
           <div className="md:pl-8 flex flex-col justify-between">
-            {/* Divider - mobile only */}
-            <div className="relative my-2 md:hidden">
+            {/* 移动端专属分割线 */}
+            <div className="relative my-4 md:hidden">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-white/10" />
               </div>
