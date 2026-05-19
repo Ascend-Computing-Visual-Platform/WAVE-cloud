@@ -102,6 +102,17 @@ class Settings(BaseSettings):
 
     data_dir: str = Field(default_factory=_default_data_dir)
 
+    # Copilot (LangGraph LLM workflow)
+    copilot_enabled: bool = True
+    openai_api_key: str | None = None
+    openai_base_url: str | None = None
+    copilot_model: str = "gpt-4o-mini"
+    copilot_max_steps: int = 12
+    copilot_require_approval: bool = True
+
+    def copilot_checkpoint_path(self) -> str:
+        return str(_BACKEND_ROOT / "data" / "copilot_checkpoints.db")
+
 
 @lru_cache
 def get_settings() -> Settings:

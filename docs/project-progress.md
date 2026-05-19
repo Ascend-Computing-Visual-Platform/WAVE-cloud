@@ -96,7 +96,7 @@ pie title 四层能力加权完成度（估算）
 | 任务调度 / 分发 | 🟡 | CRUD + `POST .../start`（控制面）+ `migrate`；**无 worker/GPU 拉起** |
 | 实时推送 (Socket.io) | 🟢 | `app/realtime.py` + `asgi_app`；`job:metrics` / `job:log` |
 | Agent 上报入口 | 🟢 | `POST /api/jobs/{id}/metrics|logs` + `JOB_AGENT_SECRET` |
-| 大模型 / CodeArts AI 编排 | 🔴 | 未调用 CodeArts 智能体生成/审查 |
+| 大模型 / CodeArts AI 编排 | 🟡 | **Copilot**（LangGraph）已入库；见 [copilot.md](copilot.md)；CodeArts AI 生成/审查未接 |
 
 **启动要求**：生产与联调须 `uvicorn app.main:asgi_app`（见 [development-and-ci.md](development-and-ci.md)）。
 

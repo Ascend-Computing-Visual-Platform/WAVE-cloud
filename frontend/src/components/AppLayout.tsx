@@ -25,6 +25,9 @@ export function AppLayout() {
           <div className="mt-1 text-xs text-zinc-400">表现与交互层</div>
         </div>
         <nav className="flex flex-col gap-1">
+          <NavLink className={navCls} to="/copilot">
+            AI 助手
+          </NavLink>
           <NavLink className={navCls} to="/datasets" end>
             数据集
           </NavLink>

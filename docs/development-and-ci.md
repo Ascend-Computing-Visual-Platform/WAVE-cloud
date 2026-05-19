@@ -86,6 +86,16 @@ python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
 
 曲线与日志 tail 应随上报更新。详见 [backend.md](backend.md)「Socket.IO 与 Agent 上报」。
 
+### Copilot（AI 助手）
+
+1. 确保 `.env` 中 `COPILOT_ENABLED=true`（可选配置 `OPENAI_API_KEY`）。
+2. 前端打开 **AI 助手**（`/copilot`），输入训练意图；敏感步骤需页面内 **批准**。
+3. 联调用例与 API 说明见 [copilot.md](copilot.md)。
+
+```bash
+python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_tools.py -v
+```
+
 ### 前端
 
 ```bash

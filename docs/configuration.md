@@ -84,6 +84,12 @@ flowchart LR
 | `CODEARTS_BASE_URL` | `codearts_base_url` | |
 | `CODEARTS_TOKEN` | `codearts_token` | |
 | `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
+| `COPILOT_ENABLED` | `copilot_enabled` | 是否启用 Copilot API，默认 `true` |
+| `OPENAI_API_KEY` | `openai_api_key` | Copilot LLM（OpenAI 兼容） |
+| `OPENAI_BASE_URL` | `openai_base_url` | 可选，兼容 DeepSeek / MiMo 等 |
+| `COPILOT_MODEL` | `copilot_model` | 默认 `gpt-4o-mini` |
+| `COPILOT_MAX_STEPS` | `copilot_max_steps` | 图步数上限 |
+| `COPILOT_REQUIRE_APPROVAL` | `copilot_require_approval` | 敏感工具是否必须审批 |
 | `DATA_DIR` | `data_dir` | 默认 `backend/data/files` |
 
 `.env.example` 中的 `SILICONFLOW_API_KEY` **未**映射到 `Settings`（历史注释）。
@@ -145,6 +151,7 @@ MiMo 相关变量（`MIMO_API_KEY` 等）**不在** `.env.example` 中，也不�
 
 ## 相关文档
 
+- [copilot.md](copilot.md) — Copilot 环境变量与联调
 - [integrations.md](integrations.md) — OIDC/OBS 行为
 - [development-and-ci.md](development-and-ci.md) — 启动命令
 - [README.md](README.md) — 文档索引
