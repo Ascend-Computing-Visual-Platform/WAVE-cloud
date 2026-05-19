@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 // FORCE_REFRESH_CI_2026
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -111,6 +111,7 @@ export function LoginPage() {
       setOauthBusy(null);
     }
   }
+
   return (
     <div className="flex min-h-full items-center justify-center bg-zinc-950 p-6 text-zinc-50">
       <div className="w-full max-w-md md:max-w-3xl rounded-2xl border border-white/10 bg-zinc-900/40 p-6 md:p-8 shadow-2xl ring-1 ring-white/10 backdrop-blur">
@@ -118,35 +119,72 @@ export function LoginPage() {
         {/* Header */}
         <div className="mb-6 text-center">
           <div className="text-2xl font-bold tracking-wide text-white">{PRODUCT_NAME}</div>
-          {/* <div className="mt-1.5 text-xs text-zinc-400">选择您的授权登录渠道</div> */}
-        </div>
-        {/* Third-party OAuth providers */}
-        <div className="mb-4 space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
-          <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">第三方登录</div>
-          {OAUTH_PROVIDERS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              disabled={oauthBusy !== null}
-              className={`flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm text-white ring-1 ring-white/15 disabled:opacity-40 ${p.color}`}
-              onClick={() => void onOAuthLogin(p)}
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d={p.icon} />
-              </svg>
-              {oauthBusy === p.id ? "处理中…" : `${p.label} 登录`}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={oauthBusy !== null}
-            className="w-full rounded-md bg-emerald-700/80 px-3 py-2 text-sm text-white hover:bg-emerald-600 disabled:opacity-40"
-            onClick={() => void onHuaweiDemo()}
-          >
-            {oauthBusy === "huawei-iam-demo" ? "处理中…" : "IAM 演示登录（开发用）"}
-          </button>
         </div>
 
+        {/* 双栏布局 */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-0 md:divide-x md:divide-white/10">
+          
+          {/* 左侧栏：原生登录 / 注册表单 */}
+          <div className="md:pr-8 flex flex-col justify-between">
+            <div>
+              {/* Tab 切换 */}
+              <div className="flex border-b border-white/10 mb-4">
+                <button
+                  type="button"
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "text-indigo-400 border-b-2 border-indigo-500" : "text-zinc-400 hover:text-zinc-200"}`}
+                  onClick={() => setTab("login")}
+                >
+                  快捷登录
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "text-indigo-400 border-b-2 border-indigo-500" : "text-zinc-400 hover:text-zinc-200"}`}
+                  onClick={() => setTab("register")}
+                >
+                  创建账户
+                </button>
+              </div>
+
+              {/* 输入表单 */}
+              <div className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">用户名</label>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                    placeholder="请输入账户名"
+                  />
+                </div>
+
+                {tab === "register" && (
+                  <div className="animate-fade-in">
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">个性昵称 (可选)</label>
+                    <input
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                      placeholder="对外显示的通用昵称"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">安全密码</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                    placeholder="请输入密码"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 错误提示与提交按钮 */}
             <div className="mt-4">
               {error ? (
                 <div className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm animate-fade-in">
@@ -165,10 +203,10 @@ export function LoginPage() {
             </div>
           </div>
 
-          {/* Right column: Divider (mobile only) + OAuth */}
+          {/* 右侧栏：手机端分割线 + 第三方 OAuth */}
           <div className="md:pl-8 flex flex-col justify-between">
-            {/* Divider - mobile only */}
-            <div className="relative my-2 md:hidden">
+            {/* 移动端专属分割线 */}
+            <div className="relative my-4 md:hidden">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-white/10" />
               </div>
@@ -216,4 +254,3 @@ export function LoginPage() {
     </div>
   );
 }
-
