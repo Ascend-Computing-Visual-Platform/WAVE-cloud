@@ -111,7 +111,6 @@ export function LoginPage() {
       setOauthBusy(null);
     }
   }
-
   return (
     <div className="flex min-h-full items-center justify-center bg-zinc-950 p-6 text-zinc-50">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900/40 p-6 shadow-2xl ring-1 ring-white/10 backdrop-blur">
@@ -119,7 +118,6 @@ export function LoginPage() {
           <div className="text-lg font-semibold">{PRODUCT_NAME}</div>
           <div className="mt-1 text-sm text-zinc-400">选择登录方式</div>
         </div>
-
         {/* Third-party OAuth providers */}
         <div className="mb-4 space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
           <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">第三方登录</div>
@@ -218,3 +216,4 @@ export function LoginPage() {
     </div>
   );
 }
+
