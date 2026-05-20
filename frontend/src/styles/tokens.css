@@ -1,4 +1,5 @@
 :root {
+<<<<<<< Updated upstream
   --color-brand: #6706ce;
   --color-brand-hover: #5a05b8;
   --color-brand-muted: #ede9fe;
@@ -13,12 +14,26 @@
   --color-credits-border: #b45309;
   --color-credits-divider: #92400e;
   --color-bg-main: #ffffff;
+=======
+  --color-brand: #6066f0;
+  --color-brand-hover: #4f55e8;
+  --color-brand-muted: #eef0ff;
+  --color-bg-main: #ffffff;
+  --color-bg-sidebar: #f9fafb;
+>>>>>>> Stashed changes
   --color-bg-muted: #f3f4f6;
   --color-border: #e5e7eb;
   --color-text: #111827;
   --color-text-muted: #6b7280;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
+<<<<<<< Updated upstream
   --radius-lg: 1rem;
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08);
+=======
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+>>>>>>> Stashed changes
 }

@@ -27,7 +27,8 @@ class AnnotationPayload(BaseModel):
     image_id: str
     width: int
     height: int
-    boxes: list[dict[str, Any]]
+    boxes: list[dict[str, Any]] = []
+    polygons: list[dict[str, Any]] = []
 
 
 @router.get("/")
@@ -297,12 +298,17 @@ def save_annotations(
         )
         db.add(task)
         db.flush()
+    result: list[dict[str, Any]] = [
+        {"type": "rectanglelabels", "value": b} for b in payload.boxes
+    ]
+    for poly in payload.polygons:
+        result.append({"type": "polygonlabels", "value": poly})
     ls_like = {
         "version": 1,
         "image_id": payload.image_id,
         "width": payload.width,
         "height": payload.height,
-        "result": [{"type": "rectanglelabels", "value": b} for b in payload.boxes],
+        "result": result,
     }
     task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
     task.status = "completed"

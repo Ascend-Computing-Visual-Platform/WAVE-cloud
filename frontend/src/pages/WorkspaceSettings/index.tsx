@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { NavLink, Outlet } from "react-router-dom";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -26,5 +27,40 @@ export function WorkspaceSettingsPage() {
       </div>
       <Outlet />
     </PageContainer>
+=======
+import { NavLink, Outlet, useParams } from "react-router-dom";
+
+const tabCls = ({ isActive }: { isActive: boolean }) =>
+  `rounded-[var(--radius-sm)] px-3 py-2 text-sm ${
+    isActive
+      ? "bg-[var(--color-brand-muted)] font-medium text-[var(--color-brand)]"
+      : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)]"
+  }`;
+
+export function WorkspaceSettingsPage() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const base = `/workspaces/${slug}/settings`;
+
+  return (
+    <div className="flex gap-8">
+      <nav className="flex w-40 shrink-0 flex-col gap-1">
+        <NavLink className={tabCls} to={`${base}/members`} end>
+          成员
+        </NavLink>
+        <NavLink className={tabCls} to={`${base}/teams`}>
+          团队
+        </NavLink>
+        <NavLink className={tabCls} to={`${base}/roles`}>
+          自定义角色
+        </NavLink>
+        <NavLink className={tabCls} to={`/workspaces/${slug}/projects`}>
+          ← 项目
+        </NavLink>
+      </nav>
+      <div className="min-w-0 flex-1">
+        <Outlet />
+      </div>
+    </div>
+>>>>>>> Stashed changes
   );
 }

@@ -2,6 +2,7 @@
 
 ## 技术栈
 
+<<<<<<< Updated upstream
 - Vite + React 19 + TypeScript
 - Tailwind CSS v4（`@theme` + `tokens.css`）
 - React Router 7
@@ -9,9 +10,13 @@
 - `@xyflow/react`（工作流画布）
 - Zustand（workflow / chat 状态）
 - Sonner（Toast）
+=======
+React 19、TypeScript、Vite 8、Tailwind CSS 4、React Router 7、Axios、@xyflow/react、Zustand（`chatStore` / `workflowStore`）、react-markdown、react-resizable-panels、sonner、Vitest + jsdom。
+>>>>>>> Stashed changes
 
 ## 设计系统
 
+<<<<<<< Updated upstream
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色 `#6706ce`、`--color-purboflow-*`、导航深色背景
 - 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Btn`、`Chip`、`Card`、`PageHeader`、`PageContainer`
 - Roboflow 风格按钮：全局 `.btn2`（见 [`index.css`](../frontend/src/index.css)）
@@ -23,6 +28,73 @@
 [`AppLayout`](../frontend/src/components/AppLayout.tsx) + [`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx) 及子组件：
 
 | 组件 | 职责 |
+=======
+## 设计系统（Roboflow 风格）
+
+- Token：`frontend/src/styles/tokens.css`（主色 `#6066f0`、浅侧栏 `#f9fafb`、白底主区）
+- 字体：Inter（`@fontsource/inter`）
+- 共享组件：`components/ui/Skeleton.tsx`、`ErrorBoundary`、`ResizablePanels`、`SidebarNav`、`WorkspaceSwitcher`
+- Toast：`sonner`（在 `AppLayout` 挂载）
+
+## 路由表（`App.tsx`）
+
+| 路径 | 组件 | 说明 |
+|------|------|------|
+| `/login` | `LoginPage` | 登录 |
+| `/auth/callback` | `AuthCallbackPage` | OAuth 回调 |
+| `/` | `AppLayout` | 默认重定向 `/workspaces` |
+| `/workspaces` | `WorkspacesPage` | Dashboard / 工作区列表 |
+| `/workspaces/:slug/projects` | `ProjectsHomePage` | 项目卡片 + 创建向导 |
+| `/workspaces/:slug/settings/*` | `WorkspaceSettingsPage` | 成员 / 团队 / 角色 |
+| `/universe` | `UniversePage` | 社区目录（Mock） |
+| `/universe/:id` | `UniverseDetailPage` | 概览 / 数据 / 模型 / 分析 |
+| `/datasets` | `DatasetsPage` | 数据集 |
+| `/datasets/:datasetId/annotate` | `AnnotatePage` | 标注（队列 + 多工具） |
+| `/train` | `TrainPage` | 训练配置与版本历史 |
+| `/train/monitor` | `MonitorPage` | 实时监控 |
+| `/deploy` | `DeployPage` | 推理测试台与部署片段 |
+| `/workflows` | `WorkflowsPage` | Chat + Canvas（`?workflowUrl=`） |
+| `/editor` | `GraphEditorPage` | Comfy DSL 图（保留） |
+| `/jobs` | `JobsPage` | 任务 |
+| `/copilot` | `CopilotPage` | LangGraph Copilot |
+| `*` | → `/workspaces` | — |
+
+重页面使用 `React.lazy` + `Suspense`。
+
+## API 客户端（`api/client.ts`）
+
+```typescript
+// 要点（非完整代码）
+baseURL: import.meta.env.VITE_API_BASE ?? "/api"
+// 请求头：localStorage access_token → Authorization: Bearer
+// 401：清除 token 并跳转 /login
+unwrapApi(): 检查 envelope.ok，否则 throw Error
+isMockEnabled(): VITE_USE_MOCK === "true"
+```
+
+## API 模块与页面
+
+| 文件 | 职责 | 典型页面 |
+|------|------|----------|
+| `api/auth.ts` | 登录、注册、华为 authorize/token/demo | `Login`, `AuthCallback` |
+| `api/datasets.ts` | 数据集、图片、任务、标注、导出 | `Datasets`, `Annotate` |
+| `api/models.ts` | 模型列表、上传、预签名 | `Models` |
+| `api/train.ts` | CodeArts 仓库 | `TrainRepos` |
+| `api/jobs.ts` | 列表、详情、创建、patch、start、migrate | `Jobs`, `Monitor` |
+| `api/copilot.ts` | 会话、消息、审批、SSE 流 | `Copilot` |
+| `api/editor.ts` | DSL 翻译 | `GraphEditor` |
+| `api/workflow.ts` | 工作流校验 | `GraphEditor` |
+| `api/workspaces.ts` | 工作区 CRUD、成员 | `Workspaces`, `WorkspaceSwitcher` |
+| `api/projects.ts` | 项目、文件夹 | `Projects` |
+| `api/workflowChat.ts` | `POST /chat`、workflow 存取 | `Workflows` |
+| `api/deploy.ts` | 部署 Key、推理 | `Deploy` |
+
+各模块在 `VITE_USE_MOCK=true` 时应分支到 `mocks/mockApi.ts`（与 `isMockEnabled()` 配合）。
+
+## Mock 模式
+
+| 变量 | 作用 |
+>>>>>>> Stashed changes
 |------|------|
 | `NavLogo` | 品牌与返回 `/home` |
 | `WorkspaceSwitcher` | 当前工作区切换 |
@@ -60,7 +132,29 @@
 
 ## 路由（节选）
 
+<<<<<<< Updated upstream
 | 路径 | 页面 |
+=======
+## 鉴权流（前端侧）
+
+1. 登录成功后将 `access_token` 存入 `localStorage`。
+2. `PrivateRoute` 检查 token，无则跳转 `/login`。
+3. 华为登录：`/auth/callback` 用 code 调 `/api/auth/huawei/token`，再存 token。
+
+## 类型定义
+
+- `frontend/src/types/api.ts` — API 信封与 DTO
+- `frontend/src/types/dsl.ts` — 图编辑器 DSL 结构
+- `frontend/src/types/workflow.ts` — Roboflow `WorkflowDefinition`、Chat 消息
+- `frontend/src/types/workspace.ts` — 工作区 / 项目 DTO
+- `frontend/src/stores/chatStore.ts`、`workflowStore.ts` — Workflows 双面板状态
+- `frontend/src/lib/workflowAdapter.ts` — WorkflowDefinition ↔ React Flow
+- `frontend/src/mocks/universe.ts` — Universe 列表 Mock
+
+## 其它前端资源
+
+| 路径 | 说明 |
+>>>>>>> Stashed changes
 |------|------|
 | `/` | 重定向至 `/home` |
 | `/home` | Agent 首页（默认登录落地） |

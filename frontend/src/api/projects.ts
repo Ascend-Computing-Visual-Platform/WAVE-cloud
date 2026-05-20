@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { api, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type { ProjectSummary } from "@/types/workspace";
@@ -37,4 +38,23 @@ export async function createProject(
       workspace_id: workspaceId,
     }),
   );
+=======
+import { api, unwrapApi } from "@/api/client";
+import type { ProjectFolderItem, ProjectItem } from "@/types/workspace";
+
+export async function listProjects(workspaceSlug: string): Promise<ProjectItem[]> {
+  return unwrapApi(api.get(`/workspaces/${workspaceSlug}/projects`));
+}
+
+export async function createProject(
+  workspaceSlug: string,
+  name: string,
+  opts?: { project_type?: string; visibility?: string; folder_id?: number | null },
+): Promise<ProjectItem> {
+  return unwrapApi(api.post(`/workspaces/${workspaceSlug}/projects`, { name, ...opts }));
+}
+
+export async function listFolders(workspaceSlug: string): Promise<ProjectFolderItem[]> {
+  return unwrapApi(api.get(`/workspaces/${workspaceSlug}/projects/folders`));
+>>>>>>> Stashed changes
 }

@@ -20,15 +20,23 @@ from app.routers import (
     activity,
     auth,
     copilot,
+    custom_roles,
     datasets,
+    deploy,
     detect,
     editor,
     jobs,
     media,
     models,
     projects,
+<<<<<<< Updated upstream
     train,
     workflows_api,
+=======
+    teams,
+    train,
+    workflows,
+>>>>>>> Stashed changes
     workspaces,
 )
 from app.storage_local import ensure_data_dirs
@@ -132,9 +140,23 @@ api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
 api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
+<<<<<<< Updated upstream
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
 api.include_router(projects.router, prefix="/projects", tags=["projects"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
+=======
+api.include_router(
+    projects.router, prefix="/workspaces/{workspace_slug}/projects", tags=["projects"]
+)
+api.include_router(
+    teams.router, prefix="/workspaces/{workspace_slug}/teams", tags=["teams"]
+)
+api.include_router(
+    custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
+)
+api.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
+api.include_router(workflows.router, tags=["workflows"])
+>>>>>>> Stashed changes
 app.include_router(api)
 
 

@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import type { RFNodeData } from "@/types/workflow";
@@ -33,6 +34,25 @@ export function WorkflowNode({ data }: NodeProps<Node<RFNodeData>>) {
         position={Position.Bottom}
         className="!h-5 !w-5 !border-1 !border-gray-400 !bg-white"
       />
+=======
+import { Handle, Position, type NodeProps } from "@xyflow/react";
+import type { RFNodeData } from "@/types/workflow";
+
+export function WorkflowNode({ data, selected }: NodeProps) {
+  const d = data as RFNodeData;
+  return (
+    <div
+      className={`min-w-[140px] rounded-[var(--radius-md)] border px-3 py-2 shadow-sm ${
+        selected
+          ? "border-[var(--color-brand)] bg-[var(--color-brand-muted)]"
+          : "border-[var(--color-border)] bg-white"
+      }`}
+    >
+      <Handle type="target" position={Position.Left} className="!bg-[var(--color-brand)]" />
+      <div className="text-xs font-semibold text-[var(--color-brand)]">{d.type.split("/").pop()}</div>
+      <div className="text-sm font-medium text-[var(--color-text)]">{d.label}</div>
+      <Handle type="source" position={Position.Right} className="!bg-[var(--color-brand)]" />
+>>>>>>> Stashed changes
     </div>
   );
 }
