@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 
 def test_list_jobs(client: TestClient, auth_headers: dict[str, str]) -> None:
+    """Test listing jobs after creating one."""
     created = client.post(
         "/api/jobs/",
         headers=auth_headers,
@@ -24,6 +25,7 @@ def test_list_jobs(client: TestClient, auth_headers: dict[str, str]) -> None:
 
 
 def test_migrate_job(client: TestClient, auth_headers: dict[str, str]) -> None:
+    """Test job migration endpoint."""
     created = client.post(
         "/api/jobs/",
         headers=auth_headers,

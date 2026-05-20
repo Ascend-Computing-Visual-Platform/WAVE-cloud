@@ -1,0 +1,180 @@
+from __future__ import annotations
+
+from io import BytesIO
+
+from fastapi.testclient import TestClient
+
+
+def test_list_models_empty(client: TestClient, auth_headers: dict[str, str]) -> None:
+    """Test listing models when none exist."""
+    res = client.get("/api/models/", headers=auth_headers)
+    assert res.status_code == 200
+    assert res.json()["ok"] is True
+    assert res.json()["data"] == []
+
+
+def test_upload_model(client: TestClient, auth_headers: dict[str, str]) -> None:
+    """Test uploading a model file."""
+    model_data = b"fake model data" * 100
+    res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("model.pt", BytesIO(model_data), "application/octet-stream")},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert body["data"]["id"]
+    assert body["data"]["filename"] == "model.pt"
+    assert body["data"]["size_bytes"] == len(model_data)
+    assert body["data"]["created_at"]
+
+
+def test_upload_empty_model_file(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Test uploading empty model file returns error."""
+    res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("model.pt", BytesIO(b""), "application/octet-stream")},
+    )
+    assert res.status_code == 200
+    assert res.json()["ok"] is False
+    assert "空文件" in res.json()["error"]
+
+
+def test_list_models_after_upload(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Test that uploaded model appears in list."""
+    model_data = b"fake model"
+    upload_res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("model.pt", BytesIO(model_data), "application/octet-stream")},
+    )
+    model_id = upload_res.json()["data"]["id"]
+
+    res = client.get("/api/models/", headers=auth_headers)
+    assert res.status_code == 200
+    models = res.json()["data"]
+    assert len(models) == 1
+    assert models[0]["id"] == model_id
+    assert models[0]["filename"] == "model.pt"
+
+
+def test_presign_model_download(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Test presigning a model download URL."""
+    # Upload model
+    model_data = b"fake model"
+    upload_res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("model.pt", BytesIO(model_data), "application/octet-stream")},
+    )
+    model_id = upload_res.json()["data"]["id"]
+
+    # Presign download URL
+    res = client.get(
+        f"/api/models/{model_id}/presign-download",
+        headers=auth_headers,
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert body["data"]["url"]
+    assert body["data"]["expires_at"]
+
+
+def test_presign_nonexistent_model(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Test presigning nonexistent model."""
+    res = client.get(
+        "/api/models/nonexistent/presign-download",
+        headers=auth_headers,
+    )
+    assert res.status_code == 404
+
+
+def test_presign_other_user_model(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Test that user can't presign other user's model."""
+    # Upload model with first user
+    model_data = b"fake model"
+    upload_res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("model.pt", BytesIO(model_data), "application/octet-stream")},
+    )
+    model_id = upload_res.json()["data"]["id"]
+
+    # Create second user
+    client.post(
+        "/api/auth/register",
+        json={"username": "carol2", "password": "password1", "display_name": "Carol 2"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "carol2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    # Second user tries to presign first user's model
+    res = client.get(
+        f"/api/models/{model_id}/presign-download",
+        headers=other_headers,
+    )
+    assert res.status_code == 404
+
+
+def test_model_isolation(client: TestClient, auth_headers: dict[str, str]) -> None:
+    """Test that models from different users are isolated."""
+    # Upload model with first user
+    model_data1 = b"model 1 data"
+    upload_res1 = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("model1.pt", BytesIO(model_data1), "application/octet-stream")},
+    )
+    model_id1 = upload_res1.json()["data"]["id"]
+
+    # Create second user
+    client.post(
+        "/api/auth/register",
+        json={"username": "dave2", "password": "password1", "display_name": "Dave 2"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "dave2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    # Second user uploads their model
+    model_data2 = b"model 2 data"
+    upload_res2 = client.post(
+        "/api/models/upload",
+        headers=other_headers,
+        files={"file": ("model2.pt", BytesIO(model_data2), "application/octet-stream")},
+    )
+    model_id2 = upload_res2.json()["data"]["id"]
+
+    # First user should only see their model
+    list_res1 = client.get("/api/models/", headers=auth_headers)
+    models1 = [m["id"] for m in list_res1.json()["data"]]
+    assert model_id1 in models1
+    assert model_id2 not in models1
+
+    # Second user should only see their model
+    list_res2 = client.get("/api/models/", headers=other_headers)
+    models2 = [m["id"] for m in list_res2.json()["data"]]
+    assert model_id2 in models2
+    assert model_id1 not in models2
