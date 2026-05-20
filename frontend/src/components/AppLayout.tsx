@@ -1,4 +1,4 @@
-﻿import { useEffect } from "react";
+import { useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ConnectionBadge } from "@/components/ConnectionBadge";
 import { PRODUCT_NAME } from "@/brand";
@@ -28,7 +28,10 @@ export function AppLayout() {
           <NavLink className={navCls} to="/copilot">
             AI 助手
           </NavLink>
-          <NavLink className={navCls} to="/datasets" end>
+          <NavLink className={navCls} to="/workspaces" end>
+            工作区
+          </NavLink>
+          <NavLink className={navCls} to="/datasets">
             数据集
           </NavLink>
           <NavLink className={navCls} to="/models">

@@ -32,17 +32,30 @@ COPY --from=frontend-builder /src/frontend/dist /app/backend/static/dist
 
 WORKDIR /app/backend
 
-# 安装 Python 依赖
+# 安装 Python 依赖（不 upgrade pip，避免镜像 SSL EOF；失败回退阿里云）
 ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
 ARG PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn
-ENV PIP_DEFAULT_TIMEOUT=300
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
-    && pip install --no-cache-dir \
-         --retries 20 \
-         --default-timeout=300 \
-         --trusted-host "${PIP_TRUSTED_HOST}" \
-         -i "${PIP_INDEX_URL}" \
-         -r /app/requirements.txt
+ARG PIP_FALLBACK_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_FALLBACK_TRUSTED_HOST=mirrors.aliyun.com
+ENV PIP_DEFAULT_TIMEOUT=300 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN pip install --no-cache-dir \
+        --retries 15 \
+        --default-timeout=300 \
+        --trusted-host "${PIP_TRUSTED_HOST}" \
+        --trusted-host "${PIP_FALLBACK_TRUSTED_HOST}" \
+        --trusted-host pypi.org \
+        --trusted-host files.pythonhosted.org \
+        -i "${PIP_INDEX_URL}" \
+        -r /app/requirements.txt \
+    || pip install --no-cache-dir \
+        --retries 15 \
+        --default-timeout=300 \
+        --trusted-host "${PIP_FALLBACK_TRUSTED_HOST}" \
+        --trusted-host pypi.org \
+        --trusted-host files.pythonhosted.org \
+        -i "${PIP_FALLBACK_INDEX_URL}" \
+        -r /app/requirements.txt
 
 EXPOSE 5000
 
