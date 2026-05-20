@@ -9,12 +9,12 @@ const TASK_TYPES = [
 ];
 
 export function CreateProjectWizard({
-  workspaceSlug,
+  workspaceId,
   open,
   onClose,
   onCreated,
 }: {
-  workspaceSlug: string;
+  workspaceId?: string;
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
@@ -32,7 +32,7 @@ export function CreateProjectWizard({
     setBusy(true);
     setErr(undefined);
     try {
-      await createProject(workspaceSlug, name.trim(), { project_type: taskType });
+      await createProject(name.trim(), workspaceId);
       onCreated();
       onClose();
       setStep(0);

@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 
 import ReactMarkdown from "react-markdown";
@@ -99,23 +98,10 @@ export function ChatPanel({
   onToggleChat?: () => void;
 }) {
   const { messages, addMessage } = useChatStore();
-=======
-import { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { toast } from "sonner";
-import { sendWorkflowChat } from "@/api/workflowChat";
-import { useChatStore } from "@/stores/chatStore";
-import { useWorkflowStore } from "@/stores/workflowStore";
-
-export function ChatPanel() {
-  const { messages, addMessage, clearMessages } = useChatStore();
->>>>>>> Stashed changes
   const workflow = useWorkflowStore((s) => s.workflow);
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-<<<<<<< Updated upstream
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const send = useCallback(
@@ -270,94 +256,6 @@ export function ChatPanel() {
             </div>
           </div>
         </div>
-=======
-
-  async function onSend() {
-    const text = input.trim();
-    if (!text) return;
-    const userMsg = {
-      id: `u-${Date.now()}`,
-      sender: "user" as const,
-      timestamp: Date.now(),
-      content: text,
-    };
-    addMessage(userMsg);
-    setInput("");
-    setBusy(true);
-    try {
-      const res = await sendWorkflowChat(text, workflow);
-      addMessage({
-        id: `a-${Date.now()}`,
-        sender: "ai",
-        timestamp: Date.now(),
-        content: res.reply,
-        workflow_update: res.updatedWorkflow,
-      });
-      if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "发送失败");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="flex h-full flex-col border-r border-[var(--color-border)] bg-[var(--color-bg-sidebar)]">
-      <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
-        <h2 className="text-sm font-semibold text-[var(--color-text)]">工作流助手</h2>
-        <button
-          type="button"
-          className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-brand)]"
-          onClick={() => clearMessages()}
-        >
-          清除对话
-        </button>
-      </div>
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
-        {messages.length === 0 && (
-          <p className="text-sm text-[var(--color-text-muted)]">
-            描述你想构建的检测/过滤流水线，AI 会更新右侧画布。
-          </p>
-        )}
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            className={`rounded-[var(--radius-md)] px-3 py-2 text-sm ${
-              m.sender === "user"
-                ? "ml-8 bg-[var(--color-brand)] text-white"
-                : "mr-8 border border-[var(--color-border)] bg-white text-[var(--color-text)]"
-            }`}
-          >
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-            {m.workflow_update ? (
-              <p className="mt-2 text-xs opacity-80">已同步工作流更新</p>
-            ) : null}
-          </div>
-        ))}
-      </div>
-      <div className="border-t border-[var(--color-border)] p-3">
-        <textarea
-          className="w-full resize-none rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm"
-          rows={3}
-          placeholder="输入消息… (Enter 发送, Shift+Enter 换行)"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void onSend();
-            }
-          }}
-        />
-        <button
-          type="button"
-          disabled={busy}
-          className="mt-2 w-full rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-3 py-2 text-sm text-white hover:bg-[var(--color-brand-hover)] disabled:opacity-50"
-          onClick={() => void onSend()}
-        >
-          {busy ? "发送中…" : "发送"}
-        </button>
->>>>>>> Stashed changes
       </div>
     </div>
   );

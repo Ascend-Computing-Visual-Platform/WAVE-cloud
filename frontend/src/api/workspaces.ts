@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 import { api, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type { WorkspaceSummary } from "@/types/workspace";
@@ -96,27 +95,4 @@ export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
     };
   }
   return unwrapApi(api.post<ApiEnvelope<WorkspaceSummary>>("/workspaces/", { name }));
-=======
-import { api, unwrapApi } from "@/api/client";
-import type { WorkspaceItem, WorkspaceMemberItem } from "@/types/workspace";
-
-export async function listWorkspaces(): Promise<WorkspaceItem[]> {
-  return unwrapApi(api.get("/workspaces"));
-}
-
-export async function createWorkspace(display_name: string, slug?: string): Promise<WorkspaceItem> {
-  return unwrapApi(api.post("/workspaces", { display_name, slug }));
-}
-
-export async function getWorkspace(slug: string): Promise<WorkspaceItem> {
-  return unwrapApi(api.get(`/workspaces/${slug}`));
-}
-
-export async function listMembers(slug: string): Promise<WorkspaceMemberItem[]> {
-  return unwrapApi(api.get(`/workspaces/${slug}/members`));
-}
-
-export async function joinWorkspace(token: string): Promise<WorkspaceItem> {
-  return unwrapApi(api.post(`/workspaces/join/${token}`));
->>>>>>> Stashed changes
 }

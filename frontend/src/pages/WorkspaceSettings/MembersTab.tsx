@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -99,46 +98,5 @@ export function WorkspaceMembersTab() {
         </ul>
       )}
     </Card>
-=======
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { listMembers } from "@/api/workspaces";
-import type { WorkspaceMemberItem } from "@/types/workspace";
-
-export function MembersTab() {
-  const { slug = "" } = useParams<{ slug: string }>();
-  const [members, setMembers] = useState<WorkspaceMemberItem[]>([]);
-
-  useEffect(() => {
-    if (!slug) return;
-    let cancelled = false;
-    listMembers(slug)
-      .then((data) => {
-        if (!cancelled) setMembers(data);
-      })
-      .catch(() => {
-        if (!cancelled) setMembers([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  return (
-    <div>
-      <h2 className="text-lg font-medium">成员</h2>
-      <ul className="mt-4 space-y-2">
-        {members.map((m) => (
-          <li
-            key={m.user.id}
-            className="flex justify-between rounded-[var(--radius-sm)] border px-3 py-2 text-sm"
-          >
-            <span>{m.user.display_name || m.user.username}</span>
-            <span className="text-[var(--color-text-muted)]">{m.role}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
->>>>>>> Stashed changes
   );
 }

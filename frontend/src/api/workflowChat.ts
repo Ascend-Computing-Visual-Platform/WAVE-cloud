@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 import { api, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type { WorkflowSpec } from "@/types/workspace";
@@ -8,20 +7,10 @@ const DEFAULT: WorkflowSpec = {
   inputs: [{ type: "WorkflowImage", name: "image" }],
   steps: [],
   outputs: [],
-=======
-import { api, unwrapApi } from "@/api/client";
-import type { WorkflowDefinition } from "@/types/workflow";
-
-export type ChatApiResponse = {
-  reply: string;
-  updatedWorkflow?: WorkflowDefinition;
-  session_id?: string;
->>>>>>> Stashed changes
 };
 
 export async function sendWorkflowChat(
   message: string,
-<<<<<<< Updated upstream
   workflow: WorkflowSpec,
 ): Promise<{ reply: string; updatedWorkflow?: WorkflowSpec }> {
   if (isMockEnabled()) {
@@ -64,30 +53,3 @@ export async function saveWorkflow(
     }),
   );
 }
-=======
-  currentWorkflow?: WorkflowDefinition,
-  sessionId?: string,
-): Promise<ChatApiResponse> {
-  return unwrapApi(
-    api.post("/chat", {
-      message,
-      currentWorkflow,
-      session_id: sessionId,
-    }),
-  );
-}
-
-export async function loadWorkflow(id: string): Promise<WorkflowDefinition> {
-  const data = await unwrapApi<{ workflow: WorkflowDefinition }>(
-    api.get(`/workflow/${encodeURIComponent(id)}`),
-  );
-  return data.workflow;
-}
-
-export async function saveWorkflow(
-  workflow: WorkflowDefinition,
-  opts?: { name?: string; project_id?: number },
-): Promise<{ status: string; id: string }> {
-  return unwrapApi(api.post("/workflow/save", { workflow, ...opts }));
-}
->>>>>>> Stashed changes

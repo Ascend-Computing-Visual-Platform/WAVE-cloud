@@ -1,27 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { listWorkspaces } from "@/api/workspaces";
-import type { WorkspaceItem } from "@/types/workspace";
+import type { WorkspaceSummary } from "@/types/workspace";
 
 export function WorkspaceSwitcher() {
   const navigate = useNavigate();
   const { slug } = useParams<{ slug?: string }>();
-  const [items, setItems] = useState<WorkspaceItem[]>([]);
+  const [items, setItems] = useState<WorkspaceSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    try {
-      setItems(await listWorkspaces());
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+    listWorkspaces()
+      .then((data) => {
+        if (!cancelled) setItems(data);
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const current = slug || localStorage.getItem("last_workspace_slug") || "";
 
@@ -36,13 +39,13 @@ export function WorkspaceSwitcher() {
           const s = e.target.value;
           if (!s) return;
           localStorage.setItem("last_workspace_slug", s);
-          navigate(`/workspaces/${s}/projects`);
+          navigate(`/workspaces`);
         }}
       >
         <option value="">{loading ? "加载中…" : "选择工作区"}</option>
         {items.map((w) => (
           <option key={w.id} value={w.slug}>
-            {w.display_name}
+            {w.name}
           </option>
         ))}
       </select>
