@@ -1,99 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  approveCopilotAction,
-  createCopilotSession,
-  getCopilotSession,
-  sendCopilotMessage,
-  streamCopilotMessage,
-} from "@/api/copilot";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { approveCopilotAction } from "@/api/copilot";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
 import { PlanCard } from "@/components/copilot/PlanCard";
-import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
+import { useCopilotSend } from "@/hooks/useCopilotSend";
 
 export function CopilotPage() {
-  const [session, setSession] = useState<CopilotSessionDetail | null>(null);
-  const [input, setInput] = useState("");
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [streamLog, setStreamLog] = useState<string[]>([]);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [search] = useSearchParams();
+  const sessionIdFromUrl = search.get("session");
+  const {
+    session,
+    setSession,
+    busy,
+    error,
+    streamLog,
+    loadingSession,
+    send,
+    refresh,
+  } = useCopilotSend(sessionIdFromUrl);
 
-  const refresh = useCallback(async (id: string) => {
-    const s = await getCopilotSession(id);
-    setSession(s);
-    return s;
-  }, []);
+  const [input, setInput] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [session?.messages, streamLog]);
 
-  async function ensureSession() {
-    if (session) return session;
-    const s = await createCopilotSession();
-    setSession(s);
-    return s;
-  }
-
   async function onSend() {
     const text = input.trim();
     if (!text) return;
-    setError(undefined);
-    setBusy(true);
-    setStreamLog([]);
-    try {
-      const s = await ensureSession();
-      setInput("");
-      setSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              messages: [
-                ...prev.messages,
-                {
-                  id: `local-${Date.now()}`,
-                  role: "user",
-                  content: { text },
-                } as CopilotMessageItem,
-              ],
-            }
-          : prev,
-      );
-
-      const useStream = true;
-      if (useStream) {
-        await new Promise<void>((resolve, reject) => {
-          streamCopilotMessage(
-            s.id,
-            text,
-            (type, data) => {
-              const msg =
-                (data.message as string) ||
-                (data.summary as string) ||
-                `${type}: ${JSON.stringify(data).slice(0, 120)}`;
-              setStreamLog((prev) => [...prev, msg]);
-            },
-            () => resolve(),
-            reject,
-          );
-        });
-        await refresh(s.id);
-      } else {
-        await sendCopilotMessage(s.id, text);
-        await refresh(s.id);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "发送失败");
-    } finally {
-      setBusy(false);
-    }
+    setInput("");
+    await send(text);
   }
 
   async function onApprove(approved: boolean) {
     if (!session?.pending_action) return;
-    setBusy(true);
-    setError(undefined);
     try {
       const res = await approveCopilotAction(
         session.id,
@@ -102,14 +43,20 @@ export function CopilotPage() {
       );
       setSession(res.session);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "审批失败");
-    } finally {
-      setBusy(false);
+      console.error(e);
     }
   }
 
   const pending = session?.pending_action;
   const jobId = session?.job_id;
+
+  if (loadingSession) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-500">
+        加载会话…
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col gap-4 lg:flex-row">
@@ -206,6 +153,15 @@ export function CopilotPage() {
         <div className="text-xs text-zinc-500">
           状态：{session?.status ?? "—"}
           {session?.status === "waiting_approval" && " · 请处理左侧审批卡片"}
+          {sessionIdFromUrl && (
+            <button
+              type="button"
+              className="mt-2 block text-indigo-400 hover:text-indigo-300"
+              onClick={() => void refresh(sessionIdFromUrl)}
+            >
+              刷新会话
+            </button>
+          )}
         </div>
       </aside>
     </div>

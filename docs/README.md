@@ -1,6 +1,6 @@
 # WAVE-cloud 架构文档索引
 
-面向 Agent 与维护者的**代码导航入口**。需求分析与排期文档（`requirements.md`、`plan.md`）尚未入库，架构说明以本目录为准。
+面向 Agent 与维护者的**代码导航入口**。需求分析（`requirements.md`）规划中；**逐日排期**见 [daily-schedule.md](daily-schedule.md)，架构说明以本目录为准。
 
 ## 项目定义
 
@@ -13,17 +13,19 @@
 | 顺序 | 文档 | 用时 |
 |------|------|------|
 | 1 | [project-progress.md](project-progress.md) | **愿景 vs 当前进度**（四层、四流、攻坚点） |
-| 2 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
-| 3 | [copilot.md](copilot.md)（若做 AI 编排 / 审批） | Copilot 与 Training Agent 区分、LangGraph 流 |
-| 4 | 按任务选读下方「常见任务」对应专题 | — |
-| 5 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
-| 6 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
+| 2 | [daily-schedule.md](daily-schedule.md) | **逐日排期**（W1–W16、里程碑 α–δ） |
+| 3 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
+| 4 | [copilot.md](copilot.md)（若做 AI 编排 / 审批） | Copilot 与 Training Agent 区分、LangGraph 流 |
+| 5 | 按任务选读下方「常见任务」对应专题 | — |
+| 6 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
+| 7 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
 
 ## 文档地图
 
 | 文档 | 内容 |
 |------|------|
 | [project-progress.md](project-progress.md) | 端云一体化愿景与实现进度对照 |
+| [daily-schedule.md](daily-schedule.md) | ACVP 逐日构建排期（2026-05-18 – 2026-09-06） |
 | [architecture-overview.md](architecture-overview.md) | 系统上下文、技术栈、已实现 vs stub |
 | [backend.md](backend.md) | FastAPI 模块、路由表、响应约定、扩展指南 |
 | [frontend.md](frontend.md) | 路由、API 客户端、Mock、页面映射 |
@@ -42,6 +44,8 @@
 | 改数据集 / 标注 API | [backend.md](backend.md), [integrations.md](integrations.md) | `backend/app/routers/datasets.py` |
 | 改图片上传 / 存储 | [integrations.md](integrations.md) | `backend/app/services/obs.py`, `backend/app/storage_local.py` |
 | 改前端页面或路由 | [frontend.md](frontend.md) | `frontend/src/App.tsx`, `frontend/src/pages/` |
+| 改工作区/项目/工作流 | [frontend.md](frontend.md), [backend.md](backend.md) | `api/workspaces.ts`, `api/projects.ts`, `api/workflowChat.ts`, `routers/workspaces.py` 等 |
+| 对照本周任务与里程碑 | [daily-schedule.md](daily-schedule.md) | W1–W16 勾选与联调日 |
 | 改前端 API 调用 | [frontend.md](frontend.md) | `frontend/src/api/` |
 | 无后端只看 UI | [frontend.md](frontend.md) | `VITE_USE_MOCK=true`, `frontend/src/mocks/mockApi.ts` |
 | 新增后端路由 | [backend.md](backend.md) | `backend/app/routers/`, `backend/app/main.py` |
