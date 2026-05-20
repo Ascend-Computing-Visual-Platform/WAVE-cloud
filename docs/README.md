@@ -29,6 +29,7 @@
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI 脚本 |
 | [mimo-proxy.md](mimo-proxy.md) | MiMo Cursor 代理（独立工具） |
 | [deploy-network.md](deploy-network.md) | 远程无法访问 `:5000` 的网络排查 |
+| [agent-executor-protocol.md](agent-executor-protocol.md) | 本地 Executor 与云端通信协议 |
 
 ## 常见任务 → 读哪篇 → 改哪里
 
@@ -47,6 +48,8 @@
 | 服务器 API 不可达 | [deploy-network.md](deploy-network.md) | `docker-compose.yml`, 防火墙 |
 | 改 ORM 模型 / 数据库 | [backend.md](backend.md) | `backend/app/db_models.py`, `backend/app/database.py` |
 | 改认证 / JWT 逻辑 | [backend.md](backend.md) | `backend/app/auth_utils.py`, `backend/app/dependencies.py` |
+| WAVE Agent / LangGraph | [backend.md](backend.md), [agent-executor-protocol.md](agent-executor-protocol.md) | `backend/app/agent/`, `/api/agent/*` |
+| 本地 Executor 对接 | [agent-executor-protocol.md](agent-executor-protocol.md) | Socket.IO `executor_*` 事件 |
 | 改前端状态管理 | [frontend.md](frontend.md) | `frontend/src/stores/connectionStore.ts` |
 | 改 Socket.IO 推送 | [frontend.md](frontend.md) | `frontend/src/socket/socketClient.ts` |
 | 跑本地测试 | [development-and-ci.md](development-and-ci.md) | `backend/tests/`, `frontend/tests/` |

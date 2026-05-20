@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
@@ -29,6 +29,10 @@ const ModelsPage = lazy(async () => {
 const TrainReposPage = lazy(async () => {
   const m = await import("@/pages/TrainRepos");
   return { default: m.TrainReposPage };
+});
+const AgentPage = lazy(async () => {
+  const m = await import("@/pages/Agent");
+  return { default: m.AgentPage };
 });
 
 function RouteFallback() {
@@ -62,6 +66,7 @@ export default function App() {
             <Route path="train/repos" element={<TrainReposPage />} />
             <Route path="train/monitor" element={<MonitorPage />} />
             <Route path="jobs" element={<JobsPage />} />
+            <Route path="agent" element={<AgentPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/datasets" replace />} />
         </Routes>

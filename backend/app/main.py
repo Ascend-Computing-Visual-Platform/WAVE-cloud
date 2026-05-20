@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import db_models  # noqa: F401
 from app.database import Base, engine
 from app.routers import auth, datasets, editor, jobs, media, models, train
+from app.agent.api import router as agent_router
 from app.storage_local import ensure_data_dirs
 
 
@@ -35,6 +36,7 @@ api.include_router(train.router, prefix="/train", tags=["train"])
 api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
+api.include_router(agent_router, prefix="/agent", tags=["agent"])
 app.include_router(api)
 
 

@@ -147,6 +147,40 @@ API 调用：`GET {codearts_base_url}/v4/repos` + `PRIVATE-TOKEN` header。
 
 ---
 
+## WAVE Agent（平台助手）
+
+| 能力 | 路径 / 模块 |
+|------|-------------|
+| Agent 对话 | `POST /api/agent/chat`（Bearer） |
+| 审批提案 | `GET/POST /api/agent/proposals/*` |
+| 工具集 | `backend/app/agent/tools/`（Tier 0/1/2 共 36 个） |
+| LangGraph 编排 | `backend/app/agent/graph.py` |
+| 规则路由（无 LLM） | `backend/app/agent/runner.py` |
+| 本地 Executor | Socket.IO `executor_register` / `command.exec` |
+
+### 环境变量
+
+| 变量 | 说明 |
+|------|------|
+| `LLM_API_KEY` | 配置后启用 LangGraph + LLM；未配置则用关键词规则调用只读工具 |
+| `LLM_MODEL` | 默认 `gpt-4o` |
+| `EXECUTOR_TOKEN_SECRET` | 本地 Executor 认证（可选） |
+
+### 审批门控（Tier 2）
+
+修改代码、配置文件、启动训练、安装依赖等操作通过 `propose_*` 工具生成 `AgentActionProposal`，用户在 Web **AI Agent** 页或 `POST .../approve` 批准后才执行。详见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+
+### Socket 事件（Agent 相关）
+
+| 事件 | 方向 | 说明 |
+|------|------|------|
+| `agent:proposal` | 服务端 → 浏览器 | 新审批提案 |
+| `executor_register` | Executor → 服务端 | 设备注册 |
+| `command.exec` | 服务端 → Executor | 下发命令 |
+| `executor_command_result` | Executor → 服务端 | 执行结果 |
+
+---
+
 ## 数据库（GaussDB / 云库）
 
 通过 `DATABASE_URL` 连接，可选 `DATABASE_SSL_CA`、`DATABASE_POOL_RECYCLE_SECONDS`。

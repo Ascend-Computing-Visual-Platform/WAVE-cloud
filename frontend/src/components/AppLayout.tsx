@@ -1,4 +1,4 @@
-﻿import { useEffect } from "react";
+import { useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ConnectionBadge } from "@/components/ConnectionBadge";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
@@ -41,6 +41,9 @@ export function AppLayout() {
           </NavLink>
           <NavLink className={navCls} to="/jobs">
             任务与迁移
+          </NavLink>
+          <NavLink className={navCls} to="/agent">
+            AI Agent
           </NavLink>
         </nav>
       </aside>

@@ -83,6 +83,15 @@ flowchart LR
 | `HUAWEI_IAM_DEMO` | `huawei_iam_demo` | `true` 启用演示登录 |
 | `CODEARTS_BASE_URL` | `codearts_base_url` | |
 | `CODEARTS_TOKEN` | `codearts_token` | |
+<<<<<<< Updated upstream
+=======
+| `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
+| `EXECUTOR_TOKEN_SECRET` | `executor_token_secret` | 本地 Executor 认证（可选） |
+| `LLM_PROVIDER` | `llm_provider` | Agent LLM 提供商，默认 `openai` |
+| `LLM_API_KEY` | `llm_api_key` | Agent LLM API Key（未配置则规则路由） |
+| `LLM_MODEL` | `llm_model` | Agent 模型名，默认 `gpt-4o` |
+| `LLM_BASE_URL` | `llm_base_url` | 兼容 OpenAI 的 API Base URL（可选） |
+>>>>>>> Stashed changes
 | `DATA_DIR` | `data_dir` | 默认 `backend/data/files` |
 
 `.env.example` 中的 `SILICONFLOW_API_KEY` **未**映射到 `Settings`（历史注释）。

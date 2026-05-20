@@ -69,6 +69,39 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
 
 工作目录为 `backend/`；`.env` 放在**仓库根**即可被 `config.py` 加载。
 
+<<<<<<< Updated upstream
+=======
+> 必须使用 **`asgi_app`** 才能启用 Socket.IO；`app.main:app` 仅 REST，监控页 Socket 会一直 offline。
+
+### 训练监控联调（Socket + Agent）
+
+1. 登录前端 → **任务与迁移** 新建任务，记下 `job_id`。
+2. 打开 **训练监控**，确认连接徽标为 **online**。
+3. 在仓库根配置 `JOB_AGENT_SECRET` 后执行：
+
+```bash
+# 示例：向后端推送 5 步假指标/日志
+set JOB_AGENT_SECRET=your-secret   # Windows
+export JOB_AGENT_SECRET=your-secret # Linux/macOS
+python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
+```
+
+曲线与日志 tail 应随上报更新。详见 [backend.md](backend.md)「Socket.IO 与 Agent 上报」。
+
+### WAVE Agent 联调
+
+1. 登录前端 → 侧栏 **AI Agent**。
+2. 发送「平台总览」或「列出数据集」，应返回 JSON 结果（无需 `LLM_API_KEY`）。
+3. 配置 `LLM_API_KEY` 后可启用 LangGraph + 大模型推理（可选）。
+4. Tier 2 操作会出现在右侧审批队列；批准/拒绝调用 `/api/agent/proposals/{id}/approve|reject`。
+5. 本地 Executor：见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+
+```bash
+# Agent 模块健康检查
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:5000/api/agent/status
+```
+
+>>>>>>> Stashed changes
 ### 前端
 
 ```bash
