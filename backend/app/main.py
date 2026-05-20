@@ -18,13 +18,17 @@ from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
     auth,
     copilot,
+    custom_roles,
     datasets,
     detect,
     editor,
     jobs,
     media,
     models,
+    projects,
+    teams,
     train,
+    workspaces,
 )
 from app.storage_local import ensure_data_dirs
 
@@ -125,6 +129,22 @@ api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
+api.include_router(
+    teams.router,
+    prefix="/workspaces/{workspace_slug}/teams",
+    tags=["teams"],
+)
+api.include_router(
+    projects.router,
+    prefix="/workspaces/{workspace_slug}/projects",
+    tags=["projects"],
+)
+api.include_router(
+    custom_roles.router,
+    prefix="/workspaces/{workspace_slug}/roles",
+    tags=["custom_roles"],
+)
 app.include_router(api)
 
 

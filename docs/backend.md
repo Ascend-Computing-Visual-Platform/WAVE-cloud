@@ -76,6 +76,30 @@ backend/
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
 | `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
+| `/api/workspaces` | `routers/workspaces.py` | workspaces |
+| `/api/workspaces/{slug}/teams` | `routers/teams.py` | teams |
+| `/api/workspaces/{slug}/projects` | `routers/projects.py` | projects |
+| `/api/workspaces/{slug}/roles` | `routers/custom_roles.py` | custom_roles |
+
+## 数据库迁移（Alembic）
+
+- 配置：`backend/alembic.ini`、`backend/alembic/env.py`（读取根目录 `.env` 的 `DATABASE_URL`）。
+- 生成迁移：`cd backend && python -m alembic revision --autogenerate -m "message"`
+- 应用迁移：`cd backend && python -m alembic upgrade head`
+- 本地/测试仍可用 `lifespan` 中的 `create_all`；生产建议以 Alembic 为准。
+
+## 工作区权限解析
+
+`app/services/permission_resolver.py` 中 `resolve_project_permission(db, user_id, project_id)` 优先级：
+
+1. 工作区 `owner_id` 或成员角色 `owner`/`admin` → `admin`
+2. `ProjectCollaborator` 直接权限
+3. 用户所属团队的 `TeamProjectPermission` 取最大
+4. 工作区成员默认（`member` + public/internal → read；`viewer` + public → read）
+5. `FolderPermission` 封顶（含 `none` 时拒绝；否则取文件夹 granted 上限）
+6. `CustomRole.permissions.project` JSON 封顶
+
+项目写操作依赖：`dependencies.require_project_read|write|admin`。
 
 ## 完整端点表
 
@@ -113,6 +137,51 @@ backend/
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
 | GET | `/api/media/model-file?tk=` | 媒体 JWT | 本地模型文件流 |
+| POST | `/api/workspaces/` | Bearer | 创建工作区 |
+| GET | `/api/workspaces/` | Bearer | 当前用户工作区列表 |
+| GET | `/api/workspaces/{slug}` | Bearer | 工作区详情 |
+| PUT | `/api/workspaces/{slug}` | Bearer admin | 更新工作区 |
+| DELETE | `/api/workspaces/{slug}` | Bearer owner | 删除工作区 |
+| GET | `/api/workspaces/{slug}/members` | Bearer | 成员列表 |
+| PUT | `/api/workspaces/{slug}/members/{user_id}/role` | Bearer admin | 修改成员角色 |
+| DELETE | `/api/workspaces/{slug}/members/{user_id}` | Bearer admin | 移除成员 |
+| POST | `/api/workspaces/{slug}/invites` | Bearer admin | 创建邀请 |
+| GET | `/api/workspaces/{slug}/invites` | Bearer admin | 待处理邀请 |
+| DELETE | `/api/workspaces/{slug}/invites/{token}` | Bearer admin | 撤销邀请 |
+| POST | `/api/workspaces/join/{token}` | Bearer | 接受邀请 |
+| POST | `/api/workspaces/{slug}/teams/` | Bearer admin | 创建团队 |
+| GET | `/api/workspaces/{slug}/teams/` | Bearer | 团队列表（secret 过滤） |
+| GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
+| PUT | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer maintainer/admin | 更新团队 |
+| DELETE | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer admin | 删除团队 |
+| GET | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
+| POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer maintainer/admin | 添加成员 |
+| PUT | `/api/workspaces/{slug}/teams/{team_slug}/members/{user_id}/role` | Bearer maintainer/admin | 修改团队角色 |
+| DELETE | `/api/workspaces/{slug}/teams/{team_slug}/members/{user_id}` | Bearer maintainer/admin | 移除成员 |
+| GET | `/api/workspaces/{slug}/teams/{team_slug}/projects` | Bearer | 团队项目权限矩阵 |
+| PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer admin | 设置团队项目权限 |
+| DELETE | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer admin | 移除团队项目权限 |
+| POST | `/api/workspaces/{slug}/projects/` | Bearer | 创建项目 |
+| GET | `/api/workspaces/{slug}/projects/` | Bearer | 项目列表（按权限过滤） |
+| GET | `/api/workspaces/{slug}/projects/{project_slug}` | Bearer read+ | 项目详情 |
+| PUT | `/api/workspaces/{slug}/projects/{project_slug}` | Bearer admin | 更新项目 |
+| DELETE | `/api/workspaces/{slug}/projects/{project_slug}` | Bearer admin | 删除项目 |
+| POST | `/api/workspaces/{slug}/projects/{project_slug}/archive` | Bearer admin | 归档 |
+| POST | `/api/workspaces/{slug}/projects/{project_slug}/unarchive` | Bearer admin | 恢复 |
+| POST | `/api/workspaces/{slug}/projects/{project_slug}/move` | Bearer write+ | 移入文件夹 |
+| GET | `/api/workspaces/{slug}/projects/folders` | Bearer | 文件夹列表 |
+| POST | `/api/workspaces/{slug}/projects/folders` | Bearer admin | 创建文件夹 |
+| PUT | `/api/workspaces/{slug}/projects/folders/{id}` | Bearer admin | 更新文件夹 |
+| DELETE | `/api/workspaces/{slug}/projects/folders/{id}` | Bearer admin | 删除文件夹 |
+| GET | `/api/workspaces/{slug}/projects/folders/{id}/permissions` | Bearer admin | 文件夹权限 |
+| PUT | `/api/workspaces/{slug}/projects/folders/{id}/permissions` | Bearer admin | 批量设置文件夹权限 |
+| GET | `/api/workspaces/{slug}/projects/{project_slug}/collaborators` | Bearer read+ | 协作者列表 |
+| PUT | `/api/workspaces/{slug}/projects/{project_slug}/collaborators/{user_id}` | Bearer admin | 设置协作者 |
+| DELETE | `/api/workspaces/{slug}/projects/{project_slug}/collaborators/{user_id}` | Bearer admin | 移除协作者 |
+| GET | `/api/workspaces/{slug}/roles/` | Bearer admin | 自定义角色列表 |
+| POST | `/api/workspaces/{slug}/roles/` | Bearer admin | 创建自定义角色 |
+| PUT | `/api/workspaces/{slug}/roles/{role_id}` | Bearer admin | 更新角色 |
+| DELETE | `/api/workspaces/{slug}/roles/{role_id}` | Bearer admin | 删除角色 |
 | GET | `/api/copilot/sessions` | Bearer | Copilot 会话列表 |
 | POST | `/api/copilot/sessions` | Bearer | 创建会话（可选 `goal`） |
 | GET | `/api/copilot/sessions/{id}` | Bearer | 会话详情（含 `pipeline_config`、待审批） |
@@ -168,7 +237,21 @@ backend/
 | `annotation_tasks` | `AnnotationTask` | `status`, `annotation_json` |
 | `model_files` | `ModelFile` | 用户上传的模型 artifact |
 | `codearts_bindings` | `CodeArtsBinding` | 训练仓库 URL/分支 |
-| `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version` |
+| `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version`, 可选 `wave_project_id` |
+| `workspaces` | `Workspace` | `slug`, `owner_id`, `visibility` |
+| `workspace_members` | `WorkspaceMember` | `role`, 可选 `custom_role_id` |
+| `workspace_invites` | `WorkspaceInvite` | `token`, `expires_at`, `used_at` |
+| `teams` | `Team` | `slug`, `visibility`（visible/secret） |
+| `team_members` | `TeamMember` | `role`（maintainer/member） |
+| `project_folders` | `ProjectFolder` | `position` 排序 |
+| `projects` | `Project` | `slug`, `visibility`, `project_type`, `has_git` |
+| `team_project_permissions` | `TeamProjectPermission` | 团队↔项目权限矩阵 |
+| `project_collaborators` | `ProjectCollaborator` | 用户直接协作者 |
+| `folder_permissions` | `FolderPermission` | 文件夹级 subject user/team |
+| `custom_roles` | `CustomRole` | `permissions` JSON |
+| `github_import_jobs` | `GithubImportJob` | GitHub 权限同步任务 |
+
+`datasets` / `model_files` / `codearts_bindings` / `training_jobs` 含可选 **`wave_project_id`**（FK → `projects.id`）。`codearts_bindings.project_id` 仍为华为 CodeArts 项目 ID。
 
 ### ORM 关系与约束
 
