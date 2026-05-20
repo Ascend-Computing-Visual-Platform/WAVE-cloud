@@ -3,7 +3,15 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -19,6 +27,10 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    email: Mapped[str | None] = mapped_column(
+        String(256), nullable=True, unique=True, index=True
+    )
+    avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     iam_sub: Mapped[str | None] = mapped_column(
         String(256), nullable=True, unique=True, index=True
     )
@@ -28,6 +40,35 @@ class User(Base):
     )
 
     datasets: Mapped[list[Dataset]] = relationship(back_populates="owner")
+    training_jobs: Mapped[list[TrainingJob]] = relationship(back_populates="owner")
+    copilot_sessions: Mapped[list[CopilotSession]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
+    oauth_accounts: Mapped[list[OAuthAccount]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class OAuthAccount(Base):
+    __tablename__ = "oauth_accounts"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_user_id", name="uq_oauth_provider_user"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(
+        String(32)
+    )  # github|wechat|huawei_consumer|huawei_iam
+    provider_user_id: Mapped[str] = mapped_column(String(256))  # sub/openid/unionid
+    email: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    user: Mapped[User] = relationship(back_populates="oauth_accounts")
 
 
 class Dataset(Base):
@@ -118,3 +159,93 @@ class CodeArtsBinding(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class TrainingJob(Base):
+    __tablename__ = "training_jobs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    status: Mapped[str] = mapped_column(
+        String(32), default="queued"
+    )  # queued|running|succeeded|failed|paused
+    mode: Mapped[str] = mapped_column(String(16), default="local")  # local|cloud
+    git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    obs_checkpoint_key: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    db_meta_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    owner: Mapped[User] = relationship(back_populates="training_jobs")
+
+
+class CopilotSession(Base):
+    __tablename__ = "copilot_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(
+        String(32), default="active"
+    )  # active|waiting_approval|completed|failed
+    goal_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pipeline_config_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    job_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    graph_thread_id: Mapped[str] = mapped_column(String(64), default=_uuid)
+    current_step: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    owner: Mapped[User] = relationship(back_populates="copilot_sessions")
+    messages: Mapped[list[CopilotMessage]] = relationship(
+        back_populates="session", cascade="all, delete-orphan"
+    )
+    pending_actions: Mapped[list[CopilotPendingAction]] = relationship(
+        back_populates="session", cascade="all, delete-orphan"
+    )
+
+
+class CopilotMessage(Base):
+    __tablename__ = "copilot_messages"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("copilot_sessions.id"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(32))  # user|assistant|system|tool
+    content_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    session: Mapped[CopilotSession] = relationship(back_populates="messages")
+
+
+class CopilotPendingAction(Base):
+    __tablename__ = "copilot_pending_actions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("copilot_sessions.id"), index=True
+    )
+    tool_name: Mapped[str] = mapped_column(String(128))
+    arguments_json: Mapped[str] = mapped_column(Text)
+    risk: Mapped[str] = mapped_column(String(16))  # low|medium|high
+    summary: Mapped[str] = mapped_column(Text)
+    decision: Mapped[str] = mapped_column(
+        String(16), default="pending"
+    )  # pending|approved|rejected
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    session: Mapped[CopilotSession] = relationship(back_populates="pending_actions")

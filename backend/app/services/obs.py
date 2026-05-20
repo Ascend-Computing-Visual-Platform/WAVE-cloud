@@ -1,13 +1,95 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from urllib.parse import urlparse
 
 from app.config import get_settings
+
+# https://<bucket>.obs.<region>.myhuaweicloud.com
+_BUCKET_VHOST = re.compile(
+    r"^(?P<bucket>[a-z0-9][a-z0-9-]{0,61}[a-z0-9])\.obs\.(?P<region>[a-z0-9-]+)\.myhuaweicloud\.com$",
+    re.IGNORECASE,
+)
+
+
+def parse_obs_url(raw: str) -> tuple[str, str]:
+    """Parse OBS_URL into (server, bucket) for ObsClient."""
+    url = raw.strip().rstrip("/")
+    if not url:
+        raise ValueError("OBS_URL is empty")
+    if "://" not in url:
+        url = f"https://{url}"
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"Invalid OBS_URL: {raw!r}")
+
+    host = parsed.hostname.lower()
+    scheme = parsed.scheme
+    port_suffix = ""
+    if parsed.port and parsed.port not in (80, 443):
+        port_suffix = f":{parsed.port}"
+
+    m = _BUCKET_VHOST.match(host)
+    if m:
+        bucket = m.group("bucket")
+        region = m.group("region")
+        server = f"{scheme}://obs.{region}.myhuaweicloud.com"
+        return server, bucket
+
+    path_bucket = parsed.path.strip("/").split("/")[0] if parsed.path else ""
+    if path_bucket:
+        server = f"{scheme}://{host}{port_suffix}"
+        return server, path_bucket
+
+    raise ValueError(
+        "OBS_URL must be bucket access domain "
+        "(https://<bucket>.obs.<region>.myhuaweicloud.com) "
+        "or endpoint with bucket path "
+        "(https://obs.<region>.myhuaweicloud.com/<bucket> or VPC URL/<bucket>)"
+    )
+
+
+@lru_cache
+def _obs_target(obs_url: str) -> tuple[str, str]:
+    return parse_obs_url(obs_url)
+
+
+def _obs_server() -> str:
+    url = get_settings().obs_url
+    if not url:
+        raise RuntimeError("OBS_URL is not configured")
+    return _obs_target(url.strip())[0]
+
+
+def _obs_bucket() -> str:
+    url = get_settings().obs_url
+    if not url:
+        raise RuntimeError("OBS_URL is not configured")
+    return _obs_target(url.strip())[1]
+
+
+def obs_bucket_name() -> str:
+    return _obs_bucket()
+
+
+def storage_uri(storage_key: str) -> str:
+    """Logical URI for a storage key (OBS bucket or local fallback)."""
+    if obs_configured():
+        return f"obs://{obs_bucket_name()}/{storage_key}"
+    return f"local://{storage_key}"
 
 
 def obs_configured() -> bool:
     s = get_settings()
-    return bool(s.hw_ak and s.hw_sk and s.obs_bucket)
+    if not (s.hw_ak and s.hw_sk and s.obs_url):
+        return False
+    try:
+        _obs_target(s.obs_url.strip())
+        return True
+    except ValueError:
+        return False
 
 
 def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
@@ -19,10 +101,10 @@ def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None
     except ImportError:
         return None
     s = get_settings()
-    server = s.obs_endpoint or f"https://obs.{s.hw_region}.myhuaweicloud.com"
-    client = ObsClient(access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=server)
-    bucket = s.obs_bucket
-    assert bucket
+    client = ObsClient(
+        access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
+    )
+    bucket = _obs_bucket()
     resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)
     if resp.status < 300 and isinstance(resp.body, dict):
         return str(resp.body.get("signedUrl") or resp.body.get("url"))
@@ -37,10 +119,10 @@ def presign_put_url(storage_key: str, expires_seconds: int = 3600) -> str | None
     except ImportError:
         return None
     s = get_settings()
-    server = s.obs_endpoint or f"https://obs.{s.hw_region}.myhuaweicloud.com"
-    client = ObsClient(access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=server)
-    bucket = s.obs_bucket
-    assert bucket
+    client = ObsClient(
+        access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
+    )
+    bucket = _obs_bucket()
     resp = client.createSignedUrl("PUT", bucket, storage_key, expires=expires_seconds)
     if resp.status < 300 and isinstance(resp.body, dict):
         return str(resp.body.get("signedUrl") or resp.body.get("url"))
@@ -53,12 +135,13 @@ def put_object_bytes(storage_key: str, data: bytes, content_type: str | None) ->
     from obs import ObsClient  # type: ignore[import-untyped]
 
     s = get_settings()
-    server = s.obs_endpoint or f"https://obs.{s.hw_region}.myhuaweicloud.com"
-    client = ObsClient(access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=server)
+    client = ObsClient(
+        access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
+    )
     headers: dict[str, str] = {}
     if content_type:
         headers["Content-Type"] = content_type
-    resp = client.putObject(s.obs_bucket, storage_key, data, headers=headers)
+    resp = client.putObject(_obs_bucket(), storage_key, data, headers=headers)
     if resp.status >= 300:
         raise RuntimeError(
             f"OBS putObject failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
