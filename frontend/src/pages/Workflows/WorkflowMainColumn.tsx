@@ -1,4 +1,8 @@
-﻿import { useState } from "react";
+import { useState } from "react";
+
+import { useNavigate } from "react-router-dom";
+
+import { toast } from "sonner";
 
 import { WorkflowCanvas } from "./WorkflowCanvas";
 
@@ -16,6 +20,24 @@ export function WorkflowMainColumn({
   onToggleChat?: () => void;
 }) {
   const [mode, setMode] = useState<"preview" | "editor">("preview");
+  const navigate = useNavigate();
+
+  const handleRunFromAnywhere = () => {
+    toast.info("Run from Anywhere 功能即将推出");
+  };
+
+  const handleShare = () => {
+    const url = `${window.location.origin}/workflows/${encodeURIComponent(workflowUrl)}`;
+    void navigator.clipboard.writeText(url).then(() => {
+      toast.success("链接已复制到剪贴板");
+    }).catch(() => {
+      toast.error("复制失败");
+    });
+  };
+
+  const handleDeploy = () => {
+    navigate("/deploy");
+  };
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white">
@@ -84,6 +106,7 @@ export function WorkflowMainColumn({
           <button
             title="Run from Anywhere"
             className="hidden h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-700 md:flex"
+            onClick={handleRunFromAnywhere}
           >
             <i className="far fa-mobile text-sm" />
           </button>
@@ -93,6 +116,7 @@ export function WorkflowMainColumn({
             title="Share"
             className="hidden h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-700 md:flex"
             aria-label="Share"
+            onClick={handleShare}
           >
             <i className="far fa-share-nodes text-sm" />
           </button>
@@ -101,6 +125,7 @@ export function WorkflowMainColumn({
           <button
             type="button"
             className="flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow transition-colors hover:bg-brand-hover"
+            onClick={handleDeploy}
           >
             <i className="far fa-rocket text-[10px]" />
             Deploy

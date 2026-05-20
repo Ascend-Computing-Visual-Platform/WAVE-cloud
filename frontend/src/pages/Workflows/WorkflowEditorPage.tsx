@@ -1,8 +1,10 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useParams, useSearchParams } from "react-router-dom";
+
+import { toast } from "sonner";
 
 import { PRODUCT_NAME } from "@/brand";
 
@@ -12,6 +14,8 @@ import { loadWorkflow } from "@/api/workflowChat";
 
 import { Skeleton } from "@/components/ui/Skeleton";
 
+import { useChatStore } from "@/stores/chatStore";
+
 import { useWorkflowStore } from "@/stores/workflowStore";
 
 import { ChatPanel } from "./ChatPanel";
@@ -20,6 +24,7 @@ import { WorkflowMainColumn } from "./WorkflowMainColumn";
 
 export function WorkflowEditorPage() {
   const { urlSlug } = useParams();
+  const navigate = useNavigate();
 
   const [search] = useSearchParams();
 
@@ -28,6 +33,7 @@ export function WorkflowEditorPage() {
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
   const sidebarOpen = useWorkflowStore((s) => s.sidebarOpen);
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
+  const clearMessages = useChatStore((s) => s.clearMessages);
 
   const [loading, setLoading] = useState(true);
 
@@ -71,6 +77,21 @@ export function WorkflowEditorPage() {
     };
   }, [workflowUrl, setWorkflow]);
 
+  const handleNewChat = () => {
+    clearMessages();
+    setSidebarOpen(true);
+    setMobileTab("chat");
+    toast.success("已开始新对话");
+  };
+
+  const handleConversationHistory = () => {
+    toast.info("对话历史功能即将推出");
+  };
+
+  const handleFeedback = () => {
+    toast.info("感谢反馈！如有问题请在 GitHub 提 issue");
+  };
+
   if (loading) {
     return (
       <div className="flex h-[100dvh] w-full items-center justify-center bg-white">
@@ -89,6 +110,7 @@ export function WorkflowEditorPage() {
               type="button"
               className="btn2 small ghost square relative"
               aria-label="Back to solutions"
+              onClick={() => navigate("/workflows")}
             >
               <i className="far fa-arrow-left" />
             </button>
@@ -96,6 +118,7 @@ export function WorkflowEditorPage() {
               type="button"
               className="btn2 xsmall primary relative"
               aria-label="New conversation"
+              onClick={handleNewChat}
             >
               <i className="fas fa-plus" />
               New Chat
@@ -106,6 +129,7 @@ export function WorkflowEditorPage() {
               type="button"
               className="btn2 small ghost square relative"
               aria-label="Conversation history"
+              onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left" />
             </button>
@@ -138,10 +162,7 @@ export function WorkflowEditorPage() {
               type="button"
               className="btn2 xsmall primary circle relative"
               aria-label="New conversation"
-              onClick={() => {
-                setSidebarOpen(true);
-                setMobileTab("chat");
-              }}
+              onClick={handleNewChat}
             >
               <i className="fas fa-plus" />
             </button>
@@ -149,6 +170,7 @@ export function WorkflowEditorPage() {
               type="button"
               className="btn2 small ghost square relative"
               aria-label="Conversation history"
+              onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left" />
             </button>
@@ -231,10 +253,7 @@ export function WorkflowEditorPage() {
             type="button"
             aria-label="New chat"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            onClick={() => {
-              setMobileTab("chat");
-              setSidebarOpen(true);
-            }}
+            onClick={handleNewChat}
           >
             <i className="far fa-plus text-base" />
           </button>
@@ -268,6 +287,7 @@ export function WorkflowEditorPage() {
             <button
               aria-label="Chat history"
               className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left text-base" />
             </button>
@@ -275,6 +295,7 @@ export function WorkflowEditorPage() {
               type="button"
               className="btn2 small ghost relative"
               aria-label="Feedback"
+              onClick={handleFeedback}
             >
               <i className="far fa-face-smile" />
               <span className="hidden lg:inline">Feedback</span>

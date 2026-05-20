@@ -99,7 +99,9 @@ def _merge_workflow_from_message(
         outputs = list(base.outputs)
         if not any(o.name == "predictions" for o in outputs):
             outputs.append(
-                WorkflowOutput(name="predictions", selector="$steps.detection.predictions")
+                WorkflowOutput(
+                    name="predictions", selector="$steps.detection.predictions"
+                )
             )
         return WorkflowDefinition(
             version=base.version,

@@ -7,6 +7,7 @@ from app.db_migrate import ensure_workspace_schema, _workspace_columns
 
 
 def test_rebuilds_legacy_workspace_table() -> None:
+    """Legacy schema (name/plan) should be detected and rebuilt to new schema (display_name)."""
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS projects"))
         conn.execute(text("DROP TABLE IF EXISTS workspace_members"))
@@ -16,17 +17,23 @@ def test_rebuilds_legacy_workspace_table() -> None:
                 """
                 CREATE TABLE workspaces (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name VARCHAR(256),
                     slug VARCHAR(128) UNIQUE,
-                    display_name VARCHAR(256),
+                    plan VARCHAR(64),
                     owner_id INTEGER
                 )
                 """
             )
         )
 
-    assert "display_name" in _workspace_columns(engine)
-    ensure_workspace_schema(engine)
     cols = _workspace_columns(engine)
     assert "name" in cols
     assert "plan" in cols
     assert "display_name" not in cols
+
+    ensure_workspace_schema(engine)
+
+    cols = _workspace_columns(engine)
+    assert "display_name" in cols
+    assert "name" not in cols
+    assert "plan" not in cols

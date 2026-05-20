@@ -2,6 +2,26 @@ import { api, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type { WorkspaceSummary } from "@/types/workspace";
 
+/** Raw workspace row from `/api/workspaces/` (backend uses `display_name`). */
+type WorkspaceApiRow = {
+  id: number | string;
+  slug: string;
+  display_name?: string;
+  name?: string;
+  plan?: string;
+  member_count?: number;
+};
+
+function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceSummary {
+  return {
+    id: String(row.id),
+    name: row.display_name ?? row.name ?? row.slug,
+    slug: row.slug,
+    plan: row.plan ?? "Free",
+    member_count: row.member_count ?? 0,
+  };
+}
+
 export type WorkspaceUsage = {
   workspace_id: string;
   used: number;
@@ -35,7 +55,8 @@ async function mockWorkspaces(): Promise<WorkspaceSummary[]> {
 
 export async function listWorkspaces(): Promise<WorkspaceSummary[]> {
   if (isMockEnabled()) return mockWorkspaces();
-  return unwrapApi(api.get<ApiEnvelope<WorkspaceSummary[]>>("/workspaces/"));
+  const rows = await unwrapApi(api.get<ApiEnvelope<WorkspaceApiRow[]>>("/workspaces/"));
+  return rows.map(mapWorkspaceSummary);
 }
 
 export async function getWorkspaceUsage(workspaceId: string): Promise<WorkspaceUsage> {
@@ -94,5 +115,8 @@ export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
       member_count: 1,
     };
   }
-  return unwrapApi(api.post<ApiEnvelope<WorkspaceSummary>>("/workspaces/", { name }));
+  const row = await unwrapApi(
+    api.post<ApiEnvelope<WorkspaceApiRow>>("/workspaces/", { display_name: name }),
+  );
+  return mapWorkspaceSummary(row);
 }

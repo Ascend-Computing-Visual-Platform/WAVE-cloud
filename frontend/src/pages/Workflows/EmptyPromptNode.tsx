@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type Node, type NodeProps } from "@xyflow/react";
+import { toast } from "sonner";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 
@@ -119,6 +120,10 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
         <button
           type="button"
           className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-gray-500 transition-colors hover:bg-white/80 hover:text-gray-700"
+          onClick={() => {
+            sendFromCanvas("Add a new detection block to my workflow");
+            setMinimized(true);
+          }}
         >
           <i className="far fa-plus text-[10px]" />
           Add Block
@@ -127,6 +132,9 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
         <button
           type="button"
           className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-gray-500 transition-colors hover:bg-white/80 hover:text-gray-700"
+          onClick={() => {
+            toast.info("模板库即将推出");
+          }}
         >
           <i className="far fa-layer-group text-[10px]" />
           Load Template

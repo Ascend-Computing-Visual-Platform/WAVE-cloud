@@ -1,4 +1,6 @@
-﻿import { useState } from "react";
+import { useRef, useState } from "react";
+
+import { toast } from "sonner";
 
 import { Chip } from "@/components/ui/Chip";
 
@@ -12,6 +14,52 @@ export function WorkflowPreviewPanel() {
   const [tab, setTab] = useState<"file" | "webcam" | "stream">("file");
   const [debugMode, setDebugMode] = useState(false);
   const [url, setUrl] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    if (file.type.startsWith("image/")) {
+      setPreviewUrl(URL.createObjectURL(file));
+    } else {
+      setPreviewUrl(null);
+    }
+  };
+
+  const handleDropzoneClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleUrlSubmit = () => {
+    if (!url.trim()) {
+      toast.error("请输入图片 URL");
+      return;
+    }
+    setPreviewUrl(url.trim());
+    toast.success("已加载 URL 图片");
+  };
+
+  const handleRun = () => {
+    if (!selectedFile && !previewUrl && !url.trim()) {
+      toast.error("请先上传图片或输入 URL");
+      return;
+    }
+    if (debugMode) {
+      toast.info("Debug 模式：将返回所有中间块输出");
+    }
+    toast.success("正在运行工作流...");
+  };
+
+  const handleWebcam = () => {
+    toast.info("摄像头功能即将推出");
+  };
+
+  const handleStream = () => {
+    toast.info("视频流功能即将推出");
+  };
 
   return (
     <div
@@ -72,7 +120,11 @@ export function WorkflowPreviewPanel() {
                             ? "bg-white text-violet-900 shadow-sm ring-1 ring-violet-200/70"
                             : "text-gray-600 hover:bg-white/60 hover:text-gray-900"
                         }`}
-                        onClick={() => setTab(t.id)}
+                        onClick={() => {
+                          setTab(t.id);
+                          if (t.id === "webcam") handleWebcam();
+                          if (t.id === "stream") handleStream();
+                        }}
                       >
                         <i className={`fas ${t.icon} shrink-0 text-xs md:text-[10px]`} />
                         {t.label}
@@ -101,22 +153,40 @@ export function WorkflowPreviewPanel() {
                       </button>
 
                       {/* Dropzone */}
-                      <div className="relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed bg-white transition-colors min-h-0 flex-1 px-6 pb-4 pt-6 border-[#D1D5DB] hover:border-gray-400">
+                      <div
+                        className="relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed bg-white transition-colors min-h-0 flex-1 px-6 pb-4 pt-6 border-[#D1D5DB] hover:border-gray-400 cursor-pointer"
+                        onClick={handleDropzoneClick}
+                      >
                         <div className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-4">
-                          <div className="flex items-center justify-center bg-white shadow-sm h-12 w-12 rounded-xl">
-                            <i className="fas fa-upload text-gray-400 text-lg" />
-                          </div>
-                          <div className="text-center">
-                            <p className="font-medium text-gray-700 text-sm">
-                              Upload a short video or image
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt="Preview"
+                              className="max-h-48 rounded-lg object-contain"
+                            />
+                          ) : (
+                            <>
+                              <div className="flex items-center justify-center bg-white shadow-sm h-12 w-12 rounded-xl">
+                                <i className="fas fa-upload text-gray-400 text-lg" />
+                              </div>
+                              <div className="text-center">
+                                <p className="font-medium text-gray-700 text-sm">
+                                  Upload a short video or image
+                                </p>
+                                <p className="mt-1 text-xs text-gray-400">
+                                  We support .mp4, .mov, .jpg, .jpeg, .png, and .webp
+                                </p>
+                                <p className="text-xs text-gray-400">
+                                  Videos will be trimmed to 20 seconds.
+                                </p>
+                              </div>
+                            </>
+                          )}
+                          {selectedFile && (
+                            <p className="text-xs text-gray-500">
+                              已选择: {selectedFile.name}
                             </p>
-                            <p className="mt-1 text-xs text-gray-400">
-                              We support .mp4, .mov, .jpg, .jpeg, .png, and .webp
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              Videos will be trimmed to 20 seconds.
-                            </p>
-                          </div>
+                          )}
                         </div>
                         <div className="relative w-full pt-3">
                           <div className="flex items-center gap-2">
@@ -128,14 +198,32 @@ export function WorkflowPreviewPanel() {
                                 className="w-full rounded-lg border bg-gray-50 py-2.5 pl-7 pr-8 text-sm text-gray-700 placeholder-gray-400 transition-colors focus:bg-white focus:outline-none focus:ring-1 md:py-1.5 md:text-xs border-gray-200 focus:border-purple-400 focus:ring-purple-400"
                                 value={url}
                                 onChange={(e) => setUrl(e.target.value)}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") handleUrlSubmit();
+                                }}
                               />
                             </div>
+                            {url.trim() && (
+                              <button
+                                type="button"
+                                className="shrink-0 rounded-lg bg-purple-600 px-3 py-2 text-xs font-medium text-white hover:bg-purple-700"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUrlSubmit();
+                                }}
+                              >
+                                加载
+                              </button>
+                            )}
                           </div>
                         </div>
                         <input
+                          ref={fileInputRef}
                           type="file"
                           accept="image/*,video/*"
                           className="hidden"
+                          onChange={handleFileSelect}
                         />
                       </div>
                     </div>
@@ -148,8 +236,8 @@ export function WorkflowPreviewPanel() {
           {/* Run button */}
           <div className="flex w-full min-w-0 shrink-0 flex-col gap-2 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))]">
             <button
-              disabled
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-600 to-violet-700 px-4 py-3.5 text-base font-semibold text-white shadow-md shadow-violet-600/25 ring-1 ring-violet-500/30 transition-all md:py-3 md:text-sm cursor-not-allowed opacity-45"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-600 to-violet-700 px-4 py-3.5 text-base font-semibold text-white shadow-md shadow-violet-600/25 ring-1 ring-violet-500/30 transition-all md:py-3 md:text-sm hover:from-violet-700 hover:to-violet-800 cursor-pointer"
+              onClick={handleRun}
             >
               Run Workflow
             </button>

@@ -2,19 +2,21 @@
 import { listWorkspaces } from "@/api/workspaces";
 import type { WorkspaceSummary } from "@/types/workspace";
 
-const STORAGE_KEY = "active_workspace_id";
+const STORAGE_KEY = "active_workspace_slug";
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function getActiveWorkspaceId(): string | null {
   return localStorage.getItem(STORAGE_KEY);
 }
 
-export function setActiveWorkspaceId(id: string) {
-  localStorage.setItem(STORAGE_KEY, id);
+// eslint-disable-next-line react-refresh/only-export-components
+export function setActiveWorkspaceId(slug: string) {
+  localStorage.setItem(STORAGE_KEY, slug);
 }
 
 export function WorkspaceSwitcher() {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(() => getActiveWorkspaceId());
+  const [activeSlug, setActiveSlug] = useState<string | null>(() => getActiveWorkspaceId());
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -24,10 +26,10 @@ export function WorkspaceSwitcher() {
         const list = await listWorkspaces();
         if (cancelled) return;
         setWorkspaces(list);
-        if (list.length && !activeId) {
-          const first = list[0]!.id;
+        if (list.length && !activeSlug) {
+          const first = list[0]!.slug;
           setActiveWorkspaceId(first);
-          setActiveId(first);
+          setActiveSlug(first);
         }
       } catch {
         if (!cancelled) setWorkspaces([]);
@@ -36,9 +38,9 @@ export function WorkspaceSwitcher() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeSlug]);
 
-  const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
+  const active = workspaces.find((w) => w.slug === activeSlug) ?? workspaces[0];
 
   return (
     <div className="relative px-2">
@@ -67,8 +69,8 @@ export function WorkspaceSwitcher() {
               type="button"
               className="block w-full px-3 py-2 text-left text-sm text-gray-200 hover:bg-nav-item-hover"
               onClick={() => {
-                setActiveWorkspaceId(w.id);
-                setActiveId(w.id);
+                setActiveWorkspaceId(w.slug);
+                setActiveSlug(w.slug);
                 setOpen(false);
               }}
             >

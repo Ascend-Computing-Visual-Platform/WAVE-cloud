@@ -263,13 +263,6 @@ class CopilotPendingAction(Base):
 
 class Workspace(Base):
     __tablename__ = "workspaces"
-<<<<<<< Updated upstream
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
-    name: Mapped[str] = mapped_column(String(256))
-    slug: Mapped[str] = mapped_column(String(128), unique=True, index=True)
-    plan: Mapped[str] = mapped_column(String(64), default="free")
-=======
     __table_args__ = (UniqueConstraint("slug", name="uq_workspace_slug"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -278,19 +271,10 @@ class Workspace(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     visibility: Mapped[str] = mapped_column(String(32), default="private")
->>>>>>> Stashed changes
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-<<<<<<< Updated upstream
-
-    members: Mapped[list[WorkspaceMember]] = relationship(
-        back_populates="workspace", cascade="all, delete-orphan"
-    )
-    projects: Mapped[list[Project]] = relationship(
-        back_populates="workspace", cascade="all, delete-orphan"
-=======
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -309,22 +293,11 @@ class CustomRole(Base):
     permissions: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
->>>>>>> Stashed changes
     )
 
 
 class WorkspaceMember(Base):
     __tablename__ = "workspace_members"
-<<<<<<< Updated upstream
-    __table_args__ = (UniqueConstraint("workspace_id", "user_id", name="uq_ws_member"),)
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
-    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    role: Mapped[str] = mapped_column(String(32), default="member")
-
-    workspace: Mapped[Workspace] = relationship(back_populates="members")
-=======
     __table_args__ = (
         UniqueConstraint("workspace_id", "user_id", name="uq_workspace_member"),
     )
@@ -336,7 +309,9 @@ class WorkspaceMember(Base):
     custom_role_id: Mapped[int | None] = mapped_column(
         ForeignKey("custom_roles.id"), nullable=True
     )
-    invited_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    invited_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
     joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -351,8 +326,12 @@ class WorkspaceInvite(Base):
     token: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     role: Mapped[str] = mapped_column(String(32), default="member")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     used_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -367,23 +346,16 @@ class ProjectFolder(Base):
     name: Mapped[str] = mapped_column(String(256))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     position: Mapped[float] = mapped_column(Float, default=0.0)
-    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
->>>>>>> Stashed changes
 
 
 class Project(Base):
     __tablename__ = "projects"
-<<<<<<< Updated upstream
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
-    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
-    name: Mapped[str] = mapped_column(String(256))
-    project_type: Mapped[str] = mapped_column(String(64), default="object-detection")
-    cover_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
-=======
     __table_args__ = (
         UniqueConstraint("workspace_id", "slug", name="uq_project_workspace_slug"),
     )
@@ -401,9 +373,12 @@ class Project(Base):
     default_branch: Mapped[str] = mapped_column(String(128), default="main")
     has_git: Mapped[bool] = mapped_column(default=False)
     workflow_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
->>>>>>> Stashed changes
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -411,25 +386,6 @@ class Project(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-<<<<<<< Updated upstream
-    workspace: Mapped[Workspace] = relationship(back_populates="projects")
-
-
-class SavedWorkflow(Base):
-    __tablename__ = "saved_workflows"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
-    workspace_id: Mapped[str | None] = mapped_column(
-        ForeignKey("workspaces.id"), nullable=True, index=True
-    )
-    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    url_slug: Mapped[str] = mapped_column(String(256), index=True)
-    name: Mapped[str] = mapped_column(String(256), default="Custom Workflow")
-    spec_json: Mapped[str] = mapped_column(Text, default="{}")
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
-    )
-=======
 
 class ProjectCollaborator(Base):
     __tablename__ = "project_collaborators"
@@ -517,6 +473,7 @@ class SavedWorkflow(Base):
     project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id"), nullable=True, index=True
     )
+    url_slug: Mapped[str] = mapped_column(String(256), index=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(256), default="Workflow")
     definition_json: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
@@ -525,4 +482,3 @@ class SavedWorkflow(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
->>>>>>> Stashed changes

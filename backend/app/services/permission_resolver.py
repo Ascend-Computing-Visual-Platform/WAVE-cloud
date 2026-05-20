@@ -47,7 +47,9 @@ def get_workspace_member(
     ).scalar_one_or_none()
 
 
-def get_workspace_member_role(db: Session, workspace_id: int, user_id: int) -> str | None:
+def get_workspace_member_role(
+    db: Session, workspace_id: int, user_id: int
+) -> str | None:
     m = get_workspace_member(db, workspace_id, user_id)
     return m.role if m else None
 
@@ -83,7 +85,9 @@ def _member_default_permission(role: str, visibility: str) -> str:
     return "none"
 
 
-def apply_custom_role_cap(db: Session, member: WorkspaceMember | None, perm: str) -> str:
+def apply_custom_role_cap(
+    db: Session, member: WorkspaceMember | None, perm: str
+) -> str:
     if not member or not member.custom_role_id:
         return perm
     role = db.get(CustomRole, member.custom_role_id)
@@ -135,12 +139,16 @@ def resolve_project_permission(db: Session, user_id: int, project_id: int) -> st
         ).all()
     ]
     if team_ids:
-        team_perms = db.execute(
-            select(TeamProjectPermission.permission).where(
-                TeamProjectPermission.project_id == project_id,
-                TeamProjectPermission.team_id.in_(team_ids),
+        team_perms = (
+            db.execute(
+                select(TeamProjectPermission.permission).where(
+                    TeamProjectPermission.project_id == project_id,
+                    TeamProjectPermission.team_id.in_(team_ids),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for tp in team_perms:
             perm = max_perm(perm, tp)
 

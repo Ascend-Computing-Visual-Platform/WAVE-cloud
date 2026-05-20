@@ -34,7 +34,7 @@ export const useWorkflowStore = create<State>((set, get) => ({
     set({ workflow: wf, nodes, edges });
   },
   syncFromFlow: (nodes, edges) => {
-    const workflow = flowToSpec(nodes, edges);
+    const workflow = flowToSpec(nodes);
     set({ nodes, edges, workflow });
   },
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
@@ -48,6 +48,6 @@ export const useWorkflowStore = create<State>((set, get) => ({
 }));
 
 export function getWorkflowSnapshot() {
-  const { workflow, nodes, edges } = useWorkflowStore.getState();
-  return flowToSpec(nodes, edges) ?? workflow;
+  const { workflow, nodes } = useWorkflowStore.getState();
+  return flowToSpec(nodes) ?? workflow;
 }

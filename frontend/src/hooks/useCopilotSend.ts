@@ -22,11 +22,9 @@ export function useCopilotSend(initialSessionId?: string | null) {
 
   useEffect(() => {
     if (!initialSessionId) {
-      setLoadingSession(false);
       return;
     }
     let cancelled = false;
-    setLoadingSession(true);
     void (async () => {
       try {
         const s = await getCopilotSession(initialSessionId);

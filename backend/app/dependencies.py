@@ -54,8 +54,14 @@ def verify_job_agent(
 
 def _require_project(need: str):
     from app.db_models import Project
-    from app.routers._workspace_utils import get_project_in_workspace, get_workspace_by_slug
-    from app.services.permission_resolver import perm_at_least, resolve_project_permission
+    from app.routers._workspace_utils import (
+        get_project_in_workspace,
+        get_workspace_by_slug,
+    )
+    from app.services.permission_resolver import (
+        perm_at_least,
+        resolve_project_permission,
+    )
 
     def _dep(
         workspace_slug: str,
