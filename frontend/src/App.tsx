@@ -30,6 +30,10 @@ const TrainReposPage = lazy(async () => {
   const m = await import("@/pages/TrainRepos");
   return { default: m.TrainReposPage };
 });
+const CopilotPage = lazy(async () => {
+  const m = await import("@/pages/Copilot");
+  return { default: m.CopilotPage };
+});
 
 function RouteFallback() {
   return (
@@ -62,6 +66,7 @@ export default function App() {
             <Route path="train/repos" element={<TrainReposPage />} />
             <Route path="train/monitor" element={<MonitorPage />} />
             <Route path="jobs" element={<JobsPage />} />
+            <Route path="copilot" element={<CopilotPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/datasets" replace />} />
         </Routes>

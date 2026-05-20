@@ -29,6 +29,10 @@ export async function register(username: string, password: string, display_name?
   );
 }
 
+// ---------------------------------------------------------------------------
+// Huawei IAM (existing)
+// ---------------------------------------------------------------------------
+
 export async function huaweiAuthorize(): Promise<HuaweiAuthorizeResponse> {
   if (isMockEnabled()) {
     const res = await mockHuaweiAuthorize();
@@ -52,4 +56,40 @@ export async function huaweiDemoLogin(): Promise<LoginResult> {
     return res.data;
   }
   return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/huawei/demo", {}));
+}
+
+// ---------------------------------------------------------------------------
+// GitHub OAuth
+// ---------------------------------------------------------------------------
+
+export async function githubAuthorize(): Promise<HuaweiAuthorizeResponse> {
+  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/github/authorize"));
+}
+
+export async function githubExchangeCode(code: string): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/github/token", { code }));
+}
+
+// ---------------------------------------------------------------------------
+// WeChat Open Platform OAuth
+// ---------------------------------------------------------------------------
+
+export async function wechatAuthorize(): Promise<HuaweiAuthorizeResponse> {
+  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/wechat/authorize"));
+}
+
+export async function wechatExchangeCode(code: string): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/wechat/token", { code }));
+}
+
+// ---------------------------------------------------------------------------
+// Huawei Consumer Account OAuth
+// ---------------------------------------------------------------------------
+
+export async function huaweiConsumerAuthorize(): Promise<HuaweiAuthorizeResponse> {
+  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/huawei-consumer/authorize"));
+}
+
+export async function huaweiConsumerExchangeCode(code: string): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/huawei-consumer/token", { code }));
 }

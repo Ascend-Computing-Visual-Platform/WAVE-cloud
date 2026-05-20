@@ -1,0 +1,20 @@
+[Unit]
+Description=WAVE-cloud API (Gunicorn + Uvicorn worker)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/acvp-cloud/backend
+EnvironmentFile=-/opt/acvp-cloud/.env
+ExecStart=/opt/acvp-cloud/.venv/bin/gunicorn app.main:asgi_app \
+  --bind 127.0.0.1:5000 \
+  --workers 2 \
+  --worker-class uvicorn.workers.UvicornWorker \
+  --timeout 120
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

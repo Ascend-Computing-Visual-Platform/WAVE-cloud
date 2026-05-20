@@ -232,3 +232,81 @@ export async function mockValidateWorkflow(body: {
   }
   return { ok: true, data: { valid: errors.length === 0, errors } };
 }
+
+const mockCopilotSessionId = "copilot-mock-1";
+
+export async function mockCopilotSessions(): Promise<
+  ApiEnvelope<{ id: string; status: string; goal_text?: string; updated_at?: string }[]>
+> {
+  await delay(80);
+  return {
+    ok: true,
+    data: [
+      {
+        id: mockCopilotSessionId,
+        status: "active",
+        goal_text: "示例 Copilot 会话",
+        updated_at: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+export async function mockCreateCopilotSession(
+  goal?: string,
+): Promise<ApiEnvelope<import("@/types/api").CopilotSessionDetail>> {
+  await delay(100);
+  return {
+    ok: true,
+    data: {
+      id: mockCopilotSessionId,
+      status: "active",
+      goal_text: goal ?? null,
+      job_id: null,
+      graph_thread_id: "thread-mock",
+      pipeline_config: {},
+      pending_action: null,
+      messages: goal ? [{ id: "m1", role: "user", content: { text: goal } }] : [],
+    },
+  };
+}
+
+export async function mockGetCopilotSession(
+  _sessionId = "some-mock-session-id", // eslint-disable-line @typescript-eslint/no-unused-vars
+): Promise<ApiEnvelope<import("@/types/api").CopilotSessionDetail>> {
+  return mockCreateCopilotSession();
+}
+
+export async function mockCopilotMessage(
+  _sessionId = "another-mock-session-id", // eslint-disable-line @typescript-eslint/no-unused-vars
+  _content = "mock-content-string", // eslint-disable-line @typescript-eslint/no-unused-vars
+): Promise<ApiEnvelope<{ status: string; job_id?: string }>> {
+  await delay(200);
+  return {
+    ok: true,
+    data: {
+      status: "waiting_approval",
+      job_id: "job-mock",
+    },
+  };
+}
+
+export async function mockCopilotApprove(
+  _sessionId: string,
+  _actionId: string,
+  approved: boolean,
+): Promise<ApiEnvelope<{ session: import("@/types/api").CopilotSessionDetail }>> {
+  await delay(120);
+  const base = (await mockCreateCopilotSession()).data!;
+  return {
+    ok: true,
+    data: {
+      session: {
+        ...base,
+        status: approved ? "completed" : "failed",
+        job_id: approved ? "job-mock" : null,
+        pending_action: null,
+      },
+    },
+  };
+}
