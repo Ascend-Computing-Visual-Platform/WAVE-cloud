@@ -15,7 +15,17 @@ from app.config import get_settings
 from app.database import Base, engine
 from app.logging import get_logger, init_logging
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
-from app.routers import auth, copilot, datasets, editor, jobs, media, models, train
+from app.routers import (
+    auth,
+    copilot,
+    datasets,
+    detect,
+    editor,
+    jobs,
+    media,
+    models,
+    train,
+)
 from app.storage_local import ensure_data_dirs
 
 # 初始化结构化日志
@@ -109,6 +119,7 @@ api = APIRouter(prefix="/api")
 api.include_router(auth.router, prefix="/auth", tags=["auth"])
 api.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
 api.include_router(models.router, prefix="/models", tags=["models"])
+api.include_router(detect.router, tags=["detect"])
 api.include_router(train.router, prefix="/train", tags=["train"])
 api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
