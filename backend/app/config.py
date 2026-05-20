@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # Huawei OBS (optional — unset => local file storage under data/files)
     hw_ak: str | None = None
     hw_sk: str | None = None
+    hw_region: str = "cn-east-3"
+    obs_bucket: str | None = None
     obs_url: str | None = None  # e.g. https://my-bucket.obs.cn-east-3.myhuaweicloud.com
 
     # Huawei IAM / OIDC (optional)

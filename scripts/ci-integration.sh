@@ -3,37 +3,112 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# ==================== 🚀 智能 Python 解释器路由（解决多版本冲突） ====================
-if [ -n "${CONDA_PREFIX:-}" ]; then
-    # 1. 优先：如果用户激活了 Conda 环境，直接使用当前环境的 Python
-    PYTHON_EXE="$CONDA_PREFIX/python"
-elif [ -f "$ROOT/backend/.venv/Scripts/python" ]; then
-    # 2. 其次：如果本地建立了标准的 Windows venv 虚拟环境
-    PYTHON_EXE="$ROOT/backend/.venv/Scripts/python"
-elif [ -f "D:/Anaconda3/python.exe" ]; then
-    # 3. 兜底本地：定向锁定你本机的 Anaconda 3.12 绝对路径
-    PYTHON_EXE="D:/Anaconda3/python.exe"
-elif command -v python3 &> /dev/null; then
-    # 4. 兼容 Linux/Mac/云端：若存在 python3 裸命令则使用
-    PYTHON_EXE="python3"
-else
-    # 5. 最终回退
-    PYTHON_EXE="python"
-fi
+_venv_python() {
+  # WSL 可调用 Windows 下创建的 venv
+  if [ -f "$ROOT/backend/.venv/Scripts/python.exe" ]; then
+    echo "$ROOT/backend/.venv/Scripts/python.exe"
+  elif [ -x "$ROOT/backend/.venv/bin/python" ]; then
+    echo "$ROOT/backend/.venv/bin/python"
+  elif [ -x "$ROOT/backend/.venv/Scripts/python" ]; then
+    echo "$ROOT/backend/.venv/Scripts/python"
+  fi
+}
 
+_bootstrap_python() {
+  if [ -n "${CONDA_PREFIX:-}" ] && [ -x "${CONDA_PREFIX}/bin/python" ]; then
+    echo "${CONDA_PREFIX}/bin/python"
+  elif [ -n "${CONDA_PREFIX:-}" ] && [ -x "${CONDA_PREFIX}/python" ]; then
+    echo "${CONDA_PREFIX}/python"
+  elif command -v python3 >/dev/null 2>&1; then
+    echo python3
+  else
+    echo python
+  fi
+}
+
+_has_pip() {
+  "$1" -m pip --version >/dev/null 2>&1
+}
+
+_ensure_pip() {
+  local py="$1"
+  if _has_pip "$py"; then
+    return 0
+  fi
+  if "$py" -m ensurepip --upgrade >/dev/null 2>&1 && _has_pip "$py"; then
+    return 0
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    local tmp
+    tmp="$(mktemp)"
+    if curl -fsSL https://bootstrap.pypa.io/get-pip.py -o "$tmp"; then
+      "$py" "$tmp" -q
+      rm -f "$tmp"
+      _has_pip "$py" && return 0
+    fi
+    rm -f "$tmp"
+  fi
+  return 1
+}
+
+_resolve_python() {
+  local existing bootstrap
+
+  existing="$(_venv_python)"
+  if [ -n "$existing" ] && _ensure_pip "$existing"; then
+    echo "$existing"
+    return
+  fi
+  if [ -n "$existing" ]; then
+    echo "✨ [WAVE-CI] backend/.venv 无效，将重新创建" >&2
+    rm -rf "$ROOT/backend/.venv"
+  fi
+
+  # 已激活 Conda：环境内 pip 不受 PEP 668 限制
+  if [ -n "${CONDA_PREFIX:-}" ]; then
+    if [ -x "${CONDA_PREFIX}/bin/python" ] && _has_pip "${CONDA_PREFIX}/bin/python"; then
+      echo "${CONDA_PREFIX}/bin/python"
+      return
+    fi
+    if [ -x "${CONDA_PREFIX}/python" ] && _has_pip "${CONDA_PREFIX}/python"; then
+      echo "${CONDA_PREFIX}/python"
+      return
+    fi
+  fi
+
+  # Debian/Ubuntu/WSL 系统 Python 受 PEP 668 保护，必须在 venv 内安装依赖
+  bootstrap="$(_bootstrap_python)"
+  echo "✨ [WAVE-CI] 创建 backend/.venv（避免系统 Python 全局 pip）" >&2
+  if "$bootstrap" -m venv --help 2>/dev/null | grep -q -- '--upgrade-deps'; then
+    "$bootstrap" -m venv --upgrade-deps "$ROOT/backend/.venv"
+  else
+    "$bootstrap" -m venv "$ROOT/backend/.venv"
+  fi
+  existing="$(_venv_python)"
+  if [ -z "$existing" ]; then
+    echo "✨ [WAVE-CI] 无法创建 backend/.venv" >&2
+    exit 1
+  fi
+  if ! _ensure_pip "$existing"; then
+    echo "✨ [WAVE-CI] 无法在 venv 中安装 pip；请安装 python3-venv 或在本机用 conda 创建 backend/.venv" >&2
+    exit 1
+  fi
+  echo "$existing"
+}
+
+PYTHON_EXE="$(_resolve_python)"
 echo "✨ [WAVE-CI] 正在使用 Python 解释器: $($PYTHON_EXE --version 2>&1)"
-# ====================================================================================
 
 # 1. 前端体检
 cd "$ROOT/frontend"
 npm ci
 npm run test
 npm run build
-test -f "$ROOT/frontend/dist/index.html" # 检查构建产物是否存在
+test -f "$ROOT/frontend/dist/index.html"
 
-# 2. 后端体检（将裸 python 全部替换为精确路由的 $PYTHON_EXE）
+# 2. 后端体检
 cd "$ROOT"
-$PYTHON_EXE -m pip install -r requirements-dev.txt -q
+"$PYTHON_EXE" -m pip install -r requirements-dev.txt -q
 
 cd "$ROOT/backend"
-$PYTHON_EXE -m pytest tests/ -v --tb=short
+"$PYTHON_EXE" -m pytest tests/ -v --tb=short
