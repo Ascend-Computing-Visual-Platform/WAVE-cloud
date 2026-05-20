@@ -1,0 +1,33 @@
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Btn } from "@/components/ui/Btn";
+
+export class ErrorBoundary extends Component<
+  { children: ReactNode; fallback?: ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(error, info);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        this.props.fallback ?? (
+          <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 p-6 text-center">
+            <p className="text-sm text-gray-600">页面加载出错</p>
+            <Btn variant="secondary" onClick={() => this.setState({ error: null })}>
+              重试
+            </Btn>
+          </div>
+        )
+      );
+    }
+    return this.props.children;
+  }
+}

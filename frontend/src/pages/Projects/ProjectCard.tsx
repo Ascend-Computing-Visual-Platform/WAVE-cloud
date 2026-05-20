@@ -1,35 +1,29 @@
 import { Link } from "react-router-dom";
-import type { ProjectItem } from "@/types/workspace";
+import { Chip } from "@/components/ui/Chip";
+import type { ProjectSummary } from "@/types/workspace";
 
-const typeLabels: Record<string, string> = {
-  detection: "检测",
-  segmentation: "分割",
-  classification: "分类",
-  tracking: "跟踪",
-  general: "通用",
-};
-
-export function ProjectCard({
-  workspaceSlug,
-  project,
-}: {
-  workspaceSlug: string;
-  project: ProjectItem;
-}) {
-  const vis = project.visibility === "public" ? "🌐 Public" : project.visibility === "internal" ? "🏢 Internal" : "🔒 Private";
+export function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
-      to={`/workspaces/${workspaceSlug}/projects/${project.slug}/settings/collaborators`}
-      className="block rounded-lg border border-white/10 bg-zinc-900/80 p-4 hover:border-white/20"
+      to={`/datasets`}
+      className="block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
     >
-      <div className="font-medium text-white">{project.name}</div>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs text-zinc-400">
-        <span className="rounded bg-white/10 px-2 py-0.5">{typeLabels[project.project_type] ?? project.project_type}</span>
-        <span>{vis}</span>
+      <div className="flex h-28 items-center justify-center bg-gradient-to-br from-violet-100 to-gray-50">
+        {project.cover_url ? (
+          <img src={project.cover_url} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <i className="far fa-image text-3xl text-violet-300" />
+        )}
       </div>
-      {project.updated_at && (
-        <div className="mt-2 text-xs text-zinc-500">更新 {new Date(project.updated_at).toLocaleDateString()}</div>
-      )}
+      <div className="p-3">
+        <h3 className="truncate font-medium text-gray-900">{project.name}</h3>
+        <div className="mt-2 flex items-center justify-between">
+          <Chip color="gray">{project.type}</Chip>
+          <span className="text-[10px] text-gray-400">
+            {new Date(project.updated_at).toLocaleDateString()}
+          </span>
+        </div>
+      </div>
     </Link>
   );
 }

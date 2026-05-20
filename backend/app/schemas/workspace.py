@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class WorkspaceCreate(BaseModel):
@@ -37,25 +37,6 @@ class TeamCreate(BaseModel):
     visibility: str = "visible"
 
 
-class TeamUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    visibility: str | None = None
-
-
-class TeamMemberAdd(BaseModel):
-    user_id: int
-    role: str = "member"
-
-
-class TeamMemberRoleUpdate(BaseModel):
-    role: str
-
-
-class TeamProjectPermissionSet(BaseModel):
-    permission: str
-
-
 class ProjectCreate(BaseModel):
     name: str
     slug: str | None = None
@@ -72,38 +53,12 @@ class ProjectUpdate(BaseModel):
     description: str | None = None
     visibility: str | None = None
     project_type: str | None = None
-    default_branch: str | None = None
-    has_git: bool | None = None
-
-
-class ProjectMove(BaseModel):
-    folder_id: int | None = None
-
-
-class CollaboratorSet(BaseModel):
-    permission: str
 
 
 class FolderCreate(BaseModel):
     name: str
     description: str | None = None
     position: float = 0.0
-
-
-class FolderUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    position: float | None = None
-
-
-class FolderPermissionEntry(BaseModel):
-    subject_type: str
-    subject_id: int
-    permission: str
-
-
-class FolderPermissionsBatch(BaseModel):
-    permissions: list[FolderPermissionEntry] = Field(default_factory=list)
 
 
 class CustomRoleCreate(BaseModel):

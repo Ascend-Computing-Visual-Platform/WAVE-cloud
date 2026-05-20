@@ -1,85 +1,102 @@
-import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { createInvite, listMembers, updateMemberRole } from "@/api/workspaces";
-import type { WorkspaceMemberItem } from "@/types/workspace";
+import { useCallback, useEffect, useState, startTransition } from "react";
+import { toast } from "sonner";
+import {
+  inviteWorkspaceMember,
+  listWorkspaceMembers,
+  type WorkspaceMember,
+} from "@/api/workspaces";
+import { getActiveWorkspaceId } from "@/components/shell/WorkspaceSwitcher";
+import { Btn } from "@/components/ui/Btn";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
 
-export function MembersTab() {
-  const { slug = "" } = useParams<{ slug: string }>();
-  const [members, setMembers] = useState<WorkspaceMemberItem[]>([]);
-  const [inviteUrl, setInviteUrl] = useState<string | undefined>();
-  const [error, setError] = useState<string | undefined>();
+export function WorkspaceMembersTab() {
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [inviteName, setInviteName] = useState("");
+
+  const wsId = getActiveWorkspaceId();
 
   const refresh = useCallback(async () => {
-    if (!slug) return;
-    try {
-      setMembers(await listMembers(slug));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "加载失败");
+    if (!wsId) {
+      setMembers([]);
+      setLoading(false);
+      return;
     }
-  }, [slug]);
+    setLoading(true);
+    try {
+      setMembers(await listWorkspaceMembers(wsId));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [wsId]);
 
   useEffect(() => {
-    void refresh();
+    startTransition(() => {
+      void refresh();
+    });
   }, [refresh]);
 
   async function onInvite() {
-    if (!slug) return;
+    if (!wsId || !inviteName.trim()) return;
     try {
-      const { token } = await createInvite(slug);
-      setInviteUrl(`${window.location.origin}/workspaces/join/${token}`);
+      await inviteWorkspaceMember(wsId, inviteName.trim());
+      setInviteName("");
+      await refresh();
+      toast.success("已邀请成员");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "邀请失败");
+      toast.error(e instanceof Error ? e.message : "邀请失败");
     }
   }
 
+  if (!wsId) {
+    return (
+      <Card>
+        <EmptyState title="未选择工作区" description="请先在侧栏选择或创建工作区" />
+      </Card>
+    );
+  }
+
   return (
-    <div>
-      <div className="mb-4 flex gap-2">
-        <button
-          type="button"
-          className="rounded-md bg-white/10 px-3 py-2 text-sm text-white"
-          onClick={() => void onInvite()}
-        >
-          生成邀请链接
-        </button>
+    <Card className="p-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          className="min-w-[200px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          placeholder="用户名邀请"
+          value={inviteName}
+          onChange={(e) => setInviteName(e.target.value)}
+        />
+        <Btn onClick={() => void onInvite()}>邀请</Btn>
       </div>
-      {inviteUrl && (
-        <p className="mb-4 break-all text-xs text-emerald-400">
-          邀请链接（POST /api/workspaces/join/…）：{inviteUrl}
-        </p>
-      )}
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
-      <table className="w-full text-sm text-left">
-        <thead className="text-zinc-400">
-          <tr>
-            <th className="py-2">用户</th>
-            <th>角色</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
+      {loading ? (
+        <Skeleton className="h-24" />
+      ) : members.length === 0 ? (
+        <EmptyState title="暂无成员" description="邀请同事加入此工作区" />
+      ) : (
+        <ul className="divide-y divide-gray-100">
           {members.map((m) => (
-            <tr key={m.user.id} className="border-t border-white/10">
-              <td className="py-2 text-white">{m.user.display_name ?? m.user.username}</td>
-              <td>
-                <select
-                  className="rounded bg-zinc-800 px-2 py-1 text-white"
-                  value={m.role}
-                  disabled={m.role === "owner"}
-                  onChange={(e) => void updateMemberRole(slug, m.user.id, e.target.value).then(refresh)}
-                >
-                  <option value="admin">admin</option>
-                  <option value="member">member</option>
-                  <option value="viewer">viewer</option>
-                  <option value="owner" disabled>
-                    owner
-                  </option>
-                </select>
-              </td>
-            </tr>
+            <li key={m.id} className="flex items-center gap-3 py-3">
+              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gray-200 text-sm font-medium text-gray-600">
+                {m.avatar_url ? (
+                  <img src={m.avatar_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  m.display_name.slice(0, 1).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-gray-900">{m.display_name}</p>
+                <p className="text-xs text-gray-500">@{m.username}</p>
+              </div>
+              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                {m.role}
+              </span>
+            </li>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      )}
+    </Card>
   );
 }

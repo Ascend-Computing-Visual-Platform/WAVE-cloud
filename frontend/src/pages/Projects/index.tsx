@@ -1,96 +1,77 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { createProject, listFolders, listProjects } from "@/api/projects";
-import { getWorkspace } from "@/api/workspaces";
-import type { ProjectFolderItem, ProjectItem, WorkspaceItem } from "@/types/workspace";
-import { FolderSection } from "./FolderSection";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { createProject, listProjects } from "@/api/projects";
+import { Btn } from "@/components/ui/Btn";
+import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Skeleton } from "@/components/ui/Skeleton";
+import type { ProjectSummary } from "@/types/workspace";
 import { ProjectCard } from "./ProjectCard";
 
 export function ProjectsHomePage() {
-  const { slug = "" } = useParams<{ slug: string }>();
-  const [ws, setWs] = useState<WorkspaceItem | null>(null);
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [folders, setFolders] = useState<ProjectFolderItem[]>([]);
-  const [error, setError] = useState<string | undefined>();
-  const [newName, setNewName] = useState("");
-
-  const refresh = useCallback(async () => {
-    if (!slug) return;
-    setError(undefined);
-    try {
-      const [w, ps, fs] = await Promise.all([getWorkspace(slug), listProjects(slug), listFolders(slug)]);
-      setWs(w);
-      setProjects(ps);
-      setFolders(fs);
-      localStorage.setItem("last_workspace_slug", slug);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "加载失败");
-    }
-  }, [slug]);
+  const [search] = useSearchParams();
+  const workspaceId = search.get("workspace") ?? undefined;
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [name, setName] = useState("");
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      try {
+        const data = await listProjects(workspaceId);
+        if (!cancelled) setProjects(data);
+      } catch (e) {
+        if (!cancelled) toast.error(e instanceof Error ? e.message : "加载失败");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
 
   async function onCreate() {
-    if (!slug || !newName.trim()) return;
+    if (!name.trim()) return;
     try {
-      await createProject(slug, newName.trim());
-      setNewName("");
-      await refresh();
+      const p = await createProject(name.trim(), workspaceId);
+      setProjects((prev) => [p, ...prev]);
+      setName("");
+      toast.success("项目已创建");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "创建失败");
+      toast.error(e instanceof Error ? e.message : "创建失败");
     }
   }
 
-  const ungrouped = projects.filter((p) => !p.folder_id);
-
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-white">{ws?.display_name ?? slug}</h1>
-          <p className="text-sm text-zinc-400">工作区项目</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            className="rounded-md border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white"
-            placeholder="新项目名称"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <button
-            type="button"
-            className="rounded-md bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500"
-            onClick={() => void onCreate()}
-          >
-            + 新建项目
-          </button>
-          <Link
-            to={`/workspaces/${slug}/settings`}
-            className="rounded-md border border-white/15 px-3 py-2 text-sm text-zinc-200 hover:bg-white/5"
-          >
-            设置
-          </Link>
-        </div>
-      </div>
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
-      {folders.map((f) => (
-        <FolderSection
-          key={f.id}
-          workspaceSlug={slug}
-          folder={f}
-          projects={projects.filter((p) => p.folder_id === f.id)}
-        />
-      ))}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-zinc-400">未分组项目</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ungrouped.map((p) => (
-            <ProjectCard key={p.id} workspaceSlug={slug} project={p} />
+    <PageContainer>
+      <PageHeader
+        title="项目"
+        description="计算机视觉项目与数据集"
+        actions={
+          <div className="flex gap-2">
+            <input
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="项目名称"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Btn onClick={() => void onCreate()}>新建项目</Btn>
+          </div>
+        }
+      />
+      {loading ? (
+        <Skeleton className="h-40 w-full" />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {projects.map((p) => (
+            <ProjectCard key={p.id} project={p} />
           ))}
         </div>
-      </section>
-    </div>
+      )}
+    </PageContainer>
   );
 }

@@ -33,7 +33,13 @@ test -f "$ROOT/frontend/dist/index.html" # 检查构建产物是否存在
 
 # 2. 后端体检（将裸 python 全部替换为精确路由的 $PYTHON_EXE）
 cd "$ROOT"
-$PYTHON_EXE -m pip install -r requirements-dev.txt -q
+
+# WSL/Linux 的 Python 3.12+ 禁止系统级 pip 安装（PEP 668），需要 --break-system-packages
+PIP_FLAGS="-q"
+if [[ "$PYTHON_EXE" == "python3" ]] && ! [[ -n "${CONDA_PREFIX:-}" || -d "$ROOT/backend/.venv" ]]; then
+    PIP_FLAGS="-q --break-system-packages"
+fi
+$PYTHON_EXE -m pip install -r requirements-dev.txt $PIP_FLAGS
 
 cd "$ROOT/backend"
 $PYTHON_EXE -m pytest tests/ -v --tb=short

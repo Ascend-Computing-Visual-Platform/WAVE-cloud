@@ -1,19 +1,11 @@
 import { useParams } from "react-router-dom";
-import { archiveProject } from "@/api/projects";
 
 export function DangerZoneTab() {
-  const { slug = "", project = "" } = useParams<{ slug: string; project: string }>();
-
+  const { projectSlug } = useParams<{ projectSlug: string }>();
   return (
-    <div className="rounded-lg border border-red-500/30 p-4">
-      <h2 className="text-sm font-semibold text-red-400">危险操作</h2>
-      <button
-        type="button"
-        className="mt-4 rounded bg-red-600/80 px-3 py-2 text-sm text-white hover:bg-red-600"
-        onClick={() => slug && project && void archiveProject(slug, project)}
-      >
-        归档项目
-      </button>
+    <div className="rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4">
+      <h2 className="text-lg font-medium text-red-800">危险区</h2>
+      <p className="mt-2 text-sm text-red-700">归档或删除项目 {projectSlug}（需管理员权限）。</p>
     </div>
   );
 }

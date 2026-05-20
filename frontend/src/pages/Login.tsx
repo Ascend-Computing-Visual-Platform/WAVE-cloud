@@ -6,6 +6,7 @@ import {
   huaweiConsumerAuthorize,
   huaweiDemoLogin,
   login,
+  persistUserSession,
   register,
   wechatAuthorize,
 } from "@/api/auth";
@@ -46,7 +47,7 @@ const OAUTH_PROVIDERS: OAuthProvider[] = [
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/datasets";
+  const from = (location.state as { from?: string } | null)?.from ?? "/workspaces";
 
   const [tab, setTab] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -64,8 +65,7 @@ export function LoginPage() {
     try {
       if (tab === "login") {
         const res = await login(username, password);
-        localStorage.setItem("access_token", res.access_token);
-        localStorage.setItem("username", res.user.username);
+        persistUserSession(res);
         navigate(from, { replace: true });
       } else {
         await register(username, password, displayName || undefined);
@@ -102,8 +102,7 @@ export function LoginPage() {
     setOauthBusy("huawei-iam-demo");
     try {
       const res = await huaweiDemoLogin();
-      localStorage.setItem("access_token", res.access_token);
-      localStorage.setItem("username", res.user.username);
+      persistUserSession(res);
       navigate(from, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "演示登录失败（需后端开启 HUAWEI_IAM_DEMO）");
@@ -113,30 +112,27 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-zinc-950 p-6 text-zinc-50">
-      <div className="w-full max-w-md md:max-w-3xl rounded-2xl border border-white/10 bg-zinc-900/40 p-6 md:p-8 shadow-2xl ring-1 ring-white/10 backdrop-blur">
-        {/* Header */}
+    <div className="flex min-h-full items-center justify-center bg-gray-50 p-6 text-gray-900">
+      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-lg md:max-w-3xl md:p-8">
         <div className="mb-6 text-center">
-          <div className="text-2xl font-bold tracking-wide text-white">{PRODUCT_NAME}</div>
+          <div className="text-2xl font-bold tracking-wide text-brand">{PRODUCT_NAME}</div>
         </div>
-
-        {/* 双栏布局 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-0 md:divide-x md:divide-white/10">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:divide-x md:divide-gray-200">
           {/* 左侧栏：原生登录 / 注册表单 */}
           <div className="md:pr-8 flex flex-col justify-between">
             <div>
               {/* Tab 切换 */}
-              <div className="flex border-b border-white/10 mb-4">
+              <div className="mb-4 flex border-b border-gray-200">
                 <button
                   type="button"
-                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "text-indigo-400 border-b-2 border-indigo-500" : "text-zinc-400 hover:text-zinc-200"}`}
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "border-b-2 border-brand text-brand" : "text-gray-500 hover:text-gray-800"}`}
                   onClick={() => setTab("login")}
                 >
                   快捷登录
                 </button>
                 <button
                   type="button"
-                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "text-indigo-400 border-b-2 border-indigo-500" : "text-zinc-400 hover:text-zinc-200"}`}
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "border-b-2 border-brand text-brand" : "text-gray-500 hover:text-gray-800"}`}
                   onClick={() => setTab("register")}
                 >
                   创建账户
@@ -151,7 +147,7 @@ export function LoginPage() {
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="请输入账户名"
                   />
                 </div>
@@ -163,7 +159,7 @@ export function LoginPage() {
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       placeholder="对外显示的通用昵称"
                     />
                   </div>
@@ -175,7 +171,7 @@ export function LoginPage() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-zinc-950/50 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none placeholder:text-zinc-600"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="请输入密码"
                   />
                 </div>
@@ -193,7 +189,7 @@ export function LoginPage() {
               <button
                 type="button"
                 disabled={loading || username.length < 3 || password.length < 6}
-                className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition-all disabled:cursor-not-allowed disabled:opacity-30"
+                className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white shadow-md hover:bg-brand-hover active:scale-[0.99] transition-all disabled:cursor-not-allowed disabled:opacity-30"
                 onClick={() => void onSubmit()}
               >
                 {loading ? "正在处理体系数据…" : `${title}系统`}
