@@ -1,30 +1,19 @@
 import { useCallback, useRef } from "react";
-<<<<<<< Updated upstream
 
 import {
   Background,
   MiniMap,
   Panel,
-=======
-import {
-  Background,
-  Controls,
-  MiniMap,
->>>>>>> Stashed changes
   ReactFlow,
   ReactFlowProvider,
   addEdge,
   applyEdgeChanges,
   applyNodeChanges,
-<<<<<<< Updated upstream
   useReactFlow,
-=======
->>>>>>> Stashed changes
   type Connection,
   type Node,
   type OnConnect,
 } from "@xyflow/react";
-<<<<<<< Updated upstream
 
 import "@xyflow/react/dist/style.css";
 
@@ -52,21 +41,10 @@ const nodeTypes = {
   workflowOutput: WorkflowOutputNode,
   emptyPrompt: EmptyPromptNode,
 };
-=======
-import "@xyflow/react/dist/style.css";
-import { toast } from "sonner";
-import { saveWorkflow } from "@/api/workflowChat";
-import { useWorkflowStore } from "@/stores/workflowStore";
-import type { RFNodeData } from "@/types/workflow";
-import { WorkflowNode } from "./WorkflowNode";
-
-const nodeTypes = { workflow: WorkflowNode };
->>>>>>> Stashed changes
 
 const PALETTE = [
   { type: "roboflow_core/object_detection@v1", label: "Object Detection" },
   { type: "roboflow_core/filter@v1", label: "Filter" },
-<<<<<<< Updated upstream
 ];
 
 function CanvasControls() {
@@ -138,12 +116,6 @@ function CanvasControls() {
 }
 
 function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
-=======
-  { type: "JsonField", label: "Output" },
-];
-
-function CanvasInner() {
->>>>>>> Stashed changes
   const nodes = useWorkflowStore((s) => s.nodes);
   const edges = useWorkflowStore((s) => s.edges);
   const syncFromFlow = useWorkflowStore((s) => s.syncFromFlow);
@@ -165,18 +137,12 @@ function CanvasInner() {
   );
 
   const onConnect: OnConnect = useCallback(
-<<<<<<< Updated upstream
     (conn: Connection) => {
       syncFromFlow(nodes, addEdge(conn, edges));
-=======
-    (c: Connection) => {
-      syncFromFlow(nodes, addEdge(c, edges));
->>>>>>> Stashed changes
     },
     [nodes, edges, syncFromFlow],
   );
 
-<<<<<<< Updated upstream
   const addBlock = (type: string, label: string) => {
     nodeIdSeq.current += 1;
     const id = `step-${nodeIdSeq.current}`;
@@ -316,87 +282,15 @@ function CanvasInner() {
             className="!rounded-lg !mb-4 !mr-4"
           />
         </ReactFlow>
-=======
-  async function onSave() {
-    try {
-      const res = await saveWorkflow(workflow);
-      toast.success(`已保存 (${res.id.slice(0, 8)}…)`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "保存失败");
-    }
-  }
-
-  function addBlock(item: (typeof PALETTE)[0]) {
-    nodeIdSeq.current += 1;
-    const id = `step-${item.label}-${nodeIdSeq.current}`;
-    const newNode: Node<RFNodeData> = {
-      id,
-      position: { x: 200 + nodes.length * 40, y: 100 + nodes.length * 30 },
-      data: { label: item.label, type: item.type, config: { type: item.type, name: item.label } },
-      type: "workflow",
-    };
-    syncFromFlow([...nodes, newNode], edges);
-  }
-
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-2">
-        <span className="text-sm font-medium">工作流画布</span>
-        <button
-          type="button"
-          className="rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-3 py-1.5 text-xs text-white"
-          onClick={() => void onSave()}
-        >
-          保存
-        </button>
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="w-48 shrink-0 overflow-y-auto border-r border-[var(--color-border)] p-2">
-          <p className="mb-2 text-xs font-semibold text-[var(--color-text-muted)]">组件库</p>
-          {PALETTE.map((p) => (
-            <button
-              key={p.type}
-              type="button"
-              className="mb-1 block w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-2 text-left text-xs hover:border-[var(--color-brand)]"
-              onClick={() => addBlock(p)}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="min-h-0 flex-1">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            fitView
-            onlyRenderVisibleElements
-          >
-            <Background />
-            <Controls />
-            <MiniMap />
-          </ReactFlow>
-        </div>
->>>>>>> Stashed changes
       </div>
     </div>
   );
 }
 
-<<<<<<< Updated upstream
 export function WorkflowCanvas({ workflowUrl }: { workflowUrl: string }) {
   return (
     <ReactFlowProvider>
       <CanvasInner workflowUrl={workflowUrl} />
-=======
-export function WorkflowCanvas() {
-  return (
-    <ReactFlowProvider>
-      <CanvasInner />
->>>>>>> Stashed changes
     </ReactFlowProvider>
   );
 }

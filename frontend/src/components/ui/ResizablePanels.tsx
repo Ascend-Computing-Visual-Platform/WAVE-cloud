@@ -29,10 +29,6 @@ export function ResizablePanel({
 
 export function ResizableHandle() {
   return (
-<<<<<<< Updated upstream
     <Separator className="w-1 bg-gray-200 transition-colors hover:bg-violet-300 data-[resize-handle-active]:bg-violet-400" />
-=======
-    <Separator className="w-1.5 bg-[var(--color-border)] transition-colors hover:bg-[var(--color-brand)]" />
->>>>>>> Stashed changes
   );
 }
