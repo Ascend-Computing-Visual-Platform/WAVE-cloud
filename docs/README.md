@@ -56,7 +56,8 @@
 | Copilot 一句话训练 / 审批 | [copilot.md](copilot.md) | `backend/app/copilot/`, `frontend/src/pages/Copilot.tsx` |
 | Cursor + MiMo | [mimo-proxy.md](mimo-proxy.md) | `scripts/mimo_cursor_proxy.py` |
 | 服务器 API 不可达 | [deploy-network.md](deploy-network.md) | `docker-compose.yml`, 防火墙 |
-| 改 ORM 模型 / 数据库 | [backend.md](backend.md) | `backend/app/db_models.py`, `backend/app/database.py` |
+| 改 ORM 模型 / 数据库 | [backend.md](backend.md) | `backend/app/db_models.py`, `backend/alembic/` |
+| 工作区 / 团队 / 项目权限 | [backend.md](backend.md) | `backend/app/services/permission_resolver.py`, `backend/app/routers/workspaces.py`, `frontend/src/pages/Projects/` |
 | 改认证 / JWT 逻辑 | [backend.md](backend.md) | `backend/app/auth_utils.py`, `backend/app/dependencies.py` |
 | 改前端状态管理 | [frontend.md](frontend.md) | `frontend/src/stores/connectionStore.ts` |
 | 改 Socket.IO 推送 | [backend.md](backend.md), [frontend.md](frontend.md) | `app/realtime.py`, `frontend/src/socket/socketClient.ts` |
