@@ -12,12 +12,8 @@ from sqlalchemy.orm import Session
 from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
-<<<<<<< Updated upstream
-from app.db_models import User
-=======
 from app.db_models import OAuthAccount, User
 from app.dependencies import get_current_user
->>>>>>> Stashed changes
 from app.services.oidc import (
     fetch_jwks,
     fetch_userinfo,
