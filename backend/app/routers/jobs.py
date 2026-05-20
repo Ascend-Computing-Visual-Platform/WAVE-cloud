@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,6 +22,7 @@ class JobCreate(BaseModel):
     git_commit: str | None = None
     mode: str = "local"
     status: str = "queued"
+    hyperparams: dict | None = None
 
 
 class JobPatch(BaseModel):
@@ -91,6 +93,7 @@ def create_job(
         status=status,
         git_commit=body.git_commit.strip() if body.git_commit else None,
         db_meta_version="meta-1",
+        config_json=json.dumps(body.hyperparams) if body.hyperparams else None,
     )
     db.add(job)
     db.commit()

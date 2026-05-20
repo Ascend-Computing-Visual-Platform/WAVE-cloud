@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.db_models import Team, User
+from app.dependencies import get_current_user
+from app.routers._workspace_utils import (
+    get_workspace_by_slug,
+    normalize_slug,
+    require_workspace_member,
+    unique_slug_in_workspace,
+)
+from app.schemas.workspace import TeamCreate
+
+router = APIRouter()
+
+
+@router.get("/")
+def list_teams(
+    workspace_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, ws, user.id)
+    teams = db.execute(select(Team).where(Team.workspace_id == ws.id)).scalars().all()
+    return {
+        "ok": True,
+        "data": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "slug": t.slug,
+                "description": t.description,
+                "visibility": t.visibility,
+            }
+            for t in teams
+        ],
+    }
+
+
+@router.post("/")
+def create_team(
+    workspace_slug: str,
+    body: TeamCreate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, ws, user.id)
+    slug = unique_slug_in_workspace(db, Team, ws.id, normalize_slug(body.slug or body.name))
+    team = Team(
+        workspace_id=ws.id,
+        name=body.name.strip(),
+        slug=slug,
+        description=body.description,
+        visibility=body.visibility,
+    )
+    db.add(team)
+    db.commit()
+    db.refresh(team)
+    return {
+        "ok": True,
+        "data": {
+            "id": team.id,
+            "name": team.name,
+            "slug": team.slug,
+            "visibility": team.visibility,
+        },
+    }

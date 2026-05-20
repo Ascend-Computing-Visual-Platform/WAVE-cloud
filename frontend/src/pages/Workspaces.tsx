@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -87,10 +88,83 @@ export function WorkspacesPage() {
                   {w.plan} · {w.member_count} 成员
                 </p>
               </Card>
+=======
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { createWorkspace, listWorkspaces } from "@/api/workspaces";
+import type { WorkspaceItem } from "@/types/workspace";
+
+export function WorkspacesPage() {
+  const navigate = useNavigate();
+  const [items, setItems] = useState<WorkspaceItem[]>([]);
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      setItems(await listWorkspaces());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function onCreate() {
+    if (!name.trim()) return;
+    const ws = await createWorkspace(name.trim());
+    navigate(`/workspaces/${ws.slug}/projects`);
+  }
+
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold">Dashboard</h1>
+      <p className="mt-1 text-sm text-[var(--color-text-muted)]">管理工作区与项目</p>
+      <div className="mt-6 flex gap-2">
+        <input
+          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="新工作区名称"
+        />
+        <button
+          type="button"
+          className="rounded-[var(--radius-sm)] bg-[var(--color-brand)] px-4 py-2 text-sm text-white"
+          onClick={() => void onCreate()}
+        >
+          创建工作区
+        </button>
+      </div>
+      {loading ? (
+        <div className="mt-8 grid gap-3 sm:grid-cols-2">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+      ) : (
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((w) => (
+            <Link
+              key={w.id}
+              to={`/workspaces/${w.slug}/projects`}
+              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white p-5 shadow-sm hover:border-[var(--color-brand)]"
+            >
+              <div className="font-medium">{w.display_name}</div>
+              <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+                {w.project_count ?? 0} 项目 · {w.member_count ?? 0} 成员
+              </p>
+>>>>>>> Stashed changes
             </Link>
           ))}
         </div>
       )}
+<<<<<<< Updated upstream
     </PageContainer>
+=======
+    </div>
+>>>>>>> Stashed changes
   );
 }
