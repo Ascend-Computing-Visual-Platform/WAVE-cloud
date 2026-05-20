@@ -12,6 +12,7 @@ from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.db_models import OAuthAccount, User
+from app.dependencies import get_current_user
 from app.services.oidc import (
     fetch_jwks,
     fetch_userinfo,
@@ -117,6 +118,11 @@ def _user_dict(u: User) -> dict:
         "avatar_url": u.avatar_url,
         "created_at": u.created_at.isoformat() if u.created_at else None,
     }
+
+
+@router.get("/me")
+def get_me(user: User = Depends(get_current_user)) -> dict:
+    return {"ok": True, "data": _user_dict(user)}
 
 
 @router.post("/login")

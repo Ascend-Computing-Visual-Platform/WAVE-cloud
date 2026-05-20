@@ -1,14 +1,14 @@
-import { lazy, Suspense } from "react";
+﻿import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
 import { AuthCallbackPage } from "@/pages/AuthCallback";
 import { DatasetsPage } from "@/pages/Datasets";
 import { LoginPage } from "@/pages/Login";
-import { WorkspacesPage } from "@/pages/Workspaces";
 
 const AnnotatePage = lazy(async () => {
-  const m = await import("@/pages/Annotate");
+  const m = await import("@/pages/Annotate/index.tsx");
   return { default: m.AnnotatePage };
 });
 const GraphEditorPage = lazy(async () => {
@@ -35,46 +35,62 @@ const CopilotPage = lazy(async () => {
   const m = await import("@/pages/Copilot");
   return { default: m.CopilotPage };
 });
+const WorkspacesPage = lazy(async () => {
+  const m = await import("@/pages/Workspaces");
+  return { default: m.WorkspacesPage };
+});
 const ProjectsHomePage = lazy(async () => {
-  const m = await import("@/pages/Projects");
+  const m = await import("@/pages/Projects/index");
   return { default: m.ProjectsHomePage };
 });
 const WorkspaceSettingsPage = lazy(async () => {
-  const m = await import("@/pages/WorkspaceSettings");
+  const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };
 });
-const MembersTab = lazy(async () => {
+const WorkspaceMembersTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/MembersTab");
-  return { default: m.MembersTab };
+  return { default: m.WorkspaceMembersTab };
 });
-const TeamsTab = lazy(async () => {
+const WorkspaceTeamsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TeamsTab");
-  return { default: m.TeamsTab };
+  return { default: m.WorkspaceTeamsTab };
 });
-const TeamDetailPage = lazy(async () => {
-  const m = await import("@/pages/WorkspaceSettings/TeamDetail");
-  return { default: m.TeamDetailPage };
-});
-const RolesTab = lazy(async () => {
+const WorkspaceRolesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/RolesTab");
-  return { default: m.RolesTab };
+  return { default: m.WorkspaceRolesTab };
 });
-const CollaboratorsTab = lazy(async () => {
-  const m = await import("@/pages/Projects/ProjectSettings/CollaboratorsTab");
-  return { default: m.CollaboratorsTab };
+const TrainPage = lazy(async () => {
+  const m = await import("@/pages/Train/index");
+  return { default: m.TrainPage };
 });
-
-function HomeRedirect() {
-  const last = localStorage.getItem("last_workspace_slug");
-  if (last) {
-    return <Navigate to={`/workspaces/${last}/projects`} replace />;
-  }
-  return <Navigate to="/datasets" replace />;
-}
+const DeployPage = lazy(async () => {
+  const m = await import("@/pages/Deploy/index");
+  return { default: m.DeployPage };
+});
+const UniversePage = lazy(async () => {
+  const m = await import("@/pages/Universe/index");
+  return { default: m.UniversePage };
+});
+const UniverseDetailPage = lazy(async () => {
+  const m = await import("@/pages/Universe/Detail");
+  return { default: m.UniverseDetailPage };
+});
+const WorkflowsListPage = lazy(async () => {
+  const m = await import("@/pages/Workflows/WorkflowsListPage");
+  return { default: m.WorkflowsListPage };
+});
+const WorkflowEditorPage = lazy(async () => {
+  const m = await import("@/pages/Workflows/WorkflowEditorPage");
+  return { default: m.WorkflowEditorPage };
+});
+const HomePage = lazy(async () => {
+  const m = await import("@/pages/Home/index");
+  return { default: m.HomePage };
+});
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center text-sm text-zinc-400">
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-500">
       加载中…
     </div>
   );
@@ -82,45 +98,49 @@ function RouteFallback() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/auth/callback" element={<AuthCallbackPage />} />
-          <Route
-            path="/"
-            element={
-              <PrivateRoute>
-                <AppLayout />
-              </PrivateRoute>
-            }
-          >
-            <Route index element={<HomeRedirect />} />
-            <Route path="datasets" element={<DatasetsPage />} />
-            <Route path="datasets/:datasetId/annotate" element={<AnnotatePage />} />
-            <Route path="editor" element={<GraphEditorPage />} />
-            <Route path="models" element={<ModelsPage />} />
-            <Route path="train/repos" element={<TrainReposPage />} />
-            <Route path="train/monitor" element={<MonitorPage />} />
-            <Route path="jobs" element={<JobsPage />} />
-            <Route path="copilot" element={<CopilotPage />} />
-            <Route path="workspaces" element={<WorkspacesPage />} />
-            <Route path="workspaces/:slug/projects" element={<ProjectsHomePage />} />
-            <Route path="workspaces/:slug/settings" element={<WorkspaceSettingsPage />}>
-              <Route index element={<Navigate to="members" replace />} />
-              <Route path="members" element={<MembersTab />} />
-              <Route path="teams" element={<TeamsTab />} />
-              <Route path="teams/:team" element={<TeamDetailPage />} />
-              <Route path="roles" element={<RolesTab />} />
-            </Route>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route
-              path="workspaces/:slug/projects/:project/settings/collaborators"
-              element={<CollaboratorsTab />}
-            />
-          </Route>
-          <Route path="*" element={<Navigate to="/datasets" replace />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+              path="/"
+              element={
+                <PrivateRoute>
+                  <AppLayout />
+                </PrivateRoute>
+              }
+            >
+              <Route index element={<Navigate to="/home" replace />} />
+              <Route path="home" element={<HomePage />} />
+              <Route path="workspaces" element={<WorkspacesPage />} />
+              <Route path="projects" element={<ProjectsHomePage />} />
+              <Route path="workflows" element={<WorkflowsListPage />} />
+              <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
+              <Route path="train" element={<TrainPage />} />
+              <Route path="deploy" element={<DeployPage />} />
+              <Route path="universe" element={<UniversePage />} />
+              <Route path="universe/:id" element={<UniverseDetailPage />} />
+              <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
+                <Route index element={<Navigate to="members" replace />} />
+                <Route path="members" element={<WorkspaceMembersTab />} />
+                <Route path="teams" element={<WorkspaceTeamsTab />} />
+                <Route path="roles" element={<WorkspaceRolesTab />} />
+              </Route>
+              <Route path="datasets" element={<DatasetsPage />} />
+              <Route path="datasets/:datasetId/annotate" element={<AnnotatePage />} />
+              <Route path="editor" element={<GraphEditorPage />} />
+              <Route path="models" element={<ModelsPage />} />
+              <Route path="train/repos" element={<TrainReposPage />} />
+              <Route path="train/monitor" element={<MonitorPage />} />
+              <Route path="jobs" element={<JobsPage />} />
+              <Route path="copilot" element={<CopilotPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/home" replace />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

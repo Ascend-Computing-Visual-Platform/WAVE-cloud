@@ -71,8 +71,6 @@ def create_session(
     db.add(sess)
     db.commit()
     db.refresh(sess)
-    if body.goal:
-        sess_service.add_message(db, sess.id, "user", {"text": body.goal.strip()})
     return {"ok": True, "data": sess_service.session_to_dict(sess)}
 
 

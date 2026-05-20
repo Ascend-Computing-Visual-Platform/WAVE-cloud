@@ -8,9 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth_utils import decode_token_safe
 from app.config import get_settings
 from app.database import get_db
-from app.db_models import Project, User
-from app.routers._workspace_utils import get_project_in_workspace, get_workspace_by_slug
-from app.services.permission_resolver import perm_at_least, resolve_project_permission
+from app.db_models import User
 
 
 def get_current_user(
@@ -54,43 +52,33 @@ def verify_job_agent(
     )
 
 
-def _require_project_with_perm(
-    workspace_slug: str,
-    project_slug: str,
-    min_perm: str,
-    db: Session,
-    user: User,
-) -> Project:
-    ws = get_workspace_by_slug(db, workspace_slug)
-    project = get_project_in_workspace(db, ws.id, project_slug)
-    effective = resolve_project_permission(db, user.id, project.id)
-    if not perm_at_least(effective, min_perm):
-        raise HTTPException(status_code=403, detail="权限不足")
-    return project
+def _require_project(need: str):
+    from app.db_models import Project
+    from app.routers._workspace_utils import (
+        get_project_in_workspace,
+        get_workspace_by_slug,
+    )
+    from app.services.permission_resolver import (
+        perm_at_least,
+        resolve_project_permission,
+    )
+
+    def _dep(
+        workspace_slug: str,
+        project_slug: str,
+        db: Annotated[Session, Depends(get_db)],
+        user: Annotated[User, Depends(get_current_user)],
+    ) -> Project:
+        ws = get_workspace_by_slug(db, workspace_slug)
+        project = get_project_in_workspace(db, ws.id, project_slug)
+        perm = resolve_project_permission(db, user.id, project.id)
+        if not perm_at_least(perm, need):
+            raise HTTPException(status_code=403, detail="权限不足")
+        return project
+
+    return _dep
 
 
-def require_project_read(
-    workspace_slug: str,
-    project_slug: str,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> Project:
-    return _require_project_with_perm(workspace_slug, project_slug, "read", db, user)
-
-
-def require_project_write(
-    workspace_slug: str,
-    project_slug: str,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> Project:
-    return _require_project_with_perm(workspace_slug, project_slug, "write", db, user)
-
-
-def require_project_admin(
-    workspace_slug: str,
-    project_slug: str,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> Project:
-    return _require_project_with_perm(workspace_slug, project_slug, "admin", db, user)
+require_project_read = _require_project("read")
+require_project_write = _require_project("write")
+require_project_admin = _require_project("admin")

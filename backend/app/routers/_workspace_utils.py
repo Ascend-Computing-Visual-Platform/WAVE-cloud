@@ -49,7 +49,9 @@ def get_workspace_by_slug(db: Session, slug: str) -> Workspace:
     return ws
 
 
-def require_workspace_member(db: Session, workspace: Workspace, user_id: int) -> WorkspaceMember:
+def require_workspace_member(
+    db: Session, workspace: Workspace, user_id: int
+) -> WorkspaceMember:
     m = get_workspace_member(db, workspace.id, user_id)
     if not m and workspace.owner_id != user_id:
         raise HTTPException(status_code=403, detail="不是工作区成员")
@@ -79,10 +81,7 @@ def get_project_in_workspace(
 
 def get_team_in_workspace(db: Session, workspace_id: int, team_slug: str) -> Team:
     t = db.execute(
-        select(Team).where(
-            Team.workspace_id == workspace_id,
-            Team.slug == team_slug,
-        )
+        select(Team).where(Team.workspace_id == workspace_id, Team.slug == team_slug)
     ).scalar_one_or_none()
     if not t:
         raise HTTPException(status_code=404, detail="团队不存在")
@@ -91,15 +90,17 @@ def get_team_in_workspace(db: Session, workspace_id: int, team_slug: str) -> Tea
 
 def workspace_counts(db: Session, workspace_id: int) -> dict[str, int]:
     project_count = db.execute(
-        select(func.count()).select_from(Project).where(
+        select(func.count())
+        .select_from(Project)
+        .where(
             Project.workspace_id == workspace_id,
             Project.archived_at.is_(None),
         )
     ).scalar_one()
     member_count = db.execute(
-        select(func.count()).select_from(WorkspaceMember).where(
-            WorkspaceMember.workspace_id == workspace_id
-        )
+        select(func.count())
+        .select_from(WorkspaceMember)
+        .where(WorkspaceMember.workspace_id == workspace_id)
     ).scalar_one()
     return {
         "project_count": int(project_count or 0),

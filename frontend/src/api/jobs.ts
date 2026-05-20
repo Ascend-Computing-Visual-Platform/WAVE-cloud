@@ -27,6 +27,7 @@ export async function createJob(body: {
   git_commit?: string;
   status?: JobItem["status"];
   mode?: JobItem["mode"];
+  hyperparams?: Record<string, unknown>;
 }): Promise<JobItem> {
   if (isMockEnabled()) {
     const res = await mockJobs();
