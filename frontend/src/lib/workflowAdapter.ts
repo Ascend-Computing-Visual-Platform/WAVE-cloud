@@ -53,7 +53,7 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
   return { nodes, edges };
 }
 
-export function flowToSpec(nodes: Node<RFNodeData>[], _edges: Edge[]): WorkflowSpec {
+export function flowToSpec(nodes: Node<RFNodeData>[] /* edges */): WorkflowSpec {
   const stepNodes = nodes.filter(
     (n) => n.type === "workflow" && n.id !== INPUT_ID && n.id !== OUTPUT_ID,
   );

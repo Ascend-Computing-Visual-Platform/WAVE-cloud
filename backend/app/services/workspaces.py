@@ -65,7 +65,9 @@ def _next_month_start_utc() -> datetime:
         return now.replace(
             year=now.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0
         )
-    return now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    return now.replace(
+        month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0
+    )
 
 
 def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]:

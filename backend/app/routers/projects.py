@@ -2,16 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-<<<<<<< Updated upstream
-from pydantic import BaseModel
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from app.database import get_db
-from app.db_models import Project, User, Workspace, WorkspaceMember
-from app.dependencies import get_current_user
-=======
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -26,63 +17,10 @@ from app.routers._workspace_utils import (
 )
 from app.schemas.workspace import FolderCreate, ProjectCreate, ProjectUpdate
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
->>>>>>> Stashed changes
 
 router = APIRouter()
 
 
-<<<<<<< Updated upstream
-class ProjectCreate(BaseModel):
-    name: str
-    project_type: str = "object-detection"
-    workspace_id: str | None = None
-
-
-def _ensure_member(db: Session, user_id: int, workspace_id: str) -> None:
-    m = db.scalar(
-        select(WorkspaceMember).where(
-            WorkspaceMember.workspace_id == workspace_id,
-            WorkspaceMember.user_id == user_id,
-        )
-    )
-    if not m:
-        raise HTTPException(status_code=403, detail="无权访问该工作区")
-
-
-@router.get("/")
-def list_projects(
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-    workspace_id: Annotated[str | None, Query()] = None,
-) -> dict:
-    if workspace_id:
-        _ensure_member(db, user.id, workspace_id)
-        q = select(Project).where(Project.workspace_id == workspace_id)
-    else:
-        ws_ids = list(
-            db.scalars(
-                select(WorkspaceMember.workspace_id).where(
-                    WorkspaceMember.user_id == user.id
-                )
-            ).all()
-        )
-        if not ws_ids:
-            return {"ok": True, "data": []}
-        q = select(Project).where(Project.workspace_id.in_(ws_ids))
-    rows = db.execute(q.order_by(Project.updated_at.desc())).scalars().all()
-    data: list[dict[str, Any]] = [
-        {
-            "id": p.id,
-            "workspace_id": p.workspace_id,
-            "name": p.name,
-            "type": p.project_type,
-            "cover_url": p.cover_url,
-            "updated_at": p.updated_at.isoformat(),
-        }
-        for p in rows
-    ]
-    return {"ok": True, "data": data}
-=======
 def _project_dict(p: Project, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": p.id,
@@ -101,56 +39,20 @@ def _project_dict(p: Project, extra: dict[str, Any] | None = None) -> dict[str, 
     if extra:
         out.update(extra)
     return out
->>>>>>> Stashed changes
 
 
 @router.post("/")
 def create_project(
-<<<<<<< Updated upstream
-=======
     workspace_slug: str,
->>>>>>> Stashed changes
     body: ProjectCreate,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-<<<<<<< Updated upstream
-    ws_id = body.workspace_id
-    if not ws_id:
-        ws = db.scalar(
-            select(Workspace)
-            .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
-            .where(WorkspaceMember.user_id == user.id)
-            .limit(1)
-        )
-        if not ws:
-            raise HTTPException(status_code=400, detail="请先创建工作区")
-        ws_id = ws.id
-    else:
-        _ensure_member(db, user.id, ws_id)
-    p = Project(
-        workspace_id=ws_id,
-        name=body.name.strip(),
-        project_type=body.project_type,
-    )
-    db.add(p)
-    db.commit()
-    db.refresh(p)
-    return {
-        "ok": True,
-        "data": {
-            "id": p.id,
-            "workspace_id": p.workspace_id,
-            "name": p.name,
-            "type": p.project_type,
-            "cover_url": p.cover_url,
-            "updated_at": p.updated_at.isoformat(),
-        },
-    }
-=======
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
-    slug = unique_slug_in_workspace(db, Project, ws.id, normalize_slug(body.slug or body.name))
+    slug = unique_slug_in_workspace(
+        db, Project, ws.id, normalize_slug(body.slug or body.name)
+    )
     project = Project(
         workspace_id=ws.id,
         folder_id=body.folder_id,
@@ -210,15 +112,24 @@ def list_folders(
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
-    folders = db.execute(
-        select(ProjectFolder)
-        .where(ProjectFolder.workspace_id == ws.id)
-        .order_by(ProjectFolder.position, ProjectFolder.name)
-    ).scalars().all()
+    folders = (
+        db.execute(
+            select(ProjectFolder)
+            .where(ProjectFolder.workspace_id == ws.id)
+            .order_by(ProjectFolder.position, ProjectFolder.name)
+        )
+        .scalars()
+        .all()
+    )
     return {
         "ok": True,
         "data": [
-            {"id": f.id, "name": f.name, "description": f.description, "position": f.position}
+            {
+                "id": f.id,
+                "name": f.name,
+                "description": f.description,
+                "position": f.position,
+            }
             for f in folders
         ],
     }
@@ -283,4 +194,3 @@ def update_project(
     db.commit()
     db.refresh(project)
     return {"ok": True, "data": _project_dict(project)}
->>>>>>> Stashed changes

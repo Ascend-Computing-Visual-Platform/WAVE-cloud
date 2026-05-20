@@ -35,18 +35,19 @@ class WorkflowSave(BaseModel):
 
 class CreateWorkflowRequest(BaseModel):
     name: str | None = None
-    workspace_id: str | None = None
 
 
 def _spec_counts(spec: dict[str, Any]) -> tuple[int, int]:
     inputs = spec.get("inputs") or []
     steps = spec.get("steps") or []
-    return len(inputs) if isinstance(inputs, list) else 0, len(steps) if isinstance(steps, list) else 0
+    return len(inputs) if isinstance(inputs, list) else 0, (
+        len(steps) if isinstance(steps, list) else 0
+    )
 
 
 def _row_summary(row: SavedWorkflow) -> dict[str, Any]:
     try:
-        spec = json.loads(row.spec_json)
+        spec = json.loads(row.definition_json)
     except json.JSONDecodeError:
         spec = DEFAULT_SPEC
     input_count, step_count = _spec_counts(spec)
@@ -67,8 +68,6 @@ def list_workflows(
     workspace_id: str | None = Query(default=None),
 ) -> dict:
     stmt = select(SavedWorkflow).where(SavedWorkflow.owner_id == user.id)
-    if workspace_id:
-        stmt = stmt.where(SavedWorkflow.workspace_id == workspace_id)
     rows = db.scalars(stmt.order_by(SavedWorkflow.updated_at.desc())).all()
     return {"ok": True, "data": [_row_summary(r) for r in rows]}
 
@@ -84,8 +83,7 @@ def create_workflow(
     row = SavedWorkflow(
         url_slug=slug,
         owner_id=user.id,
-        workspace_id=body.workspace_id,
-        spec_json=json.dumps(DEFAULT_SPEC),
+        definition_json=json.dumps(DEFAULT_SPEC),
         name=name,
     )
     db.add(row)
@@ -140,7 +138,7 @@ def get_workflow(
     if not row:
         return {"ok": True, "data": DEFAULT_SPEC}
     try:
-        spec = json.loads(row.spec_json)
+        spec = json.loads(row.definition_json)
     except json.JSONDecodeError:
         spec = DEFAULT_SPEC
     return {"ok": True, "data": spec}
@@ -159,16 +157,16 @@ def save_workflow(
             SavedWorkflow.owner_id == user.id,
         )
     )
-    spec_json = json.dumps(body.spec)
+    definition_json = json.dumps(body.spec)
     if row:
-        row.spec_json = spec_json
+        row.definition_json = definition_json
         if body.name:
             row.name = body.name
     else:
         row = SavedWorkflow(
             url_slug=url_slug,
             owner_id=user.id,
-            spec_json=spec_json,
+            definition_json=definition_json,
             name=body.name or "Custom Workflow",
         )
         db.add(row)

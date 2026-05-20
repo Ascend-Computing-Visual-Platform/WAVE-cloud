@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -53,7 +53,9 @@ def create_team(
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
-    slug = unique_slug_in_workspace(db, Team, ws.id, normalize_slug(body.slug or body.name))
+    slug = unique_slug_in_workspace(
+        db, Team, ws.id, normalize_slug(body.slug or body.name)
+    )
     team = Team(
         workspace_id=ws.id,
         name=body.name.strip(),

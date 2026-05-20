@@ -1,8 +1,13 @@
-﻿import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { toast } from "sonner";
 
 import type { RFNodeData } from "@/types/workflow";
 
 export function WorkflowOutputNode({ data }: NodeProps<Node<RFNodeData>>) {
+  const handleAddOutput = () => {
+    toast.info("添加自定义输出即将推出");
+  };
+
   return (
     <div className="workflow-output-node group relative w-[280px] rounded-lg border-2 bg-white shadow-sm hover:shadow-md border-gray-200">
       <div className="flex items-start justify-between border-b border-gray-100 p-3">
@@ -42,6 +47,7 @@ export function WorkflowOutputNode({ data }: NodeProps<Node<RFNodeData>>) {
             <button
               type="button"
               className="nodrag h-[38px] min-h-[38px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
+              onClick={handleAddOutput}
             >
               <i className="far fa-plus mr-1" />
               Add Output

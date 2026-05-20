@@ -6,8 +6,8 @@ Create Date: 2026-05-20
 
 """
 
-from alembic import op
-import sqlalchemy as sa
+from alembic import op  # noqa: F401
+import sqlalchemy as sa  # noqa: F401
 
 revision = "a1b2c3d4e5f6"
 down_revision = None

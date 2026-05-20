@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, engine
-from app.db_migrate import ensure_workspace_schema
+from app.db_migrate import ensure_saved_workflows_schema, ensure_training_jobs_schema, ensure_workspace_schema
 from app.logging import get_logger, init_logging
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
@@ -32,7 +32,6 @@ from app.routers import (
     train,
     workflows_api,
     teams,
-    train,
     workflows,
     workspaces,
 )
@@ -63,6 +62,8 @@ async def lifespan(_: FastAPI):
     ensure_data_dirs()
     Base.metadata.create_all(bind=engine)
     ensure_workspace_schema(engine)
+    ensure_training_jobs_schema(engine)
+    ensure_saved_workflows_schema(engine)
     logger.info("app_started", database_url=get_settings().database_url.split("@")[-1])
     yield
     logger.info("app_stopping")

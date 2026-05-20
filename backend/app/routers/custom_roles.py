@@ -29,7 +29,11 @@ def list_custom_roles(
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_admin(db, ws, user.id)
-    rows = db.execute(select(CustomRole).where(CustomRole.workspace_id == ws.id)).scalars().all()
+    rows = (
+        db.execute(select(CustomRole).where(CustomRole.workspace_id == ws.id))
+        .scalars()
+        .all()
+    )
     return {
         "ok": True,
         "data": [

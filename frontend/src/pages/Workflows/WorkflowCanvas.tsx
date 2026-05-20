@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import {
   Background,
@@ -48,7 +48,25 @@ const PALETTE = [
 ];
 
 function CanvasControls() {
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const { zoomIn, zoomOut, fitView, setViewport } = useReactFlow();
+  const [locked, setLocked] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(true);
+
+  const handleAutoLayout = () => {
+    toast.info("Auto layout 尚未实现，敬请期待");
+  };
+
+  const handleLockToggle = () => {
+    setLocked((prev) => {
+      const next = !prev;
+      toast.info(next ? "画布已锁定" : "画布已解锁");
+      return next;
+    });
+  };
+
+  const handleZoomReset = () => {
+    void setViewport({ x: 0, y: 0, zoom: 1 });
+  };
 
   return (
     <Panel position="bottom-center" className="!mb-4">
@@ -69,21 +87,29 @@ function CanvasControls() {
         </button>
         <div className="mx-1 h-5 w-px bg-gray-200" />
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
           aria-label="Auto layout"
+          onClick={handleAutoLayout}
         >
           <i className="far fa-sitemap text-sm" />
         </button>
         <div className="mx-1 h-5 w-px bg-gray-200" />
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
           aria-label="Zoom out"
           onClick={() => void zoomOut()}
         >
           <i className="far fa-minus text-sm" />
         </button>
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
+          aria-label="Reset zoom"
+          onClick={handleZoomReset}
+        >
+          <span className="text-xs font-medium">100%</span>
+        </button>
+        <button
+          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
           aria-label="Zoom in"
           onClick={() => void zoomIn()}
         >
@@ -91,22 +117,32 @@ function CanvasControls() {
         </button>
         <div className="mx-1 h-5 w-px bg-gray-200" />
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label="Lock interactions"
+          className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+            locked
+              ? "bg-violet-100 text-violet-700"
+              : "text-gray-600 hover:bg-gray-100"
+          }`}
+          aria-label={locked ? "Unlock interactions" : "Lock interactions"}
+          onClick={handleLockToggle}
         >
-          <i className="far fa-lock-open text-sm" />
+          <i className={`far ${locked ? "fa-lock" : "fa-lock-open"} text-sm`} />
         </button>
         <div className="mx-1 h-5 w-px bg-gray-200" />
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
           aria-label="Fit view"
           onClick={() => void fitView()}
         >
           <i className="far fa-expand text-sm" />
         </button>
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label="Show minimap"
+          className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+            showMinimap
+              ? "bg-violet-100 text-violet-700"
+              : "text-gray-600 hover:bg-gray-100"
+          }`}
+          aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
+          onClick={() => setShowMinimap((v) => !v)}
         >
           <i className="far fa-map text-sm" />
         </button>
@@ -120,7 +156,9 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
   const edges = useWorkflowStore((s) => s.edges);
   const syncFromFlow = useWorkflowStore((s) => s.syncFromFlow);
   const workflow = useWorkflowStore((s) => s.workflow);
+  const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const nodeIdSeq = useRef(0);
+  const [showJson, setShowJson] = useState(false);
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
@@ -160,6 +198,31 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
       nextEdges.push({ id: `e-out-${id}`, source: id, target: OUTPUT_ID });
     }
     syncFromFlow(nextNodes, nextEdges);
+  };
+
+  const handleHistory = () => {
+    toast.info("版本历史功能即将推出");
+  };
+
+  const handlePlay = () => {
+    toast.info("运行预览功能即将推出");
+  };
+
+  const handleAutoConnect = () => {
+    toast.info("自动连接模式即将推出");
+  };
+
+  const handleConfigure = () => {
+    setSidebarOpen(true);
+    toast.info("打开配置面板");
+  };
+
+  const handleJsonToggle = () => {
+    setShowJson((v) => !v);
+  };
+
+  const handlePublish = () => {
+    toast.info("发布功能即将推出");
   };
 
   const onSave = async () => {
@@ -204,12 +267,18 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
                       <button
                         className="flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600"
                         aria-label="Configure workflow"
+                        onClick={handleConfigure}
                       >
                         <i className="far fa-gear text-sm" />
                       </button>
                       <button
-                        className="flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                        className={`flex h-6 w-6 items-center justify-center rounded transition-colors ${
+                          showJson
+                            ? "bg-violet-100 text-violet-600"
+                            : "text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                        }`}
                         aria-label="Show JSON panel"
+                        onClick={handleJsonToggle}
                       >
                         <i className="far fa-code text-sm" />
                       </button>
@@ -235,20 +304,23 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
               <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
                 <div className="flex items-center gap-2">
                   <button
-                    className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-expanded="false"
+                    className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 transition-colors hover:bg-gray-200"
+                    aria-label="Version history"
+                    onClick={handleHistory}
                   >
                     <i className="far fa-history text-sm text-gray-700" />
                   </button>
                   <button
                     className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 transition-colors hover:bg-gray-200"
-                    aria-expanded="false"
+                    aria-label="Run preview"
+                    onClick={handlePlay}
                   >
                     <i className="far fa-play text-sm text-gray-700" />
                   </button>
                   <button
                     type="button"
                     className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gray-100 px-3 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+                    onClick={handleAutoConnect}
                   >
                     <i className="far fa-link text-xs text-gray-700" />
                     <span>Auto</span>
@@ -265,7 +337,7 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
                   <button
                     type="button"
                     className="btn2 xsmall secondary relative"
-                    disabled
+                    onClick={handlePublish}
                   >
                     Publish
                   </button>
@@ -273,6 +345,27 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
               </div>
             </div>
           </Panel>
+
+          {/* JSON panel overlay */}
+          {showJson && (
+            <Panel position="bottom-left" className="!m-4">
+              <div className="pointer-events-auto max-h-[40vh] w-[360px] overflow-auto rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-medium text-gray-700">Workflow JSON</span>
+                  <button
+                    type="button"
+                    className="flex h-5 w-5 items-center justify-center rounded text-gray-400 hover:text-gray-600"
+                    onClick={() => setShowJson(false)}
+                  >
+                    <i className="far fa-times text-xs" />
+                  </button>
+                </div>
+                <pre className="overflow-auto rounded-lg bg-gray-50 p-3 text-[11px] leading-relaxed text-gray-700">
+                  {JSON.stringify(workflow, null, 2)}
+                </pre>
+              </div>
+            </Panel>
+          )}
 
           {/* Bottom-center: custom controls */}
           <CanvasControls />

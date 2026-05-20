@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.db_models import Dataset, TrainingJob, User
+from app.db_models import Dataset, User
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 
 

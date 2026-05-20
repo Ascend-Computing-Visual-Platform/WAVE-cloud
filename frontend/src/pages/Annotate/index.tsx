@@ -86,11 +86,14 @@ export function AnnotatePage() {
   }, [natural]);
 
   useEffect(() => {
-    setBoxes([]);
-    setPolygons([]);
-    setPolyDraft([]);
-    setDraft(null);
-    setNatural(undefined);
+    const resetAnnotations = () => {
+      setBoxes([]);
+      setPolygons([]);
+      setPolyDraft([]);
+      setDraft(null);
+      setNatural(undefined);
+    };
+    resetAnnotations();
   }, [datasetId, url, imageId]);
 
   async function onSelectImage(id: string) {

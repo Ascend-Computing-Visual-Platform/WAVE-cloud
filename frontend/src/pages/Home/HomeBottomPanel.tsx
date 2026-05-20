@@ -20,10 +20,12 @@ export function HomeBottomPanel({
   useEffect(() => {
     if (tab !== "conversations") return;
     let cancelled = false;
-    setLoadingSessions(true);
-    setSessionsError(null);
     void (async () => {
       try {
+        if (!cancelled) {
+          setLoadingSessions(true);
+          setSessionsError(null);
+        }
         const list = await listCopilotSessions();
         if (!cancelled) setSessions(list);
       } catch (e) {

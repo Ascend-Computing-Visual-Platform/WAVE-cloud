@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from app.db_models import CopilotSession, TrainingJob, User
 
 
-def build_activity_feed(db: Session, user: User, *, limit: int = 20) -> list[dict[str, Any]]:
+def build_activity_feed(
+    db: Session, user: User, *, limit: int = 20
+) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
 
     jobs = (
