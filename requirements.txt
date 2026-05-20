@@ -10,3 +10,14 @@ pydantic-settings==2.6.1
 pymysql==1.1.1
 psycopg[binary]==3.2.3
 esdk-obs-python==3.24.6.1
+<<<<<<< Updated upstream
+=======
+python-socketio==5.11.4
+structlog>=24.1.0,<25
+gunicorn>=22,<24
+
+# WAVE Agent (LangGraph)
+langgraph>=0.4,<1
+langchain-core>=0.3,<1
+langchain-openai>=0.3,<1
+>>>>>>> Stashed changes

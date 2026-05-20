@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Annotated
 from urllib.parse import urlencode
 
 import httpx
@@ -11,7 +12,12 @@ from sqlalchemy.orm import Session
 from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
+<<<<<<< Updated upstream
 from app.db_models import User
+=======
+from app.db_models import OAuthAccount, User
+from app.dependencies import get_current_user
+>>>>>>> Stashed changes
 from app.services.oidc import (
     fetch_jwks,
     fetch_userinfo,
@@ -34,6 +40,36 @@ def _user_dict(u: User) -> dict:
         "username": u.username,
         "display_name": u.display_name,
         "created_at": u.created_at.isoformat() if u.created_at else None,
+    }
+
+
+@router.get("/me")
+def get_me(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """获取当前登录用户信息（含关联的 OAuth 账户）。"""
+    accounts = (
+        db.execute(
+            select(OAuthAccount).where(OAuthAccount.user_id == user.id)
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "ok": True,
+        "data": {
+            **_user_dict(user),
+            "oauth_accounts": [
+                {
+                    "provider": a.provider,
+                    "provider_user_id": a.provider_user_id,
+                    "email": a.email,
+                    "display_name": a.display_name,
+                }
+                for a in accounts
+            ],
+        },
     }
 
 

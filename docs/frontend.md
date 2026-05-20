@@ -43,8 +43,14 @@ React 19、TypeScript、Vite 6、Tailwind CSS 4、React Router 7、Axios、@xyfl
 | `/editor` | `GraphEditorPage`（lazy） | 是 | 工作流/DSL 图编辑 |
 | `/models` | `ModelsPage`（lazy） | 是 | 模型文件 |
 | `/train/repos` | `TrainReposPage`（lazy） | 是 | 训练仓库绑定 |
+<<<<<<< Updated upstream
 | `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控 UI |
 | `/jobs` | `JobsPage`（lazy） | 是 | 作业列表（后端占位） |
+=======
+| `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控；`?job=` 选任务、Socket 过滤 |
+| `/jobs` | `JobsPage`（lazy） | 是 | 任务 CRUD、本地运行、迁移、跳转监控 |
+| `/agent` | `AgentPage`（lazy） | 是 | AI Agent 对话、审批队列、算力目标选择 |
+>>>>>>> Stashed changes
 | `*` | 重定向到 `/datasets` | — | — |
 
 重页面使用 `React.lazy` + `Suspense`，fallback 为「加载中…」。
@@ -71,6 +77,7 @@ isMockEnabled(): VITE_USE_MOCK === "true"
 | `api/jobs.ts` | 作业列表、迁移 | `Jobs` |
 | `api/editor.ts` | DSL 翻译 | `GraphEditor` |
 | `api/workflow.ts` | 工作流校验 | `GraphEditor` |
+| `api/agent.ts` | Agent 对话、审批提案 | `Agent` |
 
 各模块在 `VITE_USE_MOCK=true` 时应分支到 `mocks/mockApi.ts`（与 `isMockEnabled()` 配合）。
 
