@@ -13,7 +13,11 @@ from fastapi.responses import JSONResponse
 from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, engine
-from app.db_migrate import ensure_saved_workflows_schema, ensure_training_jobs_schema, ensure_workspace_schema
+from app.db_migrate import (
+    ensure_saved_workflows_schema,
+    ensure_training_jobs_schema,
+    ensure_workspace_schema,
+)
 from app.logging import get_logger, init_logging
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
