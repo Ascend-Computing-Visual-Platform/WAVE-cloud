@@ -6,7 +6,12 @@ from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 from app.database import Base
-from app.db_models import Project, SavedWorkflow, TrainingJob, Workspace, WorkspaceMember
+from app.db_models import (
+    Project,
+    SavedWorkflow,
+    Workspace,
+    WorkspaceMember,
+)
 from app.logging import get_logger
 
 logger = get_logger("app.db_migrate")
@@ -92,13 +97,22 @@ def ensure_training_jobs_schema(engine: Engine) -> None:
     if not cols:
         return
 
-    missing = {col: dtype for col, dtype in _TRAINING_JOB_MISSING_COLUMNS.items() if col not in cols}
+    missing = {
+        col: dtype
+        for col, dtype in _TRAINING_JOB_MISSING_COLUMNS.items()
+        if col not in cols
+    }
     if not missing:
         return
 
     with engine.begin() as conn:
         for col, dtype in missing.items():
-            logger.warning("adding_column", table="training_jobs", column=col, action="ALTER TABLE ADD COLUMN")
+            logger.warning(
+                "adding_column",
+                table="training_jobs",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
             conn.execute(text(f"ALTER TABLE training_jobs ADD COLUMN {col} {dtype}"))
 
     logger.info("training_jobs_schema_updated", added_columns=list(missing.keys()))
@@ -110,15 +124,28 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
     if not cols:
         return
 
-    missing = {col: dtype for col, dtype in _SAVED_WORKFLOW_MISSING_COLUMNS.items() if col not in cols}
+    missing = {
+        col: dtype
+        for col, dtype in _SAVED_WORKFLOW_MISSING_COLUMNS.items()
+        if col not in cols
+    }
     if not missing:
         return
 
     with engine.begin() as conn:
         for col, dtype in missing.items():
-            logger.warning("adding_column", table="saved_workflows", column=col, action="ALTER TABLE ADD COLUMN")
+            logger.warning(
+                "adding_column",
+                table="saved_workflows",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
             conn.execute(text(f"ALTER TABLE saved_workflows ADD COLUMN {col} {dtype}"))
         # Populate url_slug for existing rows that have NULL
-        conn.execute(text("UPDATE saved_workflows SET url_slug = hex(randomblob(8)) WHERE url_slug IS NULL"))
+        conn.execute(
+            text(
+                "UPDATE saved_workflows SET url_slug = hex(randomblob(8)) WHERE url_slug IS NULL"
+            )
+        )
 
     logger.info("saved_workflows_schema_updated", added_columns=list(missing.keys()))
