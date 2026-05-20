@@ -45,7 +45,7 @@ export function TrainReposPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-white">训练代码（CodeArts Repo）</h1>
+        <h1 className="text-xl font-semibold text-gray-900">训练代码（CodeArts Repo）</h1>
         <p className="mt-1 text-sm text-zinc-400">
           绑定华为云 CodeArts 仓库与默认分支；元数据经后端拉取（需配置 CODEARTS_TOKEN）。点击下方链接在新窗口打开 CodeArts。
         </p>

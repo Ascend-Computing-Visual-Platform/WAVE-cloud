@@ -1,0 +1,163 @@
+"""Workspace helpers — membership, usage credits, serialization."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db_models import CopilotSession, TrainingJob, User, Workspace, WorkspaceMember
+
+PLAN_CREDIT_LIMITS: dict[str, int] = {
+    "free": 15,
+    "public": 15,
+    "public plan": 15,
+    "pro": 100,
+    "enterprise": 500,
+}
+
+
+def ensure_member(db: Session, user_id: int, workspace_id: str) -> WorkspaceMember:
+    m = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.user_id == user_id,
+        )
+    )
+    if not m:
+        raise HTTPException(status_code=403, detail="无权访问该工作区")
+    return m
+
+
+def get_workspace_or_404(db: Session, workspace_id: str) -> Workspace:
+    ws = db.get(Workspace, workspace_id)
+    if not ws:
+        raise HTTPException(status_code=404, detail="工作区不存在")
+    return ws
+
+
+def workspace_summary(db: Session, ws: Workspace) -> dict[str, Any]:
+    cnt = db.scalar(
+        select(func.count())
+        .select_from(WorkspaceMember)
+        .where(WorkspaceMember.workspace_id == ws.id)
+    )
+    return {
+        "id": ws.id,
+        "name": ws.name,
+        "slug": ws.slug,
+        "plan": ws.plan,
+        "member_count": int(cnt or 1),
+    }
+
+
+def _month_start_utc() -> datetime:
+    now = datetime.now(timezone.utc)
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def _next_month_start_utc() -> datetime:
+    now = datetime.now(timezone.utc)
+    if now.month == 12:
+        return now.replace(
+            year=now.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+    return now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]:
+    """Credits usage for shell CreditsBar — counts Copilot turns + job starts this month."""
+    plan_key = (ws.plan or "free").strip().lower()
+    limit = PLAN_CREDIT_LIMITS.get(plan_key, 15)
+    month_start = _month_start_utc()
+
+    copilot_used = db.scalar(
+        select(func.count())
+        .select_from(CopilotSession)
+        .where(
+            CopilotSession.owner_id == owner_id,
+            CopilotSession.created_at >= month_start,
+        )
+    )
+    jobs_used = db.scalar(
+        select(func.count())
+        .select_from(TrainingJob)
+        .where(
+            TrainingJob.owner_id == owner_id,
+            TrainingJob.created_at >= month_start,
+        )
+    )
+    used = int(copilot_used or 0) + int(jobs_used or 0)
+    reset_at = _next_month_start_utc()
+    reset_label = f"重置于 {reset_at.month} 月 {reset_at.day} 日"
+
+    return {
+        "workspace_id": ws.id,
+        "used": min(used, limit),
+        "limit": limit,
+        "reset_at": reset_at.isoformat(),
+        "reset_label": reset_label,
+        "breakdown": {
+            "copilot_sessions": int(copilot_used or 0),
+            "training_jobs": int(jobs_used or 0),
+        },
+    }
+
+
+def list_members(db: Session, workspace_id: str) -> list[dict[str, Any]]:
+    rows = db.execute(
+        select(WorkspaceMember, User)
+        .join(User, User.id == WorkspaceMember.user_id)
+        .where(WorkspaceMember.workspace_id == workspace_id)
+        .order_by(WorkspaceMember.role.desc(), User.username)
+    ).all()
+    out: list[dict[str, Any]] = []
+    for member, user in rows:
+        out.append(
+            {
+                "id": member.id,
+                "workspace_id": workspace_id,
+                "user_id": user.id,
+                "username": user.username,
+                "display_name": user.display_name or user.username,
+                "avatar_url": user.avatar_url,
+                "role": member.role,
+            }
+        )
+    return out
+
+
+def add_member_by_username(
+    db: Session,
+    workspace_id: str,
+    username: str,
+    *,
+    role: str = "member",
+) -> dict[str, Any]:
+    user = db.scalar(select(User).where(User.username == username.strip()))
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    existing = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.user_id == user.id,
+        )
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="用户已是工作区成员")
+    m = WorkspaceMember(workspace_id=workspace_id, user_id=user.id, role=role)
+    db.add(m)
+    db.commit()
+    db.refresh(m)
+    return {
+        "id": m.id,
+        "workspace_id": workspace_id,
+        "user_id": user.id,
+        "username": user.username,
+        "display_name": user.display_name or user.username,
+        "avatar_url": user.avatar_url,
+        "role": m.role,
+    }

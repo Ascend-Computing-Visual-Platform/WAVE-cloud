@@ -37,6 +37,20 @@ async def emit_job_log(job_id: str, owner_id: int, line: str) -> None:
     await sio.emit("job:log", payload, room=user_room(owner_id))
 
 
+async def emit_copilot_event(
+    owner_id: int,
+    session_id: str,
+    event: dict[str, Any],
+) -> None:
+    """Push Copilot graph progress to the user's Socket.IO room."""
+    payload = {"session_id": session_id, **event}
+    await sio.emit("copilot:event", payload, room=user_room(owner_id))
+
+
+async def emit_activity_updated(owner_id: int, item: dict[str, Any]) -> None:
+    await sio.emit("activity:updated", item, room=user_room(owner_id))
+
+
 def _resolve_user_id_from_token(token: str | None) -> int | None:
     if not token:
         return None
