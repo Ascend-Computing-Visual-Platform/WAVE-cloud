@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { listActivity, type ActivityItem } from "@/api/activity";
-import { shellNavLinkClass } from "./NavLinkItem";
+import { shellNavLinkClass } from "./shellNavLinkClass";
 import { cn, truncateChars } from "@/lib/utils";
 
 const ACTIVITY_TITLE_MAX = 36;

@@ -10,9 +10,9 @@ from sqlalchemy import engine_from_config, pool
 # backend/ on path for `app` imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import db_models  # noqa: F401
-from app.config import get_settings
-from app.database import Base
+from app import db_models  # noqa: F401, E402
+from app.config import get_settings  # noqa: E402
+from app.database import Base  # noqa: E402
 
 config = context.config
 if config.config_file_name is not None:

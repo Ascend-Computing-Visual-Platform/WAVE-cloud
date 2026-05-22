@@ -75,10 +75,10 @@ Compact header for mobile with hamburger menu toggle.
 
 **Usage:**
 ```typescript
-<MobileHeader 
-  username={username} 
-  onMenuClick={() => setDrawerOpen(true)} 
-  onLogout={handleLogout} 
+<MobileHeader
+  username={username}
+  onMenuClick={() => setDrawerOpen(true)}
+  onLogout={handleLogout}
 />
 ```
 

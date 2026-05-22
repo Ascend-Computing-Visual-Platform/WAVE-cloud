@@ -24,6 +24,15 @@ from app.services.permission_resolver import get_workspace_member
 router = APIRouter()
 
 
+def _as_utc_aware(dt: datetime | None) -> datetime | None:
+    """SQLite 可能返回 naive datetime，与 aware 的 now(UTC) 比较前需统一。"""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
 def _workspace_dict(
     ws: Workspace, extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -192,7 +201,7 @@ def join_workspace(
     ).scalar_one_or_none()
     if not inv or inv.used_at:
         raise HTTPException(status_code=400, detail="邀请无效")
-    if inv.expires_at and inv.expires_at < datetime.now(UTC):
+    if inv.expires_at and _as_utc_aware(inv.expires_at) < datetime.now(UTC):
         raise HTTPException(status_code=400, detail="邀请已过期")
     existing = get_workspace_member(db, inv.workspace_id, user.id)
     if existing:
