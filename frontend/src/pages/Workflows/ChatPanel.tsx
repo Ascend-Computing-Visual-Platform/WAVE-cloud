@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { toast } from "sonner";
+import { openProductFeedback } from "@/lib/uiFeedback";
 
 import { sendWorkflowChat } from "@/api/workflowChat";
 
@@ -67,6 +68,7 @@ function ChatComposer({
             <button
               type="button"
               className="btn2 xxsmall flex !h-6 items-center gap-1 rounded-full !border-transparent !bg-gray-100 px-2 text-[11px] font-medium !text-gray-700 hover:!bg-gray-200"
+              onClick={() => toast.info("当前为工作流 Agent 模式，将自动更新画布步骤")}
             >
               <i className="far fa-bolt text-[11px]" />
               <span className="text-[11px] font-medium">Agent</span>
@@ -164,6 +166,7 @@ export function ChatPanel({
           type="button"
           className="btn2 small ghost relative shrink-0"
           aria-label="Feedback"
+          onClick={openProductFeedback}
         >
           <i className="far fa-face-smile" />
           <span className="hidden lg:inline">Feedback</span>

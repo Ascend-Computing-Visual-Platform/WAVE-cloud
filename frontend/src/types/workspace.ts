@@ -8,11 +8,32 @@ export type WorkspaceSummary = {
 
 export type ProjectSummary = {
   id: string;
+  slug: string;
   workspace_id: string;
   name: string;
   type: string;
   cover_url?: string | null;
   updated_at: string;
+};
+
+/** 与 ProjectSummary 同构，供团队权限等页面使用 */
+export type ProjectItem = ProjectSummary;
+
+export type ProjectFolderItem = {
+  id: string;
+  name: string;
+};
+
+export type TeamItem = {
+  id: number | string;
+  name: string;
+  slug: string;
+};
+
+export type TeamProjectPerm = {
+  project_slug: string;
+  project_name: string;
+  permission: string;
 };
 
 export type WorkflowSpec = {

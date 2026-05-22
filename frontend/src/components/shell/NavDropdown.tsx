@@ -1,45 +1,70 @@
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Menu, MenuButton, MenuItem } from "@headlessui/react";
 import { NavLink } from "react-router-dom";
+import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
+import {
+  ShellMenuDivider,
+  ShellMenuHeading,
+  ShellMenuPanel,
+} from "./ShellMenuPanel";
 
-export type NavDropdownEntry = { to: string; label: string };
+export type NavDropdownEntry = {
+  to: string;
+  label: string;
+  icon: string;
+  external?: boolean;
+};
 
 export function NavDropdown({
   label,
   icon,
+  menuTitle,
   items,
 }: {
   label: string;
   icon: string;
+  menuTitle: string;
   items: NavDropdownEntry[];
 }) {
   return (
-    <Menu as="div" className="relative w-full px-0.5">
-      <MenuButton className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-300 transition-colors hover:bg-nav-item-hover hover:text-white data-[open]:bg-nav-item-hover data-[open]:text-white">
-        <span className="relative flex w-4 justify-center">
-          <i className={`far fa-fw ${icon} text-xs`} />
-        </span>
-        <span className="flex-1 truncate text-left">{label}</span>
-        <i className="far fa-chevron-right pt-0.5 text-[10px] text-gray-400 group-hover:text-white" />
-      </MenuButton>
-      <MenuItems
-        anchor="right start"
-        className="z-50 ml-2 min-w-[180px] rounded-lg border border-gray-700 bg-gray-900 py-1 shadow-xl focus:outline-none"
+    <Menu as="div" className="headless-menu px-0.5 group relative hidden w-full md:flex">
+      <MenuButton
+        className="navLink desktop group relative w-full"
+        aria-label={label}
       >
+        <div className="linkLabel">
+          <i
+            className={`fa-regular fa-fw linkIcon ${icon} relative translate-y-0 scale-100 transition-all duration-200`}
+          >
+            <i
+              className={`linkIconHover fa-regular ${icon} absolute left-0 top-0 opacity-0 transition duration-200 group-hover:opacity-50`}
+            />
+          </i>
+          <span className="linkText">{label}</span>
+        </div>
+        <i className="far linkTrailingIcon fa-chevron-right fa-fw flex-none pt-0.5 text-[10px] text-gray-200 group-hover:text-white" />
+      </MenuButton>
+      <ShellMenuPanel anchor="right start">
+        <ShellMenuHeading icon={icon}>{menuTitle}</ShellMenuHeading>
+        <ShellMenuDivider />
         {items.map((item) => (
-          <MenuItem key={item.to}>
-            {({ focus }) => (
-              <NavLink
-                to={item.to}
-                className={`block px-3 py-2 text-sm ${
-                  focus ? "bg-nav-item-hover text-white" : "text-gray-200"
-                }`}
+          <MenuItem key={`${item.to}-${item.label}`}>
+            {item.external ? (
+              <a
+                href={item.to}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="menu-item inactive"
               >
-                {item.label}
+                <ShellMenuItemLabel icon={item.icon}>{item.label}</ShellMenuItemLabel>
+              </a>
+            ) : (
+              <NavLink to={item.to} className="menu-item inactive">
+                <ShellMenuItemLabel icon={item.icon}>{item.label}</ShellMenuItemLabel>
               </NavLink>
             )}
           </MenuItem>
         ))}
-      </MenuItems>
+      </ShellMenuPanel>
     </Menu>
   );
 }

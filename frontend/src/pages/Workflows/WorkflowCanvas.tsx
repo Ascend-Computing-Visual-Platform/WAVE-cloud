@@ -20,6 +20,9 @@ import "@xyflow/react/dist/style.css";
 import { toast } from "sonner";
 
 import { saveWorkflow } from "@/api/workflowChat";
+import { validateWorkflow, type WorkflowBody } from "@/api/workflow";
+import { buildAutoConnectedEdges } from "@/lib/workflowActions";
+import { notifyComingSoon, copyWorkflowShareUrl } from "@/lib/uiFeedback";
 
 import { EMPTY_ID, INPUT_ID, OUTPUT_ID } from "@/lib/workflowAdapter";
 
@@ -47,21 +50,27 @@ const PALETTE = [
   { type: "roboflow_core/filter@v1", label: "Filter" },
 ];
 
-function CanvasControls() {
+function CanvasControls({
+  locked,
+  onLockedChange,
+  showMinimap,
+  onShowMinimapChange,
+}: {
+  locked: boolean;
+  onLockedChange: (v: boolean) => void;
+  showMinimap: boolean;
+  onShowMinimapChange: (v: boolean) => void;
+}) {
   const { zoomIn, zoomOut, fitView, setViewport } = useReactFlow();
-  const [locked, setLocked] = useState(false);
-  const [showMinimap, setShowMinimap] = useState(true);
 
   const handleAutoLayout = () => {
-    toast.info("Auto layout 尚未实现，敬请期待");
+    notifyComingSoon("自动布局");
   };
 
   const handleLockToggle = () => {
-    setLocked((prev) => {
-      const next = !prev;
-      toast.info(next ? "画布已锁定" : "画布已解锁");
-      return next;
-    });
+    const next = !locked;
+    onLockedChange(next);
+    toast.info(next ? "画布已锁定" : "画布已解锁");
   };
 
   const handleZoomReset = () => {
@@ -142,7 +151,7 @@ function CanvasControls() {
               : "text-gray-600 hover:bg-gray-100"
           }`}
           aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
-          onClick={() => setShowMinimap((v) => !v)}
+          onClick={() => onShowMinimapChange(!showMinimap)}
         >
           <i className="far fa-map text-sm" />
         </button>
@@ -159,6 +168,8 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const nodeIdSeq = useRef(0);
   const [showJson, setShowJson] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(true);
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
@@ -201,28 +212,72 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
   };
 
   const handleHistory = () => {
-    toast.info("版本历史功能即将推出");
+    notifyComingSoon("版本历史");
   };
 
-  const handlePlay = () => {
-    toast.info("运行预览功能即将推出");
+  const handlePlay = async () => {
+    const body: WorkflowBody = {
+      nodes: workflow.steps.map((s) => ({
+        id: s.name,
+        type: s.type,
+        inputs: s.inputs,
+        outputs: s.outputs,
+      })),
+      edges: edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle ?? undefined,
+        targetHandle: e.targetHandle ?? undefined,
+      })),
+    };
+    try {
+      const res = await validateWorkflow(body);
+      if (res.valid) {
+        toast.success("工作流校验通过，可在 Preview 面板试运行");
+      } else {
+        toast.error(res.errors?.length ? res.errors.join("；") : "工作流校验未通过");
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "校验失败");
+    }
   };
 
   const handleAutoConnect = () => {
-    toast.info("自动连接模式即将推出");
+    const nextEdges = buildAutoConnectedEdges(nodes);
+    if (!nextEdges.length) {
+      toast.error("请先添加至少一个处理块");
+      return;
+    }
+    syncFromFlow(nodes, nextEdges);
+    toast.success("已按顺序自动连接各步骤");
   };
 
   const handleConfigure = () => {
     setSidebarOpen(true);
-    toast.info("打开配置面板");
+    toast.success("配置侧栏已打开");
   };
 
   const handleJsonToggle = () => {
     setShowJson((v) => !v);
   };
 
-  const handlePublish = () => {
-    toast.info("发布功能即将推出");
+  const handlePublish = async () => {
+    try {
+      await saveWorkflow(workflowUrl, workflow);
+      await copyWorkflowShareUrl(workflowUrl);
+      toast.success("已保存并复制分享链接");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "发布失败");
+    }
+  };
+
+  const handleCopyApiHint = () => {
+    const snippet = `POST ${window.location.origin}/api/deploy/inference`;
+    void navigator.clipboard.writeText(snippet).then(
+      () => toast.success("Serverless API 地址已复制"),
+      () => toast.error("复制失败"),
+    );
   };
 
   const onSave = async () => {
@@ -243,7 +298,12 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
+          onConnect={locked ? undefined : onConnect}
+          nodesDraggable={!locked}
+          nodesConnectable={!locked}
+          elementsSelectable={!locked}
+          panOnDrag={!locked}
+          zoomOnScroll={!locked}
           fitView
           proOptions={{ hideAttribution: true }}
         >
@@ -256,12 +316,21 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
                 <div className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-xl">
                   <div className="flex min-w-0 flex-1 flex-row items-center justify-center gap-3 md:justify-start">
                     <p className="flex min-w-0 items-center text-xs text-gray-500">
-                      <code className="min-w-0 cursor-pointer truncate font-normal text-brand hover:underline">
+                      <button
+                        type="button"
+                        className="min-w-0 truncate font-normal text-brand hover:underline"
+                        onClick={handleCopyApiHint}
+                      >
                         Serverless API
-                      </code>
-                      <span className="ml-1.5 cursor-pointer">
+                      </button>
+                      <button
+                        type="button"
+                        className="ml-1.5"
+                        title="复制推理端点"
+                        onClick={handleCopyApiHint}
+                      >
                         <i className="far fa-exclamation-triangle text-red-500" />
-                      </span>
+                      </button>
                     </p>
                     <div className="flex items-center">
                       <button
@@ -368,12 +437,16 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
           )}
 
           {/* Bottom-center: custom controls */}
-          <CanvasControls />
-
-          <MiniMap
-            position="bottom-right"
-            className="!rounded-lg !mb-4 !mr-4"
+          <CanvasControls
+            locked={locked}
+            onLockedChange={setLocked}
+            showMinimap={showMinimap}
+            onShowMinimapChange={setShowMinimap}
           />
+
+          {showMinimap && (
+            <MiniMap position="bottom-right" className="!mb-4 !mr-4 !rounded-lg" />
+          )}
         </ReactFlow>
       </div>
     </div>

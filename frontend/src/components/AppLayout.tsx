@@ -4,10 +4,14 @@ import { ConnectionBadge } from "@/components/ConnectionBadge";
 import { RoboflowNav } from "@/components/shell/RoboflowNav";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
 
-function layoutMode(pathname: string): "home" | "workflowEditor" | "workflowsList" | "default" {
+function layoutMode(
+  pathname: string,
+): "home" | "workflowEditor" | "workflowsList" | "projects" | "copilot" | "default" {
   if (pathname.startsWith("/home")) return "home";
   if (/^\/workflows\/[^/]+/.test(pathname)) return "workflowEditor";
   if (pathname === "/workflows" || pathname === "/workflows/") return "workflowsList";
+  if (pathname === "/projects" || pathname.startsWith("/projects")) return "projects";
+  if (pathname === "/copilot" || pathname.startsWith("/copilot")) return "copilot";
   return "default";
 }
 
@@ -15,21 +19,26 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const mode = layoutMode(location.pathname);
-  const fullscreen = mode === "home" || mode === "workflowEditor";
+  const fullscreen =
+    mode === "home" || mode === "workflowEditor" || mode === "copilot";
   const workflowsList = mode === "workflowsList";
+  const projectsPage = mode === "projects";
+  const copilotPage = mode === "copilot";
 
   useEffect(() => {
-    connectSocket();
-    return () => disconnectSocket();
+    const s = connectSocket();
+    return () => {
+      if (s) disconnectSocket();
+    };
   }, []);
 
   const username = localStorage.getItem("username") ?? "用户";
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white md:flex-row">
-      {mode !== "workflowEditor" && <RoboflowNav />}
+      {mode !== "workflowEditor" && !copilotPage && <RoboflowNav />}
       <div className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
-        {!fullscreen && (
+        {!fullscreen && !projectsPage && !copilotPage && (
           <header className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-2.5 md:px-6">
             <ConnectionBadge />
             <div className="flex items-center gap-3">
@@ -54,7 +63,7 @@ export function AppLayout() {
         )}
         <main
           className={
-            fullscreen
+            fullscreen || projectsPage
               ? "relative isolate z-0 min-h-0 flex-1 overflow-hidden bg-white"
               : workflowsList
                 ? "min-h-0 flex-1 overflow-hidden bg-white p-0"

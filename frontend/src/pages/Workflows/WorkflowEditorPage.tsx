@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { toast } from "sonner";
+import { notifyComingSoon, openProductFeedback } from "@/lib/uiFeedback";
 
 import { PRODUCT_NAME } from "@/brand";
 
@@ -85,11 +86,11 @@ export function WorkflowEditorPage() {
   };
 
   const handleConversationHistory = () => {
-    toast.info("对话历史功能即将推出");
+    notifyComingSoon("对话历史");
   };
 
   const handleFeedback = () => {
-    toast.info("感谢反馈！如有问题请在 GitHub 提 issue");
+    openProductFeedback();
   };
 
   if (loading) {

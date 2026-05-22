@@ -6,6 +6,7 @@ import {
   listTeamMembers,
   listTeamProjects,
   setTeamProjectPermission,
+  type TeamMemberRow,
 } from "@/api/teams";
 import type { ProjectItem, TeamItem, TeamProjectPerm } from "@/types/workspace";
 
@@ -19,7 +20,7 @@ const PERM_OPTIONS = [
 export function TeamDetailPage() {
   const { slug = "", team = "" } = useParams<{ slug: string; team: string }>();
   const [teamInfo, setTeamInfo] = useState<TeamItem | null>(null);
-  const [members, setMembers] = useState<Array<{ user: { id: number; username: string }; role: string }>>([]);
+  const [members, setMembers] = useState<TeamMemberRow[]>([]);
   const [perms, setPerms] = useState<TeamProjectPerm[]>([]);
   const [allProjects, setAllProjects] = useState<ProjectItem[]>([]);
   const [addProjectSlug, setAddProjectSlug] = useState("");

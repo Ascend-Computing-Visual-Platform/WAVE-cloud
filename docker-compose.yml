@@ -32,9 +32,10 @@ services:
     ports:
       - "5173:5173"
     environment:
-      # 容器内必须指向服务名；勿用 127.0.0.1（那是 web 容器自身）
+      # 浏览器侧必须用相对路径，经 Vite 代理到 api；勿把 http://api:5000 写入 VITE_API_BASE
+      VITE_API_BASE: /api
+      # 仅 Vite 开发服务器代理目标（容器内服务名）
       VITE_DEV_PROXY_TARGET: http://api:5000
-      # 默认真实 API；无后端时仅看 UI 可改为 "true"
       VITE_USE_MOCK: "false"
     depends_on:
       - api

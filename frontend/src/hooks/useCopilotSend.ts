@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createCopilotSession,
   getCopilotSession,
@@ -13,6 +13,13 @@ export function useCopilotSend(initialSessionId?: string | null) {
   const [error, setError] = useState<string | undefined>();
   const [streamLog, setStreamLog] = useState<string[]>([]);
   const [loadingSession, setLoadingSession] = useState(!!initialSessionId);
+  const abortRef = useRef<(() => void) | null>(null);
+
+  const cancel = useCallback(() => {
+    abortRef.current?.();
+    abortRef.current = null;
+    setBusy(false);
+  }, []);
 
   const refresh = useCallback(async (id: string) => {
     const s = await getCopilotSession(id);
@@ -83,7 +90,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
         const useStream = options?.stream !== false;
         if (useStream) {
           await new Promise<void>((resolve, reject) => {
-            streamCopilotMessage(
+            abortRef.current = streamCopilotMessage(
               s.id,
               trimmed,
               (type, data) => {
@@ -93,16 +100,23 @@ export function useCopilotSend(initialSessionId?: string | null) {
                   `${type}: ${JSON.stringify(data).slice(0, 120)}`;
                 setStreamLog((prev) => [...prev, msg]);
               },
-              () => resolve(),
-              reject,
+              () => {
+                abortRef.current = null;
+                resolve();
+              },
+              (err) => {
+                abortRef.current = null;
+                reject(err);
+              },
             );
           });
-          await refresh(s.id);
+          const updated = await refresh(s.id);
+          return updated.id;
         } else {
           await sendCopilotMessage(s.id, trimmed);
-          await refresh(s.id);
+          const updated = await refresh(s.id);
+          return updated.id;
         }
-        return s.id;
       } catch (e) {
         setError(e instanceof Error ? e.message : "发送失败");
         return null;
@@ -125,7 +139,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
         const s = await createCopilotSession(trimmed);
         setSession(s);
         await new Promise<void>((resolve, reject) => {
-          streamCopilotMessage(
+          abortRef.current = streamCopilotMessage(
             s.id,
             trimmed,
             (type, data) => {
@@ -135,8 +149,14 @@ export function useCopilotSend(initialSessionId?: string | null) {
                 `${type}: ${JSON.stringify(data).slice(0, 120)}`;
               setStreamLog((prev) => [...prev, msg]);
             },
-            () => resolve(),
-            reject,
+            () => {
+              abortRef.current = null;
+              resolve();
+            },
+            (err) => {
+              abortRef.current = null;
+              reject(err);
+            },
           );
         });
         return s.id;
@@ -164,5 +184,6 @@ export function useCopilotSend(initialSessionId?: string | null) {
     send,
     startConversation,
     appendUserMessage,
+    cancel,
   };
 }

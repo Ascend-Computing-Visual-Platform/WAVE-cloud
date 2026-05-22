@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
+  exportDatasetAnnotations,
   listAnnotationTasks,
   listDatasetImages,
   patchAnnotationTask,
   saveAnnotations,
 } from "@/api/datasets";
+import { downloadJsonFile } from "@/lib/uiFeedback";
+import type { LabelDef } from "./LabelPanel";
 import { api } from "@/api/client";
 import { usePresignedImage } from "@/hooks/usePresignedImage";
 import type { AnnotationPayload, AnnotationTaskItem, DatasetImageItem } from "@/types/api";
@@ -39,6 +42,11 @@ export function AnnotatePage() {
   const [polygons, setPolygons] = useState<Polygon[]>([]);
   const [, setPolyDraft] = useState<number[]>([]);
   const [label, setLabel] = useState("object");
+  const [labelDefs, setLabelDefs] = useState<LabelDef[]>([
+    { name: "object", color: "#6066f0", visible: true },
+    { name: "person", color: "#10b981", visible: true },
+  ]);
+  const [exporting, setExporting] = useState(false);
   const [draft, setDraft] = useState<{ active: boolean; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | undefined>();
@@ -164,6 +172,46 @@ export function AnnotatePage() {
 
   const completed = tasks.filter((t) => t.status === "completed").length;
 
+  const visibleLabelNames = new Set(
+    labelDefs.filter((l) => l.visible).map((l) => l.name),
+  );
+  const visibleBoxes = boxes.filter((b) => visibleLabelNames.has(b.label));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const map: Record<string, AnnotateTool> = {
+        "1": "box",
+        "2": "polygon",
+        "3": "smart",
+        "4": "eraser",
+      };
+      const next = map[e.key];
+      if (next) setTool(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  async function onExport() {
+    setExporting(true);
+    try {
+      const data = await exportDatasetAnnotations(datasetId, "json");
+      downloadJsonFile(data, `dataset-${datasetId}-annotations.json`);
+      toast.success("导出已开始下载");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "导出失败");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function onToggleLabelVisible(name: string) {
+    setLabelDefs((prev) =>
+      prev.map((l) => (l.name === name ? { ...l, visible: !l.visible } : l)),
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -180,6 +228,14 @@ export function AnnotatePage() {
             onClick={() => navigate("/datasets")}
           >
             返回
+          </button>
+          <button
+            type="button"
+            disabled={exporting || !datasetId}
+            className="rounded-[var(--radius-sm)] border px-3 py-2 text-sm disabled:opacity-50"
+            onClick={() => void onExport()}
+          >
+            {exporting ? "导出中…" : "导出 JSON"}
           </button>
           <button
             type="button"
@@ -307,7 +363,7 @@ export function AnnotatePage() {
                   }}
                 />
                 {natural &&
-                  boxes.map((b) => (
+                  visibleBoxes.map((b) => (
                     <div
                       key={b.id}
                       className="pointer-events-none absolute border-2 border-[var(--color-brand)]"
@@ -328,10 +384,10 @@ export function AnnotatePage() {
           </p>
         </div>
         <LabelPanel
-          labels={[]}
+          labels={labelDefs}
           active={label}
           onActiveChange={setLabel}
-          onToggleVisible={() => {}}
+          onToggleVisible={onToggleLabelVisible}
         />
       </div>
     </div>

@@ -2,7 +2,11 @@ import { useRef, useState } from "react";
 
 import { toast } from "sonner";
 
+import { runInference } from "@/api/deploy";
+import { validateWorkflow, type WorkflowBody } from "@/api/workflow";
 import { Chip } from "@/components/ui/Chip";
+import { getWorkflowSnapshot } from "@/stores/workflowStore";
+import { notifyComingSoon } from "@/lib/uiFeedback";
 
 const TABS = [
   { id: "file" as const, label: "File", icon: "fa-file" },
@@ -16,6 +20,8 @@ export function WorkflowPreviewPanel() {
   const [url, setUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [lastResult, setLastResult] = useState<Array<Record<string, unknown>> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -42,23 +48,53 @@ export function WorkflowPreviewPanel() {
     toast.success("已加载 URL 图片");
   };
 
-  const handleRun = () => {
+  const handleRun = async () => {
     if (!selectedFile && !previewUrl && !url.trim()) {
       toast.error("请先上传图片或输入 URL");
       return;
     }
-    if (debugMode) {
-      toast.info("Debug 模式：将返回所有中间块输出");
+    const spec = getWorkflowSnapshot();
+    const body: WorkflowBody = {
+      nodes: spec.steps.map((s, i) => ({
+        id: s.name || `step-${i}`,
+        type: s.type,
+        inputs: s.inputs,
+        outputs: s.outputs,
+      })),
+      edges: [],
+    };
+    setRunning(true);
+    try {
+      const validation = await validateWorkflow(body);
+      if (!validation.valid) {
+        toast.error(
+          validation.errors?.length ? validation.errors.join("；") : "工作流校验未通过",
+        );
+        return;
+      }
+      if (debugMode) {
+        toast.info("Debug 模式：将返回所有中间块输出");
+      }
+      if (selectedFile) {
+        const res = await runInference(selectedFile);
+        setLastResult(res.predictions);
+        toast.success(`运行完成（${res.predictions.length} 条结果）`);
+      } else {
+        toast.success("工作流校验通过（URL 预览模式暂无推理执行）");
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "运行失败");
+    } finally {
+      setRunning(false);
     }
-    toast.success("正在运行工作流...");
   };
 
   const handleWebcam = () => {
-    toast.info("摄像头功能即将推出");
+    notifyComingSoon("摄像头输入");
   };
 
   const handleStream = () => {
-    toast.info("视频流功能即将推出");
+    notifyComingSoon("视频流输入");
   };
 
   return (
@@ -236,11 +272,18 @@ export function WorkflowPreviewPanel() {
           {/* Run button */}
           <div className="flex w-full min-w-0 shrink-0 flex-col gap-2 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))]">
             <button
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-600 to-violet-700 px-4 py-3.5 text-base font-semibold text-white shadow-md shadow-violet-600/25 ring-1 ring-violet-500/30 transition-all md:py-3 md:text-sm hover:from-violet-700 hover:to-violet-800 cursor-pointer"
-              onClick={handleRun}
+              type="button"
+              disabled={running}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-600 to-violet-700 px-4 py-3.5 text-base font-semibold text-white shadow-md shadow-violet-600/25 ring-1 ring-violet-500/30 transition-all hover:from-violet-700 hover:to-violet-800 disabled:opacity-60 md:py-3 md:text-sm"
+              onClick={() => void handleRun()}
             >
-              Run Workflow
+              {running ? "运行中…" : "Run Workflow"}
             </button>
+            {lastResult && (
+              <pre className="max-h-32 overflow-auto rounded-lg bg-gray-900/90 p-3 text-left text-xs text-gray-100">
+                {JSON.stringify(lastResult, null, 2)}
+              </pre>
+            )}
           </div>
         </div>
       </div>

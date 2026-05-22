@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { notifyComingSoon } from "@/lib/uiFeedback";
 import { createWorkflow, listWorkflows } from "@/api/workflows";
 import { getActiveWorkspaceId } from "@/components/shell/WorkspaceSwitcher";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -81,6 +82,9 @@ export function WorkflowsListPage() {
               className="btn2 xsmall ghost circle relative text-gray-500"
               aria-label="工作流帮助"
               title="工作流帮助"
+              onClick={() =>
+                toast.info("工作流：用自然语言生成步骤，在 Preview 试运行，在 Editor 编辑并保存。")
+              }
             >
               <i className="far fa-question-circle" />
             </button>
@@ -124,14 +128,15 @@ export function WorkflowsListPage() {
             type="button"
             className="btn2 large secondary relative text-xs"
             aria-label="新建文件夹"
-            title="即将推出"
+            title="新建文件夹"
+            onClick={() => notifyComingSoon("工作流文件夹")}
           >
             <i className="far fa-folder-plus text-xs" />
           </button>
           <button
             type="button"
             className="btn2 large secondary relative text-xs"
-            onClick={() => toast.info("模板库即将推出")}
+            onClick={() => notifyComingSoon("模板库")}
           >
             <i className="far fa-network-wired" />
             探索模板

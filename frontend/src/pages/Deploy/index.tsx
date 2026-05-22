@@ -1,12 +1,79 @@
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { createDeployKey, listDeployKeys, runInference } from "@/api/deploy";
 import { Btn } from "@/components/ui/Btn";
 import { Chip } from "@/components/ui/Chip";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export function DeployPage() {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Array<Record<string, unknown>> | null>(null);
+  const [keys, setKeys] = useState<Array<{ id: string; key: string; label: string }>>([]);
+
+  function onPickFile(f: File | undefined) {
+    if (!f) return;
+    setFile(f);
+    setResult(null);
+    if (f.type.startsWith("image/")) {
+      setPreview(URL.createObjectURL(f));
+    } else {
+      setPreview(null);
+      toast.error("请上传图片文件");
+    }
+  }
+
+  async function onRunInference() {
+    if (!file) {
+      toast.error("请先选择图片");
+      inputRef.current?.click();
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await runInference(file);
+      setResult(res.predictions);
+      toast.success(`推理完成（模型 ${res.model_id}）`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "推理失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onCreateKey() {
+    try {
+      const k = await createDeployKey();
+      setKeys((prev) => [...prev, k]);
+      await navigator.clipboard.writeText(k.key);
+      toast.success("API Key 已创建并复制到剪贴板");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "创建 Key 失败");
+    }
+  }
+
+  async function onLoadKeys() {
+    try {
+      setKeys(await listDeployKeys());
+    } catch {
+      /* 首次可能为空 */
+    }
+  }
+
   return (
     <PageContainer>
-      <PageHeader title="部署" description="测试并发布模型端点" />
+      <PageHeader
+        title="部署"
+        description="测试并发布模型端点"
+        actions={
+          <Btn variant="secondary" onClick={() => void onLoadKeys()}>
+            刷新 API Key
+          </Btn>
+        }
+      />
       <div
         className="mx-auto max-w-lg rounded-2xl border border-white/70 p-8 text-center shadow-lg ring-1 ring-violet-950/5"
         style={{
@@ -17,13 +84,51 @@ export function DeployPage() {
         <Chip color="purple">Playground</Chip>
         <h2 className="mt-4 text-xl font-semibold text-gray-900">测试部署</h2>
         <p className="mt-2 text-sm text-gray-600">上传样本图像进行推理</p>
-        <div className="mt-6 rounded-xl border-2 border-dashed border-gray-300 bg-white/90 px-6 py-10">
-          <i className="fas fa-upload text-2xl text-gray-400" />
-          <p className="mt-2 text-sm text-gray-600">拖放或选择文件</p>
-        </div>
-        <Btn className="mt-6 w-full" disabled>
-          运行推理
+        <button
+          type="button"
+          className="mt-6 w-full rounded-xl border-2 border-dashed border-gray-300 bg-white/90 px-6 py-10 transition-colors hover:border-violet-400"
+          onClick={() => inputRef.current?.click()}
+        >
+          {preview ? (
+            <img src={preview} alt="预览" className="mx-auto max-h-48 rounded-lg object-contain" />
+          ) : (
+            <>
+              <i className="fas fa-upload text-2xl text-gray-400" />
+              <p className="mt-2 text-sm text-gray-600">点击选择图片</p>
+            </>
+          )}
+          {file && <p className="mt-2 text-xs text-gray-500">{file.name}</p>}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => onPickFile(e.target.files?.[0])}
+        />
+        <Btn className="mt-6 w-full" disabled={busy || !file} onClick={() => void onRunInference()}>
+          {busy ? "推理中…" : "运行推理"}
         </Btn>
+        {result && (
+          <pre className="mt-4 max-h-40 overflow-auto rounded-lg bg-gray-900/90 p-3 text-left text-xs text-gray-100">
+            {JSON.stringify(result, null, 2)}
+          </pre>
+        )}
+        <div className="mt-6 border-t border-gray-200/80 pt-4 text-left">
+          <p className="text-xs font-medium text-gray-700">Serverless API Key</p>
+          <Btn variant="secondary" className="mt-2" onClick={() => void onCreateKey()}>
+            生成 API Key
+          </Btn>
+          {keys.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs text-gray-600">
+              {keys.map((k) => (
+                <li key={k.id} className="truncate font-mono">
+                  {k.label}: {k.key.slice(0, 12)}…
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </PageContainer>
   );

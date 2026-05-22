@@ -32,7 +32,15 @@ export function CreateProjectWizard({
     setBusy(true);
     setErr(undefined);
     try {
-      await createProject(name.trim(), workspaceId);
+      const projectType =
+        taskType === "detection"
+          ? "object-detection"
+          : taskType === "segmentation"
+            ? "segmentation"
+            : taskType === "classification"
+              ? "classification"
+              : "general";
+      await createProject(name.trim(), workspaceId, projectType);
       onCreated();
       onClose();
       setStep(0);

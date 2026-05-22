@@ -11,22 +11,42 @@ import { CreditsBar } from "./CreditsBar";
 import { MobileNavDrawer } from "./MobileNavDrawer";
 
 const modelsItems = [
-  { to: "/models", label: "模型" },
-  { to: "/train/repos", label: "训练仓库" },
+  { to: "/models", label: "模型文件", icon: "fa-cube" },
+  { to: "/train/repos", label: "训练仓库", icon: "fa-folder" },
+  { to: "/train", label: "训练", icon: "fa-fire" },
 ];
 const deployItems = [
-  { to: "/deploy", label: "部署" },
-  { to: "/jobs", label: "任务" },
+  { to: "/deploy", label: "部署", icon: "fa-server" },
+  { to: "/jobs", label: "任务与迁移", icon: "fa-list-check" },
 ];
 const settingsItems = [
-  { to: "/workspaces", label: "工作区管理" },
-  { to: "/workspace-settings/members", label: "成员" },
-  { to: "/workspace-settings/teams", label: "团队" },
-  { to: "/workspace-settings/roles", label: "角色" },
-  { to: "/datasets", label: "数据集" },
-  { to: "/copilot", label: "AI 助手" },
-  { to: "/editor", label: "图编辑器" },
+  { to: "/workspaces", label: "套餐与账单", icon: "fa-credit-card" },
+  { to: "/workspaces", label: "额度使用", icon: "fa-coins" },
+  { to: "/workspace-settings/roles", label: "审计日志", icon: "fa-clipboard-list" },
+  { to: "/workspace-settings/members", label: "团队成员", icon: "fa-users" },
+  { to: "/deploy", label: "API 密钥", icon: "fa-key" },
+  { to: "/datasets", label: "回收站", icon: "fa-trash-alt" },
 ];
+
+function SidebarNavLinks() {
+  return (
+    <>
+      <NavLinkItem to="/home" label="首页" icon="fa-home" end />
+      <NavLinkItem to="/projects" label="项目" icon="fa-inbox" />
+      <NavLinkItem to="/workflows" label="工作流" icon="fa-network-wired" />
+      <NavDropdown label="模型" icon="fa-chart-network" menuTitle="模型" items={modelsItems} />
+      <NavDropdown label="部署" icon="fa-server" menuTitle="部署" items={deployItems} />
+      <NavLinkItem to="/train/monitor" label="视觉事件" icon="fa-chart-column" />
+      <NavLinkItem to="/universe" label="探索" icon="fa-planet-ringed" bottom />
+      <NavDropdown
+        label="设置"
+        icon="fa-gear"
+        menuTitle="工作区设置"
+        items={settingsItems}
+      />
+    </>
+  );
+}
 
 export function RoboflowNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -51,22 +71,17 @@ export function RoboflowNav() {
       </header>
 
       <aside className="shell-nav hidden h-full min-h-0 w-[220px] shrink-0 flex-col border-r border-gray-700 md:flex">
-        <div className="flex h-full min-h-0 flex-col justify-between gap-1.5 pb-2 pt-4">
-          <div className="flex min-h-0 flex-col overflow-y-auto">
+        <div className="flex h-full flex-col justify-between gap-1.5 md:px-0 md:pb-2 md:pt-4">
+          <div className="flex min-h-0 flex-col">
             <NavLogo />
-            <WorkspaceSwitcher />
-            <nav className="flex flex-col gap-0.5 px-2 py-2">
-              <NavLinkItem to="/home" label="首页" icon="fa-home" end />
-              <NavLinkItem to="/projects" label="项目" icon="fa-inbox" />
-              <NavLinkItem to="/workflows" label="工作流" icon="fa-network-wired" />
-              <NavDropdown label="模型" icon="fa-diagram-project" items={modelsItems} />
-              <NavDropdown label="部署" icon="fa-server" items={deployItems} />
-              <NavLinkItem to="/train/monitor" label="视觉事件" icon="fa-chart-column" />
-              <NavLinkItem to="/universe" label="探索" icon="fa-globe" />
-              <NavDropdown label="设置" icon="fa-gear" items={settingsItems} />
-            </nav>
+            <div className="flex w-full flex-col items-center gap-1">
+              <WorkspaceSwitcher />
+              <nav className="flex w-full flex-col gap-1 px-2">
+                <SidebarNavLinks />
+              </nav>
+            </div>
           </div>
-          <div className="flex shrink-0 flex-col gap-2 px-2">
+          <div className="flex shrink-0 flex-col items-center gap-2 px-2">
             <ActivityPanel />
             <AccountMenu />
             <CreditsBar />

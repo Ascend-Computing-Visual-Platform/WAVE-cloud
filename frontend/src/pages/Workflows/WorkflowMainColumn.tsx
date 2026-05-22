@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { toast } from "sonner";
+import { copyWorkflowShareUrl } from "@/lib/uiFeedback";
 
 import { WorkflowCanvas } from "./WorkflowCanvas";
 
@@ -23,16 +24,17 @@ export function WorkflowMainColumn({
   const navigate = useNavigate();
 
   const handleRunFromAnywhere = () => {
-    toast.info("Run from Anywhere 功能即将推出");
+    void copyWorkflowShareUrl(workflowUrl);
+    toast.info("移动端/边缘设备可通过该链接打开同一工作流");
   };
 
   const handleShare = () => {
-    const url = `${window.location.origin}/workflows/${encodeURIComponent(workflowUrl)}`;
-    void navigator.clipboard.writeText(url).then(() => {
-      toast.success("链接已复制到剪贴板");
-    }).catch(() => {
-      toast.error("复制失败");
-    });
+    void copyWorkflowShareUrl(workflowUrl);
+  };
+
+  const handleTitleClick = () => {
+    setMode("editor");
+    toast.success("已切换到 Editor 视图");
   };
 
   const handleDeploy = () => {
@@ -66,6 +68,7 @@ export function WorkflowMainColumn({
             <button
               type="button"
               className="flex items-center gap-1.5 bg-transparent px-3 py-1.5 text-inherit"
+              onClick={handleTitleClick}
             >
               <i className="fas fa-diagram-project fa-fw text-xs text-gray-500" />
               {workflowTitle}

@@ -9,7 +9,7 @@ def test_ingest_metrics_and_logs(
     agent_headers = {**auth_headers, "X-Agent-Token": "test-agent-secret"}
 
     created = client.post(
-        "/api/jobs/",
+        "/api/jobs",
         headers=auth_headers,
         json={"name": "socket test", "status": "running"},
     )

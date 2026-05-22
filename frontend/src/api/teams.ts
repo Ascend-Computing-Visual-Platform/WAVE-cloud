@@ -13,7 +13,15 @@ export async function getTeam(workspaceSlug: string, teamSlug: string): Promise<
   return unwrapApi(api.get(`/workspaces/${workspaceSlug}/teams/${teamSlug}`));
 }
 
-export async function listTeamMembers(workspaceSlug: string, teamSlug: string) {
+export type TeamMemberRow = {
+  user: { id: number; username: string };
+  role: string;
+};
+
+export async function listTeamMembers(
+  workspaceSlug: string,
+  teamSlug: string,
+): Promise<TeamMemberRow[]> {
   return unwrapApi(api.get(`/workspaces/${workspaceSlug}/teams/${teamSlug}/members`));
 }
 
