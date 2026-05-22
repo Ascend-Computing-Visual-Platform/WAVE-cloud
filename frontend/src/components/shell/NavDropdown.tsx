@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
-import { shellNavLinkClass } from "./NavLinkItem";
+import { shellNavLinkClass } from "./shellNavLinkClass";
 import {
   ShellMenuDivider,
   ShellMenuHeading,

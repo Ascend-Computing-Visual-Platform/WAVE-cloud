@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,18 +19,10 @@ import { cn } from "@/lib/utils";
 import { createWorkspace, listWorkspaces } from "@/api/workspaces";
 import type { WorkspaceSummary } from "@/types/workspace";
 import { toast } from "sonner";
-
-const STORAGE_KEY = "active_workspace_slug";
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function getActiveWorkspaceId(): string | null {
-  return localStorage.getItem(STORAGE_KEY);
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function setActiveWorkspaceId(slug: string) {
-  localStorage.setItem(STORAGE_KEY, slug);
-}
+import {
+  getActiveWorkspaceId,
+  setActiveWorkspaceId,
+} from "./workspaceActiveStorage";
 
 function memberLabel(count: number): string {
   return count === 1 ? "1 位成员" : `${count} 位成员`;
@@ -44,27 +36,27 @@ export function WorkspaceSwitcher() {
   const [creating, setCreating] = useState(false);
   const [activeSlug, setActiveSlug] = useState<string | null>(() => getActiveWorkspaceId());
 
-  const loadWorkspaces = useCallback(async () => {
-    try {
-      const list = await listWorkspaces();
-      setWorkspaces(list);
-      const stored = getActiveWorkspaceId();
-      const valid = stored && list.some((w) => w.slug === stored);
-      if (list.length && !valid) {
-        const first = list[0]!.slug;
-        setActiveWorkspaceId(first);
-        setActiveSlug(first);
-      }
-      return list;
-    } catch {
-      setWorkspaces([]);
-      return [];
-    }
-  }, []);
-
   useEffect(() => {
-    void loadWorkspaces();
-  }, [loadWorkspaces]);
+    let cancelled = false;
+    void listWorkspaces()
+      .then((list) => {
+        if (cancelled) return;
+        setWorkspaces(list);
+        const stored = getActiveWorkspaceId();
+        const valid = stored && list.some((w) => w.slug === stored);
+        if (list.length && !valid) {
+          const first = list[0]!.slug;
+          setActiveWorkspaceId(first);
+          setActiveSlug(first);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setWorkspaces([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const active = workspaces.find((w) => w.slug === activeSlug) ?? workspaces[0];
 
@@ -80,7 +72,8 @@ export function WorkspaceSwitcher() {
     setCreating(true);
     try {
       const ws = await createWorkspace(name);
-      await loadWorkspaces();
+      const list = await listWorkspaces();
+      setWorkspaces(list);
       selectWorkspace(ws.slug);
       setNewName("");
       setCreateOpen(false);

@@ -43,7 +43,9 @@ def list_datasets(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    rows = db.execute(select(Dataset).order_by(Dataset.updated_at.desc())).scalars().all()
+    rows = (
+        db.execute(select(Dataset).order_by(Dataset.updated_at.desc())).scalars().all()
+    )
     out = []
     for d in rows:
         if not dataset_read_allowed(db, user, d):

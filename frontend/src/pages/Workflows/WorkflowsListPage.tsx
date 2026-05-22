@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { createWorkflow, listWorkflows } from "@/api/workflows";
-import { getActiveWorkspaceId } from "@/components/shell/WorkspaceSwitcher";
+import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Skeleton";

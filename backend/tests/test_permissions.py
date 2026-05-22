@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth_utils import create_access_token
@@ -140,10 +139,15 @@ def test_team_permission_overrides_default_member_permission(db: Session, users:
     )
     db.add(team)
     db.flush()
-    db.add(TeamMember(team_id=team.id, user_id=users["member"].id, role="member", added_by=users["owner"].id))
     db.add(
-        TeamProjectPermission(team_id=team.id, project_id=p.id, permission="write")
+        TeamMember(
+            team_id=team.id,
+            user_id=users["member"].id,
+            role="member",
+            added_by=users["owner"].id,
+        )
     )
+    db.add(TeamProjectPermission(team_id=team.id, project_id=p.id, permission="write"))
     db.commit()
     perm = resolve_project_permission(db, users["member"].id, p.id)
     assert perm_at_least(perm, "write")
@@ -162,7 +166,14 @@ def test_collaborator_permission_takes_priority_over_team(db: Session, users: di
     )
     db.add(team)
     db.flush()
-    db.add(TeamMember(team_id=team.id, user_id=users["member"].id, role="member", added_by=users["owner"].id))
+    db.add(
+        TeamMember(
+            team_id=team.id,
+            user_id=users["member"].id,
+            role="member",
+            added_by=users["owner"].id,
+        )
+    )
     db.add(TeamProjectPermission(team_id=team.id, project_id=p.id, permission="read"))
     db.add(
         ProjectCollaborator(
@@ -176,7 +187,9 @@ def test_collaborator_permission_takes_priority_over_team(db: Session, users: di
     assert resolve_project_permission(db, users["member"].id, p.id) == "admin"
 
 
-def test_secret_team_invisible_to_non_members(client: TestClient, db: Session, users: dict):
+def test_secret_team_invisible_to_non_members(
+    client: TestClient, db: Session, users: dict
+):
     owner_tok = create_access_token(str(users["owner"].id))
     ws = _create_workspace(db, users["owner"])
     team = Team(
@@ -220,7 +233,12 @@ def test_folder_permission_restricts_access(db: Session, users: dict):
     db.add(folder)
     db.flush()
     p = _create_project(
-        db, ws, users["owner"], slug="in-folder", visibility="public", folder_id=folder.id
+        db,
+        ws,
+        users["owner"],
+        slug="in-folder",
+        visibility="public",
+        folder_id=folder.id,
     )
     db.add(
         FolderPermission(
@@ -235,7 +253,9 @@ def test_folder_permission_restricts_access(db: Session, users: dict):
     assert perm == "none"
 
 
-def test_invite_token_expires_and_is_rejected(client: TestClient, db: Session, users: dict):
+def test_invite_token_expires_and_is_rejected(
+    client: TestClient, db: Session, users: dict
+):
     ws = _create_workspace(db, users["owner"])
     inv = WorkspaceInvite(
         workspace_id=ws.id,
