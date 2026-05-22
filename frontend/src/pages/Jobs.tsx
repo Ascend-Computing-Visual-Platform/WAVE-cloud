@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ResponsiveTable } from "@/components/ResponsiveTable";
 import { listJobs, migrateJob } from "@/api/jobs";
 import type { JobItem } from "@/types/api";
 
@@ -40,71 +41,77 @@ export function JobsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold text-white">任务与迁移</h1>
+          <h1 className="text-lg sm:text-xl font-semibold text-white">任务与迁移</h1>
           <p className="mt-1 text-sm text-zinc-400">展示三位一体元数据字段；迁移云端走 API（Mock 直接成功）</p>
         </div>
         <button
           type="button"
-          className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15"
+          className="touch-target w-full rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15 sm:w-auto"
           onClick={() => void refresh()}
         >
           刷新
         </button>
       </div>
-      {error ? <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</div> : null}
-      <div className="overflow-hidden rounded-xl border border-white/10 bg-zinc-900/30">
-        <table className="w-full border-collapse text-sm">
-          <thead className="bg-black/30 text-left text-xs uppercase tracking-wide text-zinc-400">
-            <tr>
-              <th className="px-4 py-3">任务</th>
-              <th className="px-4 py-3">状态</th>
-              <th className="px-4 py-3">模式</th>
-              <th className="px-4 py-3">Commit</th>
-              <th className="px-4 py-3">Checkpoint</th>
-              <th className="px-4 py-3">Meta</th>
-              <th className="px-4 py-3">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td className="px-4 py-6 text-zinc-300" colSpan={7}>
-                  加载中…
-                </td>
-              </tr>
-            ) : null}
-            {!loading && items.length === 0 ? (
-              <tr>
-                <td className="px-4 py-6 text-zinc-300" colSpan={7}>
-                  暂无任务
-                </td>
-              </tr>
-            ) : null}
-            {items.map((j) => (
-              <tr key={j.id} className="border-t border-white/10">
-                <td className="px-4 py-3 text-white">{j.name}</td>
-                <td className="px-4 py-3 text-zinc-300">{j.status}</td>
-                <td className="px-4 py-3 text-zinc-300">{j.mode}</td>
-                <td className="px-4 py-3 text-zinc-300">{j.git_commit ?? "—"}</td>
-                <td className="px-4 py-3 text-xs text-zinc-300">{j.obs_checkpoint_key ?? "—"}</td>
-                <td className="px-4 py-3 text-zinc-300">{j.db_meta_version ?? "—"}</td>
-                <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    className="text-indigo-300 hover:text-indigo-200 disabled:opacity-40"
-                    disabled={busyId === j.id}
-                    onClick={() => void onMigrate(j.id)}
-                  >
-                    {busyId === j.id ? "提交中…" : "迁移云端"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {error && (
+        <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
+          {error}
+        </div>
+      )}
+      <ResponsiveTable
+        columns={[
+          {
+            key: "name",
+            label: "任务",
+            render: (row) => row.name,
+          },
+          {
+            key: "status",
+            label: "状态",
+            render: (row) => <span className="rounded-full bg-white/10 px-2 py-1 text-xs">{row.status}</span>,
+          },
+          {
+            key: "mode",
+            label: "模式",
+            render: (row) => row.mode,
+          },
+          {
+            key: "git_commit",
+            label: "Commit",
+            render: (row) => row.git_commit ?? "—",
+          },
+          {
+            key: "obs_checkpoint_key",
+            label: "Checkpoint",
+            render: (row) => <span className="text-xs">{row.obs_checkpoint_key ?? "—"}</span>,
+          },
+          {
+            key: "db_meta_version",
+            label: "Meta",
+            render: (row) => row.db_meta_version ?? "—",
+          },
+          {
+            key: "actions",
+            label: "操作",
+            render: (row) => (
+              <button
+                type="button"
+                className="touch-target text-sm text-indigo-300 hover:text-indigo-200 disabled:opacity-40"
+                disabled={busyId === row.id}
+                onClick={() => void onMigrate(row.id)}
+              >
+                {busyId === row.id ? "提交中…" : "迁移云端"}
+              </button>
+            ),
+          },
+        ]}
+        data={items}
+        loading={loading}
+        empty="暂无任务"
+        rowKey={(row) => row.id}
+        cardTitle={(row) => row.name}
+      />
     </div>
   );
 }
