@@ -1,3 +1,6 @@
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
+
 export function ShellUserAvatar({
   username,
   avatarUrl,
@@ -9,28 +12,29 @@ export function ShellUserAvatar({
   email?: string | null;
   size?: "small" | "medium";
 }) {
-  const circleClass = size === "medium" ? "medium" : "small";
+  const avatarSize = size === "medium" ? "default" : "sm";
+
   return (
-    <div className="UserAvatar min-w-0 cursor-default">
-      <div
-        className={`avatarCircle relative ${circleClass} border-none ring-1 ring-gray-300 ring-opacity-30`}
-      >
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <Avatar size={avatarSize} className="shrink-0">
         {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={username}
-            className="h-full w-full rounded-full object-cover"
-          />
-        ) : (
-          <span className="text-xs font-semibold text-gray-600">
-            {username.slice(0, 1).toUpperCase()}
-          </span>
-        )}
-      </div>
-      <div className="userInfo min-w-0">
-        <div className="displayName userName truncate">{username}</div>
+          <AvatarImage src={avatarUrl} alt={username} />
+        ) : null}
+        <AvatarFallback className="text-xs font-semibold">
+          {username.slice(0, 1).toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex flex-col gap-0.5">
+        <span
+          className={cn(
+            "truncate font-medium text-foreground",
+            size === "medium" ? "text-sm" : "text-xs",
+          )}
+        >
+          {username}
+        </span>
         {email && size === "medium" ? (
-          <div className="displayEmail truncate text-gray-500">{email}</div>
+          <span className="truncate text-xs text-muted-foreground">{email}</span>
         ) : null}
       </div>
     </div>

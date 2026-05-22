@@ -32,7 +32,7 @@ export function WorkspaceSwitcher() {
     <label className="block text-xs text-[var(--color-text-muted)]">
       工作区
       <select
-        className="mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white px-2 py-2 text-sm text-[var(--color-text)]"
+        className="mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-background px-2 py-2 text-sm text-[var(--color-text)]"
         value={current}
         disabled={loading}
         onChange={(e) => {

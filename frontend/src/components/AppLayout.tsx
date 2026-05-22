@@ -35,20 +35,20 @@ export function AppLayout() {
   const username = localStorage.getItem("username") ?? "用户";
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white md:flex-row">
+    <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
       {mode !== "workflowEditor" && !copilotPage && <RoboflowNav />}
       <div className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col">
         {!fullscreen && !projectsPage && !copilotPage && (
-          <header className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 py-2.5 md:px-6">
+          <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4 py-2.5 md:px-6">
             <ConnectionBadge />
             <div className="flex items-center gap-3">
-              <span className="text-sm text-gray-600">{username}</span>
-              <Link className="text-sm text-brand hover:underline" to="/workspaces">
+              <span className="text-sm text-muted-foreground">{username}</span>
+              <Link className="text-sm text-primary hover:underline" to="/workspaces">
                 工作台
               </Link>
               <button
                 type="button"
-                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                className="rounded-lg border border-border px-3 py-1.5 text-sm text-foreground hover:bg-muted/50"
                 onClick={() => {
                   localStorage.removeItem("access_token");
                   localStorage.removeItem("username");
@@ -64,10 +64,10 @@ export function AppLayout() {
         <main
           className={
             fullscreen || projectsPage
-              ? "relative isolate z-0 min-h-0 flex-1 overflow-hidden bg-white"
+              ? "relative isolate z-0 min-h-0 flex-1 overflow-hidden bg-background"
               : workflowsList
-                ? "min-h-0 flex-1 overflow-hidden bg-white p-0"
-                : "min-h-0 flex-1 overflow-auto bg-white p-4 md:p-6"
+                ? "min-h-0 flex-1 overflow-hidden bg-background p-0"
+                : "min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6"
           }
         >
           <Outlet />

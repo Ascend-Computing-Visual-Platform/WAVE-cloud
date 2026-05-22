@@ -3,7 +3,8 @@
 # 运行: docker run -p 5000:5000 --env-file .env acvp-cloud:latest
 
 # ── 阶段1: 构建前端 ──
-FROM docker.m.daocloud.io/library/node:22-alpine AS frontend-builder
+ARG NODE_IMAGE=node:22-alpine
+FROM ${NODE_IMAGE} AS frontend-builder
 
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./frontend/
@@ -16,7 +17,8 @@ COPY .env.development ./
 RUN cd frontend && npm run build
 
 # ── 阶段2: Python 运行时 ──
-FROM docker.m.daocloud.io/library/python:3.12-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+FROM ${PYTHON_IMAGE}
 
 WORKDIR /app
 

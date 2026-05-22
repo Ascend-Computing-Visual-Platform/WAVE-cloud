@@ -1,5 +1,10 @@
-import { Menu, MenuButton, MenuItem } from "@headlessui/react";
 import { Link, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { disconnectSocket } from "@/socket/socketClient";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
 import {
@@ -46,11 +51,20 @@ export function AccountMenu() {
   }
 
   return (
-    <Menu as="div" className="headless-menu accountDropdown group relative hidden w-full md:flex">
-      <MenuButton className="accountButton bottom group w-full">
-        <ShellUserAvatar username={username} avatarUrl={avatarUrl} size="small" />
-        <i className="chevron far fa-chevron-right fa-fw pr-1 !text-[10px] text-gray-400 group-hover:text-white" />
-      </MenuButton>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="mx-2 hidden h-auto w-[calc(100%-1rem)] min-w-0 justify-between gap-2 rounded-full px-3 py-2 md:flex data-[state=open]:bg-[var(--state-hover)]"
+        >
+          <ShellUserAvatar username={username} avatarUrl={avatarUrl} size="small" />
+          <i
+            className="far fa-chevron-right shrink-0 pr-0.5 text-xs text-muted-foreground"
+            aria-hidden
+          />
+        </Button>
+      </DropdownMenuTrigger>
       <ShellMenuPanel anchor="right end">
         <div className="menu-item !cursor-default !py-3" role="none">
           <ShellUserAvatar
@@ -61,20 +75,23 @@ export function AccountMenu() {
           />
         </div>
         <ShellMenuDivider />
-        <MenuItem>
+        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
           <Link to="/workspace-settings/members" className="menu-item inactive">
             <ShellMenuItemLabel icon="fa-user">账户设置</ShellMenuItemLabel>
           </Link>
-        </MenuItem>
-        <MenuItem>
-          <button type="button" className="menu-item inactive" onClick={signOut}>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="p-0 focus:bg-transparent"
+          onSelect={signOut}
+        >
+          <span className="menu-item inactive">
             <ShellMenuItemLabel icon="fa-right-from-bracket">退出登录</ShellMenuItemLabel>
-          </button>
-        </MenuItem>
+          </span>
+        </DropdownMenuItem>
         <ShellMenuDivider />
         <ShellMenuSectionTitle>资源</ShellMenuSectionTitle>
         {RESOURCE_LINKS.map((link) => (
-          <MenuItem key={link.label}>
+          <DropdownMenuItem key={link.label} className="p-0 focus:bg-transparent" asChild>
             <a
               href={link.href}
               target="_blank"
@@ -83,16 +100,16 @@ export function AccountMenu() {
             >
               <ShellMenuItemLabel icon={link.icon}>{link.label}</ShellMenuItemLabel>
             </a>
-          </MenuItem>
+          </DropdownMenuItem>
         ))}
         <ShellMenuDivider />
         <ShellMenuSectionTitle>获取帮助</ShellMenuSectionTitle>
-        <MenuItem>
+        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
           <a href="mailto:support@wave.local" className="menu-item inactive">
             <ShellMenuItemLabel icon="fa-pencil">发送反馈</ShellMenuItemLabel>
           </a>
-        </MenuItem>
-        <MenuItem>
+        </DropdownMenuItem>
+        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
           <a
             href="https://github.com"
             target="_blank"
@@ -101,11 +118,11 @@ export function AccountMenu() {
           >
             <ShellMenuItemLabel icon="fa-bug">报告问题</ShellMenuItemLabel>
           </a>
-        </MenuItem>
+        </DropdownMenuItem>
         <LockedHelpRow icon="fa-envelope" label="邮件支持" />
         <LockedHelpRow icon="fa-comment-dots" label="在线聊天" />
         <LockedHelpRow icon="fa-video" label="专家咨询" />
       </ShellMenuPanel>
-    </Menu>
+    </DropdownMenu>
   );
 }

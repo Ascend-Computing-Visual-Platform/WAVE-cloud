@@ -1,26 +1,119 @@
 :root {
+  /* Brand (WAVE seed → M3 primary) */
   --color-brand: #6706ce;
   --color-brand-hover: #5a05b8;
-  --color-brand-muted: #ede9fe;
+  --color-brand-muted: #e8def8;
   --color-purboflow-100: #f3e8ff;
   --color-purboflow-300: #d8b4fe;
   --color-purboflow-400: #c084fc;
   --color-purboflow-500: #a855f7;
-  --color-purboflow-700: #6d28d9;
-  --color-nav-bg: #111827;
-  --color-nav-border: #374151;
-  --color-nav-item-hover: #1f2937;
-  --color-credits-bg: #2c2416;
-  --color-credits-bg-hover: #3d3220;
-  --color-credits-border: #b45309;
-  --color-credits-divider: #92400e;
-  --color-bg-main: #ffffff;
-  --color-bg-muted: #f3f4f6;
-  --color-border: #e5e7eb;
-  --color-text: #111827;
-  --color-text-muted: #6b7280;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --color-purboflow-700: #4c1d95;
+
+  /* M3 Navigation Rail (light surface) */
+  --color-nav-bg: #f7f2fa;
+  --color-nav-border: #e7e0ec;
+  --color-nav-item-hover: color-mix(in srgb, var(--color-brand) 8%, transparent);
+  --color-nav-item-active: #e8def8;
+  --color-nav-text: #49454f;
+  --color-nav-text-active: #4c1d95;
+
+  /* Credits / tertiary strip */
+  --color-credits-bg: #fff8e1;
+  --color-credits-bg-hover: #ffecb3;
+  --color-credits-border: #ffc107;
+  --color-credits-divider: #ffe082;
+
+  /* Legacy aliases */
+  --color-bg-main: #fef7ff;
+  --color-bg-muted: #f3edf7;
+  --color-border: #cac4d0;
+  --color-text: #1d1b20;
+  --color-text-muted: #49454f;
+
+  /* M3 shape */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
+  --radius: var(--radius-md);
+
+  /* M3 elevation */
+  --elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --elevation-2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --elevation-3: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px 0 rgb(0 0 0 / 0.3);
+  --shadow-card: var(--elevation-1);
+
+  /* M3 → shadcn semantic (light) */
+  --background: #fef7ff;
+  --foreground: #1d1b20;
+  --card: #f7f2fa;
+  --card-foreground: #1d1b20;
+  --popover: #f3edf7;
+  --popover-foreground: #1d1b20;
+  --primary: #6706ce;
+  --primary-foreground: #ffffff;
+  --secondary: #e8def8;
+  --secondary-foreground: #4c1d95;
+  --muted: #f3edf7;
+  --muted-foreground: #49454f;
+  --accent: #e8def8;
+  --accent-foreground: #4c1d95;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --border: #cac4d0;
+  --input: #cac4d0;
+  --ring: #6706ce;
+  --chart-1: #6706ce;
+  --chart-2: #7c4dff;
+  --chart-3: #b388ff;
+  --chart-4: #9575cd;
+  --chart-5: #5e35b1;
+
+  /* Sidebar = surface-container-low (M3 rail) */
+  --sidebar: #f7f2fa;
+  --sidebar-foreground: #1d1b20;
+  --sidebar-primary: #6706ce;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8def8;
+  --sidebar-accent-foreground: #4c1d95;
+  --sidebar-border: #e7e0ec;
+  --sidebar-ring: #6706ce;
+
+  /* State layers */
+  --state-hover: color-mix(in srgb, var(--primary) 8%, transparent);
+  --state-focus: color-mix(in srgb, var(--primary) 12%, transparent);
+  --state-pressed: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.dark {
+  --background: #1d1b20;
+  --foreground: #e6e0e9;
+  --card: #211f26;
+  --card-foreground: #e6e0e9;
+  --popover: #2b2930;
+  --popover-foreground: #e6e0e9;
+  --primary: #d0bcff;
+  --primary-foreground: #381e72;
+  --secondary: #4a4458;
+  --secondary-foreground: #e8def8;
+  --muted: #2b2930;
+  --muted-foreground: #cac4d0;
+  --accent: #4a4458;
+  --accent-foreground: #e8def8;
+  --destructive: #f2b8b5;
+  --destructive-foreground: #601410;
+  --border: #49454f;
+  --input: #49454f;
+  --ring: #d0bcff;
+  --sidebar: #211f26;
+  --sidebar-foreground: #e6e0e9;
+  --sidebar-accent: #4a4458;
+  --sidebar-accent-foreground: #e8def8;
+  --sidebar-border: #49454f;
+  --color-nav-bg: #211f26;
+  --color-nav-border: #49454f;
+  --color-nav-text: #cac4d0;
+  --color-nav-text-active: #e8def8;
 }

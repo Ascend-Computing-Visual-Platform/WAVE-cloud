@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { getWorkspaceUsage } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "./WorkspaceSwitcher";
 
@@ -35,39 +36,31 @@ export function CreditsBar() {
   const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
 
   return (
-    <div className="flex w-full flex-col gap-0 rounded bg-amber-900/10 ring-1 ring-inset ring-amber-400 transition duration-200 hover:bg-amber-900/20">
+    <div className="mx-2 flex w-[calc(100%-1rem)] flex-col gap-2 rounded-[var(--radius-lg)] bg-[var(--color-credits-bg)] p-3 shadow-[var(--elevation-1)] ring-1 ring-[var(--color-credits-border)]/30">
       <Link
         to="/workspace-settings/members"
-        className="buttonItem group relative flex w-full flex-col border-b border-amber-400/80"
+        className="flex w-full flex-col gap-2 no-underline"
         title="查看额度使用"
       >
-        <div className="flex w-full flex-col gap-1.5 px-3 py-2.5">
-          <div className="flex items-baseline gap-1.5 font-medium">
-            <i className="far fa-coins text-xs text-amber-300" />
-            <span className="font-mono text-[13px] font-normal text-white">{used}</span>
-            <span className="font-mono text-[10px] font-medium text-gray-300">
-              / {limit} 额度
-            </span>
-          </div>
-          <div className="h-1 overflow-hidden rounded-full border-b border-gray-800 bg-gray-700">
-            <div
-              className="h-full bg-amber-300 transition-all duration-200"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <div className="text-[11px] font-normal text-gray-300">{resetLabel}</div>
+        <div className="flex items-baseline gap-1.5 font-medium text-foreground">
+          <i className="far fa-coins text-sm text-[var(--color-credits-border)]" />
+          <span className="font-mono text-sm">{used}</span>
+          <span className="text-xs text-muted-foreground">/ {limit} 额度</span>
         </div>
+        <div className="h-1 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-primary transition-all duration-200"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="text-xs text-muted-foreground">{resetLabel}</div>
       </Link>
-      <div className="buttonItem group relative flex w-full items-center justify-center">
-        <Link
-          to="/workspace-settings/members"
-          className="upgradeButton"
-          title="升级方案"
-        >
-          <i className="fas fa-arrow-up text-[10px]" />
-          <span className="font-sans">升级</span>
+      <Button variant="tonal" size="sm" className="w-full" asChild>
+        <Link to="/workspace-settings/members">
+          <i className="fas fa-arrow-up text-xs" />
+          升级
         </Link>
-      </div>
+      </Button>
     </div>
   );
 }

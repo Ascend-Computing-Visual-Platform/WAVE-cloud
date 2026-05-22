@@ -309,63 +309,63 @@ function CanvasInner({ workflowUrl }: { workflowUrl: string }) {
         >
           <Background color="#9ca3af" gap={16} />
 
-          {/* Top-left panel: API info + Add button */}
-          <Panel position="top-left" className="!m-4 flex w-full min-w-0 items-start justify-between">
-            <div className="min-w-0">
-              <div className="pointer-events-auto flex min-w-0 items-center gap-3">
-                <div className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-xl">
-                  <div className="flex min-w-0 flex-1 flex-row items-center justify-center gap-3 md:justify-start">
-                    <p className="flex min-w-0 items-center text-xs text-gray-500">
-                      <button
-                        type="button"
-                        className="min-w-0 truncate font-normal text-brand hover:underline"
-                        onClick={handleCopyApiHint}
-                      >
-                        Serverless API
-                      </button>
-                      <button
-                        type="button"
-                        className="ml-1.5"
-                        title="复制推理端点"
-                        onClick={handleCopyApiHint}
-                      >
-                        <i className="far fa-exclamation-triangle text-red-500" />
-                      </button>
-                    </p>
-                    <div className="flex items-center">
-                      <button
-                        className="flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                        aria-label="Configure workflow"
-                        onClick={handleConfigure}
-                      >
-                        <i className="far fa-gear text-sm" />
-                      </button>
-                      <button
-                        className={`flex h-6 w-6 items-center justify-center rounded transition-colors ${
-                          showJson
-                            ? "bg-violet-100 text-violet-600"
-                            : "text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                        }`}
-                        aria-label="Show JSON panel"
-                        onClick={handleJsonToggle}
-                      >
-                        <i className="far fa-code text-sm" />
-                      </button>
-                    </div>
+          {/* Top-left panel: API info */}
+          <Panel position="top-left" className="!m-4">
+            <div className="pointer-events-auto flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-xl">
+                <div className="flex min-w-0 flex-1 flex-row items-center justify-center gap-3 md:justify-start">
+                  <p className="flex min-w-0 items-center text-xs text-gray-500">
+                    <button
+                      type="button"
+                      className="min-w-0 truncate font-normal text-brand hover:underline"
+                      onClick={handleCopyApiHint}
+                    >
+                      Serverless API
+                    </button>
+                    <button
+                      type="button"
+                      className="ml-1.5"
+                      title="复制推理端点"
+                      onClick={handleCopyApiHint}
+                    >
+                      <i className="far fa-exclamation-triangle text-red-500" />
+                    </button>
+                  </p>
+                  <div className="flex items-center">
+                    <button
+                      className="flex h-6 w-6 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                      aria-label="Configure workflow"
+                      onClick={handleConfigure}
+                    >
+                      <i className="far fa-gear text-sm" />
+                    </button>
+                    <button
+                      className={`flex h-6 w-6 items-center justify-center rounded transition-colors ${
+                        showJson
+                          ? "bg-violet-100 text-violet-600"
+                          : "text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                      }`}
+                      aria-label="Show JSON panel"
+                      onClick={handleJsonToggle}
+                    >
+                      <i className="far fa-code text-sm" />
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
-            <div className="pointer-events-auto mt-3 flex w-fit flex-col gap-2">
-              <button
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-xl ring-1 ring-black/10 transition-colors hover:bg-gray-700"
-                onClick={() => addBlock(PALETTE[0]!.type, PALETTE[0]!.label)}
-                aria-label="Add block"
-              >
-                <i className="far fa-plus" />
-              </button>
-            </div>
           </Panel>
+
+          {/* Center: Add block */}
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
+            <button
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-xl ring-1 ring-black/10 transition-colors hover:bg-gray-700"
+              onClick={() => addBlock(PALETTE[0]!.type, PALETTE[0]!.label)}
+              aria-label="Add block"
+            >
+              <i className="far fa-plus" />
+            </button>
+          </div>
 
           {/* Top-right panel: History, Play, Auto, Save, Publish */}
           <Panel position="top-right" className="!m-4">

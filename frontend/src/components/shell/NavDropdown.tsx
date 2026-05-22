@@ -1,6 +1,12 @@
-import { Menu, MenuButton, MenuItem } from "@headlessui/react";
 import { NavLink } from "react-router-dom";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
+import { shellNavLinkClass } from "./NavLinkItem";
 import {
   ShellMenuDivider,
   ShellMenuHeading,
@@ -26,28 +32,26 @@ export function NavDropdown({
   items: NavDropdownEntry[];
 }) {
   return (
-    <Menu as="div" className="headless-menu px-0.5 group relative hidden w-full md:flex">
-      <MenuButton
-        className="navLink desktop group relative w-full"
-        aria-label={label}
-      >
-        <div className="linkLabel">
-          <i
-            className={`fa-regular fa-fw linkIcon ${icon} relative translate-y-0 scale-100 transition-all duration-200`}
-          >
-            <i
-              className={`linkIconHover fa-regular ${icon} absolute left-0 top-0 opacity-0 transition duration-200 group-hover:opacity-50`}
-            />
-          </i>
-          <span className="linkText">{label}</span>
-        </div>
-        <i className="far linkTrailingIcon fa-chevron-right fa-fw flex-none pt-0.5 text-[10px] text-gray-200 group-hover:text-white" />
-      </MenuButton>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            shellNavLinkClass(false),
+            "w-full data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground",
+          )}
+          aria-label={label}
+        >
+          <i className={cn("far fa-fw w-5 text-center text-base", icon)} aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          <i className="far fa-chevron-right flex-none text-xs opacity-60" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
       <ShellMenuPanel anchor="right start">
         <ShellMenuHeading icon={icon}>{menuTitle}</ShellMenuHeading>
         <ShellMenuDivider />
         {items.map((item) => (
-          <MenuItem key={`${item.to}-${item.label}`}>
+          <DropdownMenuItem key={`${item.to}-${item.label}`} className="p-0 focus:bg-transparent" asChild>
             {item.external ? (
               <a
                 href={item.to}
@@ -62,9 +66,9 @@ export function NavDropdown({
                 <ShellMenuItemLabel icon={item.icon}>{item.label}</ShellMenuItemLabel>
               </NavLink>
             )}
-          </MenuItem>
+          </DropdownMenuItem>
         ))}
       </ShellMenuPanel>
-    </Menu>
+    </DropdownMenu>
   );
 }

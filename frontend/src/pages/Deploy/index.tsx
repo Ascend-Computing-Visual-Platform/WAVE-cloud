@@ -82,22 +82,22 @@ export function DeployPage() {
         }}
       >
         <Chip color="purple">Playground</Chip>
-        <h2 className="mt-4 text-xl font-semibold text-gray-900">测试部署</h2>
-        <p className="mt-2 text-sm text-gray-600">上传样本图像进行推理</p>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">测试部署</h2>
+        <p className="mt-2 text-sm text-muted-foreground">上传样本图像进行推理</p>
         <button
           type="button"
-          className="mt-6 w-full rounded-xl border-2 border-dashed border-gray-300 bg-white/90 px-6 py-10 transition-colors hover:border-violet-400"
+          className="mt-6 w-full rounded-xl border-2 border-dashed border-border bg-background/90 px-6 py-10 transition-colors hover:border-violet-400"
           onClick={() => inputRef.current?.click()}
         >
           {preview ? (
             <img src={preview} alt="预览" className="mx-auto max-h-48 rounded-lg object-contain" />
           ) : (
             <>
-              <i className="fas fa-upload text-2xl text-gray-400" />
-              <p className="mt-2 text-sm text-gray-600">点击选择图片</p>
+              <i className="fas fa-upload text-2xl text-muted-foreground" />
+              <p className="mt-2 text-sm text-muted-foreground">点击选择图片</p>
             </>
           )}
-          {file && <p className="mt-2 text-xs text-gray-500">{file.name}</p>}
+          {file && <p className="mt-2 text-xs text-muted-foreground">{file.name}</p>}
         </button>
         <input
           ref={inputRef}
@@ -110,17 +110,17 @@ export function DeployPage() {
           {busy ? "推理中…" : "运行推理"}
         </Btn>
         {result && (
-          <pre className="mt-4 max-h-40 overflow-auto rounded-lg bg-gray-900/90 p-3 text-left text-xs text-gray-100">
+          <pre className="mt-4 max-h-40 overflow-auto rounded-lg bg-muted/90 p-3 text-left text-xs text-foreground">
             {JSON.stringify(result, null, 2)}
           </pre>
         )}
-        <div className="mt-6 border-t border-gray-200/80 pt-4 text-left">
-          <p className="text-xs font-medium text-gray-700">Serverless API Key</p>
+        <div className="mt-6 border-t border-border/80 pt-4 text-left">
+          <p className="text-xs font-medium text-foreground">Serverless API Key</p>
           <Btn variant="secondary" className="mt-2" onClick={() => void onCreateKey()}>
             生成 API Key
           </Btn>
           {keys.length > 0 && (
-            <ul className="mt-2 space-y-1 text-xs text-gray-600">
+            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
               {keys.map((k) => (
                 <li key={k.id} className="truncate font-mono">
                   {k.label}: {k.key.slice(0, 12)}…

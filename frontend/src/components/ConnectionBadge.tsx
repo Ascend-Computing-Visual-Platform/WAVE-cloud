@@ -8,7 +8,7 @@ const label: Record<string, string> = {
 
 const cls: Record<string, string> = {
   online: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-  offline: "bg-gray-100 text-gray-600 ring-1 ring-gray-200",
+  offline: "bg-muted text-muted-foreground ring-1 ring-gray-200",
   reconnecting: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
 };
 
@@ -21,7 +21,7 @@ export function ConnectionBadge() {
         {label[socketState]}
       </span>
       {lastError ? (
-        <span className="max-w-[420px] truncate text-xs text-gray-500" title={lastError}>
+        <span className="max-w-[420px] truncate text-xs text-muted-foreground" title={lastError}>
           {lastError}
         </span>
       ) : null}

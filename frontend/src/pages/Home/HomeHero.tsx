@@ -21,14 +21,14 @@ export function HomeHero({
 }) {
   return (
     <div className="relative flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-8 px-6 py-16 md:py-24">
-      <span className="rounded-full border border-purple-200 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-purple-700 shadow-sm backdrop-blur">
+      <span className="rounded-full border border-purple-200 bg-background/80 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-purple-700 shadow-sm backdrop-blur">
         {PRODUCT_NAME} Agent
       </span>
       <div className="flex flex-col items-center text-center">
-        <h1 className="text-3xl font-semibold text-gray-900">
+        <h1 className="text-3xl font-semibold text-foreground">
           {username}，今天要构建什么？
         </h1>
-        <p className="text-sm text-gray-500">用 AI 构建并部署计算机视觉方案。</p>
+        <p className="text-sm text-muted-foreground">用 AI 构建并部署计算机视觉方案。</p>
       </div>
 
       {copilotError && (

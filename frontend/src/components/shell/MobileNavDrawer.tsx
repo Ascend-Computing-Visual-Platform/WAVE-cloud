@@ -1,5 +1,6 @@
-﻿import { Dialog, DialogPanel } from "@headlessui/react";
-import { Link, useNavigate } from "react-router-dom";
+﻿import { useNavigate } from "react-router-dom";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { NavLogo } from "./NavLogo";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { NavLinkItem } from "./NavLinkItem";
@@ -45,74 +46,66 @@ export function MobileNavDrawer({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-50 md:hidden">
-      <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
-      <div className="fixed inset-y-0 right-0 flex w-full max-w-xs">
-        <DialogPanel className="shell-nav flex h-full w-full min-h-0 flex-col shadow-xl">
-          <div className="flex h-full flex-col justify-between gap-1.5 p-3 pb-2 pt-4">
-            <div className="flex min-h-0 flex-col">
-              <div className="mb-2 flex shrink-0 items-center justify-between md:hidden">
-                <span className="text-sm font-medium text-white">菜单</span>
-                <button
-                  type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded text-gray-300 hover:bg-nav-item-hover"
-                  onClick={onClose}
-                  aria-label="关闭菜单"
-                >
-                  <i className="far fa-times" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <NavLogo />
-                <div className="flex w-full flex-col items-center gap-1">
-                  <WorkspaceSwitcher />
-                  <nav className="mt-1 flex w-full flex-col gap-1 px-2">
-                    <NavLinkItem to="/home" label="首页" icon="fa-home" end />
-                    <NavLinkItem to="/projects" label="项目" icon="fa-inbox" />
-                    <NavLinkItem to="/workflows" label="工作流" icon="fa-network-wired" />
-                    <NavDropdown label="模型" icon="fa-chart-network" menuTitle="模型" items={modelsItems} />
-                    <NavDropdown label="部署" icon="fa-server" menuTitle="部署" items={deployItems} />
-                    <NavLinkItem to="/train/monitor" label="视觉事件" icon="fa-chart-column" />
-                    <NavLinkItem to="/universe" label="探索" icon="fa-planet-ringed" />
-                    <div className="pb-1 pl-2 pt-2 text-xs font-medium uppercase text-gray-500">
-                      工作区设置
-                    </div>
-                    {settingsItems.map((item) => (
-                      <Link
-                        key={`${item.to}-${item.label}`}
-                        to={item.to}
-                        className="navLink mobile no-arrow flex flex-row items-center gap-2 rounded bg-transparent p-2 pl-3 transition duration-200 hover:bg-gray-200/10"
-                        onClick={onClose}
-                      >
-                        <i className={`far ${item.icon} fa-fw linkIcon`} aria-hidden />
-                        <span className="linkText pt-0.5 text-sm">{item.label}</span>
-                      </Link>
-                    ))}
-                  </nav>
-                </div>
-              </div>
+    <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <SheetContent
+        side="left"
+        showCloseButton={false}
+        className="shell-nav w-[min(100%,280px)] border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground md:hidden"
+      >
+        <div className="flex h-full flex-col justify-between gap-2 p-3 pb-4 pt-4">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="mb-3 flex shrink-0 items-center justify-between px-1">
+              <span className="text-sm font-medium text-foreground">菜单</span>
+              <button
+                type="button"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
+                onClick={onClose}
+                aria-label="关闭菜单"
+              >
+                <i className="far fa-times" />
+              </button>
             </div>
-            <div className="flex shrink-0 flex-col items-center gap-2">
-              <ActivityPanel />
-              <div className="w-full md:hidden">
-                <div className="pb-1 pl-2 pt-2 text-xs font-medium uppercase text-gray-500">
-                  用户
-                </div>
-                <p className="px-3 py-1 text-sm text-white">{username}</p>
-                <button
-                  type="button"
-                  className="navLink mobile no-arrow flex w-full flex-row items-center gap-2 rounded bg-transparent p-2 pl-3 text-sm transition duration-200 hover:bg-gray-200/10"
-                  onClick={signOut}
-                >
-                  <i className="far fa-right-from-bracket fa-fw linkIcon" />
-                  <span className="linkText">退出登录</span>
-                </button>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <NavLogo />
+              <div className="flex w-full flex-col gap-1">
+                <WorkspaceSwitcher />
+                <nav className="mt-2 flex w-full flex-col gap-1 px-1">
+                  <NavLinkItem to="/home" label="首页" icon="fa-home" end />
+                  <NavLinkItem to="/projects" label="项目" icon="fa-inbox" />
+                  <NavLinkItem to="/workflows" label="工作流" icon="fa-network-wired" />
+                  <NavDropdown label="模型" icon="fa-chart-network" menuTitle="模型" items={modelsItems} />
+                  <NavDropdown label="部署" icon="fa-server" menuTitle="部署" items={deployItems} />
+                  <NavLinkItem to="/train/monitor" label="视觉事件" icon="fa-chart-column" />
+                  <NavLinkItem to="/universe" label="探索" icon="fa-planet-ringed" />
+                  <p className="px-4 pt-3 text-xs font-medium text-muted-foreground">
+                    工作区设置
+                  </p>
+                  {settingsItems.map((item) => (
+                    <NavLinkItem
+                      key={`${item.to}-${item.label}`}
+                      to={item.to}
+                      label={item.label}
+                      icon={item.icon}
+                    />
+                  ))}
+                </nav>
               </div>
-              <CreditsBar />
             </div>
           </div>
-        </DialogPanel>
-      </div>
-    </Dialog>
+          <div className="flex shrink-0 flex-col gap-2">
+            <ActivityPanel />
+            <div className="px-2">
+              <p className="px-2 text-xs font-medium text-muted-foreground">用户</p>
+              <p className="px-2 py-1 text-sm text-foreground">{username}</p>
+              <Button variant="ghost" className="w-full justify-start" onClick={signOut}>
+                <i className="far fa-right-from-bracket" />
+                退出登录
+              </Button>
+            </div>
+            <CreditsBar />
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

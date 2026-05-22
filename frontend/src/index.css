@@ -1,196 +1,88 @@
 ﻿@import "tailwindcss";
+@import "tw-animate-css";
 @import "./styles/tokens.css";
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter/700.css";
+@import "@fontsource/roboto/400.css";
+@import "@fontsource/roboto/500.css";
+@import "@fontsource/roboto/700.css";
 
-@theme {
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --color-brand: var(--color-brand);
   --color-brand-hover: var(--color-brand-hover);
   --color-brand-muted: var(--color-brand-muted);
-  --color-purboflow-100: var(--color-purboflow-100);
-  --color-purboflow-300: var(--color-purboflow-300);
-  --color-purboflow-400: var(--color-purboflow-400);
-  --color-purboflow-500: var(--color-purboflow-500);
-  --color-purboflow-700: var(--color-purboflow-700);
-  --color-nav-bg: #111827;
-  --color-nav-item-hover: #1f2937;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-nav-bg: var(--color-nav-bg);
+  --color-nav-border: var(--color-nav-border);
+  --color-nav-item-hover: var(--color-nav-item-hover);
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
 }
 
-/* 侧栏实色底：避免 bg-[var(...)] 未生成或主区 fixed 渐变叠穿 */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1 {
+    @apply text-2xl font-normal leading-8;
+  }
+  h2 {
+    @apply text-xl font-normal leading-7;
+  }
+  h3 {
+    @apply text-base font-medium leading-6;
+  }
+}
+
+/* M3 Navigation Rail shell */
 .shell-nav {
-  background-color: var(--color-nav-bg);
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
   isolation: isolate;
-}
-
-/* Roboflow 风格侧栏 */
-.shell-nav .logo-container .logos {
-  text-decoration: none;
-}
-.shell-nav .logomark {
-  color: #fff;
-}
-
-.shell-nav .navLink {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  color: #d1d5db;
-  text-decoration: none;
-  transition: background-color 0.15s, color 0.15s;
-}
-.shell-nav .navLink:hover,
-.shell-nav .navLink.selected,
-.shell-nav .navLink[data-open] {
-  background-color: var(--color-nav-item-hover);
-  color: #fff;
-}
-.shell-nav .navLink .linkLabel {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  gap: 0.5rem;
-}
-.shell-nav .navLink .linkIcon {
-  width: 1rem;
-  text-align: center;
-  font-size: 0.75rem;
-}
-.shell-nav .navLink .linkIconHover {
-  position: absolute;
-  left: 0;
-  top: 0;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.shell-nav .navLink .linkIcon {
-  position: relative;
-}
-.shell-nav .navLink:hover .linkIconHover,
-.shell-nav .navLink.selected .linkIconHover {
-  opacity: 1;
-}
-.shell-nav .navLink .linkTrailingIcon {
-  flex-shrink: 0;
-  padding-top: 0.125rem;
-  font-size: 0.625rem;
-  color: #9ca3af;
-}
-.shell-nav .navLink:hover .linkTrailingIcon,
-.shell-nav .navLink[data-open] .linkTrailingIcon {
-  color: #fff;
 }
 
 .shell-nav .workspaceSwitcherControl {
   display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  gap: 0.375rem;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.625rem;
-  text-align: left;
-  transition: background-color 0.15s;
-}
-.shell-nav .workspaceSwitcherControl:hover,
-.shell-nav .workspaceSwitcherControl[data-open] {
-  background-color: rgba(255, 255, 255, 0.1);
-}
-.shell-nav .workspaceChevron {
-  flex-shrink: 0;
-}
-.shell-nav .workspaceInfo {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.shell-nav .accountButton {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 0.5rem;
-  padding: 0.5rem;
-  transition: background-color 0.15s;
-}
-.shell-nav .accountButton:hover,
-.shell-nav .accountButton[data-open] {
-  background-color: var(--color-nav-item-hover);
-}
-.shell-nav .avatarCircle {
-  display: flex;
-  height: 2rem;
-  width: 2rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 9999px;
-  background-color: #4b5563;
-}
-.shell-nav .avatarCircle.small {
-  height: 2rem;
-  width: 2rem;
-}
-.shell-nav .UserAvatar {
-  display: flex;
-  min-width: 0;
   align-items: center;
   gap: 0.5rem;
 }
-.shell-nav .userInfo {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-.shell-nav .userInfo .displayName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #fff;
-}
-.shell-nav .avatarCircle.medium {
-  height: 2.5rem;
-  width: 2.5rem;
-}
 
-/*
- * Roboflow 风格弹出菜单（MenuItems 通过 Portal 挂到 body，不能仅写在 .shell-nav 下）
- */
-.menu-container {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 250px;
-  min-width: 200px;
-  max-width: 250px;
-  border-radius: 0.5rem;
-  border: 1px solid #e5e7eb;
-  background-color: #fff;
-  padding: 0.25rem 0;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 10px 15px -3px rgba(0, 0, 0, 0.1);
-  --anchor-gap: 1rem;
-  z-index: 9999;
-}
+/* Shell dropdown menu (portal) */
 .menu-container .dividers {
   margin: 0.25rem 0.75rem;
   height: 1px;
   flex-shrink: 0;
-  background-color: #e5e7eb;
+  background-color: var(--border);
 }
 .menu-container .menu-item {
   display: flex;
@@ -198,10 +90,9 @@
   box-sizing: border-box;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.625rem 0.75rem;
   font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: #374151;
+  color: var(--popover-foreground);
   text-decoration: none;
   border: none;
   background: transparent;
@@ -212,8 +103,7 @@
   padding: 0.5rem 0.75rem 0.25rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #374151;
-  cursor: default;
+  color: var(--foreground);
 }
 .menu-container .menu-item-icon {
   display: inline-flex;
@@ -221,32 +111,22 @@
   align-items: center;
   justify-content: center;
   font-size: 0.8125rem;
-  line-height: 1;
-  color: #6b7280;
-}
-.menu-container .menu-item.inactive:hover .menu-item-icon,
-.menu-container .menu-item.inactive[data-focus] .menu-item-icon,
-.menu-container [role="menuitem"][data-focus] .menu-item-icon {
-  color: #4b5563;
+  color: var(--muted-foreground);
 }
 .menu-container .menu-item-label {
   width: 100%;
 }
 .menu-container .menu-item.inactive:hover,
 .menu-container .menu-item.inactive[data-focus],
-.menu-container .menu-item.inactive:focus-visible {
-  background-color: #f3f4f6;
-  color: #111827;
+.menu-container .menu-item.inactive:focus-visible,
+.menu-container [role="menuitem"][data-focus] > .menu-item.inactive,
+.menu-container [role="menuitem"][data-focus] > a.menu-item.inactive {
+  background-color: var(--state-hover);
+  color: var(--foreground);
 }
 .menu-container [role="menuitem"] {
   width: 100%;
   outline: none;
-}
-.menu-container [role="menuitem"][data-focus] > .menu-item.inactive,
-.menu-container [role="menuitem"][data-focus] > a.menu-item.inactive,
-.menu-container [role="menuitem"][data-focus] > button.menu-item.inactive {
-  background-color: #f3f4f6;
-  color: #111827;
 }
 .menu-container .menu-item-row {
   display: flex;
@@ -257,48 +137,6 @@
   flex: 1;
   min-width: 0;
 }
-.menu-container .UserAvatar {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
-}
-.menu-container .userInfo {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-.menu-container .userInfo .displayName,
-.menu-container .userInfo .displayEmail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #111827;
-}
-.menu-container .userInfo .displayName {
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-.menu-container .userInfo .displayEmail {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: #6b7280;
-}
-.menu-container .avatarCircle {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 9999px;
-  background-color: #e5e7eb;
-}
-.menu-container .avatarCircle.medium {
-  height: 2.5rem;
-  width: 2.5rem;
-}
 .menu-container .chip {
   display: flex;
   height: 1.25rem;
@@ -306,28 +144,12 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-xs);
   font-size: 0.625rem;
 }
 .menu-container .chip.yellow {
-  background-color: #fef3c7;
-  color: #b45309;
-}
-
-.shell-nav .upgradeButton {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #fde68a;
-  transition: color 0.15s;
-}
-.shell-nav .upgradeButton:hover {
-  color: #fff;
+  background-color: var(--color-credits-bg);
+  color: var(--color-credits-border);
 }
 
 html,

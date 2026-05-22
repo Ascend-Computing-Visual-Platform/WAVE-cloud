@@ -1,5 +1,7 @@
 # 使用 glibc 镜像：Vite 8 / rolldown 在 alpine(musl) 下缺少原生 binding
-FROM docker.m.daocloud.io/library/node:22-bookworm-slim
+# 默认 Docker Hub；国内镜像 TLS 异常时可改 build-arg，见 docker-compose.yml
+ARG NODE_IMAGE=node:22-bookworm-slim
+FROM ${NODE_IMAGE}
 
 WORKDIR /app
 

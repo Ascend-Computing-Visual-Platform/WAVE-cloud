@@ -7,7 +7,7 @@ import {
 } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/WorkspaceSwitcher";
 import { Btn } from "@/components/ui/Btn";
-import { Card } from "@/components/ui/Card";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -64,7 +64,7 @@ export function WorkspaceMembersTab() {
     <Card className="p-4">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
-          className="min-w-[200px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+          className="min-w-[200px] flex-1 rounded-lg border border-border px-3 py-2 text-sm"
           placeholder="用户名邀请"
           value={inviteName}
           onChange={(e) => setInviteName(e.target.value)}
@@ -79,7 +79,7 @@ export function WorkspaceMembersTab() {
         <ul className="divide-y divide-gray-100">
           {members.map((m) => (
             <li key={m.id} className="flex items-center gap-3 py-3">
-              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gray-200 text-sm font-medium text-gray-600">
+              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-medium text-muted-foreground">
                 {m.avatar_url ? (
                   <img src={m.avatar_url} alt="" className="h-full w-full object-cover" />
                 ) : (
@@ -87,10 +87,10 @@ export function WorkspaceMembersTab() {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-gray-900">{m.display_name}</p>
-                <p className="text-xs text-gray-500">@{m.username}</p>
+                <p className="truncate text-sm font-medium text-foreground">{m.display_name}</p>
+                <p className="text-xs text-muted-foreground">@{m.username}</p>
               </div>
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 {m.role}
               </span>
             </li>

@@ -123,7 +123,7 @@ export function WorkflowPreviewPanel() {
             Test Your Workflow
           </h2>
           <p
-            className="mt-2 max-w-md text-pretty text-gray-600"
+            className="mt-2 max-w-md text-pretty text-muted-foreground"
             style={{
               fontSize: "clamp(0.875rem, 0.7rem + 1vw, 1.0625rem)",
               lineHeight: 1.55,
@@ -139,22 +139,22 @@ export function WorkflowPreviewPanel() {
           style={{ gap: "clamp(1.25rem, 2.5vw, 2.25rem)" }}
         >
           <div
-            className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md"
+            className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-background/80 shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md"
             style={{ padding: "clamp(0.875rem,2vw,1.375rem)" }}
           >
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-y-contain rounded-xl [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]">
                 <div className="flex min-h-0 min-w-0 shrink-0 flex-col gap-3 flex-1">
                   {/* Tabs */}
-                  <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1">
+                  <div className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
                     {TABS.map((t) => (
                       <button
                         key={t.id}
                         type="button"
                         className={`flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 md:min-h-[34px] md:py-1.5 md:text-xs ${
                           tab === t.id
-                            ? "bg-white text-violet-900 shadow-sm ring-1 ring-violet-200/70"
-                            : "text-gray-600 hover:bg-white/60 hover:text-gray-900"
+                            ? "bg-background text-violet-900 shadow-sm ring-1 ring-violet-200/70"
+                            : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
                         }`}
                         onClick={() => {
                           setTab(t.id);
@@ -175,14 +175,14 @@ export function WorkflowPreviewPanel() {
                       <button
                         type="button"
                         title="Include the output of every block in the response"
-                        className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-gray-500 ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-700"
+                        className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-background hover:text-foreground"
                         onClick={() => setDebugMode(!debugMode)}
                       >
                         <span
                           className={`inline-block h-2 w-2 rounded-full transition-colors ${
                             debugMode
                               ? "bg-purple-500 group-hover:bg-purple-600"
-                              : "bg-gray-300 group-hover:bg-gray-400"
+                              : "bg-muted group-hover:bg-muted"
                           }`}
                         />
                         Debug mode
@@ -190,7 +190,7 @@ export function WorkflowPreviewPanel() {
 
                       {/* Dropzone */}
                       <div
-                        className="relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed bg-white transition-colors min-h-0 flex-1 px-6 pb-4 pt-6 border-[#D1D5DB] hover:border-gray-400 cursor-pointer"
+                        className="relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed bg-background transition-colors min-h-0 flex-1 px-6 pb-4 pt-6 border-[#D1D5DB] hover:border-border cursor-pointer"
                         onClick={handleDropzoneClick}
                       >
                         <div className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-4">
@@ -202,24 +202,24 @@ export function WorkflowPreviewPanel() {
                             />
                           ) : (
                             <>
-                              <div className="flex items-center justify-center bg-white shadow-sm h-12 w-12 rounded-xl">
-                                <i className="fas fa-upload text-gray-400 text-lg" />
+                              <div className="flex items-center justify-center bg-background shadow-sm h-12 w-12 rounded-xl">
+                                <i className="fas fa-upload text-muted-foreground text-lg" />
                               </div>
                               <div className="text-center">
-                                <p className="font-medium text-gray-700 text-sm">
+                                <p className="font-medium text-foreground text-sm">
                                   Upload a short video or image
                                 </p>
-                                <p className="mt-1 text-xs text-gray-400">
+                                <p className="mt-1 text-xs text-muted-foreground">
                                   We support .mp4, .mov, .jpg, .jpeg, .png, and .webp
                                 </p>
-                                <p className="text-xs text-gray-400">
+                                <p className="text-xs text-muted-foreground">
                                   Videos will be trimmed to 20 seconds.
                                 </p>
                               </div>
                             </>
                           )}
                           {selectedFile && (
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-muted-foreground">
                               已选择: {selectedFile.name}
                             </p>
                           )}
@@ -227,11 +227,11 @@ export function WorkflowPreviewPanel() {
                         <div className="relative w-full pt-3">
                           <div className="flex items-center gap-2">
                             <div className="relative flex-1">
-                              <i className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300" />
+                              <i className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground" />
                               <input
                                 type="text"
                                 placeholder="or paste image URL"
-                                className="w-full rounded-lg border bg-gray-50 py-2.5 pl-7 pr-8 text-sm text-gray-700 placeholder-gray-400 transition-colors focus:bg-white focus:outline-none focus:ring-1 md:py-1.5 md:text-xs border-gray-200 focus:border-purple-400 focus:ring-purple-400"
+                                className="w-full rounded-lg border bg-muted/50 py-2.5 pl-7 pr-8 text-sm text-foreground placeholder-gray-400 transition-colors focus:bg-background focus:outline-none focus:ring-1 md:py-1.5 md:text-xs border-border focus:border-purple-400 focus:ring-purple-400"
                                 value={url}
                                 onChange={(e) => setUrl(e.target.value)}
                                 onClick={(e) => e.stopPropagation()}
@@ -280,7 +280,7 @@ export function WorkflowPreviewPanel() {
               {running ? "运行中…" : "Run Workflow"}
             </button>
             {lastResult && (
-              <pre className="max-h-32 overflow-auto rounded-lg bg-gray-900/90 p-3 text-left text-xs text-gray-100">
+              <pre className="max-h-32 overflow-auto rounded-lg bg-muted/90 p-3 text-left text-xs text-foreground">
                 {JSON.stringify(lastResult, null, 2)}
               </pre>
             )}

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { createJob, listJobs, migrateJob, startLocalJob } from "@/api/jobs";
 import { Btn } from "@/components/ui/Btn";
-import { Card } from "@/components/ui/Card";
+import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { JobItem } from "@/types/api";
@@ -108,7 +108,7 @@ export function JobsPage() {
       ) : null}
       <Card className="overflow-hidden !p-0">
         <table className="w-full border-collapse text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-3">任务</th>
               <th className="px-4 py-3">状态</th>
@@ -122,36 +122,36 @@ export function JobsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-gray-500" colSpan={7}>
+                <td className="px-4 py-6 text-muted-foreground" colSpan={7}>
                   加载中…
                 </td>
               </tr>
             ) : null}
             {!loading && items.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-gray-500" colSpan={7}>
+                <td className="px-4 py-6 text-muted-foreground" colSpan={7}>
                   暂无任务
                 </td>
               </tr>
             ) : null}
             {items.map((j) => (
-              <tr key={j.id} className="border-t border-gray-100">
+              <tr key={j.id} className="border-t border-border">
                 <td className="px-4 py-3">
-                  <div className="text-gray-900">{j.name}</div>
+                  <div className="text-foreground">{j.name}</div>
                   <button
                     type="button"
-                    className="mt-1 font-mono text-xs text-gray-500 hover:text-brand"
+                    className="mt-1 font-mono text-xs text-muted-foreground hover:text-primary"
                     title="复制任务 ID"
                     onClick={() => copyJobId(j.id)}
                   >
                     {j.id.slice(0, 8)}…
                   </button>
                 </td>
-                <td className="px-4 py-3 text-gray-600">{j.status}</td>
-                <td className="px-4 py-3 text-gray-600">{j.mode}</td>
-                <td className="px-4 py-3 text-gray-600">{j.git_commit ?? "—"}</td>
-                <td className="px-4 py-3 text-xs text-gray-600">{j.obs_checkpoint_key ?? "—"}</td>
-                <td className="px-4 py-3 text-gray-600">{j.db_meta_version ?? "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{j.status}</td>
+                <td className="px-4 py-3 text-muted-foreground">{j.mode}</td>
+                <td className="px-4 py-3 text-muted-foreground">{j.git_commit ?? "—"}</td>
+                <td className="px-4 py-3 text-xs text-muted-foreground">{j.obs_checkpoint_key ?? "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{j.db_meta_version ?? "—"}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-col items-start gap-1">
                     {j.mode === "local" && (j.status === "queued" || j.status === "paused") ? (
@@ -164,12 +164,12 @@ export function JobsPage() {
                         {busyId === j.id ? "…" : "本地运行"}
                       </button>
                     ) : null}
-                    <Link className="text-brand hover:underline" to={`/train/monitor?job=${j.id}`}>
+                    <Link className="text-primary hover:underline" to={`/train/monitor?job=${j.id}`}>
                       监控
                     </Link>
                     <button
                       type="button"
-                      className="text-brand hover:underline disabled:opacity-40"
+                      className="text-primary hover:underline disabled:opacity-40"
                       disabled={busyId === j.id || j.mode === "cloud"}
                       onClick={() => void onMigrate(j.id)}
                     >

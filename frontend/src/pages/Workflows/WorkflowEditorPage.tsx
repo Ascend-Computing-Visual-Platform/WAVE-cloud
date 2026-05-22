@@ -95,17 +95,17 @@ export function WorkflowEditorPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[100dvh] w-full items-center justify-center bg-white">
+      <div className="flex h-[100dvh] w-full items-center justify-center bg-background">
         <Skeleton className="h-12 w-48" />
       </div>
     );
   }
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-white md:h-full">
+    <div className="h-[100dvh] w-full overflow-hidden bg-background md:h-full">
       <div className="flex h-full w-full flex-col md:flex-row">
         {/* Mobile top sticky bar */}
-        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-gray-200 bg-white px-3 py-2">
+        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -138,7 +138,7 @@ export function WorkflowEditorPage() {
         </div>
 
         {/* Desktop left 60px toolbar */}
-        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-gray-200 py-4 md:flex">
+        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
           <Link
             to="/home"
             className="mb-4 flex-shrink-0"
@@ -152,7 +152,7 @@ export function WorkflowEditorPage() {
                 const t = e.currentTarget;
                 t.style.display = "none";
                 const fallback = document.createElement("span");
-                fallback.className = "text-sm font-bold text-brand";
+                fallback.className = "text-sm font-bold text-primary";
                 fallback.textContent = PRODUCT_NAME.charAt(0);
                 t.parentElement?.appendChild(fallback);
               }}
@@ -189,7 +189,7 @@ export function WorkflowEditorPage() {
 
         {/* Chat sidebar (collapsible) */}
         <div
-          className={`relative min-h-0 shrink-0 flex-col border-gray-200 bg-white md:transition-[flex-grow,flex-basis,width,opacity] md:duration-300 md:ease-in-out ${
+          className={`relative min-h-0 shrink-0 flex-col border-border bg-background md:transition-[flex-grow,flex-basis,width,opacity] md:duration-300 md:ease-in-out ${
             sidebarOpen
               ? "hidden w-[min(420px,32vw)] border-r opacity-100 md:flex"
               : "hidden overflow-hidden border-r-0 opacity-0 md:flex"
@@ -199,10 +199,7 @@ export function WorkflowEditorPage() {
             flexBasis: sidebarOpen ? undefined : 0,
           }}
         >
-          <ChatPanel
-            workflowTitle={workflowName}
-            onToggleChat={() => setSidebarOpen(false)}
-          />
+          <ChatPanel workflowTitle={workflowName} />
         </div>
 
         {/* Main column: preview / editor */}
@@ -230,11 +227,11 @@ export function WorkflowEditorPage() {
         </div>
 
         {/* Mobile bottom bar */}
-        <div className="relative flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white px-2 py-3 md:hidden">
+        <div className="relative flex shrink-0 items-center gap-2 border-t border-border bg-background px-2 py-3 md:hidden">
           <Link
             to="/home"
             aria-label="Home"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-gray-100"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
           >
             <img
               src="/images/logomark-purple.svg"
@@ -244,7 +241,7 @@ export function WorkflowEditorPage() {
                 const t = e.currentTarget;
                 t.style.display = "none";
                 const fallback = document.createElement("span");
-                fallback.className = "text-sm font-bold text-brand";
+                fallback.className = "text-sm font-bold text-primary";
                 fallback.textContent = PRODUCT_NAME.charAt(0);
                 t.parentElement?.appendChild(fallback);
               }}
@@ -253,7 +250,7 @@ export function WorkflowEditorPage() {
           <button
             type="button"
             aria-label="New chat"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={handleNewChat}
           >
             <i className="far fa-plus text-base" />
@@ -263,7 +260,7 @@ export function WorkflowEditorPage() {
               type="button"
               className={`flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors ${
                 mobileTab === "chat"
-                  ? "bg-white text-purple-700 shadow-sm"
+                  ? "bg-background text-purple-700 shadow-sm"
                   : "text-purple-400 hover:text-purple-600"
               }`}
               onClick={() => setMobileTab("chat")}
@@ -275,7 +272,7 @@ export function WorkflowEditorPage() {
               type="button"
               className={`flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors ${
                 mobileTab === "assets"
-                  ? "bg-white text-purple-700 shadow-sm"
+                  ? "bg-background text-purple-700 shadow-sm"
                   : "text-purple-400 hover:text-purple-600"
               }`}
               onClick={() => setMobileTab("assets")}
@@ -287,7 +284,7 @@ export function WorkflowEditorPage() {
           <div className="flex shrink-0 items-center gap-0.5">
             <button
               aria-label="Chat history"
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left text-base" />

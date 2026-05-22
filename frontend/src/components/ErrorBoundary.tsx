@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<
       return (
         this.props.fallback ?? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 p-6 text-center">
-            <p className="text-sm text-gray-600">页面加载出错</p>
+            <p className="text-sm text-muted-foreground">页面加载出错</p>
             <Btn variant="secondary" onClick={() => this.setState({ error: null })}>
               重试
             </Btn>

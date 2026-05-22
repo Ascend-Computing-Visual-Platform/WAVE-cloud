@@ -1,4 +1,25 @@
 import { NavLink } from "react-router-dom";
+import { cn } from "@/lib/utils";
+
+export const shellNavLinkClass = (isActive: boolean, extra?: string) =>
+  cn(
+    "flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium no-underline transition-colors",
+    "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+    isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
+    extra,
+  );
+
+function NavLinkInner({ label, icon }: { label: string; icon: string }) {
+  return (
+    <>
+      <i
+        className={cn("far fa-fw w-5 text-center text-base", icon)}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </>
+  );
+}
 
 export function NavLinkItem({
   to,
@@ -6,7 +27,6 @@ export function NavLinkItem({
   icon,
   end,
   external,
-  bottom,
 }: {
   to: string;
   label: string;
@@ -15,30 +35,16 @@ export function NavLinkItem({
   external?: boolean;
   bottom?: boolean;
 }) {
-  const base =
-    `navLink buttonItem group relative z-40 ${bottom ? "bottom " : ""}desktop`;
-
-  const inner = (
-    <span className="linkLabel">
-      <i className={`far relative translate-y-0 scale-100 transition-all duration-200 fa-fw linkIcon ${icon}`}>
-        <i
-          className={`linkIconHover fas ${icon} absolute left-0 top-0 opacity-0 transition duration-200 group-hover:opacity-100`}
-        />
-      </i>
-      <span className="linkText">{label}</span>
-    </span>
-  );
-
   if (external) {
     return (
       <a
         href={to}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${base} universe`}
+        className={shellNavLinkClass(false)}
         aria-label={label}
       >
-        {inner}
+        <NavLinkInner label={label} icon={icon} />
       </a>
     );
   }
@@ -47,9 +53,9 @@ export function NavLinkItem({
     <NavLink
       to={to}
       end={end}
-      className={({ isActive }) => `${base}${isActive ? " selected" : ""}`}
+      className={({ isActive }) => shellNavLinkClass(isActive)}
     >
-      {inner}
+      <NavLinkInner label={label} icon={icon} />
     </NavLink>
   );
 }

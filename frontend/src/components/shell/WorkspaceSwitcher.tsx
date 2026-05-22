@@ -1,5 +1,10 @@
 ﻿import { useEffect, useState } from "react";
-import { Menu, MenuButton, MenuItem } from "@headlessui/react";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { listWorkspaces } from "@/api/workspaces";
 import type { WorkspaceSummary } from "@/types/workspace";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
@@ -54,48 +59,48 @@ export function WorkspaceSwitcher() {
   }
 
   return (
-    <Menu as="div" className="headless-menu workspaceSwitcher group relative h-14 w-full">
-      <MenuButton className="workspaceSwitcherControl group w-full focus:outline-none focus:ring-0">
-        <i className="far fa-arrow-up-arrow-down workspaceChevron flex-none text-xs text-gray-200 group-hover:text-white" />
-        <div className="workspaceInfo min-w-0 flex-1 flex-col gap-1 font-sans">
-          <div className="flex flex-row items-center gap-1.5">
-            <span className="truncate text-sm font-medium text-white">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="workspaceSwitcherControl group mx-2 flex h-auto min-h-14 w-[calc(100%-1rem)] rounded-[var(--radius-lg)] px-3 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]"
+        >
+          <i className="far fa-arrow-up-arrow-down workspaceChevron flex-none text-sm text-muted-foreground" />
+          <div className="workspaceInfo min-w-0 flex flex-1 flex-col gap-0.5 font-sans">
+            <span className="truncate text-sm font-medium text-foreground">
               {active?.name ?? "工作区"}
             </span>
-          </div>
-          <div className="flex flex-row items-center gap-1">
-            <span className="whitespace-nowrap text-left text-[10px] font-normal text-gray-200">
-              {active?.plan ?? "Free"}
-            </span>
-            <span className="text-[10px] text-gray-200">•</span>
-            <span className="whitespace-nowrap text-left text-[10px] font-normal text-gray-200">
-              {active?.member_count ?? 1} 成员
+            <span className="text-xs text-muted-foreground">
+              {active?.plan ?? "Free"} · {active?.member_count ?? 1} 成员
             </span>
           </div>
-        </div>
-        <i className="workspaceTrailingChevron far fa-arrow-down-arrow-up hidden flex-none pt-1 text-xs text-gray-200 group-hover:text-white md:inline" />
-      </MenuButton>
+          <i className="workspaceTrailingChevron far fa-chevron-down hidden flex-none text-xs text-muted-foreground md:inline" />
+        </button>
+      </DropdownMenuTrigger>
       {workspaces.length > 0 && (
         <ShellMenuPanel anchor="right start">
           <ShellMenuHeading icon="fa-arrow-up-arrow-down">切换工作区</ShellMenuHeading>
           <ShellMenuDivider />
           {workspaces.map((w) => (
-            <MenuItem key={w.id}>
-              <button
-                type="button"
-                className={`menu-item inactive w-full text-left${
-                  w.slug === activeSlug ? " font-medium text-gray-900" : ""
-                }`}
-                onClick={() => selectWorkspace(w.slug)}
+            <DropdownMenuItem
+              key={w.id}
+              className="p-0 focus:bg-transparent"
+              onSelect={() => selectWorkspace(w.slug)}
+            >
+              <span
+                className={cn(
+                  "menu-item inactive w-full",
+                  w.slug === activeSlug && "font-medium text-foreground",
+                )}
               >
                 <ShellMenuItemLabel icon={w.slug === activeSlug ? "fa-check" : "fa-building"}>
                   {w.name}
                 </ShellMenuItemLabel>
-              </button>
-            </MenuItem>
+              </span>
+            </DropdownMenuItem>
           ))}
         </ShellMenuPanel>
       )}
-    </Menu>
+    </DropdownMenu>
   );
 }

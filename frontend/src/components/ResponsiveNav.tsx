@@ -6,7 +6,7 @@ interface ResponsiveNavProps {
 }
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm ${isActive ? "bg-white/10 text-white" : "text-zinc-200 hover:bg-white/5 hover:text-white"}`;
+  `rounded-md px-3 py-2 text-sm ${isActive ? "bg-background/10 text-white" : "text-zinc-200 hover:bg-background/5 hover:text-white"}`;
 
 /**
  * ResponsiveNav component - Adaptive navigation that works in both drawer and sidebar

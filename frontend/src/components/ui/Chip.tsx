@@ -12,7 +12,7 @@ export function Chip({
   const colors =
     color === "purple"
       ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200/70"
-      : "bg-gray-100 text-gray-600";
+      : "bg-muted text-muted-foreground";
   return (
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${colors} ${className}`}

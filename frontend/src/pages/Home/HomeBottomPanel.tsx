@@ -44,7 +44,7 @@ export function HomeBottomPanel({
   }, [tab]);
 
   return (
-    <div className="relative flex w-full max-w-5xl flex-col gap-4 rounded-t-2xl border border-gray-200/80 bg-white p-4 shadow-lg">
+    <div className="relative flex w-full max-w-5xl flex-col gap-4 rounded-t-2xl border border-border/80 bg-background p-4 shadow-lg">
       <div className="flex items-center justify-between gap-2">
         <div className="flex gap-1">
           <button
@@ -71,10 +71,10 @@ export function HomeBottomPanel({
               <button
                 key={ex.id}
                 type="button"
-                className="group flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border border-gray-200 bg-white p-2 text-left shadow-sm transition-all duration-200 hover:bg-gray-50"
+                className="group flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border border-border bg-background p-2 text-left shadow-sm transition-all duration-200 hover:bg-muted/50"
                 onClick={() => onExampleSelect(ex.prompt)}
               >
-                <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-gray-900">
+                <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-muted">
                   <img
                     src={ex.poster}
                     alt=""
@@ -82,8 +82,8 @@ export function HomeBottomPanel({
                   />
                 </div>
                 <div className="flex flex-col gap-0.5 px-2 py-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{ex.title}</p>
-                  <p className="text-xs text-gray-500">{ex.description}</p>
+                  <p className="truncate text-sm font-medium text-foreground">{ex.title}</p>
+                  <p className="text-xs text-muted-foreground">{ex.description}</p>
                 </div>
               </button>
             ))}
@@ -93,7 +93,7 @@ export function HomeBottomPanel({
         {tab === "conversations" && (
           <div className="flex flex-col gap-2">
             {loadingSessions && (
-              <p className="text-sm text-gray-500">加载对话记录…</p>
+              <p className="text-sm text-muted-foreground">加载对话记录…</p>
             )}
             {sessionsError && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -108,19 +108,19 @@ export function HomeBottomPanel({
               </div>
             )}
             {!loadingSessions && !sessionsError && sessions.length === 0 && (
-              <p className="text-sm text-gray-500">暂无历史对话，在上方输入框开始构建。</p>
+              <p className="text-sm text-muted-foreground">暂无历史对话，在上方输入框开始构建。</p>
             )}
             {sessions.map((s) => (
               <button
                 key={s.id}
                 type="button"
-                className="flex w-full items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-left text-sm hover:bg-muted/50"
                 onClick={() => navigate(`/copilot?session=${encodeURIComponent(s.id)}`)}
               >
-                <span className="truncate font-medium text-gray-800">
+                <span className="truncate font-medium text-foreground">
                   {s.goal_text || "未命名会话"}
                 </span>
-                <span className="ml-2 shrink-0 text-xs text-gray-500">{s.status}</span>
+                <span className="ml-2 shrink-0 text-xs text-muted-foreground">{s.status}</span>
               </button>
             ))}
           </div>

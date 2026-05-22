@@ -52,16 +52,16 @@ export function RoboflowNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="shell-nav relative z-40 flex w-full shrink-0 flex-col md:h-full md:min-h-0 md:w-[220px]">
-      <header className="shell-nav flex h-14 shrink-0 items-center justify-between border-b border-gray-700 px-3 md:hidden">
-        <Link to="/home" className="text-sm font-semibold text-white">
+    <div className="shell-nav relative z-40 flex w-full shrink-0 flex-col md:h-full md:min-h-0 md:w-[240px]">
+      <header className="shell-nav flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-3 md:hidden">
+        <Link to="/home" className="text-sm font-medium text-foreground">
           {PRODUCT_NAME}
         </Link>
         <div className="flex items-center gap-1">
           <ActivityPanel compact />
           <button
             type="button"
-            className="flex h-8 w-8 items-center justify-center rounded text-gray-200 hover:bg-nav-item-hover"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
             aria-label="打开菜单"
             onClick={() => setMobileOpen(true)}
           >
@@ -70,7 +70,7 @@ export function RoboflowNav() {
         </div>
       </header>
 
-      <aside className="shell-nav hidden h-full min-h-0 w-[220px] shrink-0 flex-col border-r border-gray-700 md:flex">
+      <aside className="shell-nav hidden h-full min-h-0 w-[240px] shrink-0 flex-col border-r border-sidebar-border md:flex">
         <div className="flex h-full flex-col justify-between gap-1.5 md:px-0 md:pb-2 md:pt-4">
           <div className="flex min-h-0 flex-col">
             <NavLogo />

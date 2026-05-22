@@ -53,7 +53,7 @@ export function ModelsPage() {
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">模型文件（OBS）</h1>
+          <h1 className="text-xl font-semibold text-foreground">模型文件（OBS）</h1>
           <p className="mt-1 text-sm text-zinc-400">
             上传权重至对象存储（已配置 AK/SK 桶时直传 OBS；否则后端落盘并返回临时 URL）。列表示例与真实联调一致。
           </p>

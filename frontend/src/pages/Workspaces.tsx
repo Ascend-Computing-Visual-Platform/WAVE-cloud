@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { createWorkspace, listWorkspaces } from "@/api/workspaces";
 import { Btn } from "@/components/ui/Btn";
-import { Card } from "@/components/ui/Card";
+import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -63,7 +63,7 @@ export function WorkspacesPage() {
         actions={
           <div className="flex gap-2">
             <input
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-border px-3 py-2 text-sm"
               placeholder="新工作区名称"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -82,8 +82,8 @@ export function WorkspacesPage() {
           {list.map((w) => (
             <Link key={w.id} to={`/projects?workspace=${w.slug}`}>
               <Card className="transition-shadow hover:shadow-md">
-                <h3 className="font-semibold text-gray-900">{w.name}</h3>
-                <p className="mt-1 text-xs text-gray-500">
+                <h3 className="font-semibold text-foreground">{w.name}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {w.plan} · {w.member_count} 成员
                 </p>
               </Card>
