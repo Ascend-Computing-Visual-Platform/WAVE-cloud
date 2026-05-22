@@ -40,8 +40,33 @@ export function TeamDetailPage() {
   }, [slug, team]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (!slug || !team) return;
+    let cancelled = false;
+    void Promise.all([
+      getTeam(slug, team),
+      listTeamMembers(slug, team),
+      listTeamProjects(slug, team),
+      listProjects(slug),
+    ])
+      .then(([t, m, p, ap]) => {
+        if (cancelled) return;
+        setTeamInfo(t);
+        setMembers(m);
+        setPerms(p);
+        setAllProjects(ap);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTeamInfo(null);
+          setMembers([]);
+          setPerms([]);
+          setAllProjects([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, team]);
 
   async function onPermChange(projectSlug: string, permission: string) {
     if (!slug || !team) return;

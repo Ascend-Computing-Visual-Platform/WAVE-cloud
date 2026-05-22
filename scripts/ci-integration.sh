@@ -2,44 +2,87 @@
 # 与 .github/workflows/ci.yml 中 frontend / backend-test job 对齐（不含 pre-commit 自身）。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VENV_DIR="$ROOT/backend/.venv"
 
-# ==================== 🚀 智能 Python 解释器路由（解决多版本冲突） ====================
-if [ -n "${CONDA_PREFIX:-}" ]; then
-    # 1. 优先：如果用户激活了 Conda 环境，直接使用当前环境的 Python
-    PYTHON_EXE="$CONDA_PREFIX/python"
-elif [ -f "$ROOT/backend/.venv/Scripts/python" ]; then
-    # 2. 其次：如果本地建立了标准的 Windows venv 虚拟环境
-    PYTHON_EXE="$ROOT/backend/.venv/Scripts/python"
-elif [ -f "D:/Anaconda3/python.exe" ]; then
-    # 3. 兜底本地：定向锁定你本机的 Anaconda 3.12 绝对路径
-    PYTHON_EXE="D:/Anaconda3/python.exe"
-elif command -v python3 &> /dev/null; then
-    # 4. 兼容 Linux/Mac/云端：若存在 python3 裸命令则使用
-    PYTHON_EXE="python3"
-else
-    # 5. 最终回退
-    PYTHON_EXE="python"
-fi
+resolve_venv_python() {
+  if [ -x "$VENV_DIR/bin/python" ]; then
+    echo "$VENV_DIR/bin/python"
+    return 0
+  fi
+  if [ -f "$VENV_DIR/Scripts/python.exe" ]; then
+    echo "$VENV_DIR/Scripts/python.exe"
+    return 0
+  fi
+  if [ -f "$VENV_DIR/Scripts/python" ]; then
+    echo "$VENV_DIR/Scripts/python"
+    return 0
+  fi
+  return 1
+}
 
+create_venv_if_missing() {
+  if resolve_venv_python >/dev/null; then
+    return 0
+  fi
+  echo "✨ [WAVE-CI] 创建 backend/.venv（避免 WSL/Debian 系统 Python 的 PEP 668 限制）…"
+  for creator in python3 python py; do
+    if ! command -v "$creator" &>/dev/null; then
+      continue
+    fi
+    if [ "$creator" = "py" ]; then
+      if "$creator" -3.12 -m venv "$VENV_DIR" 2>/dev/null; then
+        return 0
+      fi
+      if "$creator" -m venv "$VENV_DIR" 2>/dev/null; then
+        return 0
+      fi
+    else
+      if "$creator" -m venv "$VENV_DIR" 2>/dev/null; then
+        return 0
+      fi
+    fi
+  done
+  echo "❌ 无法创建 backend/.venv。请手动执行: python3 -m venv backend/.venv" >&2
+  exit 1
+}
+
+select_python_exe() {
+  # 显式指定时优先（调试 / CI 覆盖）
+  if [ -n "${WAVE_CI_PYTHON:-}" ]; then
+    echo "$WAVE_CI_PYTHON"
+    return 0
+  fi
+
+  create_venv_if_missing
+  local venv_py
+  venv_py="$(resolve_venv_python)"
+  if [ -n "$venv_py" ]; then
+    echo "$venv_py"
+    return 0
+  fi
+
+  # Conda 已激活时可用当前环境（可选）
+  if [ -n "${CONDA_PREFIX:-}" ] && [ -x "$CONDA_PREFIX/bin/python" ]; then
+    echo "$CONDA_PREFIX/bin/python"
+    return 0
+  fi
+
+  echo "❌ 未找到可用的 Python 虚拟环境。" >&2
+  exit 1
+}
+
+PYTHON_EXE="$(select_python_exe)"
 echo "✨ [WAVE-CI] 正在使用 Python 解释器: $($PYTHON_EXE --version 2>&1)"
-# ====================================================================================
 
 # 1. 前端体检
 cd "$ROOT/frontend"
 npm ci
 npm run test
 npm run build
-test -f "$ROOT/frontend/dist/index.html" # 检查构建产物是否存在
+test -f "$ROOT/frontend/dist/index.html"
 
-# 2. 后端体检（将裸 python 全部替换为精确路由的 $PYTHON_EXE）
+# 2. 后端体检（始终在 venv 内安装依赖并跑 pytest）
 cd "$ROOT"
-
-# WSL/Linux 的 Python 3.12+ 禁止系统级 pip 安装（PEP 668），需要 --break-system-packages
-PIP_FLAGS="-q"
-if [[ "$PYTHON_EXE" == "python3" ]] && ! [[ -n "${CONDA_PREFIX:-}" || -d "$ROOT/backend/.venv" ]]; then
-    PIP_FLAGS="-q --break-system-packages"
-fi
-$PYTHON_EXE -m pip install -r requirements-dev.txt $PIP_FLAGS
-
+"$PYTHON_EXE" -m pip install -r requirements-dev.txt -q
 cd "$ROOT/backend"
-$PYTHON_EXE -m pytest tests/ -v --tb=short
+"$PYTHON_EXE" -m pytest tests/ -v --tb=short
