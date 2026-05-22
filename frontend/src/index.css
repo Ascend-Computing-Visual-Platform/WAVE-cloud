@@ -77,6 +77,21 @@
   gap: 0.5rem;
 }
 
+/* M3 workspace switcher panel (Roboflow-style list) */
+.workspace-switcher-panel .workspaceItem {
+  position: relative;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.workspace-switcher-panel .workspaceItemSelected {
+  border-radius: 0;
+}
+.workspace-switcher-panel .workspaceItem:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 /* Shell dropdown menu (portal) */
 .menu-container .dividers {
   margin: 0.25rem 0.75rem;
@@ -150,6 +165,20 @@
 .menu-container .chip.yellow {
   background-color: var(--color-credits-bg);
   color: var(--color-credits-border);
+}
+.menu-container .menu-item.inactive.danger,
+.menu-container [role="menuitem"] > .menu-item.inactive.danger {
+  color: var(--destructive);
+}
+.menu-container .menu-item.inactive.danger .menu-item-icon {
+  color: var(--destructive);
+}
+.menu-container .menu-item.inactive.danger:hover,
+.menu-container .menu-item.inactive.danger[data-focus],
+.menu-container .menu-item.inactive.danger:focus-visible,
+.menu-container [role="menuitem"][data-focus] > .menu-item.inactive.danger {
+  background-color: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
 }
 
 html,

@@ -13,6 +13,7 @@ from app.config import Settings, get_settings
 from app.database import get_db
 from app.db_models import OAuthAccount, User
 from app.dependencies import get_current_user
+from app.services.default_workspace import ensure_default_workspace
 from app.services.oidc import (
     fetch_jwks,
     fetch_userinfo,
@@ -88,6 +89,7 @@ def _resolve_oauth_user(
         db.add(user)
         db.commit()
         db.refresh(user)
+        ensure_default_workspace(db, user)
 
     # Link OAuth account to user
     oauth = OAuthAccount(
@@ -155,6 +157,7 @@ def register(body: RegisterBody, db: Session = Depends(get_db)) -> dict:
     db.add(u)
     db.commit()
     db.refresh(u)
+    ensure_default_workspace(db, u)
     return {"ok": True, "data": _user_dict(u)}
 
 
@@ -264,6 +267,7 @@ def _ensure_iam_user(db: Session, sub: str, name: str | None) -> User:
     db.add(user)
     db.commit()
     db.refresh(user)
+    ensure_default_workspace(db, user)
     return user
 
 
