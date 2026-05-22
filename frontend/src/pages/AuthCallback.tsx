@@ -53,7 +53,7 @@ export function AuthCallbackPage() {
         const exchangeFn = getExchangeFn(provider);
         const res = await exchangeFn(code);
         if (cancelled) return;
-        persistUserSession(res);
+        persistUserSession(res, provider);
         navigate("/home", { replace: true });
       } catch (e) {
         if (!cancelled) setMsg(e instanceof Error ? e.message : "交换令牌失败");

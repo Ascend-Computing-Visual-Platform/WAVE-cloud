@@ -65,7 +65,7 @@ export function LoginPage() {
     try {
       if (tab === "login") {
         const res = await login(username, password);
-        persistUserSession(res);
+        persistUserSession(res, "password");
         navigate(from, { replace: true });
       } else {
         await register(username, password, displayName || undefined);
@@ -102,7 +102,7 @@ export function LoginPage() {
     setOauthBusy("huawei-iam-demo");
     try {
       const res = await huaweiDemoLogin();
-      persistUserSession(res);
+      persistUserSession(res, "huawei");
       navigate(from, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "演示登录失败（需后端开启 HUAWEI_IAM_DEMO）");
@@ -114,14 +114,12 @@ export function LoginPage() {
   return (
     <div className="flex min-h-full items-center justify-center bg-muted/50 p-6 text-foreground">
       <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-none md:max-w-3xl md:p-8">
-        <div className="mb-6 text-center">
-          <div className="text-2xl font-bold tracking-wide text-primary">{PRODUCT_NAME}</div>
-        </div>
+        <h1 className="mb-6 text-center text-2xl font-bold tracking-wide text-primary">
+          {PRODUCT_NAME}
+        </h1>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:divide-x md:divide-gray-200">
           {/* 左侧栏：原生登录 / 注册表单 */}
-          <div className="md:pr-8 flex flex-col justify-between">
-            <div>
-              {/* Tab 切换 */}
+          <section className="flex flex-col justify-between md:pr-8">
               <div className="mb-4 flex border-b border-border">
                 <button
                   type="button"
@@ -176,9 +174,7 @@ export function LoginPage() {
                   />
                 </div>
               </div>
-            </div>
 
-            {/* 错误提示与提交按钮 */}
             <div className="mt-4">
               {error ? (
                 <div className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm animate-fade-in">
@@ -195,10 +191,9 @@ export function LoginPage() {
                 {loading ? "正在处理体系数据…" : `${title}系统`}
               </button>
             </div>
-          </div>
+          </section>
 
-          {/* 右侧栏：手机端分割线 + 第三方 OAuth */}
-          <div className="md:pl-8 flex flex-col justify-between">
+          <section className="flex flex-col justify-between md:pl-8">
             {/* 移动端专属分割线 */}
             <div className="relative my-4 md:hidden">
               <div className="absolute inset-0 flex items-center">
@@ -209,10 +204,10 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-center h-full space-y-3.5">
-              <div className="hidden md:block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+            <div className="flex h-full flex-col justify-center gap-3.5">
+              <p className="mb-1 hidden text-xs font-semibold uppercase tracking-wider text-zinc-500 md:block">
                 第三方 OAuth
-              </div>
+              </p>
               {OAUTH_PROVIDERS.map((p) => (
                 <button
                   key={p.id}
@@ -241,8 +236,7 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
-
-          </div>
+          </section>
         </div>
       </div>
     </div>

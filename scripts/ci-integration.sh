@@ -101,7 +101,15 @@ select_python_exe() {
 PYTHON_EXE="$(select_python_exe)"
 log "Using Python: $($PYTHON_EXE --version 2>&1)"
 
-# 1. 前端体检
+export PIP_INDEX_URL="https://mirrors.aliyun.com/pypi/simple/"
+export PIP_TRUSTED_HOST="mirrors.aliyun.com"
+export NPM_CONFIG_REGISTRY="https://registry.npmmirror.com"
+export NPM_CONFIG_AUDIT=false
+export NPM_CONFIG_DISTURL="https://npmmirror.com/mirrors/node/"
+export NPM_CONFIG_ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/"
+export NPM_CONFIG_SASS_BINARY_SITE="https://npmmirror.com/mirrors/node-sass/"
+
+# 1. 前端体检（npmmirror 国内 npm 源）
 cd "$ROOT/frontend"
 npm ci
 npm run test
@@ -110,6 +118,6 @@ test -f "$ROOT/frontend/dist/index.html"
 
 # 2. 后端体检（始终在 venv 内安装依赖并跑 pytest）
 cd "$ROOT"
-"$PYTHON_EXE" -m pip install -r requirements-dev.txt -q
+"$PYTHON_EXE" -m pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" -r requirements-dev.txt -q
 cd "$ROOT/backend"
 "$PYTHON_EXE" -m pytest tests/ -v --tb=short

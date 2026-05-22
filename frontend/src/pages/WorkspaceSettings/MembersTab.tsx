@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, startTransition } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   createWorkspaceInviteLink,
@@ -23,6 +22,10 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
+
+const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 
 const INVITE_ROLES = [
   { value: "admin", label: "Admin" },
@@ -149,52 +152,34 @@ export function WorkspaceMembersTab() {
 
   if (!wsSlug) {
     return (
-      <div className="p-6">
+      <div className={settingsPageClass}>
         <EmptyState title="未选择工作区" description="请先在侧栏选择或创建工作区" />
       </div>
     );
   }
 
   return (
-    <div className="workspaceMemberSettings p-6">
-      <div className="workspaceTitle mb-6">
-        <div className="flex flex-row items-center gap-3">
-          <Link
-            to={`/workspaces`}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label="Back to workspaces"
-          >
-            <i className="fa-regular fa-arrow-left" aria-hidden />
-          </Link>
-          <h1 className="text-xl font-semibold text-foreground">
-            {workspaceName} Settings
-          </h1>
-        </div>
-      </div>
+    <div className={settingsPageClass}>
+      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
-      <div className="settingsCard rounded-xl border border-border bg-card p-6 shadow-none">
-        <div className="settings-h2Group mb-4">
+      <Card className="gap-6">
+        <CardHeader>
           <h2 className="text-lg font-semibold text-foreground">Members and Roles</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Invite members and manage their roles in this workspace.
           </p>
-        </div>
+        </CardHeader>
 
-        <div className="mt-4 flex flex-col gap-6">
+        <CardContent className="flex flex-col gap-6">
           <div className="flex flex-col gap-4 lg:flex-row">
-            <div className="flex-1 lg:w-3/4">
-              <div className="rounded-xl border border-border bg-muted/30 p-4">
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-base font-semibold text-foreground">
-                    Invite team members
-                  </h3>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <i className="far fa-envelope" aria-hidden />
-                    <span>
-                      {seatsAvailable} seat{seatsAvailable === 1 ? "" : "s"} available
-                    </span>
-                  </div>
-                </div>
+            <section className="flex-1 rounded-xl border border-border bg-muted/30 p-4 lg:w-3/4">
+              <h3 className="text-base font-semibold text-foreground">Invite team members</h3>
+              <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                <i className="far fa-envelope" aria-hidden />
+                <span>
+                  {seatsAvailable} seat{seatsAvailable === 1 ? "" : "s"} available
+                </span>
+              </p>
 
                 <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-end">
                   <Input
@@ -249,45 +234,38 @@ export function WorkspaceMembersTab() {
                     />
                   </div>
                 </div>
-              </div>
-            </div>
+            </section>
 
-            <div className="w-full lg:w-1/4">
-              <div className="flex h-full flex-col items-center gap-3 rounded-xl border border-border bg-muted/30 p-4 text-center">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                  <i className="far fa-users" aria-hidden />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="font-semibold text-foreground">
-                    Want to set roles beyond Admin?
-                  </span>
-                  <p className="text-sm text-muted-foreground">
-                    Upgrade to use Role-Based Access Control.{" "}
-                    <a
-                      href="https://docs.roboflow.com/team-members/role-based-access-control"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline-offset-2 hover:underline"
-                    >
-                      Learn more
-                    </a>
-                    .
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => notifyComingSoon("升级套餐")}
+            <aside className="flex w-full flex-col items-center gap-3 rounded-xl border border-border bg-muted/30 p-4 text-center lg:w-1/4">
+              <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <i className="far fa-users" aria-hidden />
+              </span>
+              <p className="font-semibold text-foreground">Want to set roles beyond Admin?</p>
+              <p className="text-sm text-muted-foreground">
+                Upgrade to use Role-Based Access Control.{" "}
+                <a
+                  href="https://docs.roboflow.com/team-members/role-based-access-control"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline-offset-2 hover:underline"
                 >
-                  <i className="far fa-arrow-up text-xs" aria-hidden />
-                  Upgrade
-                </Button>
-              </div>
-            </div>
+                  Learn more
+                </a>
+                .
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => notifyComingSoon("升级套餐")}
+              >
+                <i className="far fa-arrow-up text-xs" aria-hidden />
+                Upgrade
+              </Button>
+            </aside>
           </div>
 
-          <div className="mt-2 flex flex-col gap-3">
+          <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold text-foreground">
                 Team Members with Access
@@ -355,9 +333,9 @@ export function WorkspaceMembersTab() {
                 </table>
               </div>
             )}
-          </div>
-        </div>
-      </div>
+          </section>
+        </CardContent>
+      </Card>
     </div>
   );
 }

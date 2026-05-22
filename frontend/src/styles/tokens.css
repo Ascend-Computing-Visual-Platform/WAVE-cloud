@@ -39,7 +39,7 @@
   --radius-full: 9999px;
   --radius: var(--radius-md);
 
-  /* Elevation disabled — hover/active use surface color instead of shadow */
+  /* Elevation：列表/按钮用色阶；弹层等可按需引用 */
   --elevation-1: none;
   --elevation-2: none;
   --elevation-3: none;
@@ -154,4 +154,9 @@
   --state-focus: color-mix(in srgb, var(--primary) 14%, transparent);
   --state-pressed: color-mix(in srgb, var(--primary) 14%, transparent);
   --state-active: color-mix(in srgb, var(--primary) 18%, var(--card));
+
+  --elevation-1: none;
+  --elevation-2: none;
+  --elevation-3: none;
+  --shadow-card: none;
 }

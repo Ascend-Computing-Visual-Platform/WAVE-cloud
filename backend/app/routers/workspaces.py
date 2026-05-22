@@ -17,7 +17,12 @@ from app.routers._workspace_utils import (
     require_workspace_member,
     workspace_counts,
 )
-from app.schemas.workspace import InviteCreate, MemberAdd, WorkspaceCreate, WorkspaceUpdate
+from app.schemas.workspace import (
+    InviteCreate,
+    MemberAdd,
+    WorkspaceCreate,
+    WorkspaceUpdate,
+)
 from app.services import workspaces as workspace_service
 from app.services.default_workspace import ensure_default_workspace, visibility_to_plan
 from app.services.permission_resolver import get_workspace_member

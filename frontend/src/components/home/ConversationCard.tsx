@@ -68,14 +68,14 @@ export function ConversationCard({ session, onOpen, className }: ConversationCar
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground hover:border-border hover:bg-[var(--state-hover)]"
-              aria-label="????"
+              aria-label="更多操作"
               onClick={(e) => e.stopPropagation()}
             >
               <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onClick={() => onOpen(session.id)}>????</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onOpen(session.id)}>打开对话</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -1,7 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ShellMenuDivider, ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ShellMenuItemLabel } from "@/components/shell/ShellMenuItemLabel";
+import { ShellMenuAction, ShellMenuDivider, ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
+import { shellMenuRowClass } from "@/components/shell/shellNavLinkClass";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 
@@ -17,23 +19,18 @@ function WorkflowMenuRow({
   onSelect?: () => void;
 }) {
   return (
-    <DropdownMenuItem
-      className="p-0 focus:bg-transparent"
-      onSelect={(e) => {
-        e.preventDefault();
+    <ShellMenuAction
+      asChild
+      onSelect={() => {
         onSelect?.();
       }}
     >
-      <span className={cn("menu-item inactive w-full", danger && "danger")}>
-        <span className="menu-item-label flex min-w-0 flex-1 flex-row items-center gap-2">
-          <i
-            className={cn("far fa-fw menu-item-icon shrink-0", icon, danger && "text-destructive")}
-            aria-hidden
-          />
-          <span className="min-w-0 flex-1 pt-0.5">{label}</span>
-        </span>
-      </span>
-    </DropdownMenuItem>
+      <button type="button" className={cn(shellMenuRowClass({ danger }), "w-full text-left")}>
+        <ShellMenuItemLabel icon={icon} danger={danger}>
+          {label}
+        </ShellMenuItemLabel>
+      </button>
+    </ShellMenuAction>
   );
 }
 

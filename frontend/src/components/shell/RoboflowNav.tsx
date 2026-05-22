@@ -52,8 +52,8 @@ export function RoboflowNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="shell-nav relative z-40 flex w-full shrink-0 flex-col md:h-full md:min-h-0 md:w-[240px]">
-      <header className="shell-nav flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-3 md:hidden">
+    <div className="shell-nav relative z-40 flex w-full shrink-0 flex-col bg-sidebar text-sidebar-foreground md:h-full md:min-h-0 md:w-[240px]">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-3 md:hidden">
         <Link to="/home" className="text-sm font-medium text-foreground">
           {PRODUCT_NAME}
         </Link>
@@ -61,7 +61,7 @@ export function RoboflowNav() {
           <ActivityPanel compact />
           <button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
+            className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
             aria-label="打开菜单"
             onClick={() => setMobileOpen(true)}
           >
@@ -70,22 +70,18 @@ export function RoboflowNav() {
         </div>
       </header>
 
-      <aside className="shell-nav hidden h-full min-h-0 w-[240px] shrink-0 flex-col border-r border-sidebar-border md:flex">
-        <div className="flex h-full flex-col justify-between gap-1.5 md:px-0 md:pb-2 md:pt-4">
-          <div className="flex min-h-0 flex-col">
-            <NavLogo />
-            <div className="flex w-full flex-col items-center gap-1">
-              <WorkspaceSwitcher />
-              <nav className="flex w-full flex-col gap-1 px-2">
-                <SidebarNavLinks />
-              </nav>
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col items-center gap-2 px-2">
-            <ActivityPanel />
-            <AccountMenu />
-            <CreditsBar />
-          </div>
+      <aside className="hidden h-full min-h-0 w-[240px] shrink-0 flex-col justify-between gap-1.5 border-r border-sidebar-border pb-2 pt-4 md:flex">
+        <div className="flex min-h-0 flex-col">
+          <NavLogo />
+          <WorkspaceSwitcher />
+          <nav className="mt-1 flex w-full flex-col gap-1 px-2">
+            <SidebarNavLinks />
+          </nav>
+        </div>
+        <div className="flex shrink-0 flex-col items-center gap-2 px-2">
+          <ActivityPanel />
+          <AccountMenu />
+          <CreditsBar />
         </div>
       </aside>
 

@@ -23,6 +23,7 @@ import {
   getActiveWorkspaceId,
   setActiveWorkspaceId,
 } from "./workspaceActiveStorage";
+import { workspaceSwitcherItemClass } from "./shellNavLinkClass";
 
 function memberLabel(count: number): string {
   return count === 1 ? "1 位成员" : `${count} 位成员`;
@@ -91,22 +92,22 @@ export function WorkspaceSwitcher() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="workspaceSwitcherControl group mx-2 flex h-auto min-h-14 w-[calc(100%-1rem)] rounded-[var(--radius-lg)] px-3 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]"
+            className="group mx-2 flex h-auto min-h-14 w-[calc(100%-1rem)] items-center gap-2 rounded-[var(--radius-lg)] px-3 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]"
           >
             <i
-              className="far fa-arrow-up-arrow-down workspaceChevron flex-none text-sm text-muted-foreground"
+              className="far fa-arrow-up-arrow-down shrink-0 text-sm text-muted-foreground"
               aria-hidden
             />
-            <div className="workspaceInfo min-w-0 flex flex-1 flex-col gap-0.5 font-sans">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
               <span className="truncate text-sm font-medium text-foreground">
                 {active?.name ?? "工作区"}
               </span>
               <span className="text-xs text-muted-foreground">
                 {active?.plan ?? "Free"} · {memberLabel(active?.member_count ?? 1)}
               </span>
-            </div>
+            </span>
             <i
-              className="workspaceTrailingChevron far fa-chevron-down hidden flex-none text-xs text-muted-foreground md:inline"
+              className="far fa-chevron-down hidden shrink-0 text-xs text-muted-foreground md:inline"
               aria-hidden
             />
           </button>
@@ -117,95 +118,76 @@ export function WorkspaceSwitcher() {
           align="start"
           sideOffset={8}
           className={cn(
-            "menu-container workspace-switcher-panel z-50 max-h-[80vh] w-80 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-popover p-0 text-popover-foreground ring-0",
+            "menu-container z-50 max-h-[80vh] w-80 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-popover p-0 text-popover-foreground shadow-none ring-0",
           )}
         >
-          <div className="workspaceList" role="none">
-            <div className="sticky top-0 z-10 border-b border-border bg-popover" role="none">
-              <div
-                className="flex w-full cursor-default flex-row items-center justify-between gap-2 p-2"
-                role="none"
-              >
-                <span
-                  className="flex h-8 flex-none items-center pl-2 text-xs font-medium text-muted-foreground"
-                  role="none"
-                >
-                  你的工作区
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0 rounded-full text-muted-foreground"
-                  aria-label="新建工作区"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setCreateOpen(true);
-                  }}
-                >
-                  <i className="far fa-plus text-xs" aria-hidden />
-                </Button>
-              </div>
-            </div>
+          <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-popover p-2">
+            <span className="flex h-8 items-center pl-2 text-xs font-medium text-muted-foreground">
+              你的工作区
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 rounded-full text-muted-foreground"
+              aria-label="新建工作区"
+              onClick={() => {
+                setMenuOpen(false);
+                setCreateOpen(true);
+              }}
+            >
+              <i className="far fa-plus text-xs" aria-hidden />
+            </Button>
+          </header>
 
-            <ScrollArea className="max-h-[min(60vh,24rem)]">
-              <div className="relative py-1" role="none">
-                {workspaces.length === 0 ? (
-                  <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                    暂无工作区
-                  </p>
-                ) : (
-                  workspaces.map((w) => {
-                    const selected = w.slug === (activeSlug ?? active?.slug);
-                    return (
-                      <button
-                        key={w.id}
-                        type="button"
-                        role="menuitem"
+          <ScrollArea className="max-h-[min(60vh,24rem)] w-full">
+            <div className="box-border px-2 py-1">
+              {workspaces.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-muted-foreground">暂无工作区</p>
+              ) : (
+                workspaces.map((w) => {
+                  const selected = w.slug === (activeSlug ?? active?.slug);
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      role="menuitem"
+                      aria-current={selected ? "true" : undefined}
+                      className={workspaceSwitcherItemClass(selected)}
+                      onClick={() => selectWorkspace(w.slug)}
+                    >
+                      <span
                         className={cn(
-                          "workspaceItem relative block w-full px-3 py-2.5 text-left transition-colors",
+                          "block truncate pr-8 text-sm",
                           selected
-                            ? "workspaceItemSelected bg-secondary text-secondary-foreground"
-                            : "hover:bg-[var(--state-hover)]",
+                            ? "font-medium text-secondary-foreground"
+                            : "font-normal text-foreground",
                         )}
-                        onClick={() => selectWorkspace(w.slug)}
                       >
-                        <div className="workspaceInfo max-w-full pr-8">
-                          <span
-                            className={cn(
-                              "workspaceName block truncate text-sm",
-                              selected ? "font-medium" : "font-normal text-foreground",
-                            )}
-                          >
-                            {w.name}
-                          </span>
-                          <div className="workspaceMetadata mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                            <div className="workspacePlan flex items-center gap-1">
-                              <i
-                                className="far fa-globe planIcon text-[0.7rem] opacity-80"
-                                aria-hidden
-                              />
-                              <span>{w.plan}</span>
-                            </div>
-                            <div className="workspaceMembers flex items-center gap-1">
-                              <i className="far fa-users text-[0.7rem] opacity-80" aria-hidden />
-                              <span>{memberLabel(w.member_count)}</span>
-                            </div>
-                          </div>
-                        </div>
-                        {selected ? (
-                          <i
-                            className="far fa-check absolute right-4 top-1/2 -translate-y-1/2 text-sm text-primary"
-                            aria-hidden
-                          />
-                        ) : null}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </ScrollArea>
-          </div>
+                        {w.name}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <i className="far fa-globe text-[0.7rem] opacity-80" aria-hidden />
+                          {w.plan}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <i className="far fa-users text-[0.7rem] opacity-80" aria-hidden />
+                          {memberLabel(w.member_count)}
+                        </span>
+                      </span>
+                      {selected ? (
+                        <i
+                          className="far fa-check absolute top-1/2 right-2 -translate-y-1/2 text-sm text-primary"
+                          aria-hidden
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </ScrollArea>
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -1,0 +1,152 @@
+import { useCallback, useId, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { getSessionUsername } from "@/lib/sessionUser";
+import { disconnectSocket } from "@/socket/socketClient";
+import { notifyComingSoon } from "@/lib/uiFeedback";
+
+const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
+
+const PROVIDER_LABELS: Record<string, string> = {
+  github: "Github",
+  wechat: "微信",
+  huawei: "华为 IAM",
+  "huawei-consumer": "华为账号",
+  password: "WAVE",
+};
+
+function authProviderLabel(): string {
+  const stored = localStorage.getItem("auth_provider");
+  if (stored && PROVIDER_LABELS[stored]) return PROVIDER_LABELS[stored];
+  const avatar = localStorage.getItem("avatar_url") ?? "";
+  if (avatar.includes("githubusercontent")) return "Github";
+  return "WAVE";
+}
+
+export function AccountLoginTab() {
+  const navigate = useNavigate();
+  const privacyId = useId();
+  const username = getSessionUsername();
+  const avatarUrl = localStorage.getItem("avatar_url");
+  const email = localStorage.getItem("user_email");
+  const provider = authProviderLabel();
+
+  const [privacyOptOut, setPrivacyOptOut] = useState(() => {
+    try {
+      return localStorage.getItem(PRIVACY_OPT_OUT_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const signOut = useCallback(() => {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("username");
+    localStorage.removeItem("avatar_url");
+    localStorage.removeItem("user_email");
+    localStorage.removeItem("auth_provider");
+    disconnectSocket();
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  function onPrivacyChange(checked: boolean) {
+    setPrivacyOptOut(checked);
+    try {
+      localStorage.setItem(PRIVACY_OPT_OUT_KEY, checked ? "true" : "false");
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return (
+    <div className="w-full p-6 pb-10 md:px-8">
+      <Card className="gap-6">
+        <CardHeader>
+          <h2 className="text-lg font-semibold text-foreground">Your Profile</h2>
+          <p className="text-sm text-muted-foreground">
+            You are signed in with your {provider} account.
+          </p>
+        </CardHeader>
+
+        <CardContent className="flex flex-col gap-6">
+          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] border border-border bg-muted p-4 md:px-5">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt=""
+                  className="size-12 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <div
+                  className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"
+                  aria-hidden
+                >
+                  {username.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div className="flex min-w-0 flex-col break-all">
+                <div className="font-medium">{username}</div>
+                {email ? <div className="text-sm text-muted-foreground">{email}</div> : null}
+              </div>
+            </div>
+
+            <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
+              <i className="far fa-right-from-bracket" aria-hidden />
+              Sign Out
+            </Button>
+          </div>
+
+          <section className="flex flex-col gap-3 border-t border-border pt-4">
+            <h3 className="text-[0.9375rem] font-semibold text-foreground">Modify Account</h3>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => notifyComingSoon("Change Email")}
+              >
+                <i className="far fa-envelope" aria-hidden />
+                Change Email
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => notifyComingSoon("Delete Account")}
+              >
+                <i className="far fa-user-slash" aria-hidden />
+                Delete Account
+              </Button>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-3 border-t border-border pt-4">
+            <h3 className="text-[0.9375rem] font-semibold text-foreground">Privacy</h3>
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id={privacyId}
+                checked={privacyOptOut}
+                onChange={(e) => onPrivacyChange(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
+              />
+              <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
+                <span className="font-semibold text-foreground">
+                  Don&apos;t link my account to my anonymous activity
+                </span>
+                <span className="font-normal text-muted-foreground">
+                  When enabled, WAVE won&apos;t associate your pre-login anonymous activity with
+                  your authenticated account in our analytics.
+                </span>
+              </label>
+            </div>
+          </section>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

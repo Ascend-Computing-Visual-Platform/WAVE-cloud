@@ -7,9 +7,9 @@ import { getWorkflowSnapshot } from "@/stores/workflowStore";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 
 export const WORKFLOW_RUN_MEDIA_TABS = [
-  { id: "file" as const, label: "File", icon: "fa-photo-video" },
+  { id: "file" as const, label: "File", icon: "fa-file" },
   { id: "webcam" as const, label: "Webcam", icon: "fa-webcam" },
-  { id: "rtsp" as const, label: "RTSP", icon: "fa-broadcast-tower" },
+  { id: "stream" as const, label: "Stream", icon: "fa-signal-stream" },
 ];
 
 export type WorkflowRunMediaTab = (typeof WORKFLOW_RUN_MEDIA_TABS)[number]["id"];
@@ -54,7 +54,7 @@ export function useWorkflowRun() {
   const handleTabChange = (id: WorkflowRunMediaTab) => {
     setTab(id);
     if (id === "webcam") notifyComingSoon("摄像头预览");
-    if (id === "rtsp") notifyComingSoon("RTSP 流");
+    if (id === "stream") notifyComingSoon("Stream");
   };
 
   const handleRun = async () => {

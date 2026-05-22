@@ -13,10 +13,11 @@
 ## 设计系统
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
-- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Chip`、`Skeleton`、`PageHeader` 等
-- Roboflow 风格按钮：全局 `.btn2`（见 [`index.css`](../frontend/src/index.css)）
+- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader` 等
+- Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellMenuRowClass`、`workspaceSwitcherItemClass`
+- 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
 - 图标：Font Awesome 6（`@fortawesome/fontawesome-free`）
-- 字体：Inter（`@fontsource/inter`）
+- 字体：Roboto（`@fontsource/roboto`）
 
 ## 应用壳层
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { DropdownMenuContent } from "@/components/ui/dropdown-menu";
+import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { shellMenuIcon, shellMenuIconClass } from "./shellNavLinkClass";
 
 type Anchor =
   | "bottom"
@@ -42,11 +43,32 @@ export function ShellMenuPanel({
       align={align}
       sideOffset={8}
       className={cn(
-        "menu-container z-[60] w-max min-w-[12rem] gap-0 rounded-[var(--radius-md)] border border-border bg-popover p-0 text-popover-foreground ring-0",
+        "menu-container z-[60] w-[15rem] min-w-[15rem] gap-0 rounded-[var(--radius-md)] border border-border bg-popover p-0 text-popover-foreground shadow-none ring-0",
       )}
     >
       {children}
     </DropdownMenuContent>
+  );
+}
+
+/** Radix Item；子节点用 shellMenuRowClass（asChild 到 Link/button） */
+export function ShellMenuAction({
+  children,
+  onSelect,
+  asChild,
+}: {
+  children: ReactNode;
+  onSelect?: () => void;
+  asChild?: boolean;
+}) {
+  return (
+    <DropdownMenuItem
+      className="shell-menu-dropdown-item p-0 focus:bg-transparent data-[highlighted]:bg-transparent"
+      onSelect={onSelect}
+      asChild={asChild}
+    >
+      {children}
+    </DropdownMenuItem>
   );
 }
 
@@ -62,9 +84,12 @@ export function ShellMenuHeading({
   icon?: string;
 }) {
   return (
-    <div className="menu-item-heading flex items-center gap-2" role="none">
+    <div
+      className="flex items-center gap-2 px-3 pt-2 pb-1 text-sm font-semibold text-foreground"
+      role="none"
+    >
       {icon ? (
-        <i className={`far ${icon} fa-fw menu-item-icon shrink-0 opacity-70`} aria-hidden />
+        <i className={cn(shellMenuIcon(icon), shellMenuIconClass(), "opacity-70")} aria-hidden />
       ) : null}
       <span className="min-w-0 flex-1 truncate">{children}</span>
     </div>
