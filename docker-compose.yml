@@ -4,8 +4,11 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-      # pip 源：国内默认 tuna，失败时 Dockerfile 自动回退阿里云
+      # 基础镜像：默认 Docker Hub；DaoCloud TLS 失败时不要使用下面注释行
       args:
+        PYTHON_IMAGE: python:3.12-slim-bookworm
+        # PYTHON_IMAGE: docker.m.daocloud.io/library/python:3.12-slim-bookworm
+        # pip 源：国内默认 tuna，失败时 Dockerfile 自动回退阿里云
         PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
         PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
         # 若 tuna 持续 SSL 错误，可改为主用阿里云：
@@ -25,8 +28,11 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-      # npm 源：国内默认 npmmirror；海外可改为官方 registry
+      # 基础镜像：默认 Docker Hub；DaoCloud TLS 失败时不要使用下面注释行
       args:
+        NODE_IMAGE: node:22-bookworm-slim
+        # NODE_IMAGE: docker.m.daocloud.io/library/node:22-bookworm-slim
+        # npm 源：国内默认 npmmirror；海外可改为官方 registry
         NPM_REGISTRY: https://registry.npmmirror.com
         # NPM_REGISTRY: https://registry.npmjs.org/
     ports:

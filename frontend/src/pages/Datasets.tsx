@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom";
 import { createDataset, listDatasets, uploadDatasetImage } from "@/api/datasets";
 import { Btn } from "@/components/ui/Btn";
-import { Card } from "@/components/ui/Card";
+import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { DatasetItem } from "@/types/api";
@@ -70,18 +70,18 @@ export function DatasetsPage() {
       />
       <Card className="mb-6">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm text-gray-600">
+          <label className="text-sm text-muted-foreground">
             名称
             <input
-              className="mt-1 block w-56 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="mt-1 block w-56 rounded-lg border border-border px-3 py-2 text-sm"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
             />
           </label>
-          <label className="text-sm text-gray-600">
+          <label className="text-sm text-muted-foreground">
             标签（逗号分隔）
             <input
-              className="mt-1 block w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="mt-1 block w-64 rounded-lg border border-border px-3 py-2 text-sm"
               value={labels}
               onChange={(e) => setLabels(e.target.value)}
             />
@@ -98,7 +98,7 @@ export function DatasetsPage() {
       ) : null}
       <Card className="overflow-hidden !p-0">
         <table className="w-full border-collapse text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-3">名称</th>
               <th className="px-4 py-3">图片数</th>
@@ -109,26 +109,26 @@ export function DatasetsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-gray-500" colSpan={4}>
+                <td className="px-4 py-6 text-muted-foreground" colSpan={4}>
                   加载中…
                 </td>
               </tr>
             ) : null}
             {!loading && items.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-gray-500" colSpan={4}>
+                <td className="px-4 py-6 text-muted-foreground" colSpan={4}>
                   暂无数据
                 </td>
               </tr>
             ) : null}
             {items.map((d) => (
-              <tr key={d.id} className="border-t border-gray-100">
-                <td className="px-4 py-3 text-gray-900">{d.name}</td>
-                <td className="px-4 py-3 text-gray-600">{d.image_count}</td>
-                <td className="px-4 py-3 text-gray-600">{new Date(d.updated_at).toLocaleString()}</td>
+              <tr key={d.id} className="border-t border-border">
+                <td className="px-4 py-3 text-foreground">{d.name}</td>
+                <td className="px-4 py-3 text-muted-foreground">{d.image_count}</td>
+                <td className="px-4 py-3 text-muted-foreground">{new Date(d.updated_at).toLocaleString()}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="cursor-pointer text-sm text-brand hover:underline">
+                    <label className="cursor-pointer text-sm text-primary hover:underline">
                       上传图片
                       <input
                         type="file"
@@ -140,7 +140,7 @@ export function DatasetsPage() {
                         }}
                       />
                     </label>
-                    <Link className="text-brand hover:underline" to={`/datasets/${d.id}/annotate`}>
+                    <Link className="text-primary hover:underline" to={`/datasets/${d.id}/annotate`}>
                       标注工作台
                     </Link>
                   </div>

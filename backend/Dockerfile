@@ -1,5 +1,6 @@
-# DaoCloud Docker Hub 同步（国内可匿名拉取；勿用 aliyuncs.com/library，需 ACR 鉴权）
-FROM docker.m.daocloud.io/library/python:3.12-slim-bookworm
+# 默认 Docker Hub；国内可传 PYTHON_IMAGE=docker.m.daocloud.io/library/python:3.12-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+FROM ${PYTHON_IMAGE}
 
 WORKDIR /app
 

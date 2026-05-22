@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Card } from "@/components/ui/Card";
+import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/Chip";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -21,10 +21,10 @@ export function UniversePage() {
           <Link key={item.id} to={`/universe/${item.id}`}>
             <Card className="hover:shadow-md">
               <div className="mb-2 h-24 rounded-lg bg-gradient-to-br from-violet-50 to-gray-100" />
-              <h3 className="font-medium text-gray-900">{item.name}</h3>
+              <h3 className="font-medium text-foreground">{item.name}</h3>
               <div className="mt-2 flex gap-2">
                 <Chip>{item.type}</Chip>
-                <span className="text-xs text-gray-500">{item.tasks} 任务</span>
+                <span className="text-xs text-muted-foreground">{item.tasks} 任务</span>
               </div>
             </Card>
           </Link>

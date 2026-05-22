@@ -6,7 +6,7 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
       to={`/datasets?project=${encodeURIComponent(project.id)}`}
-      className="block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+      className="block overflow-hidden rounded-xl border border-border bg-background shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="flex h-28 items-center justify-center bg-gradient-to-br from-violet-100 to-gray-50">
         {project.cover_url ? (
@@ -16,10 +16,10 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
         )}
       </div>
       <div className="p-3">
-        <h3 className="truncate font-medium text-gray-900">{project.name}</h3>
+        <h3 className="truncate font-medium text-foreground">{project.name}</h3>
         <div className="mt-2 flex items-center justify-between">
           <Chip color="gray">{project.type}</Chip>
-          <span className="text-[10px] text-gray-400">
+          <span className="text-[10px] text-muted-foreground">
             {new Date(project.updated_at).toLocaleDateString()}
           </span>
         </div>

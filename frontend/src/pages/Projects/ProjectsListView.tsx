@@ -13,9 +13,9 @@ export function ProjectsListView({
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-base font-semibold text-brand">Projects</h1>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-gray-900">你的项目</h2>
-          <p className="mt-2 text-sm text-gray-600">管理数据集与训练任务</p>
+          <h1 className="text-base font-semibold text-primary">Projects</h1>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">你的项目</h2>
+          <p className="mt-2 text-sm text-muted-foreground">管理数据集与训练任务</p>
         </div>
         <Btn onClick={onNewProject}>
           <i className="far fa-plus mr-1.5" aria-hidden />

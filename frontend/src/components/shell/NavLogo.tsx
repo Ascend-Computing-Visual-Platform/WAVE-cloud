@@ -2,16 +2,16 @@ import { Link } from "react-router-dom";
 
 export function NavLogo() {
   return (
-    <div className="logo-container group relative flex w-full flex-none flex-col items-center justify-center gap-1 border-b border-gray-700 pb-3 pt-0.5">
+    <div className="flex w-full flex-none flex-col items-center border-b border-sidebar-border px-3 pb-3 pt-2">
       <Link
         to="/home"
         aria-label="返回应用首页"
-        className="logos buttonItem group relative flex w-full flex-row items-center justify-center gap-2"
+        className="flex w-full flex-row items-center justify-center gap-2 rounded-full px-2 py-1.5 transition-colors hover:bg-[var(--state-hover)]"
       >
-        <svg className="logomark relative h-5 w-5 flex-none">
+        <svg className="h-6 w-6 flex-none text-primary">
           <use href="#logomark" />
         </svg>
-        <span className="wordmark truncate pb-0.5 text-sm font-semibold tracking-tight text-white">
+        <span className="truncate text-sm font-medium tracking-wide text-foreground">
           WAVE
         </span>
       </Link>

@@ -43,7 +43,7 @@ function ChatComposer({
   }, [value]);
 
   return (
-    <div className="w-full rounded-lg border border-gray-200 bg-white transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-violet-100">
+    <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-violet-100">
       <div className="flex flex-col gap-3 p-4">
         <div className="relative">
           <textarea
@@ -53,7 +53,7 @@ function ChatComposer({
             placeholder={placeholder}
             aria-label="Chat message"
             rows={1}
-            className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-gray-900 placeholder:font-light placeholder:text-gray-400 focus:outline-none focus:ring-0"
+            className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-foreground placeholder:font-light placeholder:text-muted-foreground focus:outline-none focus:ring-0"
             style={{ minHeight: 40 }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -67,12 +67,12 @@ function ChatComposer({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="btn2 xxsmall flex !h-6 items-center gap-1 rounded-full !border-transparent !bg-gray-100 px-2 text-[11px] font-medium !text-gray-700 hover:!bg-gray-200"
+              className="btn2 xxsmall flex !h-6 items-center gap-1 rounded-full !border-transparent !bg-muted px-2 text-[11px] font-medium !text-foreground hover:!bg-muted"
               onClick={() => toast.info("当前为工作流 Agent 模式，将自动更新画布步骤")}
             >
               <i className="far fa-bolt text-[11px]" />
               <span className="text-[11px] font-medium">Agent</span>
-              <i className="far fa-chevron-down scale-75 text-[10px] text-gray-400 opacity-75" />
+              <i className="far fa-chevron-down scale-75 text-[10px] text-muted-foreground opacity-75" />
             </button>
           </div>
           <div className="ml-auto flex items-center gap-1">
@@ -94,10 +94,8 @@ function ChatComposer({
 
 export function ChatPanel({
   workflowTitle = "Custom Workflow",
-  onToggleChat,
 }: {
   workflowTitle?: string;
-  onToggleChat?: () => void;
 }) {
   const { messages, addMessage } = useChatStore();
   const workflow = useWorkflowStore((s) => s.workflow);
@@ -157,9 +155,9 @@ export function ChatPanel({
   const showExamples = messages.length === 0;
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-[280px] flex-col bg-white">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-4">
-        <p className="min-w-0 flex-1 truncate text-sm font-normal text-gray-900">
+    <div className="flex h-full min-h-0 w-full min-w-[280px] flex-col bg-background">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
+        <p className="min-w-0 flex-1 truncate text-sm font-normal text-foreground">
           {workflowTitle}
         </p>
         <button
@@ -171,16 +169,6 @@ export function ChatPanel({
           <i className="far fa-face-smile" />
           <span className="hidden lg:inline">Feedback</span>
         </button>
-        {onToggleChat && (
-          <button
-            type="button"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
-            aria-label="Collapse sidebar"
-            onClick={onToggleChat}
-          >
-            <i className="fas fa-table-columns text-sm" />
-          </button>
-        )}
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -189,10 +177,10 @@ export function ChatPanel({
             {showExamples ? (
               <div className="flex min-h-full flex-1 flex-col items-center justify-center py-8">
                 <div className="flex w-full max-w-sm flex-col items-center">
-                  <h3 className="mb-2 text-xl font-semibold text-gray-800">
+                  <h3 className="mb-2 text-xl font-semibold text-foreground">
                     What should we build?
                   </h3>
-                  <p className="mb-8 text-[13px] text-gray-500">
+                  <p className="mb-8 text-[13px] text-muted-foreground">
                     Try one of these examples to get started.
                   </p>
                   <div className="flex w-full flex-col gap-2">
@@ -200,7 +188,7 @@ export function ChatPanel({
                       <button
                         key={ex.label}
                         type="button"
-                        className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-left text-[13px] text-gray-700 transition-colors hover:bg-gray-50"
+                        className="flex w-full items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left text-[13px] text-foreground transition-colors hover:bg-muted/50"
                         onClick={() => {
                           setInput(ex.label);
                           void send(ex.label);
@@ -224,8 +212,8 @@ export function ChatPanel({
                     key={m.id}
                     className={`rounded-lg px-3 py-2 text-sm ${
                       m.sender === "user"
-                        ? "ml-8 bg-violet-50 text-gray-900"
-                        : "mr-8 bg-gray-50 text-gray-800"
+                        ? "ml-8 bg-violet-50 text-foreground"
+                        : "mr-8 bg-muted/50 text-foreground"
                     }`}
                   >
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -234,7 +222,7 @@ export function ChatPanel({
                   </div>
                 ))}
                 {busy && (
-                  <div className="mr-8 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                  <div className="mr-8 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
                     <i className="fas fa-spinner animate-spin mr-2" />
                     Thinking...
                   </div>
@@ -247,7 +235,7 @@ export function ChatPanel({
 
         <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
           <div className="h-4 bg-gradient-to-t from-white to-transparent" />
-          <div className="pointer-events-auto bg-white">
+          <div className="pointer-events-auto bg-background">
             <div className="mx-auto w-full max-w-[742px] px-4 pb-4 md:px-6 md:pb-8">
               <ChatComposer
                 value={input}

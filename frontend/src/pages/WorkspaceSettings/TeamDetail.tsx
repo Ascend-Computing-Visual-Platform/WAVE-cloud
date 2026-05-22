@@ -111,7 +111,7 @@ export function TeamDetailPage() {
         </select>
         <button
           type="button"
-          className="rounded bg-white/10 px-3 py-1 text-sm text-white"
+          className="rounded bg-background/10 px-3 py-1 text-sm text-white"
           disabled={!addProjectSlug}
           onClick={() => void onPermChange(addProjectSlug, "read").then(() => setAddProjectSlug(""))}
         >

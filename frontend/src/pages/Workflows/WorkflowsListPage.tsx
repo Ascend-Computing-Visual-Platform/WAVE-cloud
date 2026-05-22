@@ -72,14 +72,14 @@ export function WorkflowsListPage() {
   }
 
   return (
-    <div className="flex h-full w-full flex-col gap-2 overflow-y-auto bg-white px-6 md:px-8">
-      <div className="sticky top-0 z-30 flex flex-col gap-4 bg-white pb-4 pt-5 md:pt-8">
+    <div className="flex h-full w-full flex-col gap-2 overflow-y-auto bg-background px-6 md:px-8">
+      <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4 pt-5 md:pt-8">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex w-full flex-row items-center gap-1">
-            <h1 className="!m-0 text-xl font-medium text-gray-900">工作流</h1>
+            <h1 className="!m-0 text-xl font-medium text-foreground">工作流</h1>
             <button
               type="button"
-              className="btn2 xsmall ghost circle relative text-gray-500"
+              className="btn2 xsmall ghost circle relative text-muted-foreground"
               aria-label="工作流帮助"
               title="工作流帮助"
               onClick={() =>
@@ -92,13 +92,13 @@ export function WorkflowsListPage() {
           <div className="flex flex-1 flex-row flex-wrap items-center justify-end gap-2">
             <div className="flex flex-row-reverse items-center gap-2">
               <div
-                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gray-200 ring-1 ring-gray-300"
+                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-gray-300"
                 title={username}
               >
                 {avatarUrl ? (
                   <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <span className="text-xs font-semibold text-gray-600">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     {username.charAt(0).toUpperCase()}
                   </span>
                 )}
@@ -106,7 +106,7 @@ export function WorkflowsListPage() {
             </div>
             <Link to="/workspace-settings/members" className="btn2 secondary medium">
               <i className="far fa-user-plus text-[10px]" />
-              <span className="hidden text-xs font-medium text-gray-700 sm:inline">邀请成员</span>
+              <span className="hidden text-xs font-medium text-foreground sm:inline">邀请成员</span>
             </Link>
           </div>
         </div>
@@ -114,9 +114,9 @@ export function WorkflowsListPage() {
         <div className="z-30 flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-3">
             <label className="relative flex items-center">
-              <i className="far fa-search pointer-events-none absolute left-3 text-sm text-gray-400" />
+              <i className="far fa-search pointer-events-none absolute left-3 text-sm text-muted-foreground" />
               <input
-                className="h-10 w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand sm:w-80"
+                className="h-10 w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand sm:w-80"
                 placeholder="按名称、ID 或 URL 搜索"
                 type="search"
                 value={query}
@@ -157,8 +157,8 @@ export function WorkflowsListPage() {
                 aria-label="列表视图"
                 className={`flex h-9 w-9 items-center justify-center rounded-l-md border pt-0.5 transition duration-200 focus:outline-none ${
                   view === "list"
-                    ? "z-10 border-brand bg-brand-muted text-brand"
-                    : "z-0 border-gray-300 bg-white text-gray-500 hover:border-gray-400 hover:bg-gray-100"
+                    ? "z-10 border-primary bg-primary-muted text-primary"
+                    : "z-0 border-border bg-background text-muted-foreground hover:border-border hover:bg-muted"
                 }`}
                 onClick={() => setView("list")}
               >
@@ -169,8 +169,8 @@ export function WorkflowsListPage() {
                 aria-label="网格视图"
                 className={`-ml-px flex h-9 w-9 items-center justify-center rounded-r-md border pt-0.5 transition duration-200 focus:outline-none ${
                   view === "grid"
-                    ? "z-10 border-brand bg-brand-muted text-brand"
-                    : "z-0 border-gray-300 bg-white text-gray-500 hover:border-gray-400 hover:bg-gray-100"
+                    ? "z-10 border-primary bg-primary-muted text-primary"
+                    : "z-0 border-border bg-background text-muted-foreground hover:border-border hover:bg-muted"
                 }`}
                 onClick={() => setView("grid")}
               >
@@ -189,7 +189,7 @@ export function WorkflowsListPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted-foreground">
             {query ? "没有匹配的工作流" : "还没有工作流"}
           </p>
           {!query && (
@@ -216,10 +216,10 @@ export function WorkflowsListPage() {
             <li key={w.id}>
               <Link
                 to={`/workflows/${encodeURIComponent(w.url_slug)}`}
-                className="flex items-center justify-between rounded-md border border-gray-300 bg-white px-4 py-3 text-sm transition hover:border-gray-400 hover:bg-gray-50"
+                className="flex items-center justify-between rounded-md border border-border bg-background px-4 py-3 text-sm transition hover:border-border hover:bg-muted/50"
               >
-                <span className="font-medium text-gray-900">{w.name}</span>
-                <span className="font-mono text-xs text-gray-500">{w.url_slug}</span>
+                <span className="font-medium text-foreground">{w.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{w.url_slug}</span>
               </Link>
             </li>
           ))}

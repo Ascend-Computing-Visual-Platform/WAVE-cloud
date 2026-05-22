@@ -112,27 +112,27 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gray-50 p-6 text-gray-900">
-      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-lg md:max-w-3xl md:p-8">
+    <div className="flex min-h-full items-center justify-center bg-muted/50 p-6 text-foreground">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-lg md:max-w-3xl md:p-8">
         <div className="mb-6 text-center">
-          <div className="text-2xl font-bold tracking-wide text-brand">{PRODUCT_NAME}</div>
+          <div className="text-2xl font-bold tracking-wide text-primary">{PRODUCT_NAME}</div>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:divide-x md:divide-gray-200">
           {/* 左侧栏：原生登录 / 注册表单 */}
           <div className="md:pr-8 flex flex-col justify-between">
             <div>
               {/* Tab 切换 */}
-              <div className="mb-4 flex border-b border-gray-200">
+              <div className="mb-4 flex border-b border-border">
                 <button
                   type="button"
-                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "border-b-2 border-brand text-brand" : "text-gray-500 hover:text-gray-800"}`}
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "border-b-2 border-primary text-primary" : "text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setTab("login")}
                 >
                   快捷登录
                 </button>
                 <button
                   type="button"
-                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "border-b-2 border-brand text-brand" : "text-gray-500 hover:text-gray-800"}`}
+                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "border-b-2 border-primary text-primary" : "text-muted-foreground hover:text-foreground"}`}
                   onClick={() => setTab("register")}
                 >
                   创建账户
@@ -147,7 +147,7 @@ export function LoginPage() {
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="请输入账户名"
                   />
                 </div>
@@ -159,7 +159,7 @@ export function LoginPage() {
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand"
                       placeholder="对外显示的通用昵称"
                     />
                   </div>
@@ -171,7 +171,7 @@ export function LoginPage() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand"
                     placeholder="请输入密码"
                   />
                 </div>
@@ -189,7 +189,7 @@ export function LoginPage() {
               <button
                 type="button"
                 disabled={loading || username.length < 3 || password.length < 6}
-                className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white shadow-md hover:bg-brand-hover active:scale-[0.99] transition-all disabled:cursor-not-allowed disabled:opacity-30"
+                className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-white shadow-md hover:bg-primary-hover active:scale-[0.99] transition-all disabled:cursor-not-allowed disabled:opacity-30"
                 onClick={() => void onSubmit()}
               >
                 {loading ? "正在处理体系数据…" : `${title}系统`}
@@ -218,7 +218,7 @@ export function LoginPage() {
                   key={p.id}
                   type="button"
                   disabled={oauthBusy !== null}
-                  className="group flex w-full items-center justify-center gap-3 rounded-lg border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm text-zinc-300 backdrop-blur-md transition-all hover:border-white/20 hover:bg-white/[0.08] hover:text-white disabled:opacity-30"
+                  className="group flex w-full items-center justify-center gap-3 rounded-lg border border-white/10 bg-background/[0.02] px-4 py-2.5 text-sm text-zinc-300 backdrop-blur-md transition-all hover:border-white/20 hover:bg-background/[0.08] hover:text-white disabled:opacity-30"
                   onClick={() => void onOAuthLogin(p)}
                 >
                   <span className={`transition-transform group-hover:scale-110 ${p.brandColor}`}>

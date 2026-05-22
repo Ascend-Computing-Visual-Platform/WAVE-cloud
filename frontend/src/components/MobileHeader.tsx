@@ -17,7 +17,7 @@ export function MobileHeader({ username, onMenuClick, onLogout }: MobileHeaderPr
       {/* Hamburger menu button - only visible on mobile */}
       <button
         type="button"
-        className="touch-target flex h-10 w-10 items-center justify-center rounded-md hover:bg-white/10 md:hidden"
+        className="touch-target flex h-10 w-10 items-center justify-center rounded-md hover:bg-background/10 md:hidden"
         onClick={onMenuClick}
         aria-label="Open navigation menu"
       >
@@ -39,7 +39,7 @@ export function MobileHeader({ username, onMenuClick, onLogout }: MobileHeaderPr
         </Link>
         <button
           type="button"
-          className="touch-target rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15"
+          className="touch-target rounded-md bg-background/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-background/15"
           onClick={onLogout}
         >
           退出
@@ -50,7 +50,7 @@ export function MobileHeader({ username, onMenuClick, onLogout }: MobileHeaderPr
       <div className="flex items-center gap-2 md:hidden">
         <button
           type="button"
-          className="touch-target h-10 w-10 rounded-md bg-white/10 text-sm text-white hover:bg-white/15"
+          className="touch-target h-10 w-10 rounded-md bg-background/10 text-sm text-white hover:bg-background/15"
           onClick={onLogout}
           title="Logout"
         >

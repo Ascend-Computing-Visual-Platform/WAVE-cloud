@@ -49,7 +49,7 @@ export function ProjectConveyor({
   onSelectType: (option: ProjectTypeOption) => void;
 }) {
   return (
-    <div className="grid h-full w-full grid-cols-1 gap-4 overflow-hidden bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+    <div className="grid h-full w-full grid-cols-1 gap-4 overflow-hidden bg-muted/50 p-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
       <div className="relative block sm:hidden lg:block 2xl:hidden">
         <div className="relative h-[420px] overflow-hidden">
           <ConveyorColumn

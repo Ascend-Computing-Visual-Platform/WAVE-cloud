@@ -49,16 +49,16 @@ export function AgentChatLayout({
 
   if (loading) {
     return (
-      <div className="flex h-[100dvh] w-full items-center justify-center bg-white text-sm text-gray-500 md:h-full">
+      <div className="flex h-[100dvh] w-full items-center justify-center bg-background text-sm text-muted-foreground md:h-full">
         加载会话…
       </div>
     );
   }
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white md:h-full">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-background md:h-full">
       {/* 移动端顶栏 */}
-      <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-gray-200 bg-white px-3 py-2 md:hidden">
+      <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2 md:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -90,7 +90,7 @@ export function AgentChatLayout({
 
       <div className="flex min-h-0 flex-1 w-full flex-col md:flex-row">
         {/* 桌面窄侧栏 */}
-        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-gray-200 py-4 md:flex">
+        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
           <Link to="/home" aria-label="首页" className="mb-4 shrink-0">
             <img src="/images/logomark-purple.svg" alt={PRODUCT_NAME} className="h-6 w-6" />
           </Link>
@@ -125,9 +125,9 @@ export function AgentChatLayout({
         </div>
 
         {/* 主聊天列 */}
-        <div className="relative flex min-h-0 flex-1 flex-col border-gray-200 bg-white">
-          <div className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex">
-            <p className="flex-1 truncate text-sm font-normal text-gray-900">{title}</p>
+        <div className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
+          <div className="hidden h-12 shrink-0 items-center gap-2 bg-background px-4 md:flex">
+            <p className="flex-1 truncate text-sm font-normal text-foreground">{title}</p>
             <a
               href="mailto:support@wave.local"
               className="btn2 small ghost relative shrink-0"
@@ -161,24 +161,24 @@ export function AgentChatLayout({
       </div>
 
       {/* 移动端底栏 */}
-      <div className="flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white px-2 py-3 md:hidden">
+      <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-2 py-3 md:hidden">
         <Link
           to="/home"
           aria-label="首页"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-gray-100"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
         >
           <img src="/images/logomark-purple.svg" alt={PRODUCT_NAME} className="h-6 w-6" />
         </Link>
         <button
           type="button"
           aria-label="新对话"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={onNewChat}
         >
           <i className="far fa-plus text-base" aria-hidden />
         </button>
         <div className="flex min-w-0 flex-1 items-center rounded-xl bg-purple-100 p-1">
-          <span className="flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-sm font-medium text-purple-700 shadow-sm">
+          <span className="flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-background px-3 text-sm font-medium text-purple-700 shadow-sm">
             <i className="far fa-message text-xs" aria-hidden />
             对话
           </span>
@@ -186,7 +186,7 @@ export function AgentChatLayout({
         <button
           type="button"
           aria-label="对话历史"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={() => setHistoryOpen(true)}
         >
           <i className="far fa-clock-rotate-left text-base" aria-hidden />

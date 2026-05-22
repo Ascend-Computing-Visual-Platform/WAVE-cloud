@@ -5,15 +5,15 @@ import { PageHeader } from "@/components/ui/PageHeader";
 const tabCls = ({ isActive }: { isActive: boolean }) =>
   `border-b-2 px-4 py-2 text-sm font-medium ${
     isActive
-      ? "border-brand text-brand"
-      : "border-transparent text-gray-500 hover:text-gray-800"
+      ? "border-primary text-primary"
+      : "border-transparent text-muted-foreground hover:text-foreground"
   }`;
 
 export function WorkspaceSettingsPage() {
   return (
     <PageContainer>
       <PageHeader title="工作区设置" description="成员、团队与角色" />
-      <div className="mb-6 flex gap-1 border-b border-gray-200">
+      <div className="mb-6 flex gap-1 border-b border-border">
         <NavLink to="members" className={tabCls}>
           成员
         </NavLink>

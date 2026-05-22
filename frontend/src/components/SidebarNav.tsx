@@ -74,7 +74,7 @@ export function SidebarNav() {
               item.disabled ? (
                 <span
                   key={item.to}
-                  className="block cursor-not-allowed rounded-[var(--radius-sm)] px-3 py-2 text-sm text-gray-300"
+                  className="block cursor-not-allowed rounded-[var(--radius-sm)] px-3 py-2 text-sm text-muted-foreground"
                   title="即将推出"
                 >
                   {item.label}

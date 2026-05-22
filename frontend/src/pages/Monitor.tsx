@@ -147,7 +147,7 @@ export function MonitorPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">训练监控</h1>
+          <h1 className="text-xl font-semibold text-foreground">训练监控</h1>
           <p className="mt-1 text-sm text-zinc-400">
             选择任务后接收 Socket 推送；Agent 使用 <code className="text-zinc-300">agent_ingest_demo.py</code> 或 HTTP 上报
           </p>
@@ -166,7 +166,7 @@ export function MonitorPage() {
           </span>
           <button
             type="button"
-            className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15"
+            className="rounded-md bg-background/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-background/15"
             onClick={() => resetRuntime()}
           >
             清空曲线

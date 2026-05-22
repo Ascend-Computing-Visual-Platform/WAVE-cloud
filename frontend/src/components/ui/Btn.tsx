@@ -7,10 +7,10 @@ const base =
   "inline-flex items-center justify-center gap-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45";
 
 const variants: Record<BtnVariant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-hover shadow-sm",
+  primary: "bg-primary text-white hover:bg-primary-hover shadow-sm",
   secondary:
-    "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50",
-  ghost: "bg-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-800",
+    "border border-border bg-background text-foreground hover:bg-muted/50",
+  ghost: "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
 };
 
 const sizes: Record<BtnSize, string> = {
