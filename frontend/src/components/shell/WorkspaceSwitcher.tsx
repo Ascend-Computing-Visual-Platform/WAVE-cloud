@@ -117,7 +117,7 @@ export function WorkspaceSwitcher() {
           align="start"
           sideOffset={8}
           className={cn(
-            "menu-container workspace-switcher-panel z-50 max-h-[80vh] w-80 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-popover p-0 text-popover-foreground shadow-[var(--elevation-2)] ring-0",
+            "menu-container workspace-switcher-panel z-50 max-h-[80vh] w-80 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-popover p-0 text-popover-foreground ring-0",
           )}
         >
           <div className="workspaceList" role="none">

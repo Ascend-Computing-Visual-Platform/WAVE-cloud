@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { isCopilotAvailable } from "@/api/copilotHealth";
 import { useCopilotSend } from "@/hooks/useCopilotSend";
+import { getSessionUsername } from "@/lib/sessionUser";
 import { HomeHero } from "./HomeHero";
 import { HomeBottomPanel } from "./HomeBottomPanel";
 
@@ -15,7 +16,7 @@ const HOME_GRADIENT =
 
 export function HomePage() {
   const navigate = useNavigate();
-  const username = localStorage.getItem("username") ?? "用户";
+  const username = getSessionUsername();
   const [input, setInput] = useState("");
   const [copilotOk, setCopilotOk] = useState<boolean | null>(null);
   const { busy, error, startConversation } = useCopilotSend();

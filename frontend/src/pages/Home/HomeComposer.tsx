@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { PRODUCT_NAME } from "@/brand";
+import { Button } from "@/components/ui/button";
 
 export function HomeComposer({
   value,
@@ -21,10 +22,9 @@ export function HomeComposer({
 
   return (
     <div
-      className="relative z-10 w-full rounded-2xl p-4 transition-all focus-within:bg-[color-mix(in_srgb,var(--color-purboflow-700)_8%,transparent)]"
-      style={{ filter: "drop-shadow(0 0 80px rgba(124, 58, 237, 0.2))" }}
+      className="relative z-10 w-full rounded-[var(--radius-lg)] p-4 transition-colors focus-within:bg-[var(--state-hover)]"
     >
-      <div className="w-full rounded-lg border border-[var(--color-purboflow-300)] bg-background shadow transition-all focus-within:border-[var(--color-purboflow-400)]">
+      <div className="w-full rounded-lg border border-border bg-background shadow-none transition-colors hover:border-primary/40 focus-within:border-primary focus-within:ring-4 focus-within:ring-ring/25">
         <div className="flex flex-col gap-3 p-4">
           <textarea
             ref={taRef}
@@ -44,23 +44,23 @@ export function HomeComposer({
           />
           <div className="flex items-center">
             <div className="flex items-center gap-1.5">
-              <div className="btn2 xsmall !h-6 !gap-1 !rounded-full !border-transparent !bg-muted !px-2 !text-foreground">
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2 text-[11px] font-medium text-foreground">
                 <i className="far fa-bolt text-[11px]" />
-                <span className="text-[11px] font-medium">{mode}</span>
+                {mode}
                 <i className="far fa-chevron-down scale-75 opacity-75" />
-              </div>
+              </span>
               <span className="text-[10px] text-muted-foreground">{PRODUCT_NAME} Copilot</span>
             </div>
             <div className="ml-auto flex items-center gap-1">
-              <button
+              <Button
                 type="button"
-                className="btn2 small primary circle relative"
+                size="icon-sm"
                 disabled={!canSend}
                 aria-label="发送消息"
                 onClick={onSend}
               >
                 <i className="fas fa-arrow-up" />
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -81,7 +81,7 @@ export function WorkspacesPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((w) => (
             <Link key={w.id} to={`/projects?workspace=${w.slug}`}>
-              <Card className="transition-shadow hover:shadow-md">
+              <Card className="transition-colors hover:bg-[var(--state-hover)]">
                 <h3 className="font-semibold text-foreground">{w.name}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {w.plan} · {w.member_count} 成员

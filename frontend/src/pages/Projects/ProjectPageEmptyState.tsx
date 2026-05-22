@@ -44,7 +44,7 @@ export function ProjectPageEmptyState({
                     查看教程
                   </a>
                 </Button>
-                <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card p-3 shadow-[var(--elevation-1)]">
+                <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card p-3 ">
                   <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
                     <span className="pl-2 text-center text-sm font-medium text-muted-foreground">
                       不知道从何开始？
@@ -64,7 +64,9 @@ export function ProjectPageEmptyState({
             </div>
           </div>
         </div>
-        <ProjectConveyor onSelectType={onQuickCreate} />
+        <div className="min-h-0 lg:h-full">
+          <ProjectConveyor onSelectType={onQuickCreate} />
+        </div>
       </div>
     </div>
   );

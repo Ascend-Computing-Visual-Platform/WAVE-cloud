@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { notifyComingSoon } from "@/lib/uiFeedback";
-import { createWorkflow, listWorkflows } from "@/api/workflows";
+import { getSessionUsername } from "@/lib/sessionUser";
+import { createWorkflow, deleteWorkflow, listWorkflows } from "@/api/workflows";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +27,9 @@ export function WorkflowsListPage() {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ViewMode>("grid");
   const [creating, setCreating] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
-  const username = localStorage.getItem("username") ?? "用户";
+  const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
   const workspaceId = getActiveWorkspaceId();
 
@@ -65,6 +67,35 @@ export function WorkflowsListPage() {
         w.id.toLowerCase().includes(q),
     );
   }, [workflows, query]);
+
+  const selectedCount = selectedIds.size;
+
+  function toggleWorkflowSelect(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+  }
+
+  async function handleBatchDelete() {
+    const targets = workflows.filter((w) => selectedIds.has(w.id));
+    if (!targets.length) return;
+    if (!window.confirm(`确定删除已选的 ${targets.length} 个工作流？`)) return;
+    try {
+      await Promise.all(targets.map((w) => deleteWorkflow(w.url_slug)));
+      setWorkflows((prev) => prev.filter((w) => !selectedIds.has(w.id)));
+      clearSelection();
+      toast.success(`已删除 ${targets.length} 个工作流`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "批量删除失败");
+    }
+  }
 
   async function handleCreate() {
     setCreating(true);
@@ -198,6 +229,27 @@ export function WorkflowsListPage() {
             </div>
           </div>
         </div>
+
+        {selectedCount > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+            <span className="text-sm font-medium text-foreground">
+              已选 {selectedCount} 项
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
+              取消选择
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => void handleBatchDelete()}
+            >
+              <i className="far fa-trash text-xs" aria-hidden />
+              删除所选
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {loading ? (
@@ -228,7 +280,17 @@ export function WorkflowsListPage() {
             <WorkflowListCard
               key={w.id}
               workflow={w}
-              onDeleted={(id) => setWorkflows((prev) => prev.filter((x) => x.id !== id))}
+              selected={selectedIds.has(w.id)}
+              onToggleSelect={toggleWorkflowSelect}
+              onDeleted={(id) => {
+                setWorkflows((prev) => prev.filter((x) => x.id !== id));
+                setSelectedIds((prev) => {
+                  if (!prev.has(id)) return prev;
+                  const next = new Set(prev);
+                  next.delete(id);
+                  return next;
+                });
+              }}
             />
           ))}
         </div>

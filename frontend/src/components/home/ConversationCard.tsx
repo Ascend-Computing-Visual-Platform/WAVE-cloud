@@ -11,7 +11,7 @@ import type { CopilotSessionSummary } from "@/types/api";
 
 function conversationTitle(session: CopilotSessionSummary): string {
   const text = session.goal_text?.trim();
-  return text || "新对话";
+  return text || "未设置目标";
 }
 
 type ConversationCardProps = {
@@ -28,7 +28,7 @@ export function ConversationCard({ session, onOpen, className }: ConversationCar
       role="button"
       tabIndex={0}
       className={cn(
-        "group flex w-full min-w-0 cursor-pointer gap-1 rounded-xl border border-border bg-card p-2 text-left shadow-[var(--elevation-1)] transition-all",
+        "group flex w-full min-w-0 cursor-pointer gap-1 rounded-xl border border-border bg-card p-2 text-left transition-all",
         "hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
@@ -67,15 +67,15 @@ export function ConversationCard({ session, onOpen, className }: ConversationCar
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground hover:border-border hover:bg-[var(--state-hover)] hover:shadow-[var(--elevation-1)]"
-              aria-label="对话菜单"
+              className="text-muted-foreground hover:border-border hover:bg-[var(--state-hover)]"
+              aria-label="????"
               onClick={(e) => e.stopPropagation()}
             >
-              <i className="fal fa-ellipsis-v fa-fw text-sm" aria-hidden />
+              <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onClick={() => onOpen(session.id)}>打开对话</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onOpen(session.id)}>????</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

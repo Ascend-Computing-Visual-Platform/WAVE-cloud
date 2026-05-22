@@ -113,7 +113,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-full items-center justify-center bg-muted/50 p-6 text-foreground">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-lg md:max-w-3xl md:p-8">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-none md:max-w-3xl md:p-8">
         <div className="mb-6 text-center">
           <div className="text-2xl font-bold tracking-wide text-primary">{PRODUCT_NAME}</div>
         </div>
@@ -189,7 +189,7 @@ export function LoginPage() {
               <button
                 type="button"
                 disabled={loading || username.length < 3 || password.length < 6}
-                className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-white shadow-md hover:bg-primary-hover active:scale-[0.99] transition-all disabled:cursor-not-allowed disabled:opacity-30"
+                className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-primary-foreground shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)] active:bg-[var(--primary-interactive-active)] disabled:cursor-not-allowed disabled:opacity-30"
                 onClick={() => void onSubmit()}
               >
                 {loading ? "正在处理体系数据…" : `${title}系统`}

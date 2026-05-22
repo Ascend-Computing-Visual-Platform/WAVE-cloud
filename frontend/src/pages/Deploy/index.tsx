@@ -75,7 +75,7 @@ export function DeployPage() {
         }
       />
       <div
-        className="mx-auto max-w-lg rounded-2xl border border-white/70 p-8 text-center shadow-lg ring-1 ring-violet-950/5"
+        className="mx-auto max-w-lg rounded-[var(--radius-lg)] border border-border bg-card p-8 text-center shadow-none"
         style={{
           background:
             "radial-gradient(rgb(167, 139, 250) 0%, rgb(238, 235, 255) 40%, rgb(255, 255, 255) 70%)",
@@ -86,7 +86,7 @@ export function DeployPage() {
         <p className="mt-2 text-sm text-muted-foreground">上传样本图像进行推理</p>
         <button
           type="button"
-          className="mt-6 w-full rounded-xl border-2 border-dashed border-border bg-background/90 px-6 py-10 transition-colors hover:border-violet-400"
+          className="mt-6 w-full rounded-[var(--radius-md)] border-2 border-dashed border-border bg-background/90 px-6 py-10 transition-colors hover:border-primary/40 hover:bg-[var(--state-hover)]"
           onClick={() => inputRef.current?.click()}
         >
           {preview ? (

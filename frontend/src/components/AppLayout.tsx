@@ -1,7 +1,9 @@
-﻿import { useEffect } from "react";
+import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ConnectionBadge } from "@/components/ConnectionBadge";
 import { RoboflowNav } from "@/components/shell/RoboflowNav";
+import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { getSessionUsername } from "@/lib/sessionUser";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
 
 function layoutMode(
@@ -32,7 +34,7 @@ export function AppLayout() {
     };
   }, []);
 
-  const username = localStorage.getItem("username") ?? "用户";
+  const username = getSessionUsername();
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
@@ -42,6 +44,7 @@ export function AppLayout() {
           <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4 py-2.5 md:px-6">
             <ConnectionBadge />
             <div className="flex items-center gap-3">
+              <ThemeToggle compact className="hidden sm:flex" />
               <span className="text-sm text-muted-foreground">{username}</span>
               <Link className="text-sm text-primary hover:underline" to="/workspaces">
                 工作台

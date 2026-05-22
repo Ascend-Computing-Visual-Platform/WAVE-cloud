@@ -7,6 +7,8 @@ import { NavLinkItem } from "./NavLinkItem";
 import { NavDropdown } from "./NavDropdown";
 import { ActivityPanel } from "./ActivityPanel";
 import { CreditsBar } from "./CreditsBar";
+import { ThemeToggle } from "./ThemeToggle";
+import { getSessionUsername } from "@/lib/sessionUser";
 import { disconnectSocket } from "@/socket/socketClient";
 
 const modelsItems = [
@@ -35,7 +37,7 @@ export function MobileNavDrawer({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
-  const username = localStorage.getItem("username") ?? "用户";
+  const username = getSessionUsername();
 
   function signOut() {
     localStorage.removeItem("access_token");
@@ -93,6 +95,9 @@ export function MobileNavDrawer({
             </div>
           </div>
           <div className="flex shrink-0 flex-col gap-2">
+            <div className="px-2">
+              <ThemeToggle />
+            </div>
             <ActivityPanel />
             <div className="px-2">
               <p className="px-2 text-xs font-medium text-muted-foreground">用户</p>

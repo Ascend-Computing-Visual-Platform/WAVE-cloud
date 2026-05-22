@@ -51,6 +51,10 @@ const WorkspaceMembersTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/MembersTab");
   return { default: m.WorkspaceMembersTab };
 });
+const JoinWorkspacePage = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/JoinWorkspacePage");
+  return { default: m.JoinWorkspacePage };
+});
 const WorkspaceTeamsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TeamsTab");
   return { default: m.WorkspaceTeamsTab };
@@ -76,11 +80,11 @@ const UniverseDetailPage = lazy(async () => {
   return { default: m.UniverseDetailPage };
 });
 const WorkflowsListPage = lazy(async () => {
-  const m = await import("@/pages/Workflows/WorkflowsListPage");
+  const m = await import("@/pages/Workflows");
   return { default: m.WorkflowsListPage };
 });
 const WorkflowEditorPage = lazy(async () => {
-  const m = await import("@/pages/Workflows/WorkflowEditorPage");
+  const m = await import("@/pages/Workflows");
   return { default: m.WorkflowEditorPage };
 });
 const HomePage = lazy(async () => {
@@ -122,6 +126,7 @@ export default function App() {
               <Route path="deploy" element={<DeployPage />} />
               <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
+              <Route path="join/:token" element={<JoinWorkspacePage />} />
               <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
                 <Route index element={<Navigate to="members" replace />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />

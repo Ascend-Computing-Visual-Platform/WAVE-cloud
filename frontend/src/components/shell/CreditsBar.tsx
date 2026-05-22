@@ -36,7 +36,7 @@ export function CreditsBar() {
   const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
 
   return (
-    <div className="mx-2 flex w-[calc(100%-1rem)] flex-col gap-2 rounded-[var(--radius-lg)] bg-[var(--color-credits-bg)] p-3 shadow-[var(--elevation-1)] ring-1 ring-[var(--color-credits-border)]/30">
+    <div className="mx-2 flex w-[calc(100%-1rem)] flex-col gap-2 rounded-[var(--radius-lg)] bg-[var(--color-credits-bg)] p-3 ring-1 ring-[var(--color-credits-border)]/30">
       <Link
         to="/workspace-settings/members"
         className="flex w-full flex-col gap-2 no-underline"

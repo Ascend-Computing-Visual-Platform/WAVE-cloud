@@ -4,6 +4,12 @@ import { toast } from "sonner";
 
 import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
+import {
+  WORKFLOW_NODE_HANDLE_CLASS,
+  WORKFLOW_NODE_HEADER,
+  WORKFLOW_NODE_HELP_BTN,
+  WORKFLOW_NODE_ICON_BOX,
+} from "../nodeChrome";
 
 export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
@@ -16,12 +22,12 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
 
   const handleEditConfirm = () => {
     if (!inputName.trim()) {
-      toast.error("输入名称不能为空");
+      toast.error("????????");
       return;
     }
     const wf = getWorkflowSnapshot();
     if (!wf.inputs.length) {
-      toast.error("无可编辑的输入");
+      toast.error("???????");
       return;
     }
     const next = {
@@ -32,17 +38,17 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
     };
     setWorkflow(next);
     setEditing(false);
-    toast.success(`输入已重命名为 "${inputName.trim()}"`);
+    toast.success(`??????? "${inputName.trim()}"`);
   };
 
   const handleRemove = () => {
     const wf = getWorkflowSnapshot();
     if (wf.inputs.length <= 1) {
-      toast.info("至少保留一个输入");
+      toast.info("????????");
       return;
     }
     setWorkflow({ ...wf, inputs: wf.inputs.slice(0, -1) });
-    toast.success("已删除最后一个自定义输入");
+    toast.success("????????????");
   };
 
   const handleAddInput = () => {
@@ -52,26 +58,26 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
       ...wf,
       inputs: [...wf.inputs, { type: "WorkflowImage", name }],
     });
-    toast.success(`已添加输入「${name}」`);
+    toast.success(`??????${name}?`);
   };
 
   return (
-    <div className="workflow-input-node group relative min-w-[280px] rounded-lg border bg-white shadow-sm transition-all duration-300 hover:shadow-md border-gray-200">
-      <div className="flex items-start justify-between border-b border-gray-100 p-3">
+    <div className="workflow-input-node workflow-surface-interactive group relative min-w-[280px]">
+      <div className={WORKFLOW_NODE_HEADER}>
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-gray-100">
-            <i className="text-lg text-gray-600 far fa-download" />
+          <div className={WORKFLOW_NODE_ICON_BOX}>
+            <i className="far fa-download text-lg text-muted-foreground" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium text-gray-800">
+            <div className="truncate text-sm font-medium text-foreground">
               {data.label || "Inputs"}
             </div>
-            <div className="text-[10px] text-gray-600">
+            <div className="text-[10px] text-muted-foreground">
               Data your workflow needs to run
             </div>
           </div>
         </div>
-        <div className="cursor-help relative flex h-5 w-5 items-center justify-center rounded-full transition duration-200 text-gray-400 hover:text-gray-500 hover:bg-gray-100">
+        <div className={WORKFLOW_NODE_HELP_BTN}>
           <i className="far fa-question-circle text-xs" />
         </div>
       </div>
@@ -79,7 +85,7 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
       <div className="p-3">
         <div className="space-y-3">
           <div className="nodrag group/item transition-transform duration-200">
-            <div className="inline-flex cursor-grab items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 active:cursor-grabbing">
+            <div className="inline-flex cursor-grab items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground active:cursor-grabbing">
               <i className="far fa-image" />
               {editing ? (
                 <input
@@ -99,14 +105,14 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
               <div data-drag-hide="true" className="ml-0.5 flex items-center">
                 <button
                   type="button"
-                  className="flex h-4 w-4 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground"
                   onClick={handleEdit}
                 >
                   <i className="far fa-edit text-[10px]" />
                 </button>
                 <button
                   type="button"
-                  className="flex h-4 w-4 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  className="flex h-4 w-4 items-center justify-center rounded text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground"
                   onClick={handleRemove}
                 >
                   <i className="far fa-times text-[10px]" />
@@ -116,7 +122,7 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
           </div>
           <button
             type="button"
-            className="nodrag h-[32px] min-h-[32px] w-full rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-50"
+            className="nodrag h-[32px] min-h-[32px] w-full rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-[var(--state-hover)]"
             onClick={handleAddInput}
           >
             <i className="far fa-plus mr-1" />
@@ -128,7 +134,7 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!h-5 !w-5 !border-1 !border-gray-400 !bg-white"
+        className={WORKFLOW_NODE_HANDLE_CLASS}
       />
     </div>
   );
