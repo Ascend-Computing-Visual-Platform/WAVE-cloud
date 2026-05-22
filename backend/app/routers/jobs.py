@@ -56,7 +56,7 @@ def _get_job_or_404(db: Session, job_id: str) -> TrainingJob:
     return job
 
 
-@router.get("/")
+@router.get("")
 def list_jobs(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
@@ -73,7 +73,7 @@ def list_jobs(
     return {"ok": True, "data": [jobs_service.job_to_dict(j) for j in rows]}
 
 
-@router.post("/")
+@router.post("")
 def create_job(
     body: JobCreate,
     db: Annotated[Session, Depends(get_db)],

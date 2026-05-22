@@ -80,7 +80,7 @@ export function WorkspacesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((w) => (
-            <Link key={w.id} to={`/projects?workspace=${w.id}`}>
+            <Link key={w.id} to={`/projects?workspace=${w.slug}`}>
               <Card className="transition-shadow hover:shadow-md">
                 <h3 className="font-semibold text-gray-900">{w.name}</h3>
                 <p className="mt-1 text-xs text-gray-500">

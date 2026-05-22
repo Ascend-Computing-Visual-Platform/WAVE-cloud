@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { createJob, listJobs, migrateJob, startLocalJob } from "@/api/jobs";
 import { Btn } from "@/components/ui/Btn";
 import { Card } from "@/components/ui/Card";
@@ -78,7 +79,10 @@ export function JobsPage() {
   }
 
   function copyJobId(id: string) {
-    void navigator.clipboard.writeText(id);
+    void navigator.clipboard.writeText(id).then(
+      () => toast.success("任务 ID 已复制"),
+      () => toast.error("复制失败"),
+    );
   }
 
   return (

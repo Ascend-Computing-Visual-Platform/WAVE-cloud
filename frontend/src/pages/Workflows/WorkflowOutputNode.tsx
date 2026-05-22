@@ -1,11 +1,20 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { toast } from "sonner";
 
+import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 
 export function WorkflowOutputNode({ data }: NodeProps<Node<RFNodeData>>) {
+  const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
+
   const handleAddOutput = () => {
-    toast.info("添加自定义输出即将推出");
+    const wf = getWorkflowSnapshot();
+    const name = `output_${wf.outputs.length + 1}`;
+    setWorkflow({
+      ...wf,
+      outputs: [...wf.outputs, { type: "JsonField", name }],
+    });
+    toast.success(`已添加输出「${name}」`);
   };
 
   return (

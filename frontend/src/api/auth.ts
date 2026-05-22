@@ -12,6 +12,12 @@ export function persistUserSession(res: LoginResult) {
   } else {
     localStorage.removeItem("avatar_url");
   }
+  const email = res.user.email ?? res.user.username;
+  if (email.includes("@")) {
+    localStorage.setItem("user_email", email);
+  } else {
+    localStorage.removeItem("user_email");
+  }
 }
 
 export async function getMe(): Promise<UserProfile> {

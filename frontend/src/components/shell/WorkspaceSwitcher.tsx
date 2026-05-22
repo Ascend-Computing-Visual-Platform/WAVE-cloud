@@ -1,6 +1,13 @@
 ﻿import { useEffect, useState } from "react";
+import { Menu, MenuButton, MenuItem } from "@headlessui/react";
 import { listWorkspaces } from "@/api/workspaces";
 import type { WorkspaceSummary } from "@/types/workspace";
+import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
+import {
+  ShellMenuDivider,
+  ShellMenuHeading,
+  ShellMenuPanel,
+} from "./ShellMenuPanel";
 
 const STORAGE_KEY = "active_workspace_slug";
 
@@ -17,7 +24,6 @@ export function setActiveWorkspaceId(slug: string) {
 export function WorkspaceSwitcher() {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const [activeSlug, setActiveSlug] = useState<string | null>(() => getActiveWorkspaceId());
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,43 +48,54 @@ export function WorkspaceSwitcher() {
 
   const active = workspaces.find((w) => w.slug === activeSlug) ?? workspaces[0];
 
+  function selectWorkspace(slug: string) {
+    setActiveWorkspaceId(slug);
+    setActiveSlug(slug);
+  }
+
   return (
-    <div className="relative px-2">
-      <button
-        type="button"
-        className="group relative flex w-full flex-col gap-1 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-nav-item-hover"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        title="切换工作区"
-      >
-        <span className="truncate text-sm font-medium text-white">
-          {active?.name ?? "工作区"}
-        </span>
-        <span className="flex items-center gap-1 text-[10px] font-normal text-gray-300">
-          <span>{active?.plan ?? "Free"}</span>
-          <span>•</span>
-          <span>{active?.member_count ?? 1} 成员</span>
-        </span>
-        <i className="far fa-arrows-up-down absolute right-2 top-3 hidden text-[10px] text-gray-400 group-hover:text-white md:inline" />
-      </button>
-      {open && workspaces.length > 1 && (
-        <div className="absolute left-2 right-2 top-full z-50 mt-1 rounded-lg border border-gray-700 bg-gray-900 py-1 shadow-xl">
-          {workspaces.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              className="block w-full px-3 py-2 text-left text-sm text-gray-200 hover:bg-nav-item-hover"
-              onClick={() => {
-                setActiveWorkspaceId(w.slug);
-                setActiveSlug(w.slug);
-                setOpen(false);
-              }}
-            >
-              {w.name}
-            </button>
-          ))}
+    <Menu as="div" className="headless-menu workspaceSwitcher group relative h-14 w-full">
+      <MenuButton className="workspaceSwitcherControl group w-full focus:outline-none focus:ring-0">
+        <i className="far fa-arrow-up-arrow-down workspaceChevron flex-none text-xs text-gray-200 group-hover:text-white" />
+        <div className="workspaceInfo min-w-0 flex-1 flex-col gap-1 font-sans">
+          <div className="flex flex-row items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-white">
+              {active?.name ?? "工作区"}
+            </span>
+          </div>
+          <div className="flex flex-row items-center gap-1">
+            <span className="whitespace-nowrap text-left text-[10px] font-normal text-gray-200">
+              {active?.plan ?? "Free"}
+            </span>
+            <span className="text-[10px] text-gray-200">•</span>
+            <span className="whitespace-nowrap text-left text-[10px] font-normal text-gray-200">
+              {active?.member_count ?? 1} 成员
+            </span>
+          </div>
         </div>
+        <i className="workspaceTrailingChevron far fa-arrow-down-arrow-up hidden flex-none pt-1 text-xs text-gray-200 group-hover:text-white md:inline" />
+      </MenuButton>
+      {workspaces.length > 0 && (
+        <ShellMenuPanel anchor="right start">
+          <ShellMenuHeading icon="fa-arrow-up-arrow-down">切换工作区</ShellMenuHeading>
+          <ShellMenuDivider />
+          {workspaces.map((w) => (
+            <MenuItem key={w.id}>
+              <button
+                type="button"
+                className={`menu-item inactive w-full text-left${
+                  w.slug === activeSlug ? " font-medium text-gray-900" : ""
+                }`}
+                onClick={() => selectWorkspace(w.slug)}
+              >
+                <ShellMenuItemLabel icon={w.slug === activeSlug ? "fa-check" : "fa-building"}>
+                  {w.name}
+                </ShellMenuItemLabel>
+              </button>
+            </MenuItem>
+          ))}
+        </ShellMenuPanel>
       )}
-    </div>
+    </Menu>
   );
 }

@@ -1,5 +1,5 @@
-# DaoCloud Docker Hub 同步（国内可匿名拉取；勿用 aliyuncs.com/library，需 ACR 鉴权）
-FROM docker.m.daocloud.io/library/node:22-alpine
+# 使用 glibc 镜像：Vite 8 / rolldown 在 alpine(musl) 下缺少原生 binding
+FROM docker.m.daocloud.io/library/node:22-bookworm-slim
 
 WORKDIR /app
 

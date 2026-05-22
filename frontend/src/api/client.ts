@@ -3,8 +3,18 @@ import type { ApiEnvelope } from "@/types/api";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
 
+/** 浏览器无法解析 Docker 服务名；误配 VITE_API_BASE=http://api:5000/api 时回退为相对路径走 Vite 代理 */
+export function resolveApiBase(): string {
+  const raw = import.meta.env.VITE_API_BASE?.trim();
+  if (!raw) return "/api";
+  if (typeof window !== "undefined" && /^https?:\/\/(api|web)(:\d+)?(\/|$)/i.test(raw)) {
+    return "/api";
+  }
+  return raw;
+}
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE ?? "/api",
+  baseURL: resolveApiBase(),
 });
 
 api.interceptors.request.use((config) => {

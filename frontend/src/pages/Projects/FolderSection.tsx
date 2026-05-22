@@ -2,12 +2,10 @@ import type { ProjectFolderItem, ProjectItem } from "@/types/workspace";
 import { ProjectCard } from "./ProjectCard";
 
 export function FolderSection({
-  workspaceSlug,
   folder,
   projects,
   onNewInFolder,
 }: {
-  workspaceSlug: string;
   folder: ProjectFolderItem;
   projects: ProjectItem[];
   onNewInFolder?: () => void;
@@ -24,7 +22,7 @@ export function FolderSection({
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {projects.map((p) => (
-          <ProjectCard key={p.id} workspaceSlug={workspaceSlug} project={p} />
+          <ProjectCard key={p.id} project={p} />
         ))}
       </div>
     </section>

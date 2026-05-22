@@ -38,7 +38,7 @@ class AnnotationPayload(BaseModel):
     polygons: list[dict[str, Any]] = []
 
 
-@router.get("/")
+@router.get("")
 def list_datasets(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
@@ -69,7 +69,7 @@ def list_datasets(
     return {"ok": True, "data": out}
 
 
-@router.post("/")
+@router.post("")
 def create_dataset(
     body: DatasetCreate,
     db: Annotated[Session, Depends(get_db)],

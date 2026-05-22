@@ -19,7 +19,13 @@ export function disconnectSocket(): void {
   useConnectionStore.getState().setSocketState("offline");
 }
 
-export function connectSocket(): Socket {
+export function connectSocket(): Socket | null {
+  const token = localStorage.getItem("access_token");
+  if (!token) {
+    useConnectionStore.getState().setSocketState("offline");
+    return null;
+  }
+
   if (socket?.connected) return socket;
 
   const url = resolveSocketUrl();

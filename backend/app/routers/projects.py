@@ -41,7 +41,7 @@ def _project_dict(p: Project, extra: dict[str, Any] | None = None) -> dict[str, 
     return out
 
 
-@router.post("/")
+@router.post("")
 def create_project(
     workspace_slug: str,
     body: ProjectCreate,
@@ -80,7 +80,7 @@ def create_project(
     return {"ok": True, "data": _project_dict(project)}
 
 
-@router.get("/")
+@router.get("")
 def list_projects(
     workspace_slug: str,
     db: Annotated[Session, Depends(get_db)],

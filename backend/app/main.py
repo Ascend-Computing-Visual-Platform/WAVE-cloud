@@ -143,7 +143,6 @@ api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
 api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
-api.include_router(projects.router, prefix="/projects", tags=["projects"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
 api.include_router(
     projects.router, prefix="/workspaces/{workspace_slug}/projects", tags=["projects"]

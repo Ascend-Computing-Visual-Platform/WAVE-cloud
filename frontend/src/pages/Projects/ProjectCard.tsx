@@ -5,7 +5,7 @@ import type { ProjectSummary } from "@/types/workspace";
 export function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
-      to={`/datasets`}
+      to={`/datasets?project=${encodeURIComponent(project.id)}`}
       className="block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="flex h-28 items-center justify-center bg-gradient-to-br from-violet-100 to-gray-50">
