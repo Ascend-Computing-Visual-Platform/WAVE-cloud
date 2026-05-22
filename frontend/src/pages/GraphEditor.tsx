@@ -1,4 +1,4 @@
-﻿import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Background,
   Controls,
@@ -147,7 +147,7 @@ export function GraphEditorPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">模型画布（React Flow）</h1>
+        <h1 className="text-xl font-semibold text-foreground">模型画布（React Flow）</h1>
         <p className="mt-1 text-sm text-zinc-400">
           ComfyUI 风格构图；DSL 导出与 workflow 校验已接通。PyTorch 生成走后端算法接口（当前 stub 预览，契约不变）。
         </p>

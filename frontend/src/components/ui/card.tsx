@@ -15,7 +15,7 @@ export function Card({
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-4 rounded-lg bg-card text-card-foreground shadow-(--elevation-1)",
+        "flex flex-col gap-4 rounded-lg border border-border bg-card text-card-foreground shadow-none",
         padding ? "p-6" : "",
         className,
       )}

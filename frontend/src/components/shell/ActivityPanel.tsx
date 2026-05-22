@@ -35,7 +35,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   }, []);
 
   const panelClass =
-    "z-50 w-72 rounded-[var(--radius-md)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--elevation-2)]";
+    "z-50 w-72 rounded-[var(--radius-md)] border border-border bg-popover p-3 text-popover-foreground ";
 
   if (compact) {
     return (

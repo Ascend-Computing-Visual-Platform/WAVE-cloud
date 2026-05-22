@@ -1,10 +1,11 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import ReactMarkdown from "react-markdown";
 
 import remarkGfm from "remark-gfm";
 
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { openProductFeedback } from "@/lib/uiFeedback";
 
 import { sendWorkflowChat } from "@/api/workflowChat";
@@ -43,7 +44,7 @@ function ChatComposer({
   }, [value]);
 
   return (
-    <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-violet-100">
+    <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-ring/25">
       <div className="flex flex-col gap-3 p-4">
         <div className="relative">
           <textarea
@@ -65,26 +66,28 @@ function ChatComposer({
         </div>
         <div className="flex items-center">
           <div className="flex items-center gap-1.5">
-            <button
+            <Button
               type="button"
-              className="btn2 xxsmall flex !h-6 items-center gap-1 rounded-full !border-transparent !bg-muted px-2 text-[11px] font-medium !text-foreground hover:!bg-muted"
+              variant="tonal"
+              size="xs"
+              className="h-6 gap-1 rounded-full px-2 text-[11px]"
               onClick={() => toast.info("当前为工作流 Agent 模式，将自动更新画布步骤")}
             >
               <i className="far fa-bolt text-[11px]" />
-              <span className="text-[11px] font-medium">Agent</span>
-              <i className="far fa-chevron-down scale-75 text-[10px] text-muted-foreground opacity-75" />
-            </button>
+              <span>Agent</span>
+              <i className="far fa-chevron-down scale-75 text-[10px] opacity-75" />
+            </Button>
           </div>
           <div className="ml-auto flex items-center gap-1">
-            <button
+            <Button
               type="button"
-              className="btn2 small primary circle relative"
+              size="icon-sm"
               disabled={busy || !value.trim()}
               aria-label="Send message"
               onClick={onSend}
             >
               <i className="fas fa-arrow-up" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -160,15 +163,17 @@ export function ChatPanel({
         <p className="min-w-0 flex-1 truncate text-sm font-normal text-foreground">
           {workflowTitle}
         </p>
-        <button
+        <Button
           type="button"
-          className="btn2 small ghost relative shrink-0"
+          variant="ghost"
+          size="sm"
+          className="shrink-0"
           aria-label="Feedback"
           onClick={openProductFeedback}
         >
           <i className="far fa-face-smile" />
           <span className="hidden lg:inline">Feedback</span>
-        </button>
+        </Button>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -194,7 +199,7 @@ export function ChatPanel({
                           void send(ex.label);
                         }}
                       >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                           <i className={`far ${ex.icon} text-sm`} aria-hidden="true" />
                         </div>
                         <span className="flex-1 font-medium leading-snug">
@@ -212,7 +217,7 @@ export function ChatPanel({
                     key={m.id}
                     className={`rounded-lg px-3 py-2 text-sm ${
                       m.sender === "user"
-                        ? "ml-8 bg-violet-50 text-foreground"
+                        ? "ml-8 bg-secondary text-secondary-foreground"
                         : "mr-8 bg-muted/50 text-foreground"
                     }`}
                   >

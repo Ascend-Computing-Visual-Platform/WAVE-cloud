@@ -27,7 +27,7 @@ function WorkflowMenuRow({
       <span className={cn("menu-item inactive w-full", danger && "danger")}>
         <span className="menu-item-label flex min-w-0 flex-1 flex-row items-center gap-2">
           <i
-            className={cn("fal fa-fw menu-item-icon shrink-0", icon, danger && "text-destructive")}
+            className={cn("far fa-fw menu-item-icon shrink-0", icon, danger && "text-destructive")}
             aria-hidden
           />
           <span className="min-w-0 flex-1 pt-0.5">{label}</span>
@@ -60,7 +60,7 @@ export function WorkflowCardContextMenu({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          <i className="fal fa-ellipsis-v fa-fw text-sm" aria-hidden />
+          <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <ShellMenuPanel anchor="bottom end">

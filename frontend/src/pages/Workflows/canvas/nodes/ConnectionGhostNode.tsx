@@ -1,0 +1,46 @@
+import { Handle, Position } from "@xyflow/react";
+import { AddBlockPicker } from "../AddBlockPicker";
+import { useWorkflowCanvasActions } from "../useWorkflowCanvasActions";
+
+function GhostBlockSkeleton() {
+  return (
+    <div className="w-[280px] overflow-hidden rounded-lg border border-border bg-card shadow-none">
+      <div className="border-b border-border p-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-muted">
+            <i className="far fa-plus text-lg text-muted-foreground" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 h-3 w-16 rounded bg-muted" />
+            <div className="h-4 w-24 rounded bg-border" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ConnectionGhostNode() {
+  const { addBlockFromPicker, dismissGhost } = useWorkflowCanvasActions();
+
+  return (
+    <div className="relative flex items-start">
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="!h-3 !w-3 !border-0 !bg-transparent opacity-0"
+        isConnectable={false}
+      />
+      <GhostBlockSkeleton />
+      <div
+        className="nodrag nowheel nopan pointer-events-auto absolute top-1/2 left-full ml-4"
+        style={{ transform: "translateY(-50%)" }}
+      >
+        <AddBlockPicker
+          onSelect={(block) => addBlockFromPicker(block)}
+          onClose={dismissGhost}
+        />
+      </div>
+    </div>
+  );
+}

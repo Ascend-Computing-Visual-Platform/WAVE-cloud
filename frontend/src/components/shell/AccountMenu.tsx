@@ -5,6 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { getSessionUsername } from "@/lib/sessionUser";
 import { disconnectSocket } from "@/socket/socketClient";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
 import {
@@ -13,6 +14,7 @@ import {
   ShellMenuSectionTitle,
 } from "./ShellMenuPanel";
 import { ShellUserAvatar } from "./ShellUserAvatar";
+import { ThemeToggle } from "./ThemeToggle";
 
 const RESOURCE_LINKS = [
   { href: "https://github.com", label: "文档", icon: "fa-book" },
@@ -37,7 +39,7 @@ function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
 
 export function AccountMenu() {
   const navigate = useNavigate();
-  const username = localStorage.getItem("username") ?? "用户";
+  const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
   const email = localStorage.getItem("user_email");
 
@@ -73,6 +75,10 @@ export function AccountMenu() {
             email={email}
             size="medium"
           />
+        </div>
+        <ShellMenuDivider />
+        <div className="px-3 py-2" role="none">
+          <ThemeToggle />
         </div>
         <ShellMenuDivider />
         <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>

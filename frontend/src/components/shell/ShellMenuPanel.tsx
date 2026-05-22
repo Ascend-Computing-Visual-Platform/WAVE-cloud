@@ -42,7 +42,7 @@ export function ShellMenuPanel({
       align={align}
       sideOffset={8}
       className={cn(
-        "menu-container z-[60] w-max min-w-[12rem] gap-0 rounded-[var(--radius-md)] border border-border bg-popover p-0 text-popover-foreground shadow-[var(--elevation-2)] ring-0",
+        "menu-container z-[60] w-max min-w-[12rem] gap-0 rounded-[var(--radius-md)] border border-border bg-popover p-0 text-popover-foreground ring-0",
       )}
     >
       {children}

@@ -1,4 +1,3 @@
-﻿import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { deleteWorkflow, type WorkflowSummary } from "@/api/workflows";
@@ -23,7 +22,7 @@ function GraphBlock({
   return (
     <div
       className={cn(
-        "graphBlock flex w-[72%] max-w-[220px] items-center gap-2 rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-2 shadow-[var(--elevation-1)]",
+        "graphBlock flex w-[72%] max-w-[220px] items-center gap-2 rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-2 ",
         borderAccent === "primary"
           ? "border-l-[3px] border-l-primary"
           : "border-l-[3px] border-l-muted-foreground/40",
@@ -104,25 +103,22 @@ function WorkflowPreviewThumb({
 
 export function WorkflowListCard({
   workflow,
+  selected = false,
+  onToggleSelect,
   onDeleted,
 }: {
   workflow: WorkflowSummary;
+  selected?: boolean;
+  onToggleSelect?: (id: string) => void;
   onDeleted?: (id: string) => void;
 }) {
   const href = `/workflows/${encodeURIComponent(workflow.url_slug)}`;
   const displayName = truncateChars(workflow.name, WORKFLOW_NAME_MAX);
-  const [ticked, setTicked] = useState(false);
 
-  async function copyWorkflowId(e: React.MouseEvent) {
+  function handleToggleSelect(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(workflow.id);
-      setTicked(true);
-      toast.success("已复制工作流 ID");
-    } catch {
-      toast.error("复制失败");
-    }
+    onToggleSelect?.(workflow.id);
   }
 
   function handleStar(e: React.MouseEvent) {
@@ -145,10 +141,12 @@ export function WorkflowListCard({
   return (
     <div
       className={cn(
-        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-[var(--elevation-1)] transition-all duration-300",
-        "hover:border-primary/30 hover:bg-[var(--state-hover)] hover:shadow-[var(--elevation-2)]",
+        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card transition-all duration-300",
+        "hover:border-primary/30 hover:bg-[var(--state-hover)]",
+        selected && "border-primary/50 ring-1 ring-primary/30",
       )}
       data-workflow-id={workflow.id}
+      data-selected={selected || undefined}
     >
       <Link
         to={href}
@@ -156,23 +154,30 @@ export function WorkflowListCard({
         aria-label={`打开工作流 ${workflow.name}`}
       />
 
-      {/* 左上角 tick：悬停显示，点击复制 ID */}
-      <div className="absolute left-2 top-2 z-20 group-hover:visible">
+      {/* 左上角：悬停或已选时显示，用于批量选择 */}
+      <div className="absolute left-2 top-2 z-20">
         <button
           type="button"
           className={cn(
             "flex h-5 w-5 items-center justify-center rounded-md border border-[var(--color-purboflow-300)] bg-card/90 transition duration-200",
-            "invisible opacity-0 group-hover:visible group-hover:cursor-copy group-hover:opacity-100",
+            "invisible opacity-0 group-hover:visible group-hover:opacity-100",
             "hover:border-[var(--color-purboflow-400)] hover:bg-primary/15",
-            ticked && "visible border-primary bg-primary/20 opacity-100",
+            selected && "visible border-primary bg-primary/20 opacity-100",
           )}
-          aria-label="复制工作流 ID"
-          title="复制工作流 ID"
-          onClick={copyWorkflowId}
+          aria-label={selected ? "取消选择工作流" : "选择工作流"}
+          aria-pressed={selected}
+          title={selected ? "取消选择" : "选择以批量操作"}
+          onClick={handleToggleSelect}
         >
-          {ticked ? (
-            <i className="far fa-check text-[10px] text-primary" aria-hidden />
-          ) : null}
+          <i
+            className={cn(
+              "text-[10px]",
+              selected
+                ? "far fa-check text-primary"
+                : "far fa-square text-muted-foreground",
+            )}
+            aria-hidden
+          />
         </button>
       </div>
 

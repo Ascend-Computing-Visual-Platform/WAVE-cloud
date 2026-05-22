@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { PRODUCT_NAME } from "@/brand";
+import { Button } from "@/components/ui/button";
 
 export function AgentChatComposer({
   value,
@@ -28,11 +29,11 @@ export function AgentChatComposer({
 
   return (
     <div className="absolute bottom-0 left-0 right-0 z-20">
-      <div className="h-4 bg-gradient-to-t from-white to-transparent" />
+      <div className="h-4 bg-gradient-to-t from-background to-transparent" />
       <div className="bg-background">
         <div className="mx-auto w-full max-w-[742px]">
           <div className="flex flex-col px-4 pb-4 md:px-6 md:pb-8">
-            <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100">
+            <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-ring/25">
               <div className="flex flex-col gap-3 p-4">
                 <div className="relative">
                   <textarea
@@ -55,35 +56,36 @@ export function AgentChatComposer({
                 </div>
                 <div className="flex items-center">
                   <div className="flex items-center gap-1.5">
-                    <div className="btn2 xxsmall !h-6 !gap-1 !rounded-full !border-transparent !bg-muted !px-2 !text-foreground">
+                    <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2 text-[11px] font-medium text-foreground">
                       <i className="far fa-bolt text-[11px]" aria-hidden />
-                      <span className="text-[11px] font-medium">Agent</span>
+                      Agent
                       <i className="far fa-chevron-down scale-75 opacity-75" aria-hidden />
-                    </div>
+                    </span>
                     <span className="hidden text-[10px] text-muted-foreground sm:inline">
                       {PRODUCT_NAME}
                     </span>
                   </div>
                   <div className="ml-auto flex items-center gap-1">
                     {busy && onStop ? (
-                      <button
+                      <Button
                         type="button"
-                        className="btn2 small danger circle relative"
+                        variant="destructive"
+                        size="icon-sm"
                         aria-label="停止生成"
                         onClick={onStop}
                       >
                         <i className="fas fa-stop" aria-hidden />
-                      </button>
+                      </Button>
                     ) : (
-                      <button
+                      <Button
                         type="button"
-                        className="btn2 small primary circle relative"
+                        size="icon-sm"
                         disabled={!canSend}
                         aria-label="发送消息"
                         onClick={onSend}
                       >
                         <i className="fas fa-arrow-up" aria-hidden />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>

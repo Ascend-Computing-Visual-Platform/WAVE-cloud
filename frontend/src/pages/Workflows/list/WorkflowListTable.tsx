@@ -18,7 +18,7 @@ export function WorkflowListTable({ workflows }: { workflows: WorkflowSummary[] 
   return (
     <div id="workflowsContainer" className="w-full pb-4">
       <div className="flow-root">
-        <div className="-my-2 overflow-x-auto rounded-t-xl border border-border bg-card shadow-[var(--elevation-1)]">
+        <div className="-my-2 overflow-x-auto rounded-t-xl border border-border bg-card ">
           <div className="inline-block min-w-full align-middle">
             <Table className="mm-table w-full min-w-max border-collapse">
               <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur-sm [&_tr]:border-b [&_tr]:border-border">

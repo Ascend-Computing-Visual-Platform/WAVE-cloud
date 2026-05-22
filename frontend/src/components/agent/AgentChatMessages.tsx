@@ -55,7 +55,7 @@ export function AgentChatMessages({
             ) : (
               <div key={m.id} className="group/message flex w-full min-w-0 max-w-full justify-start">
                 <div className="flex min-w-0 max-w-[85%] flex-col gap-1">
-                  <div className="max-w-full whitespace-pre-wrap rounded-lg border border-border bg-background px-4 py-3 text-base text-foreground shadow-sm [overflow-wrap:anywhere]">
+                  <div className="max-w-full whitespace-pre-wrap rounded-lg border border-border bg-background px-4 py-3 text-base text-foreground shadow-none [overflow-wrap:anywhere]">
                     {messageText(m.content)}
                   </div>
                 </div>
@@ -72,7 +72,7 @@ export function AgentChatMessages({
           {busy && (
             <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground">
               <span
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-primary animate-bounce"
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-primary animate-bounce"
                 style={{ animationDuration: "1.5s" }}
               >
                 <i className="far fa-sparkles text-xs" aria-hidden />
@@ -99,7 +99,7 @@ export function AgentChatMessages({
           )}
 
           {session?.job_id && (
-            <div className="rounded-lg border border-border bg-background p-4 text-sm shadow-sm">
+            <div className="rounded-lg border border-border bg-background p-4 text-sm shadow-none">
               <div className="font-medium text-foreground">关联训练任务</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
               <div className="mt-3 flex flex-wrap gap-3">

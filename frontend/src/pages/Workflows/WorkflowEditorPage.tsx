@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { toast } from "sonner";
-import { notifyComingSoon, openProductFeedback } from "@/lib/uiFeedback";
+import { openProductFeedback } from "@/lib/uiFeedback";
 
 import { PRODUCT_NAME } from "@/brand";
 
@@ -13,14 +13,17 @@ import { listWorkflows } from "@/api/workflows";
 
 import { loadWorkflow } from "@/api/workflowChat";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
 
 import { useChatStore } from "@/stores/chatStore";
 
 import { useWorkflowStore } from "@/stores/workflowStore";
 
-import { ChatPanel } from "./ChatPanel";
-
+import { AgentChatHistory } from "@/components/agent/AgentChatHistory";
+import { WorkflowConfigureDialog } from "@/components/dialogs/WorkflowConfigureDialog";
+import { ChatPanel } from "./editor/ChatPanel";
 import { WorkflowMainColumn } from "./WorkflowMainColumn";
 
 export function WorkflowEditorPage() {
@@ -41,6 +44,8 @@ export function WorkflowEditorPage() {
   const [workflowName, setWorkflowName] = useState("Custom Workflow");
 
   const [mobileTab, setMobileTab] = useState<"chat" | "assets">("assets");
+  const [configureOpen, setConfigureOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +91,7 @@ export function WorkflowEditorPage() {
   };
 
   const handleConversationHistory = () => {
-    notifyComingSoon("对话历史");
+    setHistoryOpen(true);
   };
 
   const handleFeedback = () => {
@@ -107,33 +112,32 @@ export function WorkflowEditorPage() {
         {/* Mobile top sticky bar */}
         <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2">
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
-              className="btn2 small ghost square relative"
+              variant="ghost"
+              size="icon-sm"
+              className="!rounded-[var(--radius-sm)]"
               aria-label="Back to solutions"
               onClick={() => navigate("/workflows")}
             >
               <i className="far fa-arrow-left" />
-            </button>
-            <button
-              type="button"
-              className="btn2 xsmall primary relative"
-              aria-label="New conversation"
-              onClick={handleNewChat}
-            >
+            </Button>
+            <Button type="button" size="xs" aria-label="New conversation" onClick={handleNewChat}>
               <i className="fas fa-plus" />
               New Chat
-            </button>
+            </Button>
           </div>
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
-              className="btn2 small ghost square relative"
+              variant="ghost"
+              size="icon-sm"
+              className="!rounded-[var(--radius-sm)]"
               aria-label="Conversation history"
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left" />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -159,31 +163,31 @@ export function WorkflowEditorPage() {
             />
           </Link>
           <div className="flex flex-col items-center gap-4">
-            <button
+            <Button
               type="button"
-              className="btn2 xsmall primary circle relative"
+              size="icon-xs"
               aria-label="New conversation"
               onClick={handleNewChat}
             >
               <i className="fas fa-plus" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn2 small ghost square relative"
+              variant="ghost"
+              size="icon-sm"
+              className="!rounded-[var(--radius-sm)]"
               aria-label="Conversation history"
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left" />
-            </button>
+            </Button>
           </div>
           <div className="flex flex-1 flex-col items-center justify-end gap-1">
-            <Link
-              to="/workflows"
-              className="btn2 small ghost square relative"
-              aria-label="Back to solutions"
-            >
-              <i className="far fa-arrow-left" />
-            </Link>
+            <Button variant="ghost" size="icon-sm" className="!rounded-[var(--radius-sm)]" asChild>
+              <Link to="/workflows" aria-label="Back to solutions">
+                <i className="far fa-arrow-left" />
+              </Link>
+            </Button>
           </div>
         </div>
 
@@ -210,6 +214,7 @@ export function WorkflowEditorPage() {
               workflowTitle={workflowName}
               chatOpen={sidebarOpen}
               onToggleChat={() => setSidebarOpen(!sidebarOpen)}
+              onOpenConfigure={() => setConfigureOpen(true)}
             />
           </div>
           <div className="min-h-0 flex-1 md:hidden">
@@ -221,6 +226,7 @@ export function WorkflowEditorPage() {
                 workflowTitle={workflowName}
                 chatOpen={sidebarOpen}
                 onToggleChat={() => setSidebarOpen(true)}
+                onOpenConfigure={() => setConfigureOpen(true)}
               />
             )}
           </div>
@@ -255,14 +261,15 @@ export function WorkflowEditorPage() {
           >
             <i className="far fa-plus text-base" />
           </button>
-          <div className="flex min-w-0 flex-1 items-center rounded-xl bg-purple-100 p-1">
+          <div className="flex min-w-0 flex-1 items-center rounded-[var(--radius-lg)] bg-muted p-1">
             <button
               type="button"
-              className={`flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+              className={cn(
+                "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
                 mobileTab === "chat"
-                  ? "bg-background text-purple-700 shadow-sm"
-                  : "text-purple-400 hover:text-purple-600"
-              }`}
+                  ? "workflow-segment-active"
+                  : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+              )}
               onClick={() => setMobileTab("chat")}
             >
               <i className="far fa-message shrink-0 text-xs" />
@@ -270,11 +277,12 @@ export function WorkflowEditorPage() {
             </button>
             <button
               type="button"
-              className={`flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+              className={cn(
+                "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
                 mobileTab === "assets"
-                  ? "bg-background text-purple-700 shadow-sm"
-                  : "text-purple-400 hover:text-purple-600"
-              }`}
+                  ? "workflow-segment-active"
+                  : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+              )}
               onClick={() => setMobileTab("assets")}
             >
               <i className="far fa-table-cells shrink-0 text-xs" />
@@ -289,18 +297,34 @@ export function WorkflowEditorPage() {
             >
               <i className="far fa-clock-rotate-left text-base" />
             </button>
-            <button
+            <Button
               type="button"
-              className="btn2 small ghost relative"
+              variant="ghost"
+              size="sm"
               aria-label="Feedback"
               onClick={handleFeedback}
             >
               <i className="far fa-face-smile" />
               <span className="hidden lg:inline">Feedback</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>
+
+      <WorkflowConfigureDialog
+        open={configureOpen}
+        onOpenChange={setConfigureOpen}
+        urlSlug={workflowUrl}
+        workflowName={workflowName}
+        workspaceUrlPrefix={`${window.location.origin}/workflows/`}
+        onSaved={({ name }) => setWorkflowName(name)}
+      />
+
+      <AgentChatHistory
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        onSelect={(id) => navigate(`/copilot?session=${encodeURIComponent(id)}`)}
+      />
     </div>
   );
 }

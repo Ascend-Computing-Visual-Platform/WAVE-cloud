@@ -30,6 +30,12 @@ class InviteCreate(BaseModel):
     expires_in_hours: int | None = 168
 
 
+class MemberAdd(BaseModel):
+    username: str | None = None
+    emails: str | None = None
+    role: str = "member"
+
+
 class TeamCreate(BaseModel):
     name: str
     slug: str | None = None

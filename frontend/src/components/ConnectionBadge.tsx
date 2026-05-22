@@ -1,4 +1,4 @@
-﻿import { useConnectionStore } from "@/stores/connectionStore";
+import { useConnectionStore } from "@/stores/connectionStore";
 
 const label: Record<string, string> = {
   online: "实时通道：在线",
@@ -8,7 +8,7 @@ const label: Record<string, string> = {
 
 const cls: Record<string, string> = {
   online: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-  offline: "bg-muted text-muted-foreground ring-1 ring-gray-200",
+  offline: "bg-muted text-muted-foreground ring-1 ring-border",
   reconnecting: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
 };
 

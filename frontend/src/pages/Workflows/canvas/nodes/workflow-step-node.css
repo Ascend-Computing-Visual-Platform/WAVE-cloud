@@ -1,0 +1,24 @@
+.workflow-step-node .workflow-form-fields input[type="text"],
+.workflow-step-node .workflow-form-fields input[type="number"],
+.workflow-step-node .workflow-form-fields select {
+  height: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.workflow-step-node .stepNodeAccent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+  background: var(--primary);
+  opacity: 0;
+}
+
+.workflow-step-node.selected .stepNodeAccent,
+.workflow-step-node.group:hover .stepNodeAccent {
+  opacity: 1;
+}

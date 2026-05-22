@@ -76,32 +76,26 @@ backend/
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
 | `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
-<<<<<<< Updated upstream
-| `/api/workspaces` | `routers/workspaces.py` | workspaces（列表/创建；无成员则无则种子默认工作区） |
-| `/api/projects` | `routers/projects.py` | projects（按工作区列表/创建） |
-| `/api/workspaces` | `routers/workspaces.py` | 工作区列表/创建、`/{id}/usage` 额度、`/{id}/members` 成员 |
+| `/api/workspaces` | `routers/workspaces.py` | 工作区列表/创建、成员、额度 |
 | `/api/activity` | `routers/activity.py` | 活动流（任务 + Copilot 会话） |
-| `/api/workflows` | `routers/workflows_api.py` | workflows（`POST /chat` 规则更新；`GET/POST /{url_slug}` 保存 spec） |
+| `/api/workflows` | `routers/workflows_api.py` | 工作流列表、`/chat`、按 `url_slug` 读写 spec |
+| `/api/workspaces/{workspace_slug}/projects` | `routers/projects.py` | 项目、文件夹 |
+| `/api/workspaces/{workspace_slug}/teams` | `routers/teams.py` | 团队 |
+| `/api/workspaces/{workspace_slug}/roles` | `routers/custom_roles.py` | 自定义角色 |
+| `/api/deploy` | `routers/deploy.py` | API Key、推理 stub |
+| `/api/chat`、`/api/workflow/*` | `routers/workflows.py` | 遗留聊天与按 `workflow_id` 存取（与上并存） |
 
-### Workflows API（摘要）
+### Workflows API（`workflows_api.py`，前缀 `/api/workflows`）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
+| GET | `/api/workflows/` | 列表 |
+| POST | `/api/workflows/` | 创建 |
 | POST | `/api/workflows/chat` | Body: `{ message, workflow? }` → `{ reply, updatedWorkflow? }` |
 | GET | `/api/workflows/{url_slug}` | 返回 JSON spec；无记录时默认 inputs/steps/outputs |
 | POST | `/api/workflows/{url_slug}` | Body: `{ spec, name? }` 持久化到 `saved_workflows` |
 
-ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_models.py`）。当前 lifespan 仍 `create_all`，生产建议 W8 起 Alembic。
-=======
-| `/api/workspaces` | `routers/workspaces.py` | 工作区、成员、邀请 |
-| `/api/workspaces/{slug}/projects` | `routers/projects.py` | 项目、文件夹 |
-| `/api/workspaces/{slug}/teams` | `routers/teams.py` | 团队 |
-| `/api/workspaces/{slug}/roles` | `routers/custom_roles.py` | 自定义角色 |
-| `/api/deploy` | `routers/deploy.py` | API Key、推理 stub |
-| `/api/chat`、`/api/workflow/*` | `routers/workflows.py` | Workflows 聊天与持久化 |
-
-ORM 扩展见 `db_models.py`：`Workspace`、`Project`、`SavedWorkflow` 等；开发环境 `create_all` 自动建表。
->>>>>>> Stashed changes
+ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_models.py`）。lifespan 中 `create_all` + `ensure_saved_workflows_schema`；生产建议 W8 起 Alembic。
 
 ## 完整端点表
 
