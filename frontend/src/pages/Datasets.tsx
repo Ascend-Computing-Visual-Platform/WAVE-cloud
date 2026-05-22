@@ -1,6 +1,10 @@
 ﻿import { useCallback, useEffect, useState, startTransition } from "react";
 import { Link } from "react-router-dom";
 import { createDataset, listDatasets, uploadDatasetImage } from "@/api/datasets";
+import { Btn } from "@/components/ui/Btn";
+import { Card } from "@/components/ui/card";
+import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
 import type { DatasetItem } from "@/types/api";
 
 export function DatasetsPage() {
@@ -59,47 +63,42 @@ export function DatasetsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-white">数据集（Label Studio 风格）</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            创建项目、上传图片至 OBS/本地、在标注页按任务队列标注并导出 JSON。
-          </p>
-        </div>
-      </div>
-      <div className="mb-6 rounded-xl border border-white/10 bg-zinc-900/30 p-4">
+    <PageContainer>
+      <PageHeader
+        title="数据集"
+        description="创建项目、上传图片、在标注页按任务队列标注并导出 JSON。"
+      />
+      <Card className="mb-6">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm text-zinc-300">
+          <label className="text-sm text-muted-foreground">
             名称
             <input
-              className="mt-1 block w-56 rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+              className="mt-1 block w-56 rounded-lg border border-border px-3 py-2 text-sm"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
             />
           </label>
-          <label className="text-sm text-zinc-300">
+          <label className="text-sm text-muted-foreground">
             标签（逗号分隔）
             <input
-              className="mt-1 block w-64 rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+              className="mt-1 block w-64 rounded-lg border border-border px-3 py-2 text-sm"
               value={labels}
               onChange={(e) => setLabels(e.target.value)}
             />
           </label>
-          <button
-            type="button"
-            disabled={creating}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-40"
-            onClick={() => void onCreate()}
-          >
+          <Btn disabled={creating} onClick={() => void onCreate()}>
             {creating ? "创建中…" : "新建数据集"}
-          </button>
+          </Btn>
         </div>
-      </div>
-      {error ? <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</div> : null}
-      <div className="overflow-hidden rounded-xl border border-white/10 bg-zinc-900/30">
+      </Card>
+      {error ? (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      ) : null}
+      <Card className="overflow-hidden !p-0">
         <table className="w-full border-collapse text-sm">
-          <thead className="bg-black/30 text-left text-xs uppercase tracking-wide text-zinc-400">
+          <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-3">名称</th>
               <th className="px-4 py-3">图片数</th>
@@ -110,26 +109,26 @@ export function DatasetsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-zinc-300" colSpan={4}>
+                <td className="px-4 py-6 text-muted-foreground" colSpan={4}>
                   加载中…
                 </td>
               </tr>
             ) : null}
             {!loading && items.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-zinc-300" colSpan={4}>
+                <td className="px-4 py-6 text-muted-foreground" colSpan={4}>
                   暂无数据
                 </td>
               </tr>
             ) : null}
             {items.map((d) => (
-              <tr key={d.id} className="border-t border-white/10">
-                <td className="px-4 py-3 text-white">{d.name}</td>
-                <td className="px-4 py-3 text-zinc-300">{d.image_count}</td>
-                <td className="px-4 py-3 text-zinc-300">{new Date(d.updated_at).toLocaleString()}</td>
+              <tr key={d.id} className="border-t border-border">
+                <td className="px-4 py-3 text-foreground">{d.name}</td>
+                <td className="px-4 py-3 text-muted-foreground">{d.image_count}</td>
+                <td className="px-4 py-3 text-muted-foreground">{new Date(d.updated_at).toLocaleString()}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="cursor-pointer text-sm text-zinc-300 hover:text-white">
+                    <label className="cursor-pointer text-sm text-primary hover:underline">
                       上传图片
                       <input
                         type="file"
@@ -141,7 +140,7 @@ export function DatasetsPage() {
                         }}
                       />
                     </label>
-                    <Link className="text-indigo-300 hover:text-indigo-200" to={`/datasets/${d.id}/annotate`}>
+                    <Link className="text-primary hover:underline" to={`/datasets/${d.id}/annotate`}>
                       标注工作台
                     </Link>
                   </div>
@@ -150,7 +149,7 @@ export function DatasetsPage() {
             ))}
           </tbody>
         </table>
-      </div>
-    </div>
+      </Card>
+    </PageContainer>
   );
 }

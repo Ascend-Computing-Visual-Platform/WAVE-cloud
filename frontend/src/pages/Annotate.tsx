@@ -150,8 +150,8 @@ export function AnnotatePage() {
     <div className="mx-auto max-w-6xl">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-white">标注工作台</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <h1 className="text-xl font-semibold text-foreground">标注工作台</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             数据集 <span className="text-zinc-200">{datasetId}</span> · 任务{" "}
             <span className="text-zinc-200">
               {completed}/{tasks.length}
@@ -162,7 +162,7 @@ export function AnnotatePage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15 disabled:opacity-40"
+            className="rounded-md bg-background/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-background/15 disabled:opacity-40"
             disabled={exporting}
             onClick={() => void onExport()}
           >
@@ -170,7 +170,7 @@ export function AnnotatePage() {
           </button>
           <button
             type="button"
-            className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15"
+            className="rounded-md bg-background/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-background/15"
             onClick={() => navigate("/datasets")}
           >
             返回数据集

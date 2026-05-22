@@ -1,4 +1,4 @@
-import { api, isMockEnabled, unwrapApi } from "@/api/client";
+import { api, isMockEnabled, resolveApiBase, unwrapApi } from "@/api/client";
 import {
   mockCopilotApprove,
   mockCopilotMessage,
@@ -86,7 +86,7 @@ export function streamCopilotMessage(
   onDone: () => void,
   onError: (err: Error) => void,
 ): () => void {
-  const base = import.meta.env.VITE_API_BASE ?? "/api";
+  const base = resolveApiBase();
   const token = localStorage.getItem("access_token");
   const controller = new AbortController();
 

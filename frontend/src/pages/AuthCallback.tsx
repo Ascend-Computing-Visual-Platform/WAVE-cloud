@@ -4,6 +4,7 @@ import {
   githubExchangeCode,
   huaweiConsumerExchangeCode,
   huaweiExchangeCode,
+  persistUserSession,
   wechatExchangeCode,
 } from "@/api/auth";
 
@@ -52,9 +53,8 @@ export function AuthCallbackPage() {
         const exchangeFn = getExchangeFn(provider);
         const res = await exchangeFn(code);
         if (cancelled) return;
-        localStorage.setItem("access_token", res.access_token);
-        localStorage.setItem("username", res.user.username);
-        navigate("/datasets", { replace: true });
+        persistUserSession(res);
+        navigate("/home", { replace: true });
       } catch (e) {
         if (!cancelled) setMsg(e instanceof Error ? e.message : "交换令牌失败");
       }

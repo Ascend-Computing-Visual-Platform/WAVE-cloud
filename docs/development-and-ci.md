@@ -69,6 +69,13 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 
 工作目录为 `backend/`；`.env` 放在**仓库根**即可被 `config.py` 加载。
 
+数据库结构变更（工作区/团队/项目等）请使用 Alembic：
+
+```bash
+cd backend
+python -m alembic upgrade head
+```
+
 > 必须使用 **`asgi_app`** 才能启用 Socket.IO；`app.main:app` 仅 REST，监控页 Socket 会一直 offline。
 
 ### 训练监控联调（Socket + Agent）

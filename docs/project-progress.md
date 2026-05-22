@@ -7,9 +7,9 @@
 | 文档类型 | 愿景对齐 + 当前进度快照 |
 | 愿景来源 | 架构设计文档（2025 年 5 月） |
 | 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026 年 5 月（以本仓库 `main` 实现为准） |
+| 最后对齐 | 2026-05-20（以本仓库 `main` 实现为准） |
 
-> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
+> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
 
 ---
 
@@ -49,16 +49,16 @@
 
 ```mermaid
 pie title 四层能力加权完成度（估算）
-    "表现与交互层" : 78
-    "控制与路由层" : 62
+    "表现与交互层" : 85
+    "控制与路由层" : 65
     "资产与存储层" : 55
     "计算执行层" : 20
 ```
 
 | 维度 | 状态 | 完成度（估算） | 说明 |
 |------|------|----------------|------|
-| 表现与交互层 | 🟡 进行中 | **~78%** | 任务↔监控联动、按 job 过滤 Socket；图编辑算法接口仍为 stub |
-| 控制与路由层 | 🟡 进行中 | **~62%** | 任务 GET/start/migrate + Socket + Agent 上报；**DSL 算法接口未改** |
+| 表现与交互层 | 🟡 进行中 | **~85%** | Roboflow 壳层 + Workflows Solutions 三栏；α 主路径页面在架；Annotate 画布区仍为深色工作台 |
+| 控制与路由层 | 🟡 进行中 | **~65%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
 | 计算执行层 | 🔴 早期 | **~20%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本 |
 | **四条数据流** | 🟡 | **~50%** | 3.1/3.3 联调路径可演示；3.2 算法占位；3.4 仅 migrate 状态 |
@@ -81,9 +81,10 @@ pie title 四层能力加权完成度（估算）
 | 模型文件管理 | 🟢 | `ModelsPage` + `/api/models` |
 | 训练仓库绑定 | 🟡 | `TrainReposPage`；元数据无 token 时为 stub |
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
+| 工作区 / 项目 / Workflows UI | 🟡 | `/workspaces`、`/projects`、`/workflows`（Roboflow 风格）；设置 Tab 为占位 |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
-**前端路由速查**：见 [frontend.md](frontend.md)。
+**前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
 
 ### 3.2 控制与路由层 (Control & Routing Layer)
 
@@ -97,6 +98,8 @@ pie title 四层能力加权完成度（估算）
 | 实时推送 (Socket.io) | 🟢 | `app/realtime.py` + `asgi_app`；`job:metrics` / `job:log` |
 | Agent 上报入口 | 🟢 | `POST /api/jobs/{id}/metrics|logs` + `JOB_AGENT_SECRET` |
 | 大模型 / CodeArts AI 编排 | 🟡 | **Copilot**（LangGraph）已入库；见 [copilot.md](copilot.md)；CodeArts AI 生成/审查未接 |
+| 工作区 / 项目 API | 🟡 | `GET/POST /api/workspaces`、`/api/projects`；首访自动建默认工作区 |
+| 工作流保存 / 规则 Chat | 🟡 | `GET/POST /api/workflows/{slug}`、`POST /api/workflows/chat`（关键词改 steps，非 LLM） |
 
 **启动要求**：生产与联调须 `uvicorn app.main:asgi_app`（见 [development-and-ci.md](development-and-ci.md)）。
 
