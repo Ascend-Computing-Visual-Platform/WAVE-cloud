@@ -4,75 +4,102 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV_DIR="$ROOT/backend/.venv"
 
+log() {
+  echo "[WAVE-CI] $*" >&2
+}
+
 resolve_venv_python() {
   if [ -x "$VENV_DIR/bin/python" ]; then
     echo "$VENV_DIR/bin/python"
     return 0
   fi
-  if [ -f "$VENV_DIR/Scripts/python.exe" ]; then
+  if [ -x "$VENV_DIR/Scripts/python.exe" ]; then
     echo "$VENV_DIR/Scripts/python.exe"
     return 0
   fi
-  if [ -f "$VENV_DIR/Scripts/python" ]; then
+  if [ -x "$VENV_DIR/Scripts/python" ]; then
     echo "$VENV_DIR/Scripts/python"
     return 0
   fi
   return 1
 }
 
+is_valid_python() {
+  local py="$1"
+  [ -n "$py" ] && [ -x "$py" ] && "$py" -c "import sys" >/dev/null 2>&1
+}
+
 create_venv_if_missing() {
-  if resolve_venv_python >/dev/null; then
+  local py
+  py="$(resolve_venv_python 2>/dev/null || true)"
+  if is_valid_python "$py"; then
     return 0
   fi
-  echo "✨ [WAVE-CI] 创建 backend/.venv（避免 WSL/Debian 系统 Python 的 PEP 668 限制）…"
-  for creator in python3 python py; do
-    if ! command -v "$creator" &>/dev/null; then
-      continue
-    fi
-    if [ "$creator" = "py" ]; then
-      if "$creator" -3.12 -m venv "$VENV_DIR" 2>/dev/null; then
-        return 0
-      fi
-      if "$creator" -m venv "$VENV_DIR" 2>/dev/null; then
-        return 0
-      fi
-    else
-      if "$creator" -m venv "$VENV_DIR" 2>/dev/null; then
-        return 0
-      fi
+
+  if [ -d "$VENV_DIR" ]; then
+    log "Removing invalid backend/.venv (e.g. Windows layout on Linux runner)"
+    rm -rf "$VENV_DIR"
+  fi
+
+  log "Creating backend/.venv"
+  local creator=""
+  for c in python3 python; do
+    if command -v "$c" &>/dev/null; then
+      creator="$c"
+      break
     fi
   done
-  echo "❌ 无法创建 backend/.venv。请手动执行: python3 -m venv backend/.venv" >&2
-  exit 1
+  if [ -z "$creator" ] && command -v py &>/dev/null; then
+    creator="py"
+  fi
+  if [ -z "$creator" ]; then
+    log "ERROR: no python3/python found to create venv"
+    exit 1
+  fi
+
+  if [ "$creator" = "py" ]; then
+    "$creator" -3.12 -m venv "$VENV_DIR" || "$creator" -m venv "$VENV_DIR"
+  else
+    "$creator" -m venv "$VENV_DIR"
+  fi
+
+  py="$(resolve_venv_python)"
+  if ! is_valid_python "$py"; then
+    log "ERROR: venv creation failed at $VENV_DIR"
+    exit 1
+  fi
 }
 
 select_python_exe() {
-  # 显式指定时优先（调试 / CI 覆盖）
   if [ -n "${WAVE_CI_PYTHON:-}" ]; then
+    if ! is_valid_python "$WAVE_CI_PYTHON"; then
+      log "ERROR: WAVE_CI_PYTHON is not executable: $WAVE_CI_PYTHON"
+      exit 1
+    fi
     echo "$WAVE_CI_PYTHON"
     return 0
   fi
 
   create_venv_if_missing
+
   local venv_py
   venv_py="$(resolve_venv_python)"
-  if [ -n "$venv_py" ]; then
+  if is_valid_python "$venv_py"; then
     echo "$venv_py"
     return 0
   fi
 
-  # Conda 已激活时可用当前环境（可选）
-  if [ -n "${CONDA_PREFIX:-}" ] && [ -x "$CONDA_PREFIX/bin/python" ]; then
+  if [ -n "${CONDA_PREFIX:-}" ] && is_valid_python "$CONDA_PREFIX/bin/python"; then
     echo "$CONDA_PREFIX/bin/python"
     return 0
   fi
 
-  echo "❌ 未找到可用的 Python 虚拟环境。" >&2
+  log "ERROR: no usable Python virtualenv"
   exit 1
 }
 
 PYTHON_EXE="$(select_python_exe)"
-echo "✨ [WAVE-CI] 正在使用 Python 解释器: $($PYTHON_EXE --version 2>&1)"
+log "Using Python: $($PYTHON_EXE --version 2>&1)"
 
 # 1. 前端体检
 cd "$ROOT/frontend"
