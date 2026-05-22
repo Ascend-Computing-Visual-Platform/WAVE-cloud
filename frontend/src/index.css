@@ -175,3 +175,66 @@ i.far {
   background: var(--color-brand-muted);
   color: var(--color-brand);
 }
+
+/* Touch-friendly interaction styles */
+/* Ensure minimum tap target size of 44×44px */
+@layer components {
+  .touch-target {
+    @apply min-h-11 min-w-11;
+  }
+
+  /* Remove tap highlight on touch devices */
+  @supports ((-webkit-touch-callout: none)) {
+    *:not(input):not(textarea) {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    input,
+    textarea,
+    [contenteditable] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
+
+  /* Prevent zoom on input focus for iOS */
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="search"],
+  textarea,
+  select {
+    @apply text-base;
+    /* Font size >= 16px prevents iOS auto-zoom on focus */
+    font-size: 16px;
+  }
+
+  /* Remove hover states on touch devices */
+  @media (hover: none) {
+    button:not(.hover-enabled):hover,
+    a:not(.hover-enabled):hover {
+      @apply opacity-100;
+      background-color: inherit;
+    }
+  }
+
+  /* Responsive padding helpers */
+  .responsive-pad-sm {
+    @apply p-2 sm:p-4 md:p-6;
+  }
+
+  .responsive-pad-md {
+    @apply p-3 sm:p-5 md:p-7;
+  }
+
+  .responsive-gap-sm {
+    @apply gap-2 sm:gap-3 md:gap-4;
+  }
+
+  .responsive-gap-md {
+    @apply gap-3 sm:gap-4 md:gap-6;
+  }
+}
