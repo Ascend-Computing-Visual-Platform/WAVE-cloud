@@ -6,14 +6,10 @@ from fastapi.testclient import TestClient
 def test_workspace_usage_and_members(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
-    # Create a workspace first (new API doesn't auto-create)
-    created = client.post(
-        "/api/workspaces/",
-        headers=auth_headers,
-        json={"display_name": "Test Workspace"},
-    )
-    assert created.status_code == 200
-    ws_slug = created.json()["data"]["slug"]
+    listed0 = client.get("/api/workspaces/", headers=auth_headers)
+    assert listed0.status_code == 200
+    assert len(listed0.json()["data"]) >= 1
+    ws_slug = listed0.json()["data"][0]["slug"]
 
     listed = client.get("/api/workspaces/", headers=auth_headers)
     assert listed.status_code == 200

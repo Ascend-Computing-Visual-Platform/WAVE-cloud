@@ -18,6 +18,7 @@ from app.routers._workspace_utils import (
     workspace_counts,
 )
 from app.schemas.workspace import WorkspaceCreate, WorkspaceUpdate
+from app.services.default_workspace import ensure_default_workspace, visibility_to_plan
 from app.services.permission_resolver import get_workspace_member
 
 router = APIRouter()
@@ -30,9 +31,11 @@ def _workspace_dict(
         "id": ws.id,
         "slug": ws.slug,
         "display_name": ws.display_name,
+        "name": ws.display_name,
         "description": ws.description,
         "avatar_url": ws.avatar_url,
         "visibility": ws.visibility,
+        "plan": visibility_to_plan(ws.visibility),
         "owner_id": ws.owner_id,
         "created_at": ws.created_at.isoformat() if ws.created_at else None,
         "updated_at": ws.updated_at.isoformat() if ws.updated_at else None,
@@ -76,6 +79,7 @@ def list_workspaces(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    ensure_default_workspace(db, user)
     rows = db.execute(
         select(Workspace, WorkspaceMember.role)
         .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)

@@ -5,9 +5,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
 import { listActivity, type ActivityItem } from "@/api/activity";
 import { shellNavLinkClass } from "./NavLinkItem";
-import { cn } from "@/lib/utils";
+import { cn, truncateChars } from "@/lib/utils";
+
+const ACTIVITY_TITLE_MAX = 36;
+const ACTIVITY_STATUS_MAX = 10;
 
 export function ActivityPanel({ compact }: { compact?: boolean }) {
   const [items, setItems] = useState<ActivityItem[]>([]);
@@ -15,16 +19,16 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      try {
-        const list = await listActivity(8);
+    void listActivity(8)
+      .then((list) => {
         if (!cancelled) setItems(list);
-      } catch {
+      })
+      .catch(() => {
         if (!cancelled) setItems([]);
-      } finally {
+      })
+      .finally(() => {
         if (!cancelled) setLoading(false);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
@@ -37,13 +41,15 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
     return (
       <Popover>
         <PopoverTrigger asChild>
-          <button
+          <Button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground"
             aria-label="活动"
           >
-            <i className="far fa-bell text-sm" />
-          </button>
+            <i className="far fa-bell text-sm" aria-hidden />
+          </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
           <ActivityList items={items} loading={loading} />
@@ -94,28 +100,29 @@ function ActivityList({
           <li key={`${item.type}-${item.id}`}>
             <Link
               to={item.href}
-              className="flex items-center gap-2 rounded-full px-2 py-1.5 text-xs text-foreground hover:bg-[var(--state-hover)]"
+              className="flex h-9 min-h-9 items-center gap-2 rounded-full px-2 py-1.5 text-xs text-foreground hover:bg-[var(--state-hover)]"
+              title={item.title}
             >
               <i
-                className={`far fa-fw shrink-0 text-muted-foreground ${
-                  item.type === "copilot" ? "fa-sparkles" : "fa-list-check"
-                }`}
+                className={cn(
+                  "far fa-fw size-4 shrink-0 text-muted-foreground",
+                  item.type === "copilot" ? "fa-sparkles" : "fa-list-check",
+                )}
                 aria-hidden
               />
-              <span className="min-w-0 flex-1">
-                <span className="font-medium">{item.title}</span>
-                <span className="ml-2 text-muted-foreground">{item.status}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {truncateChars(item.title, ACTIVITY_TITLE_MAX)}
+              </span>
+              <span className="w-14 shrink-0 truncate text-right text-muted-foreground capitalize">
+                {truncateChars(item.status, ACTIVITY_STATUS_MAX)}
               </span>
             </Link>
           </li>
         ))}
       </ul>
-      <Link
-        to="/jobs"
-        className="mt-2 block text-center text-xs text-primary hover:underline"
-      >
-        查看全部 →
-      </Link>
+      <Button variant="link" size="xs" className="mt-2 h-auto w-full p-0" asChild>
+        <Link to="/jobs">查看全部 →</Link>
+      </Button>
     </>
   );
 }
