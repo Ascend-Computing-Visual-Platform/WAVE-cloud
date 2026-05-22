@@ -113,7 +113,7 @@ export function WorkflowsListPage() {
     <div className="flex h-full w-full flex-col gap-2 overflow-y-auto bg-background px-6 md:px-8">
       <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4 pt-5 md:pt-8">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <div className="flex w-full flex-row items-center gap-1">
+          <div className="flex items-center gap-1">
             <h1 className="!m-0 text-xl font-medium text-foreground">工作流</h1>
             <Button
               type="button"
@@ -198,12 +198,11 @@ export function WorkflowsListPage() {
             <i className="far fa-plus shrink-0" aria-hidden />
             <span>{creating ? "创建中…" : "创建工作流"}</span>
           </Button>
-          <div className="ml-auto flex items-center gap-3">
-            <div
-              className="inline-flex rounded-full border border-border bg-muted/40 p-0.5"
-              role="group"
-              aria-label="视图切换"
-            >
+          <div
+            className="ml-auto inline-flex rounded-full border border-border bg-muted/40 p-0.5"
+            role="group"
+            aria-label="视图切换"
+          >
               <Button
                 type="button"
                 variant={view === "list" ? "tonal" : "ghost"}
@@ -226,7 +225,6 @@ export function WorkflowsListPage() {
               >
                 <i className="far fa-th" aria-hidden />
               </Button>
-            </div>
           </div>
         </div>
 

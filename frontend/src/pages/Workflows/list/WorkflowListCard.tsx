@@ -169,15 +169,9 @@ export function WorkflowListCard({
           title={selected ? "取消选择" : "选择以批量操作"}
           onClick={handleToggleSelect}
         >
-          <i
-            className={cn(
-              "text-[10px]",
-              selected
-                ? "far fa-check text-primary"
-                : "far fa-square text-muted-foreground",
-            )}
-            aria-hidden
-          />
+          {selected ? (
+            <i className="far fa-check text-[10px] text-primary" aria-hidden />
+          ) : null}
         </button>
       </div>
 

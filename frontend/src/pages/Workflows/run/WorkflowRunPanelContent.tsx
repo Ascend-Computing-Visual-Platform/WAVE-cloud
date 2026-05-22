@@ -137,16 +137,21 @@ export function WorkflowRunMediaInput({
     <div
       className={cn(
         "min-h-0 flex-1 overflow-y-auto",
-        variant === "sidebar" ? "px-4 py-3" : "px-0 py-0",
+        variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
       )}
     >
-      <div className="flex flex-col gap-2">
+      <div
+        className={cn(
+          "flex flex-col gap-2",
+          variant === "preview" && "min-h-0 w-full flex-1",
+        )}
+      >
         {variant === "sidebar" ? (
           <div className="text-xs font-medium text-muted-foreground">Media</div>
         ) : null}
         <div
           className={cn(
-            "flex w-full gap-1 overflow-x-auto p-1",
+            "flex w-full shrink-0 gap-1 overflow-x-auto p-1",
             variant === "preview"
               ? "rounded-[var(--radius-md)] bg-muted"
               : "rounded-lg bg-muted",
@@ -180,7 +185,7 @@ export function WorkflowRunMediaInput({
             className={cn(
               "group relative overflow-hidden transition-colors",
               variant === "preview"
-                ? "flex min-h-[200px] cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-border bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
+                ? "flex min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-border bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
                 : "rounded-lg border-2 border-dashed border-border bg-gradient-to-br from-muted/50 to-muted p-6 hover:border-primary/50",
             )}
             onClick={onDropzoneClick}
@@ -214,10 +219,15 @@ export function WorkflowRunMediaInput({
             )}
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground">
+          <p
+            className={cn(
+              "rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground",
+              variant === "preview" && "flex min-h-0 flex-1 items-center justify-center",
+            )}
+          >
             {tab === "webcam"
               ? "Webcam capture is not available yet."
-              : "Connect an RTSP stream URL to run on live video."}
+              : "Connect a stream URL to run on live video."}
           </p>
         )}
       </div>
@@ -321,7 +331,7 @@ function PreviewFileDropzone({
 }) {
   return (
     <div
-      className="flex w-full flex-1 flex-col items-center justify-center gap-4"
+      className="flex h-full min-h-0 w-full flex-1 flex-col items-center justify-center gap-4"
       onClick={(e) => e.stopPropagation()}
     >
       {previewUrl ? (

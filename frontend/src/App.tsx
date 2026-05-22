@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
@@ -51,6 +51,10 @@ const WorkspaceMembersTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/MembersTab");
   return { default: m.WorkspaceMembersTab };
 });
+const AccountLoginTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/AccountLoginTab");
+  return { default: m.AccountLoginTab };
+});
 const JoinWorkspacePage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/JoinWorkspacePage");
   return { default: m.JoinWorkspacePage };
@@ -62,6 +66,14 @@ const WorkspaceTeamsTab = lazy(async () => {
 const WorkspaceRolesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/RolesTab");
   return { default: m.WorkspaceRolesTab };
+});
+const WorkspaceTrashTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/TrashTab");
+  return { default: m.WorkspaceTrashTab };
+});
+const WorkspacePlanBillingTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/PlanBillingTab");
+  return { default: m.WorkspacePlanBillingTab };
 });
 const TrainPage = lazy(async () => {
   const m = await import("@/pages/Train/index");
@@ -128,10 +140,13 @@ export default function App() {
               <Route path="universe/:id" element={<UniverseDetailPage />} />
               <Route path="join/:token" element={<JoinWorkspacePage />} />
               <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
-                <Route index element={<Navigate to="members" replace />} />
+                <Route index element={<Navigate to="account" replace />} />
+                <Route path="account" element={<AccountLoginTab />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
                 <Route path="roles" element={<WorkspaceRolesTab />} />
+                <Route path="trash" element={<WorkspaceTrashTab />} />
+                <Route path="plan" element={<WorkspacePlanBillingTab />} />
               </Route>
               <Route path="datasets" element={<DatasetsPage />} />
               <Route path="datasets/:datasetId/annotate" element={<AnnotatePage />} />

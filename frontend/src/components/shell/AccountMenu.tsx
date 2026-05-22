@@ -1,38 +1,38 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { disconnectSocket } from "@/socket/socketClient";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
 import {
+  ShellMenuAction,
   ShellMenuDivider,
   ShellMenuPanel,
   ShellMenuSectionTitle,
 } from "./ShellMenuPanel";
+import { shellMenuRowClass } from "./shellNavLinkClass";
 import { ShellUserAvatar } from "./ShellUserAvatar";
 import { ThemeToggle } from "./ThemeToggle";
+import { cn } from "@/lib/utils";
 
 const RESOURCE_LINKS = [
   { href: "https://github.com", label: "文档", icon: "fa-book" },
   { href: "https://github.com", label: "社区论坛", icon: "fa-comments" },
-  { href: "https://github.com", label: "更新日志", icon: "fa-list-check" },
+  { href: "https://github.com", label: "更新日志", icon: "fa-clipboard-list" },
 ] as const;
 
 function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
   return (
-    <div className="menu-item-row" role="menuitem" aria-disabled="true">
-      <span className="menu-item inactive pointer-events-none opacity-50">
+    <div className="flex w-full items-center" role="menuitem" aria-disabled="true">
+      <span className={cn(shellMenuRowClass({ disabled: true }), "min-w-0 flex-1")}>
         <ShellMenuItemLabel icon={icon}>{label}</ShellMenuItemLabel>
       </span>
-      <div className="mr-3 flex shrink-0 items-center justify-center">
-        <div className="chip square yellow">
-          <i className="fas fa-lock" aria-hidden />
-        </div>
-      </div>
+      <span
+        className="mr-3 flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--color-credits-bg)] text-[var(--color-credits-border)]"
+        aria-hidden
+      >
+        <i className="fas fa-lock text-[0.625rem]" />
+      </span>
     </div>
   );
 }
@@ -68,7 +68,7 @@ export function AccountMenu() {
         </Button>
       </DropdownMenuTrigger>
       <ShellMenuPanel anchor="right end">
-        <div className="menu-item !cursor-default !py-3" role="none">
+        <div className="flex w-full cursor-default items-center gap-2 px-3 py-3" role="none">
           <ShellUserAvatar
             username={username}
             avatarUrl={avatarUrl}
@@ -81,50 +81,47 @@ export function AccountMenu() {
           <ThemeToggle />
         </div>
         <ShellMenuDivider />
-        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
-          <Link to="/workspace-settings/members" className="menu-item inactive">
-            <ShellMenuItemLabel icon="fa-user">账户设置</ShellMenuItemLabel>
+        <ShellMenuAction asChild>
+          <Link to="/workspace-settings/account" className={shellMenuRowClass()}>
+            <ShellMenuItemLabel icon="fa-gear">账户设置</ShellMenuItemLabel>
           </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="p-0 focus:bg-transparent"
-          onSelect={signOut}
-        >
-          <span className="menu-item inactive">
+        </ShellMenuAction>
+        <ShellMenuAction asChild onSelect={signOut}>
+          <button type="button" className={shellMenuRowClass()}>
             <ShellMenuItemLabel icon="fa-right-from-bracket">退出登录</ShellMenuItemLabel>
-          </span>
-        </DropdownMenuItem>
+          </button>
+        </ShellMenuAction>
         <ShellMenuDivider />
         <ShellMenuSectionTitle>资源</ShellMenuSectionTitle>
         {RESOURCE_LINKS.map((link) => (
-          <DropdownMenuItem key={link.label} className="p-0 focus:bg-transparent" asChild>
+          <ShellMenuAction key={link.label} asChild>
             <a
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="menu-item inactive"
+              className={shellMenuRowClass()}
             >
               <ShellMenuItemLabel icon={link.icon}>{link.label}</ShellMenuItemLabel>
             </a>
-          </DropdownMenuItem>
+          </ShellMenuAction>
         ))}
         <ShellMenuDivider />
         <ShellMenuSectionTitle>获取帮助</ShellMenuSectionTitle>
-        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
-          <a href="mailto:support@wave.local" className="menu-item inactive">
-            <ShellMenuItemLabel icon="fa-pencil">发送反馈</ShellMenuItemLabel>
+        <ShellMenuAction asChild>
+          <a href="mailto:support@wave.local" className={shellMenuRowClass()}>
+            <ShellMenuItemLabel icon="fa-pen">发送反馈</ShellMenuItemLabel>
           </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
+        </ShellMenuAction>
+        <ShellMenuAction asChild>
           <a
             href="https://github.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="menu-item inactive"
+            className={shellMenuRowClass()}
           >
             <ShellMenuItemLabel icon="fa-bug">报告问题</ShellMenuItemLabel>
           </a>
-        </DropdownMenuItem>
+        </ShellMenuAction>
         <LockedHelpRow icon="fa-envelope" label="邮件支持" />
         <LockedHelpRow icon="fa-comment-dots" label="在线聊天" />
         <LockedHelpRow icon="fa-video" label="专家咨询" />

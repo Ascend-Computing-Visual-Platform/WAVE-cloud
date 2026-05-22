@@ -1,127 +1,128 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { getWorkspace, type WorkspaceDetail } from "@/api/workspaces";
-import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { listWorkspaces } from "@/api/workspaces";
+import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import type { WorkspaceSummary } from "@/types/workspace";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
-
-function roleLabel(role?: string) {
-  if (!role) return "Member";
-  if (role === "owner" || role === "admin") return "Admin";
-  return role.charAt(0).toUpperCase() + role.slice(1);
-}
 
 const workspaceSubLinks = [
   { label: "Plan & Billing", key: "plan" },
   { label: "Usage", key: "usage" },
-  { label: "Team Members", to: "/workspace-settings/members" },
+  { label: "Team Members", path: "members" },
   { label: "API Keys", key: "api" },
   { label: "Third Party Keys", key: "thirdparty" },
   { label: "Project Settings", key: "project-settings" },
   { label: "Audit Logs", key: "audit-logs" },
-  { label: "Trash", key: "trash" },
+  { label: "Trash", path: "trash" },
 ] as const;
 
+const settingsNavHeadingClass =
+  "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
+
+function settingsNavClass(selected: boolean) {
+  return cn(
+    "block w-full rounded-[var(--radius-md)] px-3 py-2 text-left text-sm shadow-none transition-colors",
+    selected
+      ? "bg-secondary font-medium text-secondary-foreground"
+      : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+  );
+}
+
 export function WorkspaceSettingsLayout() {
-  const wsSlug = getActiveWorkspaceId();
   const location = useLocation();
-  const [workspace, setWorkspace] = useState<WorkspaceDetail | null>(null);
+  const navigate = useNavigate();
+  const activeSlug = getActiveWorkspaceId();
+  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const isAccountPage = location.pathname.includes("/workspace-settings/account");
 
   useEffect(() => {
-    if (!wsSlug) return;
     let cancelled = false;
-    void getWorkspace(wsSlug)
-      .then((ws) => {
-        if (!cancelled) setWorkspace(ws);
+    void listWorkspaces()
+      .then((list) => {
+        if (!cancelled) setWorkspaces(list);
       })
       .catch(() => {
-        if (!cancelled) setWorkspace(null);
+        if (!cancelled) setWorkspaces([]);
       });
     return () => {
       cancelled = true;
     };
-  }, [wsSlug]);
+  }, []);
 
-  const wsName = wsSlug ? (workspace?.name ?? "Workspace") : "Workspace";
+  function openWorkspace(slug: string) {
+    setActiveWorkspaceId(slug);
+    navigate("/workspace-settings/members");
+  }
 
   return (
-    <div id="content" className="flex min-h-0 flex-1 flex-col bg-background">
-      <div className="flex min-h-0 flex-1">
-        <aside className="settings-sidebar w-64 shrink-0 border-r border-border bg-card">
-          <div className="p-4">
-            <nav className="flex flex-col gap-6">
-              <div className="flex flex-col gap-1">
-                <h2 className="px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  User Account
-                </h2>
-                <button
-                  type="button"
-                  className="nav-link w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
-                  onClick={() => notifyComingSoon("Login & Security")}
-                >
-                  Login & Security
-                </button>
-              </div>
-
-              {wsSlug ? (
-                <div className="flex flex-col gap-1">
-                  <h2 className="px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    Workspace
-                  </h2>
-                  <div
-                    className={cn(
-                      "rounded-lg px-3 py-2 text-sm font-medium text-foreground",
-                      location.pathname.includes("/workspace-settings/members")
-                        ? "bg-secondary"
-                        : "bg-transparent",
-                    )}
-                  >
-                    <div>{wsName}</div>
-                    <div
-                      className="mt-1 text-xs font-normal text-muted-foreground"
-                      title={`Authorization Role: ${roleLabel(workspace?.my_role)}`}
-                    >
-                      <i className="fas fa-user text-[10px]" aria-hidden /> Your role:{" "}
-                      {roleLabel(workspace?.my_role)}
-                    </div>
-                  </div>
-                  {workspaceSubLinks.map((item) =>
-                    "to" in item ? (
-                      <NavLink
-                        key={item.label}
-                        to={item.to}
-                        className={({ isActive }) =>
-                          cn(
-                            "nav-link rounded-lg px-3 py-2 pl-6 text-sm transition-colors",
-                            isActive
-                              ? "bg-secondary font-medium text-foreground"
-                              : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-                          )
-                        }
-                      >
-                        {item.label}
-                      </NavLink>
-                    ) : (
-                      <button
-                        key={item.key}
-                        type="button"
-                        className="nav-link w-full rounded-lg px-3 py-2 pl-6 text-left text-sm text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
-                        onClick={() => notifyComingSoon(item.label)}
-                      >
-                        {item.label}
-                      </button>
-                    ),
-                  )}
-                </div>
-              ) : null}
-            </nav>
+    <div
+      id="content"
+      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] bg-background"
+    >
+      <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border bg-card p-4">
+        <nav className="flex flex-col gap-6">
+          <div className="flex flex-col gap-1">
+            <h2 className={settingsNavHeadingClass}>User Account</h2>
+            <NavLink
+              to="/workspace-settings/account"
+              className={({ isActive }) => settingsNavClass(isActive)}
+            >
+              Login &amp; Security
+            </NavLink>
           </div>
-        </aside>
 
-        <div className="settingsContainer min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <Outlet />
-        </div>
-      </div>
+          <div className="flex flex-col gap-1">
+            <h2 className={settingsNavHeadingClass}>Workspace</h2>
+            {workspaces.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-muted-foreground">暂无工作区</p>
+            ) : (
+              workspaces.map((ws) => {
+                const selected = !isAccountPage && activeSlug === ws.slug;
+                return (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    className={settingsNavClass(selected)}
+                    onClick={() => openWorkspace(ws.slug)}
+                  >
+                    <span className="block truncate">{ws.name}</span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {activeSlug && !isAccountPage ? (
+            <div className="flex flex-col gap-1 border-t border-border pt-4">
+              {workspaceSubLinks.map((item) =>
+                "path" in item ? (
+                  <NavLink
+                    key={item.label}
+                    to={`/workspace-settings/${item.path}`}
+                    className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
+                  >
+                    {item.label}
+                  </NavLink>
+                ) : (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={cn(settingsNavClass(false), "pl-6")}
+                    onClick={() => notifyComingSoon(item.label)}
+                  >
+                    {item.label}
+                  </button>
+                ),
+              )}
+            </div>
+          ) : null}
+        </nav>
+      </aside>
+
+      <main className="min-h-0 min-w-0 overflow-y-auto">
+        <Outlet />
+      </main>
     </div>
   );
 }

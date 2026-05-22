@@ -18,6 +18,14 @@ jobs:
   pre-commit:
     name: Code quality
     runs-on: ubuntu-latest
+    env:
+      PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+      PIP_TRUSTED_HOST: mirrors.aliyun.com
+      NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+      NPM_CONFIG_AUDIT: "false"
+      NPM_CONFIG_DISTURL: https://npmmirror.com/mirrors/node/
+      NPM_CONFIG_ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      NPM_CONFIG_SASS_BINARY_SITE: https://npmmirror.com/mirrors/node-sass/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,13 +43,19 @@ jobs:
 
       - name: Run pre-commit
         run: |
-          pip install pre-commit
+          pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" pre-commit
           pre-commit run --all-files --show-diff-on-failure
 
   # 前端 测试 + 构建
   frontend:
     name: Frontend test & build
     runs-on: ubuntu-latest
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+      NPM_CONFIG_AUDIT: "false"
+      NPM_CONFIG_DISTURL: https://npmmirror.com/mirrors/node/
+      NPM_CONFIG_ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      NPM_CONFIG_SASS_BINARY_SITE: https://npmmirror.com/mirrors/node-sass/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,6 +84,9 @@ jobs:
   backend-test:
     name: Backend tests
     runs-on: ubuntu-latest
+    env:
+      PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+      PIP_TRUSTED_HOST: mirrors.aliyun.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -80,5 +97,5 @@ jobs:
 
       - name: Install dependencies & test
         run: |
-          pip install -r requirements-dev.txt
+          pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" -r requirements-dev.txt
           cd backend && pytest tests/ -v --tb=short

@@ -234,7 +234,9 @@ def create_workspace_invite(
     }
 
 
-def get_active_workspace_invite(db: Session, workspace_id: int) -> dict[str, Any] | None:
+def get_active_workspace_invite(
+    db: Session, workspace_id: int
+) -> dict[str, Any] | None:
     now = datetime.now(UTC)
     inv = db.scalar(
         select(WorkspaceInvite)

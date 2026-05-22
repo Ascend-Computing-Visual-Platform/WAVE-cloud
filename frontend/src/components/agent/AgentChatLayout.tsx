@@ -59,24 +59,24 @@ export function AgentChatLayout({
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-background md:h-full">
       {/* 移动端顶栏 */}
-      <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2 md:hidden">
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="!rounded-[var(--radius-sm)]"
-              aria-label="返回首页"
-              onClick={() => navigate("/home")}
-            >
-              <i className="far fa-arrow-left" aria-hidden />
-            </Button>
-            <Button type="button" size="xs" aria-label="新对话" onClick={onNewChat}>
-              <i className="fas fa-plus" aria-hidden />
-              新对话
-            </Button>
-          </div>
+      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-3 py-2 md:hidden">
+        <div className="flex items-center gap-3">
           <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="!rounded-[var(--radius-sm)]"
+            aria-label="返回首页"
+            onClick={() => navigate("/home")}
+          >
+            <i className="far fa-arrow-left" aria-hidden />
+          </Button>
+          <Button type="button" size="xs" aria-label="新对话" onClick={onNewChat}>
+            <i className="fas fa-plus" aria-hidden />
+            新对话
+          </Button>
+        </div>
+        <Button
             type="button"
             variant="ghost"
             size="icon-sm"
@@ -86,7 +86,7 @@ export function AgentChatLayout({
           >
             <i className="far fa-clock-rotate-left" aria-hidden />
           </Button>
-      </div>
+      </header>
 
       <div className="flex min-h-0 flex-1 w-full flex-col md:flex-row">
         {/* 桌面窄侧栏 */}
@@ -94,22 +94,22 @@ export function AgentChatLayout({
           <Link to="/home" aria-label="首页" className="mb-4 shrink-0">
             <img src="/images/logomark-purple.svg" alt={PRODUCT_NAME} className="h-6 w-6" />
           </Link>
-          <div className="flex flex-col items-center gap-4">
-            <Button type="button" size="icon-xs" aria-label="新对话" onClick={onNewChat}>
-              <i className="fas fa-plus" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="!rounded-[var(--radius-sm)]"
-              aria-label="对话历史"
-              onClick={() => setHistoryOpen(true)}
-            >
-              <i className="far fa-clock-rotate-left" aria-hidden />
-            </Button>
-          </div>
-          <div className="flex flex-1 flex-col items-center justify-end gap-1">
+          <div className="flex flex-1 flex-col items-center justify-between gap-4 py-2">
+            <div className="flex flex-col items-center gap-4">
+              <Button type="button" size="icon-xs" aria-label="新对话" onClick={onNewChat}>
+                <i className="fas fa-plus" aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="!rounded-[var(--radius-sm)]"
+                aria-label="对话历史"
+                onClick={() => setHistoryOpen(true)}
+              >
+                <i className="far fa-clock-rotate-left" aria-hidden />
+              </Button>
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -123,9 +123,8 @@ export function AgentChatLayout({
           </div>
         </div>
 
-        {/* 主聊天列 */}
-        <div className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
-          <div className="hidden h-12 shrink-0 items-center gap-2 bg-background px-4 md:flex">
+        <section className="relative flex min-h-0 flex-1 flex-col bg-background">
+          <header className="hidden h-12 shrink-0 items-center gap-2 px-4 md:flex">
             <p className="flex-1 truncate text-sm font-normal text-foreground">{title}</p>
             <Button variant="ghost" size="sm" className="shrink-0" asChild>
               <a href="mailto:support@wave.local" aria-label="反馈">
@@ -133,28 +132,25 @@ export function AgentChatLayout({
                 <span>反馈</span>
               </a>
             </Button>
-          </div>
-
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <AgentChatMessages
-              session={session}
-              streamLog={streamLog}
-              busy={busy}
-              error={error}
-              onApprove={onApprove}
-              onReject={onReject}
-              approveBusy={approveBusy}
-            />
-            <AgentChatComposer
-              value={input}
-              onChange={onInputChange}
-              onSend={onSend}
-              onStop={busy ? onStop : undefined}
-              busy={busy}
-              disabled={waitingApproval}
-            />
-          </div>
-        </div>
+          </header>
+          <AgentChatMessages
+            session={session}
+            streamLog={streamLog}
+            busy={busy}
+            error={error}
+            onApprove={onApprove}
+            onReject={onReject}
+            approveBusy={approveBusy}
+          />
+          <AgentChatComposer
+            value={input}
+            onChange={onInputChange}
+            onSend={onSend}
+            onStop={busy ? onStop : undefined}
+            busy={busy}
+            disabled={waitingApproval}
+          />
+        </section>
       </div>
 
       {/* 移动端底栏 */}

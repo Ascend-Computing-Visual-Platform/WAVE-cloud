@@ -51,7 +51,7 @@ export function HomeBottomPanel({
   return (
     <div
       className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-[var(--radius-xl)] border border-border/80 bg-card p-4 ",
+        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-[var(--radius-xl)] border border-b-0 border-border/80 bg-card p-4",
       )}
     >
       <div className="flex items-center justify-between gap-2">

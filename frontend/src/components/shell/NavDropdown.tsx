@@ -1,13 +1,10 @@
 import { NavLink } from "react-router-dom";
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
-import { shellNavLinkClass } from "./shellNavLinkClass";
+import { shellMenuRowClass, shellNavLinkClass } from "./shellNavLinkClass";
 import {
+  ShellMenuAction,
   ShellMenuDivider,
   ShellMenuHeading,
   ShellMenuPanel,
@@ -51,22 +48,22 @@ export function NavDropdown({
         <ShellMenuHeading icon={icon}>{menuTitle}</ShellMenuHeading>
         <ShellMenuDivider />
         {items.map((item) => (
-          <DropdownMenuItem key={`${item.to}-${item.label}`} className="p-0 focus:bg-transparent" asChild>
+          <ShellMenuAction key={`${item.to}-${item.label}`} asChild>
             {item.external ? (
               <a
                 href={item.to}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="menu-item inactive"
+                className={shellMenuRowClass()}
               >
                 <ShellMenuItemLabel icon={item.icon}>{item.label}</ShellMenuItemLabel>
               </a>
             ) : (
-              <NavLink to={item.to} className="menu-item inactive">
+              <NavLink to={item.to} className={shellMenuRowClass()}>
                 <ShellMenuItemLabel icon={item.icon}>{item.label}</ShellMenuItemLabel>
               </NavLink>
             )}
-          </DropdownMenuItem>
+          </ShellMenuAction>
         ))}
       </ShellMenuPanel>
     </DropdownMenu>

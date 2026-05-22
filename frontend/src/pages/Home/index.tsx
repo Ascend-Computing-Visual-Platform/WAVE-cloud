@@ -7,13 +7,6 @@ import { getSessionUsername } from "@/lib/sessionUser";
 import { HomeHero } from "./HomeHero";
 import { HomeBottomPanel } from "./HomeBottomPanel";
 
-const HOME_GRADIENT =
-  "radial-gradient(circle at center top, rgba(192, 132, 252, 0.22), transparent 38%), " +
-  "radial-gradient(circle at left bottom, rgba(59, 130, 246, 0.15), transparent 30%), " +
-  "radial-gradient(circle at right center, rgb(237, 233, 254), transparent 30%), " +
-  "radial-gradient(at 60% 70%, rgba(135, 206, 235, 0.08), transparent 50%), " +
-  "linear-gradient(rgb(255, 255, 255) 0%, rgb(247, 247, 251) 100%)";
-
 export function HomePage() {
   const navigate = useNavigate();
   const username = getSessionUsername();
@@ -54,25 +47,21 @@ export function HomePage() {
       : null;
 
   return (
-    <div className="relative z-0 flex min-h-full w-full flex-col items-center overflow-y-auto">
-      <div
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{ background: HOME_GRADIENT }}
-        aria-hidden
-      />
-      <HomeHero
-        username={username}
-        input={input}
-        onInputChange={setInput}
-        onSend={() => void handleSend()}
-        busy={busy}
-        copilotDisabled={copilotDisabled}
-        copilotError={copilotError}
-      />
-      <div className="relative w-full px-4 pb-12">
-        <div className="mx-auto flex max-w-5xl justify-center">
-          <HomeBottomPanel onExampleSelect={(prompt) => void handleSend(prompt)} />
-        </div>
+    <div className="relative z-0 flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <div className="home-page-gradient pointer-events-none absolute inset-0 z-0" aria-hidden />
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4">
+        <HomeHero
+          username={username}
+          input={input}
+          onInputChange={setInput}
+          onSend={() => void handleSend()}
+          busy={busy}
+          copilotDisabled={copilotDisabled}
+          copilotError={copilotError}
+        />
+      </div>
+      <div className="relative mx-auto flex w-full max-w-5xl shrink-0 justify-center px-4">
+        <HomeBottomPanel onExampleSelect={(prompt) => void handleSend(prompt)} />
       </div>
     </div>
   );
