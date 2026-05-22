@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { getWorkspaceUsage } from "@/api/workspaces";
-import { getActiveWorkspaceId } from "./WorkspaceSwitcher";
+import { getActiveWorkspaceId } from "./workspaceActiveStorage";
 
 export function CreditsBar() {
   const [used, setUsed] = useState(0);

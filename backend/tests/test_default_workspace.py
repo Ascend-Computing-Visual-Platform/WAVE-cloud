@@ -27,9 +27,7 @@ def test_register_creates_default_workspace(client: TestClient) -> None:
     assert data[0]["member_count"] == 1
 
 
-def test_list_ensures_workspace_for_legacy_user(
-    client: TestClient, db
-) -> None:
+def test_list_ensures_workspace_for_legacy_user(client: TestClient, db) -> None:
     from app.db_models import User
     from app.auth_utils import hash_password
 

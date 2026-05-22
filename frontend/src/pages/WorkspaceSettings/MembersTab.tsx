@@ -5,7 +5,7 @@ import {
   listWorkspaceMembers,
   type WorkspaceMember,
 } from "@/api/workspaces";
-import { getActiveWorkspaceId } from "@/components/shell/WorkspaceSwitcher";
+import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Btn } from "@/components/ui/Btn";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/EmptyState";

@@ -70,7 +70,9 @@ def sync_github_permissions(db: Session, import_job_id: str) -> None:
             if repo_resp.status_code >= 400:
                 raise RuntimeError(f"github repo fetch failed: {repo_resp.status_code}")
             repo_data = repo_resp.json()
-            project.visibility = "public" if repo_data.get("private") is False else "private"
+            project.visibility = (
+                "public" if repo_data.get("private") is False else "private"
+            )
             db.add(project)
 
             collab_resp = client.get(
@@ -92,9 +94,7 @@ def sync_github_permissions(db: Session, import_job_id: str) -> None:
                 ).scalar_one_or_none()
                 if not wave_user:
                     continue
-                perm = _GITHUB_PERM_MAP.get(
-                    gh_user.get("role_name") or "read", "read"
-                )
+                perm = _GITHUB_PERM_MAP.get(gh_user.get("role_name") or "read", "read")
                 _upsert_collaborator(db, project.id, wave_user.id, perm, actor_id)
 
             team_mapping: list[dict] = []

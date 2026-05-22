@@ -15,6 +15,7 @@ from app.routers._workspace_utils import (
     require_workspace_member,
     unique_slug_in_workspace,
 )
+from app.services.permission_resolver import can_see_secret_team, is_workspace_admin
 from app.schemas.workspace import TeamCreate
 
 router = APIRouter()
@@ -29,6 +30,12 @@ def list_teams(
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
     teams = db.execute(select(Team).where(Team.workspace_id == ws.id)).scalars().all()
+    admin = is_workspace_admin(db, ws, user.id)
+    visible = [
+        t
+        for t in teams
+        if t.visibility != "secret" or admin or can_see_secret_team(db, t.id, user.id)
+    ]
     return {
         "ok": True,
         "data": [
@@ -39,7 +46,7 @@ def list_teams(
                 "description": t.description,
                 "visibility": t.visibility,
             }
-            for t in teams
+            for t in visible
         ],
     }
 
@@ -62,6 +69,7 @@ def create_team(
         slug=slug,
         description=body.description,
         visibility=body.visibility,
+        created_by=user.id,
     )
     db.add(team)
     db.commit()
