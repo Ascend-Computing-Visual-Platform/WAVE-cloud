@@ -14,6 +14,7 @@ permissions:
   contents: read
 
 jobs:
+  # 代码质量检查（pre-commit）
   pre-commit:
     name: Code quality
     runs-on: ubuntu-latest
@@ -24,17 +25,20 @@ jobs:
           python-version-file: .python-version
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version: 22.x
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
       - name: Run pre-commit
         run: |
           pip install pre-commit
           pre-commit run --all-files --show-diff-on-failure
 
+  # 前端 测试 + 构建
   frontend:
     name: Frontend test & build
     runs-on: ubuntu-latest
@@ -42,23 +46,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version: 22.x
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install, test, and build
+
+      - name: Install, test, build
         working-directory: frontend
         run: |
           npm ci
           npm run test
           npm run build
-      - name: Verify build output
+
+      - name: Verify build
         run: test -f frontend/dist/index.html
+
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
           path: frontend/dist/
           retention-days: 7
 
+  # 后端 Python 测试
   backend-test:
     name: Backend tests
     runs-on: ubuntu-latest
@@ -69,7 +77,8 @@ jobs:
           python-version-file: .python-version
           cache: pip
           cache-dependency-path: requirements-dev.txt
-      - name: Install dependencies and run tests
+
+      - name: Install dependencies & test
         run: |
           pip install -r requirements-dev.txt
           cd backend && pytest tests/ -v --tb=short

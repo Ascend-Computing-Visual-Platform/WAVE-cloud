@@ -17,6 +17,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { translateDsl } from "@/api/editor";
 import { validateWorkflow } from "@/api/workflow";
+import { downloadJsonFile } from "@/lib/uiFeedback";
 import type { DslDocument, DslEdge, DslNode, DslNodeType } from "@/types/dsl";
 
 const initialNodes: Node[] = [
@@ -146,7 +147,7 @@ export function GraphEditorPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold text-white">模型画布（React Flow）</h1>
+        <h1 className="text-xl font-semibold text-gray-900">模型画布（React Flow）</h1>
         <p className="mt-1 text-sm text-zinc-400">
           ComfyUI 风格构图；DSL 导出与 workflow 校验已接通。PyTorch 生成走后端算法接口（当前 stub 预览，契约不变）。
         </p>
@@ -187,6 +188,13 @@ export function GraphEditorPage() {
             }}
           />
         </label>
+        <button
+          type="button"
+          className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15"
+          onClick={() => downloadJsonFile(toDsl(nodes, edges), "model-dsl.json")}
+        >
+          导出 DSL
+        </button>
       </div>
       <div className="h-[520px] w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900/30">
         <ReactFlow nodes={nodes} edges={edges} fitView onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}>

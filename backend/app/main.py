@@ -13,18 +13,31 @@ from fastapi.responses import JSONResponse
 from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, engine
+from app.db_migrate import (
+    ensure_saved_workflows_schema,
+    ensure_training_jobs_schema,
+    ensure_workspace_schema,
+)
 from app.logging import get_logger, init_logging
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
+    activity,
     auth,
     copilot,
+    custom_roles,
     datasets,
+    deploy,
     detect,
     editor,
     jobs,
     media,
     models,
+    projects,
     train,
+    workflows_api,
+    teams,
+    workflows,
+    workspaces,
 )
 from app.storage_local import ensure_data_dirs
 
@@ -52,6 +65,9 @@ class _NoisyAccessFilter(logging.Filter):
 async def lifespan(_: FastAPI):
     ensure_data_dirs()
     Base.metadata.create_all(bind=engine)
+    ensure_workspace_schema(engine)
+    ensure_training_jobs_schema(engine)
+    ensure_saved_workflows_schema(engine)
     logger.info("app_started", database_url=get_settings().database_url.split("@")[-1])
     yield
     logger.info("app_stopping")
@@ -125,6 +141,20 @@ api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
+api.include_router(activity.router, prefix="/activity", tags=["activity"])
+api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
+api.include_router(
+    projects.router, prefix="/workspaces/{workspace_slug}/projects", tags=["projects"]
+)
+api.include_router(
+    teams.router, prefix="/workspaces/{workspace_slug}/teams", tags=["teams"]
+)
+api.include_router(
+    custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
+)
+api.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
+api.include_router(workflows.router, tags=["workflows"])
 app.include_router(api)
 
 

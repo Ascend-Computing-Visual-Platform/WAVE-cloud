@@ -48,6 +48,11 @@ export type AnnotationPayload = {
     x2: number;
     y2: number;
   }>;
+  polygons?: Array<{
+    id: string;
+    label: string;
+    points: number[];
+  }>;
 };
 
 export type CopilotPendingAction = {
@@ -98,6 +103,8 @@ export type JobItem = {
   git_commit?: string;
   obs_checkpoint_key?: string;
   db_meta_version?: string;
+  hyperparams?: Record<string, unknown> | null;
+  metrics_summary?: Record<string, unknown> | null;
   updated_at: string;
 };
 
