@@ -9,12 +9,14 @@
 
 | 路径 | 用途 |
 |------|------|
-| `backend/app/main.py` | 应用实例、`/api` 路由注册、lifespan 建表 |
+| `backend/app/main.py` | FastAPI 应用、`asgi_app`（Socket.IO 合并）、lifespan 建表、请求日志中间件 |
+| `backend/app/realtime.py` | Socket.IO 服务、房间广播、`job:metrics` / `job:log` |
 | `backend/app/config.py` | `Settings` 与环境变量 |
 | `backend/app/database.py` | Engine、Session、`get_db` |
 | `backend/app/db_models.py` | ORM 模型 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
+| `backend/app/logging.py` | structlog 结构化日志初始化 |
 | `backend/app/storage_local.py` | 本地文件存储（防路径穿越） |
 | `backend/app/routers/` | HTTP 路由按领域拆分 |
 | `backend/app/services/` | OIDC、OBS、CodeArts 客户端 |
@@ -33,22 +35,30 @@
 ```
 backend/
 ├── app/
-│   ├── main.py           # FastAPI 入口
+│   ├── main.py           # FastAPI + asgi_app（Socket.IO）、请求日志中间件、全局异常处理
+│   ├── realtime.py       # Socket.IO 事件与广播
 │   ├── config.py         # Settings（读根目录 .env）
 │   ├── database.py       # SQLAlchemy
 │   ├── db_models.py      # ORM
-│   ├── dependencies.py   # Bearer → User
+│   ├── dependencies.py   # Bearer → User、Agent 令牌校验
 │   ├── auth_utils.py
+│   ├── logging.py        # structlog 结构化日志初始化
 │   ├── storage_local.py  # 本地 data/files
-│   ├── routers/          # auth, datasets, models, train, jobs, editor, media
-│   └── services/         # oidc, obs, codearts
-├── Dockerfile
+│   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
+│   └── services/         # oidc, obs, codearts, jobs
+├── scripts/
+│   └── agent_ingest_demo.py  # Agent 上报示例
+├── Dockerfile            # 开发用（uvicorn）
 └── tests/
 ```
 
+生产部署配置位于 `deploy/` 目录（见「生产部署」章节）。
+
 ## 启动与生命周期
 
-- **运行**：`uvicorn app.main:app --host 0.0.0.0 --port 5000`（工作目录为 `backend/`）。
+- **开发运行（含 Socket.IO）**：`uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000`（工作目录为 `backend/`）。
+- **生产运行**：`gunicorn app.main:asgi_app --bind 0.0.0.0:5000 --workers 2 --worker-class uvicorn.workers.UvicornWorker --timeout 120`。
+- **仅 HTTP 测试**：pytest 的 `TestClient` 仍挂载 `app`（FastAPI），不经过 Socket 握手。
 - **lifespan**（`main.py`）：`ensure_data_dirs()` → `Base.metadata.create_all(bind=engine)`。
 - **健康检查**：`GET /health` → `{"ok": true}`（无 `/api` 前缀）。
 
@@ -65,12 +75,40 @@ backend/
 | `/api/jobs` | `routers/jobs.py` | jobs |
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
+| `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
+<<<<<<< Updated upstream
+| `/api/workspaces` | `routers/workspaces.py` | workspaces（列表/创建；无成员则无则种子默认工作区） |
+| `/api/projects` | `routers/projects.py` | projects（按工作区列表/创建） |
+| `/api/workspaces` | `routers/workspaces.py` | 工作区列表/创建、`/{id}/usage` 额度、`/{id}/members` 成员 |
+| `/api/activity` | `routers/activity.py` | 活动流（任务 + Copilot 会话） |
+| `/api/workflows` | `routers/workflows_api.py` | workflows（`POST /chat` 规则更新；`GET/POST /{url_slug}` 保存 spec） |
+
+### Workflows API（摘要）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/workflows/chat` | Body: `{ message, workflow? }` → `{ reply, updatedWorkflow? }` |
+| GET | `/api/workflows/{url_slug}` | 返回 JSON spec；无记录时默认 inputs/steps/outputs |
+| POST | `/api/workflows/{url_slug}` | Body: `{ spec, name? }` 持久化到 `saved_workflows` |
+
+ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_models.py`）。当前 lifespan 仍 `create_all`，生产建议 W8 起 Alembic。
+=======
+| `/api/workspaces` | `routers/workspaces.py` | 工作区、成员、邀请 |
+| `/api/workspaces/{slug}/projects` | `routers/projects.py` | 项目、文件夹 |
+| `/api/workspaces/{slug}/teams` | `routers/teams.py` | 团队 |
+| `/api/workspaces/{slug}/roles` | `routers/custom_roles.py` | 自定义角色 |
+| `/api/deploy` | `routers/deploy.py` | API Key、推理 stub |
+| `/api/chat`、`/api/workflow/*` | `routers/workflows.py` | Workflows 聊天与持久化 |
+
+ORM 扩展见 `db_models.py`：`Workspace`、`Project`、`SavedWorkflow` 等；开发环境 `create_all` 自动建表。
+>>>>>>> Stashed changes
 
 ## 完整端点表
 
 | 方法 | 路径 | 认证 | 说明 |
 |------|------|------|------|
 | GET | `/health` | 无 | 健康检查 |
+| GET | `/api/auth/me` | Bearer | 当前用户资料（含 `avatar_url`） |
 | POST | `/api/auth/login` | 无 | 表单登录 |
 | POST | `/api/auth/register` | 无 | 注册 |
 | GET | `/api/auth/huawei/authorize` | 无 | OIDC 授权 URL |
@@ -90,12 +128,31 @@ backend/
 | GET | `/api/models/{model_id}/presign-download` | Bearer | 下载 URL |
 | GET | `/api/train/repos` | Bearer | CodeArts 绑定列表 |
 | POST | `/api/train/repos` | Bearer | 创建绑定 |
-| GET | `/api/jobs/` | **无** | 占位任务列表 |
-| POST | `/api/jobs/{job_id}/migrate` | **无** | 占位迁移 |
+| GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
+| POST | `/api/jobs/` | Bearer | 创建训练任务 |
+| GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
+| PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
+| POST | `/api/jobs/{job_id}/start` | Bearer | 控制面：标记本地任务 `running`（不启训练进程） |
+| POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
+| POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
+| POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |
 | POST | `/api/model/dsl/translate` | **无** | DSL → stub PyTorch |
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
 | GET | `/api/media/model-file?tk=` | 媒体 JWT | 本地模型文件流 |
+| GET | `/api/copilot/sessions` | Bearer | Copilot 会话列表 |
+| POST | `/api/copilot/sessions` | Bearer | 创建会话（可选 `goal`） |
+| GET | `/api/copilot/sessions/{id}` | Bearer | 会话详情（含 `pipeline_config`、待审批） |
+| POST | `/api/copilot/sessions/{id}/messages` | Bearer | 发送消息，运行 LangGraph 一轮 |
+| POST | `/api/copilot/sessions/{id}/messages/stream` | Bearer | 同上，SSE 流式事件 |
+| POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
+| GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认） |
+| GET | `/api/workspaces/{id}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
+| GET | `/api/workspaces/{id}/members` | Bearer | 成员列表 |
+| POST | `/api/workspaces/{id}/members` | Bearer | 按用户名邀请成员 |
+| GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
+
+> **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
 
 ## 统一响应约定
 
@@ -120,6 +177,7 @@ backend/
 - **Bearer JWT**：`dependencies.get_current_user` 解析 `Authorization: Bearer <token>`，`sub` 为用户 id（整数）。
 - **签发**：`auth_utils.create_access_token`，HS256，`JWT_SECRET`。
 - **媒体访问**：`create_media_token` / `decode_media_token`（`typ=media`），供 `<img src>` 无 Header 场景；见 [integrations.md](integrations.md)。
+- **训练 Agent**：`dependencies.verify_job_agent` — 已配置 `JOB_AGENT_SECRET` 时要求请求头 `X-Agent-Token`；未配置时仅开发环境允许 Bearer JWT 作为兜底。
 
 ### auth_utils 函数清单
 
@@ -142,6 +200,7 @@ backend/
 | `annotation_tasks` | `AnnotationTask` | `status`, `annotation_json` |
 | `model_files` | `ModelFile` | 用户上传的模型 artifact |
 | `codearts_bindings` | `CodeArtsBinding` | 训练仓库 URL/分支 |
+| `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version` |
 
 ### ORM 关系与约束
 
@@ -150,6 +209,7 @@ erDiagram
     users ||--o{ datasets : "owner_id"
     users ||--o{ model_files : "owner_id"
     users ||--o{ codearts_bindings : "owner_id"
+    users ||--o{ training_jobs : "owner_id"
     datasets ||--o{ dataset_images : "dataset_id (cascade delete)"
     datasets ||--o{ annotation_tasks : "dataset_id (cascade delete)"
     dataset_images ||--o| annotation_tasks : "image_id (1:1, unique)"
@@ -167,6 +227,71 @@ erDiagram
 | `in_progress` | 标注中 | 前端进入标注页时 |
 | `completed` | 已完成 | 保存标注后 |
 | `skipped` | 已跳过 | 用户主动跳过 |
+
+### TrainingJob 状态与模式
+
+| 字段 | 取值 | 说明 |
+|------|------|------|
+| `status` | `queued` \| `running` \| `succeeded` \| `failed` \| `paused` | 任务生命周期 |
+| `mode` | `local` \| `cloud` | `migrate` 后变为 `cloud` 并重新 `queued` |
+
+## Socket.IO 与 Agent 上报
+
+依赖：`python-socketio`（见仓库根 `requirements.txt`）。
+
+```mermaid
+sequenceDiagram
+  participant SPA as 浏览器
+  participant SIO as Socket.IO
+  participant API as FastAPI
+  participant Agent as 训练 Agent
+
+  SPA->>SIO: connect(auth.token=JWT)
+  SIO->>SIO: enter room user:{owner_id}
+  Agent->>API: POST /api/jobs/{id}/metrics|logs<br/>X-Agent-Token
+  API->>SIO: emit job:metrics / job:log
+  SIO-->>SPA: connectionStore 更新
+```
+
+| 房间 | 成员 | 用途 |
+|------|------|------|
+| `user:{user_id}` | 该用户所有已连接客户端 | 默认接收该用户全部任务事件 |
+| `job:{job_id}` | 显式 `job_subscribe` 的客户端 | 按任务过滤（可选） |
+
+**Socket 事件（服务端 → 客户端）**
+
+| 事件 | 载荷 | 说明 |
+|------|------|------|
+| `job:metrics` | `{ epoch, loss, lr, job_id? }` | 训练指标 |
+| `copilot:event` | `{ session_id, type, ... }` | Copilot 图节点进度（发往 `user:{id}` 房间） |
+| `activity:updated` | 活动项摘要 | 预留：任务/会话状态变更推送 |
+| `job:log` | `{ line, job_id? }` | 日志行 |
+
+**Socket 事件（客户端 → 服务端）**
+
+| 事件 | 载荷 | 说明 |
+|------|------|------|
+| `job_subscribe` | `{ job_id }` | 加入 `job:{id}`（须拥有该任务） |
+| `job_unsubscribe` | `{ job_id }` | 离开任务房间 |
+
+**Agent HTTP 上报**
+
+```bash
+# 需配置 JOB_AGENT_SECRET，请求头 X-Agent-Token
+curl -X POST http://127.0.0.1:5000/api/jobs/<JOB_ID>/metrics \
+  -H "X-Agent-Token: $JOB_AGENT_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"epoch": 1, "loss": 0.52, "lr": 0.001}'
+
+curl -X POST http://127.0.0.1:5000/api/jobs/<JOB_ID>/logs \
+  -H "X-Agent-Token: $JOB_AGENT_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"line": "epoch=1 loss=0.52"}'
+```
+
+本地演示脚本：`backend/scripts/agent_ingest_demo.py`（见 [development-and-ci.md](development-and-ci.md)）。
+
+> **注意**：未使用 `asgi_app` 启动时，REST API 仍可用，但 Socket.IO 与监控页实时推送不可用。
 
 ## 文件上传与预签名流程
 
@@ -222,10 +347,70 @@ sequenceDiagram
 
 ## CORS
 
-`main.py` 中 `CORSMiddleware` 允许 `allow_origins=["*"]`（开发友好；生产应收紧）。
+`main.py` 中 `CORSMiddleware` 的 `allow_origins` 从 `Settings.cors_origins` 读取，默认 `["*"]`。生产环境应通过环境变量 `CORS_ORIGINS` 配置为具体域名。
+
+## 结构化日志
+
+后端使用 `structlog` 输出结构化日志（开发环境彩色文本，生产环境 JSON）。
+
+**用法**：
+```python
+from app.logging import get_logger
+logger = get_logger("app.routers.auth")
+logger.info("user_login", user_id=123, provider="local")
+```
+
+**请求日志中间件**自动记录每个请求的方法、路径、状态码和耗时（ms）。轮询端点（如 `GET /api/jobs`）的日志被过滤。
+
+## 生产部署
+
+生产部署配置位于 `deploy/` 目录：
+
+| 文件 | 用途 |
+|------|------|
+| `deploy/Dockerfile` | 多阶段构建（Node 构建前端 + Python 运行后端），使用 Gunicorn + UvicornWorker |
+| `deploy/docker-compose.prod.yml` | 生产环境 Docker Compose 编排 |
+| `deploy/nginx/nginx.conf` | Nginx 反向代理配置（含 Socket.IO WebSocket 升级） |
+| `deploy/systemd/acvp-cloud.service` | Systemd 服务文件（裸机部署） |
+
+### Docker 部署
+
+```bash
+# 构建镜像
+docker build -f deploy/Dockerfile -t acvp-cloud:latest .
+
+# 运行
+docker run -p 5000:5000 --env-file .env acvp-cloud:latest
+
+# 或使用 compose
+docker compose -f deploy/docker-compose.prod.yml up -d
+```
+
+### 裸机部署（Systemd）
+
+```bash
+# 1. 创建虚拟环境并安装依赖
+cd /opt/acvp-cloud/backend
+python -m venv ../.venv
+source ../.venv/bin/activate
+pip install -r ../requirements.txt
+
+# 2. 安装 Systemd 服务
+sudo cp deploy/systemd/acvp-cloud.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable acvp-cloud
+sudo systemctl start acvp-cloud
+
+# 3. 配置 Nginx
+sudo cp deploy/nginx/nginx.conf /etc/nginx/sites-available/acvp-cloud
+sudo ln -s /etc/nginx/sites-available/acvp-cloud /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
 
 ## 相关文档
 
+- [copilot.md](copilot.md) — LangGraph Copilot、审批流、Tool 与白名单脚本
 - [integrations.md](integrations.md) — OIDC、OBS、媒体 token
 - [configuration.md](configuration.md) — `Settings` 与环境变量
 - [architecture-overview.md](architecture-overview.md) — stub 清单
+- [development-and-ci.md](development-and-ci.md) — 启动与部署命令

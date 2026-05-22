@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
-from app.db_models import User
+from app.db_models import OAuthAccount, User
+from app.dependencies import get_current_user
 from app.services.oidc import (
     fetch_jwks,
     fetch_userinfo,
@@ -20,6 +21,86 @@ from app.services.oidc import (
 )
 
 router = APIRouter()
+
+
+def _resolve_oauth_user(
+    db: Session,
+    provider: str,
+    provider_user_id: str,
+    email: str | None = None,
+    display_name: str | None = None,
+    avatar_url: str | None = None,
+) -> User:
+    """Resolve or create a user from OAuth provider info.
+
+    Priority:
+    1. Find existing OAuthAccount by (provider, provider_user_id)
+    2. If not found and email provided, find User by email
+    3. If still not found, create new User + OAuthAccount
+    """
+    # 1. Try to find existing OAuth account
+    oauth = db.execute(
+        select(OAuthAccount).where(
+            OAuthAccount.provider == provider,
+            OAuthAccount.provider_user_id == provider_user_id,
+        )
+    ).scalar_one_or_none()
+
+    if oauth:
+        user = db.get(User, oauth.user_id)
+        if user:
+            # Update display_name / avatar if changed
+            changed = False
+            if display_name and user.display_name != display_name:
+                user.display_name = display_name
+                changed = True
+            if avatar_url and user.avatar_url != avatar_url:
+                user.avatar_url = avatar_url
+                changed = True
+            if changed:
+                db.add(user)
+                db.commit()
+                db.refresh(user)
+            return user
+
+    # 2. Try to find existing user by email
+    user = None
+    if email:
+        user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+
+    # 3. Create new user if needed
+    if not user:
+        uname = (display_name or email or provider_user_id)[:120]
+        base = uname
+        i = 0
+        while db.execute(
+            select(User).where(User.username == uname)
+        ).scalar_one_or_none():
+            i += 1
+            uname = f"{base}_{i}"
+        user = User(
+            username=uname,
+            password_hash=None,
+            email=email,
+            display_name=display_name or uname,
+            avatar_url=avatar_url,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    # Link OAuth account to user
+    oauth = OAuthAccount(
+        user_id=user.id,
+        provider=provider,
+        provider_user_id=provider_user_id,
+        email=email,
+        display_name=display_name,
+        avatar_url=avatar_url,
+    )
+    db.add(oauth)
+    db.commit()
+    return user
 
 
 class RegisterBody(BaseModel):
@@ -33,8 +114,15 @@ def _user_dict(u: User) -> dict:
         "id": u.id,
         "username": u.username,
         "display_name": u.display_name,
+        "email": u.email,
+        "avatar_url": u.avatar_url,
         "created_at": u.created_at.isoformat() if u.created_at else None,
     }
+
+
+@router.get("/me")
+def get_me(user: User = Depends(get_current_user)) -> dict:
+    return {"ok": True, "data": _user_dict(user)}
 
 
 @router.post("/login")
@@ -251,4 +339,240 @@ def huawei_demo(db: Session = Depends(get_db)) -> dict:
         db.commit()
         db.refresh(user)
     token = create_access_token(str(user.id), {"username": user.username, "iam": True})
+    return {"ok": True, "data": {"access_token": token, "user": _user_dict(user)}}
+
+
+# ---------------------------------------------------------------------------
+# GitHub OAuth
+# ---------------------------------------------------------------------------
+
+
+@router.get("/github/authorize")
+def github_authorize() -> dict:
+    """Return GitHub OAuth authorization URL."""
+    from app.services.oauth_github import build_authorize_url
+
+    s = get_settings()
+    if not (s.github_client_id and s.github_redirect_uri):
+        return {
+            "ok": False,
+            "error": "未配置 GitHub OAuth（GITHUB_CLIENT_ID / GITHUB_REDIRECT_URI）",
+        }
+    url = build_authorize_url(s.github_client_id, s.github_redirect_uri)
+    return {"ok": True, "data": {"mode": "oauth", "url": url}}
+
+
+class OAuthCodeBody(BaseModel):
+    code: str | None = None
+
+
+@router.post("/github/token")
+async def github_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> dict:
+    """Exchange GitHub authorization code for app JWT."""
+    from app.services.oauth_github import (
+        exchange_code,
+        fetch_user_email,
+        fetch_user_info,
+    )
+
+    s = get_settings()
+    if not body.code:
+        return {"ok": False, "error": "缺少 code"}
+    if not (s.github_client_id and s.github_client_secret):
+        return {"ok": False, "error": "GitHub OAuth 未完整配置"}
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        token_data = await exchange_code(
+            client, body.code, s.github_client_id, s.github_client_secret
+        )
+        if "error" in token_data:
+            return {"ok": False, "error": token_data["error"]}
+        access_token = token_data.get("access_token")
+        if not access_token:
+            return {"ok": False, "error": "GitHub 未返回 access_token"}
+
+        gh_user = await fetch_user_info(client, access_token)
+        if not gh_user:
+            return {"ok": False, "error": "无法获取 GitHub 用户信息"}
+
+        gh_email = gh_user.get("email")
+        if not gh_email:
+            gh_email = await fetch_user_email(client, access_token)
+
+    gh_id = str(gh_user["id"])
+    gh_login = gh_user.get("login", gh_id)
+    gh_name = gh_user.get("name") or gh_login
+    gh_avatar = gh_user.get("avatar_url")
+
+    user = _resolve_oauth_user(
+        db,
+        provider="github",
+        provider_user_id=gh_id,
+        email=gh_email,
+        display_name=gh_name,
+        avatar_url=gh_avatar,
+    )
+    token = create_access_token(str(user.id), {"username": user.username})
+    return {"ok": True, "data": {"access_token": token, "user": _user_dict(user)}}
+
+
+# ---------------------------------------------------------------------------
+# WeChat Open Platform OAuth
+# ---------------------------------------------------------------------------
+
+
+@router.get("/wechat/authorize")
+def wechat_authorize() -> dict:
+    """Return WeChat OAuth authorization URL."""
+    from app.services.oauth_wechat import build_authorize_url
+
+    s = get_settings()
+    if not (s.wechat_app_id and s.wechat_redirect_uri):
+        return {
+            "ok": False,
+            "error": "未配置微信登录（WECHAT_APP_ID / WECHAT_REDIRECT_URI）",
+        }
+    url = build_authorize_url(s.wechat_app_id, s.wechat_redirect_uri)
+    return {"ok": True, "data": {"mode": "oauth", "url": url}}
+
+
+@router.post("/wechat/token")
+async def wechat_token(body: OAuthCodeBody, db: Session = Depends(get_db)) -> dict:
+    """Exchange WeChat authorization code for app JWT."""
+    from app.services.oauth_wechat import exchange_code, fetch_user_info
+
+    s = get_settings()
+    if not body.code:
+        return {"ok": False, "error": "缺少 code"}
+    if not (s.wechat_app_id and s.wechat_app_secret):
+        return {"ok": False, "error": "微信登录未完整配置"}
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        token_data = await exchange_code(
+            client, body.code, s.wechat_app_id, s.wechat_app_secret
+        )
+        if "error" in token_data:
+            return {"ok": False, "error": token_data["error"]}
+
+        access_token = token_data.get("access_token")
+        openid = token_data.get("openid")
+        unionid = token_data.get("unionid")
+
+        if not access_token or not openid:
+            return {"ok": False, "error": "微信未返回 access_token 或 openid"}
+
+        # Prefer unionid as provider_user_id (stable across apps in same open platform)
+        provider_user_id = unionid or openid
+
+        wx_user = await fetch_user_info(client, access_token, openid)
+
+    wx_nickname = None
+    wx_avatar = None
+    if wx_user:
+        wx_nickname = wx_user.get("nickname")
+        wx_avatar = wx_user.get("headimgurl")
+
+    user = _resolve_oauth_user(
+        db,
+        provider="wechat",
+        provider_user_id=provider_user_id,
+        email=None,  # WeChat does not provide email
+        display_name=wx_nickname,
+        avatar_url=wx_avatar,
+    )
+    token = create_access_token(str(user.id), {"username": user.username})
+    return {"ok": True, "data": {"access_token": token, "user": _user_dict(user)}}
+
+
+# ---------------------------------------------------------------------------
+# Huawei Consumer Account OAuth
+# ---------------------------------------------------------------------------
+
+
+@router.get("/huawei-consumer/authorize")
+def huawei_consumer_authorize() -> dict:
+    """Return Huawei consumer account OAuth authorization URL."""
+    from app.services.oauth_huawei_consumer import build_authorize_url
+
+    s = get_settings()
+    if not (s.huawei_consumer_client_id and s.huawei_consumer_redirect_uri):
+        return {
+            "ok": False,
+            "error": "未配置华为账号登录（HUAWEI_CONSUMER_CLIENT_ID / HUAWEI_CONSUMER_REDIRECT_URI）",
+        }
+    url = build_authorize_url(
+        s.huawei_consumer_client_id, s.huawei_consumer_redirect_uri
+    )
+    return {"ok": True, "data": {"mode": "oauth", "url": url}}
+
+
+@router.post("/huawei-consumer/token")
+async def huawei_consumer_token(
+    body: OAuthCodeBody, db: Session = Depends(get_db)
+) -> dict:
+    """Exchange Huawei consumer account authorization code for app JWT."""
+    from app.services.oauth_huawei_consumer import (
+        decode_id_token_simple,
+        exchange_code,
+        fetch_user_info,
+    )
+
+    s = get_settings()
+    if not body.code:
+        return {"ok": False, "error": "缺少 code"}
+    if not (
+        s.huawei_consumer_client_id
+        and s.huawei_consumer_client_secret
+        and s.huawei_consumer_redirect_uri
+    ):
+        return {"ok": False, "error": "华为账号登录未完整配置"}
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        token_data = await exchange_code(
+            client,
+            body.code,
+            s.huawei_consumer_client_id,
+            s.huawei_consumer_client_secret,
+            s.huawei_consumer_redirect_uri,
+        )
+        if "error" in token_data:
+            return {"ok": False, "error": token_data["error"]}
+
+        access_token = token_data.get("access_token")
+        id_token = token_data.get("id_token")
+
+        if not access_token and not id_token:
+            return {"ok": False, "error": "华为未返回 access_token 或 id_token"}
+
+        # Extract sub from id_token
+        hw_sub = None
+        hw_name = None
+        if id_token:
+            claims = await decode_id_token_simple(id_token)
+            if claims:
+                hw_sub = claims.get("sub")
+                hw_name = claims.get("name") or claims.get("preferred_username")
+
+        hw_avatar = None
+        if access_token:
+            hw_user = await fetch_user_info(client, access_token)
+            if hw_user:
+                hw_sub = hw_sub or hw_user.get("openid") or hw_user.get("unionid")
+                hw_name = (
+                    hw_name or hw_user.get("nickname") or hw_user.get("displayName")
+                )
+                hw_avatar = hw_user.get("headimgurl") or hw_user.get("avatarUrl")
+
+    if not hw_sub:
+        return {"ok": False, "error": "无法确定华为账号用户标识"}
+
+    user = _resolve_oauth_user(
+        db,
+        provider="huawei_consumer",
+        provider_user_id=str(hw_sub),
+        email=None,
+        display_name=hw_name,
+        avatar_url=hw_avatar,
+    )
+    token = create_access_token(str(user.id), {"username": user.username})
     return {"ok": True, "data": {"access_token": token, "user": _user_dict(user)}}

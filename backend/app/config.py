@@ -29,6 +29,10 @@ def _default_data_dir() -> str:
     return str(_BACKEND_ROOT / "data" / "files")
 
 
+def _default_cors_origins() -> list[str]:
+    return ["*"]
+
+
 _settings_kw: dict = {"env_file_encoding": "utf-8", "extra": "ignore"}
 _env_files = _env_file_paths()
 if _env_files:
@@ -47,12 +51,16 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
 
+    # CORS 允许的源（逗号分隔或 JSON 数组）；默认 ["*"]
+    cors_origins: list[str] = Field(default_factory=_default_cors_origins)
+
+    # 日志级别：DEBUG / INFO / WARNING / ERROR
+    log_level: str = "INFO"
+
     # Huawei OBS (optional — unset => local file storage under data/files)
     hw_ak: str | None = None
     hw_sk: str | None = None
-    hw_region: str = "cn-east-3"
-    obs_bucket: str | None = None
-    obs_endpoint: str | None = None  # e.g. https://obs.cn-east-3.myhuaweicloud.com
+    obs_url: str | None = None  # e.g. https://my-bucket.obs.cn-east-3.myhuaweicloud.com
 
     # Huawei IAM / OIDC (optional)
     oidc_issuer: str | None = None
@@ -68,13 +76,42 @@ class Settings(BaseSettings):
     oidc_jwks_uri: str | None = None
     huawei_iam_demo: bool = False  # if true, /auth/huawei/demo issues a demo JWT
 
+    # GitHub OAuth (optional)
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    github_redirect_uri: str | None = None
+
+    # WeChat Open Platform (optional)
+    wechat_app_id: str | None = None
+    wechat_app_secret: str | None = None
+    wechat_redirect_uri: str | None = None
+
+    # Huawei Consumer Account (optional)
+    huawei_consumer_client_id: str | None = None
+    huawei_consumer_client_secret: str | None = None
+    huawei_consumer_redirect_uri: str | None = None
+
     # CodeArts Repo API (optional)
     codearts_base_url: str | None = (
         None  # e.g. https://devcloud.cn-north-4.huaweicloud.com
     )
     codearts_token: str | None = None
 
+    # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
+    job_agent_secret: str | None = None
+
     data_dir: str = Field(default_factory=_default_data_dir)
+
+    # Copilot (LangGraph LLM workflow)
+    copilot_enabled: bool = True
+    openai_api_key: str | None = None
+    openai_base_url: str | None = None
+    copilot_model: str = "gpt-4o-mini"
+    copilot_max_steps: int = 12
+    copilot_require_approval: bool = True
+
+    def copilot_checkpoint_path(self) -> str:
+        return str(_BACKEND_ROOT / "data" / "copilot_checkpoints.db")
 
 
 @lru_cache

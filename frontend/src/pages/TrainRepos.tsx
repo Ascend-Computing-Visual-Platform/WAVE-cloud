@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { ResponsiveTable } from "@/components/ResponsiveTable";
 import { createCodeArtsBinding, listCodeArtsRepos } from "@/api/train";
 import type { CodeArtsRepoItem } from "@/types/api";
 
@@ -46,83 +45,86 @@ export function TrainReposPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
-        <h1 className="text-lg sm:text-xl font-semibold text-white">训练代码（CodeArts Repo）</h1>
+        <h1 className="text-xl font-semibold text-gray-900">训练代码（CodeArts Repo）</h1>
         <p className="mt-1 text-sm text-zinc-400">
           绑定华为云 CodeArts 仓库与默认分支；元数据经后端拉取（需配置 CODEARTS_TOKEN）。点击下方链接在新窗口打开 CodeArts。
         </p>
       </div>
       <div className="mb-6 rounded-xl border border-white/10 bg-zinc-900/30 p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <label className="text-sm text-zinc-300">
             显示名
             <input
-              className="mt-1 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-base text-white"
+              className="mt-1 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="我的训练仓库"
             />
           </label>
           <label className="text-sm text-zinc-300">
             默认分支
             <input
-              className="mt-1 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-base text-white"
+              className="mt-1 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
               value={branch}
               onChange={(e) => setBranch(e.target.value)}
-              placeholder="main"
             />
           </label>
-          <label className="sm:col-span-2 text-sm text-zinc-300">
+          <label className="md:col-span-2 text-sm text-zinc-300">
             仓库 URL
             <input
-              className="mt-1 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-base text-white"
+              className="mt-1 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
               value={repoUrl}
               onChange={(e) => setRepoUrl(e.target.value)}
-              placeholder="https://codearts.cn-north-4.huaweicloud.com/example/wave-train"
             />
           </label>
         </div>
         <button
           type="button"
           disabled={saving || !repoUrl.trim()}
-          className="touch-target mt-4 w-full rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-40 sm:w-auto"
+          className="mt-4 rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500 disabled:opacity-40"
           onClick={() => void onBind()}
         >
           {saving ? "保存中…" : "绑定仓库"}
         </button>
       </div>
-      {error && (
-        <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
-          {error}
-        </div>
-      )}
-      <ResponsiveTable
-        columns={[
-          {
-            key: "name",
-            label: "名称",
-            render: (row) => row.name,
-          },
-          {
-            key: "default_branch",
-            label: "分支",
-            render: (row) => row.default_branch,
-          },
-          {
-            key: "repo_url",
-            label: "链接",
-            render: (row) => (
-              <a className="touch-target text-sm text-indigo-300 hover:text-indigo-200" href={row.repo_url} target="_blank" rel="noreferrer">
-                打开仓库
-              </a>
-            ),
-          },
-        ]}
-        data={items}
-        loading={loading}
-        empty="暂无绑定"
-        rowKey={(row) => row.id}
-        cardTitle={(row) => row.name}
-      />
+      {error ? <div className="mb-4 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</div> : null}
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-zinc-900/30">
+        <table className="w-full border-collapse text-sm">
+          <thead className="bg-black/30 text-left text-xs uppercase tracking-wide text-zinc-400">
+            <tr>
+              <th className="px-4 py-3">名称</th>
+              <th className="px-4 py-3">分支</th>
+              <th className="px-4 py-3">链接</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td className="px-4 py-6 text-zinc-300" colSpan={3}>
+                  加载中…
+                </td>
+              </tr>
+            ) : null}
+            {!loading && items.length === 0 ? (
+              <tr>
+                <td className="px-4 py-6 text-zinc-300" colSpan={3}>
+                  暂无绑定
+                </td>
+              </tr>
+            ) : null}
+            {items.map((r) => (
+              <tr key={r.id} className="border-t border-white/10">
+                <td className="px-4 py-3 text-white">{r.name}</td>
+                <td className="px-4 py-3 text-zinc-300">{r.default_branch}</td>
+                <td className="px-4 py-3">
+                  <a className="text-indigo-300 hover:text-indigo-200" href={r.repo_url} target="_blank" rel="noreferrer">
+                    打开仓库
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

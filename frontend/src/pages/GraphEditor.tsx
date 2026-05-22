@@ -15,7 +15,6 @@ import {
   type OnConnect,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { translateDsl } from "@/api/editor";
 import { validateWorkflow } from "@/api/workflow";
 import type { DslDocument, DslEdge, DslNode, DslNodeType } from "@/types/dsl";
@@ -54,7 +53,6 @@ function toDsl(nodes: Node[], edges: Edge[]): DslDocument {
 }
 
 export function GraphEditorPage() {
-  const isDesktop = useIsDesktop();
   const [nodes, setNodes] = useState<Node[]>(initialNodes);
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
   const [preview, setPreview] = useState<string>("");
@@ -148,17 +146,21 @@ export function GraphEditorPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <div>
-        <h1 className="text-lg sm:text-xl font-semibold text-white">模型画布（React Flow）</h1>
+        <h1 className="text-xl font-semibold text-gray-900">模型画布（React Flow）</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          ComfyUI 风格：节点带类型化端口概念；导出 DSL JSON → 后端翻译；并支持 workflow JSON 校验。
+          ComfyUI 风格构图；DSL 导出与 workflow 校验已接通。PyTorch 生成走后端算法接口（当前 stub 预览，契约不变）。
         </p>
       </div>
-      {err && <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
-      {wfMsg && <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">{wfMsg}</div>}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+        算法接口保持不动：<code className="text-amber-50">POST /api/model/dsl/translate</code>、
+        <code className="text-amber-50">POST /api/model/workflow/validate</code> — 翻译结果为占位预览。
+      </div>
+      {err ? <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{err}</div> : null}
+      {wfMsg ? <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">{wfMsg}</div> : null}
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="touch-target w-full rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15 disabled:opacity-40 sm:w-auto"
+          className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15 disabled:opacity-40"
           disabled={busy}
           onClick={() => void onTranslate()}
         >
@@ -166,13 +168,13 @@ export function GraphEditorPage() {
         </button>
         <button
           type="button"
-          className="touch-target w-full rounded-md bg-emerald-800/80 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-emerald-700 disabled:opacity-40 sm:w-auto"
+          className="rounded-md bg-emerald-800/80 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-emerald-700 disabled:opacity-40"
           disabled={busy}
           onClick={() => void onValidateComfy()}
         >
           校验 Comfy 式图
         </button>
-        <label className="touch-target w-full cursor-pointer rounded-md bg-white/10 px-3 py-2 text-center text-sm text-white ring-1 ring-white/15 hover:bg-white/15 sm:w-auto">
+        <label className="rounded-md bg-white/10 px-3 py-2 text-sm text-white ring-1 ring-white/15 hover:bg-white/15">
           导入 DSL
           <input
             type="file"
@@ -186,21 +188,21 @@ export function GraphEditorPage() {
           />
         </label>
       </div>
-      <div className="h-[40vh] sm:h-[520px] w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900/30">
+      <div className="h-[520px] w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900/30">
         <ReactFlow nodes={nodes} edges={edges} fitView onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}>
-          {isDesktop && <MiniMap />}
+          <MiniMap />
           <Controls />
           <Background />
         </ReactFlow>
       </div>
-      <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <div>
           <div className="mb-2 text-sm font-medium text-white">DSL（JSON）</div>
-          <pre className="max-h-[240px] sm:max-h-[320px] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-200">{dslText}</pre>
+          <pre className="max-h-[320px] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-200">{dslText}</pre>
         </div>
         <div>
           <div className="mb-2 text-sm font-medium text-white">代码预览</div>
-          <pre className="max-h-[240px] sm:max-h-[320px] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-200">
+          <pre className="max-h-[320px] overflow-auto rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-200">
             {preview || "// 点击「调用后端翻译 DSL」"}
           </pre>
         </div>
