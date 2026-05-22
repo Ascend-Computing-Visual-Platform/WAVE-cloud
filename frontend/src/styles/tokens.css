@@ -1,0 +1,24 @@
+:root {
+  --color-brand: #6706ce;
+  --color-brand-hover: #5a05b8;
+  --color-brand-muted: #ede9fe;
+  --color-purboflow-300: #d8b4fe;
+  --color-purboflow-400: #c084fc;
+  --color-purboflow-700: #6d28d9;
+  --color-nav-bg: #111827;
+  --color-nav-border: #374151;
+  --color-nav-item-hover: #1f2937;
+  --color-credits-bg: #2c2416;
+  --color-credits-bg-hover: #3d3220;
+  --color-credits-border: #b45309;
+  --color-credits-divider: #92400e;
+  --color-bg-main: #ffffff;
+  --color-bg-muted: #f3f4f6;
+  --color-border: #e5e7eb;
+  --color-text: #111827;
+  --color-text-muted: #6b7280;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08);
+}

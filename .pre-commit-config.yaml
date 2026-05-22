@@ -3,13 +3,14 @@
 # 手动跑全部：pre-commit run --all-files
 # 提交前跑与 CI 等效的完整检查：bash scripts/ci-local.sh（Windows：.\scripts\ci-local.ps1）
 # 临时跳过集成测试：SKIP=ci-integration git commit -m "…"
-
+default_stages: [pre-commit, pre-push]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
+        exclude: ^frontend/public/fontawesome/
       - id: check-yaml
       - id: check-json
         # tsconfig.*.json 允许注释（JSONC），非严格 JSON
