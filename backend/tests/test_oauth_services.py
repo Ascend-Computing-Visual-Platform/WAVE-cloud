@@ -9,7 +9,9 @@ from app.services import oauth_github, oauth_huawei_consumer, oauth_wechat
 
 
 class _FakeResponse:
-    def __init__(self, status_code: int = 200, data: object = None, text: str = "") -> None:
+    def __init__(
+        self, status_code: int = 200, data: object = None, text: str = ""
+    ) -> None:
         self.status_code = status_code
         self._data = data
         self.text = text
@@ -84,7 +86,9 @@ def test_wechat_build_authorize_url_contains_expected_params() -> None:
 
 
 def test_wechat_exchange_code_returns_error_for_errcode() -> None:
-    client = _FakeClient(_FakeResponse(data={"errcode": 40029, "errmsg": "invalid code"}))
+    client = _FakeClient(
+        _FakeResponse(data={"errcode": 40029, "errmsg": "invalid code"})
+    )
     data = asyncio.run(oauth_wechat.exchange_code(client, "c", "id", "sec"))
     assert "error" in data
     assert "40029" in data["error"]
@@ -120,7 +124,11 @@ def test_huawei_decode_id_token_simple_invalid_format() -> None:
 
 def test_huawei_decode_id_token_simple_valid_payload() -> None:
     header = base64.urlsafe_b64encode(b'{"alg":"none"}').decode().rstrip("=")
-    body = base64.urlsafe_b64encode(json.dumps({"sub": "u1"}).encode()).decode().rstrip("=")
+    body = (
+        base64.urlsafe_b64encode(json.dumps({"sub": "u1"}).encode())
+        .decode()
+        .rstrip("=")
+    )
     token = f"{header}.{body}.sig"
     payload = asyncio.run(oauth_huawei_consumer.decode_id_token_simple(token))
     assert payload == {"sub": "u1"}

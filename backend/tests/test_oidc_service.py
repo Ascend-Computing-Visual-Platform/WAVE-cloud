@@ -43,7 +43,9 @@ def test_merge_oidc_endpoints_prefers_explicit_settings() -> None:
         oidc_userinfo_endpoint="https://explicit/userinfo",
         oidc_jwks_uri="https://explicit/jwks",
     )
-    merged = oidc.merge_oidc_endpoints(settings, "https://issuer.example", {"issuer": "x"})
+    merged = oidc.merge_oidc_endpoints(
+        settings, "https://issuer.example", {"issuer": "x"}
+    )
     assert merged["authorization_endpoint"] == "https://explicit/auth"
     assert merged["token_endpoint"] == "https://explicit/token"
     assert merged["userinfo_endpoint"] == "https://explicit/userinfo"
@@ -111,5 +113,7 @@ def test_verify_id_token_rejects_empty_jwks_keys() -> None:
 
 def test_fetch_userinfo_handles_non_json_response() -> None:
     client = _FakeClient(_FakeResponse(data=ValueError("bad json")))
-    info = asyncio.run(oidc.fetch_userinfo("https://issuer.example/userinfo", "t", client))
+    info = asyncio.run(
+        oidc.fetch_userinfo("https://issuer.example/userinfo", "t", client)
+    )
     assert info == {}

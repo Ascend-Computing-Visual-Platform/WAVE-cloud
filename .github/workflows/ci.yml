@@ -68,7 +68,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          npm run test
+          npm run test:coverage
           npm run build
 
       - name: Verify build
@@ -98,4 +98,4 @@ jobs:
       - name: Install dependencies & test
         run: |
           pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" -r requirements-dev.txt
-          cd backend && pytest tests/ -v --tb=short
+          cd backend && pytest tests/ -v --tb=short --cov=app --cov-report=term-missing

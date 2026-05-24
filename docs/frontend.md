@@ -177,7 +177,21 @@ npm run dev
 ```bash
 npm run build
 npm run lint
+npm run test
+npm run test:coverage
 ```
+
+单元测试位于 [`frontend/tests/`](../frontend/tests/)（Vitest + jsdom + Testing Library）。`test:coverage` 对 tier、lib 纯函数、Shell/Deploy/设置常量等模块统计覆盖率（阈值见 `vite.config.ts`）。
+
+**PowerShell 注意**：`cd frontend; npm run test:coverage` 之后当前目录仍在 `frontend/`，后端测试须在**仓库根目录**执行，例如：
+
+```powershell
+cd D:\path\to\WAVE-cloud\frontend; npm run test:coverage
+cd ..
+python -m pytest backend/tests/ -q
+```
+
+或分两个终端，避免在 `frontend/` 下运行 `backend/tests/`（会报 `file or directory not found`）。
 
 可选 Mock：`VITE_USE_MOCK=true`。Copilot 联调见 [copilot.md](copilot.md)。
 

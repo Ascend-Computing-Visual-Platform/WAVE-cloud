@@ -5,6 +5,12 @@ __pycache__/
 *.pyc
 node_modules/
 dist/
+
+# Test coverage (Vitest / pytest-cov — generated locally or in CI)
+coverage/
+htmlcov/
+.coverage
+.coverage.*
 .DS_Store
 *.key
 .vscode/

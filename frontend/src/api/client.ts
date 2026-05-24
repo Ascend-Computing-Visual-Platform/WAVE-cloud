@@ -1,6 +1,6 @@
 ﻿import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
-import { notifyTierRequired } from "@/lib/tierUpgradeStore";
+import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
 
@@ -12,6 +12,31 @@ export function resolveApiBase(): string {
     return "/api";
   }
   return raw;
+}
+
+/** Parse 402 TIER_REQUIRED body for tests and interceptors. */
+export function extractTierRequiredPayload(
+  status: number,
+  body: unknown,
+): TierRequiredPayload | null {
+  if (status !== 402 || !body || typeof body !== "object") return null;
+  const envelope = body as {
+    code?: string;
+    data?: { required?: string; current?: string; upgrade_url?: string };
+  };
+  if (
+    envelope.code !== "TIER_REQUIRED" ||
+    !envelope.data?.required ||
+    !envelope.data?.current ||
+    !envelope.data?.upgrade_url
+  ) {
+    return null;
+  }
+  return {
+    required: envelope.data.required,
+    current: envelope.data.current,
+    upgrade_url: envelope.data.upgrade_url,
+  };
 }
 
 export const api = axios.create({
@@ -35,22 +60,8 @@ api.interceptors.response.use(
         localStorage.removeItem("access_token");
         window.location.assign("/login");
       } else if (status === 402) {
-        const body = err.response?.data as {
-          code?: string;
-          data?: { required?: string; current?: string; upgrade_url?: string };
-        };
-        if (
-          body?.code === "TIER_REQUIRED" &&
-          body.data?.required &&
-          body.data?.current &&
-          body.data?.upgrade_url
-        ) {
-          notifyTierRequired({
-            required: body.data.required,
-            current: body.data.current,
-            upgrade_url: body.data.upgrade_url,
-          });
-        }
+        const payload = extractTierRequiredPayload(status, err.response?.data);
+        if (payload) notifyTierRequired(payload);
       }
     }
     return Promise.reject(err);
