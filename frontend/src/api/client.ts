@@ -1,5 +1,6 @@
 ﻿import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
+import { notifyTierRequired } from "@/lib/tierUpgradeStore";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
 
@@ -28,9 +29,29 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err: unknown) => {
-    if (axios.isAxiosError(err) && err.response?.status === 401) {
-      localStorage.removeItem("access_token");
-      window.location.assign("/login");
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status;
+      if (status === 401) {
+        localStorage.removeItem("access_token");
+        window.location.assign("/login");
+      } else if (status === 402) {
+        const body = err.response?.data as {
+          code?: string;
+          data?: { required?: string; current?: string; upgrade_url?: string };
+        };
+        if (
+          body?.code === "TIER_REQUIRED" &&
+          body.data?.required &&
+          body.data?.current &&
+          body.data?.upgrade_url
+        ) {
+          notifyTierRequired({
+            required: body.data.required,
+            current: body.data.current,
+            upgrade_url: body.data.upgrade_url,
+          });
+        }
+      }
     }
     return Promise.reject(err);
   },

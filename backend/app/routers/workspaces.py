@@ -23,9 +23,17 @@ from app.schemas.workspace import (
     WorkspaceCreate,
     WorkspaceUpdate,
 )
+from app.schemas.workspace_tier import WorkspaceTierConfigUpdate, WorkspaceTierUpdate
 from app.services import workspaces as workspace_service
 from app.services.default_workspace import ensure_default_workspace, visibility_to_plan
 from app.services.permission_resolver import get_workspace_member
+from app.services.tier_errors import TierDowngradeBlockedError
+from app.services.workspace_tier import (
+    ensure_tier_config,
+    set_workspace_tier,
+    tier_summary,
+    update_tier_config,
+)
 
 router = APIRouter()
 
@@ -51,6 +59,7 @@ def _workspace_dict(
         "avatar_url": ws.avatar_url,
         "visibility": ws.visibility,
         "plan": visibility_to_plan(ws.visibility),
+        "plan_tier": getattr(ws, "plan_tier", None) or "standard",
         "owner_id": ws.owner_id,
         "created_at": ws.created_at.isoformat() if ws.created_at else None,
         "updated_at": ws.updated_at.isoformat() if ws.updated_at else None,
@@ -84,6 +93,7 @@ def create_workspace(
     db.add(ws)
     db.flush()
     db.add(WorkspaceMember(workspace_id=ws.id, user_id=user.id, role="owner"))
+    ensure_tier_config(db, ws)
     db.commit()
     db.refresh(ws)
     return {"ok": True, "data": _workspace_dict(ws)}
@@ -147,6 +157,57 @@ def update_workspace(
     db.commit()
     db.refresh(ws)
     return {"ok": True, "data": _workspace_dict(ws)}
+
+
+@router.get("/{slug}/tier")
+def get_workspace_tier(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    return {"ok": True, "data": tier_summary(db, ws)}
+
+
+@router.patch("/{slug}/tier")
+def patch_workspace_tier(
+    slug: str,
+    body: WorkspaceTierUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    try:
+        set_workspace_tier(db, ws, body.plan_tier)
+    except TierDowngradeBlockedError:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    db.commit()
+    db.refresh(ws)
+    return {"ok": True, "data": tier_summary(db, ws)}
+
+
+@router.patch("/{slug}/tier/config")
+def patch_workspace_tier_config(
+    slug: str,
+    body: WorkspaceTierConfigUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    ensure_tier_config(db, ws)
+    updates = body.model_dump(exclude_unset=True)
+    try:
+        update_tier_config(db, ws, updates)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    db.commit()
+    db.refresh(ws)
+    return {"ok": True, "data": tier_summary(db, ws)}
 
 
 @router.get("/{slug}/usage")

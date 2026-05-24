@@ -22,7 +22,7 @@ const settingsNavHeadingClass =
 
 function settingsNavClass(selected: boolean) {
   return cn(
-    "block w-full rounded-[var(--radius-md)] px-3 py-2 text-left text-sm shadow-none transition-colors",
+    "block w-full rounded-full px-4 py-2 text-left text-sm shadow-none transition-[background-color,color] duration-200 outline-none focus-visible:bg-[var(--state-hover)]",
     selected
       ? "bg-secondary font-medium text-secondary-foreground"
       : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",

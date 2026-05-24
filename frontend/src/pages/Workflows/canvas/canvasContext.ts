@@ -7,6 +7,7 @@ export type WorkflowCanvasActions = {
     anchor?: { x: number; y: number },
   ) => void;
   dismissGhost: () => void;
+  deleteWorkflowStep: (stepId: string) => void;
   insertBlockOnEdge: (edgeId: string) => void;
 };
 

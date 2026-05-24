@@ -140,8 +140,11 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | POST | `/api/copilot/sessions/{id}/messages` | Bearer | 发送消息，运行 LangGraph 一轮 |
 | POST | `/api/copilot/sessions/{id}/messages/stream` | Bearer | 同上，SSE 流式事件 |
 | POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
-| GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认） |
-| GET | `/api/workspaces/{id}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
+| GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认）；含 `plan_tier` |
+| GET | `/api/workspaces/{slug}/tier` | Bearer | 档位 + `workspace_tier_config` + `upgrade_url` |
+| PATCH | `/api/workspaces/{slug}/tier` | Bearer admin | 切换 `standard` / `business`（降级冲突 409） |
+| PATCH | `/api/workspaces/{slug}/tier/config` | Bearer admin | Business 配置（Standard 调用返回 402） |
+| GET | `/api/workspaces/{slug}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
 | GET | `/api/workspaces/{id}/members` | Bearer | 成员列表 |
 | POST | `/api/workspaces/{id}/members` | Bearer | 按用户名邀请成员 |
 | GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
@@ -164,7 +167,9 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 
 或 FastAPI `HTTPException`（如 401 `detail: "未登录"`）。
 
-前端通过 `unwrapApi()`（`frontend/src/api/client.ts`）解析 `ok` 字段。
+**租户档位**（402/403/409）见 [tenant-tiers.md](tenant-tiers.md)；`code` 字段如 `TIER_REQUIRED`、`FEATURE_NOT_ENABLED`。
+
+前端通过 `unwrapApi()`（`frontend/src/api/client.ts`）解析 `ok` 字段；402 由全局拦截器弹出升级引导。
 
 ## 认证
 

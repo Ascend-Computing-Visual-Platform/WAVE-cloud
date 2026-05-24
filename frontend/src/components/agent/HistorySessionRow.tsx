@@ -1,18 +1,5 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { formatRelativeTime } from "@/lib/formatRelativeTime";
-import { cn } from "@/lib/utils";
+import { SessionListRow } from "@/components/agent/SessionListRow";
 import type { CopilotSessionSummary } from "@/types/api";
-
-function sessionTitle(session: CopilotSessionSummary): string {
-  const text = session.goal_text?.trim();
-  return text || "新对话";
-}
 
 export function HistorySessionRow({
   session,
@@ -23,66 +10,7 @@ export function HistorySessionRow({
   selected?: boolean;
   onOpen: (id: string) => void;
 }) {
-  const title = sessionTitle(session);
-  const timeLabel = session.updated_at ? formatRelativeTime(session.updated_at) : "—";
-
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={cn(
-        "group flex w-full min-w-0 cursor-pointer gap-1 rounded-xl p-2 text-left transition-colors",
-        "hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        selected && "bg-secondary ring-1 ring-primary/25",
-      )}
-      onClick={() => onOpen(session.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(session.id);
-        }
-      }}
-    >
-      <div
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-md border border-transparent bg-muted text-muted-foreground transition-colors",
-          "group-hover:border-border",
-        )}
-        aria-hidden
-      >
-        <i className="far fa-message text-sm" />
-      </div>
-      <div className="ml-2 mt-0.5 flex min-w-0 flex-1 flex-col items-start gap-1">
-        <span className="line-clamp-1 w-full break-all text-sm font-medium leading-tight text-foreground">
-          {title}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">{timeLabel}</span>
-        </div>
-      </div>
-      <div
-        className="shrink-0 self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground"
-              aria-label="对话菜单"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onClick={() => onOpen(session.id)}>打开对话</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
+    <SessionListRow session={session} selected={selected} onOpen={onOpen} variant="history" />
   );
 }

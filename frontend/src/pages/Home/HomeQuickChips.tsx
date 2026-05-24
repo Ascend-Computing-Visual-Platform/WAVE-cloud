@@ -11,7 +11,7 @@ export function HomeQuickChips() {
         </Link>
       </Button>
       <Button variant="outline" size="xs" className="px-3" asChild>
-        <Link to="/datasets">
+        <Link to="/projects">
           <i className="fas fa-wand-magic-sparkles scale-90" />
           使用自有数据
         </Link>

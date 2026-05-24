@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from enum import Enum
 
 from sqlalchemy import (
     DateTime,
@@ -261,6 +262,17 @@ class CopilotPendingAction(Base):
     session: Mapped[CopilotSession] = relationship(back_populates="pending_actions")
 
 
+class WorkspaceTier(str, Enum):
+    standard = "standard"
+    business = "business"
+
+
+class LLMProvider(str, Enum):
+    external = "external"
+    local = "local"
+    none = "none"
+
+
 class Workspace(Base):
     __tablename__ = "workspaces"
     __table_args__ = (UniqueConstraint("slug", name="uq_workspace_slug"),)
@@ -271,6 +283,9 @@ class Workspace(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     visibility: Mapped[str] = mapped_column(String(32), default="private")
+    plan_tier: Mapped[str] = mapped_column(
+        String(32), default=WorkspaceTier.standard.value, server_default="standard"
+    )
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -278,6 +293,38 @@ class Workspace(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    tier_config: Mapped["WorkspaceTierConfig | None"] = relationship(
+        back_populates="workspace",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+
+class WorkspaceTierConfig(Base):
+    __tablename__ = "workspace_tier_config"
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id"), primary_key=True
+    )
+    copilot_llm_provider: Mapped[str] = mapped_column(
+        String(32), default=LLMProvider.external.value, server_default="external"
+    )
+    audit_log_enabled: Mapped[bool] = mapped_column(default=False, server_default="0")
+    audit_log_retention_days: Mapped[int] = mapped_column(
+        default=90, server_default="90"
+    )
+    audit_log_immutable: Mapped[bool] = mapped_column(default=True, server_default="1")
+    obs_sts_enabled: Mapped[bool] = mapped_column(default=False, server_default="0")
+    obs_sts_token_ttl_seconds: Mapped[int] = mapped_column(
+        default=900, server_default="900"
+    )
+    byok_kms_key_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    dedicated_queue_enabled: Mapped[bool] = mapped_column(
+        default=False, server_default="0"
+    )
+
+    workspace: Mapped[Workspace] = relationship(back_populates="tier_config")
 
 
 class CustomRole(Base):

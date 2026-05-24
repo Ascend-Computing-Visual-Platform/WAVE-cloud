@@ -40,6 +40,7 @@ import { useWorkflowStore, useWorkflowDirty } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 import { cn } from "@/lib/utils";
 import { WorkflowCanvasToolbar } from "./WorkflowCanvasToolbar";
+import { WorkflowCanvasControls } from "./WorkflowCanvasControls";
 import { useWorkflowCanvasHistory } from "./useWorkflowCanvasHistory";
 import {
   loadBuilderAssistMode,
@@ -76,7 +77,9 @@ import {
   flowMidpoint,
   ghostAnchorPosition,
   isGhostConnection,
+  removeWorkflowStep,
   stripGhostFromFlow,
+  isValidWorkflowCanvasConnection,
   type PendingConnectionSource,
 } from "./workflowCanvasConnection";
 
@@ -98,122 +101,6 @@ const PALETTE = [
   { type: "roboflow_core/filter@v1", label: "Filter" },
 ];
 
-function CanvasControls({
-  locked,
-  onLockedChange,
-  showMinimap,
-  onShowMinimapChange,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
-  onAutoLayout,
-}: {
-  locked: boolean;
-  onLockedChange: (v: boolean) => void;
-  showMinimap: boolean;
-  onShowMinimapChange: (v: boolean) => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
-  onAutoLayout: () => void;
-}) {
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
-
-  const handleLockToggle = () => {
-    const next = !locked;
-    onLockedChange(next);
-    toast.info(next ? "画布已锁定" : "画布已解锁");
-  };
-
-  return (
-    <Panel position="bottom-center" className="mb-4!">
-      <div className="workflow-toolbar">
-        <button
-          type="button"
-          className="workflow-icon-btn"
-          aria-label="撤销"
-          disabled={!canUndo}
-          onClick={onUndo}
-        >
-          <i className="far fa-undo text-sm" aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="workflow-icon-btn"
-          aria-label="重做"
-          disabled={!canRedo}
-          onClick={onRedo}
-        >
-          <i className="far fa-redo text-sm" aria-hidden />
-        </button>
-        <div className="workflow-toolbar-divider" />
-        <button
-          type="button"
-          className="workflow-icon-btn"
-          aria-label="自动布局连线"
-          onClick={onAutoLayout}
-        >
-          <i className="far fa-sitemap text-sm" aria-hidden />
-        </button>
-        <div className="workflow-toolbar-divider" />
-        <button
-          type="button"
-          className="workflow-icon-btn"
-          aria-label="缩小"
-          onClick={() => void zoomOut()}
-        >
-          <i className="far fa-minus text-sm" aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="workflow-icon-btn"
-          aria-label="放大"
-          onClick={() => void zoomIn()}
-        >
-          <i className="far fa-plus text-sm" aria-hidden />
-        </button>
-        <div className="workflow-toolbar-divider" />
-        <button
-          type="button"
-          className={cn(
-            "workflow-icon-btn",
-            locked && "bg-secondary text-secondary-foreground",
-          )}
-          aria-label={locked ? "解锁画布" : "锁定画布"}
-          onClick={handleLockToggle}
-        >
-          <i
-            className={cn("far text-sm", locked ? "fa-lock" : "fa-lock-open")}
-            aria-hidden
-          />
-        </button>
-        <div className="workflow-toolbar-divider" />
-        <button
-          type="button"
-          className="workflow-icon-btn"
-          aria-label="适应视图"
-          onClick={() => void fitView()}
-        >
-          <i className="far fa-expand text-sm" aria-hidden />
-        </button>
-        <button
-          type="button"
-          className={cn(
-            "workflow-icon-btn",
-            showMinimap && "bg-secondary text-secondary-foreground",
-          )}
-          aria-label={showMinimap ? "隐藏小地图" : "显示小地图"}
-          onClick={() => onShowMinimapChange(!showMinimap)}
-        >
-          <i className="far fa-map text-sm" aria-hidden />
-        </button>
-      </div>
-    </Panel>
-  );
-}
-
 function CanvasInner({
   workflowUrl,
   onOpenConfigure,
@@ -234,7 +121,8 @@ function CanvasInner({
 
   const { screenToFlowPosition } = useReactFlow();
   const nodeIdSeq = useRef(0);
-  const skipNextGhostRef = useRef(false);
+  /** 拖线松开会触发 pane click；短暂抑制以免刚弹出的 Add Block 被立刻关闭 */
+  const suppressPaneClickRef = useRef(false);
 
   const [showJson, setShowJson] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -281,28 +169,43 @@ function CanvasInner({
   );
 
   const dismissGhost = useCallback(() => {
+    suppressPaneClickRef.current = false;
+    const { nodes, edges } = useWorkflowStore.getState();
     const stripped = stripGhostFromFlow(nodes, edges);
     commitFlow(stripped.nodes, stripped.edges);
-  }, [nodes, edges, commitFlow]);
+  }, [commitFlow]);
 
   const placeGhost = useCallback(
     (flowPoint: XYPosition, source: PendingConnectionSource) => {
+      const { nodes, edges } = useWorkflowStore.getState();
       const stripped = stripGhostFromFlow(nodes, edges);
       commitFlow(
         [...stripped.nodes, createGhostNode(ghostAnchorPosition(flowPoint), source)],
         [...stripped.edges, createPendingEdge(source)],
       );
     },
-    [nodes, edges, commitFlow],
+    [commitFlow],
+  );
+
+  const deleteWorkflowStep = useCallback(
+    (stepId: string) => {
+      suppressPaneClickRef.current = false;
+      const { nodes, edges } = useWorkflowStore.getState();
+      const next = removeWorkflowStep(nodes, edges, stepId);
+      commitFlow(next.nodes, next.edges);
+      toast.success("已删除块");
+    },
+    [commitFlow],
   );
 
   const addBlockFromPicker = useCallback(
     (block: WorkflowBlockItem, anchor?: { x: number; y: number }) => {
+      const { nodes, edges } = useWorkflowStore.getState();
       const ghost = nodes.find((n) => n.id === GHOST_NODE_ID);
       const pending = ghost?.data.pendingSource;
       if (!pending) return;
 
-      skipNextGhostRef.current = true;
+      suppressPaneClickRef.current = true;
       nodeIdSeq.current += 1;
       const stepData = createStepNodeData(block);
       const newId = workflowStepNodeId(stepData.stepName ?? block.label, nodeIdSeq.current);
@@ -334,11 +237,14 @@ function CanvasInner({
 
       const wiredEdges = applyAssistEdges(next.nodes, next.edges, assistMode);
       commitFlow(next.nodes, wiredEdges);
+      window.setTimeout(() => {
+        suppressPaneClickRef.current = false;
+      }, 0);
       if (assistMode === "quick") {
         toast.info("已插入块；可在 Builder Assist 中选择 Auto 以应用自动连线");
       }
     },
-    [nodes, edges, commitFlow, assistMode, applyAssistEdges],
+    [commitFlow, assistMode, applyAssistEdges],
   );
 
   const insertBlockOnEdge = useCallback(
@@ -364,10 +270,12 @@ function CanvasInner({
   const canvasActions: WorkflowCanvasActions = {
     addBlockFromPicker,
     dismissGhost,
+    deleteWorkflowStep,
     insertBlockOnEdge,
   };
 
   const onConnectStart = useCallback(() => {
+    const { nodes, edges } = useWorkflowStore.getState();
     const stripped = stripGhostFromFlow(nodes, edges);
     if (
       stripped.nodes.length !== nodes.length ||
@@ -375,15 +283,11 @@ function CanvasInner({
     ) {
       commitFlow(stripped.nodes, stripped.edges);
     }
-  }, [nodes, edges, commitFlow]);
+  }, [commitFlow]);
 
-  const onConnectEnd: OnConnectEnd = useCallback(
-    (event, state: FinalConnectionState) => {
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, state) => {
       if (state.isValid) return;
-      if (skipNextGhostRef.current) {
-        skipNextGhostRef.current = false;
-        return;
-      }
       if (!state.fromNode) return;
 
       const source: PendingConnectionSource = {
@@ -395,6 +299,10 @@ function CanvasInner({
         y: (event as MouseEvent).clientY,
       });
       placeGhost(flowPoint, source);
+      suppressPaneClickRef.current = true;
+      window.setTimeout(() => {
+        suppressPaneClickRef.current = false;
+      }, 0);
     },
     [placeGhost, screenToFlowPosition],
   );
@@ -466,16 +374,7 @@ function CanvasInner({
   );
 
   const isValidConnection = useCallback(
-    (connection: Connection | Edge) => {
-      if (isGhostConnection(connection)) return true;
-      if (
-        connection.target === GHOST_NODE_ID ||
-        connection.source === GHOST_NODE_ID
-      ) {
-        return false;
-      }
-      return true;
-    },
+    (connection: Connection | Edge) => isValidWorkflowCanvasConnection(connection),
     [],
   );
 
@@ -575,6 +474,15 @@ function CanvasInner({
     }
   };
 
+
+  const onPaneClick = useCallback(() => {
+    if (suppressPaneClickRef.current) return;
+    const { nodes } = useWorkflowStore.getState();
+    if (nodes.some((n) => n.id === GHOST_NODE_ID)) {
+      dismissGhost();
+    }
+  }, [dismissGhost]);
+
   const flowLocked = locked;
 
   return (
@@ -592,6 +500,7 @@ function CanvasInner({
             onConnect={flowLocked ? undefined : onConnect}
             onConnectStart={flowLocked ? undefined : onConnectStart}
             onConnectEnd={flowLocked ? undefined : onConnectEnd}
+            onPaneClick={flowLocked ? undefined : onPaneClick}
             onReconnect={flowLocked ? undefined : onReconnect}
             onReconnectEnd={flowLocked ? undefined : onReconnectEnd}
             isValidConnection={flowLocked ? undefined : isValidConnection}
@@ -682,7 +591,7 @@ function CanvasInner({
               onDiscard={() => setDiscardOpen(true)}
             />
 
-            <CanvasControls
+            <WorkflowCanvasControls
               locked={locked}
               onLockedChange={setLocked}
               showMinimap={showMinimap}

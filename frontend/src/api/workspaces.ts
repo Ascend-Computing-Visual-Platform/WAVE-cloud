@@ -214,6 +214,60 @@ export async function createWorkspaceInviteLink(
   );
 }
 
+export type WorkspaceTierConfig = {
+  workspace_id: number;
+  copilot_llm_provider: "external" | "local" | "none";
+  audit_log_enabled: boolean;
+  audit_log_retention_days: number;
+  audit_log_immutable: boolean;
+  obs_sts_enabled: boolean;
+  obs_sts_token_ttl_seconds: number;
+  byok_kms_key_id: string | null;
+  dedicated_queue_enabled: boolean;
+};
+
+export type WorkspaceTierSummary = {
+  workspace_id: number;
+  plan_tier: "standard" | "business";
+  config: WorkspaceTierConfig;
+  upgrade_url: string;
+};
+
+export async function getWorkspaceTier(slug: string): Promise<WorkspaceTierSummary> {
+  if (isMockEnabled()) {
+    return {
+      workspace_id: 1,
+      plan_tier: "standard",
+      config: {
+        workspace_id: 1,
+        copilot_llm_provider: "external",
+        audit_log_enabled: false,
+        audit_log_retention_days: 90,
+        audit_log_immutable: true,
+        obs_sts_enabled: false,
+        obs_sts_token_ttl_seconds: 900,
+        byok_kms_key_id: null,
+        dedicated_queue_enabled: false,
+      },
+      upgrade_url: "/workspace-settings/plan?upgrade=business",
+    };
+  }
+  return unwrapApi(
+    api.get<ApiEnvelope<WorkspaceTierSummary>>(`/workspaces/${slug}/tier`),
+  );
+}
+
+export async function patchWorkspaceTier(
+  slug: string,
+  plan_tier: "standard" | "business",
+): Promise<WorkspaceTierSummary> {
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkspaceTierSummary>>(`/workspaces/${slug}/tier`, {
+      plan_tier,
+    }),
+  );
+}
+
 export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }

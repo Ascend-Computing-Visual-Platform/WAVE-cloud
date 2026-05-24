@@ -1,3 +1,13 @@
+"""RESTful workflow CRUD（工作流列表页 / 新版编辑器）。
+
+职责边界：
+- 挂载于 /api/workflows/*，按 url_slug 寻址。
+- 使用 dict spec（DEFAULT_SPEC）存储与返回，含列表、创建、元数据 PATCH、删除。
+- 与 workflows.py 并存：本模块为产品化 REST 面；workflows.py 保留 Copilot/GraphEditor 旧端点。
+
+修改工作流行为时，请确认两个 router 是否都需要同步变更。
+"""
+
 from __future__ import annotations
 
 import json

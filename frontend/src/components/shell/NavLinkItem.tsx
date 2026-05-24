@@ -1,6 +1,8 @@
-import { NavLink } from "react-router-dom";
+import { motion } from "framer-motion";
+import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { shellNavLinkClass } from "./shellNavLinkClass";
+import { motionDuration, motionEase, useMotionEnabled } from "@/lib/motion";
+import { shellNavLinkClass, shellPillRadiusClass } from "./shellNavLinkClass";
 
 function NavLinkInner({ label, icon }: { label: string; icon: string }) {
   return (
@@ -20,6 +22,7 @@ export function NavLinkItem({
   icon,
   end,
   external,
+  matchPaths,
 }: {
   to: string;
   label: string;
@@ -27,7 +30,15 @@ export function NavLinkItem({
   end?: boolean;
   external?: boolean;
   bottom?: boolean;
+  matchPaths?: string[];
 }) {
+  const location = useLocation();
+  const motionEnabled = useMotionEnabled();
+  const prefixActive =
+    matchPaths?.some(
+      (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
+    ) ?? false;
+
   if (external) {
     return (
       <a
@@ -46,9 +57,34 @@ export function NavLinkItem({
     <NavLink
       to={to}
       end={end}
-      className={({ isActive }) => shellNavLinkClass(isActive)}
+      className={({ isActive }) =>
+        cn(
+          shellNavLinkClass(isActive || prefixActive, "relative"),
+          (isActive || prefixActive) && motionEnabled && "bg-transparent text-sidebar-accent-foreground",
+        )
+      }
     >
-      <NavLinkInner label={label} icon={icon} />
+      {({ isActive }) => {
+        const active = isActive || prefixActive;
+        return (
+          <>
+            {active && motionEnabled ? (
+              <motion.span
+                layoutId="shell-nav-active"
+                className={cn(
+                  "pointer-events-none absolute inset-0 bg-sidebar-accent",
+                  shellPillRadiusClass,
+                )}
+                transition={{ duration: motionDuration.fast, ease: motionEase.m3 }}
+                aria-hidden
+              />
+            ) : null}
+            <span className="relative z-10 flex w-full items-center gap-3">
+              <NavLinkInner label={label} icon={icon} />
+            </span>
+          </>
+        );
+      }}
     </NavLink>
   );
 }

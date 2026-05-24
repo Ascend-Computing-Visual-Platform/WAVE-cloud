@@ -1,5 +1,5 @@
 import type { Connection, Edge, Node, XYPosition } from "@xyflow/react";
-import { EMPTY_ID, GHOST_NODE_ID, isWorkflowStepNode } from "@/lib/workflowAdapter";
+import { EMPTY_ID, GHOST_NODE_ID, INPUT_ID, OUTPUT_ID, isWorkflowStepNode } from "@/lib/workflowAdapter";
 import { createStepNodeData } from "./workflowStepSchemas";
 import type { PendingConnectionSource, RFNodeData } from "@/types/workflow";
 
@@ -39,9 +39,10 @@ export function createGhostNode(
       blockType: "ghost",
       pendingSource: source,
     },
-    draggable: false,
+    draggable: true,
     selectable: false,
     connectable: false,
+    dragHandle: ".ghost-node-drag-handle",
   };
 }
 
@@ -191,4 +192,43 @@ export function isGhostConnection(
   return (
     connection.target === GHOST_NODE_ID || connection.source === GHOST_NODE_ID
   );
+}
+
+export function isValidWorkflowCanvasConnection(connection: Connection | Edge): boolean {
+  if (isGhostConnection(connection)) return true;
+  if (connection.target === GHOST_NODE_ID || connection.source === GHOST_NODE_ID) {
+    return false;
+  }
+  if (connection.source === INPUT_ID && connection.target === OUTPUT_ID) {
+    return false;
+  }
+  return true;
+}
+
+/** 删除步骤后若无剩余 step，恢复 emptyPrompt 占位节点。 */
+export function removeWorkflowStep(
+  nodes: Node<RFNodeData>[],
+  edges: Edge[],
+  stepId: string,
+): { nodes: Node<RFNodeData>[]; edges: Edge[] } {
+  const stripped = stripGhostFromFlow(
+    nodes.filter((n) => n.id !== stepId),
+    edges.filter((e) => e.source !== stepId && e.target !== stepId),
+  );
+  const hasSteps = stripped.nodes.some((n) => isWorkflowStepNode(n));
+  if (hasSteps || stripped.nodes.some((n) => n.id === EMPTY_ID)) {
+    return stripped;
+  }
+  return {
+    nodes: [
+      ...stripped.nodes,
+      {
+        id: EMPTY_ID,
+        type: "emptyPrompt",
+        position: { x: -148, y: 225 },
+        data: { label: "", blockType: "prompt" },
+      },
+    ],
+    edges: stripped.edges,
+  };
 }

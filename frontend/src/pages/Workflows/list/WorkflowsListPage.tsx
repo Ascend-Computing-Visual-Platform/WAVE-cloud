@@ -1,113 +1,42 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { createWorkflow, deleteWorkflow, listWorkflows } from "@/api/workflows";
-import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Skeleton";
-import type { WorkflowSummary } from "@/api/workflows";
+import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
 import { WorkflowListCard } from "./WorkflowListCard";
 import { WorkflowListTable, WorkflowListTableSkeleton } from "./WorkflowListTable";
+import { useWorkflowsList } from "./useWorkflowsList";
 
 type ViewMode = "grid" | "list";
 
-/** 带文案的 M3 按钮统一最小宽度，避免长短不一 */
 const TOOLBAR_LABEL_BTN =
   "min-w-[7.25rem] justify-center gap-1.5 px-4 [&>span]:max-w-[5.5rem] [&>span]:truncate";
 
 export function WorkflowsListPage() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const legacySlug = searchParams.get("workflowUrl");
-  const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
   const [view, setView] = useState<ViewMode>("grid");
-  const [creating, setCreating] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-
   const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
-  const workspaceId = getActiveWorkspaceId();
 
-  useEffect(() => {
-    if (legacySlug) {
-      navigate(`/workflows/${encodeURIComponent(legacySlug)}`, { replace: true });
-    }
-  }, [legacySlug, navigate]);
+  const {
+    loading,
+    query,
+    setQuery,
+    creating,
+    filtered,
+    selectedIds,
+    selectedCount,
+    toggleWorkflowSelect,
+    clearSelection,
+    removeWorkflowFromList,
+    handleBatchDelete,
+    handleCreate,
+  } = useWorkflowsList();
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      try {
-        const data = await listWorkflows(workspaceId);
-        if (!cancelled) setWorkflows(data);
-      } catch (e) {
-        if (!cancelled) toast.error(e instanceof Error ? e.message : "加载工作流失败");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [workspaceId]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return workflows;
-    return workflows.filter(
-      (w) =>
-        w.name.toLowerCase().includes(q) ||
-        w.url_slug.toLowerCase().includes(q) ||
-        w.id.toLowerCase().includes(q),
-    );
-  }, [workflows, query]);
-
-  const selectedCount = selectedIds.size;
-
-  function toggleWorkflowSelect(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function clearSelection() {
-    setSelectedIds(new Set());
-  }
-
-  async function handleBatchDelete() {
-    const targets = workflows.filter((w) => selectedIds.has(w.id));
-    if (!targets.length) return;
-    if (!window.confirm(`确定删除已选的 ${targets.length} 个工作流？`)) return;
-    try {
-      await Promise.all(targets.map((w) => deleteWorkflow(w.url_slug)));
-      setWorkflows((prev) => prev.filter((w) => !selectedIds.has(w.id)));
-      clearSelection();
-      toast.success(`已删除 ${targets.length} 个工作流`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "批量删除失败");
-    }
-  }
-
-  async function handleCreate() {
-    setCreating(true);
-    try {
-      const w = await createWorkflow("Custom Workflow", workspaceId);
-      navigate(`/workflows/${encodeURIComponent(w.url_slug)}`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "创建工作流失败");
-    } finally {
-      setCreating(false);
-    }
-  }
+  const staggerEnabled = !loading && filtered.length > 0;
 
   return (
     <div className="flex h-full w-full flex-col gap-2 overflow-y-auto bg-background px-6 md:px-8">
@@ -203,36 +132,34 @@ export function WorkflowsListPage() {
             role="group"
             aria-label="视图切换"
           >
-              <Button
-                type="button"
-                variant={view === "list" ? "tonal" : "ghost"}
-                size="icon-sm"
-                className="rounded-full"
-                aria-label="列表视图"
-                aria-pressed={view === "list"}
-                onClick={() => setView("list")}
-              >
-                <i className="far fa-list-ul" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                variant={view === "grid" ? "tonal" : "ghost"}
-                size="icon-sm"
-                className="rounded-full"
-                aria-label="网格视图"
-                aria-pressed={view === "grid"}
-                onClick={() => setView("grid")}
-              >
-                <i className="far fa-th" aria-hidden />
-              </Button>
+            <Button
+              type="button"
+              variant={view === "list" ? "tonal" : "ghost"}
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="列表视图"
+              aria-pressed={view === "list"}
+              onClick={() => setView("list")}
+            >
+              <i className="far fa-list-ul" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              variant={view === "grid" ? "tonal" : "ghost"}
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="网格视图"
+              aria-pressed={view === "grid"}
+              onClick={() => setView("grid")}
+            >
+              <i className="far fa-th" aria-hidden />
+            </Button>
           </div>
         </div>
 
         {selectedCount > 0 ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-            <span className="text-sm font-medium text-foreground">
-              已选 {selectedCount} 项
-            </span>
+            <span className="text-sm font-medium text-foreground">已选 {selectedCount} 项</span>
             <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
               取消选择
             </Button>
@@ -273,25 +200,21 @@ export function WorkflowsListPage() {
           )}
         </div>
       ) : view === "grid" ? (
-        <div className="relative grid w-full grid-cols-1 gap-6 pb-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <StaggerList
+          enabled={staggerEnabled}
+          className="relative grid w-full grid-cols-1 gap-6 pb-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
           {filtered.map((w) => (
-            <WorkflowListCard
-              key={w.id}
-              workflow={w}
-              selected={selectedIds.has(w.id)}
-              onToggleSelect={toggleWorkflowSelect}
-              onDeleted={(id) => {
-                setWorkflows((prev) => prev.filter((x) => x.id !== id));
-                setSelectedIds((prev) => {
-                  if (!prev.has(id)) return prev;
-                  const next = new Set(prev);
-                  next.delete(id);
-                  return next;
-                });
-              }}
-            />
+            <StaggerItem key={w.id}>
+              <WorkflowListCard
+                workflow={w}
+                selected={selectedIds.has(w.id)}
+                onToggleSelect={toggleWorkflowSelect}
+                onDeleted={removeWorkflowFromList}
+              />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerList>
       ) : (
         <WorkflowListTable workflows={filtered} />
       )}
