@@ -35,7 +35,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   }, []);
 
   const panelClass =
-    "z-50 w-72 rounded-[var(--radius-md)] border border-border bg-popover p-3 text-popover-foreground shadow-[var(--elevation-2)]";
+    "z-50 w-72 rounded-[var(--radius-md)] border border-border bg-popover p-3 text-popover-foreground ";
 
   if (compact) {
     return (
@@ -121,7 +121,7 @@ function ActivityList({
         ))}
       </ul>
       <Button variant="link" size="xs" className="mt-2 h-auto w-full p-0" asChild>
-        <Link to="/jobs">查看全部 →</Link>
+        <Link to="/projects">查看全部 →</Link>
       </Button>
     </>
   );

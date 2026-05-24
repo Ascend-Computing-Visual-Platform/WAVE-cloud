@@ -24,8 +24,9 @@ def test_workspace_usage_and_members(
 
     members = client.get(f"/api/workspaces/{ws_slug}/members", headers=auth_headers)
     assert members.status_code == 200
-    assert len(members.json()["data"]) >= 1
-    assert members.json()["data"][0]["user"]["username"] == "testuser"
+    payload = members.json()["data"]
+    assert len(payload["members"]) >= 1
+    assert payload["members"][0]["username"] == "testuser"
 
 
 def test_activity_feed(client: TestClient, auth_headers: dict[str, str]) -> None:

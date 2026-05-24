@@ -1,18 +1,18 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { getSessionUsername } from "@/lib/sessionUser";
 import { disconnectSocket } from "@/socket/socketClient";
-import { ShellMenuItemLabel } from "./ShellMenuItemLabel";
+import { ShellListMenuItem } from "./ShellListMenuItem";
 import {
   ShellMenuDivider,
   ShellMenuPanel,
+  ShellMenuScroll,
   ShellMenuSectionTitle,
 } from "./ShellMenuPanel";
+import { shellListItemClass, shellMenuIcon, shellMenuIconClass } from "./shellNavLinkClass";
 import { ShellUserAvatar } from "./ShellUserAvatar";
+import { cn } from "@/lib/utils";
 
 const RESOURCE_LINKS = [
   { href: "https://github.com", label: "文档", icon: "fa-book" },
@@ -22,14 +22,20 @@ const RESOURCE_LINKS = [
 
 function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
   return (
-    <div className="menu-item-row" role="menuitem" aria-disabled="true">
-      <span className="menu-item inactive pointer-events-none opacity-50">
-        <ShellMenuItemLabel icon={icon}>{label}</ShellMenuItemLabel>
-      </span>
-      <div className="mr-3 flex shrink-0 items-center justify-center">
-        <div className="chip square yellow">
-          <i className="fas fa-lock" aria-hidden />
-        </div>
+    <div className="flex items-center" role="menuitem" aria-disabled="true">
+      <div
+        className={cn(
+          shellListItemClass({ disabled: true }),
+          "pointer-events-none flex-1 opacity-[0.38]",
+        )}
+      >
+        <i className={cn(shellMenuIcon(icon), shellMenuIconClass())} aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+      </div>
+      <div className="mr-3 flex shrink-0 items-center justify-center" aria-hidden>
+        <span className="flex size-6 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--color-credits-bg)] text-[var(--color-credits-border)]">
+          <i className="fas fa-lock text-[0.625rem]" />
+        </span>
       </div>
     </div>
   );
@@ -37,7 +43,7 @@ function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
 
 export function AccountMenu() {
   const navigate = useNavigate();
-  const username = localStorage.getItem("username") ?? "用户";
+  const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
   const email = localStorage.getItem("user_email");
 
@@ -65,63 +71,55 @@ export function AccountMenu() {
           />
         </Button>
       </DropdownMenuTrigger>
-      <ShellMenuPanel anchor="right end">
-        <div className="menu-item !cursor-default !py-3" role="none">
-          <ShellUserAvatar
-            username={username}
-            avatarUrl={avatarUrl}
-            email={email}
-            size="medium"
-          />
-        </div>
-        <ShellMenuDivider />
-        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
-          <Link to="/workspace-settings/members" className="menu-item inactive">
-            <ShellMenuItemLabel icon="fa-user">账户设置</ShellMenuItemLabel>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="p-0 focus:bg-transparent"
-          onSelect={signOut}
-        >
-          <span className="menu-item inactive">
-            <ShellMenuItemLabel icon="fa-right-from-bracket">退出登录</ShellMenuItemLabel>
-          </span>
-        </DropdownMenuItem>
-        <ShellMenuDivider />
-        <ShellMenuSectionTitle>资源</ShellMenuSectionTitle>
-        {RESOURCE_LINKS.map((link) => (
-          <DropdownMenuItem key={link.label} className="p-0 focus:bg-transparent" asChild>
-            <a
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="menu-item inactive"
-            >
-              <ShellMenuItemLabel icon={link.icon}>{link.label}</ShellMenuItemLabel>
-            </a>
-          </DropdownMenuItem>
-        ))}
-        <ShellMenuDivider />
-        <ShellMenuSectionTitle>获取帮助</ShellMenuSectionTitle>
-        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
-          <a href="mailto:support@wave.local" className="menu-item inactive">
-            <ShellMenuItemLabel icon="fa-pencil">发送反馈</ShellMenuItemLabel>
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem className="p-0 focus:bg-transparent" asChild>
-          <a
-            href="https://github.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="menu-item inactive"
+      <ShellMenuPanel anchor="right end" variant="account">
+        <ShellMenuScroll>
+          <div
+            className={cn(
+              shellListItemClass(),
+              "!cursor-default hover:bg-transparent active:bg-transparent",
+            )}
+            role="none"
           >
-            <ShellMenuItemLabel icon="fa-bug">报告问题</ShellMenuItemLabel>
-          </a>
-        </DropdownMenuItem>
-        <LockedHelpRow icon="fa-envelope" label="邮件支持" />
-        <LockedHelpRow icon="fa-comment-dots" label="在线聊天" />
-        <LockedHelpRow icon="fa-video" label="专家咨询" />
+            <ShellUserAvatar
+              username={username}
+              avatarUrl={avatarUrl}
+              email={email}
+              size="medium"
+            />
+          </div>
+
+          <ShellMenuDivider />
+
+          <ShellListMenuItem to="/workspace-settings/account" icon="fa-user" label="账户设置" />
+          <ShellListMenuItem icon="fa-right-from-bracket" label="退出登录" onClick={signOut} />
+
+          <ShellMenuDivider />
+
+          <ShellMenuSectionTitle>资源</ShellMenuSectionTitle>
+          {RESOURCE_LINKS.map((link) => (
+            <ShellListMenuItem
+              key={link.label}
+              href={link.href}
+              external
+              icon={link.icon}
+              label={link.label}
+            />
+          ))}
+
+          <ShellMenuDivider />
+
+          <ShellMenuSectionTitle>获取帮助</ShellMenuSectionTitle>
+          <ShellListMenuItem href="mailto:support@wave.local" icon="fa-pen" label="发送反馈" />
+          <ShellListMenuItem
+            href="https://github.com"
+            external
+            icon="fa-bug"
+            label="报告问题"
+          />
+          <LockedHelpRow icon="fa-envelope" label="邮件支持" />
+          <LockedHelpRow icon="fa-comment-dots" label="在线聊天" />
+          <LockedHelpRow icon="fa-video" label="专家咨询" />
+        </ShellMenuScroll>
       </ShellMenuPanel>
     </DropdownMenu>
   );

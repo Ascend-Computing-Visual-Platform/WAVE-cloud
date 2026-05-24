@@ -30,3 +30,12 @@ export async function createWorkflow(
 export async function deleteWorkflow(urlSlug: string): Promise<void> {
   await unwrapApi(api.delete<ApiEnvelope<{ deleted: boolean }>>(`/workflows/${urlSlug}`));
 }
+
+export async function updateWorkflowMeta(
+  urlSlug: string,
+  body: { name?: string; url_slug?: string },
+): Promise<WorkflowSummary> {
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkflowSummary>>(`/workflows/${urlSlug}`, body),
+  );
+}

@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Btn } from "@/components/ui/Btn";
+import { Button } from "@/components/ui/button";
 
 export class ErrorBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },
@@ -21,9 +21,9 @@ export class ErrorBoundary extends Component<
         this.props.fallback ?? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 p-6 text-center">
             <p className="text-sm text-muted-foreground">页面加载出错</p>
-            <Btn variant="secondary" onClick={() => this.setState({ error: null })}>
+            <Button variant="outline" onClick={() => this.setState({ error: null })}>
               重试
-            </Btn>
+            </Button>
           </div>
         )
       );

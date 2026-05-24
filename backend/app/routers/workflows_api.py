@@ -1,3 +1,13 @@
+"""RESTful workflow CRUD（工作流列表页 / 新版编辑器）。
+
+职责边界：
+- 挂载于 /api/workflows/*，按 url_slug 寻址。
+- 使用 dict spec（DEFAULT_SPEC）存储与返回，含列表、创建、元数据 PATCH、删除。
+- 与 workflows.py 并存：本模块为产品化 REST 面；workflows.py 保留 Copilot/GraphEditor 旧端点。
+
+修改工作流行为时，请确认两个 router 是否都需要同步变更。
+"""
+
 from __future__ import annotations
 
 import json
@@ -37,6 +47,11 @@ class CreateWorkflowRequest(BaseModel):
     name: str | None = None
 
 
+class UpdateWorkflowMetaRequest(BaseModel):
+    name: str | None = None
+    url_slug: str | None = None
+
+
 def _spec_counts(spec: dict[str, Any]) -> tuple[int, int]:
     inputs = spec.get("inputs") or []
     steps = spec.get("steps") or []
@@ -58,6 +73,7 @@ def _row_summary(row: SavedWorkflow) -> dict[str, Any]:
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "input_count": input_count,
         "step_count": step_count,
+        "spec": spec,
     }
 
 
@@ -142,6 +158,45 @@ def get_workflow(
     except json.JSONDecodeError:
         spec = DEFAULT_SPEC
     return {"ok": True, "data": spec}
+
+
+@router.patch("/{url_slug}")
+def update_workflow_meta(
+    url_slug: str,
+    body: UpdateWorkflowMetaRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    row = db.scalar(
+        select(SavedWorkflow).where(
+            SavedWorkflow.url_slug == url_slug,
+            SavedWorkflow.owner_id == user.id,
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="工作流不存在")
+
+    new_slug = (body.url_slug or "").strip()
+    if new_slug and new_slug != row.url_slug:
+        conflict = db.scalar(
+            select(SavedWorkflow).where(
+                SavedWorkflow.url_slug == new_slug,
+                SavedWorkflow.owner_id == user.id,
+                SavedWorkflow.id != row.id,
+            )
+        )
+        if conflict:
+            raise HTTPException(status_code=409, detail="该 URL 已被占用")
+        row.url_slug = new_slug
+
+    if body.name is not None:
+        name = body.name.strip()
+        if name:
+            row.name = name
+
+    db.commit()
+    db.refresh(row)
+    return {"ok": True, "data": _row_summary(row)}
 
 
 @router.post("/{url_slug}")

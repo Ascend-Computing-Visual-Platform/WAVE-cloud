@@ -20,8 +20,8 @@ export function HomeHero({
   copilotError?: string | null;
 }) {
   return (
-    <div className="relative flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-8 px-6 py-16 md:py-24">
-      <span className="rounded-full border border-purple-200 bg-background/80 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-purple-700 shadow-sm backdrop-blur">
+    <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center gap-8 px-6 py-8">
+      <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary shadow-none backdrop-blur">
         {PRODUCT_NAME} Agent
       </span>
       <div className="flex flex-col items-center text-center">

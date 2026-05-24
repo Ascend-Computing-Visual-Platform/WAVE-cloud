@@ -1,10 +1,7 @@
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { WorkspaceComingSoonTab } from "./WorkspaceComingSoonTab";
 
 export function WorkspaceTeamsTab() {
   return (
-    <Card>
-      <EmptyState title="团队" description="按团队组织成员（即将推出）" />
-    </Card>
+    <WorkspaceComingSoonTab title="团队" description="按团队组织成员（即将推出）" />
   );
 }

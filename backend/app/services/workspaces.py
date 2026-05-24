@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import secrets
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db_models import CopilotSession, TrainingJob, User, Workspace, WorkspaceMember
+from app.db_models import (
+    CopilotSession,
+    TrainingJob,
+    User,
+    Workspace,
+    WorkspaceInvite,
+    WorkspaceMember,
+)
 
 PLAN_CREDIT_LIMITS: dict[str, int] = {
     "free": 15,
@@ -109,6 +117,13 @@ def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]
     }
 
 
+def _seat_limit_for_workspace(ws: Workspace) -> int:
+    vis = (ws.visibility or "private").lower()
+    if vis in ("public", "free"):
+        return 3
+    return 10
+
+
 def list_members(db: Session, workspace_id: str) -> list[dict[str, Any]]:
     rows = db.execute(
         select(WorkspaceMember, User)
@@ -125,11 +140,22 @@ def list_members(db: Session, workspace_id: str) -> list[dict[str, Any]]:
                 "user_id": user.id,
                 "username": user.username,
                 "display_name": user.display_name or user.username,
+                "email": user.email,
                 "avatar_url": user.avatar_url,
                 "role": member.role,
             }
         )
     return out
+
+
+def workspace_member_meta(db: Session, ws: Workspace) -> dict[str, Any]:
+    members = list_members(db, ws.id)
+    limit = _seat_limit_for_workspace(ws)
+    return {
+        "member_count": len(members),
+        "seat_limit": limit,
+        "seats_available": max(0, limit - len(members)),
+    }
 
 
 def add_member_by_username(
@@ -160,6 +186,72 @@ def add_member_by_username(
         "user_id": user.id,
         "username": user.username,
         "display_name": user.display_name or user.username,
+        "email": user.email,
         "avatar_url": user.avatar_url,
         "role": m.role,
+    }
+
+
+def add_member_by_email(
+    db: Session,
+    workspace_id: int,
+    email: str,
+    *,
+    role: str = "member",
+) -> dict[str, Any]:
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    if not user:
+        raise HTTPException(status_code=404, detail=f"未找到邮箱 {email}")
+    return add_member_by_username(db, workspace_id, user.username, role=role)
+
+
+def create_workspace_invite(
+    db: Session,
+    workspace_id: int,
+    created_by: int,
+    *,
+    role: str = "member",
+    email: str | None = None,
+    expires_in_hours: int = 168,
+) -> dict[str, Any]:
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + timedelta(hours=expires_in_hours)
+    inv = WorkspaceInvite(
+        workspace_id=workspace_id,
+        email=email,
+        token=token,
+        role=role,
+        created_by=created_by,
+        expires_at=expires_at,
+    )
+    db.add(inv)
+    db.commit()
+    db.refresh(inv)
+    return {
+        "token": token,
+        "role": role,
+        "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
+    }
+
+
+def get_active_workspace_invite(
+    db: Session, workspace_id: int
+) -> dict[str, Any] | None:
+    now = datetime.now(UTC)
+    inv = db.scalar(
+        select(WorkspaceInvite)
+        .where(
+            WorkspaceInvite.workspace_id == workspace_id,
+            WorkspaceInvite.used_at.is_(None),
+        )
+        .order_by(WorkspaceInvite.created_at.desc())
+    )
+    if not inv:
+        return None
+    if inv.expires_at and inv.expires_at.replace(tzinfo=UTC) < now:
+        return None
+    return {
+        "token": inv.token,
+        "role": inv.role,
+        "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
     }

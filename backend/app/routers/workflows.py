@@ -1,3 +1,13 @@
+"""Legacy workflow routes (GraphEditor / Copilot 画布).
+
+职责边界：
+- 路径无前缀，挂载于 /api/chat、/api/workflow/{id} 等旧端点。
+- 使用强类型 Pydantic 模型（WorkflowDefinition）序列化工作流。
+- 面向 Copilot 对话式编辑与画布保存，按 workflow UUID 寻址。
+
+新功能请优先使用 workflows_api.py（/api/workflows/*，url_slug 寻址）。
+"""
+
 from __future__ import annotations
 
 import json

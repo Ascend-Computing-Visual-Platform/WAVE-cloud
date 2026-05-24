@@ -9,11 +9,11 @@ COPY backend /app/backend
 
 WORKDIR /app/backend
 
-# 默认走清华 PyPI；SSL/EOF 失败时自动回退阿里云。勿在镜像内 upgrade pip（易触发 /simple/pip/ SSL 错误）。
-ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
-ARG PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn
-ARG PIP_FALLBACK_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
-ARG PIP_FALLBACK_TRUSTED_HOST=mirrors.aliyun.com
+# 默认走阿里云 PyPI；失败时自动回退清华 tuna。勿在镜像内 upgrade pip（易触发 /simple/pip/ SSL 错误）。
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_TRUSTED_HOST=mirrors.aliyun.com
+ARG PIP_FALLBACK_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+ARG PIP_FALLBACK_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn
 ENV PIP_DEFAULT_TIMEOUT=300 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 

@@ -51,7 +51,7 @@ export function HomeBottomPanel({
   return (
     <div
       className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-[var(--radius-xl)] border border-border/80 bg-card p-4 shadow-[var(--elevation-2)]",
+        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-[var(--radius-xl)] border border-b-0 border-border/80 bg-card p-4",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -97,7 +97,7 @@ export function HomeBottomPanel({
                 key={ex.id}
                 type="button"
                 className={cn(
-                  "group flex min-h-0 w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border border-border bg-card p-2 text-left shadow-[var(--elevation-1)] transition-all duration-200",
+                  "group flex min-h-0 w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border border-border bg-card p-2 text-left transition-all duration-200",
                   "hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
                 onClick={() => onExampleSelect(ex.prompt)}

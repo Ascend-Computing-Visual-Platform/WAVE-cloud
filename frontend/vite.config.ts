@@ -66,6 +66,29 @@ export default defineConfig(({ mode }) => {
       esbuild: {
         jsx: "automatic",
       },
+      coverage: {
+        provider: "v8",
+        include: [
+          "src/lib/tierUpgradeStore.ts",
+          "src/lib/persistedState.ts",
+          "src/lib/theme.ts",
+          "src/lib/formatRelativeTime.ts",
+          "src/lib/utils.ts",
+          "src/lib/workflowSnapshot.ts",
+          "src/lib/workflowAdapter.ts",
+          "src/lib/workflowEditorJson.ts",
+          "src/api/client.ts",
+          "src/components/shell/shellNavConfig.ts",
+          "src/components/shell/shellNavLinkClass.ts",
+          "src/pages/Deploy/deployConfig.ts",
+          "src/pages/WorkspaceSettings/planBillingConstants.ts",
+          "src/pages/WorkspaceSettings/membersConstants.ts",
+        ],
+        exclude: ["src/**/*.d.ts", "src/mocks/**"],
+        thresholds: {
+          lines: 70,
+        },
+      },
     },
   };
 });

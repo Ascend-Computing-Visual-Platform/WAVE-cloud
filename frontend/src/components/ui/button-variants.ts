@@ -1,22 +1,22 @@
 import { cva } from "class-variance-authority"
 
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium tracking-wide whitespace-nowrap transition-[box-shadow,background-color,color] duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium tracking-wide whitespace-nowrap transition-[background-color,color] duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-none hover:shadow-[var(--elevation-1)] active:shadow-none",
+          "bg-primary text-primary-foreground shadow-none hover:bg-[var(--primary-interactive-hover)] active:bg-[var(--primary-interactive-active)]",
         outline:
-          "border-border bg-transparent text-primary hover:bg-[var(--state-hover)]",
+          "border-border bg-transparent text-primary hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-none hover:shadow-[var(--elevation-1)] active:shadow-none",
+          "bg-secondary text-secondary-foreground shadow-none hover:bg-[var(--secondary-interactive-hover)] active:bg-[var(--secondary-interactive-active)]",
         tonal:
-          "bg-secondary text-secondary-foreground shadow-none hover:shadow-[var(--elevation-1)] active:shadow-none",
+          "bg-secondary text-secondary-foreground shadow-none hover:bg-[var(--secondary-interactive-hover)] active:bg-[var(--secondary-interactive-active)]",
         ghost:
-          "text-primary hover:bg-[var(--state-hover)]",
+          "text-primary hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-none hover:shadow-[var(--elevation-1)]",
+          "bg-destructive text-destructive-foreground shadow-none hover:bg-[var(--destructive-interactive-hover)] active:bg-[var(--destructive-interactive-active)]",
         link: "rounded-none text-primary underline-offset-4 hover:underline",
       },
       size: {

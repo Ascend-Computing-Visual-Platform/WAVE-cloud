@@ -17,9 +17,23 @@ from app.routers._workspace_utils import (
     require_workspace_member,
     workspace_counts,
 )
-from app.schemas.workspace import WorkspaceCreate, WorkspaceUpdate
+from app.schemas.workspace import (
+    InviteCreate,
+    MemberAdd,
+    WorkspaceCreate,
+    WorkspaceUpdate,
+)
+from app.schemas.workspace_tier import WorkspaceTierConfigUpdate, WorkspaceTierUpdate
+from app.services import workspaces as workspace_service
 from app.services.default_workspace import ensure_default_workspace, visibility_to_plan
 from app.services.permission_resolver import get_workspace_member
+from app.services.tier_errors import TierDowngradeBlockedError
+from app.services.workspace_tier import (
+    ensure_tier_config,
+    set_workspace_tier,
+    tier_summary,
+    update_tier_config,
+)
 
 router = APIRouter()
 
@@ -45,6 +59,7 @@ def _workspace_dict(
         "avatar_url": ws.avatar_url,
         "visibility": ws.visibility,
         "plan": visibility_to_plan(ws.visibility),
+        "plan_tier": getattr(ws, "plan_tier", None) or "standard",
         "owner_id": ws.owner_id,
         "created_at": ws.created_at.isoformat() if ws.created_at else None,
         "updated_at": ws.updated_at.isoformat() if ws.updated_at else None,
@@ -78,6 +93,7 @@ def create_workspace(
     db.add(ws)
     db.flush()
     db.add(WorkspaceMember(workspace_id=ws.id, user_id=user.id, role="owner"))
+    ensure_tier_config(db, ws)
     db.commit()
     db.refresh(ws)
     return {"ok": True, "data": _workspace_dict(ws)}
@@ -143,6 +159,57 @@ def update_workspace(
     return {"ok": True, "data": _workspace_dict(ws)}
 
 
+@router.get("/{slug}/tier")
+def get_workspace_tier(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    return {"ok": True, "data": tier_summary(db, ws)}
+
+
+@router.patch("/{slug}/tier")
+def patch_workspace_tier(
+    slug: str,
+    body: WorkspaceTierUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    try:
+        set_workspace_tier(db, ws, body.plan_tier)
+    except TierDowngradeBlockedError:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    db.commit()
+    db.refresh(ws)
+    return {"ok": True, "data": tier_summary(db, ws)}
+
+
+@router.patch("/{slug}/tier/config")
+def patch_workspace_tier_config(
+    slug: str,
+    body: WorkspaceTierConfigUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    ensure_tier_config(db, ws)
+    updates = body.model_dump(exclude_unset=True)
+    try:
+        update_tier_config(db, ws, updates)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    db.commit()
+    db.refresh(ws)
+    return {"ok": True, "data": tier_summary(db, ws)}
+
+
 @router.get("/{slug}/usage")
 def get_workspace_usage(
     slug: str,
@@ -171,23 +238,90 @@ def list_members(
 ) -> dict:
     ws = get_workspace_by_slug(db, slug)
     require_workspace_member(db, ws, user.id)
-    from app.routers._workspace_utils import user_brief
+    meta = workspace_service.workspace_member_meta(db, ws)
+    return {
+        "ok": True,
+        "data": {
+            "members": workspace_service.list_members(db, ws.id),
+            **meta,
+        },
+    }
 
-    rows = (
-        db.execute(select(WorkspaceMember).where(WorkspaceMember.workspace_id == ws.id))
-        .scalars()
-        .all()
+
+@router.post("/{slug}/members")
+def add_member(
+    slug: str,
+    body: MemberAdd,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    meta = workspace_service.workspace_member_meta(db, ws)
+    if meta["seats_available"] <= 0:
+        raise HTTPException(status_code=400, detail="工作区席位已满")
+    role = body.role if body.role in ("owner", "admin", "member") else "member"
+    added: list[dict] = []
+    if body.username and body.username.strip():
+        added.append(
+            workspace_service.add_member_by_username(
+                db, ws.id, body.username.strip(), role=role
+            )
+        )
+    if body.emails and body.emails.strip():
+        for part in body.emails.split(","):
+            email = part.strip()
+            if not email:
+                continue
+            if "@" in email:
+                added.append(
+                    workspace_service.add_member_by_email(db, ws.id, email, role=role)
+                )
+            else:
+                added.append(
+                    workspace_service.add_member_by_username(
+                        db, ws.id, email, role=role
+                    )
+                )
+    if not added:
+        raise HTTPException(status_code=400, detail="请提供用户名或邮箱")
+    return {"ok": True, "data": added}
+
+
+@router.get("/{slug}/invites")
+def get_invite_link(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    inv = workspace_service.get_active_workspace_invite(db, ws.id)
+    if not inv:
+        return {"ok": True, "data": None}
+    return {"ok": True, "data": inv}
+
+
+@router.post("/{slug}/invites")
+def create_invite_link(
+    slug: str,
+    body: InviteCreate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    role = body.role if body.role in ("owner", "admin", "member") else "member"
+    hours = body.expires_in_hours if body.expires_in_hours else 168
+    inv = workspace_service.create_workspace_invite(
+        db,
+        ws.id,
+        user.id,
+        role=role,
+        email=body.email,
+        expires_in_hours=hours,
     )
-    out = [
-        {
-            "user": user_brief(db, m.user_id),
-            "role": m.role,
-            "custom_role_id": m.custom_role_id,
-            "joined_at": m.joined_at.isoformat() if m.joined_at else None,
-        }
-        for m in rows
-    ]
-    return {"ok": True, "data": out}
+    return {"ok": True, "data": inv}
 
 
 @router.post("/join/{token}")

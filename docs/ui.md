@@ -1,86 +1,179 @@
-# WAVE-cloud 前端 UI（shadcn/ui + Material Design 3）
+# WAVE-cloud 前端 UI 规范
 
-## 技术栈
+基于 **Material Design 3** + **shadcn/ui**（Radix + Tailwind CSS 4）。实现以 [`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) 与 [`frontend/src/index.css`](../frontend/src/index.css) 为准。
 
-- **shadcn/ui**（Radix UI + Tailwind CSS 4）
-- **M3 视觉**：Roboto 字体、种子色 `#6706ce`、shape/elevation 令牌、浅色 Navigation Rail
-- 主题变量：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css)
-- Tailwind 桥接：[`frontend/src/index.css`](../frontend/src/index.css) 的 `@theme inline`
-- 字体：`@fontsource/roboto`（400/500/700）
+---
 
-## M3 设计令牌（节选）
+## 1. 核心设计规律
 
-| M3 角色 | CSS 变量 | shadcn / Tailwind |
-|---------|----------|-------------------|
-| Primary | `--primary` | `bg-primary`, `text-primary` |
-| On primary | `--primary-foreground` | `text-primary-foreground` |
-| Primary container | `--secondary` | `bg-secondary`（tonal 按钮/选中态） |
-| Surface | `--background` | `bg-background` |
-| Surface container low | `--card`, `--sidebar` | `bg-card`, 侧栏底 |
-| Outline variant | `--border`, `--input` | `border-border` |
-| Error | `--destructive` | `bg-destructive` |
-| State hover | `--state-hover` | `hover:bg-[var(--state-hover)]` |
+### 1.1 层次：用颜色明暗，不用阴影
 
-**Shape**：`--radius-xs` 4px … `--radius-xl` 28px（对话框 extra-large）
+| 原则 | 做法 |
+|------|------|
+| **禁止**用 `box-shadow` / elevation 区分列表、菜单、卡片层级 | 全局 `--elevation-*`、`--shadow-*` 均为 `none` |
+| **用 Surface 阶梯**表达「底 → 浮层 → 选中」 | 见下表 |
+| **激活态**比周围更亮/更饱和（浅色主题）或更深（深色主题） | 列表项、侧栏项、工作区选中行统一语义 |
 
-**Elevation**：`--elevation-1`（卡片）… `--elevation-3`（对话框）
+**Surface 阶梯（由低到高对比度）**
 
-**侧栏**：`--sidebar`、`--sidebar-accent`（选中 pill）、`--color-nav-*` 浅色 Rail
+| 层级 | 变量 | 典型用途 |
+|------|------|----------|
+| 页面底 | `--background` | 主内容区 |
+| 低容器 | `--sidebar`、`--card` | Navigation Rail、卡片底 |
+| 中容器 | `--surface-container-high` | 次要面板 |
+| 高容器 | `--menu-list-surface` | 弹出列表容器（浅 `#e6e0e9` / 深 `#48464c`） |
+| 列表项默认 | `--menu-list-item-fg` | 未选中药丸文案/图标 |
+| 列表项悬停 | `--menu-list-item-hover-bg` / `-fg` | 悬停反馈 |
+| 选中 / 激活 | `--menu-list-item-active-bg` / `-fg` | 当前路由、选中工作区 |
+| 悬停 | `--state-hover` | 未选中项的短暂反馈 |
+| 按下 | `--state-pressed` | `:active` |
 
-## 按钮 variant 对照
+列表容器（`.menu-container`）使用 `--menu-surface`，比侧栏 `--sidebar` 略亮一层；**不**加边框阴影。
 
-| shadcn `variant` | M3 形态 | 说明 |
-|------------------|---------|------|
-| `default` | Filled | 主色实心，圆角 pill |
-| `secondary` / `tonal` | Filled tonal | `primary-container` 底色 |
-| `outline` | Outlined | 描边 + 主色文字 |
-| `ghost` | Text | 无底色，hover state-layer |
-| `destructive` | — | 错误操作 |
+### 1.2 形状：药丸（Pill）
+
+| 元素 | 圆角 |
+|------|------|
+| 主按钮、图标按钮、Chip | `rounded-full` / `--radius-full` |
+| 侧栏导航链接 | `rounded-full`（[`shellNavLinkClass`](../frontend/src/components/shell/shellNavLinkClass.ts)） |
+| 弹出菜单项 `.menu-item` | `border-radius: var(--radius-full)` |
+| 工作区切换列表项 | `rounded-full` |
+| 菜单外框 `.menu-container` | `--radius-md`（12px 圆角矩形面板，内项为药丸） |
+| 对话框 / Sheet | `--radius-xl` |
+
+**规律**：可点击的**单行导航/列表动作**一律药丸（`--menu-list-item-radius` = `--radius-full`，与 Button 相同）；**整块浮层面板**用 `--radius-lg`。
+
+### 1.3 交互：State layer
+
+- 悬停 / 聚焦：`--state-hover`（主色 8% 混合透明）
+- 按下：`--state-pressed`
+- 禁用：`opacity: 0.38` + `pointer-events: none`
+- 危险项：文字 `--destructive`，悬停 `destructive` 10% 混合底
+
+过渡：`background-color`、`color`，约 `200ms`，缓动 `cubic-bezier(0.2, 0, 0, 1)`。
+
+页面级壳层与列表可使用 **framer-motion** 做透明度 / 小幅位移（见 `lib/motion.ts`），仍禁止 `box-shadow` elevation；须尊重系统「减少动态效果」。
+
+### 1.4 字体与色
+
+- 字体：**Roboto**（`@fontsource/roboto` 400/500/700）
+- 品牌种子色：`#6706ce` → `--primary`
+- 文案：优先 `text-foreground`、`text-muted-foreground`；避免硬编码 `text-gray-*`
+- 图标：侧栏用 `far`；弹出菜单内用 Solid（[`shellMenuIcon`](../frontend/src/components/shell/shellNavLinkClass.ts)）
+
+---
+
+## 2. 列表与弹出菜单
+
+### 2.1 DOM 结构（扁平，无多余嵌套）
+
+```html
+<div class="menu-container menu-container--wide flex flex-col">
+  <header class="… border-b shrink-0">标题</header>
+  <div class="menu-container__body flex flex-col px-2 py-1">
+    <a role="menuitem" class="… rounded-full …">
+      <i class="fa-fw"></i>
+      <span class="truncate">文案</span>
+    </a>
+  </div>
+</div>
+```
+
+实现入口：
+
+- 侧栏子菜单 / 账户：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx)（`flex` 列、无滚动条）+ `ShellMenuPanelHeader` + `ShellMenuScroll`（`menu-container__body`）
+- 单行列表项：[`ShellListMenuItem`](../frontend/src/components/shell/ShellListMenuItem.tsx)（`role="menuitem"`，无 Radix Item 包裹）
+- 多行工作区项：[`workspaceSwitcherItemClass`](../frontend/src/components/shell/shellNavLinkClass.ts)
+- 页面内小菜单：`ShellMenuPanel` `variant="compact"`
+
+### 2.2 列表项状态（颜色）
+
+| 状态 | 背景 | 文字 |
+|------|------|------|
+| 默认 | 透明 | `--menu-list-item-fg` |
+| 悬停 | `--menu-list-item-hover-bg` | `--menu-list-item-hover-fg` |
+| 激活 / 当前路由 | `--menu-list-item-active-bg` | `--menu-list-item-active-fg` |
+| 按下 | `--menu-list-item-pressed-bg` | — |
+
+浅色 / 深色由 `html.dark` 切换 `tokens.css` 中对应变量；账户菜单内「外观」分段控件与列表项共用同一套令牌。
+
+Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式见 `index.css` 后代选择器。
+
+### 2.3 侧栏 Navigation Rail
+
+- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)
+- 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）
+- 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)
+
+---
+
+## 3. 按钮（M3 × shadcn）
+
+[`button-variants.ts`](../frontend/src/components/ui/button-variants.ts)：`rounded-full`，`shadow-none`。
+
+| `variant` | M3 形态 |
+|-----------|---------|
+| `default` | Filled |
+| `secondary` / `tonal` | Filled tonal |
+| `outline` | Outlined |
+| `ghost` | Text |
+| `destructive` | Error filled |
 
 遗留 [`Btn.tsx`](../frontend/src/components/ui/Btn.tsx)：`primary`→`default`，`secondary`→`outline`，`ghost`→`ghost`。
 
-## 组件约定
+---
 
-| 用途 | 导入路径 |
-|------|----------|
-| 按钮 | `@/components/ui/button` 或 `Btn` |
-| 卡片 | `@/components/ui/card` |
-| 徽章 / Chip | `badge` / `Chip`（圆角 pill，`secondary` = assist） |
-| 表单 | `Input`（outlined）、`Textarea`、`Select` |
-| 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（M3 圆角 + elevation） |
-| 表格 | `Table` / `ResponsiveTable` |
+## 4. 组件映射
+
+| 用途 | 路径 |
+|------|------|
+| 按钮 | `@/components/ui/button` |
+| 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
+| 表单 | `Input`、`Textarea`、`Select`（outlined） |
+| 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
 | 通知 | `sonner` |
 
-## 侧栏（Navigation Rail）
-
-- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)
-- 背景 `bg-sidebar`（surface-container-low）
-- 选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（圆角 pill）
-- 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)（M3 modal drawer）
-
-## 页面语义色
-
-优先使用 `text-foreground`、`text-muted-foreground`、`bg-background`、`bg-card`、`border-border`，避免 `text-gray-*` / `bg-white`。
-
-**排除**：`@xyflow/react` 画布节点内部 UI（`WorkflowNode`、`WorkflowInputNode` 等）保持原样。
-
-## 添加 shadcn 组件
+添加 shadcn 组件：
 
 ```bash
-cd frontend
-npx shadcn@latest add <component-name> -y
+cd frontend && npx shadcn@latest add <name> -y
 ```
 
-[`components.json`](../frontend/components.json) 中 `aliases` 指向 `@/`；`tsconfig` 含 `paths: { "@/*": ["./src/*"] }`。
+---
 
-## 全局包装
+## 5. 禁止与例外
 
-[`main.tsx`](../frontend/src/main.tsx)：`TooltipProvider` + `sonner` `<Toaster />`。
+**禁止（列表 / 导航 / 壳层）**
 
-## 验收清单
+- `box-shadow`、`shadow-md` 等 elevation 类
+- 用灰色描边堆叠模拟「浮起」
+- 列表项用小圆角矩形（应用药丸）
 
-- [ ] 侧栏浅色 Rail，选中为 container pill
-- [ ] 主按钮 filled 紫色；次要 outlined/tonal
-- [ ] 卡片/菜单/对话框有 elevation，非细灰边框堆叠
-- [ ] 全局 Roboto
-- [ ] `npm run build` / `npm run test` 通过
+**例外**
+
+- `@xyflow/react` 工作流画布节点内部 UI 可保持独立样式，不强制本规范。
+- **CodeMirror 嵌入**（如 `WorkflowJsonPanel`）：滚动条可在组件 CSS 内单独定制（见 [`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)），仍避免 elevation 阴影。
+
+---
+
+## 6. 滚动条（非 elevation 例外）
+
+列表 / 面板可用**细滚动条**替代系统默认样式，仍不使用阴影：
+
+| 场景 | 类名 / 选择器 | 说明 |
+|------|----------------|------|
+| Preview 输入列表 | `.workflow-preview-scroll`（[`index.css`](../frontend/src/index.css)） | 6px、圆角 track/thumb；hover 加深 |
+| Workflow JSON 编辑器 | `.workflow-json-panel .cm-scroller`（[`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)） | 透明 track、半透明 thumb；`scrollbar-width: thin` |
+| 隐藏滚动条 | `.scrollbar-hidden` | 侧栏步骤面板等 |
+
+**CodeMirror gutter 注意**：勿用 `min-height: 0 !important` 覆盖 `.cm-gutters`，否则行号 gutter 高度与文档不同步，滚动后行号缺失。
+
+---
+
+## 7. 验收清单
+
+- [ ] 弹出列表、工作区菜单无阴影，容器比侧栏略亮/略深一层
+- [ ] 列表项与侧栏链接为药丸形；激活项为 `secondary` 容器色
+- [ ] 主按钮 `rounded-full`，无 shadow
+- [ ] 全局 Roboto；语义色 token，无随意 `gray-*`
+- [ ] `npm run build` 通过

@@ -1,7 +1,7 @@
 import type { AxiosResponse } from "axios";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiEnvelope } from "@/types/api";
-import { unwrapApi } from "@/api/client";
+import { extractTierRequiredPayload, resolveApiBase, unwrapApi } from "@/api/client";
 
 describe("unwrapApi", () => {
   it("returns data when ok is true", async () => {
@@ -16,5 +16,49 @@ describe("unwrapApi", () => {
     const envelope: ApiEnvelope<null> = { ok: false, error: "bad request" };
     const promise = Promise.resolve({ data: envelope } as AxiosResponse<ApiEnvelope<null>>);
     await expect(unwrapApi(promise)).rejects.toThrow("bad request");
+  });
+});
+
+describe("extractTierRequiredPayload", () => {
+  it("returns payload for valid 402 TIER_REQUIRED", () => {
+    const body = {
+      code: "TIER_REQUIRED",
+      data: {
+        required: "business",
+        current: "standard",
+        upgrade_url: "/workspace-settings/plan",
+      },
+    };
+    expect(extractTierRequiredPayload(402, body)).toEqual(body.data);
+  });
+
+  it("returns null for non-402 status", () => {
+    expect(extractTierRequiredPayload(403, { code: "TIER_REQUIRED", data: {} })).toBeNull();
+  });
+
+  it("returns null when fields are missing", () => {
+    expect(extractTierRequiredPayload(402, { code: "TIER_REQUIRED", data: {} })).toBeNull();
+    expect(extractTierRequiredPayload(402, { code: "OTHER" })).toBeNull();
+  });
+});
+
+describe("resolveApiBase", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("returns /api when VITE_API_BASE is unset", () => {
+    vi.stubEnv("VITE_API_BASE", "");
+    expect(resolveApiBase()).toBe("/api");
+  });
+
+  it("rewrites docker api host to /api in browser", () => {
+    vi.stubEnv("VITE_API_BASE", "http://api:5000/api");
+    expect(resolveApiBase()).toBe("/api");
+  });
+
+  it("passes through custom base URL", () => {
+    vi.stubEnv("VITE_API_BASE", "https://api.example.com/v1");
+    expect(resolveApiBase()).toBe("https://api.example.com/v1");
   });
 });
