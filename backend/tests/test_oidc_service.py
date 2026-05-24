@@ -49,6 +49,7 @@ def test_merge_oidc_endpoints_prefers_explicit_settings() -> None:
     assert merged["userinfo_endpoint"] == "https://explicit/userinfo"
     assert merged["jwks_uri"] == "https://explicit/jwks"
     assert merged["issuer"] == "https://issuer.example"
+    assert merged["issuer_identifier"] == "x"
 
 
 def test_merge_oidc_endpoints_uses_discovery_and_defaults() -> None:
