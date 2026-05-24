@@ -43,13 +43,20 @@ def test_merge_oidc_endpoints_prefers_explicit_settings() -> None:
         oidc_userinfo_endpoint="https://explicit/userinfo",
         oidc_jwks_uri="https://explicit/jwks",
     )
-    merged = oidc.merge_oidc_endpoints(settings, "https://issuer.example/", {"issuer": "x"})
+    merged = oidc.merge_oidc_endpoints(settings, "https://issuer.example", {"issuer": "x"})
     assert merged["authorization_endpoint"] == "https://explicit/auth"
     assert merged["token_endpoint"] == "https://explicit/token"
     assert merged["userinfo_endpoint"] == "https://explicit/userinfo"
     assert merged["jwks_uri"] == "https://explicit/jwks"
     assert merged["issuer"] == "https://issuer.example"
     assert merged["issuer_identifier"] == "x"
+
+
+def test_merge_oidc_endpoints_normalizes_trailing_slash() -> None:
+    settings = Settings()
+    merged = oidc.merge_oidc_endpoints(settings, "https://issuer.example/", None)
+    assert merged["issuer"] == "https://issuer.example"
+    assert merged["issuer_identifier"] == "https://issuer.example"
 
 
 def test_merge_oidc_endpoints_uses_discovery_and_defaults() -> None:
