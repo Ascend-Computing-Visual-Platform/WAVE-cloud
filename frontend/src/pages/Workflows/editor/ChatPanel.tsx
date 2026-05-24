@@ -1,102 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-
-import ReactMarkdown from "react-markdown";
-
-import remarkGfm from "remark-gfm";
-
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { openProductFeedback } from "@/lib/uiFeedback";
-
 import { sendWorkflowChat } from "@/api/workflowChat";
-
 import { useChatStore } from "@/stores/chatStore";
-
 import { useWorkflowStore } from "@/stores/workflowStore";
-
-const STARTER_EXAMPLES = [
-  { icon: "fa-envelope", label: "Email me if >3 objects are detected" },
-  { icon: "fa-font", label: "Show the number of detections on the image" },
-  { icon: "fa-arrows-left-right", label: "Track and count detections crossing a line" },
-  { icon: "fa-code", label: "Run this workflow in my React app" },
-] as const;
-
-function ChatComposer({
-  value,
-  onChange,
-  onSend,
-  busy,
-  placeholder,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  onSend: () => void;
-  busy: boolean;
-  placeholder: string;
-}) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [value]);
-
-  return (
-    <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-ring/25">
-      <div className="flex flex-col gap-3 p-4">
-        <div className="relative">
-          <textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            aria-label="Chat message"
-            rows={1}
-            className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-foreground placeholder:font-light placeholder:text-muted-foreground focus:outline-none focus:ring-0"
-            style={{ minHeight: 40 }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                onSend();
-              }
-            }}
-          />
-        </div>
-        <div className="flex items-center">
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="tonal"
-              size="xs"
-              className="h-6 gap-1 rounded-full px-2 text-[11px]"
-              onClick={() => toast.info("当前为工作流 Agent 模式，将自动更新画布步骤")}
-            >
-              <i className="far fa-bolt text-[11px]" />
-              <span>Agent</span>
-              <i className="far fa-chevron-down scale-75 text-[10px] opacity-75" />
-            </Button>
-          </div>
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              type="button"
-              size="icon-sm"
-              disabled={busy || !value.trim()}
-              aria-label="Send message"
-              onClick={onSend}
-            >
-              <i className="fas fa-arrow-up" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+import { ChatComposer } from "./ChatComposer";
+import { ChatMessageList } from "./ChatMessageList";
 
 export function ChatPanel({
-  workflowTitle = "Custom Workflow",
+  workflowTitle = "Untitled Solution",
 }: {
   workflowTitle?: string;
 }) {
@@ -105,12 +18,19 @@ export function ChatPanel({
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
+  }, []);
 
   const send = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      if (!trimmed || busy) return;
 
       addMessage({
         id: `u-${Date.now()}`,
@@ -121,8 +41,12 @@ export function ChatPanel({
       setInput("");
       setBusy(true);
 
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       try {
         const res = await sendWorkflowChat(trimmed, workflow);
+        if (controller.signal.aborted) return;
         addMessage({
           id: `a-${Date.now()}`,
           sender: "ai",
@@ -131,17 +55,21 @@ export function ChatPanel({
         });
         if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
       } catch (e) {
+        if (controller.signal.aborted) return;
         toast.error(e instanceof Error ? e.message : "Send failed");
       } finally {
-        setBusy(false);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setBusy(false);
+        }
       }
     },
-    [addMessage, setWorkflow, workflow],
+    [addMessage, busy, setWorkflow, workflow],
   );
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
 
   useEffect(() => {
     return useWorkflowStore.subscribe((state, prevState) => {
@@ -155,103 +83,46 @@ export function ChatPanel({
     });
   }, [send]);
 
-  const showExamples = messages.length === 0;
-
   return (
-    <div className="flex h-full min-h-0 w-full min-w-[280px] flex-col bg-background">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
-        <p className="min-w-0 flex-1 truncate text-sm font-normal text-foreground">
+    <div className="relative flex min-h-0 flex-1 flex-col border-gray-200 bg-white dark:border-border dark:bg-background">
+      <div className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex dark:bg-background">
+        <p className="flex-1 truncate text-sm font-normal text-gray-900 dark:text-foreground">
           {workflowTitle}
         </p>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="shrink-0"
+          className="relative shrink-0 shadow-none"
           aria-label="Feedback"
           onClick={openProductFeedback}
         >
-          <i className="far fa-face-smile" />
-          <span className="hidden lg:inline">Feedback</span>
+          <i className="far fa-comment-smile" aria-hidden />
+          <span>Feedback</span>
         </Button>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className={`absolute inset-0 overflow-y-auto [scrollbar-gutter:stable] ${showExamples ? "pb-6" : "pb-28"}`}>
-          <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col px-4 pb-28 pt-6">
-            {showExamples ? (
-              <div className="flex min-h-full flex-1 flex-col items-center justify-center py-8">
-                <div className="flex w-full max-w-sm flex-col items-center">
-                  <h3 className="mb-2 text-xl font-semibold text-foreground">
-                    What should we build?
-                  </h3>
-                  <p className="mb-8 text-[13px] text-muted-foreground">
-                    Try one of these examples to get started.
-                  </p>
-                  <div className="flex w-full flex-col gap-2">
-                    {STARTER_EXAMPLES.map((ex) => (
-                      <button
-                        key={ex.label}
-                        type="button"
-                        className="flex w-full items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left text-[13px] text-foreground transition-colors hover:bg-muted/50"
-                        onClick={() => {
-                          setInput(ex.label);
-                          void send(ex.label);
-                        }}
-                      >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-                          <i className={`far ${ex.icon} text-sm`} aria-hidden="true" />
-                        </div>
-                        <span className="flex-1 font-medium leading-snug">
-                          {ex.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4 py-2">
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`rounded-lg px-3 py-2 text-sm ${
-                      m.sender === "user"
-                        ? "ml-8 bg-secondary text-secondary-foreground"
-                        : "mr-8 bg-muted/50 text-foreground"
-                    }`}
-                  >
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {m.content}
-                    </ReactMarkdown>
-                  </div>
-                ))}
-                {busy && (
-                  <div className="mr-8 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-                    <i className="fas fa-spinner animate-spin mr-2" />
-                    Thinking...
-                  </div>
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-            )}
-          </div>
+        <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+          <ChatMessageList
+            messages={messages}
+            busy={busy}
+            onExampleSelect={(label) => {
+              setInput(label);
+              void send(label);
+            }}
+          />
+          <div ref={scrollEndRef} className="h-0" />
         </div>
 
-        <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
-          <div className="h-4 bg-gradient-to-t from-white to-transparent" />
-          <div className="pointer-events-auto bg-background">
-            <div className="mx-auto w-full max-w-[742px] px-4 pb-4 md:px-6 md:pb-8">
-              <ChatComposer
-                value={input}
-                onChange={setInput}
-                busy={busy}
-                placeholder="Enter text..."
-                onSend={() => void send(input)}
-              />
-            </div>
-          </div>
-        </div>
+        <ChatComposer
+          value={input}
+          onChange={setInput}
+          busy={busy}
+          placeholder="Enter text..."
+          onSend={() => void send(input)}
+          onStop={busy ? stop : undefined}
+        />
       </div>
     </div>
   );

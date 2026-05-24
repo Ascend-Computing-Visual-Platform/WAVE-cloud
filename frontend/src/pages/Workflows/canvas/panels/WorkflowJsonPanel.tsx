@@ -120,6 +120,7 @@ export function WorkflowJsonPanel({
     const measure = () => {
       const h = Math.floor(el.getBoundingClientRect().height);
       if (h > 0) setEditorHeight(h);
+      editorViewRef.current?.requestMeasure();
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -271,40 +272,35 @@ export function WorkflowJsonPanel({
         </div>
       ) : null}
 
-      <div className="relative min-h-0 flex-1 overflow-hidden px-3 pb-3">
-        <div
-          ref={editorWrapRef}
-          className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background"
-        >
-          <CodeMirror
-            value={value}
-            height={`${editorHeight}px`}
-            className="workflow-json-cm text-left"
-            extensions={extensions}
-            basicSetup={{
-              lineNumbers: true,
-              foldGutter: true,
-              highlightActiveLine: true,
-              highlightActiveLineGutter: true,
-              bracketMatching: true,
-              closeBrackets: true,
-              autocompletion: false,
-              indentOnInput: true,
-              lintKeymap: true,
-            }}
-            onCreateEditor={(view) => {
-              editorViewRef.current = view;
-            }}
-            onChange={(next) => {
-              isDirtyRef.current = true;
-              setValue(next);
-              if (applyTimerRef.current) clearTimeout(applyTimerRef.current);
-              applyTimerRef.current = setTimeout(() => {
-                applyText(next);
-              }, APPLY_DEBOUNCE_MS);
-            }}
-          />
-        </div>
+      <div ref={editorWrapRef} className="min-h-0 flex-1 overflow-hidden">
+        <CodeMirror
+          value={value}
+          height={`${editorHeight}px`}
+          className="workflow-json-cm text-left"
+          extensions={extensions}
+          basicSetup={{
+            lineNumbers: true,
+            foldGutter: true,
+            highlightActiveLine: true,
+            highlightActiveLineGutter: true,
+            bracketMatching: true,
+            closeBrackets: true,
+            autocompletion: false,
+            indentOnInput: true,
+            lintKeymap: true,
+          }}
+          onCreateEditor={(view) => {
+            editorViewRef.current = view;
+          }}
+          onChange={(next) => {
+            isDirtyRef.current = true;
+            setValue(next);
+            if (applyTimerRef.current) clearTimeout(applyTimerRef.current);
+            applyTimerRef.current = setTimeout(() => {
+              applyText(next);
+            }, APPLY_DEBOUNCE_MS);
+          }}
+        />
       </div>
 
       <div

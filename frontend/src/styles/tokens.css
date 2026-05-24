@@ -39,11 +39,32 @@
   --radius-full: 9999px;
   --radius: var(--radius-md);
 
-  /* Elevation：列表/按钮用色阶；弹层等可按需引用 */
+  /* M3 surfaces */
+  --surface-container-high: #ece6f0;
+  --surface-container-highest: #e6e0e9;
+
+  /* 列表/浮层：不用阴影，靠 surface 明暗分层 */
   --elevation-1: none;
   --elevation-2: none;
   --elevation-3: none;
   --shadow-card: none;
+  --menu-list-surface: #e6e0e9;
+  --menu-list-border: var(--outline-variant);
+  --menu-list-header-fg: #49454f;
+  --menu-list-item-fg: #49454f;
+  --menu-list-item-icon: #49454f;
+  --menu-list-item-meta-fg: #49454f;
+  --menu-list-item-hover-bg: color-mix(in srgb, var(--primary) 8%, transparent);
+  --menu-list-item-hover-fg: #1d1b20;
+  --menu-list-item-pressed-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --menu-list-item-active-bg: #e8def8;
+  --menu-list-item-active-fg: #4c1d95;
+  --menu-list-segment-track: #f3edf7;
+  /** 列表药丸项 / 分段控件：与 Button rounded-full 一致 */
+  --menu-list-item-radius: var(--radius-full);
+  --menu-surface: var(--menu-list-surface);
+  --menu-item-active-bg: var(--menu-list-item-active-bg);
+  --menu-item-active-fg: var(--menu-list-item-active-fg);
   --primary-interactive-hover: color-mix(in srgb, var(--primary) 90%, #000);
   --primary-interactive-active: color-mix(in srgb, var(--primary) 82%, #000);
   --secondary-interactive-hover: color-mix(in srgb, var(--secondary) 88%, var(--foreground));
@@ -69,6 +90,7 @@
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
   --border: #cac4d0;
+  --outline-variant: #cac4d0;
   --input: #cac4d0;
   --ring: #6706ce;
   --chart-1: #6706ce;
@@ -141,6 +163,7 @@
   --destructive: #f2b8b5;
   --destructive-foreground: #601410;
   --border: #49454f;
+  --outline-variant: #49454f;
   --input: #49454f;
   --ring: #d0bcff;
   --sidebar: #211f26;
@@ -155,8 +178,28 @@
   --state-pressed: color-mix(in srgb, var(--primary) 14%, transparent);
   --state-active: color-mix(in srgb, var(--primary) 18%, var(--card));
 
+  --surface-container-high: #36343b;
+  --surface-container-highest: #48464c;
+
   --elevation-1: none;
   --elevation-2: none;
   --elevation-3: none;
   --shadow-card: none;
+  /* 弹出列表（深色：容器比侧栏略亮，激活项再提亮一层） */
+  --menu-list-surface: #48464c;
+  --menu-list-border: #49454f;
+  --menu-list-header-fg: #cac4d0;
+  --menu-list-item-fg: #cac4d0;
+  --menu-list-item-icon: #cac4d0;
+  --menu-list-item-meta-fg: #cac4d0;
+  --menu-list-item-hover-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --menu-list-item-hover-fg: #e6e0e9;
+  --menu-list-item-pressed-bg: color-mix(in srgb, var(--primary) 16%, transparent);
+  --menu-list-item-active-bg: #4a4458;
+  --menu-list-item-active-fg: #e8def8;
+  --menu-list-segment-track: #2b2930;
+  --menu-list-item-radius: var(--radius-full);
+  --menu-surface: var(--menu-list-surface);
+  --menu-item-active-bg: var(--menu-list-item-active-bg);
+  --menu-item-active-fg: var(--menu-list-item-active-fg);
 }

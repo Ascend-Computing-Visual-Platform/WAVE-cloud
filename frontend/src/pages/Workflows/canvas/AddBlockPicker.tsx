@@ -48,28 +48,28 @@ export function AddBlockPicker({
       )}
     >
       <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-card p-4">
-        <div className="flex flex-row items-center justify-between gap-1">
+        <div className="ghost-node-drag-handle flex cursor-grab flex-row items-center justify-between gap-1 active:cursor-grabbing">
           <h3 className="m-0 text-base font-medium text-foreground">Add Block</h3>
           <button
             type="button"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
+            className="nodrag flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
             aria-label="关闭"
             onClick={onClose}
           >
             <i className="far fa-times text-sm" aria-hidden />
           </button>
         </div>
-        <div className="pt-2">
+        <div className="nodrag pt-2">
           <input
             id="add-block-searchbar"
             type="text"
             placeholder="Search workflow blocks"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
+            className="nodrag w-full rounded border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
           />
         </div>
-        <div className="mt-2 flex gap-1">
+        <div className="nodrag mt-2 flex gap-1">
           <button
             type="button"
             className={cn(
@@ -97,7 +97,7 @@ export function AddBlockPicker({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-card px-2 py-1">
+      <div className="nodrag nowheel scrollbar-hidden min-h-0 flex-1 overflow-y-auto bg-card px-2 py-1">
         <div className="pb-12">
           {sections.map((section) => (
             <BlockSectionRow
@@ -118,7 +118,7 @@ export function AddBlockPicker({
 
       <button
         type="button"
-        className="shrink-0 border-t border-border bg-card p-3 text-center text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)]"
+        className="nodrag shrink-0 border-t border-border bg-card p-3 text-center text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)]"
         onClick={onClose}
       >
         View All Blocks

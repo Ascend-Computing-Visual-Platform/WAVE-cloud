@@ -121,7 +121,7 @@ function ActivityList({
         ))}
       </ul>
       <Button variant="link" size="xs" className="mt-2 h-auto w-full p-0" asChild>
-        <Link to="/jobs">查看全部 →</Link>
+        <Link to="/projects">查看全部 →</Link>
       </Button>
     </>
   );

@@ -1,154 +1,39 @@
-import { useCallback, useEffect, useMemo, useState, startTransition } from "react";
-import { toast } from "sonner";
-import {
-  createWorkspaceInviteLink,
-  fetchWorkspaceMembers,
-  getWorkspace,
-  getWorkspaceInviteLink,
-  inviteWorkspaceMembers,
-  workspaceInviteUrl,
-  type WorkspaceMember,
-} from "@/api/workspaces";
-import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
-
-const settingsPageClass = "w-full p-6 pb-10 md:px-8";
-
-const INVITE_ROLES = [
-  { value: "admin", label: "Admin" },
-  { value: "member", label: "Member" },
-] as const;
-
-function displayRole(role: string) {
-  if (role === "owner" || role === "admin") return "Admin";
-  return role.charAt(0).toUpperCase() + role.slice(1);
-}
+import { InviteRoleMenu } from "./InviteRoleMenu";
+import { INVITE_ROLES, displayMemberRole, settingsPageClass } from "./membersConstants";
+import { useWorkspaceMembers } from "./useWorkspaceMembers";
 
 export function WorkspaceMembersTab() {
-  const wsSlug = getActiveWorkspaceId();
-  const [workspaceName, setWorkspaceName] = useState("Workspace");
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
-  const [seatsAvailable, setSeatsAvailable] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [inviteEmails, setInviteEmails] = useState("");
-  const [inviteRole, setInviteRole] = useState<(typeof INVITE_ROLES)[number]["value"]>("admin");
-  const [linkRole, setLinkRole] = useState<(typeof INVITE_ROLES)[number]["value"]>("admin");
-  const [inviteToken, setInviteToken] = useState<string | null>(null);
-  const [inviteLoading, setInviteLoading] = useState(false);
-  const [sortBy, setSortBy] = useState<"name" | "role">("name");
-  const [roleFilter, setRoleFilter] = useState("");
+  const {
+    wsSlug,
+    workspaceName,
+    seatsAvailable,
+    loading,
+    inviteEmails,
+    setInviteEmails,
+    inviteRole,
+    setInviteRole,
+    linkRole,
+    inviteLoading,
+    inviteUrl,
+    sortBy,
+    setSortBy,
+    roleFilter,
+    setRoleFilter,
+    sortedMembers,
+    onSendInvite,
+    onLinkRoleChange,
+    onCopyInviteLink,
+  } = useWorkspaceMembers();
 
-  const refresh = useCallback(async () => {
-    if (!wsSlug) {
-      setMembers([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const [ws, payload, link] = await Promise.all([
-        getWorkspace(wsSlug),
-        fetchWorkspaceMembers(wsSlug),
-        getWorkspaceInviteLink(wsSlug).catch(() => null),
-      ]);
-      setWorkspaceName(ws.name);
-      setMembers(payload.members);
-      setSeatsAvailable(payload.seats_available);
-      setInviteToken(link?.token ?? null);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "加载失败");
-    } finally {
-      setLoading(false);
-    }
-  }, [wsSlug]);
-
-  useEffect(() => {
-    startTransition(() => {
-      void refresh();
-    });
-  }, [refresh]);
-
-  const sortedMembers = useMemo(() => {
-    let list = [...members];
-    if (roleFilter) {
-      list = list.filter((m) => displayRole(m.role) === roleFilter);
-    }
-    list.sort((a, b) => {
-      if (sortBy === "role") {
-        return displayRole(a.role).localeCompare(displayRole(b.role));
-      }
-      const an = a.display_name || a.username;
-      const bn = b.display_name || b.username;
-      return an.localeCompare(bn);
-    });
-    return list;
-  }, [members, sortBy, roleFilter]);
-
-  const inviteRoleLabel =
-    INVITE_ROLES.find((r) => r.value === inviteRole)?.label ?? "Admin";
+  const inviteRoleLabel = INVITE_ROLES.find((r) => r.value === inviteRole)?.label ?? "Admin";
   const linkRoleLabel = INVITE_ROLES.find((r) => r.value === linkRole)?.label ?? "Admin";
-  const inviteUrl = inviteToken ? workspaceInviteUrl(inviteToken) : "";
-
-  async function onSendInvite() {
-    if (!wsSlug || !inviteEmails.trim()) {
-      toast.error("请输入邮箱或用户名");
-      return;
-    }
-    setInviteLoading(true);
-    try {
-      await inviteWorkspaceMembers(wsSlug, {
-        emails: inviteEmails.trim(),
-        role: inviteRole,
-      });
-      setInviteEmails("");
-      await refresh();
-      toast.success("邀请已发送");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "邀请失败");
-    } finally {
-      setInviteLoading(false);
-    }
-  }
-
-  async function ensureInviteLink(role: string) {
-    if (!wsSlug) return;
-    try {
-      let link = await getWorkspaceInviteLink(wsSlug);
-      if (!link || link.role !== role) {
-        link = await createWorkspaceInviteLink(wsSlug, role);
-      }
-      setInviteToken(link.token);
-      setLinkRole(role as (typeof INVITE_ROLES)[number]["value"]);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "生成邀请链接失败");
-    }
-  }
-
-  async function onCopyInviteLink() {
-    if (!inviteUrl) {
-      await ensureInviteLink(linkRole);
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      toast.success("邀请链接已复制");
-    } catch {
-      toast.error("复制失败");
-    }
-  }
 
   if (!wsSlug) {
     return (
@@ -181,59 +66,51 @@ export function WorkspaceMembersTab() {
                 </span>
               </p>
 
-                <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-end">
+              <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-end">
+                <Input
+                  className="min-w-0 flex-1 font-normal"
+                  placeholder="joe@gmail.com, sara@gmail.com"
+                  value={inviteEmails}
+                  onChange={(e) => setInviteEmails(e.target.value)}
+                />
+                <InviteRoleMenu label={inviteRoleLabel} value={inviteRole} onChange={setInviteRole} />
+                <Button
+                  type="button"
+                  disabled={inviteLoading}
+                  className="gap-2"
+                  onClick={() => void onSendInvite()}
+                >
+                  <i className="far fa-paper-plane" aria-hidden />
+                  Send Invite
+                </Button>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-2">
+                <div className="text-sm text-muted-foreground">Or share an invite link:</div>
+                <div className="flex flex-wrap items-center gap-2">
                   <Input
-                    className="min-w-0 flex-1 font-normal"
-                    placeholder="joe@gmail.com, sara@gmail.com"
-                    value={inviteEmails}
-                    onChange={(e) => setInviteEmails(e.target.value)}
-                  />
-                  <InviteRoleMenu
-                    label={inviteRoleLabel}
-                    value={inviteRole}
-                    onChange={setInviteRole}
+                    readOnly
+                    className="min-w-0 flex-1 font-mono text-xs"
+                    placeholder="Generating invite URL..."
+                    value={inviteUrl}
                   />
                   <Button
                     type="button"
-                    disabled={inviteLoading}
-                    className="gap-2"
-                    onClick={() => void onSendInvite()}
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-1.5"
+                    onClick={() => void onCopyInviteLink()}
                   >
-                    <i className="far fa-paper-plane" aria-hidden />
-                    Send Invite
+                    <i className="far fa-copy" aria-hidden />
+                    Copy
                   </Button>
+                  <InviteRoleMenu
+                    label={linkRoleLabel}
+                    value={linkRole}
+                    onChange={onLinkRoleChange}
+                  />
                 </div>
-
-                <div className="mt-4 flex flex-col gap-2">
-                  <div className="text-sm text-muted-foreground">Or share an invite link:</div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Input
-                      readOnly
-                      className="min-w-0 flex-1 font-mono text-xs"
-                      placeholder="Generating invite URL..."
-                      value={inviteUrl}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0 gap-1.5"
-                      onClick={() => void onCopyInviteLink()}
-                    >
-                      <i className="far fa-copy" aria-hidden />
-                      Copy
-                    </Button>
-                    <InviteRoleMenu
-                      label={linkRoleLabel}
-                      value={linkRole}
-                      onChange={(role) => {
-                        setLinkRole(role);
-                        setInviteToken(null);
-                        void ensureInviteLink(role);
-                      }}
-                    />
-                  </div>
-                </div>
+              </div>
             </section>
 
             <aside className="flex w-full flex-col items-center gap-3 rounded-xl border border-border bg-muted/30 p-4 text-center lg:w-1/4">
@@ -267,12 +144,10 @@ export function WorkspaceMembersTab() {
 
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold text-foreground">
-                Team Members with Access
-              </h3>
+              <h3 className="text-base font-semibold text-foreground">Team Members with Access</h3>
               <div className="flex flex-wrap items-center gap-2">
                 <select
-                  className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+                  className="h-9 rounded-full border border-border bg-background px-4 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as "name" | "role")}
                 >
@@ -280,7 +155,7 @@ export function WorkspaceMembersTab() {
                   <option value="role">Sort by Role</option>
                 </select>
                 <select
-                  className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+                  className="h-9 rounded-full border border-border bg-background px-4 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                 >
@@ -312,11 +187,9 @@ export function WorkspaceMembersTab() {
                           <span className="mr-2 font-medium text-primary">
                             {m.display_name || m.username}
                           </span>
-                          <span className="text-muted-foreground">
-                            {m.email ?? m.username}
-                          </span>
+                          <span className="text-muted-foreground">{m.email ?? m.username}</span>
                         </td>
-                        <td className="px-4 py-3 text-foreground">{displayRole(m.role)}</td>
+                        <td className="px-4 py-3 text-foreground">{displayMemberRole(m.role)}</td>
                         <td className="px-2 py-3">
                           <button
                             type="button"
@@ -337,37 +210,5 @@ export function WorkspaceMembersTab() {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function InviteRoleMenu({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: (typeof INVITE_ROLES)[number]["value"]) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-w-[7rem] justify-between gap-2">
-          <span className="truncate font-medium">{label}</span>
-          <i className="far fa-chevron-down text-[10px] opacity-70" aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[8rem]">
-        {INVITE_ROLES.map((r) => (
-          <DropdownMenuItem
-            key={r.value}
-            className={cn(value === r.value && "bg-secondary")}
-            onClick={() => onChange(r.value)}
-          >
-            {r.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

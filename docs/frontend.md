@@ -45,8 +45,16 @@
 | `/workflows` | 工作流列表 | `WorkflowsListPage` |
 | `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
 | `/copilot` | Copilot | 支持 `?session=` |
-| `/datasets/:id/annotate` | 标注 | 多工具画布 |
-| `/train`、`/deploy` | 训练 / 部署 | — |
+| `/deploy` | 部署 | Deploy 分段面板 |
+| `/login`、`/auth/callback` | 登录 / OAuth | [`pages/auth/`](../frontend/src/pages/auth/) |
+
+未注册路由的 ML 前端页（数据集、标注、训练监控等）已移除；对应 API 客户端（`api/datasets.ts` 等）仍保留供 Copilot / Mock 使用。
+
+### 动效与目录
+
+- 壳层路由淡入：[`components/motion/PageTransition.tsx`](../frontend/src/components/motion/PageTransition.tsx) + [`lib/motion.ts`](../frontend/src/lib/motion.ts)
+- 列表 stagger：[`components/motion/StaggerList.tsx`](../frontend/src/components/motion/StaggerList.tsx)（工作流 / 项目 / 模型 / 工作区等列表页）
+- 侧栏选中指示：`NavLinkItem` 使用 `layoutId` 药丸背景（尊重 `prefers-reduced-motion`）
 
 重页面使用 `React.lazy` + `Suspense`；工作流路由从 [`pages/Workflows/index.tsx`](../frontend/src/pages/Workflows/index.tsx) 统一导出。
 
@@ -68,12 +76,40 @@
 ## Workflows（Solutions 布局）
 
 ```text
-[IconRail] | [ChatPanel 可折叠] | [MainColumn]
+[IconRail 60px] | [ChatPanel 420px 固定宽，可折叠] | [MainColumn flex-1]
                                       ├─ Preview：上传 / 运行测试
                                       └─ Editor：React Flow 画布 + Run 侧栏
 ```
 
 入口：[`frontend/src/pages/Workflows/`](../frontend/src/pages/Workflows/)
+
+### 编辑器三栏布局（`WorkflowEditorPage`）
+
+| 区域 | 宽度 / 行为 | 关键文件 |
+|------|-------------|----------|
+| 左侧 Icon Rail | 桌面 `60px` 固定 | `WorkflowEditorPage.tsx` |
+| Chat 侧栏 | 桌面 **`420px` 固定**（`md:w-[420px] md:shrink-0`），折叠时 `w-0`；**勿**对侧栏使用 `flex-1` / `flexGrow: 1`，否则会与主列抢宽 | `WorkflowEditorPage.tsx`, `editor/ChatPanel.tsx` |
+| 主列 | `flex-1 min-w-0`，Preview / Editor | `WorkflowMainColumn.tsx` |
+
+Chat 输入区 [`ChatComposer`](../frontend/src/pages/Workflows/editor/ChatComposer.tsx)：
+
+- 底部 `absolute` 固定，消息列表在上方 `overflow-y-auto` 滚动
+- Textarea 自动增高：空内容 **24px**；有内容时先置 `0` 再测 `scrollHeight`，上限 **160px**（`TEXTAREA_MIN_HEIGHT` / `TEXTAREA_MAX_HEIGHT`）
+- 与 Copilot 首页 [`AgentChatComposer`](../frontend/src/components/agent/AgentChatComposer.tsx)（上限 200px）独立维护
+
+### Workflow JSON 浮窗（`WorkflowJsonPanel`）
+
+画布上可拖拽的 JSON 编辑器浮窗，CodeMirror 6 + VS Code Light+ 主题。
+
+| 项 | 说明 |
+|----|------|
+| 结构 | 标题栏 + 可选解析错误条 + **单层** `flex-1` 编辑区（无内嵌圆角边框容器） |
+| 高度 | `ResizeObserver` 测量容器像素高度 → `@uiw/react-codemirror` 的 `height` prop；尺寸变化时 `editorView.requestMeasure()` |
+| 样式 | [`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css) |
+| 行号 | **禁止**对 `.cm-gutters` 设置 `min-height: 0 !important`，否则会覆盖 CM 内联高度，滚动后行号消失 |
+| 滚动条 | `.cm-scroller` 细滚动条（6px、圆角 thumb、`color-mix` 半透明）；深浅色分别适配 |
+
+布局持久化：[`panelLayouts.ts`](../frontend/src/pages/Workflows/canvas/panels/panelLayouts.ts)（浮窗位置与 Run 侧栏宽度）。
 
 ### 目录结构
 
@@ -83,7 +119,7 @@ pages/Workflows/
   WorkflowEditorPage.tsx    # /workflows/:urlSlug 壳（Chat + MainColumn）
   WorkflowMainColumn.tsx    # Preview | Editor 切换
   list/                     # 列表卡片 / 表格 / 缩略预览
-  editor/                   # ChatPanel（workflow chat）
+  editor/                   # ChatPanel、ChatComposer（420px 侧栏内）
   canvas/                   # React Flow 编辑器
     canvasContext.ts        # 画布动作 Context 类型
     WorkflowCanvasProvider.tsx
@@ -100,7 +136,8 @@ pages/Workflows/
     edges/                  # WorkflowEdge、连线预览
     panels/
       panelLayouts.ts       # Run 侧栏宽度 + JSON 浮窗位置
-      WorkflowJsonPanel.tsx
+      WorkflowJsonPanel.tsx # 可拖拽 JSON 浮窗（CodeMirror）
+      workflow-json-panel.css # JSON 编辑器滚动条 / gutter 样式
       WorkflowHistoryPanel.tsx
       workflowVersionHistory.ts
   run/                      # 校验 + 推理

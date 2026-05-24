@@ -19,7 +19,7 @@ export const WORKFLOW_BLOCK_SECTIONS: WorkflowBlockSection[] = [
     title: "Model",
     description: "Run a fine-tuned or foundational vision model.",
     icon: "far fa-chart-network",
-    colorClass: "purbo",
+    colorClass: "purboflow",
     items: [
       { type: "roboflow_core/object_detection@v1", label: "Object Detection" },
       { type: "roboflow_core/instance_segmentation@v1", label: "Instance Segmentation" },
@@ -68,3 +68,12 @@ export const WORKFLOW_BLOCK_SECTIONS: WorkflowBlockSection[] = [
     items: [{ type: "custom/python_block@v1", label: "Python Block", custom: true }],
   },
 ];
+
+export function getBlockColorClass(blockType: string): string {
+  for (const section of WORKFLOW_BLOCK_SECTIONS) {
+    if (section.items.some((item) => item.type === blockType)) {
+      return section.colorClass;
+    }
+  }
+  return "purboflow";
+}

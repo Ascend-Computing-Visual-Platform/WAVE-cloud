@@ -1,38 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ShellMenuItemLabel } from "@/components/shell/ShellMenuItemLabel";
-import { ShellMenuAction, ShellMenuDivider, ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
-import { shellMenuRowClass } from "@/components/shell/shellNavLinkClass";
-import { cn } from "@/lib/utils";
+import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
+import { ShellMenuDivider, ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
 import { notifyComingSoon } from "@/lib/uiFeedback";
-
-function WorkflowMenuRow({
-  icon,
-  label,
-  danger,
-  onSelect,
-}: {
-  icon: string;
-  label: string;
-  danger?: boolean;
-  onSelect?: () => void;
-}) {
-  return (
-    <ShellMenuAction
-      asChild
-      onSelect={() => {
-        onSelect?.();
-      }}
-    >
-      <button type="button" className={cn(shellMenuRowClass({ danger }), "w-full text-left")}>
-        <ShellMenuItemLabel icon={icon} danger={danger}>
-          {label}
-        </ShellMenuItemLabel>
-      </button>
-    </ShellMenuAction>
-  );
-}
 
 export function WorkflowCardContextMenu({
   href,
@@ -60,40 +31,42 @@ export function WorkflowCardContextMenu({
           <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <ShellMenuPanel anchor="bottom end">
-        <WorkflowMenuRow
-          icon="fa-star"
-          label="收藏工作流"
-          onSelect={() => notifyComingSoon("收藏工作流")}
-        />
-        <WorkflowMenuRow
-          icon="fa-thumbtack"
-          label="全员置顶"
-          onSelect={() => notifyComingSoon("全员置顶")}
-        />
-        <WorkflowMenuRow
-          icon="fa-folder"
-          label="移动工作流"
-          onSelect={() => notifyComingSoon("移动工作流")}
-        />
-        <ShellMenuDivider />
-        <WorkflowMenuRow
-          icon="fa-gear"
-          label="配置工作流"
-          onSelect={() => navigate(href)}
-        />
-        <WorkflowMenuRow
-          icon="fa-clone"
-          label="复制工作流"
-          onSelect={() => notifyComingSoon("复制工作流")}
-        />
-        <ShellMenuDivider />
-        <WorkflowMenuRow
-          icon="fa-trash"
-          label="移至回收站"
-          danger
-          onSelect={() => void onDelete()}
-        />
+      <ShellMenuPanel anchor="bottom end" variant="compact">
+        <div className="box-border px-2 py-1">
+          <ShellListMenuItem
+            icon="fa-star"
+            label="收藏工作流"
+            onClick={() => notifyComingSoon("收藏工作流")}
+          />
+          <ShellListMenuItem
+            icon="fa-thumbtack"
+            label="全员置顶"
+            onClick={() => notifyComingSoon("全员置顶")}
+          />
+          <ShellListMenuItem
+            icon="fa-folder"
+            label="移动工作流"
+            onClick={() => notifyComingSoon("移动工作流")}
+          />
+          <ShellMenuDivider />
+          <ShellListMenuItem
+            icon="fa-gear"
+            label="配置工作流"
+            onClick={() => navigate(href)}
+          />
+          <ShellListMenuItem
+            icon="fa-clone"
+            label="复制工作流"
+            onClick={() => notifyComingSoon("复制工作流")}
+          />
+          <ShellMenuDivider />
+          <ShellListMenuItem
+            icon="fa-trash"
+            label="移至回收站"
+            danger
+            onClick={() => void onDelete()}
+          />
+        </div>
       </ShellMenuPanel>
     </DropdownMenu>
   );

@@ -1,30 +1,18 @@
-import { useEffect, useState } from "react";
-
-import { Link, useNavigate } from "react-router-dom";
-
-import { useParams, useSearchParams } from "react-router-dom";
-
+import { useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openProductFeedback } from "@/lib/uiFeedback";
-
 import { PRODUCT_NAME } from "@/brand";
-
-import { listWorkflows } from "@/api/workflows";
-
-import { loadWorkflow } from "@/api/workflowChat";
-
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
-
 import { useChatStore } from "@/stores/chatStore";
-
 import { useWorkflowStore } from "@/stores/workflowStore";
-
 import { AgentChatHistory } from "@/components/agent/AgentChatHistory";
 import { WorkflowConfigureDialog } from "@/components/dialogs/WorkflowConfigureDialog";
 import { ChatPanel } from "./editor/ChatPanel";
 import { WorkflowMainColumn } from "./WorkflowMainColumn";
+import { useWorkflowEditorLoad } from "./useWorkflowEditorLoad";
 
 export function WorkflowEditorPage() {
   const { urlSlug } = useParams();
@@ -34,54 +22,15 @@ export function WorkflowEditorPage() {
 
   const workflowUrl = urlSlug ?? search.get("workflowUrl") ?? "custom-workflow";
 
-  const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
   const sidebarOpen = useWorkflowStore((s) => s.sidebarOpen);
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const clearMessages = useChatStore((s) => s.clearMessages);
 
-  const [loading, setLoading] = useState(true);
-
-  const [workflowName, setWorkflowName] = useState("Custom Workflow");
+  const { loading, workflowName, setWorkflowName } = useWorkflowEditorLoad(workflowUrl);
 
   const [mobileTab, setMobileTab] = useState<"chat" | "assets">("assets");
   const [configureOpen, setConfigureOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
-      setLoading(true);
-
-      try {
-        const [wf, list] = await Promise.all([
-          loadWorkflow(workflowUrl),
-          listWorkflows().catch(() => []),
-        ]);
-
-        if (!cancelled) {
-          setWorkflow(wf);
-          const row = list.find((w) => w.url_slug === workflowUrl);
-          setWorkflowName(row?.name ?? "Custom Workflow");
-        }
-      } catch {
-        if (!cancelled) {
-          setWorkflow({
-            version: "1.0",
-            inputs: [{ type: "WorkflowImage", name: "image" }],
-            steps: [],
-            outputs: [],
-          });
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [workflowUrl, setWorkflow]);
 
   const handleNewChat = () => {
     clearMessages();
@@ -193,15 +142,12 @@ export function WorkflowEditorPage() {
 
         {/* Chat sidebar (collapsible) */}
         <div
-          className={`relative min-h-0 shrink-0 flex-col border-border bg-background md:transition-[flex-grow,flex-basis,width,opacity] md:duration-300 md:ease-in-out ${
+          className={cn(
+            "relative flex min-h-0 flex-col border-gray-200 bg-white md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
             sidebarOpen
-              ? "hidden w-[min(420px,32vw)] border-r opacity-100 md:flex"
-              : "hidden overflow-hidden border-r-0 opacity-0 md:flex"
-          }`}
-          style={{
-            flexGrow: sidebarOpen ? undefined : 0,
-            flexBasis: sidebarOpen ? undefined : 0,
-          }}
+              ? "hidden min-h-0 opacity-100 md:flex md:w-[420px] md:shrink-0 md:border-r"
+              : "hidden overflow-hidden opacity-0 md:flex md:w-0 md:min-w-0",
+          )}
         >
           <ChatPanel workflowTitle={workflowName} />
         </div>

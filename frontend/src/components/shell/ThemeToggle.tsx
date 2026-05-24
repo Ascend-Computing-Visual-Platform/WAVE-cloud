@@ -20,14 +20,13 @@ export function ThemeToggle({ className, compact }: { className?: string; compac
       aria-label="外观模式"
     >
       {!compact ? (
-        <span className="px-1 text-xs font-medium tracking-wide text-muted-foreground">
+        <span className="px-1 text-xs font-medium tracking-wide text-[var(--menu-list-header-fg)]">
           外观
         </span>
       ) : null}
       <div
         className={cn(
-          "theme-toggle-track grid w-full gap-1 rounded-full bg-muted p-1",
-          compact ? "grid-cols-3" : "grid-cols-3 min-w-[13.5rem]",
+          "theme-toggle-track grid w-full min-w-0 max-w-full grid-cols-3 gap-1 rounded-[var(--menu-list-item-radius)] bg-[var(--menu-list-segment-track)] p-1",
         )}
       >
         {OPTIONS.map((opt) => {
@@ -39,11 +38,11 @@ export function ThemeToggle({ className, compact }: { className?: string; compac
               title={opt.label}
               aria-pressed={active}
               className={cn(
-                "theme-toggle-segment flex items-center justify-center gap-1.5 rounded-full border-0 bg-transparent text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "theme-toggle-segment flex min-w-0 items-center justify-center gap-1 rounded-[var(--menu-list-item-radius)] border-0 bg-transparent text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 active
-                  ? "bg-secondary text-secondary-foreground shadow-none"
-                  : "text-muted-foreground shadow-none hover:bg-[var(--state-hover)] hover:text-foreground",
-                compact ? "px-1.5 py-1" : "px-2 py-1.5",
+                  ? "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] shadow-none"
+                  : "text-[var(--menu-list-item-fg)] shadow-none hover:bg-[var(--menu-list-item-hover-bg)] hover:text-[var(--menu-list-item-hover-fg)]",
+                compact ? "px-1.5 py-1" : "px-1.5 py-1.5",
               )}
               onClick={() => setPreference(opt.id)}
             >
@@ -51,7 +50,7 @@ export function ThemeToggle({ className, compact }: { className?: string; compac
                 className={cn(shellMenuIcon(opt.icon), "shrink-0 text-[0.75rem]")}
                 aria-hidden
               />
-              {!compact ? <span>{opt.label}</span> : null}
+              {!compact ? <span className="truncate">{opt.label}</span> : null}
             </button>
           );
         })}
