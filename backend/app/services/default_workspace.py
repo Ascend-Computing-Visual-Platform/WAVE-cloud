@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db_models import User, Workspace, WorkspaceMember
 from app.routers._workspace_utils import normalize_slug
+from app.services.workspace_tier import ensure_tier_config
 
 
 def default_workspace_display_name(user: User) -> str:
@@ -54,6 +55,7 @@ def ensure_default_workspace(db: Session, user: User) -> Workspace | None:
     db.add(ws)
     db.flush()
     db.add(WorkspaceMember(workspace_id=ws.id, user_id=user.id, role="owner"))
+    ensure_tier_config(db, ws)
     db.commit()
     db.refresh(ws)
     return ws

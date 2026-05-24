@@ -1,0 +1,76 @@
+import { notifyComingSoon } from "@/lib/uiFeedback";
+
+export function WorkflowRunOutput({
+  lastResult,
+  showVizHint,
+  onDismissVizHint,
+  onTestRun,
+  compact = false,
+}: {
+  lastResult: Array<Record<string, unknown>> | null;
+  showVizHint: boolean;
+  onDismissVizHint: () => void;
+  onTestRun: () => void;
+  compact?: boolean;
+}) {
+  if (compact) {
+    return lastResult ? (
+      <pre className="max-h-32 overflow-auto rounded-[var(--radius-md)] bg-muted/90 p-3 text-left text-xs text-foreground">
+        {JSON.stringify(lastResult, null, 2)}
+      </pre>
+    ) : null;
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5">
+        <span className="text-sm font-medium text-foreground">Output</span>
+        <button
+          type="button"
+          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label="Edit output"
+          onClick={() => notifyComingSoon("编辑输出")}
+        >
+          <i className="far fa-pencil text-xs" aria-hidden />
+        </button>
+      </div>
+
+      {showVizHint ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-primary/10 px-4 py-2">
+          <i className="far fa-draw-square text-primary" aria-hidden />
+          <span className="flex-1 text-sm text-foreground">Try adding a visualization block.</span>
+          <button
+            type="button"
+            className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-[var(--primary-interactive-hover)]"
+            onClick={() => notifyComingSoon("添加可视化块")}
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-primary transition-colors hover:bg-primary/15"
+            aria-label="Dismiss hint"
+            onClick={onDismissVizHint}
+          >
+            <i className="far fa-times text-sm" aria-hidden />
+          </button>
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-auto p-4">
+        {lastResult ? (
+          <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
+            {JSON.stringify(lastResult, null, 2)}
+          </pre>
+        ) : (
+          <div className="flex h-full min-h-[120px] items-center justify-center text-sm text-muted-foreground">
+            <button type="button" className="hover:text-primary hover:underline" onClick={onTestRun}>
+              Test Workflow
+            </button>{" "}
+            to see the output here.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

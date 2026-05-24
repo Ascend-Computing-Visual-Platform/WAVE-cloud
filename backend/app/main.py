@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.database import Base, engine
 from app.db_migrate import (
     ensure_saved_workflows_schema,
+    ensure_tier_schema,
     ensure_training_jobs_schema,
     ensure_workspace_schema,
 )
@@ -38,6 +39,11 @@ from app.routers import (
     teams,
     workflows,
     workspaces,
+)
+from app.services.tier_errors import (
+    FeatureNotEnabledError,
+    TierDowngradeBlockedError,
+    TierRequiredError,
 )
 from app.storage_local import ensure_data_dirs
 
@@ -68,6 +74,7 @@ async def lifespan(_: FastAPI):
     ensure_workspace_schema(engine)
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)
+    ensure_tier_schema(engine)
     logger.info("app_started", database_url=get_settings().database_url.split("@")[-1])
     yield
     logger.info("app_stopping")
@@ -118,6 +125,51 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content={"ok": False, "error": "validation_error", "details": exc.errors()},
+    )
+
+
+@app.exception_handler(TierRequiredError)
+async def tier_required_handler(_request: Request, exc: TierRequiredError):
+    return JSONResponse(
+        status_code=402,
+        content={
+            "ok": False,
+            "error": "tier_required",
+            "code": "TIER_REQUIRED",
+            "data": {
+                "required": exc.required,
+                "current": exc.current,
+                "upgrade_url": exc.upgrade_url,
+            },
+        },
+    )
+
+
+@app.exception_handler(FeatureNotEnabledError)
+async def feature_not_enabled_handler(_request: Request, exc: FeatureNotEnabledError):
+    return JSONResponse(
+        status_code=403,
+        content={
+            "ok": False,
+            "error": "feature_not_enabled",
+            "code": "FEATURE_NOT_ENABLED",
+            "data": {"feature": exc.feature},
+        },
+    )
+
+
+@app.exception_handler(TierDowngradeBlockedError)
+async def tier_downgrade_blocked_handler(
+    _request: Request, exc: TierDowngradeBlockedError
+):
+    return JSONResponse(
+        status_code=409,
+        content={
+            "ok": False,
+            "error": "tier_downgrade_blocked",
+            "code": "TIER_DOWNGRADE_BLOCKED",
+            "data": {"blockers": exc.blockers},
+        },
     )
 
 

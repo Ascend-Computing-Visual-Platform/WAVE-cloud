@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
 import { PlanCard } from "@/components/copilot/PlanCard";
 import type { CopilotMessageItem, CopilotPendingAction, CopilotSessionDetail } from "@/types/api";
@@ -47,7 +46,7 @@ export function AgentChatMessages({
             m.role === "user" ? (
               <div key={m.id} className="group/message flex w-full min-w-0 max-w-full justify-end">
                 <div className="flex min-w-0 max-w-[85%] flex-col items-end gap-1">
-                  <div className="max-w-full whitespace-pre-wrap rounded-lg border border-border bg-muted px-4 py-3 text-base text-foreground [overflow-wrap:anywhere]">
+                  <div className="max-w-full whitespace-pre-wrap rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-base text-gray-900 [overflow-wrap:anywhere] dark:border-border dark:bg-muted dark:text-foreground">
                     {messageText(m.content)}
                   </div>
                 </div>
@@ -55,7 +54,7 @@ export function AgentChatMessages({
             ) : (
               <div key={m.id} className="group/message flex w-full min-w-0 max-w-full justify-start">
                 <div className="flex min-w-0 max-w-[85%] flex-col gap-1">
-                  <div className="max-w-full whitespace-pre-wrap rounded-lg border border-border bg-background px-4 py-3 text-base text-foreground shadow-sm [overflow-wrap:anywhere]">
+                  <div className="max-w-full whitespace-pre-wrap rounded-lg border border-border bg-background px-4 py-3 text-base text-foreground shadow-none [overflow-wrap:anywhere]">
                     {messageText(m.content)}
                   </div>
                 </div>
@@ -70,14 +69,25 @@ export function AgentChatMessages({
           ))}
 
           {busy && (
-            <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2 py-1.5 text-sm text-gray-500 dark:text-muted-foreground">
+              <img
+                src="/images/lenny-talking.png"
+                alt=""
+                className="h-6 w-6 animate-bounce"
+                style={{ imageRendering: "pixelated", animationDuration: "1.5s" }}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                  const fallback = e.currentTarget.nextElementSibling;
+                  if (fallback instanceof HTMLElement) fallback.style.display = "flex";
+                }}
+              />
               <span
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 text-primary animate-bounce"
+                className="hidden h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-purple-600 animate-bounce dark:bg-muted dark:text-primary"
                 style={{ animationDuration: "1.5s" }}
               >
                 <i className="far fa-sparkles text-xs" aria-hidden />
               </span>
-              <span>正在分析…</span>
+              <span>Sniffing out bounding boxes</span>
             </div>
           )}
 
@@ -99,20 +109,9 @@ export function AgentChatMessages({
           )}
 
           {session?.job_id && (
-            <div className="rounded-lg border border-border bg-background p-4 text-sm shadow-sm">
+            <div className="rounded-lg border border-border bg-background p-4 text-sm shadow-none">
               <div className="font-medium text-foreground">关联训练任务</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <Link
-                  className="text-sm text-primary hover:underline"
-                  to={`/train/monitor?job=${encodeURIComponent(session.job_id)}`}
-                >
-                  打开训练监控
-                </Link>
-                <Link className="text-sm text-primary hover:underline" to="/jobs">
-                  任务列表
-                </Link>
-              </div>
             </div>
           )}
 

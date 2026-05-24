@@ -1,5 +1,6 @@
 ﻿import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
+import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
 
@@ -11,6 +12,31 @@ export function resolveApiBase(): string {
     return "/api";
   }
   return raw;
+}
+
+/** Parse 402 TIER_REQUIRED body for tests and interceptors. */
+export function extractTierRequiredPayload(
+  status: number,
+  body: unknown,
+): TierRequiredPayload | null {
+  if (status !== 402 || !body || typeof body !== "object") return null;
+  const envelope = body as {
+    code?: string;
+    data?: { required?: string; current?: string; upgrade_url?: string };
+  };
+  if (
+    envelope.code !== "TIER_REQUIRED" ||
+    !envelope.data?.required ||
+    !envelope.data?.current ||
+    !envelope.data?.upgrade_url
+  ) {
+    return null;
+  }
+  return {
+    required: envelope.data.required,
+    current: envelope.data.current,
+    upgrade_url: envelope.data.upgrade_url,
+  };
 }
 
 export const api = axios.create({
@@ -28,9 +54,15 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err: unknown) => {
-    if (axios.isAxiosError(err) && err.response?.status === 401) {
-      localStorage.removeItem("access_token");
-      window.location.assign("/login");
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status;
+      if (status === 401) {
+        localStorage.removeItem("access_token");
+        window.location.assign("/login");
+      } else if (status === 402) {
+        const payload = extractTierRequiredPayload(status, err.response?.data);
+        if (payload) notifyTierRequired(payload);
+      }
     }
     return Promise.reject(err);
   },

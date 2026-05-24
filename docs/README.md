@@ -29,12 +29,14 @@
 | [architecture-overview.md](architecture-overview.md) | 系统上下文、技术栈、已实现 vs stub |
 | [backend.md](backend.md) | FastAPI 模块、路由表、响应约定、扩展指南 |
 | [frontend.md](frontend.md) | 路由、API 客户端、Mock、页面映射 |
+| [ui.md](ui.md) | M3 设计规范、滚动条、CodeMirror 嵌入注意点 |
 | [integrations.md](integrations.md) | OIDC、OBS、CodeArts、媒体 token |
 | [configuration.md](configuration.md) | 环境变量分层、Settings 字段、Compose |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI 脚本 |
 | [mimo-proxy.md](mimo-proxy.md) | MiMo Cursor 代理（独立工具） |
 | [deploy-network.md](deploy-network.md) | 远程无法访问 `:5000` 的网络排查 |
 | [copilot.md](copilot.md) | LangGraph Copilot 助手、审批流、Tool、联调 |
+| [tenant-tiers.md](tenant-tiers.md) | Standard / Business 租户分级、TierGateway、402/403 API |
 
 ## 常见任务 → 读哪篇 → 改哪里
 
@@ -43,8 +45,8 @@
 | 改登录 / 华为 IAM | [integrations.md](integrations.md) | `backend/app/routers/auth.py`, `backend/app/services/oidc.py` |
 | 改数据集 / 标注 API | [backend.md](backend.md), [integrations.md](integrations.md) | `backend/app/routers/datasets.py` |
 | 改图片上传 / 存储 | [integrations.md](integrations.md) | `backend/app/services/obs.py`, `backend/app/storage_local.py` |
-| 改前端页面或路由 | [frontend.md](frontend.md) | `frontend/src/App.tsx`, `frontend/src/pages/` |
-| 改工作区/项目/工作流 | [frontend.md](frontend.md), [backend.md](backend.md) | `api/workspaces.ts`, `api/projects.ts`, `api/workflowChat.ts`, `routers/workspaces.py` 等 |
+| 改前端页面或路由 | [frontend.md](frontend.md), [ui.md](ui.md) | `frontend/src/App.tsx`, `frontend/src/pages/` |
+| 改工作区/项目/工作流 | [frontend.md](frontend.md), [backend.md](backend.md) | `api/workspaces.ts`, `api/projects.ts`, `api/workflowChat.ts`, `WorkflowEditorPage.tsx`, `WorkflowJsonPanel.tsx`, `routers/workspaces.py` 等 |
 | 对照本周任务与里程碑 | [daily-schedule.md](daily-schedule.md) | W1–W16 勾选与联调日 |
 | 改前端 API 调用 | [frontend.md](frontend.md) | `frontend/src/api/` |
 | 无后端只看 UI | [frontend.md](frontend.md) | `VITE_USE_MOCK=true`, `frontend/src/mocks/mockApi.ts` |
@@ -57,7 +59,7 @@
 | Cursor + MiMo | [mimo-proxy.md](mimo-proxy.md) | `scripts/mimo_cursor_proxy.py` |
 | 服务器 API 不可达 | [deploy-network.md](deploy-network.md) | `docker-compose.yml`, 防火墙 |
 | 改 ORM 模型 / 数据库 | [backend.md](backend.md) | `backend/app/db_models.py`, `backend/alembic/` |
-| 工作区 / 团队 / 项目权限 | [backend.md](backend.md) | `backend/app/services/permission_resolver.py`, `backend/app/routers/workspaces.py`, `frontend/src/pages/Projects/` |
+| 工作区 / 团队 / 项目权限 | [backend.md](backend.md), [tenant-tiers.md](tenant-tiers.md) | `permission_resolver.py`, `workspace_tier.py`, `routers/workspaces.py` |
 | 改认证 / JWT 逻辑 | [backend.md](backend.md) | `backend/app/auth_utils.py`, `backend/app/dependencies.py` |
 | 改前端状态管理 | [frontend.md](frontend.md) | `frontend/src/stores/connectionStore.ts` |
 | 改 Socket.IO 推送 | [backend.md](backend.md), [frontend.md](frontend.md) | `app/realtime.py`, `frontend/src/socket/socketClient.ts` |

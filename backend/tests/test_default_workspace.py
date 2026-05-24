@@ -26,6 +26,13 @@ def test_register_creates_default_workspace(client: TestClient) -> None:
     assert data[0]["plan"] == "Public Plan"
     assert data[0]["member_count"] == 1
 
+    slug = data[0]["slug"]
+    tier = client.get(f"/api/workspaces/{slug}/tier", headers=headers)
+    assert tier.status_code == 200
+    tier_body = tier.json()["data"]
+    assert tier_body["plan_tier"] == "standard"
+    assert tier_body["config"]["copilot_llm_provider"] == "external"
+
 
 def test_list_ensures_workspace_for_legacy_user(client: TestClient, db) -> None:
     from app.db_models import User

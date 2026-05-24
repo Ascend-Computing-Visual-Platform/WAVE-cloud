@@ -4,16 +4,16 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-      # 基础镜像：默认 Docker Hub；DaoCloud TLS 失败时不要使用下面注释行
+      # 基础镜像：默认 Docker Hub。若报 docker.m.daocloud.io / 127.0.0.1:41641，请改 Docker Desktop → Docker Engine，删掉 registry-mirrors，勿启用下面 DaoCloud 行
       args:
         PYTHON_IMAGE: python:3.12-slim-bookworm
         # PYTHON_IMAGE: docker.m.daocloud.io/library/python:3.12-slim-bookworm
-        # pip 源：国内默认 tuna，失败时 Dockerfile 自动回退阿里云
-        PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
-        PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
-        # 若 tuna 持续 SSL 错误，可改为主用阿里云：
-        # PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
-        # PIP_TRUSTED_HOST: mirrors.aliyun.com
+        # pip 源：国内默认阿里云，失败时 Dockerfile 自动回退清华 tuna
+        PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+        PIP_TRUSTED_HOST: mirrors.aliyun.com
+        # 若阿里云慢，可改回 tuna：
+        # PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+        # PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
         # 海外：
         # PIP_INDEX_URL: https://pypi.org/simple
         # PIP_TRUSTED_HOST: pypi.org
@@ -28,13 +28,12 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-      # 基础镜像：默认 Docker Hub；DaoCloud TLS 失败时不要使用下面注释行
+      # 基础镜像：默认 Docker Hub（Engine 里失效的 registry-mirrors 会导致拉取失败，见 docs/development-and-ci.md）
       args:
         NODE_IMAGE: node:22-bookworm-slim
         # NODE_IMAGE: docker.m.daocloud.io/library/node:22-bookworm-slim
-        # npm 源：国内默认 npmmirror；海外可改为官方 registry
+        # npm 国内源（npmmirror，与 frontend/Dockerfile ENV 一致；仅改 registry 时传此 arg）
         NPM_REGISTRY: https://registry.npmmirror.com
-        # NPM_REGISTRY: https://registry.npmjs.org/
     ports:
       - "5173:5173"
     environment:

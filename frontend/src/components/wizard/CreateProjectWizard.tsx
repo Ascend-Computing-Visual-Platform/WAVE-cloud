@@ -54,7 +54,7 @@ export function CreateProjectWizard({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-[var(--radius-md)] bg-background p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-[var(--radius-md)] bg-background p-6 shadow-none">
         <h2 className="text-lg font-semibold">创建项目</h2>
         <p className="text-sm text-[var(--color-text-muted)]">步骤 {step + 1} / 3</p>
         {step === 0 && (

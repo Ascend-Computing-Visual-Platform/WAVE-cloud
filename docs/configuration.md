@@ -125,8 +125,10 @@ VITE_USE_MOCK: "false"
 
 | 服务 | 参数 | 默认 |
 |------|------|------|
-| api | `PIP_INDEX_URL` | 清华 tuna（可改官方 PyPI） |
-| web | `NPM_REGISTRY` | npmmirror（可改 npmjs） |
+| api | `PIP_INDEX_URL` | 阿里云 PyPI（失败回退清华 tuna） |
+| web | `NPM_REGISTRY` | npmmirror（`frontend/Dockerfile` 内 `NPM_CONFIG_*` 含二进制镜像） |
+
+本地非 Docker：安装前设置 `NPM_CONFIG_REGISTRY=https://registry.npmmirror.com`（或运行 [`scripts/ci-local.ps1`](../scripts/ci-local.ps1)）；pip 使用 `pip install -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com`。
 
 ---
 

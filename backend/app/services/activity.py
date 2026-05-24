@@ -34,7 +34,7 @@ def build_activity_feed(
                 "status": j.status,
                 "subtitle": j.mode,
                 "updated_at": j.updated_at.isoformat() if j.updated_at else None,
-                "href": f"/train/monitor?job={j.id}",
+                "href": "/projects",
             }
         )
 

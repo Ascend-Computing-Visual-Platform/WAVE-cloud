@@ -81,7 +81,7 @@ pie title 四层能力加权完成度（估算）
 | 模型文件管理 | 🟢 | `ModelsPage` + `/api/models` |
 | 训练仓库绑定 | 🟡 | `TrainReposPage`；元数据无 token 时为 stub |
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
-| 工作区 / 项目 / Workflows UI | 🟡 | `/workspaces`、`/projects`、`/workflows`（Roboflow 风格）；设置 Tab 为占位 |
+| 工作区 / 项目 / Workflows UI | 🟡 | `/workspaces`、`/projects`、`/workflows`（Roboflow 风格）；`pages/Workflows/` 已按 `list/`、`editor/`、`canvas/`、`run/` 分子目录；设置 Tab 为占位 |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
 **前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。

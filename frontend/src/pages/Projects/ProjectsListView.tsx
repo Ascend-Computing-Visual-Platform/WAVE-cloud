@@ -1,4 +1,5 @@
-import { Btn } from "@/components/ui/Btn";
+import { Button } from "@/components/ui/button";
+import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
 import type { ProjectSummary } from "@/types/workspace";
 import { ProjectCard } from "./ProjectCard";
 
@@ -17,16 +18,21 @@ export function ProjectsListView({
           <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">你的项目</h2>
           <p className="mt-2 text-sm text-muted-foreground">管理数据集与训练任务</p>
         </div>
-        <Btn onClick={onNewProject}>
+        <Button onClick={onNewProject}>
           <i className="far fa-plus mr-1.5" aria-hidden />
           新建项目
-        </Btn>
+        </Button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <StaggerList
+        enabled={projects.length > 0}
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      >
         {projects.map((p) => (
-          <ProjectCard key={p.id} project={p} />
+          <StaggerItem key={p.id}>
+            <ProjectCard project={p} />
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerList>
     </div>
   );
 }

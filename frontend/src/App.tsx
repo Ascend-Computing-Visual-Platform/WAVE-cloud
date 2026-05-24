@@ -1,42 +1,17 @@
-﻿import { lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
-import { AuthCallbackPage } from "@/pages/AuthCallback";
-import { DatasetsPage } from "@/pages/Datasets";
-import { LoginPage } from "@/pages/Login";
+import { AuthCallbackPage } from "@/pages/auth/AuthCallback";
+import { LoginPage } from "@/pages/auth/Login";
 
-const AnnotatePage = lazy(async () => {
-  const m = await import("@/pages/Annotate/index.tsx");
-  return { default: m.AnnotatePage };
-});
-const GraphEditorPage = lazy(async () => {
-  const m = await import("@/pages/GraphEditor");
-  return { default: m.GraphEditorPage };
-});
-const MonitorPage = lazy(async () => {
-  const m = await import("@/pages/Monitor");
-  return { default: m.MonitorPage };
-});
-const JobsPage = lazy(async () => {
-  const m = await import("@/pages/Jobs");
-  return { default: m.JobsPage };
-});
-const ModelsPage = lazy(async () => {
-  const m = await import("@/pages/Models");
-  return { default: m.ModelsPage };
-});
-const TrainReposPage = lazy(async () => {
-  const m = await import("@/pages/TrainRepos");
-  return { default: m.TrainReposPage };
-});
 const CopilotPage = lazy(async () => {
-  const m = await import("@/pages/Copilot");
+  const m = await import("@/pages/Copilot/index");
   return { default: m.CopilotPage };
 });
 const WorkspacesPage = lazy(async () => {
-  const m = await import("@/pages/Workspaces");
+  const m = await import("@/pages/Workspaces/index");
   return { default: m.WorkspacesPage };
 });
 const ProjectsHomePage = lazy(async () => {
@@ -51,6 +26,14 @@ const WorkspaceMembersTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/MembersTab");
   return { default: m.WorkspaceMembersTab };
 });
+const AccountLoginTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/AccountLoginTab");
+  return { default: m.AccountLoginTab };
+});
+const JoinWorkspacePage = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/JoinWorkspacePage");
+  return { default: m.JoinWorkspacePage };
+});
 const WorkspaceTeamsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TeamsTab");
   return { default: m.WorkspaceTeamsTab };
@@ -59,9 +42,17 @@ const WorkspaceRolesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/RolesTab");
   return { default: m.WorkspaceRolesTab };
 });
-const TrainPage = lazy(async () => {
-  const m = await import("@/pages/Train/index");
-  return { default: m.TrainPage };
+const WorkspaceTrashTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/TrashTab");
+  return { default: m.WorkspaceTrashTab };
+});
+const WorkspacePlanBillingTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/PlanBillingTab");
+  return { default: m.WorkspacePlanBillingTab };
+});
+const ModelsPage = lazy(async () => {
+  const m = await import("@/pages/Models");
+  return { default: m.ModelsPage };
 });
 const DeployPage = lazy(async () => {
   const m = await import("@/pages/Deploy/index");
@@ -76,12 +67,16 @@ const UniverseDetailPage = lazy(async () => {
   return { default: m.UniverseDetailPage };
 });
 const WorkflowsListPage = lazy(async () => {
-  const m = await import("@/pages/Workflows/WorkflowsListPage");
+  const m = await import("@/pages/Workflows");
   return { default: m.WorkflowsListPage };
 });
 const WorkflowEditorPage = lazy(async () => {
-  const m = await import("@/pages/Workflows/WorkflowEditorPage");
+  const m = await import("@/pages/Workflows");
   return { default: m.WorkflowEditorPage };
+});
+const VisionEventsPage = lazy(async () => {
+  const m = await import("@/pages/VisionEvents/index");
+  return { default: m.VisionEventsPage };
 });
 const HomePage = lazy(async () => {
   const m = await import("@/pages/Home/index");
@@ -118,23 +113,21 @@ export default function App() {
               <Route path="projects" element={<ProjectsHomePage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
-              <Route path="train" element={<TrainPage />} />
               <Route path="deploy" element={<DeployPage />} />
+              <Route path="vision-events" element={<VisionEventsPage />} />
               <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
+              <Route path="join/:token" element={<JoinWorkspacePage />} />
               <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
-                <Route index element={<Navigate to="members" replace />} />
+                <Route index element={<Navigate to="account" replace />} />
+                <Route path="account" element={<AccountLoginTab />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
                 <Route path="roles" element={<WorkspaceRolesTab />} />
+                <Route path="trash" element={<WorkspaceTrashTab />} />
+                <Route path="plan" element={<WorkspacePlanBillingTab />} />
               </Route>
-              <Route path="datasets" element={<DatasetsPage />} />
-              <Route path="datasets/:datasetId/annotate" element={<AnnotatePage />} />
-              <Route path="editor" element={<GraphEditorPage />} />
               <Route path="models" element={<ModelsPage />} />
-              <Route path="train/repos" element={<TrainReposPage />} />
-              <Route path="train/monitor" element={<MonitorPage />} />
-              <Route path="jobs" element={<JobsPage />} />
               <Route path="copilot" element={<CopilotPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />

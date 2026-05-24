@@ -43,39 +43,57 @@ function ConveyorColumn({
   );
 }
 
+function ConveyorViewport({
+  types,
+  animationClass,
+  onSelect,
+}: {
+  types: ProjectTypeOption[];
+  animationClass: string;
+  onSelect: (option: ProjectTypeOption) => void;
+}) {
+  return (
+    <div className="relative h-full min-h-[360px] overflow-hidden">
+      <ConveyorColumn types={types} animationClass={animationClass} onSelect={onSelect} />
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-muted/50 to-transparent"
+        aria-hidden
+      />
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-muted/50 to-transparent"
+        aria-hidden
+      />
+    </div>
+  );
+}
+
 export function ProjectConveyor({
   onSelectType,
 }: {
   onSelectType: (option: ProjectTypeOption) => void;
 }) {
   return (
-    <div className="grid h-full w-full grid-cols-1 gap-4 overflow-hidden bg-muted/50 p-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-      <div className="relative block sm:hidden lg:block 2xl:hidden">
-        <div className="relative h-[420px] overflow-hidden">
-          <ConveyorColumn
-            types={DEFAULT_TYPES}
-            animationClass="animate-conveyor-down-45"
-            onSelect={onSelectType}
-          />
-        </div>
+    <div className="grid h-full min-h-0 w-full auto-rows-fr grid-cols-1 gap-4 overflow-hidden bg-muted/50 p-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+      <div className="relative block min-h-0 sm:hidden lg:block 2xl:hidden">
+        <ConveyorViewport
+          types={DEFAULT_TYPES}
+          animationClass="animate-conveyor-up-45"
+          onSelect={onSelectType}
+        />
       </div>
-      <div className="relative hidden sm:block lg:hidden 2xl:block">
-        <div className="relative h-[420px] overflow-hidden">
-          <ConveyorColumn
-            types={DEFAULT_TYPES}
-            animationClass="animate-conveyor-up-60"
-            onSelect={onSelectType}
-          />
-        </div>
+      <div className="relative hidden min-h-0 sm:block lg:hidden 2xl:block">
+        <ConveyorViewport
+          types={DEFAULT_TYPES}
+          animationClass="animate-conveyor-up-60"
+          onSelect={onSelectType}
+        />
       </div>
-      <div className="relative hidden sm:block lg:hidden 2xl:block">
-        <div className="relative h-[420px] overflow-hidden">
-          <ConveyorColumn
-            types={[...DEFAULT_TYPES].reverse()}
-            animationClass="animate-conveyor-down-60"
-            onSelect={onSelectType}
-          />
-        </div>
+      <div className="relative hidden min-h-0 sm:block lg:hidden 2xl:block">
+        <ConveyorViewport
+          types={[...DEFAULT_TYPES].reverse()}
+          animationClass="animate-conveyor-up-50"
+          onSelect={onSelectType}
+        />
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ from app.db_models import (
     SavedWorkflow,
     Workspace,
     WorkspaceMember,
+    WorkspaceTierConfig,
 )
 from app.logging import get_logger
 
@@ -149,3 +150,62 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
         )
 
     logger.info("saved_workflows_schema_updated", added_columns=list(missing.keys()))
+
+
+def ensure_tier_schema(engine: Engine) -> None:
+    """Add plan_tier to workspaces and create workspace_tier_config if needed."""
+    ws_cols = _table_columns(engine, "workspaces")
+    if ws_cols and "plan_tier" not in ws_cols:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE workspaces ADD COLUMN plan_tier VARCHAR(32) "
+                    "DEFAULT 'standard' NOT NULL"
+                )
+            )
+        logger.info("workspaces_plan_tier_added")
+
+    if not inspect(engine).has_table("workspace_tier_config"):
+        Base.metadata.create_all(bind=engine, tables=[WorkspaceTierConfig.__table__])
+        logger.info("workspace_tier_config_table_created")
+
+    if not _table_columns(engine, "workspaces"):
+        return
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO workspace_tier_config (
+                    workspace_id,
+                    copilot_llm_provider,
+                    audit_log_enabled,
+                    audit_log_retention_days,
+                    audit_log_immutable,
+                    obs_sts_enabled,
+                    obs_sts_token_ttl_seconds,
+                    byok_kms_key_id,
+                    dedicated_queue_enabled
+                )
+                SELECT
+                    w.id,
+                    CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
+                         THEN 'local' ELSE 'external' END,
+                    CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
+                         THEN 1 ELSE 0 END,
+                    90,
+                    1,
+                    CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
+                         THEN 1 ELSE 0 END,
+                    900,
+                    NULL,
+                    0
+                FROM workspaces w
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM workspace_tier_config c
+                    WHERE c.workspace_id = w.id
+                )
+                """
+            )
+        )
+    logger.info("workspace_tier_config_backfill_done")
