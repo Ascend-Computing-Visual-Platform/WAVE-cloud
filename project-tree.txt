@@ -1,4 +1,5 @@
 WAVE-cloud
+# 目录快照（非自动生成）。coverage/、node_modules/、dist/ 等见 .gitignore，不在此列出。
 ├── .github
 │   ├── workflows
 │   │   └── ci.yml
@@ -6,6 +7,7 @@ WAVE-cloud
 ├── backend
 │   ├── alembic
 │   │   ├── versions
+│   │   │   ├── 1d15a9e22d31_merge_workspace_team_project_heads.py
 │   │   │   ├── a1b2c3d4e5f6_add_workspace_team_project.py
 │   │   │   └── fde362645340_add_workspace_team_project.py
 │   │   ├── env.py
@@ -74,7 +76,6 @@ WAVE-cloud
 │   │   │   ├── resource_access.py
 │   │   │   ├── tier_errors.py
 │   │   │   ├── workspace_tier.py
-│   │   │   ├── workspace_tier_test_write.py
 │   │   │   └── workspaces.py
 │   │   ├── tasks
 │   │   │   ├── __init__.py
@@ -110,10 +111,13 @@ WAVE-cloud
 │   │   ├── test_detect_api.py
 │   │   ├── test_health.py
 │   │   ├── test_jobs_api.py
+│   │   ├── test_oauth_services.py
 │   │   ├── test_obs_url.py
+│   │   ├── test_oidc_service.py
 │   │   ├── test_permissions.py
 │   │   ├── test_realtime_api.py
 │   │   ├── test_storage_local.py
+│   │   ├── test_tier_schema_migrate.py
 │   │   ├── test_workspace_tier.py
 │   │   ├── test_workspace_tier_api.py
 │   │   └── test_workspaces_api.py
@@ -140,6 +144,7 @@ WAVE-cloud
 │   ├── MOBILE_GUIDE.md
 │   ├── project-progress.md
 │   ├── README.md
+│   ├── tenant-tiers.md
 │   └── ui.md
 ├── frontend
 │   ├── .vite
@@ -195,7 +200,8 @@ WAVE-cloud
 │   │   │   │   ├── AgentChatHistory.tsx
 │   │   │   │   ├── AgentChatLayout.tsx
 │   │   │   │   ├── AgentChatMessages.tsx
-│   │   │   │   └── HistorySessionRow.tsx
+│   │   │   │   ├── HistorySessionRow.tsx
+│   │   │   │   └── SessionListRow.tsx
 │   │   │   ├── copilot
 │   │   │   │   ├── ApprovalCard.tsx
 │   │   │   │   └── PlanCard.tsx
@@ -205,8 +211,9 @@ WAVE-cloud
 │   │   │   │   └── WorkflowConfigureDialog.tsx
 │   │   │   ├── home
 │   │   │   │   └── ConversationCard.tsx
-│   │   │   ├── material
-│   │   │   │   └── layout
+│   │   │   ├── motion
+│   │   │   │   ├── PageTransition.tsx
+│   │   │   │   └── StaggerList.tsx
 │   │   │   ├── shell
 │   │   │   │   ├── AccountMenu.tsx
 │   │   │   │   ├── ActivityPanel.tsx
@@ -214,6 +221,7 @@ WAVE-cloud
 │   │   │   │   ├── MobileNavDrawer.tsx
 │   │   │   │   ├── NavLinkItem.tsx
 │   │   │   │   ├── NavLogo.tsx
+│   │   │   │   ├── NavMenuItem.tsx
 │   │   │   │   ├── NavSectionLabel.tsx
 │   │   │   │   ├── RoboflowNav.tsx
 │   │   │   │   ├── ShellListMenuItem.tsx
@@ -224,6 +232,7 @@ WAVE-cloud
 │   │   │   │   ├── ShellUserAvatar.tsx
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   ├── UpgradePromptDialog.tsx
+│   │   │   │   ├── useWorkspaceSwitcher.ts
 │   │   │   │   ├── workspaceActiveStorage.ts
 │   │   │   │   └── WorkspaceSwitcher.tsx
 │   │   │   ├── ui
@@ -231,7 +240,6 @@ WAVE-cloud
 │   │   │   │   ├── alert.tsx
 │   │   │   │   ├── avatar.tsx
 │   │   │   │   ├── badge.tsx
-│   │   │   │   ├── Btn.tsx
 │   │   │   │   ├── button-variants.ts
 │   │   │   │   ├── button.tsx
 │   │   │   │   ├── card.tsx
@@ -262,23 +270,17 @@ WAVE-cloud
 │   │   │   ├── AppLayout.tsx
 │   │   │   ├── ConnectionBadge.tsx
 │   │   │   ├── ErrorBoundary.tsx
-│   │   │   ├── MobileDrawer.tsx
-│   │   │   ├── MobileHeader.tsx
 │   │   │   ├── PrivateRoute.tsx
-│   │   │   ├── ResponsiveNav.tsx
-│   │   │   ├── ResponsiveTable.tsx
-│   │   │   ├── SidebarNav.tsx
 │   │   │   ├── themeContext.ts
 │   │   │   ├── ThemeProvider.tsx
-│   │   │   ├── useTheme.ts
-│   │   │   └── WorkspaceSwitcher.tsx
+│   │   │   └── useTheme.ts
 │   │   ├── hooks
 │   │   │   ├── mediaQueryBreakpoints.ts
 │   │   │   ├── useCopilotSend.ts
-│   │   │   ├── useMediaQuery.ts
-│   │   │   └── usePresignedImage.ts
+│   │   │   └── useMediaQuery.ts
 │   │   ├── lib
 │   │   │   ├── formatRelativeTime.ts
+│   │   │   ├── motion.ts
 │   │   │   ├── persistedState.ts
 │   │   │   ├── sessionUser.ts
 │   │   │   ├── theme.ts
@@ -296,13 +298,20 @@ WAVE-cloud
 │   │   │   ├── mockApi.ts
 │   │   │   └── universe.ts
 │   │   ├── pages
-│   │   │   ├── Annotate
-│   │   │   │   ├── ImageQueue.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── LabelPanel.tsx
-│   │   │   │   └── Toolbar.tsx
-│   │   │   ├── Deploy
+│   │   │   ├── auth
+│   │   │   │   ├── AuthCallback.tsx
+│   │   │   │   └── Login.tsx
+│   │   │   ├── Copilot
 │   │   │   │   └── index.tsx
+│   │   │   ├── Deploy
+│   │   │   │   ├── deployConfig.ts
+│   │   │   │   ├── DeployBatchPanel.tsx
+│   │   │   │   ├── DeployDedicatedPanel.tsx
+│   │   │   │   ├── DeployEdgePanel.tsx
+│   │   │   │   ├── DeployOverviewPanel.tsx
+│   │   │   │   ├── DeploySegmentNav.tsx
+│   │   │   │   ├── index.tsx
+│   │   │   │   └── UpgradeFeatureCard.tsx
 │   │   │   ├── Home
 │   │   │   │   ├── exampleSolutions.ts
 │   │   │   │   ├── HomeBottomPanel.tsx
@@ -321,11 +330,20 @@ WAVE-cloud
 │   │   │   │   ├── ProjectPageEmptyState.tsx
 │   │   │   │   ├── ProjectsListView.tsx
 │   │   │   │   └── ProjectTypeCard.tsx
-│   │   │   ├── Train
-│   │   │   │   └── index.tsx
+│   │   │   ├── Models
+│   │   │   │   ├── index.tsx
+│   │   │   │   ├── MyModelsEmptyState.tsx
+│   │   │   │   ├── MyModelsList.tsx
+│   │   │   │   ├── openSourceCatalog.ts
+│   │   │   │   └── OpenSourceModelsSection.tsx
 │   │   │   ├── Universe
 │   │   │   │   ├── Detail.tsx
 │   │   │   │   └── index.tsx
+│   │   │   ├── VisionEvents
+│   │   │   │   ├── index.tsx
+│   │   │   │   ├── visionEventsData.ts
+│   │   │   │   ├── VisionEventsIntro.tsx
+│   │   │   │   └── VisionEventsSetupDialog.tsx
 │   │   │   ├── Workflows
 │   │   │   │   ├── canvas
 │   │   │   │   │   ├── edges
@@ -337,7 +355,10 @@ WAVE-cloud
 │   │   │   │   │   │   ├── workflow-step-node.css
 │   │   │   │   │   │   ├── WorkflowInputNode.tsx
 │   │   │   │   │   │   ├── WorkflowOutputNode.tsx
-│   │   │   │   │   │   └── WorkflowStepNode.tsx
+│   │   │   │   │   │   ├── WorkflowStepFieldRow.tsx
+│   │   │   │   │   │   ├── WorkflowStepNode.tsx
+│   │   │   │   │   │   ├── WorkflowStepSidePanels.tsx
+│   │   │   │   │   │   └── WorkflowStepToolbar.tsx
 │   │   │   │   │   ├── panels
 │   │   │   │   │   │   ├── panelLayouts.ts
 │   │   │   │   │   │   ├── workflow-json-panel.css
@@ -353,11 +374,14 @@ WAVE-cloud
 │   │   │   │   │   ├── useWorkflowCanvasHistory.ts
 │   │   │   │   │   ├── workflowBlockCatalog.ts
 │   │   │   │   │   ├── WorkflowCanvas.tsx
+│   │   │   │   │   ├── WorkflowCanvasControls.tsx
 │   │   │   │   │   ├── workflowCanvasConnection.ts
 │   │   │   │   │   ├── WorkflowCanvasProvider.tsx
 │   │   │   │   │   ├── WorkflowCanvasToolbar.tsx
 │   │   │   │   │   └── workflowStepSchemas.ts
 │   │   │   │   ├── editor
+│   │   │   │   │   ├── ChatComposer.tsx
+│   │   │   │   │   ├── ChatMessageList.tsx
 │   │   │   │   │   └── ChatPanel.tsx
 │   │   │   │   ├── list
 │   │   │   │   │   ├── WorkflowCardContextMenu.tsx
@@ -365,37 +389,41 @@ WAVE-cloud
 │   │   │   │   │   ├── WorkflowListPreview.tsx
 │   │   │   │   │   ├── WorkflowListPreviewNodes.tsx
 │   │   │   │   │   ├── WorkflowListTable.tsx
-│   │   │   │   │   └── WorkflowsListPage.tsx
+│   │   │   │   │   ├── WorkflowsListPage.tsx
+│   │   │   │   │   └── useWorkflowsList.ts
 │   │   │   │   ├── run
 │   │   │   │   │   ├── useWorkflowRun.ts
 │   │   │   │   │   ├── WorkflowPreviewPanel.tsx
+│   │   │   │   │   ├── WorkflowRunMediaInput.tsx
+│   │   │   │   │   ├── WorkflowRunOutput.tsx
 │   │   │   │   │   ├── WorkflowRunPanelContent.tsx
 │   │   │   │   │   └── WorkflowRunSidebar.tsx
 │   │   │   │   ├── index.tsx
+│   │   │   │   ├── useWorkflowEditorLoad.ts
 │   │   │   │   ├── WorkflowEditorPage.tsx
 │   │   │   │   └── WorkflowMainColumn.tsx
 │   │   │   ├── WorkspaceSettings
 │   │   │   │   ├── AccountLoginTab.tsx
+│   │   │   │   ├── BillingSettingsSection.tsx
 │   │   │   │   ├── index.tsx
+│   │   │   │   ├── InviteRoleMenu.tsx
 │   │   │   │   ├── JoinWorkspacePage.tsx
+│   │   │   │   ├── membersConstants.ts
 │   │   │   │   ├── MembersTab.tsx
+│   │   │   │   ├── planBillingConstants.ts
 │   │   │   │   ├── PlanBillingTab.tsx
+│   │   │   │   ├── PlanTierSection.tsx
 │   │   │   │   ├── RolesTab.tsx
+│   │   │   │   ├── SettingsRowIcon.tsx
 │   │   │   │   ├── TeamDetail.tsx
 │   │   │   │   ├── TeamsTab.tsx
 │   │   │   │   ├── TrashTab.tsx
+│   │   │   │   ├── useWorkspaceMembers.ts
+│   │   │   │   ├── WorkspaceComingSoonTab.tsx
 │   │   │   │   ├── WorkspaceSettingsLayout.tsx
 │   │   │   │   └── WorkspaceSettingsTitle.tsx
-│   │   │   ├── AuthCallback.tsx
-│   │   │   ├── Copilot.tsx
-│   │   │   ├── Datasets.tsx
-│   │   │   ├── GraphEditor.tsx
-│   │   │   ├── Jobs.tsx
-│   │   │   ├── Login.tsx
-│   │   │   ├── Models.tsx
-│   │   │   ├── Monitor.tsx
-│   │   │   ├── TrainRepos.tsx
-│   │   │   └── Workspaces.tsx
+│   │   │   └── Workspaces
+│   │   │       └── index.tsx
 │   │   ├── socket
 │   │   │   └── socketClient.ts
 │   │   ├── stores
@@ -419,8 +447,23 @@ WAVE-cloud
 │   ├── tests
 │   │   ├── client.test.ts
 │   │   ├── connectionStore.test.ts
+│   │   ├── deployConfig.test.ts
+│   │   ├── formatRelativeTime.test.ts
+│   │   ├── membersConstants.test.ts
+│   │   ├── persistedState.test.ts
+│   │   ├── planBillingConstants.test.ts
 │   │   ├── PrivateRoute.test.tsx
-│   │   └── setup.ts
+│   │   ├── setup.ts
+│   │   ├── shellNavConfig.test.ts
+│   │   ├── shellNavLinkClass.test.ts
+│   │   ├── testUtils.tsx
+│   │   ├── theme.test.ts
+│   │   ├── tierUpgradeStore.test.ts
+│   │   ├── UpgradePromptDialog.test.tsx
+│   │   ├── utils.test.ts
+│   │   ├── workflowAdapter.test.ts
+│   │   ├── workflowEditorJson.test.ts
+│   │   └── workflowSnapshot.test.ts
 │   ├── .gitignore
 │   ├── components.json
 │   ├── Dockerfile

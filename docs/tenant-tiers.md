@@ -144,6 +144,17 @@ Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。
 
 ## 测试
 
+**后端（tier 服务与 API）**
+
 ```bash
-python -m pytest backend/tests/test_workspace_tier_api.py backend/tests/test_workspace_tier.py -q
+python -m pytest backend/tests/test_workspace_tier_api.py backend/tests/test_workspace_tier.py backend/tests/test_tier_schema_migrate.py -q
+cd backend && pytest tests/ --cov=app --cov-report=term-missing
 ```
+
+**前端（402 升级链路与相关 lib）**
+
+```bash
+cd frontend && npm run test:coverage
+```
+
+相关用例：`tests/tierUpgradeStore.test.ts`、`tests/client.test.ts`（`extractTierRequiredPayload`）、`tests/UpgradePromptDialog.test.tsx`。
