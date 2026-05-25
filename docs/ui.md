@@ -84,7 +84,7 @@
 - 侧栏子菜单 / 账户：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx)（`flex` 列、无滚动条）+ `ShellMenuPanelHeader` + `ShellMenuScroll`（`menu-container__body`）
 - 单行列表项：[`ShellListMenuItem`](../frontend/src/components/shell/ShellListMenuItem.tsx)（`role="menuitem"`，无 Radix Item 包裹）
 - 多行工作区项：[`workspaceSwitcherItemClass`](../frontend/src/components/shell/shellNavLinkClass.ts)
-- 页面内小菜单：`ShellMenuPanel` `variant="compact"`（如视觉事件用例行菜单 [`VisionEventsUseCaseRowMenu`](../frontend/src/pages/VisionEvents/VisionEventsUseCaseRowMenu.tsx)、对话列表 [`SessionListRow`](../frontend/src/components/agent/SessionListRow.tsx)）
+- 页面内小菜单：`ShellMenuPanel` `variant="compact"`；行级 ⋯ 统一 [`RowOverflowMenu`](../frontend/src/components/shell/RowOverflowMenu.tsx)（样式常量见 [`rowMenuPanelClass.ts`](../frontend/src/components/shell/rowMenuPanelClass.ts)，满足 Fast Refresh 单组件导出）。用于视觉事件用例、工作流卡片、对话列表等。
 
 ### 2.2 页面级 Tab（非 Radix Tabs）
 
@@ -92,8 +92,9 @@
 
 | 模式 | 实现 | 示例 |
 |------|------|------|
-| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`VisionEventsLineTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx)（概览 / 搜索） |
-| 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | [`VisionEventsSegmentedTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx)（工作流 / API / 边缘） |
+| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`LineTabs`](../frontend/src/components/ui/LineTabs.tsx) `variant="underline"`；Vision Events 经 [`VisionEventsTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx) |
+| 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | `LineTabs` `variant="segmented"`（工作流 / API / 边缘接入） |
+| 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/EmptyState.tsx) |
 
 排版与表面 class 常量：[`visionEventsM3Classes.ts`](../frontend/src/pages/VisionEvents/visionEventsM3Classes.ts)（`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
 
@@ -142,6 +143,9 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
 | 表单 | `Input`、`Textarea`、`Select`（outlined） |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
+| 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
+| 页面 Tab | `LineTabs`（underline / segmented） |
+| 插图空状态 | `EmptyStateHero` |
 | 通知 | `sonner` |
 
 添加 shadcn 组件：

@@ -82,7 +82,7 @@ pie title 四层能力加权完成度（估算）
 | 训练仓库绑定 | 🟡 | `/api/train/repos`；`TrainReposPage` UI 已移除 |
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
 | 工作区 / 项目 / Workflows UI | 🟢 | `/workspaces`、`/projects`、`/workflows`；设置 Tab（Teams/Roles/Trash/Plan）已对接后端；遗留 `/api/chat` 路由已删除 |
-| Vision Events（视觉事件） | 🟡 | `/vision-events`、`/vision-events/:useCaseId`；用例列表 / 概览 / 搜索 / 创建向导 / 工作流·API·边缘接入指引；**数据为 localStorage 占位**，待后端 Vision Events API |
+| Vision Events（视觉事件） | 🟡 | `/vision-events`、`/vision-events/:useCaseId`；用例列表 / 概览 / 搜索 / 创建向导 / 工作流·API·边缘接入指引；**数据为 localStorage 占位**（`jsonStorage` + `useVisionUseCases`），待后端 Vision Events API |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
 **前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
