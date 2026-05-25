@@ -8,7 +8,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import Project, SavedWorkflow, User, Workspace, WorkspaceInvite, WorkspaceMember
+from app.db_models import (
+    Project,
+    SavedWorkflow,
+    User,
+    Workspace,
+    WorkspaceInvite,
+    WorkspaceMember,
+)
 from app.dependencies import get_current_user
 from app.routers._workspace_utils import (
     get_workspace_by_slug,
@@ -358,9 +365,11 @@ def join_workspace(
 
 
 def _workspace_project_ids(db: Session, workspace_id: int) -> list[int]:
-    rows = db.execute(
-        select(Project.id).where(Project.workspace_id == workspace_id)
-    ).scalars().all()
+    rows = (
+        db.execute(select(Project.id).where(Project.workspace_id == workspace_id))
+        .scalars()
+        .all()
+    )
     return list(rows)
 
 

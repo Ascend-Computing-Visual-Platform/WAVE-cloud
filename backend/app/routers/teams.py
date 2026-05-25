@@ -124,9 +124,11 @@ def list_team_members(
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
     team = get_team_in_workspace(db, ws.id, team_slug)
-    rows = db.execute(
-        select(TeamMember).where(TeamMember.team_id == team.id)
-    ).scalars().all()
+    rows = (
+        db.execute(select(TeamMember).where(TeamMember.team_id == team.id))
+        .scalars()
+        .all()
+    )
     out = []
     for m in rows:
         u = db.get(User, m.user_id)
