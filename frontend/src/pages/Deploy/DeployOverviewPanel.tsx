@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { createDeployKey, listDeployKeys } from "@/api/deploy";
@@ -51,29 +51,26 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
   const [keyCount, setKeyCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadOverview = useCallback(async () => {
     setLoading(true);
-    void Promise.all([listWorkflows(), listDeployKeys()])
-      .then(([wfs, keys]) => {
-        if (cancelled) return;
-        setWorkflows(wfs);
-        setKeyCount(keys.length);
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          toast.error(e instanceof Error ? e.message : "加载部署数据失败");
-          setWorkflows([]);
-          setKeyCount(0);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const [wfs, keys] = await Promise.all([listWorkflows(), listDeployKeys()]);
+      setWorkflows(wfs);
+      setKeyCount(keys.length);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "加载部署数据失败");
+      setWorkflows([]);
+      setKeyCount(0);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    startTransition(() => {
+      void loadOverview();
+    });
+  }, [loadOverview]);
 
   async function onCreateKey() {
     try {
