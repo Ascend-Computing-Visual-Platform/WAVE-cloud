@@ -1,5 +1,6 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
@@ -27,10 +28,34 @@ function authProviderLabel(): string {
 export function AccountLoginTab() {
   const navigate = useNavigate();
   const privacyId = useId();
-  const username = getSessionUsername();
-  const avatarUrl = localStorage.getItem("avatar_url");
-  const email = localStorage.getItem("user_email");
+  const [username, setUsername] = useState(getSessionUsername());
+  const [avatarUrl, setAvatarUrl] = useState(localStorage.getItem("avatar_url"));
+  const [email, setEmail] = useState(localStorage.getItem("user_email"));
   const provider = authProviderLabel();
+
+  useEffect(() => {
+    let cancelled = false;
+    void getMe()
+      .then((profile) => {
+        if (cancelled) return;
+        setUsername(profile.display_name ?? profile.username);
+        if (profile.avatar_url) {
+          localStorage.setItem("avatar_url", profile.avatar_url);
+          setAvatarUrl(profile.avatar_url);
+        }
+        const mail = profile.email ?? profile.username;
+        if (mail.includes("@")) {
+          localStorage.setItem("user_email", mail);
+          setEmail(mail);
+        }
+      })
+      .catch(() => {
+        /* 保留 localStorage 缓存 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [privacyOptOut, setPrivacyOptOut] = useState(() => {
     try {
