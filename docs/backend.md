@@ -80,10 +80,9 @@ backend/
 | `/api/activity` | `routers/activity.py` | 活动流（任务 + Copilot 会话） |
 | `/api/workflows` | `routers/workflows_api.py` | 工作流列表、`/chat`、按 `url_slug` 读写 spec |
 | `/api/workspaces/{workspace_slug}/projects` | `routers/projects.py` | 项目、文件夹 |
-| `/api/workspaces/{workspace_slug}/teams` | `routers/teams.py` | 团队 |
+| `/api/workspaces/{workspace_slug}/teams` | `routers/teams.py` | 团队列表/详情/成员/项目权限 |
 | `/api/workspaces/{workspace_slug}/roles` | `routers/custom_roles.py` | 自定义角色 |
 | `/api/deploy` | `routers/deploy.py` | API Key、推理 stub |
-| `/api/chat`、`/api/workflow/*` | `routers/workflows.py` | 遗留聊天与按 `workflow_id` 存取（与上并存） |
 
 ### Workflows API（`workflows_api.py`，前缀 `/api/workflows`）
 
@@ -110,6 +109,7 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | POST | `/api/auth/huawei/demo` | 无 | `HUAWEI_IAM_DEMO=true` 时演示 JWT |
 | GET | `/api/datasets/` | Bearer | 列表 |
 | POST | `/api/datasets/` | Bearer | 创建 |
+| GET | `/api/datasets/{id}` | Bearer | 数据集详情 |
 | GET | `/api/datasets/{id}/images` | Bearer | 图片列表 |
 | POST | `/api/datasets/{id}/images` | Bearer | 上传 |
 | GET | `/api/datasets/{id}/images/{image_id}/presign` | Bearer | 预签名/媒体 URL |
@@ -145,8 +145,14 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | PATCH | `/api/workspaces/{slug}/tier` | Bearer admin | 切换 `standard` / `business`（降级冲突 409） |
 | PATCH | `/api/workspaces/{slug}/tier/config` | Bearer admin | Business 配置（Standard 调用返回 402） |
 | GET | `/api/workspaces/{slug}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
-| GET | `/api/workspaces/{id}/members` | Bearer | 成员列表 |
-| POST | `/api/workspaces/{id}/members` | Bearer | 按用户名邀请成员 |
+| GET | `/api/workspaces/{slug}/members` | Bearer | 成员列表 |
+| POST | `/api/workspaces/{slug}/members` | Bearer | 按用户名邀请成员 |
+| GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站（软删除的工作流） |
+| POST | `/api/workspaces/{slug}/trash/{type}/{id}/restore` | Bearer | 从回收站恢复 |
+| GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
+| GET/POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
+| GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
+| DELETE | `/api/workflows/{url_slug}` | Bearer | 软删除工作流（进入回收站） |
 | GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
 
 > **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
