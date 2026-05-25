@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { Link, useParams } from "react-router-dom";
 import { listProjects } from "@/api/projects";
 import {
@@ -46,13 +46,15 @@ export function TeamDetailPage() {
   useEffect(() => {
     if (!wsSlug || !teamSlug) return;
     let cancelled = false;
-    void refresh().catch(() => {
-      if (!cancelled) {
-        setTeamInfo(null);
-        setMembers([]);
-        setPerms([]);
-        setAllProjects([]);
-      }
+    startTransition(() => {
+      void refresh().catch(() => {
+        if (!cancelled) {
+          setTeamInfo(null);
+          setMembers([]);
+          setPerms([]);
+          setAllProjects([]);
+        }
+      });
     });
     return () => {
       cancelled = true;
