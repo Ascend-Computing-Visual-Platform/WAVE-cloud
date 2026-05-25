@@ -31,7 +31,11 @@ export function WorkflowCardContextMenu({
           <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <ShellMenuPanel anchor="bottom end" variant="compact">
+      <ShellMenuPanel
+        anchor="bottom end"
+        variant="compact"
+        className="!min-w-[12.5rem] !max-w-none w-max"
+      >
         <div className="box-border px-2 py-1">
           <ShellListMenuItem
             icon="fa-star"
