@@ -84,9 +84,20 @@
 - 侧栏子菜单 / 账户：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx)（`flex` 列、无滚动条）+ `ShellMenuPanelHeader` + `ShellMenuScroll`（`menu-container__body`）
 - 单行列表项：[`ShellListMenuItem`](../frontend/src/components/shell/ShellListMenuItem.tsx)（`role="menuitem"`，无 Radix Item 包裹）
 - 多行工作区项：[`workspaceSwitcherItemClass`](../frontend/src/components/shell/shellNavLinkClass.ts)
-- 页面内小菜单：`ShellMenuPanel` `variant="compact"`
+- 页面内小菜单：`ShellMenuPanel` `variant="compact"`（如视觉事件用例行菜单 [`VisionEventsUseCaseRowMenu`](../frontend/src/pages/VisionEvents/VisionEventsUseCaseRowMenu.tsx)、对话列表 [`SessionListRow`](../frontend/src/components/agent/SessionListRow.tsx)）
 
-### 2.2 列表项状态（颜色）
+### 2.2 页面级 Tab（非 Radix Tabs）
+
+复杂业务页可在模块内复用 M3 模式，避免 elevation：
+
+| 模式 | 实现 | 示例 |
+|------|------|------|
+| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`VisionEventsLineTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx)（概览 / 搜索） |
+| 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | [`VisionEventsSegmentedTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx)（工作流 / API / 边缘） |
+
+排版与表面 class 常量：[`visionEventsM3Classes.ts`](../frontend/src/pages/VisionEvents/visionEventsM3Classes.ts)（`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
+
+### 2.3 列表项状态（颜色）
 
 | 状态 | 背景 | 文字 |
 |------|------|------|
@@ -99,7 +110,7 @@
 
 Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式见 `index.css` 后代选择器。
 
-### 2.3 侧栏 Navigation Rail
+### 2.4 侧栏 Navigation Rail
 
 - 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)
 - 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）
