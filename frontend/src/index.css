@@ -88,10 +88,17 @@
 
 /* M3 shell 列表容器（明暗随 --menu-list-*；无阴影） */
 .menu-container {
+  --menu-panel-radius: var(--radius-xl);
+  --menu-panel-padding: 6px;
+  --menu-panel-item-radius: calc(var(--menu-panel-radius) - var(--menu-panel-padding));
+
   display: flex;
   flex-direction: column;
+  gap: 2px;
   overflow: hidden;
   border: none;
+  border-radius: var(--menu-panel-radius);
+  padding: var(--menu-panel-padding);
   background-color: var(--menu-list-surface);
   color: var(--foreground);
   box-shadow: none;
@@ -115,7 +122,6 @@
 
 .menu-container--compact {
   min-width: 8rem;
-  padding: 0.25rem 0;
 }
 
 .menu-container header {
@@ -136,11 +142,13 @@
 .menu-container .theme-toggle-segment {
   width: 100%;
   max-width: 100%;
-  border-radius: var(--menu-list-item-radius);
+  margin-top: 0;
+  margin-bottom: 0;
+  border-radius: var(--menu-panel-item-radius);
 }
 
 .menu-container .theme-toggle-track {
-  border-radius: var(--menu-list-item-radius);
+  border-radius: var(--menu-panel-item-radius);
 }
 
 html,
