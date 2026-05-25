@@ -99,9 +99,7 @@ def get_dataset(
             "name": d.name,
             "image_count": int(cnt or 0),
             "updated_at": (
-                d.updated_at.isoformat()
-                if d.updated_at
-                else d.created_at.isoformat()
+                d.updated_at.isoformat() if d.updated_at else d.created_at.isoformat()
             ),
             "wave_project_id": d.wave_project_id,
             "label_config": label_config,
