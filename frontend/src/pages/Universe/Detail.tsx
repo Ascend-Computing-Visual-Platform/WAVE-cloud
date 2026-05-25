@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getDataset, listDatasetImages } from "@/api/datasets";
 import type { DatasetDetail } from "@/api/datasets";
@@ -16,31 +16,29 @@ export function UniverseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadDataset = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const [d, imgs] = await Promise.all([getDataset(id), listDatasetImages(id)]);
+      setDataset(d);
+      setImages(imgs);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "加载失败");
+      setDataset(null);
+      setImages([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
   useEffect(() => {
     if (!id) return;
-    let cancelled = false;
-    setLoading(true);
-    void Promise.all([getDataset(id), listDatasetImages(id)])
-      .then(([d, imgs]) => {
-        if (cancelled) return;
-        setDataset(d);
-        setImages(imgs);
-        setError(null);
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : "加载失败");
-          setDataset(null);
-          setImages([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+    startTransition(() => {
+      void loadDataset();
+    });
+  }, [id, loadDataset]);
 
   if (!id) {
     return (
