@@ -1,35 +1,17 @@
-import { useCallback, useEffect, useState, startTransition } from "react";
+import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { VisionEventsOnboarding } from "./VisionEventsOnboarding";
 import { VisionEventsSetupDialog } from "./VisionEventsSetupDialog";
 import { VisionEventsUseCaseDetail } from "./VisionEventsUseCaseDetail";
 import { VisionEventsUseCasesList } from "./VisionEventsUseCasesList";
-import {
-  getVisionUseCase,
-  listVisionUseCases,
-  type VisionUseCase,
-} from "./visionEventsStorage";
+import { useVisionUseCases } from "./useVisionUseCases";
+import { getVisionUseCase, type VisionUseCase } from "./visionEventsStorage";
 
 export function VisionEventsPage() {
   const { useCaseId } = useParams<{ useCaseId?: string }>();
   const navigate = useNavigate();
-  const [useCases, setUseCases] = useState<VisionUseCase[]>([]);
   const [setupOpen, setSetupOpen] = useState(false);
-  const wsSlug = getActiveWorkspaceId();
-
-  const refresh = useCallback(() => {
-    startTransition(() => {
-      setUseCases(listVisionUseCases({ includeArchived: true }));
-    });
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh, wsSlug]);
-
-  const activeCount = useCases.filter((u) => !u.archived).length;
-  const hasUseCases = activeCount > 0;
+  const { useCases, hasUseCases, refresh, archive, unarchive, remove } = useVisionUseCases();
 
   const detailUseCase = useCaseId ? getVisionUseCase(useCaseId) : null;
 
@@ -37,8 +19,8 @@ export function VisionEventsPage() {
     setSetupOpen(true);
   }
 
-  function openUseCase(useCase: VisionUseCase) {
-    void navigate(`/vision-events/${useCase.id}`);
+  function openUseCase(id: string) {
+    void navigate(`/vision-events/${id}`);
   }
 
   if (useCaseId && !detailUseCase) {
@@ -54,9 +36,11 @@ export function VisionEventsPage() {
       {hasUseCases ? (
         <VisionEventsUseCasesList
           useCases={useCases}
-          onRefresh={refresh}
           onCreateClick={openCreate}
-          onOpenUseCase={openUseCase}
+          onOpenUseCase={(row) => openUseCase(row.id)}
+          onArchive={archive}
+          onUnarchive={unarchive}
+          onDelete={remove}
         />
       ) : (
         <VisionEventsOnboarding onSetupClick={openCreate} />
@@ -65,7 +49,7 @@ export function VisionEventsPage() {
       <VisionEventsSetupDialog
         open={setupOpen}
         onOpenChange={setSetupOpen}
-        onCreated={(created) => {
+        onCreated={(created: VisionUseCase) => {
           refresh();
           void navigate(`/vision-events/${created.id}`);
         }}
