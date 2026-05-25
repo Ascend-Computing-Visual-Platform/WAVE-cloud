@@ -46,6 +46,8 @@
 | `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
 | `/copilot` | Copilot | 支持 `?session=` |
 | `/deploy` | 部署 | Deploy 分段面板（工作流列表、API Key） |
+| `/vision-events` | 视觉事件 | 用例列表 / 空状态引导；数据暂存 `localStorage` |
+| `/vision-events/:useCaseId` | 视觉事件详情 | 概览（接入指引）/ 搜索（事件列表占位） |
 | `/universe`、`/universe/:id` | Universe | 对接 `api/datasets` 列表与详情 |
 | `/workspace-settings/*` | 工作区设置 | account / members / teams / roles / trash / plan |
 | `/workspace-settings/teams/:teamSlug` | 团队详情 | 成员与项目权限 |
@@ -168,6 +170,37 @@ pages/Workflows/
 状态：[`workflowStore.ts`](../frontend/src/stores/workflowStore.ts)、[`chatStore.ts`](../frontend/src/stores/chatStore.ts)。
 
 画布壳层 CSS：`.workflow-canvas-shell` 为 **横向** `flex-row`（避免 Run 侧栏挤占高度导致画布高度为 0）。
+
+## Vision Events（`/vision-events`）
+
+参考 Roboflow Vision Events 的用例化事件汇总流程；**当前无后端 API**，用例与计数保存在浏览器 `localStorage`（[`visionEventsStorage.ts`](../frontend/src/pages/VisionEvents/visionEventsStorage.ts)）。
+
+| 路径 | 组件 | 说明 |
+|------|------|------|
+| 无活动用例 | `VisionEventsOnboarding` | 功能轮播 +「设置视觉事件」 |
+| 有用例 | `VisionEventsUseCasesList` | 表格、归档子视图、「创建用例」 |
+| `/:useCaseId` | `VisionEventsUseCaseDetail` | 顶栏返回 + 线型 Tab（概览 / 搜索） |
+
+入口：[`pages/VisionEvents/index.tsx`](../frontend/src/pages/VisionEvents/index.tsx)（`VisionEventsPage` 按路由参数切换列表 / 详情 / 引导）。
+
+```text
+pages/VisionEvents/
+  index.tsx                    # 路由壳：列表 / 详情 / 引导 + Setup 向导
+  visionEventsStorage.ts       # 用例 CRUD、归档（localStorage）
+  visionEventsM3Classes.ts     # M3 排版 / 表面 class 常量
+  VisionEventsM3.tsx           # 共享：列表标题、线型 Tab、分段 Tab、状态条
+  VisionEventsOnboarding.tsx
+  VisionEventsSetupDialog.tsx  # 两步创建向导（flex 布局避免 Dialog 高度塌陷）
+  VisionEventsUseCasesList.tsx
+  VisionEventsUseCaseRowMenu.tsx   # 行 ⋯ 菜单（ShellMenuPanel compact）
+  VisionEventsUseCaseDetail.tsx
+  VisionEventsSearchTab.tsx
+  VisionEventsSendEventsStep.tsx   # 工作流 / API / 边缘接入（WireUpTabs）
+```
+
+- 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览。
+- 接入说明：工作流模块预览、API `curl` 片段、边缘 Event Store 步骤（文案占位，链接指向 Roboflow 文档）。
+- UI：遵循 [ui.md](ui.md) M3 令牌；页面级 Tab 与接入分段 Tab 见 `VisionEventsM3.tsx`。
 
 ## Agent 首页（`/home`）
 
