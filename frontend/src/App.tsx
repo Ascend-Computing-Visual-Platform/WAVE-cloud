@@ -42,6 +42,10 @@ const WorkspaceTeamsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TeamsTab");
   return { default: m.WorkspaceTeamsTab };
 });
+const TeamDetailPage = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/TeamDetail");
+  return { default: m.TeamDetailPage };
+});
 const WorkspaceRolesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/RolesTab");
   return { default: m.WorkspaceRolesTab };
@@ -128,6 +132,7 @@ export default function App() {
                 <Route path="account" element={<AccountLoginTab />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
+                <Route path="teams/:teamSlug" element={<TeamDetailPage />} />
                 <Route path="roles" element={<WorkspaceRolesTab />} />
                 <Route path="trash" element={<WorkspaceTrashTab />} />
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
