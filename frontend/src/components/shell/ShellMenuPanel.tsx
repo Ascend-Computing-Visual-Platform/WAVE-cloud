@@ -50,14 +50,13 @@ export function ShellMenuPanel({
       align={align}
       sideOffset={isAccount ? 16 : 8}
       className={cn(
-        "menu-container flex flex-col overflow-visible border-0 bg-[var(--menu-list-surface)] p-0 text-foreground shadow-none ring-0",
-        "!overflow-y-visible",
+        "menu-container flex flex-col border-0 bg-[var(--menu-list-surface)] text-foreground shadow-none ring-0",
         isAccount &&
-          "menu-container--account z-50 min-w-[250px] max-w-[250px] rounded-[var(--radius-lg)] py-1",
+          "menu-container--account z-50 min-w-[250px] max-w-[250px]",
         isWide &&
-          "menu-container--wide z-50 !w-80 min-w-0 !max-w-80 rounded-[var(--radius-lg)]",
+          "menu-container--wide z-50 !w-80 min-w-0 !max-w-80",
         variant === "compact" &&
-          "menu-container--compact z-[60] min-w-32 max-w-[calc(100vw-2rem)] rounded-[var(--radius-md)]",
+          "menu-container--compact z-[60] !w-auto min-w-32 max-w-[calc(100vw-2rem)]",
         className,
       )}
     >
@@ -92,7 +91,7 @@ export function ShellMenuPanelHeader({
 /** 列表区（flex 列，随内容增高，无 ScrollArea） */
 export function ShellMenuScroll({ children }: { children: ReactNode }) {
   return (
-    <div className="menu-container__body flex min-w-0 flex-col px-2 py-1">{children}</div>
+    <div className="menu-container__body flex min-w-0 flex-col gap-[2px]">{children}</div>
   );
 }
 

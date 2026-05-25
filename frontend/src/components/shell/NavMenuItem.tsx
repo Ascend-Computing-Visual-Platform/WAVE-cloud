@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ShellListMenuItem } from "./ShellListMenuItem";
-import { ShellMenuPanel, ShellMenuScroll } from "./ShellMenuPanel";
+import { ShellMenuPanel } from "./ShellMenuPanel";
 import { shellNavLinkClass } from "./shellNavLinkClass";
 import type { NavSubItemConfig } from "./shellNavConfig";
 
@@ -91,17 +91,15 @@ export function NavMenuItem({
         variant="compact"
         className="!min-w-[200px] !max-w-[250px]"
       >
-        <ShellMenuScroll>
-          {items.map((item) => (
-            <ShellListMenuItem
-              key={item.to}
-              to={item.to}
-              icon={item.icon}
-              label={item.label}
-              active={isSubItemActive(item, location.pathname, location.search)}
-            />
-          ))}
-        </ShellMenuScroll>
+        {items.map((item) => (
+          <ShellListMenuItem
+            key={item.to}
+            to={item.to}
+            icon={item.icon}
+            label={item.label}
+            active={isSubItemActive(item, location.pathname, location.search)}
+          />
+        ))}
       </ShellMenuPanel>
     </DropdownMenu>
   );
