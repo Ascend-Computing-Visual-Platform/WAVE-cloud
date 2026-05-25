@@ -1,4 +1,5 @@
 import { getSessionUsername } from "@/lib/sessionUser";
+import { loadStoredJson, saveStoredJson } from "@/lib/jsonStorage";
 
 export type WorkflowVersionEntry = {
   id: string;
@@ -15,23 +16,17 @@ function storageKey(slug: string) {
   return `${STORAGE_PREFIX}${slug}`;
 }
 
+function parseWorkflowVersions(value: unknown): WorkflowVersionEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  return value as WorkflowVersionEntry[];
+}
+
 export function getWorkflowVersions(slug: string): WorkflowVersionEntry[] {
-  try {
-    const raw = localStorage.getItem(storageKey(slug));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as WorkflowVersionEntry[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return loadStoredJson(storageKey(slug), parseWorkflowVersions) ?? [];
 }
 
 function writeWorkflowVersions(slug: string, entries: WorkflowVersionEntry[]) {
-  try {
-    localStorage.setItem(storageKey(slug), JSON.stringify(entries));
-  } catch {
-    /* ignore */
-  }
+  saveStoredJson(storageKey(slug), entries);
 }
 
 export function appendWorkflowVersion(
