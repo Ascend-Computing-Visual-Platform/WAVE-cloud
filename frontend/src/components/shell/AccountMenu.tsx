@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { disconnectSocket } from "@/socket/socketClient";
+import { clearAuthSession } from "@/lib/authSession";
 import { ShellListMenuItem } from "./ShellListMenuItem";
 import {
   ShellMenuDivider,
@@ -48,11 +48,7 @@ export function AccountMenu() {
   const email = localStorage.getItem("user_email");
 
   function signOut() {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("username");
-    localStorage.removeItem("avatar_url");
-    localStorage.removeItem("user_email");
-    disconnectSocket();
+    clearAuthSession();
     void navigate("/login", { replace: true });
   }
 
