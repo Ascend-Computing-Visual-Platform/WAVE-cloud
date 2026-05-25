@@ -52,7 +52,6 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: "部署",
     items: [
       {
         to: "/workflows",
