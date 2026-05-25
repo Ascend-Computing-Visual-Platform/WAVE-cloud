@@ -66,7 +66,7 @@ export function LoginPage() {
       if (tab === "login") {
         const res = await login(username, password);
         persistUserSession(res, "password");
-        navigate(from, { replace: true });
+        void navigate(from, { replace: true });
       } else {
         await register(username, password, displayName || undefined);
         setTab("login");
@@ -103,7 +103,7 @@ export function LoginPage() {
     try {
       const res = await huaweiDemoLogin();
       persistUserSession(res, "huawei");
-      navigate(from, { replace: true });
+      void navigate(from, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "演示登录失败（需后端开启 HUAWEI_IAM_DEMO）");
     } finally {
@@ -140,8 +140,9 @@ export function LoginPage() {
               {/* 输入表单 */}
               <div className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1">用户名</label>
+                  <label htmlFor="username" className="block text-xs font-medium text-zinc-400 mb-1">用户名</label>
                   <input
+                    id="username"
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -152,8 +153,9 @@ export function LoginPage() {
 
                 {tab === "register" && (
                   <div className="animate-fade-in">
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">个性昵称 (可选)</label>
+                    <label htmlFor="displayName" className="block text-xs font-medium text-zinc-400 mb-1">个性昵称 (可选)</label>
                     <input
+                      id="displayName"
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
@@ -164,8 +166,9 @@ export function LoginPage() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1">安全密码</label>
+                  <label htmlFor="password" className="block text-xs font-medium text-zinc-400 mb-1">安全密码</label>
                   <input
+                    id="password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

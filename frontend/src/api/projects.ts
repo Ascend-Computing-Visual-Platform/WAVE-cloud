@@ -64,6 +64,7 @@ export async function createProject(
   name: string,
   workspaceIdOrSlug?: string,
   projectType = "general",
+  visibility: "public" | "private" = "private",
 ): Promise<ProjectSummary> {
   if (isMockEnabled()) {
     return {
@@ -81,6 +82,7 @@ export async function createProject(
     api.post<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects`, {
       name,
       project_type: projectType,
+      visibility,
     }),
   );
   return mapProject(row, ws?.id ?? slug);

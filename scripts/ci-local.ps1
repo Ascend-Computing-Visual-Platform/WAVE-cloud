@@ -15,7 +15,7 @@ python -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRU
 python -m pre_commit run --all-files
 
 Set-Location (Join-Path $RepoRoot "frontend")
-npm ci
+npm ci --ignore-scripts
 npm run test
 npm run build
 if (-not (Test-Path (Join-Path $RepoRoot "frontend\dist\index.html"))) {

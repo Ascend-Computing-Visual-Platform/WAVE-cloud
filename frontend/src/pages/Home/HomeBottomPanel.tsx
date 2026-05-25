@@ -45,7 +45,7 @@ export function HomeBottomPanel({
     tab === "conversations" && sessions === null && sessionsError === null;
 
   function openSession(id: string) {
-    navigate(`/copilot?session=${encodeURIComponent(id)}`);
+    void navigate(`/copilot?session=${encodeURIComponent(id)}`);
   }
 
   return (
@@ -82,7 +82,7 @@ export function HomeBottomPanel({
             variant="ghost"
             className="text-muted-foreground"
             aria-label="查看全部对话"
-            onClick={() => navigate("/copilot")}
+            onClick={() => { void navigate("/copilot"); }}
           >
             查看全部
           </Button>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { toast } from "sonner";
 
@@ -15,6 +15,13 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
   const [editing, setEditing] = useState(false);
   const [inputName, setInputName] = useState("image");
+  const editInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      editInputRef.current?.focus();
+    }
+  }, [editing]);
 
   const handleEdit = () => {
     setEditing(true);
@@ -89,6 +96,7 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
               <i className="far fa-image" />
               {editing ? (
                 <input
+                  ref={editInputRef}
                   className="nodrag w-20 bg-transparent text-xs outline-none"
                   value={inputName}
                   onChange={(e) => setInputName(e.target.value)}
@@ -97,7 +105,6 @@ export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
                     if (e.key === "Enter") handleEditConfirm();
                     if (e.key === "Escape") setEditing(false);
                   }}
-                  autoFocus
                 />
               ) : (
                 <span>{inputName}</span>

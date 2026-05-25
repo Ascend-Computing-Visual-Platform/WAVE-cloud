@@ -1,29 +1,13 @@
 import type { ProjectTypeOption } from "./ProjectTypeCard";
 import { ProjectTypeCard } from "./ProjectTypeCard";
+import { PROJECT_TYPES } from "./projectTypes";
 
-const DEFAULT_TYPES: ProjectTypeOption[] = [
-  {
-    id: "object-detection",
-    label: "Object Detection",
-    projectType: "object-detection",
-    gradient:
-      "linear-gradient(135deg, #c4b5fd 0%, #818cf8 50%, #38bdf8 100%)",
-  },
-  {
-    id: "instance-segmentation",
-    label: "Instance Segmentation",
-    projectType: "segmentation",
-    gradient:
-      "linear-gradient(135deg, #f9a8d4 0%, #c084fc 50%, #a78bfa 100%)",
-  },
-  {
-    id: "keypoint-detection",
-    label: "Keypoint Detection",
-    projectType: "classification",
-    gradient:
-      "linear-gradient(135deg, #fde68a 0%, #fbbf24 50%, #f97316 100%)",
-  },
-];
+const DEFAULT_TYPES: ProjectTypeOption[] = PROJECT_TYPES.filter((t) => !t.hidden).map((t) => ({
+  id: t.id,
+  label: t.label,
+  projectType: t.id,
+  gradient: t.gradient,
+}));
 
 function ConveyorColumn({
   types,
@@ -73,7 +57,7 @@ export function ProjectConveyor({
   onSelectType: (option: ProjectTypeOption) => void;
 }) {
   return (
-    <div className="grid h-full min-h-0 w-full auto-rows-fr grid-cols-1 gap-4 overflow-hidden bg-muted/50 p-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+    <div className="grid h-full min-h-0 w-full auto-rows-fr grid-cols-1 gap-3 overflow-hidden bg-[var(--surface-container-high)] p-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
       <div className="relative block min-h-0 sm:hidden lg:block 2xl:hidden">
         <ConveyorViewport
           types={DEFAULT_TYPES}

@@ -23,7 +23,7 @@ function anchorToPlacement(anchor: Anchor): {
   const [sideRaw, alignRaw] = anchor.split(" ") as [string, string?];
   const side = (sideRaw === "bottom" || sideRaw === "left" || sideRaw === "right" || sideRaw === "top"
     ? sideRaw
-    : "right") as "top" | "right" | "bottom" | "left";
+    : "right");
   const align = alignRaw === "end" ? "end" : alignRaw === "start" ? "start" : "center";
   return { side, align };
 }

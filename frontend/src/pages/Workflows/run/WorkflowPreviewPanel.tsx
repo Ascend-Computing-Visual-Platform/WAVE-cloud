@@ -153,10 +153,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                             ) : null}
                           </div>
 
-                          <div
-                            className="relative w-full shrink-0 px-6 pb-4 pt-0"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          <div className="relative w-full shrink-0 px-6 pb-4 pt-0">
                             <div className="flex items-center gap-2">
                               <div className="relative flex-1">
                                 <i

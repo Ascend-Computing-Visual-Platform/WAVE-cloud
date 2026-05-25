@@ -10,7 +10,7 @@ const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 export function WorkspaceTrashTab() {
   const wsSlug = getActiveWorkspaceId();
   const [workspaceName, setWorkspaceName] = useState("Workspace");
-  const itemCount = 0;
+  const itemCount: number = 0;
 
   useEffect(() => {
     if (!wsSlug) return;

@@ -67,7 +67,7 @@ export function AgentChatLayout({
             size="icon-sm"
             className="!rounded-[var(--radius-sm)]"
             aria-label="返回首页"
-            onClick={() => navigate("/home")}
+            onClick={() => { void navigate("/home"); }}
           >
             <i className="far fa-arrow-left" aria-hidden />
           </Button>
@@ -116,7 +116,7 @@ export function AgentChatLayout({
               size="icon-sm"
               className="!rounded-[var(--radius-sm)]"
               aria-label="返回首页"
-              onClick={() => navigate("/home")}
+              onClick={() => { void navigate("/home"); }}
             >
               <i className="far fa-arrow-left" aria-hidden />
             </Button>

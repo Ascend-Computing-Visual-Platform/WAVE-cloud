@@ -39,7 +39,7 @@ export function WorkflowMainColumn({
   };
 
   const handleDeploy = () => {
-    navigate("/deploy");
+    void navigate("/deploy");
   };
 
   return (

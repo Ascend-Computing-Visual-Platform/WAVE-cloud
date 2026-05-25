@@ -562,7 +562,7 @@ function CanvasInner({
                 <button
                   type="button"
                   className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-none ring-1 ring-border transition-colors hover:bg-[var(--primary-interactive-hover)]"
-                  onClick={() => addBlock(PALETTE[0]!.type, PALETTE[0]!.label)}
+                  onClick={() => addBlock(PALETTE[0].type, PALETTE[0].label)}
                   aria-label="添加块"
                 >
                   <i className="far fa-plus" aria-hidden />

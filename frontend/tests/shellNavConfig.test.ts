@@ -9,7 +9,7 @@ import {
 describe("shellNavConfig", () => {
   it("isNavMenu distinguishes menu vs link", () => {
     const link: NavLinkConfig = { to: "/home", label: "Home", icon: "fa-home" };
-    const menu = SHELL_NAV_SECTIONS[0]!.items.find((i) => isNavMenu(i))!;
+    const menu = SHELL_NAV_SECTIONS[0].items.find((i) => isNavMenu(i))!;
     expect(isNavMenu(link)).toBe(false);
     expect(isNavMenu(menu)).toBe(true);
   });
@@ -21,7 +21,7 @@ describe("shellNavConfig", () => {
     if (deployMenu && isNavMenu(deployMenu)) {
       expect(deployMenu.matchPaths).toContain("/deploy");
     }
-    const vision = SHELL_NAV_SECTIONS[1]!.items.find(
+    const vision = SHELL_NAV_SECTIONS[1].items.find(
       (i) => !isNavMenu(i) && i.to === "/vision-events",
     );
     expect(vision).toBeDefined();

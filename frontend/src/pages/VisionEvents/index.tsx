@@ -6,13 +6,13 @@ import { VisionEventsSetupDialog } from "./VisionEventsSetupDialog";
 
 export function VisionEventsPage() {
   const [setupOpen, setSetupOpen] = useState(false);
-  const [activeFeature, setActiveFeature] = useState(VISION_FEATURES[1]!.id);
+  const [activeFeature, setActiveFeature] = useState(VISION_FEATURES[1].id);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setActiveFeature((current) => {
         const idx = VISION_FEATURES.findIndex((f) => f.id === current);
-        const next = VISION_FEATURES[(idx + 1) % VISION_FEATURES.length]!;
+        const next = VISION_FEATURES[(idx + 1) % VISION_FEATURES.length];
         return next.id;
       });
     }, 5000);

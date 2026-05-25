@@ -22,7 +22,7 @@ const RESOURCE_LINKS = [
 
 function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
   return (
-    <div className="flex items-center" role="menuitem" aria-disabled="true">
+    <div className="flex items-center" role="menuitem" aria-disabled="true" aria-label={label}>
       <div
         className={cn(
           shellListItemClass({ disabled: true }),
@@ -53,7 +53,7 @@ export function AccountMenu() {
     localStorage.removeItem("avatar_url");
     localStorage.removeItem("user_email");
     disconnectSocket();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
   }
 
   return (

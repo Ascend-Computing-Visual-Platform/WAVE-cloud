@@ -68,7 +68,7 @@ describe("workflowEditorJson", () => {
   it("workflowToEditorDocument embeds node positions and edge handles", () => {
     const { nodes, edges } = specToFlow(validDoc);
     const withHandle = {
-      ...edges[0]!,
+      ...edges[0],
       sourceHandle: "out",
       targetHandle: "in",
     };

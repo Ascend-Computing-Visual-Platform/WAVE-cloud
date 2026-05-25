@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
 import { PlanCard } from "@/components/copilot/PlanCard";
-import type { CopilotMessageItem, CopilotPendingAction, CopilotSessionDetail } from "@/types/api";
+import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
 
 function messageText(content: CopilotMessageItem["content"]): string {
   if (typeof content.text === "string" && content.text.trim()) return content.text;
@@ -94,7 +94,7 @@ export function AgentChatMessages({
           {pending && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-1">
               <ApprovalCard
-                action={pending as CopilotPendingAction}
+                action={pending}
                 busy={approveBusy}
                 onApprove={onApprove}
                 onReject={onReject}

@@ -92,8 +92,9 @@ export function WorkflowStepNode({ id, data, selected }: NodeProps<Node<RFNodeDa
         )}
       >
         <div className="relative z-10 flex w-full flex-col gap-2.5">
-          <div
-            className="flex w-full cursor-pointer items-center justify-between gap-3 active:cursor-grabbing"
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left active:cursor-grabbing"
             onClick={() => {
               if (selected && chromeSuppressedAfterDrag) {
                 setChromeSuppressedAfterDrag(false);
@@ -126,7 +127,7 @@ export function WorkflowStepNode({ id, data, selected }: NodeProps<Node<RFNodeDa
                 </div>
               ) : null}
             </div>
-          </div>
+          </button>
 
           {showSelectedChrome && def.fields.length > 0 ? (
             <div className="workflow-form-fields flex flex-col gap-2.5">

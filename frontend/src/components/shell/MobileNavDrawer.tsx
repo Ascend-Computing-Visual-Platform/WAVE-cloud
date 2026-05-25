@@ -24,7 +24,7 @@ export function MobileNavDrawer({
     localStorage.removeItem("access_token");
     localStorage.removeItem("username");
     disconnectSocket();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
     onClose();
   }
 

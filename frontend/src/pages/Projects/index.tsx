@@ -1,26 +1,20 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { createProject, listProjects } from "@/api/projects";
+import { listProjects } from "@/api/projects";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { CreateProjectWizard } from "@/components/wizard/CreateProjectWizard";
+import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import type { ProjectSummary } from "@/types/workspace";
 import { ProjectPageEmptyState } from "./ProjectPageEmptyState";
 import { ProjectsListView } from "./ProjectsListView";
 import type { ProjectTypeOption } from "./ProjectTypeCard";
 
 export function ProjectsHomePage() {
+  const navigate = useNavigate();
   const [search] = useSearchParams();
-  const workspaceId = search.get("workspace") ?? undefined;
+  const workspaceId = search.get("workspace") ?? getActiveWorkspaceId() ?? undefined;
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-
-  async function refresh() {
-    const data = await listProjects(workspaceId);
-    setProjects(data);
-  }
 
   useEffect(() => {
     let cancelled = false;
@@ -40,18 +34,12 @@ export function ProjectsHomePage() {
     };
   }, [workspaceId]);
 
-  async function onQuickCreate(option: ProjectTypeOption) {
-    if (creating) return;
-    setCreating(true);
-    try {
-      await createProject(option.label, workspaceId, option.projectType);
-      await refresh();
-      toast.success(`已创建「${option.label}」项目`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "创建失败");
-    } finally {
-      setCreating(false);
-    }
+  function openCreate(type?: ProjectTypeOption) {
+    const params = new URLSearchParams();
+    if (workspaceId) params.set("workspace", workspaceId);
+    if (type) params.set("type", type.projectType);
+    const qs = params.toString();
+    void navigate(qs ? `/projects/create?${qs}` : "/projects/create");
   }
 
   if (loading) {
@@ -64,30 +52,12 @@ export function ProjectsHomePage() {
 
   if (projects.length === 0) {
     return (
-      <>
-        <ProjectPageEmptyState
-          onNewProject={() => setWizardOpen(true)}
-          onQuickCreate={(opt) => void onQuickCreate(opt)}
-        />
-        <CreateProjectWizard
-          workspaceId={workspaceId}
-          open={wizardOpen}
-          onClose={() => setWizardOpen(false)}
-          onCreated={() => void refresh()}
-        />
-      </>
+      <ProjectPageEmptyState
+        onNewProject={() => openCreate()}
+        onQuickCreate={(opt) => openCreate(opt)}
+      />
     );
   }
 
-  return (
-    <>
-      <ProjectsListView projects={projects} onNewProject={() => setWizardOpen(true)} />
-      <CreateProjectWizard
-        workspaceId={workspaceId}
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        onCreated={() => void refresh()}
-      />
-    </>
-  );
+  return <ProjectsListView projects={projects} onNewProject={() => openCreate()} />;
 }
