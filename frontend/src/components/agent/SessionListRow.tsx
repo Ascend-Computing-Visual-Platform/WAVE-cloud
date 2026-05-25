@@ -1,20 +1,8 @@
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
-import { ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
+import { RowOverflowMenu } from "@/components/shell/RowOverflowMenu";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import type { CopilotSessionSummary } from "@/types/api";
-
-const sessionMenuClass = cn(
-  "!min-w-[12rem]",
-  "[&_[role=menuitem]]:max-w-none",
-  "[&_span]:max-w-none [&_span]:overflow-visible [&_span]:whitespace-nowrap",
-);
 
 function sessionTitle(session: CopilotSessionSummary, emptyLabel: string): string {
   const text = session.goal_text?.trim();
@@ -76,34 +64,14 @@ export function SessionListRow({
         <span className="text-xs text-muted-foreground">{timeLabel}</span>
       </div>
       <div className="shrink-0 self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:border-border hover:bg-[var(--state-hover)]"
-              aria-label="更多操作"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <ShellMenuPanel anchor="bottom end" variant="compact" className={sessionMenuClass}>
-            <ShellListMenuItem
-              icon="fa-pen"
-              label="重命名"
-              onClick={() => notifyComingSoon("重命名对话")}
-            />
-            <ShellListMenuItem
-              icon="fa-trash"
-              label="删除"
-              danger
-              onClick={() => notifyComingSoon("删除对话")}
-            />
-          </ShellMenuPanel>
-        </DropdownMenu>
+        <RowOverflowMenu
+          ariaLabel="更多操作"
+          panelClassName="!min-w-[12rem]"
+          items={[
+            { icon: "fa-pen", label: "重命名", onClick: () => notifyComingSoon("重命名对话") },
+            { icon: "fa-trash", label: "删除", danger: true, onClick: () => notifyComingSoon("删除对话") },
+          ]}
+        />
       </div>
     </div>
   );
