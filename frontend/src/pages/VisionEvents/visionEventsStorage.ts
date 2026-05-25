@@ -1,4 +1,5 @@
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { loadStoredJsonArray, saveStoredJson } from "@/lib/jsonStorage";
 
 export type VisionUseCase = {
   id: string;
@@ -15,30 +16,21 @@ function storageKey(): string {
   return `wave:vision-use-cases:${ws ?? "default"}`;
 }
 
+function isVisionUseCase(value: unknown): value is VisionUseCase {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as VisionUseCase).id === "string" &&
+    typeof (value as VisionUseCase).name === "string"
+  );
+}
+
 function readAll(): VisionUseCase[] {
-  try {
-    const raw = localStorage.getItem(storageKey());
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (row): row is VisionUseCase =>
-        typeof row === "object" &&
-        row !== null &&
-        typeof (row as VisionUseCase).id === "string" &&
-        typeof (row as VisionUseCase).name === "string",
-    );
-  } catch {
-    return [];
-  }
+  return loadStoredJsonArray(storageKey(), isVisionUseCase);
 }
 
 function writeAll(rows: VisionUseCase[]): void {
-  try {
-    localStorage.setItem(storageKey(), JSON.stringify(rows));
-  } catch {
-    /* ignore */
-  }
+  saveStoredJson(storageKey(), rows);
 }
 
 export function getVisionUseCase(id: string): VisionUseCase | null {
