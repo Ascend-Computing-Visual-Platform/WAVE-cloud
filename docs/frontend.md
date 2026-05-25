@@ -13,7 +13,7 @@
 ## 设计系统
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
-- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader` 等
+- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero` 等
 - Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellMenuRowClass`、`workspaceSwitcherItemClass`
 - 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
 - 图标：Font Awesome 6（`@fortawesome/fontawesome-free`）
@@ -29,7 +29,8 @@
 | `WorkspaceSwitcher` | 当前工作区切换 |
 | `NavLinkItem` / `NavDropdown` | 主导航与子菜单 |
 | `ActivityPanel` | 最近任务 |
-| `AccountMenu` | 账户、Copilot、退出 |
+| `AccountMenu` | 账户、Copilot、退出（`clearAuthSession` 统一清理 token） |
+| `RowOverflowMenu` | 表格/卡片行 ⋯ 菜单（`ShellMenuPanel` compact + 冒泡阻止） |
 | `MobileNavDrawer` | 小屏抽屉 |
 
 - 桌面：左侧固定导航
@@ -164,6 +165,8 @@ pages/Workflows/
 | [`workflowAdapter.ts`](../frontend/src/lib/workflowAdapter.ts) | WorkflowDefinition ↔ React Flow；`buildAutoConnectedEdges` |
 | [`workflowRunBody.ts`](../frontend/src/lib/workflowRunBody.ts) | 校验 / 运行请求 body |
 | [`persistedState.ts`](../frontend/src/lib/persistedState.ts) | Run 宽度、Builder Assist、数值型 localStorage |
+| [`jsonStorage.ts`](../frontend/src/lib/jsonStorage.ts) | JSON 数组/对象读写（Vision 用例、工作流版本历史等） |
+| [`authSession.ts`](../frontend/src/lib/authSession.ts) | 登出时统一 `localStorage` 字段 + `disconnectSocket` |
 | [`sessionUser.ts`](../frontend/src/lib/sessionUser.ts) | 版本历史「保存者」展示名 |
 | [`workflowSnapshot.ts`](../frontend/src/lib/workflowSnapshot.ts) | 画布快照导入导出 |
 
@@ -173,34 +176,46 @@ pages/Workflows/
 
 ## Vision Events（`/vision-events`）
 
-参考 Roboflow Vision Events 的用例化事件汇总流程；**当前无后端 API**，用例与计数保存在浏览器 `localStorage`（[`visionEventsStorage.ts`](../frontend/src/pages/VisionEvents/visionEventsStorage.ts)）。
+参考 Roboflow Vision Events 的用例化事件汇总流程；**当前无后端 API**，用例与计数保存在浏览器 `localStorage`（[`visionEventsStorage.ts`](../frontend/src/pages/VisionEvents/visionEventsStorage.ts)，底层 [`jsonStorage.ts`](../frontend/src/lib/jsonStorage.ts)）。
 
 | 路径 | 组件 | 说明 |
 |------|------|------|
 | 无活动用例 | `VisionEventsOnboarding` | 功能轮播 +「设置视觉事件」 |
-| 有用例 | `VisionEventsUseCasesList` | 表格、归档子视图、「创建用例」 |
-| `/:useCaseId` | `VisionEventsUseCaseDetail` | 顶栏返回 + 线型 Tab（概览 / 搜索） |
+| 有用例 | `VisionEventsUseCasesList` | 表格、归档子视图、`VisionEventsPageShell` |
+| `/:useCaseId` | `VisionEventsUseCaseDetail` | 顶栏返回 + `VisionEventsTabs`（概览 / 搜索） |
 
-入口：[`pages/VisionEvents/index.tsx`](../frontend/src/pages/VisionEvents/index.tsx)（`VisionEventsPage` 按路由参数切换列表 / 详情 / 引导）。
+入口：[`pages/VisionEvents/index.tsx`](../frontend/src/pages/VisionEvents/index.tsx) + [`useVisionUseCases.ts`](../frontend/src/pages/VisionEvents/useVisionUseCases.ts)（列表 refresh、归档/删除 + toast）。
 
 ```text
 pages/VisionEvents/
   index.tsx                    # 路由壳：列表 / 详情 / 引导 + Setup 向导
-  visionEventsStorage.ts       # 用例 CRUD、归档（localStorage）
+  useVisionUseCases.ts         # 列表状态与变更（对接 API 时只改此 hook）
+  visionEventsStorage.ts       # 用例 CRUD、归档
+  visionEventsConfig.ts        # 事件类型、文档 URL、curl 片段、WireUp Tab 常量
   visionEventsM3Classes.ts     # M3 排版 / 表面 class 常量
-  VisionEventsM3.tsx           # 共享：列表标题、线型 Tab、分段 Tab、状态条
+  VisionEventsM3.tsx           # PageShell、VisionEventsTabs、GuideSteps、WireUpPanel
+  VisionEventsWireUp.tsx       # 工作流 / API / 边缘接入（WireUpTabs）
+  VisionEventsSendEventsStep.tsx # 向导第 2 步薄包装（标题 + WireUpTabs）
   VisionEventsOnboarding.tsx
-  VisionEventsSetupDialog.tsx  # 两步创建向导（flex 布局避免 Dialog 高度塌陷）
+  VisionEventsSetupDialog.tsx  # 两步创建向导
   VisionEventsUseCasesList.tsx
-  VisionEventsUseCaseRowMenu.tsx   # 行 ⋯ 菜单（ShellMenuPanel compact）
+  VisionEventsUseCaseRowMenu.tsx   # RowOverflowMenu 配置项
   VisionEventsUseCaseDetail.tsx
-  VisionEventsSearchTab.tsx
-  VisionEventsSendEventsStep.tsx   # 工作流 / API / 边缘接入（WireUpTabs）
+  VisionEventsSearchTab.tsx      # 主从布局（无嵌套 ve.page）
 ```
 
-- 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览。
-- 接入说明：工作流模块预览、API `curl` 片段、边缘 Event Store 步骤（文案占位，链接指向 Roboflow 文档）。
-- UI：遵循 [ui.md](ui.md) M3 令牌；页面级 Tab 与接入分段 Tab 见 `VisionEventsM3.tsx`。
+**结构说明（避免 God class 与过度拆分）**
+
+| 文件 | 职责 |
+|------|------|
+| `VisionEventsWireUp.tsx` | 接入 UI（预览块、API/Edge 子面板、`WireUpTabs`） |
+| `VisionEventsSendEventsStep.tsx` | 仅向导标题 + 调用 `WireUpTabs` |
+| `VisionEventsM3.tsx` | M3 可复用原语，无业务状态 |
+| `visionEventsConfig.ts` | 常量、文档 URL、curl 生成（合并原 constants/links/snippets） |
+
+- 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览；详情与向导共用 `VisionEventsWireUpTabs`（`header` 区分文案）。
+- 接入说明：见 `VisionEventsWireUp.tsx`；文档 URL 与 curl 见 `visionEventsConfig.ts`。
+- UI：页面 Tab 使用 `VisionEventsTabs`（[`LineTabs`](../frontend/src/components/ui/LineTabs.tsx)）；空状态使用 [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)。
 
 ## Agent 首页（`/home`）
 
