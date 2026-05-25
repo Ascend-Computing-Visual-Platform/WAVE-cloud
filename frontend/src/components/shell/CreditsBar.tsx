@@ -55,7 +55,7 @@ export function CreditsBar() {
         </div>
         <div className="text-xs text-muted-foreground">{resetLabel}</div>
       </Link>
-      <Button variant="tonal" size="sm" className="w-full" asChild>
+      <Button variant="default" size="sm" className="w-full" asChild>
         <Link to="/workspace-settings/members">
           <i className="fas fa-arrow-up text-xs" />
           升级
