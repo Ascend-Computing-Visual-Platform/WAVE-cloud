@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { createTeam, listTeams } from "@/api/teams";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import type { TeamItem } from "@/types/workspace";
@@ -29,7 +29,9 @@ export function useWorkspaceTeams() {
   }, [wsSlug]);
 
   useEffect(() => {
-    void refresh();
+    startTransition(() => {
+      void refresh();
+    });
   }, [refresh]);
 
   async function onCreateTeam(name: string) {
