@@ -9,16 +9,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { toast } from "sonner";
-import {
-  archiveVisionUseCase,
-  deleteVisionUseCase,
-  eventTypesLabel,
-  unarchiveVisionUseCase,
-  type VisionUseCase,
-} from "./visionEventsStorage";
+import type { VisionUseCase } from "./visionEventsStorage";
+import { eventTypesLabel } from "./visionEventsStorage";
 import { VisionEventsUseCaseRowMenu } from "./VisionEventsUseCaseRowMenu";
-import { VisionEventsListTitle, VisionEventsTableWrap } from "./VisionEventsM3";
+import {
+  VisionEventsBackButton,
+  VisionEventsListTitle,
+  VisionEventsPageShell,
+  VisionEventsTableWrap,
+} from "./VisionEventsM3";
+import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
 import { ve } from "./visionEventsM3Classes";
 
 type ListView = "active" | "archived";
@@ -142,38 +142,23 @@ function UseCasesTable({
 
 export function VisionEventsUseCasesList({
   useCases,
-  onRefresh,
   onCreateClick,
   onOpenUseCase,
+  onArchive,
+  onUnarchive,
+  onDelete,
 }: {
   useCases: VisionUseCase[];
-  onRefresh: () => void;
   onCreateClick: () => void;
-  onOpenUseCase: (useCase: VisionUseCase) => void;
+  onOpenUseCase: (row: VisionUseCase) => void;
+  onArchive: (row: VisionUseCase) => void;
+  onUnarchive: (row: VisionUseCase) => void;
+  onDelete: (row: VisionUseCase) => void;
 }) {
   const [view, setView] = useState<ListView>("active");
 
   const activeRows = useMemo(() => useCases.filter((u) => !u.archived), [useCases]);
   const archivedRows = useMemo(() => useCases.filter((u) => u.archived), [useCases]);
-
-  function onArchive(row: VisionUseCase) {
-    archiveVisionUseCase(row.id);
-    toast.success(`已归档「${row.name}」`);
-    onRefresh();
-  }
-
-  function onUnarchive(row: VisionUseCase) {
-    unarchiveVisionUseCase(row.id);
-    toast.success(`已取消归档「${row.name}」`);
-    onRefresh();
-  }
-
-  function onDelete(row: VisionUseCase) {
-    if (!window.confirm(`确定删除用例「${row.name}」？`)) return;
-    deleteVisionUseCase(row.id);
-    toast.success("已删除");
-    onRefresh();
-  }
 
   const tableProps = {
     onOpenUseCase,
@@ -184,80 +169,63 @@ export function VisionEventsUseCasesList({
 
   if (view === "archived") {
     return (
-      <div className={ve.page}>
-        <div className={ve.scroll}>
-          <div className={ve.inner}>
-            <div className={ve.column}>
-              <div className="flex items-center gap-3">
-                <Button
-                  type="button"
-                  variant="tonal"
-                  size="icon-sm"
-                  className="shrink-0 rounded-full"
-                  aria-label="返回活动用例"
-                  onClick={() => setView("active")}
-                >
-                  <i className="far fa-arrow-left text-sm" aria-hidden />
-                </Button>
-                <h2 className={ve.titleMd}>已归档用例</h2>
-              </div>
-
-              <UseCasesTable
-                rows={archivedRows}
-                archivedView
-                {...tableProps}
-              />
-            </div>
+      <VisionEventsPageShell
+        header={
+          <div className="flex items-center gap-3">
+            <VisionEventsBackButton
+              ariaLabel="返回活动用例"
+              onClick={() => setView("active")}
+            />
+            <h2 className={ve.titleMd}>已归档用例</h2>
           </div>
-        </div>
-      </div>
+        }
+      >
+        <UseCasesTable rows={archivedRows} archivedView {...tableProps} />
+      </VisionEventsPageShell>
     );
   }
 
   return (
-    <div className={ve.page}>
-      <div className={ve.scroll}>
-        <div className={ve.inner}>
-          <div className={ve.column}>
-            <VisionEventsListTitle
-              action={
-                <Button type="button" className="gap-2" onClick={onCreateClick}>
-                  <i className="far fa-plus text-xs" aria-hidden />
-                  创建用例
-                </Button>
-              }
-            />
-
-            <p className={ve.body}>
-              汇总并理解各计算机视觉部署中的运行情况。
-              <a
-                href="https://docs.roboflow.com/deploy/vision-events"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn("ml-1", ve.link)}
-              >
-                了解更多
-              </a>
-            </p>
-
-            <UseCasesTable rows={activeRows} archivedView={false} {...tableProps} />
-
-            {activeRows.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">暂无用例</p>
-            ) : null}
-
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full gap-2 text-muted-foreground hover:text-foreground"
-              onClick={() => setView("archived")}
+    <VisionEventsPageShell
+      header={
+        <>
+          <VisionEventsListTitle
+            action={
+              <Button type="button" className="gap-2" onClick={onCreateClick}>
+                <i className="far fa-plus text-xs" aria-hidden />
+                创建用例
+              </Button>
+            }
+          />
+          <p className={ve.body}>
+            汇总并理解各计算机视觉部署中的运行情况。
+            <a
+              href={VISION_EVENTS_DOCS.overview}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn("ml-1", ve.link)}
             >
-              <i className="far fa-archive text-xs" aria-hidden />
-              查看已归档用例
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+              了解更多
+            </a>
+          </p>
+        </>
+      }
+    >
+      <UseCasesTable rows={activeRows} archivedView={false} {...tableProps} />
+
+      {activeRows.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">暂无用例</p>
+      ) : null}
+
+      <Button
+        type="button"
+        variant="ghost"
+        className="w-full gap-2 text-muted-foreground hover:text-foreground"
+        onClick={() => setView("archived")}
+      >
+        <i className="far fa-archive text-xs" aria-hidden />
+        查看已归档用例
+      </Button>
+    </VisionEventsPageShell>
   );
 }

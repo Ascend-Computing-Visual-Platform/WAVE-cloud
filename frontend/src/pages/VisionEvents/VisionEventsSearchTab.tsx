@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { EmptyStateHero } from "@/components/ui/EmptyStateHero";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
@@ -16,7 +17,7 @@ export function VisionEventsSearchTab({
   const hasEvents = eventCount > 0;
 
   return (
-    <div className={cn(ve.page, "w-full")}>
+    <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
           "flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3 md:px-6",
@@ -66,36 +67,37 @@ export function VisionEventsSearchTab({
                 </li>
               </ul>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
-                <div className="flex size-12 items-center justify-center rounded-full bg-[var(--surface-container-high)]">
-                  <i className="far fa-inbox text-xl text-muted-foreground/60" aria-hidden />
-                </div>
-                <p className={ve.titleSm}>尚无事件</p>
-                <p className={cn("max-w-[280px]", ve.body)}>
-                  向此用例发送事件后，它们会显示在左侧列表中。
-                </p>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="mt-1 h-auto gap-1 p-0 text-xs"
-                  onClick={onSendEvents}
-                >
-                  <i className="far fa-plus text-[10px]" aria-hidden />
-                  发送事件
-                </Button>
-              </div>
+              <EmptyStateHero
+                icon="far fa-inbox"
+                title="尚无事件"
+                titleClassName={ve.titleSm}
+                description="向此用例发送事件后，它们会显示在左侧列表中。"
+                descriptionClassName={ve.body}
+                className="flex-1"
+                action={
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="mt-1 h-auto gap-1 p-0 text-xs"
+                    onClick={onSendEvents}
+                  >
+                    <i className="far fa-plus text-[10px]" aria-hidden />
+                    发送事件
+                  </Button>
+                }
+              />
             )}
           </div>
         </aside>
 
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-background">
-          <div className="flex flex-col items-center gap-3 px-6 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-[var(--surface-container-high)]">
-              <i className="far fa-hand-pointer text-xl text-muted-foreground/60" aria-hidden />
-            </div>
-            <p className={ve.body}>选择一条事件以查看详情</p>
-          </div>
+          <EmptyStateHero
+            icon="far fa-hand-pointer"
+            title="选择一条事件以查看详情"
+            titleClassName={ve.body}
+            className="py-12"
+          />
         </div>
       </div>
     </div>

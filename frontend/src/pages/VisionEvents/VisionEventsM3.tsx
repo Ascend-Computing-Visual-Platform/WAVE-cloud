@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { LineTabs, type LineTabItem } from "@/components/ui/LineTabs";
 import { cn } from "@/lib/utils";
 import { ve } from "./visionEventsM3Classes";
 
@@ -26,85 +27,138 @@ export function VisionEventsListTitle({ action }: { action?: ReactNode }) {
   );
 }
 
+export function VisionEventsPageShell({
+  header,
+  children,
+}: {
+  header?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={ve.page}>
+      <div className={ve.scroll}>
+        <div className={ve.inner}>
+          <div className={ve.column}>
+            {header}
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function VisionEventsBackButton({
+  ariaLabel,
+  onClick,
+}: {
+  ariaLabel: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="tonal"
+      size="icon-sm"
+      className="shrink-0 rounded-full"
+      aria-label={ariaLabel}
+      onClick={onClick}
+    >
+      <i className="far fa-arrow-left text-sm" aria-hidden />
+    </Button>
+  );
+}
+
+export function VisionEventsTabs<const T extends string>({
+  tabs,
+  active,
+  onChange,
+  variant = "underline",
+  className,
+}: {
+  tabs: ReadonlyArray<LineTabItem<T>>;
+  active: T;
+  onChange: (id: T) => void;
+  variant?: "underline" | "segmented";
+  className?: string;
+}) {
+  return (
+    <LineTabs
+      tabs={tabs}
+      active={active}
+      onChange={onChange}
+      variant={variant}
+      className={className}
+    />
+  );
+}
+
+/** @deprecated Use VisionEventsTabs with variant="underline" */
 export function VisionEventsLineTabs<const T extends string>({
   tabs,
   active,
   onChange,
   className,
 }: {
-  tabs: ReadonlyArray<{ readonly id: T; label: string; icon: string }>;
+  tabs: ReadonlyArray<LineTabItem<T>>;
   active: T;
   onChange: (id: T) => void;
   className?: string;
 }) {
   return (
-    <div
-      role="tablist"
-      className={cn("flex gap-0 border-b border-[var(--outline-variant)]", className)}
-    >
-      {tabs.map((t) => {
-        const selected = active === t.id;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            className={cn(
-              "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-[color,background-color] duration-200",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-              selected
-                ? "text-primary after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
-                : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-            )}
-            onClick={() => onChange(t.id)}
-          >
-            <i className={cn("far text-xs", t.icon)} aria-hidden />
-            {t.label}
-          </button>
-        );
-      })}
-    </div>
+    <VisionEventsTabs
+      tabs={tabs}
+      active={active}
+      onChange={onChange}
+      variant="underline"
+      className={className}
+    />
   );
 }
 
-/** M3 分段 Tab（接入方式：工作流 / API / 边缘） */
+/** @deprecated Use VisionEventsTabs with variant="segmented" */
 export function VisionEventsSegmentedTabs<const T extends string>({
   tabs,
   active,
   onChange,
 }: {
-  tabs: ReadonlyArray<{ readonly id: T; label: string; icon: string }>;
+  tabs: ReadonlyArray<LineTabItem<T>>;
   active: T;
   onChange: (id: T) => void;
 }) {
   return (
+    <VisionEventsTabs tabs={tabs} active={active} onChange={onChange} variant="segmented" />
+  );
+}
+
+export function VisionEventsGuideSteps({
+  steps,
+  className,
+}: {
+  steps: readonly ReactNode[];
+  className?: string;
+}) {
+  return (
+    <ol className={cn("flex flex-col gap-2 pt-0.5", className)}>
+      {steps.map((text, i) => (
+        <li key={i} className="flex gap-3">
+          <span className={ve.stepBadge} aria-hidden>
+            {i + 1}
+          </span>
+          <div className={cn("flex-1", ve.body)}>{text}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function VisionEventsWireUpPanel({ children }: { children: ReactNode }) {
+  return (
     <div
-      role="tablist"
-      className="flex gap-1 rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-[var(--surface-container-highest)] p-1"
+      role="tabpanel"
+      className="flex flex-col gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-4"
     >
-      {tabs.map((t) => {
-        const selected = active === t.id;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium transition-[background-color,color] duration-200",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              selected
-                ? "bg-card text-primary shadow-none"
-                : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-            )}
-            onClick={() => onChange(t.id)}
-          >
-            <i className={cn("far text-xs", t.icon)} aria-hidden />
-            {t.label}
-          </button>
-        );
-      })}
+      {children}
     </div>
   );
 }
@@ -142,16 +196,7 @@ export function VisionEventsDetailBreadcrumb({
   return (
     <div className="flex flex-wrap items-start gap-4">
       <div className="flex min-w-0 flex-1 items-center gap-3 pb-2 pt-2 md:pt-4">
-        <Button
-          type="button"
-          variant="tonal"
-          size="icon-sm"
-          className="shrink-0 rounded-full"
-          aria-label="返回视觉事件列表"
-          onClick={onBack}
-        >
-          <i className="far fa-arrow-left text-sm" aria-hidden />
-        </Button>
+        <VisionEventsBackButton ariaLabel="返回视觉事件列表" onClick={onBack} />
         <div className="flex min-w-0 flex-1 flex-col truncate">
           <span className={cn(ve.label, "normal-case tracking-normal")}>视觉事件</span>
           <span className={cn(ve.titleMd, "truncate")} title={useCaseName}>
