@@ -45,10 +45,13 @@
 | `/workflows` | 工作流列表 | `WorkflowsListPage` |
 | `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
 | `/copilot` | Copilot | 支持 `?session=` |
-| `/deploy` | 部署 | Deploy 分段面板 |
+| `/deploy` | 部署 | Deploy 分段面板（工作流列表、API Key） |
+| `/universe`、`/universe/:id` | Universe | 对接 `api/datasets` 列表与详情 |
+| `/workspace-settings/*` | 工作区设置 | account / members / teams / roles / trash / plan |
+| `/workspace-settings/teams/:teamSlug` | 团队详情 | 成员与项目权限 |
 | `/login`、`/auth/callback` | 登录 / OAuth | [`pages/auth/`](../frontend/src/pages/auth/) |
 
-未注册路由的 ML 前端页（数据集、标注、训练监控等）已移除；对应 API 客户端（`api/datasets.ts` 等）仍保留供 Copilot / Mock 使用。
+未注册路由的 ML 专页（AnnotatePage、JobsPage、MonitorPage 等）已移除；`api/datasets.ts`、`api/jobs.ts` 等仍保留供 Copilot / Mock；Universe 与设置 Tab 已对接后端。
 
 ### 动效与目录
 
@@ -70,8 +73,13 @@
 | `api/workflowChat.ts` | `POST /workflows/chat`、按 slug 存取 | Workflows 编辑器 |
 | `api/workflows.ts` | 工作流列表 CRUD | Workflows 列表 |
 | `api/workflow.ts` | 校验 | 运行侧栏 |
-| `api/deploy.ts` | 推理 | Run / Preview |
+| `api/deploy.ts` | 推理、Deploy Key | Run / Deploy |
 | `api/copilot.ts` | Copilot SSE | Home、Copilot |
+| `api/teams.ts` | 团队 CRUD、权限 | Workspace Settings |
+| `api/roles.ts` | 自定义角色 | Workspace Settings |
+| `api/workspaces.ts` | tier、trash、重命名 | Plan、Trash |
+| `api/datasets.ts` | 数据集列表/详情 | Universe |
+| `api/auth.ts` | `getMe` | Account 设置 |
 
 ## Workflows（Solutions 布局）
 
