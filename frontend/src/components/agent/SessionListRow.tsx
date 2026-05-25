@@ -1,13 +1,20 @@
 import {
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
+import { ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
 import { cn } from "@/lib/utils";
+import { notifyComingSoon } from "@/lib/uiFeedback";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import type { CopilotSessionSummary } from "@/types/api";
+
+const sessionMenuClass = cn(
+  "!min-w-[12rem]",
+  "[&_[role=menuitem]]:max-w-none",
+  "[&_span]:max-w-none [&_span]:overflow-visible [&_span]:whitespace-nowrap",
+);
 
 function sessionTitle(session: CopilotSessionSummary, emptyLabel: string): string {
   const text = session.goal_text?.trim();
@@ -77,14 +84,25 @@ export function SessionListRow({
               size="icon-sm"
               className="text-muted-foreground hover:border-border hover:bg-[var(--state-hover)]"
               aria-label="更多操作"
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
             >
               <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onClick={() => onOpen(session.id)}>打开对话</DropdownMenuItem>
-          </DropdownMenuContent>
+          <ShellMenuPanel anchor="bottom end" variant="compact" className={sessionMenuClass}>
+            <ShellListMenuItem
+              icon="fa-pen"
+              label="重命名"
+              onClick={() => notifyComingSoon("重命名对话")}
+            />
+            <ShellListMenuItem
+              icon="fa-trash"
+              label="删除"
+              danger
+              onClick={() => notifyComingSoon("删除对话")}
+            />
+          </ShellMenuPanel>
         </DropdownMenu>
       </div>
     </div>
