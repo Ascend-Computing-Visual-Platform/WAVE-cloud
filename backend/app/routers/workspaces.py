@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import User, Workspace, WorkspaceInvite, WorkspaceMember
+from app.db_models import Project, SavedWorkflow, User, Workspace, WorkspaceInvite, WorkspaceMember
 from app.dependencies import get_current_user
 from app.routers._workspace_utils import (
     get_workspace_by_slug,
@@ -355,3 +355,74 @@ def join_workspace(
     inv.used_by = user.id
     db.commit()
     return {"ok": True, "data": _workspace_dict(ws)}
+
+
+def _workspace_project_ids(db: Session, workspace_id: int) -> list[int]:
+    rows = db.execute(
+        select(Project.id).where(Project.workspace_id == workspace_id)
+    ).scalars().all()
+    return list(rows)
+
+
+@router.get("/{slug}/trash")
+def list_workspace_trash(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    project_ids = _workspace_project_ids(db, ws.id)
+    scope = [SavedWorkflow.project_id.is_(None)]
+    if project_ids:
+        scope.append(SavedWorkflow.project_id.in_(project_ids))
+    rows = db.scalars(
+        select(SavedWorkflow)
+        .where(
+            SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.isnot(None),
+            or_(*scope),
+        )
+        .order_by(SavedWorkflow.deleted_at.desc())
+    ).all()
+    items = [
+        {
+            "type": "workflow",
+            "id": r.id,
+            "url_slug": r.url_slug,
+            "name": r.name,
+            "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
+        }
+        for r in rows
+    ]
+    return {"ok": True, "data": {"items": items, "count": len(items)}}
+
+
+@router.post("/{slug}/trash/{item_type}/{item_id}/restore")
+def restore_trash_item(
+    slug: str,
+    item_type: str,
+    item_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    if item_type != "workflow":
+        raise HTTPException(status_code=400, detail="不支持的资源类型")
+    row = db.scalar(
+        select(SavedWorkflow).where(
+            SavedWorkflow.id == item_id,
+            SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.isnot(None),
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="回收站中未找到该项")
+    project_ids = _workspace_project_ids(db, ws.id)
+    scope = row.project_id is None or row.project_id in project_ids
+    if not scope:
+        raise HTTPException(status_code=403, detail="无权恢复该项")
+    row.deleted_at = None
+    db.commit()
+    return {"ok": True, "data": {"restored": True, "type": item_type, "id": item_id}}
