@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
-import { VisionEventsWireUpTabs } from "./VisionEventsSendEventsStep";
+import { VisionEventsWireUpTabs } from "./VisionEventsWireUp";
 import { VisionEventsSearchTab } from "./VisionEventsSearchTab";
 import {
   VisionEventsDetailBreadcrumb,
-  VisionEventsLineTabs,
   VisionEventsStatusBanner,
+  VisionEventsTabs,
 } from "./VisionEventsM3";
+import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
 import { ve } from "./visionEventsM3Classes";
 
 type DetailTab = "overview" | "search";
@@ -30,7 +31,7 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
       <>
         <Button variant="outline" size="sm" className="gap-2 rounded-full" asChild>
           <a
-            href="https://docs.roboflow.com/developer/rest-api/vision-events/create-a-vision-event"
+            href={VISION_EVENTS_DOCS.createEventApi}
             target="_blank"
             rel="noopener noreferrer"
             title="Vision Events API 参考"
@@ -41,7 +42,7 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
         </Button>
         <Button variant="outline" size="sm" className="gap-2 rounded-full" asChild>
           <a
-            href="https://docs.roboflow.com/deploy/vision-events/query-events"
+            href={VISION_EVENTS_DOCS.queryEvents}
             target="_blank"
             rel="noopener noreferrer"
             title="查询事件文档"
@@ -73,10 +74,11 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
             actions={searchActions}
           />
         </div>
-        <VisionEventsLineTabs
+        <VisionEventsTabs
           tabs={PAGE_TABS}
           active={tab}
           onChange={(id) => setTab(id)}
+          variant="underline"
           className="px-4 md:px-6"
         />
       </div>
@@ -104,39 +106,40 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
                 </VisionEventsStatusBanner>
               ) : null}
 
-              <div className="flex flex-col gap-1.5">
-                <h2 className={ve.titleSm}>
-                  {waitingForEvents ? (
-                    <>
-                      发送第一个事件到{" "}
-                      <span className="text-primary">{useCase.name}</span>
-                    </>
-                  ) : (
-                    <>用例概览</>
-                  )}
-                </h2>
-                <p className={ve.body}>
-                  {waitingForEvents
-                    ? "按下方方式接入，也可随时从用例菜单返回此处。"
-                    : `已收到 ${useCase.eventCount} 条事件。`}
-                </p>
-              </div>
-
               {waitingForEvents ? (
-                <VisionEventsWireUpTabs useCaseName={useCase.name} />
+                <VisionEventsWireUpTabs
+                  useCaseName={useCase.name}
+                  header={
+                    <div className="flex flex-col gap-1.5">
+                      <h2 className={ve.titleSm}>
+                        发送第一个事件到{" "}
+                        <span className="text-primary">{useCase.name}</span>
+                      </h2>
+                      <p className={ve.body}>
+                        按下方方式接入，也可随时从用例菜单返回此处。
+                      </p>
+                    </div>
+                  }
+                />
               ) : (
-                <div className={cn(ve.panel, "p-4")}>
-                  <p className={ve.body}>
-                    事件时间线将在后端接入后展示。
-                    <button
-                      type="button"
-                      className={cn("ml-1", ve.link)}
-                      onClick={() => setTab("search")}
-                    >
-                      在搜索中查看
-                    </button>
-                  </p>
-                </div>
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <h2 className={ve.titleSm}>用例概览</h2>
+                    <p className={ve.body}>已收到 {useCase.eventCount} 条事件。</p>
+                  </div>
+                  <div className={cn(ve.panel, "p-4")}>
+                    <p className={ve.body}>
+                      事件时间线将在后端接入后展示。
+                      <button
+                        type="button"
+                        className={cn("ml-1", ve.link)}
+                        onClick={() => setTab("search")}
+                      >
+                        在搜索中查看
+                      </button>
+                    </p>
+                  </div>
+                </>
               )}
             </div>
           </div>

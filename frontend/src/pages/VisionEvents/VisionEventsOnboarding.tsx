@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { VISION_FEATURES } from "./visionEventsData";
+import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
 import { VisionEventsPreview, VisionFeatureList } from "./VisionEventsIntro";
 
 export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => void }) {
@@ -28,7 +29,7 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
               <p className="text-base text-foreground">
                 将模型预测转化为洞察。
                 <a
-                  href="https://docs.roboflow.com/deploy/vision-events"
+                  href={VISION_EVENTS_DOCS.overview}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="ml-1 text-primary underline-offset-4 hover:underline"
