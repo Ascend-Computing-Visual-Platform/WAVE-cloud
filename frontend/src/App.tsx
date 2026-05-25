@@ -124,6 +124,7 @@ export default function App() {
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
               <Route path="vision-events" element={<VisionEventsPage />} />
+              <Route path="vision-events/:useCaseId" element={<VisionEventsPage />} />
               <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
               <Route path="join/:token" element={<JoinWorkspacePage />} />
