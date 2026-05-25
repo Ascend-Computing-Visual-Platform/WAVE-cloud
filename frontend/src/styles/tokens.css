@@ -17,11 +17,11 @@
   --color-nav-text: #49454f;
   --color-nav-text-active: #4c1d95;
 
-  /* Credits / tertiary strip */
-  --color-credits-bg: #fff8e1;
-  --color-credits-bg-hover: #ffecb3;
-  --color-credits-border: #ffc107;
-  --color-credits-divider: #ffe082;
+  /* Credits / tertiary strip (M3 surface-variant) */
+  --color-credits-bg: #e7e0ec;
+  --color-credits-bg-hover: #cac4d0;
+  --color-credits-border: #79747e;
+  --color-credits-divider: #79747e;
 
   /* Legacy aliases */
   --color-bg-main: #fef7ff;
@@ -132,6 +132,12 @@
   --color-nav-item-active: #4a4458;
   --color-nav-text: #cac4d0;
   --color-nav-text-active: #e8def8;
+
+  /* Credits / tertiary strip (M3 surface-variant dark) */
+  --color-credits-bg: #49454f;
+  --color-credits-bg-hover: #79747e;
+  --color-credits-border: #cac4d0;
+  --color-credits-divider: #cac4d0;
 
   --color-bg-main: #1d1b20;
   --color-bg-muted: #2b2930;
