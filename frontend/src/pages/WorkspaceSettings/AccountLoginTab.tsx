@@ -4,7 +4,7 @@ import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { disconnectSocket } from "@/socket/socketClient";
+import { clearAuthSession } from "@/lib/authSession";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
@@ -66,12 +66,7 @@ export function AccountLoginTab() {
   });
 
   const signOut = useCallback(() => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("username");
-    localStorage.removeItem("avatar_url");
-    localStorage.removeItem("user_email");
-    localStorage.removeItem("auth_provider");
-    disconnectSocket();
+    clearAuthSession();
     void navigate("/login", { replace: true });
   }, [navigate]);
 
