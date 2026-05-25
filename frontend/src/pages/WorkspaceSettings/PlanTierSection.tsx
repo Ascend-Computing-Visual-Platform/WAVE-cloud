@@ -22,7 +22,7 @@ export function PlanTierSection({
   selectedPack: number;
   onSelectPack: (index: number) => void;
 }) {
-  const pack = PREPAID_PACKS[selectedPack]!;
+  const pack = PREPAID_PACKS[selectedPack];
 
   return (
   <>

@@ -52,7 +52,7 @@ export function WorkspaceSettingsLayout() {
 
   function openWorkspace(slug: string) {
     setActiveWorkspaceId(slug);
-    navigate("/workspace-settings/members");
+    void navigate("/workspace-settings/members");
   }
 
   return (

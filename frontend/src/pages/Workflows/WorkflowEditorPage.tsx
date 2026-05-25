@@ -67,7 +67,7 @@ export function WorkflowEditorPage() {
               size="icon-sm"
               className="!rounded-[var(--radius-sm)]"
               aria-label="Back to solutions"
-              onClick={() => navigate("/workflows")}
+              onClick={() => { void navigate("/workflows"); }}
             >
               <i className="far fa-arrow-left" />
             </Button>
@@ -269,7 +269,7 @@ export function WorkflowEditorPage() {
       <AgentChatHistory
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
-        onSelect={(id) => navigate(`/copilot?session=${encodeURIComponent(id)}`)}
+        onSelect={(id) => { void navigate(`/copilot?session=${encodeURIComponent(id)}`); }}
       />
     </div>
   );

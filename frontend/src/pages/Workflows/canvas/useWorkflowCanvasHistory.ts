@@ -30,7 +30,7 @@ export function useWorkflowCanvasHistory(
 
   const undo = useCallback(() => {
     if (!past.length) return;
-    const prev = past[past.length - 1]!;
+    const prev = past[past.length - 1];
     setPast((p) => p.slice(0, -1));
     setFuture((f) => [{ nodes, edges }, ...f]);
     restoreFlow(prev);
@@ -38,7 +38,7 @@ export function useWorkflowCanvasHistory(
 
   const redo = useCallback(() => {
     if (!future.length) return;
-    const next = future[0]!;
+    const next = future[0];
     setFuture((f) => f.slice(1));
     setPast((p) => [...p, { nodes, edges }]);
     restoreFlow(next);

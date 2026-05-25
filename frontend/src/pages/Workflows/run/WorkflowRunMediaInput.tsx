@@ -189,7 +189,6 @@ function SidebarFileDropzone({
           htmlFor={fileInputId}
           data-walkthrough="choose-file-label"
           className="flex w-full cursor-pointer items-center justify-center rounded-lg border border-primary/30 bg-card px-4 py-3 text-sm font-medium text-primary transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          onClick={(e) => e.stopPropagation()}
         >
           <i className="fas fa-upload mr-2" aria-hidden />
           Choose Image or Video
@@ -200,7 +199,6 @@ function SidebarFileDropzone({
         placeholder="Enter Image URL"
         type="text"
         value={url}
-        onClick={(e) => e.stopPropagation()}
         onChange={(e) => setUrl(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") onUrlSubmit();
@@ -236,10 +234,7 @@ function PreviewFileDropzone({
   onUrlSubmit: () => void;
 }) {
   return (
-    <div
-      className="flex h-full min-h-0 w-full flex-1 flex-col items-center justify-center gap-4"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col items-center justify-center gap-4">
       {previewUrl ? (
         <img
           src={previewUrl}

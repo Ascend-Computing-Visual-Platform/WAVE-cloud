@@ -47,7 +47,7 @@ export function AccountLoginTab() {
     localStorage.removeItem("user_email");
     localStorage.removeItem("auth_provider");
     disconnectSocket();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
   }, [navigate]);
 
   function onPrivacyChange(checked: boolean) {

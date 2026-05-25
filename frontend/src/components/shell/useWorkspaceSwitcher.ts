@@ -21,7 +21,7 @@ export function useWorkspaceSwitcher() {
         const stored = getActiveWorkspaceId();
         const valid = stored && list.some((w) => w.slug === stored);
         if (list.length && !valid) {
-          const first = list[0]!.slug;
+          const first = list[0].slug;
           setActiveWorkspaceId(first);
           setActiveSlug(first);
         }

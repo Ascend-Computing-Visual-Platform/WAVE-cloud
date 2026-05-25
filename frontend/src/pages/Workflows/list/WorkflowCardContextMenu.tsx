@@ -52,7 +52,7 @@ export function WorkflowCardContextMenu({
           <ShellListMenuItem
             icon="fa-gear"
             label="配置工作流"
-            onClick={() => navigate(href)}
+            onClick={() => { void navigate(href); }}
           />
           <ShellListMenuItem
             icon="fa-clone"

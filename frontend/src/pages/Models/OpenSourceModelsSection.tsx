@@ -27,7 +27,7 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
 
   function onUseModel() {
     toast.success(`已选择 ${model.name}${variant ? ` (${variant})` : ""}`);
-    navigate("/workflows");
+    void navigate("/workflows");
   }
 
   const iconClass = model.iconBrand ? `fa-brands ${model.icon}` : `far ${model.icon}`;

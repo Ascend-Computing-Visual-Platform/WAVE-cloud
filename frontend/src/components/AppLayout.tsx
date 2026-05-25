@@ -12,7 +12,7 @@ function layoutMode(
   if (pathname.startsWith("/home")) return "home";
   if (/^\/workflows\/[^/]+/.test(pathname)) return "workflowEditor";
   if (pathname === "/workflows" || pathname === "/workflows/") return "workflowsList";
-  if (pathname === "/projects" || pathname.startsWith("/projects")) return "projects";
+  if (pathname === "/projects" || pathname.startsWith("/projects/")) return "projects";
   if (pathname.startsWith("/models")) return "modelsList";
   if (pathname.startsWith("/deploy")) return "deployList";
   if (pathname.startsWith("/vision-events")) return "visionEvents";

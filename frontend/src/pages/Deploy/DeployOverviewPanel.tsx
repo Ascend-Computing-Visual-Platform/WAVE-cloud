@@ -156,7 +156,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               API Key
               <i className="far fa-copy text-xs" aria-hidden />
             </Button>
-            <Button size="icon-sm" variant="outline" aria-label="新建部署" onClick={() => navigate("/workflows")}>
+            <Button size="icon-sm" variant="outline" aria-label="新建部署" onClick={() => { void navigate("/workflows"); }}>
               <i className="far fa-plus" aria-hidden />
             </Button>
           </div>
@@ -179,7 +179,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
                       <button
                         type="button"
                         className="group flex min-w-0 items-center gap-3 text-left"
-                        onClick={() => navigate("/workflows")}
+                        onClick={() => { void navigate("/workflows"); }}
                       >
                         <i className="far fa-network-wired shrink-0 text-muted-foreground" aria-hidden />
                         <span className="truncate font-medium text-foreground group-hover:underline">

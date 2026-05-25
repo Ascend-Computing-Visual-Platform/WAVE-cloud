@@ -26,7 +26,7 @@ export function JoinWorkspacePage() {
           localStorage.setItem("active_workspace_slug", ws.slug);
         }
         toast.success(`已加入工作区 ${ws.display_name ?? ""}`.trim());
-        navigate("/workspace-settings/members", { replace: true });
+        void navigate("/workspace-settings/members", { replace: true });
       })
       .catch((e) => {
         if (!cancelled) {

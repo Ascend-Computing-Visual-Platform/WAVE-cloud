@@ -55,7 +55,7 @@ export function BuilderAssistMenu({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const active = MODES.find((m) => m.id === mode) ?? MODES[2]!;
+  const active = MODES.find((m) => m.id === mode) ?? MODES[2];
 
   useEffect(() => {
     saveBuilderAssistMode(mode);
