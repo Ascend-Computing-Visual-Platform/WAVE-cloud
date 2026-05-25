@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   PLAN_FEATURES,
@@ -15,12 +16,16 @@ import { SettingsRowIcon } from "./SettingsRowIcon";
 
 export function PlanTierSection({
   planName,
+  planTier,
   selectedPack,
   onSelectPack,
+  onChangePlan,
 }: {
   planName: string;
+  planTier: "standard" | "business";
   selectedPack: number;
   onSelectPack: (index: number) => void;
+  onChangePlan?: () => void | Promise<void>;
 }) {
   const pack = PREPAID_PACKS[selectedPack];
 
@@ -69,9 +74,15 @@ export function PlanTierSection({
           variant="default"
           size="sm"
           className="shrink-0 self-start lg:self-center"
-          onClick={() => notifyComingSoon("Change Plan")}
+          onClick={() => {
+            if (!onChangePlan) {
+              toast.message("当前无法切换套餐");
+              return;
+            }
+            void onChangePlan();
+          }}
         >
-          Change Plan
+          Change Plan ({planTier === "business" ? "Business" : "Standard"})
         </Button>
       </div>
 
