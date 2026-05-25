@@ -37,7 +37,6 @@ from app.routers import (
     train,
     workflows_api,
     teams,
-    workflows,
     workspaces,
 )
 from app.services.tier_errors import (
@@ -206,7 +205,6 @@ api.include_router(
     custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
 )
 api.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-api.include_router(workflows.router, tags=["workflows"])
 app.include_router(api)
 
 
