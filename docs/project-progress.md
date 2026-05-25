@@ -74,14 +74,14 @@ pie title 四层能力加权完成度（估算）
 
 | 愿景能力 | 状态 | 本仓库实现 |
 |----------|------|------------|
-| 数据集标注、大图预览 | 🟢 | `AnnotatePage`、`/api/datasets` 上传/预签名/标注任务 |
+| 数据集标注、大图预览 | 🟡 | `/api/datasets` 已通；Universe 列表/详情已对接；独立 `AnnotatePage` 已移除 |
 | 低代码图元编辑器 (React-Flow) | 🟡 | `GraphEditorPage` + xyflow；DSL 提交有，**翻译为 stub** |
-| 看板监控 (Loss/日志) | 🟢 | `MonitorPage`：任务选择、`job_subscribe`、按 job 过滤、Socket 状态 |
-| 任务与迁移 UI | 🟢 | `JobsPage`：创建（含 commit）、**本地运行**、监控链接、迁移云端 |
+| 看板监控 (Loss/日志) | 🟡 | Socket `job_subscribe` 已实现；`MonitorPage` UI 已移除 |
+| 任务与迁移 UI | 🟡 | `/api/jobs` 完整；`JobsPage` UI 已移除 |
 | 模型文件管理 | 🟢 | `ModelsPage` + `/api/models` |
-| 训练仓库绑定 | 🟡 | `TrainReposPage`；元数据无 token 时为 stub |
+| 训练仓库绑定 | 🟡 | `/api/train/repos`；`TrainReposPage` UI 已移除 |
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
-| 工作区 / 项目 / Workflows UI | 🟡 | `/workspaces`、`/projects`、`/workflows`（Roboflow 风格）；`pages/Workflows/` 已按 `list/`、`editor/`、`canvas/`、`run/` 分子目录；设置 Tab 为占位 |
+| 工作区 / 项目 / Workflows UI | 🟢 | `/workspaces`、`/projects`、`/workflows`；设置 Tab（Teams/Roles/Trash/Plan）已对接后端；遗留 `/api/chat` 路由已删除 |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
 **前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
