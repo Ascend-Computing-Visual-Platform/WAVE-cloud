@@ -278,6 +278,52 @@ export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
 
+export type TrashItem = {
+  type: string;
+  id: string;
+  url_slug?: string;
+  name: string;
+  deleted_at: string | null;
+};
+
+export type TrashPayload = {
+  items: TrashItem[];
+  count: number;
+};
+
+export async function listWorkspaceTrash(slug: string): Promise<TrashPayload> {
+  return unwrapApi(api.get<ApiEnvelope<TrashPayload>>(`/workspaces/${slug}/trash`));
+}
+
+export async function restoreTrashItem(
+  slug: string,
+  itemType: string,
+  itemId: string,
+): Promise<void> {
+  await unwrapApi(
+    api.post<ApiEnvelope<{ restored: boolean }>>(
+      `/workspaces/${slug}/trash/${itemType}/${itemId}/restore`,
+    ),
+  );
+}
+
+export async function updateWorkspace(
+  slug: string,
+  payload: { display_name?: string; description?: string },
+): Promise<WorkspaceDetail> {
+  const row = await unwrapApi(
+    api.put<ApiEnvelope<WorkspaceApiRow & { my_role?: string }>>(`/workspaces/${slug}`, payload),
+  );
+  return {
+    id: String(row.id),
+    name: row.display_name ?? row.name ?? row.slug,
+    slug: row.slug,
+    plan: row.plan ?? "Free",
+    member_count: row.member_count ?? 0,
+    my_role: row.my_role,
+  };
+}
+
 export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
   if (isMockEnabled()) {
     return {
