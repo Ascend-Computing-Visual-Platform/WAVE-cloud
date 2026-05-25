@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.db_models import SavedWorkflow, User, Workspace, WorkspaceMember
+from app.db_models import User, Workspace, WorkspaceMember
 
 
 def _register(client: TestClient, username: str) -> str:
@@ -34,7 +34,9 @@ def _workspace(db: Session, owner: User, slug: str = "acme") -> Workspace:
     return ws
 
 
-def test_workflow_soft_delete_and_trash_restore(client: TestClient, db: Session) -> None:
+def test_workflow_soft_delete_and_trash_restore(
+    client: TestClient, db: Session
+) -> None:
     token = _register(client, "trash_user")
     h = _headers(token)
     owner = db.query(User).filter(User.username == "trash_user").one()
