@@ -71,6 +71,44 @@ def list_datasets(
     return {"ok": True, "data": out}
 
 
+@router.get("/{dataset_id}")
+def get_dataset(
+    dataset_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    d = db.get(Dataset, dataset_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_read(db, user, d)
+    cnt = db.execute(
+        select(func.count())
+        .select_from(DatasetImage)
+        .where(DatasetImage.dataset_id == d.id)
+    ).scalar_one()
+    label_config = None
+    if d.label_config_json:
+        try:
+            label_config = json.loads(d.label_config_json)
+        except json.JSONDecodeError:
+            label_config = None
+    return {
+        "ok": True,
+        "data": {
+            "id": d.id,
+            "name": d.name,
+            "image_count": int(cnt or 0),
+            "updated_at": (
+                d.updated_at.isoformat()
+                if d.updated_at
+                else d.created_at.isoformat()
+            ),
+            "wave_project_id": d.wave_project_id,
+            "label_config": label_config,
+        },
+    }
+
+
 @router.post("")
 def create_dataset(
     body: DatasetCreate,
