@@ -89,6 +89,7 @@ _TRAINING_JOB_MISSING_COLUMNS = {
 # Columns added to saved_workflows after the initial schema
 _SAVED_WORKFLOW_MISSING_COLUMNS = {
     "url_slug": "VARCHAR(256)",
+    "deleted_at": "DATETIME",
 }
 
 
