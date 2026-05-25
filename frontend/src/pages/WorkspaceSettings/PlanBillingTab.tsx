@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { toast } from "sonner";
 import {
   getWorkspace,
@@ -33,11 +33,13 @@ export function WorkspacePlanBillingTab() {
   useEffect(() => {
     if (!wsSlug) return;
     let cancelled = false;
-    void refresh().catch(() => {
-      if (!cancelled) {
-        setWorkspaceName("Workspace");
-        setPlanName("Public Plan");
-      }
+    startTransition(() => {
+      void refresh().catch(() => {
+        if (!cancelled) {
+          setWorkspaceName("Workspace");
+          setPlanName("Public Plan");
+        }
+      });
     });
     return () => {
       cancelled = true;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { toast } from "sonner";
 import { createCustomRole, listCustomRoles, type CustomRoleItem } from "@/api/roles";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
@@ -36,7 +36,9 @@ export function WorkspaceRolesTab() {
   }, [wsSlug]);
 
   useEffect(() => {
-    void refresh();
+    startTransition(() => {
+      void refresh();
+    });
   }, [refresh]);
 
   async function handleCreate() {

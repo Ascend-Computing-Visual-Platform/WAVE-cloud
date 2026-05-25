@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { toast } from "sonner";
 import {
   getWorkspace,
@@ -55,7 +55,9 @@ export function WorkspaceTrashTab() {
   }, [wsSlug]);
 
   useEffect(() => {
-    void refresh();
+    startTransition(() => {
+      void refresh();
+    });
   }, [refresh]);
 
   async function onRestore(item: TrashItem) {
