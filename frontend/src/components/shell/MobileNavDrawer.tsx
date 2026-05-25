@@ -8,7 +8,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import { CreditsBar } from "./CreditsBar";
 import { ThemeToggle } from "./ThemeToggle";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { disconnectSocket } from "@/socket/socketClient";
+import { clearAuthSession } from "@/lib/authSession";
 
 export function MobileNavDrawer({
   open,
@@ -21,9 +21,7 @@ export function MobileNavDrawer({
   const username = getSessionUsername();
 
   function signOut() {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("username");
-    disconnectSocket();
+    clearAuthSession();
     void navigate("/login", { replace: true });
     onClose();
   }
