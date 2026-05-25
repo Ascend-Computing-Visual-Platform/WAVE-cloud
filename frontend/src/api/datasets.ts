@@ -19,6 +19,22 @@ import type {
   PresignResponse,
 } from "@/types/api";
 
+export type DatasetDetail = DatasetItem & {
+  label_config?: { labels?: string[] } | null;
+  wave_project_id?: number | null;
+};
+
+export async function getDataset(datasetId: string): Promise<DatasetDetail> {
+  if (isMockEnabled()) {
+    const res = await mockDatasets();
+    if (!res.ok) throw new Error(res.error);
+    const found = res.data.find((d) => d.id === datasetId);
+    if (!found) throw new Error("数据集不存在");
+    return { ...found, label_config: null, wave_project_id: null };
+  }
+  return unwrapApi(api.get<ApiEnvelope<DatasetDetail>>(`/datasets/${datasetId}`));
+}
+
 export async function listDatasets(): Promise<DatasetItem[]> {
   if (isMockEnabled()) {
     const res = await mockDatasets();
