@@ -123,9 +123,9 @@ export function AgentChatLayout({
           </div>
         </div>
 
-        <section className="relative flex min-h-0 flex-1 flex-col border-gray-200 bg-white dark:border-border dark:bg-background">
-          <header className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex dark:bg-background">
-            <p className="flex-1 truncate text-sm font-normal text-gray-900 dark:text-foreground">{title}</p>
+        <section className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
+          <header className="hidden h-12 shrink-0 items-center gap-2 bg-background px-4 md:flex">
+            <p className="flex-1 truncate text-sm font-normal text-foreground">{title}</p>
             <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
               <a href="mailto:support@wave.local" aria-label="Feedback">
                 <i className="far fa-comment-smile" aria-hidden />
@@ -150,6 +150,13 @@ export function AgentChatLayout({
               onStop={busy ? onStop : undefined}
               busy={busy}
               disabled={waitingApproval}
+              messageCount={session?.messages.length ?? 0}
+              totalChars={
+                session?.messages.reduce(
+                  (n, m) => n + (m.content?.text?.toString().length ?? 0),
+                  0,
+                ) ?? 0
+              }
             />
           </div>
         </section>
@@ -186,6 +193,12 @@ export function AgentChatLayout({
         >
           <i className="far fa-clock-rotate-left text-base" aria-hidden />
         </button>
+        <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
+          <a href="mailto:support@wave.local" aria-label="Feedback">
+            <i className="far fa-comment-smile" aria-hidden />
+            <span>Feedback</span>
+          </a>
+        </Button>
       </div>
 
       <AgentChatHistory
