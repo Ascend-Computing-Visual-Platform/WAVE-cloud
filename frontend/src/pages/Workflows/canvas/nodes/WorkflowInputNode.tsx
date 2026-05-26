@@ -9,7 +9,7 @@ import {
   WORKFLOW_NODE_HEADER,
   WORKFLOW_NODE_HELP_BTN,
   WORKFLOW_NODE_ICON_BOX,
-} from "../nodeChrome";
+} from "../workflowNodeChrome";
 
 export function WorkflowInputNode({ data }: NodeProps<Node<RFNodeData>>) {
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
