@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { openProductFeedback } from "@/lib/uiFeedback";
@@ -15,6 +16,8 @@ import { WorkflowMainColumn } from "./WorkflowMainColumn";
 import { useWorkflowEditorLoad } from "./useWorkflowEditorLoad";
 
 export function WorkflowEditorPage() {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const { urlSlug } = useParams();
   const navigate = useNavigate();
 
@@ -36,7 +39,7 @@ export function WorkflowEditorPage() {
     clearMessages();
     setSidebarOpen(true);
     setMobileTab("chat");
-    toast.success("已开始新对话");
+    toast.success(t("newChatStarted"));
   };
 
   const handleConversationHistory = () => {
@@ -66,14 +69,14 @@ export function WorkflowEditorPage() {
               variant="ghost"
               size="icon-sm"
               className="!rounded-[var(--radius-sm)]"
-              aria-label="Back to solutions"
+              aria-label={t("backToSolutions")}
               onClick={() => { void navigate("/workflows"); }}
             >
               <i className="far fa-arrow-left" />
             </Button>
-            <Button type="button" size="xs" aria-label="New conversation" onClick={handleNewChat}>
+            <Button type="button" size="xs" aria-label={t("newConversation")} onClick={handleNewChat}>
               <i className="fas fa-plus" />
-              New Chat
+              {t("newChat")}
             </Button>
           </div>
           <div className="flex items-center gap-2">
@@ -82,7 +85,7 @@ export function WorkflowEditorPage() {
               variant="ghost"
               size="icon-sm"
               className="!rounded-[var(--radius-sm)]"
-              aria-label="Conversation history"
+              aria-label={t("conversationHistory")}
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left" />
@@ -115,7 +118,7 @@ export function WorkflowEditorPage() {
             <Button
               type="button"
               size="icon-xs"
-              aria-label="New conversation"
+              aria-label={t("newConversation")}
               onClick={handleNewChat}
             >
               <i className="fas fa-plus" />
@@ -125,7 +128,7 @@ export function WorkflowEditorPage() {
               variant="ghost"
               size="icon-sm"
               className="!rounded-[var(--radius-sm)]"
-              aria-label="Conversation history"
+              aria-label={t("conversationHistory")}
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left" />
@@ -133,7 +136,7 @@ export function WorkflowEditorPage() {
           </div>
           <div className="flex flex-1 flex-col items-center justify-end gap-1">
             <Button variant="ghost" size="icon-sm" className="!rounded-[var(--radius-sm)]" asChild>
-              <Link to="/workflows" aria-label="Back to solutions">
+              <Link to="/workflows" aria-label={t("backToSolutions")}>
                 <i className="far fa-arrow-left" />
               </Link>
             </Button>
@@ -182,7 +185,7 @@ export function WorkflowEditorPage() {
         <div className="relative flex shrink-0 items-center gap-2 border-t border-border bg-background px-2 py-3 md:hidden">
           <Link
             to="/home"
-            aria-label="Home"
+            aria-label={t("home")}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
           >
             <img
@@ -201,7 +204,7 @@ export function WorkflowEditorPage() {
           </Link>
           <button
             type="button"
-            aria-label="New chat"
+            aria-label={t("newChat")}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={handleNewChat}
           >
@@ -219,7 +222,7 @@ export function WorkflowEditorPage() {
               onClick={() => setMobileTab("chat")}
             >
               <i className="far fa-message shrink-0 text-xs" />
-              Chat
+              {t("chat")}
             </button>
             <button
               type="button"
@@ -232,12 +235,12 @@ export function WorkflowEditorPage() {
               onClick={() => setMobileTab("assets")}
             >
               <i className="far fa-table-cells shrink-0 text-xs" />
-              Assets
+              {t("assets")}
             </button>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <button
-              aria-label="Chat history"
+              aria-label={t("chatHistory")}
               className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={handleConversationHistory}
             >
@@ -247,11 +250,11 @@ export function WorkflowEditorPage() {
               type="button"
               variant="ghost"
               size="sm"
-              aria-label="Feedback"
+              aria-label={tc("feedback")}
               onClick={handleFeedback}
             >
               <i className="far fa-face-smile" />
-              <span className="hidden lg:inline">Feedback</span>
+              <span className="hidden lg:inline">{tc("feedback")}</span>
             </Button>
           </div>
         </div>
