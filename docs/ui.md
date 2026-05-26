@@ -183,7 +183,9 @@ cd frontend && npx shadcn@latest add <name> -y
 | 场景 | 类名 / 选择器 | 说明 |
 |------|----------------|------|
 | Preview 输入列表 | `.workflow-preview-scroll`（[`index.css`](../frontend/src/index.css)） | 6px、圆角 track/thumb；hover 加深 |
-| Workflow JSON 编辑器 | `.workflow-json-panel .cm-scroller`（[`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)） | 透明 track、半透明 thumb；`scrollbar-width: thin` |
+| Workflow JSON 编辑器 | `.workflow-json-panel .cm-scroller`（[`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)） | 透明 track、半透明 thumb；`scrollbar-width: thin`；随 `useResolvedTheme` 深浅色 |
+| 项目模板 XML 编辑器 | `.project-template-editor .cm-scroller`（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） | 与 JSON 面板同风格的细滚动条 |
+| Toast（Sonner） | [`ThemedToaster`](../frontend/src/components/ThemedToaster.tsx) | 随 `light` / `dark` 切换，无 elevation 阴影 |
 | 隐藏滚动条 | `.scrollbar-hidden` | 侧栏步骤面板等 |
 
 **CodeMirror gutter 注意**：勿用 `min-height: 0 !important` 覆盖 `.cm-gutters`，否则行号 gutter 高度与文档不同步，滚动后行号缺失。
