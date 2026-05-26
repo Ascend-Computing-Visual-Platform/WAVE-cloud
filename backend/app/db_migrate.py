@@ -153,6 +153,40 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
     logger.info("saved_workflows_schema_updated", added_columns=list(missing.keys()))
 
 
+def ensure_project_collaborators_schema(engine: Engine) -> None:
+    """Align project_collaborators with db_models (Alembic uses added_at, not created_at)."""
+    cols = _table_columns(engine, "project_collaborators")
+    if not cols:
+        return
+
+    with engine.begin() as conn:
+        if "created_at" in cols and "added_at" not in cols:
+            logger.warning(
+                "renaming_column",
+                table="project_collaborators",
+                from_column="created_at",
+                to_column="added_at",
+            )
+            conn.execute(
+                text(
+                    "ALTER TABLE project_collaborators "
+                    "RENAME COLUMN created_at TO added_at"
+                )
+            )
+        elif "added_at" not in cols:
+            logger.warning(
+                "adding_column",
+                table="project_collaborators",
+                column="added_at",
+            )
+            conn.execute(
+                text(
+                    "ALTER TABLE project_collaborators ADD COLUMN added_at "
+                    "DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL"
+                )
+            )
+
+
 def ensure_tier_schema(engine: Engine) -> None:
     """Add plan_tier to workspaces and create workspace_tier_config if needed."""
     ws_cols = _table_columns(engine, "workspaces")
