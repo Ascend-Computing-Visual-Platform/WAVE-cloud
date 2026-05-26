@@ -14,6 +14,8 @@ import {
 } from "./shellNavLinkClass";
 import type { NavSubItemConfig } from "./shellNavConfig";
 
+type NavSubItemWithLabel = NavSubItemConfig & { label: string };
+
 function isSubItemActive(
   item: NavSubItemConfig,
   pathname: string,
@@ -58,7 +60,7 @@ export function NavMenuItem({
 }: {
   label: string;
   icon: string;
-  items: NavSubItemConfig[];
+  items: NavSubItemWithLabel[];
   matchPaths?: string[];
 }) {
   const location = useLocation();
