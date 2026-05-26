@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ function authProviderLabel(): string {
 }
 
 export function AccountLoginTab() {
+  const { t } = useTranslation("workspace");
   const navigate = useNavigate();
   const privacyId = useId();
   const [username, setUsername] = useState(getSessionUsername());
@@ -83,10 +85,8 @@ export function AccountLoginTab() {
     <div className="w-full p-6 pb-10 md:px-8">
       <Card className="gap-6">
         <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">Your Profile</h2>
-          <p className="text-sm text-muted-foreground">
-            You are signed in with your {provider} account.
-          </p>
+          <h2 className="text-lg font-semibold text-foreground">{t("yourProfile")}</h2>
+          <p className="text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-6">
@@ -114,38 +114,38 @@ export function AccountLoginTab() {
 
             <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
               <i className="far fa-right-from-bracket" aria-hidden />
-              Sign Out
+              {t("signOut")}
             </Button>
           </div>
 
           <section className="flex flex-col gap-3 border-t border-border pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">Modify Account</h3>
+            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("modifyAccount")}</h3>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="gap-2"
-                onClick={() => notifyComingSoon("Change Email")}
+                onClick={() => notifyComingSoon(t("changeEmail"))}
               >
                 <i className="far fa-envelope" aria-hidden />
-                Change Email
+                {t("changeEmail")}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => notifyComingSoon("Delete Account")}
+                onClick={() => notifyComingSoon(t("deleteAccount"))}
               >
                 <i className="far fa-user-slash" aria-hidden />
-                Delete Account
+                {t("deleteAccount")}
               </Button>
             </div>
           </section>
 
           <section className="flex flex-col gap-3 border-t border-border pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">Privacy</h3>
+            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
             <div className="flex items-start gap-3">
               <input
                 type="checkbox"
@@ -155,13 +155,8 @@ export function AccountLoginTab() {
                 className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
               />
               <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
-                <span className="font-semibold text-foreground">
-                  Don&apos;t link my account to my anonymous activity
-                </span>
-                <span className="font-normal text-muted-foreground">
-                  When enabled, WAVE won&apos;t associate your pre-login anonymous activity with
-                  your authenticated account in our analytics.
-                </span>
+                <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>
+                <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
               </label>
             </div>
           </section>
