@@ -1,4 +1,3 @@
-import { LayoutGroup } from "framer-motion";
 import { Fragment } from "react";
 import { NavLinkItem } from "./NavLinkItem";
 import { NavMenuItem } from "./NavMenuItem";
@@ -7,7 +6,6 @@ import { isNavMenu, SHELL_NAV_BOTTOM_ITEMS, SHELL_NAV_SECTIONS } from "./shellNa
 
 export function ShellNavLinks() {
   return (
-    <LayoutGroup id="shell-nav">
     <>
       {SHELL_NAV_SECTIONS.map((section) => (
         <Fragment key={section.title ?? "global"}>
@@ -44,6 +42,5 @@ export function ShellNavLinks() {
         />
       ))}
     </>
-    </LayoutGroup>
   );
 }
