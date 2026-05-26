@@ -572,6 +572,35 @@ i.fa-solid,
   .dark .workflow-preview-scroll::-webkit-scrollbar-thumb {
     background: var(--border);
   }
+
+  .project-sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--primary) 45%, transparent) transparent;
+  }
+  .project-sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .project-sidebar-scroll::-webkit-scrollbar-track {
+    margin-block: 0.25rem;
+    border-radius: 9999px;
+    background: transparent;
+  }
+  .project-sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--primary) 35%, var(--outline-variant));
+  }
+  .project-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--primary) 55%, var(--outline-variant));
+  }
+  .dark .project-sidebar-scroll {
+    scrollbar-color: color-mix(in srgb, var(--border) 90%, transparent) transparent;
+  }
+  .dark .project-sidebar-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--border) 80%, transparent);
+  }
+  .dark .project-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background: var(--muted-foreground);
+  }
 }
 
 /* Touch-friendly interaction styles */
