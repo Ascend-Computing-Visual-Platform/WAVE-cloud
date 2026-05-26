@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { createCustomRole, listCustomRoles, type CustomRoleItem } from "@/api/roles";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
@@ -12,6 +13,8 @@ import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 
 export function WorkspaceRolesTab() {
+  const { t } = useTranslation("workspace");
+  const { t: tc } = useTranslation("common");
   const wsSlug = getActiveWorkspaceId();
   const [roles, setRoles] = useState<CustomRoleItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,12 +31,12 @@ export function WorkspaceRolesTab() {
     try {
       setRoles(await listCustomRoles(wsSlug));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "加载角色失败");
+      toast.error(e instanceof Error ? e.message : t("loadRolesFailed"));
       setRoles([]);
     } finally {
       setLoading(false);
     }
-  }, [wsSlug]);
+  }, [wsSlug, t]);
 
   useEffect(() => {
     startTransition(() => {
@@ -47,10 +50,10 @@ export function WorkspaceRolesTab() {
     try {
       await createCustomRole(wsSlug, name.trim());
       setName("");
-      toast.success("角色已创建");
+      toast.success(t("roleCreated"));
       await refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "创建失败");
+      toast.error(e instanceof Error ? e.message : tc("createFailed"));
     } finally {
       setCreating(false);
     }
@@ -59,7 +62,7 @@ export function WorkspaceRolesTab() {
   if (!wsSlug) {
     return (
       <div className={settingsPageClass}>
-        <EmptyState title="未选择工作区" description="请先在侧栏选择或创建工作区" />
+        <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
       </div>
     );
   }
@@ -70,26 +73,26 @@ export function WorkspaceRolesTab() {
 
       <Card className="gap-6">
         <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">自定义角色</h2>
-          <p className="text-sm text-muted-foreground">细粒度权限配置（工作区管理员可见）。</p>
+          <h2 className="text-lg font-semibold text-foreground">{t("customRolesTitle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("customRolesDesc")}</p>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           <div className="flex flex-wrap items-end gap-3">
             <Input
               className="min-w-[12rem] flex-1"
-              placeholder="角色名称"
+              placeholder={t("roleNamePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <Button type="button" disabled={creating || !name.trim()} onClick={() => void handleCreate()}>
-              创建角色
+              {t("createRole")}
             </Button>
           </div>
 
           {loading ? (
             <Skeleton className="h-20 w-full" />
           ) : roles.length === 0 ? (
-            <EmptyState title="暂无自定义角色" description="创建角色以分配给成员" />
+            <EmptyState title={t("noCustomRoles")} description={t("noCustomRolesDesc")} />
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border">
               {roles.map((r) => (
