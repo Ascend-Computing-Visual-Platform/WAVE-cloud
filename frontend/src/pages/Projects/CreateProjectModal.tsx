@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+import { pe } from "./projectM3Classes";
 import { LICENSE_OPTIONS, PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
 
 type CreateProjectModalProps = {
@@ -30,12 +31,15 @@ type CreateProjectModalProps = {
   }) => void;
 };
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-      {children}
-    </div>
-  );
+function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
+  if (htmlFor) {
+    return (
+      <Label htmlFor={htmlFor} className={cn(pe.fieldLabel, "mb-1.5 block")}>
+        {children}
+      </Label>
+    );
+  }
+  return <div className={cn(pe.fieldLabel, "mb-1.5")}>{children}</div>;
 }
 
 function SegmentedControl<T extends string>({
@@ -48,10 +52,7 @@ function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div
-      className="flex rounded-[var(--radius-sm)] bg-[var(--surface-container-highest)] p-1"
-      role="group"
-    >
+    <div className={pe.segmentedTrack} role="group">
       {options.map((opt) => {
         const selected = value === opt.value;
         return (
@@ -59,10 +60,8 @@ function SegmentedControl<T extends string>({
             key={opt.value}
             type="button"
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-xs)] px-3 py-2 text-sm font-medium transition-colors",
-              selected
-                ? "bg-secondary text-secondary-foreground shadow-none"
-                : "text-muted-foreground hover:bg-[var(--state-hover)]",
+              pe.segmentedItem,
+              selected && pe.segmentedItemActive,
             )}
             aria-pressed={selected}
             onClick={() => onChange(opt.value)}
@@ -104,7 +103,13 @@ export function CreateProjectModal({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 items-center gap-3 border-b border-[var(--outline-variant)] px-4 py-3 md:px-6">
+      <header
+        className={cn(
+          "flex shrink-0 items-center gap-3 border-b px-4 py-4 md:px-6",
+          pe.outline,
+          "bg-card",
+        )}
+      >
         <Button
           type="button"
           variant="ghost"
@@ -115,51 +120,54 @@ export function CreateProjectModal({
         >
           <i className="far fa-arrow-left" aria-hidden />
         </Button>
+        <div className={pe.iconFrame}>
+          <i className="far fa-folder-plus text-base" aria-hidden />
+        </div>
         <div className="min-w-0 flex-1">
-          <h1
-            id="create-project-title"
-            className="truncate text-lg font-normal leading-6 text-foreground"
-          >
+          <h1 id="create-project-title" className={pe.titleMd}>
             创建项目
           </h1>
-          <p className="truncate text-xs text-muted-foreground">{workspaceName}</p>
+          <p className="truncate text-sm text-muted-foreground">{workspaceName}</p>
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-2">
-            <h2 className="text-2xl font-normal leading-8 text-foreground sm:text-[1.75rem]">
-              开始创建你的项目
-            </h2>
-            <div className="flex flex-row flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Chip color="muted" className="gap-1 rounded-[var(--radius-xs)] px-2 py-0.5">
+            <h2 className={pe.titleLg}>开始创建你的项目</h2>
+            <div className="flex flex-row flex-wrap items-center gap-2">
+              <Chip
+                color="muted"
+                className="gap-1 rounded-[var(--radius-sm)] px-2.5 py-1 text-xs"
+              >
                 <i
                   className={visibility === "public" ? "far fa-globe" : "far fa-lock"}
                   aria-hidden
                 />
                 {visibility === "public" ? "公开" : "私有"}
               </Chip>
-              <span className="font-medium text-foreground">{name || "未命名"}</span>
+              <span className="text-sm font-medium text-foreground">
+                {name || "未命名"}
+              </span>
             </div>
           </div>
 
-          <div className="rounded-[var(--radius-md)] bg-card p-4 sm:p-5">
-            <div className="flex flex-col gap-5 md:flex-row md:gap-6">
-              <div className="flex flex-1 flex-col gap-4">
+          <div className={cn(pe.card, "p-5 sm:p-6")}>
+            <div className="flex flex-col gap-6 md:flex-row md:gap-8">
+              <div className="flex flex-1 flex-col gap-5">
                 <div>
-                  <SectionLabel>项目名称</SectionLabel>
+                  <FieldLabel htmlFor="datasetName">项目名称</FieldLabel>
                   <Input
                     id="datasetName"
                     value={name}
                     maxLength={32}
                     placeholder="例如：犬种识别、车型检测"
-                    className="rounded-[var(--radius-xs)] border-[var(--outline-variant)] bg-background"
+                    className="rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-background"
                     onChange={(e) => setName(e.target.value)}
                   />
                 </div>
                 <div>
-                  <SectionLabel>可见性</SectionLabel>
+                  <FieldLabel>可见性</FieldLabel>
                   <SegmentedControl<"public" | "private">
                     value={visibility}
                     options={[
@@ -171,11 +179,11 @@ export function CreateProjectModal({
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col gap-4">
+              <div className="flex flex-1 flex-col gap-5">
                 <div>
-                  <SectionLabel>许可证</SectionLabel>
+                  <FieldLabel>许可证</FieldLabel>
                   <Select value={license} onValueChange={setLicense}>
-                    <SelectTrigger className="w-full rounded-[var(--radius-xs)] border-[var(--outline-variant)]">
+                    <SelectTrigger className="h-10 w-full rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -188,7 +196,7 @@ export function CreateProjectModal({
                   </Select>
                 </div>
                 <div>
-                  <SectionLabel>标注工具</SectionLabel>
+                  <FieldLabel>标注工具</FieldLabel>
                   <SegmentedControl<"traditional" | "rapid">
                     value={tool}
                     options={[
@@ -199,8 +207,8 @@ export function CreateProjectModal({
                   />
                 </div>
                 <div>
-                  <SectionLabel>标注组</SectionLabel>
-                  <div className="flex min-h-10 items-center gap-3 rounded-[var(--radius-xs)] px-1">
+                  <FieldLabel>标注组</FieldLabel>
+                  <div className="flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] px-1">
                     <Checkbox
                       id="share-annotations"
                       checked={shareAnnotations}
@@ -219,14 +227,22 @@ export function CreateProjectModal({
           </div>
 
           <div>
-            <SectionLabel>项目类型</SectionLabel>
-            <div className="flex w-full flex-col gap-4 lg:flex-row">
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card">
-                  <div className="border-b border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-4 py-4 lg:px-5">
+            <FieldLabel>项目类型</FieldLabel>
+            <div className="flex w-full flex-col gap-4 lg:flex-row lg:gap-6">
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div className={pe.card}>
+                  <div
+                    className={cn(
+                      "border-b px-4 py-4 lg:px-5",
+                      pe.outline,
+                      pe.surfaceHigh,
+                    )}
+                  >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex items-center gap-2">
-                        <i className="far fa-sparkles text-primary" aria-hidden />
+                      <div className="flex items-center gap-3">
+                        <div className={cn(pe.iconFrame, "size-9")}>
+                          <i className="far fa-sparkles text-sm" aria-hidden />
+                        </div>
                         <p className="text-sm font-medium text-foreground">
                           不确定选哪种类型？问问 WAVE 助手
                         </p>
@@ -236,7 +252,9 @@ export function CreateProjectModal({
                         variant="tonal"
                         size="sm"
                         className="w-fit shrink-0 gap-2 rounded-[var(--radius-full)]"
-                        onClick={() => { void navigate("/copilot"); }}
+                        onClick={() => {
+                          void navigate("/copilot");
+                        }}
                       >
                         <i className="far fa-sparkles" aria-hidden />
                         打开 Copilot
@@ -251,38 +269,40 @@ export function CreateProjectModal({
                         key={type.id}
                         type="button"
                         className={cn(
-                          "relative flex w-full cursor-pointer flex-row items-start gap-3 border-t border-[var(--outline-variant)] px-4 py-4 text-left transition-colors lg:px-5",
-                          selected
-                            ? "bg-secondary/60 text-secondary-foreground"
-                            : "text-foreground hover:bg-[var(--state-hover)]",
+                          pe.listItem,
+                          selected && pe.listItemActive,
                         )}
                         onClick={() => setSelectedType(type.id)}
                       >
-                        {selected && (
-                          <span
-                            className="absolute inset-y-0 left-0 w-1 bg-primary"
-                            aria-hidden
-                          />
-                        )}
-                        <div className="flex w-full flex-1 flex-col gap-2 pl-1">
+                        <div className="flex w-full flex-1 flex-col gap-2">
                           <div className="flex flex-wrap items-start justify-between gap-2">
-                            <h3 className="text-sm font-medium text-foreground">{type.label}</h3>
-                            <div className="flex flex-wrap justify-start gap-1">
-                              {type.chips.map((chip) => (
-                                <Chip
-                                  key={chip.label}
-                                  color={selected ? "accent" : "muted"}
-                                  className="gap-1 rounded-[var(--radius-xs)] text-[11px]"
-                                >
-                                  <i className={chip.icon} aria-hidden />
-                                  {chip.label}
-                                </Chip>
-                              ))}
+                            <h3 className="text-sm font-medium text-foreground">
+                              {type.label}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex flex-wrap justify-start gap-1">
+                                {type.chips.map((chip) => (
+                                  <span
+                                    key={chip.label}
+                                    className={cn(
+                                      pe.filterChip,
+                                      selected && pe.filterChipActive,
+                                    )}
+                                  >
+                                    <i className={chip.icon} aria-hidden />
+                                    {chip.label}
+                                  </span>
+                                ))}
+                              </div>
+                              {selected && (
+                                <i
+                                  className="far fa-circle-check shrink-0 text-primary"
+                                  aria-hidden
+                                />
+                              )}
                             </div>
                           </div>
-                          <p className="text-xs text-muted-foreground lg:text-sm">
-                            {type.description}
-                          </p>
+                          <p className={pe.body}>{type.description}</p>
                         </div>
                       </button>
                     );
@@ -303,21 +323,36 @@ export function CreateProjectModal({
               </div>
 
               <div
-                className="relative hidden min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-[var(--radius-md)] lg:flex lg:min-h-[420px]"
-                style={{ background: activeType.gradient }}
+                className={cn(
+                  "relative hidden min-h-[280px] flex-1 overflow-hidden rounded-[var(--radius-xl)] lg:flex lg:min-h-[420px]",
+                  pe.outline,
+                  "bg-[var(--surface-container-high)]",
+                )}
                 aria-hidden
               >
-                <div className="absolute inset-0 bg-black/10" />
-                <span className="relative z-10 rounded-[var(--radius-sm)] bg-card/90 px-4 py-2 text-sm font-medium text-foreground">
-                  {activeType.label}
-                </span>
+                <div
+                  className="absolute inset-0 opacity-90"
+                  style={{ background: activeType.gradient }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
+                <div className="relative z-10 flex flex-col items-center justify-end gap-2 p-6 pb-8">
+                  <span className="rounded-[var(--radius-sm)] bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm ring-1 ring-[var(--outline-variant)]">
+                    {activeType.label}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-[var(--outline-variant)] bg-background px-4 py-3 sm:px-6">
+      <footer
+        className={cn(
+          "flex shrink-0 items-center justify-end gap-3 border-t px-4 py-4 sm:px-6",
+          pe.outline,
+          "bg-card",
+        )}
+      >
         <Button
           type="button"
           variant="ghost"

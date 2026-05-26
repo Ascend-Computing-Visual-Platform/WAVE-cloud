@@ -5,7 +5,7 @@ import type { ProjectSummary } from "@/types/workspace";
 export function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
-      to="/projects"
+      to={`/projects/${encodeURIComponent(project.slug)}/upload`}
       className="block overflow-hidden rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card transition-colors hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]"
     >
       <div className="flex h-28 items-center justify-center bg-[var(--surface-container-high)]">
