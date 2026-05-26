@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { xml } from "@codemirror/lang-xml";
 import { cn } from "@/lib/utils";
@@ -6,7 +6,7 @@ import { getFirstProjectTemplateXmlError } from "@/lib/projectTemplateXml";
 import { projectTemplateXmlEditorLinter } from "@/lib/projectTemplateXmlLinter";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { getVscodeEditorExtensions } from "@/lib/vscodeEditorTheme";
-import "./projectTemplateEditor.css";
+import "./project-template-editor.css";
 
 const cmBasicSetup = {
   lineNumbers: true,
@@ -62,7 +62,7 @@ export function ProjectTemplateCodeEditor({
       <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
         <span className="flex items-center gap-2 text-xs font-medium text-foreground select-none">
           <i className="far fa-code text-[10px] text-muted-foreground" aria-hidden />
-          标注模板 XML
+          鏍囨敞妯℃澘 XML
         </span>
       </div>
 
