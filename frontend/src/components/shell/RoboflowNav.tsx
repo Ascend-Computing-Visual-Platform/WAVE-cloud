@@ -1,4 +1,5 @@
 ﻿import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { PRODUCT_NAME } from "@/brand";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ import { MobileNavDrawer } from "./MobileNavDrawer";
 import { ShellNavCollapseToggle, ShellNavTooltipProvider } from "./ShellNavRailUi";
 
 export function RoboflowNav() {
+  const { t } = useTranslation("nav");
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = useShellNavStore((s) => s.collapsed);
   const labelsVisible = useShellNavStore((s) => s.labelsVisible);
@@ -36,7 +38,7 @@ export function RoboflowNav() {
             <button
               type="button"
               className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
-              aria-label="打开菜单"
+              aria-label={t("openMenu")}
               onClick={() => setMobileOpen(true)}
             >
               <i className="far fa-bars" />

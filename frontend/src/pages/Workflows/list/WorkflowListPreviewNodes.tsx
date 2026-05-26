@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { cn } from "@/lib/utils";
 
@@ -29,12 +30,12 @@ function PreviewGraphBlock({
       </div>
       {tags && tags.length > 0 ? (
         <div className="flex shrink-0 flex-col gap-1">
-          {tags.map((t, i) => (
+          {tags.map((tag, i) => (
             <div key={i} className="graphBlockTag flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5">
-              {t.icon ? (
-                <i className={cn("far text-xs text-muted-foreground", t.icon)} aria-hidden />
+              {tag.icon ? (
+                <i className={cn("far text-xs text-muted-foreground", tag.icon)} aria-hidden />
               ) : null}
-              <span className="font-sans text-xs text-muted-foreground">{t.value}</span>
+              <span className="font-sans text-xs text-muted-foreground">{tag.value}</span>
             </div>
           ))}
         </div>
@@ -44,11 +45,13 @@ function PreviewGraphBlock({
 }
 
 export function PreviewInputNode({ data }: NodeProps<Node<{ imageCount: number; textCount: number }>>) {
+  const { t } = useTranslation("workflows");
+
   return (
     <div className="pointer-events-none">
       <PreviewGraphBlock
         icon="fa-arrow-down-to-line"
-        label="Inputs"
+        label={t("inputs")}
         tags={[
           { icon: "fa-images", value: String(data.imageCount) },
           { icon: "fa-input-text", value: String(data.textCount) },
@@ -60,26 +63,31 @@ export function PreviewInputNode({ data }: NodeProps<Node<{ imageCount: number; 
 }
 
 export function PreviewOutputNode({ data }: NodeProps<Node<{ outputCount: number }>>) {
+  const { t } = useTranslation("workflows");
+
   return (
     <div className="pointer-events-none">
       <Handle type="target" position={Position.Top} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
       <PreviewGraphBlock
         icon="fa-arrow-down-from-line"
-        label="Outputs"
+        label={t("outputs")}
         tags={[{ value: String(data.outputCount) }]}
       />
+      <Handle type="source" position={Position.Bottom} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
     </div>
   );
 }
 
 export function PreviewGetStartedNode() {
+  const { t } = useTranslation("workflows");
+
   return (
     <div className="pointer-events-none">
       <Handle type="target" position={Position.Top} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
       <div className="flex w-60 flex-col gap-2 rounded-lg border border-dashed border-border bg-muted/60 p-6 shadow-none">
-        <div className="text-center text-sm font-medium text-foreground">To Get Started</div>
+        <div className="text-center text-sm font-medium text-foreground">{t("toGetStarted")}</div>
         <span className="rounded-full border border-border bg-card px-3 py-1 text-center text-[10px] text-muted-foreground">
-          Add a Model
+          {t("addModel")}
         </span>
       </div>
       <Handle type="source" position={Position.Bottom} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
