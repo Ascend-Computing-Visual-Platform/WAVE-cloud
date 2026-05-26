@@ -15,6 +15,7 @@ import {
   workspaceSwitcherMetaClass,
   workspaceSwitcherTitleClass,
 } from "./shellNavLinkClass";
+import { ShellNavTooltip } from "./ShellNavRailUi";
 import { useWorkspaceSwitcher } from "./useWorkspaceSwitcher";
 
 function memberLabel(count: number): string {
@@ -40,29 +41,32 @@ export function WorkspaceSwitcher() {
   return (
     <>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="group mx-2 flex h-auto min-h-14 w-[calc(100%-1rem)] items-center gap-2 rounded-[var(--radius-lg)] px-3 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]"
-          >
-            <i
-              className="far fa-arrow-up-arrow-down shrink-0 text-sm text-muted-foreground"
-              aria-hidden
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
-              <span className="truncate text-sm font-medium text-foreground">
-                {active?.name ?? "工作区"}
+        <ShellNavTooltip label={active?.name ?? "切换工作区"}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="shell-workspace-switcher group mx-1.5 flex h-auto min-h-12 w-[calc(100%-0.75rem)] items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]"
+              aria-label={active?.name ?? "切换工作区"}
+            >
+              <i
+                className="shell-workspace-switcher-icon far fa-arrows-up-down shrink-0 text-sm text-muted-foreground"
+                aria-hidden
+              />
+              <span className="shell-nav-link-text shell-workspace-switcher-body flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
+                <span className="truncate text-sm font-medium text-foreground">
+                  {active?.name ?? "工作区"}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {active?.plan ?? "Free"} · {memberLabel(active?.member_count ?? 1)}
+                </span>
               </span>
-              <span className="text-xs text-muted-foreground">
-                {active?.plan ?? "Free"} · {memberLabel(active?.member_count ?? 1)}
-              </span>
-            </span>
-            <i
-              className="far fa-chevron-down hidden shrink-0 text-xs text-muted-foreground md:inline"
-              aria-hidden
-            />
-          </button>
-        </DropdownMenuTrigger>
+              <i
+                className="shell-nav-trailing far fa-chevron-down hidden shrink-0 text-xs text-muted-foreground md:inline"
+                aria-hidden
+              />
+            </button>
+          </DropdownMenuTrigger>
+        </ShellNavTooltip>
 
         <ShellMenuPanel anchor="right start">
           <ShellMenuPanelHeader
