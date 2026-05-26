@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { openProductFeedback } from "@/lib/uiFeedback";
@@ -13,6 +14,8 @@ export function ChatPanel({
 }: {
   workflowTitle?: string;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const { messages, addMessage } = useChatStore();
   const workflow = useWorkflowStore((s) => s.workflow);
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
@@ -56,7 +59,7 @@ export function ChatPanel({
         if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
       } catch (e) {
         if (controller.signal.aborted) return;
-        toast.error(e instanceof Error ? e.message : "Send failed");
+        toast.error(e instanceof Error ? e.message : tc("sendFailed"));
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
@@ -64,7 +67,7 @@ export function ChatPanel({
         }
       }
     },
-    [addMessage, busy, setWorkflow, workflow],
+    [addMessage, busy, setWorkflow, tc, workflow],
   );
 
   useEffect(() => {
@@ -94,11 +97,11 @@ export function ChatPanel({
           variant="ghost"
           size="sm"
           className="relative shrink-0 shadow-none"
-          aria-label="Feedback"
+          aria-label={tc("feedback")}
           onClick={openProductFeedback}
         >
           <i className="far fa-comment-smile" aria-hidden />
-          <span>Feedback</span>
+          <span>{tc("feedback")}</span>
         </Button>
       </div>
 
@@ -119,7 +122,7 @@ export function ChatPanel({
           value={input}
           onChange={setInput}
           busy={busy}
-          placeholder="Enter text..."
+          placeholder={t("enterText")}
           onSend={() => void send(input)}
           onStop={busy ? stop : undefined}
         />
