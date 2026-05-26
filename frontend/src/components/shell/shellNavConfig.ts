@@ -1,6 +1,6 @@
 export type NavLinkConfig = {
   to: string;
-  label: string;
+  labelKey: string;
   icon: string;
   end?: boolean;
   /** 额外高亮前缀（如 /deploy 归入工作流） */
@@ -9,12 +9,12 @@ export type NavLinkConfig = {
 
 export type NavSubItemConfig = {
   to: string;
-  label: string;
+  labelKey: string;
   icon: string;
 };
 
 export type NavMenuConfig = {
-  label: string;
+  labelKey: string;
   icon: string;
   matchPaths?: string[];
   items: NavSubItemConfig[];
@@ -27,26 +27,26 @@ export function isNavMenu(item: NavItemConfig): item is NavMenuConfig {
 }
 
 export type NavSection = {
-  title?: string;
+  titleKey?: string;
   items: NavItemConfig[];
 };
 
-/** 主导航：顶部入口 + 部署分组 */
+/** 主导航：顶部入口 + 部署分组（label 由 nav namespace 解析） */
 export const SHELL_NAV_SECTIONS: NavSection[] = [
   {
     items: [
-      { to: "/home", label: "Agent", icon: "fa-bolt", end: true },
-      { to: "/projects", label: "项目", icon: "fa-inbox" },
-      { to: "/models", label: "模型", icon: "fa-cubes" },
+      { to: "/home", labelKey: "agent", icon: "fa-bolt", end: true },
+      { to: "/projects", labelKey: "projects", icon: "fa-inbox" },
+      { to: "/models", labelKey: "models", icon: "fa-cubes" },
       {
-        label: "部署",
+        labelKey: "deploy",
         icon: "fa-rocket",
         matchPaths: ["/deploy"],
         items: [
-          { to: "/deploy?tab=overview", label: "概览", icon: "fa-table-cells" },
-          { to: "/deploy?tab=dedicated", label: "专属部署", icon: "fa-server" },
-          { to: "/deploy?tab=batch", label: "批处理", icon: "fa-layer-group" },
-          { to: "/deploy?tab=edge", label: "边缘设备", icon: "fa-microchip" },
+          { to: "/deploy?tab=overview", labelKey: "deployOverview", icon: "fa-table-cells" },
+          { to: "/deploy?tab=dedicated", labelKey: "deployDedicated", icon: "fa-server" },
+          { to: "/deploy?tab=batch", labelKey: "deployBatch", icon: "fa-layer-group" },
+          { to: "/deploy?tab=edge", labelKey: "deployEdge", icon: "fa-microchip" },
         ],
       },
     ],
@@ -55,14 +55,14 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
     items: [
       {
         to: "/workflows",
-        label: "工作流",
+        labelKey: "workflows",
         icon: "fa-network-wired",
       },
-      { to: "/vision-events", label: "视觉事件", icon: "fa-eye" },
+      { to: "/vision-events", labelKey: "visionEvents", icon: "fa-eye" },
     ],
   },
 ];
 
 export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [
-  { to: "/universe", label: "探索", icon: "fa-globe" },
+  { to: "/universe", labelKey: "explore", icon: "fa-globe" },
 ];
