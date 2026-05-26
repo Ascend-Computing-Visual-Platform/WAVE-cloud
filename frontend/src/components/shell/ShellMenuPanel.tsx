@@ -50,7 +50,7 @@ export function ShellMenuPanel({
       align={align}
       sideOffset={isAccount ? 16 : 8}
       className={cn(
-        "menu-container flex flex-col border-0 bg-[var(--menu-list-surface)] text-foreground shadow-none ring-0",
+        "menu-container menu-container--shell flex flex-col border-0 bg-sidebar text-sidebar-foreground shadow-none ring-0",
         isAccount &&
           "menu-container--account z-50 min-w-[250px] max-w-[250px]",
         isWide &&
@@ -75,11 +75,11 @@ export function ShellMenuPanelHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--menu-list-border)] bg-[var(--menu-list-surface)] p-2 text-[var(--menu-list-header-fg)]">
+    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar p-2 text-sidebar-foreground">
       {children ? (
         <div className="min-w-0 flex-1 px-1">{children}</div>
       ) : (
-        <span className="flex h-8 min-w-0 flex-1 items-center pl-2 text-xs font-medium text-[var(--menu-list-header-fg)]">
+        <span className="flex h-8 min-w-0 flex-1 items-center pl-2 text-xs font-medium text-muted-foreground">
           {title}
         </span>
       )}
@@ -123,7 +123,7 @@ export function ShellMenuDivider() {
 export function ShellMenuSectionTitle({ children }: { children: ReactNode }) {
   return (
     <div
-      className="pointer-events-none px-3 py-2 pb-1 text-xs font-semibold tracking-wide text-[var(--menu-list-header-fg)]"
+      className="pointer-events-none px-3 py-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground"
       role="none"
     >
       {children}
