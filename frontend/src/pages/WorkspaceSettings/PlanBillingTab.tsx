@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   getWorkspace,
@@ -16,8 +17,9 @@ import { BillingSettingsSection } from "./BillingSettingsSection";
 import { settingsPageClass } from "./planBillingConstants";
 
 export function WorkspacePlanBillingTab() {
+  const { t } = useTranslation("workspace");
   const wsSlug = getActiveWorkspaceId();
-  const [workspaceName, setWorkspaceName] = useState("Workspace");
+  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
   const [planName, setPlanName] = useState("Public Plan");
   const [planTier, setPlanTier] = useState<"standard" | "business">("standard");
   const [selectedPack, setSelectedPack] = useState(0);
@@ -36,7 +38,7 @@ export function WorkspacePlanBillingTab() {
     startTransition(() => {
       void refresh().catch(() => {
         if (!cancelled) {
-          setWorkspaceName("Workspace");
+          setWorkspaceName(t("defaultWorkspaceName"));
           setPlanName("Public Plan");
         }
       });
@@ -44,18 +46,18 @@ export function WorkspacePlanBillingTab() {
     return () => {
       cancelled = true;
     };
-  }, [wsSlug, refresh]);
+  }, [wsSlug, refresh, t]);
 
   async function onRenameWorkspace() {
     if (!wsSlug) return;
-    const next = window.prompt("新的工作区名称", workspaceName);
+    const next = window.prompt(t("renameWorkspacePrompt"), workspaceName);
     if (!next?.trim()) return;
     try {
       const ws = await updateWorkspace(wsSlug, { display_name: next.trim() });
       setWorkspaceName(ws.name);
-      toast.success("工作区已重命名");
+      toast.success(t("workspaceRenamed"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "重命名失败");
+      toast.error(e instanceof Error ? e.message : t("renameFailed"));
     }
   }
 
@@ -66,16 +68,16 @@ export function WorkspacePlanBillingTab() {
       const tier = await patchWorkspaceTier(wsSlug, next);
       setPlanTier(tier.plan_tier);
       setPlanName(tier.plan_tier);
-      toast.success(`已切换为 ${tier.plan_tier} 套餐`);
+      toast.success(t("switchedToPlan", { tier: tier.plan_tier }));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "切换套餐失败");
+      toast.error(e instanceof Error ? e.message : t("switchPlanFailed"));
     }
   }
 
   if (!wsSlug) {
     return (
       <div className={settingsPageClass}>
-        <EmptyState title="未选择工作区" description="请先在侧栏选择或创建工作区" />
+        <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
       </div>
     );
   }
@@ -93,17 +95,15 @@ export function WorkspacePlanBillingTab() {
             onClick={() => void onRenameWorkspace()}
           >
             <i className="far fa-edit text-xs" aria-hidden />
-            Rename Workspace
+            {t("renameWorkspace")}
           </Button>
         }
       />
 
       <Card className="gap-6">
         <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">Plan &amp; Billing</h2>
-          <p className="text-sm text-muted-foreground">
-            Change your plan or manage your billing settings
-          </p>
+          <h2 className="text-lg font-semibold text-foreground">{t("planBilling")}</h2>
+          <p className="text-sm text-muted-foreground">{t("planBillingDesc")}</p>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-8">
