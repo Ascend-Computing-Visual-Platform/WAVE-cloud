@@ -11,7 +11,8 @@ import { json } from "@codemirror/lang-json";
 import type { EditorView } from "@codemirror/view";
 import type { Edge, Node } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { vscodeJsonEditorExtensions } from "@/lib/vscodeEditorTheme";
+import { getVscodeEditorExtensions } from "@/lib/vscodeEditorTheme";
+import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { workflowJsonEditorLinter } from "@/lib/workflowJsonLinter";
 import {
   applyWorkflowEditorDocument,
@@ -213,9 +214,11 @@ export function WorkflowJsonPanel({
     [setWorkflow, syncFromFlow],
   );
 
+  const resolvedTheme = useResolvedTheme();
+
   const extensions = useMemo(
-    () => [json(), ...workflowJsonEditorLinter(), ...vscodeJsonEditorExtensions],
-    [],
+    () => [json(), ...workflowJsonEditorLinter(), ...getVscodeEditorExtensions(resolvedTheme)],
+    [resolvedTheme],
   );
 
   const stopCanvasInteraction = useCallback((event: React.SyntheticEvent) => {
