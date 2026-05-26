@@ -7,7 +7,7 @@
 | 文档类型 | 愿景对齐 + 当前进度快照 |
 | 愿景来源 | 架构设计文档（2025 年 5 月） |
 | 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026-05-25（以本仓库 `main` 实现为准） |
+| 最后对齐 | 2026-05-27（以本仓库 `main` 实现为准） |
 
 > 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
 
@@ -57,7 +57,7 @@ pie title 四层能力加权完成度（估算）
 
 | 维度 | 状态 | 完成度（估算） | 说明 |
 |------|------|----------------|------|
-| 表现与交互层 | 🟡 进行中 | **~85%** | Roboflow 壳层 + Workflows Solutions 三栏；α 主路径页面在架；Annotate 画布区仍为深色工作台 |
+| 表现与交互层 | 🟡 进行中 | **~87%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`ProjectAnnotatePage` / 模板 XML 编辑器在架；WorkflowCanvas 已拆分为 Inner + hooks |
 | 控制与路由层 | 🟡 进行中 | **~65%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
 | 计算执行层 | 🔴 早期 | **~20%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本 |
@@ -74,7 +74,7 @@ pie title 四层能力加权完成度（估算）
 
 | 愿景能力 | 状态 | 本仓库实现 |
 |----------|------|------------|
-| 数据集标注、大图预览 | 🟡 | `/api/datasets` 已通；Universe 列表/详情已对接；独立 `AnnotatePage` 已移除 |
+| 数据集标注、大图预览 | 🟡 | `/api/datasets` 已通；Universe 列表/详情已对接；[`ProjectAnnotatePage`](../frontend/src/pages/Projects/ProjectAnnotatePage.tsx) + 模板 XML 编辑器（`projectTemplateXml`） |
 | 低代码图元编辑器 (React-Flow) | 🟡 | `GraphEditorPage` + xyflow；DSL 提交有，**翻译为 stub** |
 | 看板监控 (Loss/日志) | 🟡 | Socket `job_subscribe` 已实现；`MonitorPage` UI 已移除 |
 | 任务与迁移 UI | 🟡 | `/api/jobs` 完整；`JobsPage` UI 已移除 |
