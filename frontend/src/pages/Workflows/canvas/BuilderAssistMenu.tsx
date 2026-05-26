@@ -6,13 +6,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
 import {
   saveBuilderAssistMode,
   type BuilderAssistMode,
 } from "./builderAssist";
-
-export type { BuilderAssistMode } from "./builderAssist";
 
 const MODES: {
   id: BuilderAssistMode;
