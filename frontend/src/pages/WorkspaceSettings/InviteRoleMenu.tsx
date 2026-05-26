@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ export function InviteRoleMenu({
   value: string;
   onChange: (v: InviteRole) => void;
 }) {
+  const { t } = useTranslation("workspace");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -32,7 +34,7 @@ export function InviteRoleMenu({
             className={cn(value === r.value && "bg-secondary")}
             onClick={() => onChange(r.value)}
           >
-            {r.label}
+            {t(r.labelKey)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
