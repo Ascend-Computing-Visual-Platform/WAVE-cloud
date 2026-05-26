@@ -46,6 +46,7 @@
 | 改数据集 / 标注 API | [backend.md](backend.md), [integrations.md](integrations.md) | `backend/app/routers/datasets.py` |
 | 改图片上传 / 存储 | [integrations.md](integrations.md) | `backend/app/services/obs.py`, `backend/app/storage_local.py` |
 | 改前端页面或路由 | [frontend.md](frontend.md), [ui.md](ui.md) | `frontend/src/App.tsx`, `frontend/src/pages/` |
+| 改前端中文文案 / i18n | [frontend.md](frontend.md) § 国际化 | `frontend/src/i18n/`, 各页 `useTranslation` |
 | 改工作区/项目/工作流 | [frontend.md](frontend.md), [backend.md](backend.md) | `api/workspaces.ts`, `api/projects.ts`, `api/workflowChat.ts`, `WorkflowEditorPage.tsx`, `WorkflowJsonPanel.tsx`, `routers/workspaces.py` 等 |
 | 对照本周任务与里程碑 | [daily-schedule.md](daily-schedule.md) | W1–W16 勾选与联调日 |
 | 改前端 API 调用 | [frontend.md](frontend.md) | `frontend/src/api/` |
