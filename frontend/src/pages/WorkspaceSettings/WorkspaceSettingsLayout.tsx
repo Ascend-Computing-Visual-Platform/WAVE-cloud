@@ -4,6 +4,7 @@ import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import type { WorkspaceSummary } from "@/types/workspace";
 import { cn } from "@/lib/utils";
+import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 
 const workspaceSubLinks = [
@@ -60,6 +61,7 @@ export function WorkspaceSettingsLayout() {
       id="content"
       className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] bg-background"
     >
+      <ShellSecondarySidebar>
       <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border bg-card p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
@@ -119,6 +121,7 @@ export function WorkspaceSettingsLayout() {
           ) : null}
         </nav>
       </aside>
+      </ShellSecondarySidebar>
 
       <main className="min-h-0 min-w-0 overflow-y-auto">
         <Outlet />
