@@ -113,8 +113,13 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ### 2.4 侧栏 Navigation Rail
 
-- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)
+- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)、[`NavMenuItem`](../frontend/src/components/shell/NavMenuItem.tsx)
+- 宽度：展开 **200px**、坍缩 **52px**（[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) + `data-collapsed` / `data-labels-visible`）
+- 坍缩交互：先藏标签（120ms）再改宽度（200ms）；展开相反；用户偏好存 `wave.shellNav.collapsed`
+- Rail 辅助：[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)（`ShellNavTooltip`、`ShellNavCollapseToggle`）
+- 行内结构：图标 + `shell-nav-item-label`（勿给尾部 chevron 加 `flex-1`，用 `shellNavTrailingIconClass`）
 - 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）
+- 子菜单/账户下拉：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx) `menu-container--shell` 与侧栏同色（`bg-sidebar`）
 - 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)
 
 ---
