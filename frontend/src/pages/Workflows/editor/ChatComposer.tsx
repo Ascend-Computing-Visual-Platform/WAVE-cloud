@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
@@ -20,6 +21,7 @@ export function ChatComposer({
   busy: boolean;
   placeholder: string;
 }) {
+  const { t } = useTranslation("workflows");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = value.trim().length > 0 && !busy;
 
@@ -48,7 +50,7 @@ export function ChatComposer({
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
                     placeholder={placeholder}
-                    aria-label="Chat message"
+                    aria-label={t("chatMessage")}
                     rows={1}
                     disabled={busy && !onStop}
                     className="relative w-full resize-none overflow-hidden border-none bg-transparent p-0 font-sans text-base leading-normal text-gray-900 placeholder:font-light placeholder:text-gray-400 focus:outline-none focus:ring-0 dark:text-foreground dark:placeholder:text-muted-foreground"
@@ -66,7 +68,7 @@ export function ChatComposer({
                     <button
                       type="button"
                       className="inline-flex h-6 items-center justify-between gap-1 rounded-full border border-transparent bg-gray-100 px-2 pl-0.5 text-gray-700 transition-colors hover:bg-gray-200 dark:bg-muted dark:text-foreground dark:hover:bg-muted/80"
-                      onClick={() => toast.info("当前为工作流 Agent 模式，将自动更新画布步骤")}
+                      onClick={() => toast.info(t("agentModeHint"))}
                     >
                       <span className="flex items-center gap-1 pl-0.5">
                         <i className="far fa-bolt text-[11px]" aria-hidden />
@@ -82,7 +84,7 @@ export function ChatComposer({
                         variant="destructive"
                         size="icon-sm"
                         className="rounded-full"
-                        aria-label="Stop Generating"
+                        aria-label={t("stopGenerating")}
                         onClick={onStop}
                       >
                         <i className="fas fa-stop" aria-hidden />
@@ -93,7 +95,7 @@ export function ChatComposer({
                         size="icon-sm"
                         className="rounded-full shadow-none"
                         disabled={!canSend}
-                        aria-label="Send message"
+                        aria-label={t("sendMessage")}
                         onClick={onSend}
                       >
                         <i className="fas fa-arrow-up" aria-hidden />
