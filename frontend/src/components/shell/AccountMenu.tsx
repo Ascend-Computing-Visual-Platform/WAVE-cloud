@@ -20,6 +20,7 @@ import {
 } from "./shellNavLinkClass";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { ShellUserAvatar } from "./ShellUserAvatar";
+import { ThemeToggle } from "./ThemeToggle";
 import { cn } from "@/lib/utils";
 
 const RESOURCE_LINKS = [
@@ -109,6 +110,12 @@ export function AccountMenu() {
 
           <ShellListMenuItem to="/workspace-settings/account" icon="fa-user" label="账户设置" />
           <ShellListMenuItem icon="fa-right-from-bracket" label="退出登录" onClick={signOut} />
+
+          <ShellMenuDivider />
+
+          <div className="px-3 py-2">
+            <ThemeToggle compact />
+          </div>
 
           <ShellMenuDivider />
 
