@@ -43,7 +43,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
         icon: "fa-rocket",
         matchPaths: ["/deploy"],
         items: [
-          { to: "/deploy?tab=overview", label: "概览", icon: "fa-grid-2" },
+          { to: "/deploy?tab=overview", label: "概览", icon: "fa-table-cells" },
           { to: "/deploy?tab=dedicated", label: "专属部署", icon: "fa-server" },
           { to: "/deploy?tab=batch", label: "批处理", icon: "fa-layer-group" },
           { to: "/deploy?tab=edge", label: "边缘设备", icon: "fa-microchip" },
@@ -64,5 +64,5 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
 ];
 
 export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [
-  { to: "/universe", label: "探索", icon: "fa-planet-ringed" },
+  { to: "/universe", label: "探索", icon: "fa-globe" },
 ];
