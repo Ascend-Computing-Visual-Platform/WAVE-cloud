@@ -5,6 +5,10 @@ import { PageTransition } from "@/components/motion/PageTransition";
 import { RoboflowNav } from "@/components/shell/RoboflowNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
+import {
+  pathnameHasSecondarySidebar,
+  useShellNavStore,
+} from "@/stores/shellNavStore";
 
 function layoutMode(
   pathname: string,
@@ -33,6 +37,8 @@ export function AppLayout() {
   const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage;
 
   const settingsPage = location.pathname.startsWith("/workspace-settings");
+  const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
+  const showShellNav = mode !== "workflowEditor" && !copilotPage;
 
   useEffect(() => {
     const s = connectSocket();
@@ -40,6 +46,14 @@ export function AppLayout() {
       if (s) disconnectSocket();
     };
   }, []);
+
+  useEffect(() => {
+    if (!showShellNav) {
+      setAutoCollapsed(false);
+      return;
+    }
+    setAutoCollapsed(pathnameHasSecondarySidebar(location.pathname));
+  }, [location.pathname, showShellNav, setAutoCollapsed]);
 
   const mainClassName =
     fullscreen || projectsPage
