@@ -35,6 +35,47 @@
   --step-output-border: #86efac;
 }
 
+.dark .workflow-step-node.blue {
+  --step-accent: #60a5fa;
+  --step-border: #1e3a5f;
+  --step-icon-bg: #1e293b;
+  --step-output-bg: #1e293b;
+  --step-output-fg: #93c5fd;
+  --step-output-border: #334155;
+}
+
+.dark .workflow-step-node.yellow {
+  --step-accent: #facc15;
+  --step-border: #422006;
+  --step-icon-bg: #292524;
+  --step-output-bg: #292524;
+  --step-output-fg: #fde047;
+  --step-output-border: #44403c;
+}
+
+.dark .workflow-step-node.green {
+  --step-accent: #4ade80;
+  --step-border: #14532d;
+  --step-icon-bg: #1a2e1a;
+  --step-output-bg: #1a2e1a;
+  --step-output-fg: #86efac;
+  --step-output-border: #166534;
+}
+
+.dark .workflow-step-node.brown {
+  --step-accent: #d97706;
+  --step-border: #451a03;
+  --step-icon-bg: #292524;
+  --step-output-bg: #292524;
+  --step-output-fg: #fcd34d;
+  --step-output-border: #44403c;
+}
+
+.dark .workflow-step-node .workflow-form-fields input::placeholder,
+.dark .workflow-step-node .workflow-form-fields textarea::placeholder {
+  color: var(--muted-foreground);
+}
+
 .workflow-step-node.brown {
   --step-accent: #a16207;
   --step-border: #fcd34d;
