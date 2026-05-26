@@ -52,9 +52,22 @@ export function CreateProjectPage() {
     if (busy) return;
     setBusy(true);
     try {
-      await createProject(payload.name, workspaceParam, payload.projectType, payload.visibility);
+      const created = await createProject(
+        payload.name,
+        workspaceParam,
+        payload.projectType,
+        payload.visibility,
+      );
       toast.success(`已创建「${payload.name}」`);
-      goBack();
+      const qs = workspaceParam
+        ? `?workspace=${encodeURIComponent(workspaceParam)}`
+        : "";
+      void navigate(`/projects/${encodeURIComponent(created.slug)}/upload${qs}`, {
+        state: {
+          visibility: payload.visibility,
+          projectType: payload.projectType,
+        },
+      });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "创建失败");
     } finally {
