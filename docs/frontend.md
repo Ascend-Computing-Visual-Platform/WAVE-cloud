@@ -8,7 +8,39 @@
 - `@xyflow/react`（工作流画布）
 - Zustand（`chatStore` / `workflowStore`）
 - Sonner（Toast）
+- i18next + react-i18next（zh-CN 文案）
 - Vitest + jsdom（单元测试）
+
+## 国际化（i18n）
+
+入口：[`frontend/src/i18n/index.ts`](../frontend/src/i18n/index.ts)（在 [`main.tsx`](../frontend/src/main.tsx) 侧 import）。
+
+| 命名空间 | 文件 | 典型用途 |
+|----------|------|----------|
+| `common` | `locales/zh-CN/common.json` | 通用按钮、状态 |
+| `nav` | `locales/zh-CN/nav.json` | 壳层导航 |
+| `workspace` | `locales/zh-CN/workspace.json` | 工作区设置各 Tab |
+| `workflows` | `locales/zh-CN/workflows.json` | 工作流列表 / 编辑器 / 画布 |
+| `agent` | `locales/zh-CN/agent.json` | Copilot / Home / 消息 UI |
+| `projects` | `locales/zh-CN/projects.json` | 项目与模板编辑器 |
+| `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
+
+用法：`useTranslation("workflows")` + `t("editor.chatTitle")`。单测：[`frontend/tests/i18n.test.ts`](../frontend/tests/i18n.test.ts)。
+
+## 主题
+
+- 解析：[`useResolvedTheme`](../frontend/src/hooks/useResolvedTheme.ts) — 将 `light` / `dark` / `system` 解析为 `light` | `dark`（工作流画布 `colorMode`、CodeMirror 等共用）
+- Toast：[`ThemedToaster`](../frontend/src/components/ThemedToaster.tsx) — 随主题切换 Sonner 样式（在 `App.tsx` 挂载）
+- 切换：[`ThemeToggle`](../frontend/src/components/shell/ThemeToggle.tsx)
+
+## 文件命名约定
+
+| 类型 | 约定 | 示例 |
+|------|------|------|
+| React 组件 | `PascalCase.tsx`，与导出名一致 | `WorkflowCanvas.tsx` |
+| Hooks | `use` + `PascalCase.ts` | `useResolvedTheme.ts` |
+| 非组件逻辑 | `camelCase.ts` | `workflowCanvasConnection.ts` |
+| 样式 | `kebab-case.css` | `workflow-json-panel.css`、`project-template-editor.css` |
 
 ## 设计系统
 
@@ -123,7 +155,8 @@ Chat 输入区 [`ChatComposer`](../frontend/src/pages/Workflows/editor/ChatCompo
 | 高度 | `ResizeObserver` 测量容器像素高度 → `@uiw/react-codemirror` 的 `height` prop；尺寸变化时 `editorView.requestMeasure()` |
 | 样式 | [`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css) |
 | 行号 | **禁止**对 `.cm-gutters` 设置 `min-height: 0 !important`，否则会覆盖 CM 内联高度，滚动后行号消失 |
-| 滚动条 | `.cm-scroller` 细滚动条（6px、圆角 thumb、`color-mix` 半透明）；深浅色分别适配 |
+| 滚动条 | `.cm-scroller` 细滚动条（6px、圆角 thumb、`color-mix` 半透明）；深浅色分别适配（`useResolvedTheme`） |
+| 主题 | React Flow `colorMode`、CodeMirror 随 `useResolvedTheme` |
 
 布局持久化：[`panelLayouts.ts`](../frontend/src/pages/Workflows/canvas/panels/panelLayouts.ts)（浮窗位置与 Run 侧栏宽度）。
 
@@ -140,10 +173,14 @@ pages/Workflows/
     canvasContext.ts        # 画布动作 Context 类型
     WorkflowCanvasProvider.tsx
     useWorkflowCanvasActions.ts
-    WorkflowCanvas.tsx      # 主画布（连线、ghost、保存）
+    WorkflowCanvas.tsx      # ReactFlowProvider 壳
+    WorkflowCanvasInner.tsx # 画布布局与面板编排
+    workflowCanvasFlowTypes.ts   # nodeTypes / edgeTypes / PALETTE
+    useWorkflowCanvasConnect.ts  # 连线 / reconnect / paneClick
+    useWorkflowCanvasBlockActions.ts # 增删块、ghost、insertBlockOnEdge
     WorkflowCanvasToolbar.tsx
     builderAssist.ts        # Manual / Quick / Auto（localStorage）
-    nodeChrome.ts           # 节点共享 class
+    workflowNodeChrome.ts   # 节点共享 class 常量
     workflowBlockCatalog.ts
     workflowStepSchemas.ts
     workflowCanvasConnection.ts
@@ -222,10 +259,31 @@ pages/VisionEvents/
 - 接入说明：见 `VisionEventsWireUp.tsx`；文档 URL 与 curl 见 `visionEventsConfig.ts`。
 - UI：页面 Tab 使用 `VisionEventsTabs`（[`LineTabs`](../frontend/src/components/ui/LineTabs.tsx)）；空状态使用 [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)。
 
+## Agent 组件（`components/agent/`）
+
+| 文件 | 职责 |
+|------|------|
+| `AgentChatLayout.tsx` / `AgentChatMessages.tsx` | 会话布局与消息列表 |
+| `AgentChatComposer.tsx` | 输入区（含上下文环） |
+| `AgentUserBubble.tsx` / `AgentAssistantMessage.tsx` | 用户 / 助手消息气泡 |
+| `AgentMarkdown.tsx` / `AgentMessageActions.tsx` | Markdown 渲染与操作 |
+| `ConversationContextRing.tsx` | 上下文用量环 |
+| `agentChatUtils.ts` | `isAgentUserRole`、`estimateContextUsagePercent` 等 |
+
 ## Agent 首页（`/home`）
 
-- 页面：[`frontend/src/pages/Home/`](../frontend/src/pages/Home/)
+- 页面：[`frontend/src/pages/Home/`](../frontend/src/pages/Home/)（`HomeComposer` 使用 `agentChatUtils`）
 - 发送逻辑：[`useCopilotSend`](../frontend/src/hooks/useCopilotSend.ts)
+
+## 项目模板与标注
+
+| 文件 | 职责 |
+|------|------|
+| `ProjectAnnotatePage.tsx` | 项目标注工作台（深色画布区，α 路径） |
+| `ProjectTemplateBuilder.tsx` | 模板构建器壳 |
+| `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
+| `ProjectTemplateAskAI.tsx` | Ask AI 侧栏 |
+| `lib/projectTemplateXml.ts` / `projectTemplateXmlLinter.ts` | 模板 XML 解析与校验 |
 
 ## 开发
 
