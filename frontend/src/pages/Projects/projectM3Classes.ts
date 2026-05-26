@@ -19,6 +19,14 @@ export const pe = {
     "flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-full)] px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)]",
   segmentedItemActive:
     "bg-card text-foreground shadow-sm ring-1 ring-[var(--outline-variant)]",
+  /** M3 紧凑分段控件（工具栏 / 子 Tab） */
+  m3SegmentedTrack:
+    "inline-flex max-w-full gap-0.5 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] p-0.5",
+  m3SegmentedItem:
+    "rounded-[var(--radius-full)] px-2.5 py-1 text-xs font-medium tracking-wide text-[var(--menu-list-item-fg)] transition-[background-color,color] duration-200 hover:bg-[var(--state-hover)]",
+  m3SegmentedItemActive:
+    "bg-secondary text-secondary-foreground shadow-none hover:bg-secondary",
+  m3SwitchLabel: "text-xs font-medium leading-none text-muted-foreground",
   listItem:
     "relative flex w-full cursor-pointer flex-row items-start gap-3 border-t border-[var(--outline-variant)] px-4 py-4 text-left transition-colors hover:bg-[var(--state-hover)] lg:px-5",
   listItemActive:
@@ -37,16 +45,17 @@ export const pe = {
     "inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-transparent px-2.5 py-1 text-xs font-medium text-muted-foreground",
   sidebarCover:
     "relative flex h-24 items-center justify-center overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface-container-high)] ring-1 ring-inset ring-[var(--outline-variant)]",
-  sidebarNav: "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3 md:p-4",
-  sidebarSectionLabel: "px-4 py-1 text-sm font-medium text-muted-foreground",
+  sidebarNav:
+    "project-sidebar-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 md:p-3 [scrollbar-gutter:stable]",
+  sidebarSectionLabel: "px-3 py-0.5 text-xs font-medium text-muted-foreground",
   sidebarNavItem:
-    "relative flex min-h-11 items-center gap-3 rounded-[var(--radius-full)] px-4 py-2.5 text-sm font-medium transition-colors",
+    "relative flex min-h-9 items-center gap-2 rounded-[var(--radius-full)] px-3 py-1.5 text-[13px] font-medium transition-colors",
   sidebarNavActive:
     "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)]",
   sidebarNavIdle:
     "text-[var(--menu-list-item-fg)] hover:bg-[var(--menu-list-item-hover-bg)] hover:text-[var(--menu-list-item-hover-fg)]",
   sidebarNavIcon:
-    "flex size-8 shrink-0 items-center justify-center rounded-full text-base",
+    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs",
   sidebarNavIconActive: "bg-primary/15 text-primary",
   sidebarNavIconIdle: "text-[var(--menu-list-item-icon)]",
   sidebarBadge:
