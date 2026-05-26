@@ -14,7 +14,8 @@
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
 - 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero` 等
-- Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellMenuRowClass`、`workspaceSwitcherItemClass`
+- Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellNavItemLabelClass`、`shellNavTrailingIconClass`、`shellListItemClass`、`workspaceSwitcherItemClass`
+- 壳层导航状态：[`shellNavStore.ts`](../frontend/src/stores/shellNavStore.ts) — 展开 200px / 坍缩 52px、用户偏好 `localStorage`、双栏路由自动坍缩
 - 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
 - 图标：Font Awesome 6（`@fortawesome/fontawesome-free`）
 - 字体：Roboto（`@fontsource/roboto`）
@@ -26,15 +27,19 @@
 | 组件 | 职责 |
 |------|------|
 | `NavLogo` | 品牌与返回 `/home` |
+| `ShellNavCollapseToggle`（[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)） | 桌面侧栏展开/坍缩 |
 | `WorkspaceSwitcher` | 当前工作区切换 |
-| `NavLinkItem` / `NavDropdown` | 主导航与子菜单 |
+| `NavLinkItem` / `NavMenuItem` | 主导航链接与「部署」子菜单 |
 | `ActivityPanel` | 最近任务 |
 | `AccountMenu` | 账户、Copilot、退出（`clearAuthSession` 统一清理 token） |
+| `CreditsBar` | 额度与升级入口（展开/坍缩双布局） |
+| `ShellSecondarySidebar` | 包裹项目详情、工作区设置等第二列侧栏，并触发主壳层自动坍缩 |
 | `RowOverflowMenu` | 表格/卡片行 ⋯ 菜单（`ShellMenuPanel` compact + 冒泡阻止） |
 | `MobileNavDrawer` | 小屏抽屉 |
 
-- 桌面：左侧固定导航
-- **全屏变体**：`/home`、`/workflows` 无顶栏、main 零 padding
+- 桌面：左侧 **Navigation Rail**（`md:w-[200px]` ↔ `md:w-[52px]`）；坍缩时图标 + 右侧 Tooltip（`ShellNavTooltip`）
+- **自动坍缩**：`/projects/:slug/*`、`/workspace-settings/*` 出现第二列侧栏时，主壳层自动坍缩（不写用户 `localStorage` 偏好）；`AppLayout` 按路由调用 `setAutoCollapsed`
+- **全屏变体**：`/home`、`/workflows` 编辑器、`/copilot` 等 main 零 padding
 
 ## 路由（节选）
 
@@ -60,7 +65,7 @@
 
 - 壳层路由淡入：[`components/motion/PageTransition.tsx`](../frontend/src/components/motion/PageTransition.tsx) + [`lib/motion.ts`](../frontend/src/lib/motion.ts)
 - 列表 stagger：[`components/motion/StaggerList.tsx`](../frontend/src/components/motion/StaggerList.tsx)（工作流 / 项目 / 模型 / 工作区等列表页）
-- 侧栏选中指示：`NavLinkItem` 使用 `layoutId` 药丸背景（尊重 `prefers-reduced-motion`）
+- 侧栏选中：展开态 `bg-sidebar-accent` 药丸（`NavLinkItem` / `NavMenuItem`）；标签淡入淡出与宽度动画分步（`labelsVisible` + `index.css` 中 `.shell-nav-item-label`）
 
 重页面使用 `React.lazy` + `Suspense`；工作流路由从 [`pages/Workflows/index.tsx`](../frontend/src/pages/Workflows/index.tsx) 统一导出。
 
