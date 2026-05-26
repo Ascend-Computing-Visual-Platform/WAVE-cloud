@@ -34,7 +34,7 @@ export function MyModelsEmptyState({
           disabled={uploading}
           onClick={onUpload}
         >
-          <i className="far fa-arrow-up-from-line text-xs" aria-hidden />
+          <i className="far fa-upload text-xs" aria-hidden />
           {uploading ? "上传中…" : "上传权重"}
         </Button>
       </div>
