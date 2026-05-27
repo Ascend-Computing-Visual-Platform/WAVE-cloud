@@ -51,6 +51,36 @@ def test_login_rejects_wrong_password(client: TestClient) -> None:
     assert res.json()["ok"] is False
 
 
+def test_login_token_unlocks_protected_home_entrypoint(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"username": "homeuser", "password": "password1"},
+    )
+
+    login = client.post(
+        "/api/auth/login",
+        data={"username": "homeuser", "password": "password1"},
+    )
+    body = login.json()
+    assert body["ok"] is True
+    assert body["data"]["user"]["username"] == "homeuser"
+
+    token = body["data"]["access_token"]
+    protected = client.get(
+        "/api/datasets/",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert protected.status_code == 200
+    assert protected.json() == {"ok": True, "data": []}
+
+    invalid = client.get(
+        "/api/datasets/",
+        headers={"Authorization": "Bearer not-a-valid-token"},
+    )
+    assert invalid.status_code == 401
+    assert invalid.json()["detail"] == "无效令牌"
+
+
 def test_huawei_demo_issues_token(client: TestClient) -> None:
     res = client.post("/api/auth/huawei/demo")
     assert res.status_code == 200
