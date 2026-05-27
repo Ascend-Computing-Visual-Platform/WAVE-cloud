@@ -687,6 +687,7 @@ export function usePreviewAnnotation({
     handleZoomIn,
     handleZoomOut,
     handleModeToolChange,
+    beginResize,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,

@@ -203,6 +203,7 @@ export function ProjectTemplatePreview({
     handleZoomIn,
     handleZoomOut,
     handleModeToolChange,
+    beginResize,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
@@ -367,11 +368,7 @@ export function ProjectTemplatePreview({
                   onMouseMove={handleSvgMouseMove}
                   onMouseLeave={handleSvgMouseLeave}
                   onContextMenu={handleSvgContextMenu}
-                  onBeginResize={(e, handle) => {
-                    e.stopPropagation();
-                    if (modeTool !== "move" || !selectionBounds) return;
-                    handlePointerDown(e);
-                  }}
+                  onBeginResize={beginResize}
                 />
               </div>
             </div>
