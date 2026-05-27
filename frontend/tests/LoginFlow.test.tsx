@@ -10,32 +10,34 @@ vi.mock("@/api/datasets", () => ({
 }));
 
 vi.mock("@/api/activity", () => ({
-  listActivity: vi.fn(async () => []),
+  listActivity: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock("@/api/copilot", () => ({
   createCopilotSession: vi.fn(),
-  listCopilotSessions: vi.fn(async () => []),
+  listCopilotSessions: vi.fn(() => Promise.resolve([])),
   sendCopilotMessage: vi.fn(),
   streamCopilotMessage: vi.fn(),
 }));
 
 vi.mock("@/api/copilotHealth", () => ({
-  isCopilotAvailable: vi.fn(async () => true),
+  isCopilotAvailable: vi.fn(() => Promise.resolve(true)),
 }));
 
 vi.mock("@/api/workspaces", () => ({
   createWorkspace: vi.fn(),
-  getWorkspaceUsage: vi.fn(async () => ({
+  getWorkspaceUsage: vi.fn(() => Promise.resolve({
     workspace_id: "demo",
     used: 0,
     limit: 15,
     reset_at: "2026-05-27T00:00:00Z",
     reset_label: "monthly",
   })),
-  listWorkspaces: vi.fn(async () => [
-    { id: "demo", name: "Demo Workspace", slug: "demo", plan: "Free", member_count: 1 },
-  ]),
+  listWorkspaces: vi.fn(() =>
+    Promise.resolve([
+      { id: "demo", name: "Demo Workspace", slug: "demo", plan: "Free", member_count: 1 },
+    ]),
+  ),
 }));
 
 vi.mock("@/api/auth", async (importOriginal) => {
