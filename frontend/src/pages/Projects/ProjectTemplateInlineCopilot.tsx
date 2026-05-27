@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { EditorView } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 
 export function ProjectTemplateInlineCopilot({
@@ -50,22 +49,24 @@ export function ProjectTemplateInlineCopilot({
     }
   }, [busy, onClose, onSubmit, prompt]);
 
+  const stopParentInteraction = useCallback((event: React.SyntheticEvent) => {
+    event.stopPropagation();
+  }, []);
+
   if (!open) return null;
 
-  return (
-    <>
-      <button
-        type="button"
-        className="absolute inset-0 z-20 cursor-default"
-        aria-label="关闭 Copilot"
-        onClick={handleClose}
-      />
+  const copilotPanel = (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- stop parent canvas from capturing panel input
+    <div
+      className="absolute z-30 w-[min(420px,calc(100%-16px))]"
+      style={{ top, left: Math.max(8, left) }}
+      onMouseDown={stopParentInteraction}
+    >
       <div
-        className="tpl-inline-copilot absolute z-30 w-[min(420px,calc(100%-16px))]"
-        style={{ top, left: Math.max(8, left) }}
+        className="tpl-inline-copilot"
         role="dialog"
+        aria-modal="true"
         aria-label="WAVE Copilot 行内对话框"
-        onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="tpl-inline-copilot__header">
           <i className="far fa-sparkles text-[10px] text-primary" aria-hidden />
@@ -129,25 +130,18 @@ export function ProjectTemplateInlineCopilot({
           </div>
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <>
+      <button
+        type="button"
+        className="absolute inset-0 z-20 cursor-default"
+        aria-label="关闭 Copilot"
+        onClick={handleClose}
+      />
+      {copilotPanel}
     </>
   );
-}
-
-export function openInlineCopilotAtCursor(
-  view: EditorView,
-  wrapEl: Element | null,
-  setState: (s: { open: true; top: number; left: number } | { open: false }) => void,
-) {
-  const pos = view.state.selection.main.head;
-  const coords = view.coordsAtPos(pos);
-  const wrapBox = wrapEl?.getBoundingClientRect();
-  if (!coords || !wrapBox) {
-    setState({ open: true, top: 48, left: 16 });
-    return;
-  }
-  setState({
-    open: true,
-    top: coords.bottom - wrapBox.top + 6,
-    left: coords.left - wrapBox.left,
-  });
 }
