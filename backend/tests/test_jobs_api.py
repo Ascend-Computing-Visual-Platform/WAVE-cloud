@@ -4,19 +4,19 @@ from fastapi.testclient import TestClient
 
 
 def test_jobs_require_auth(client: TestClient) -> None:
-    assert client.get("/api/jobs/").status_code == 401
+    assert client.get("/api/jobs").status_code == 401
 
 
 def test_create_list_migrate_job(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
-    empty = client.get("/api/jobs/", headers=auth_headers)
+    empty = client.get("/api/jobs", headers=auth_headers)
     assert empty.status_code == 200
     assert empty.json()["ok"] is True
     assert empty.json()["data"] == []
 
     created = client.post(
-        "/api/jobs/",
+        "/api/jobs",
         headers=auth_headers,
         json={
             "name": "yolov8n 微调",
@@ -35,7 +35,7 @@ def test_create_list_migrate_job(
     assert job["git_commit"] == "a1b2c3d"
     assert job["db_meta_version"] == "meta-1"
 
-    listed = client.get("/api/jobs/", headers=auth_headers)
+    listed = client.get("/api/jobs", headers=auth_headers)
     assert len(listed.json()["data"]) == 1
 
     migrated = client.post(
@@ -61,7 +61,7 @@ def test_create_list_migrate_job(
 
 def test_patch_job_status(client: TestClient, auth_headers: dict[str, str]) -> None:
     created = client.post(
-        "/api/jobs/",
+        "/api/jobs",
         headers=auth_headers,
         json={"name": "patch me"},
     )
@@ -79,7 +79,7 @@ def test_get_job_and_start_local(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
     created = client.post(
-        "/api/jobs/",
+        "/api/jobs",
         headers=auth_headers,
         json={"name": "start me", "git_commit": "abc1234"},
     )
@@ -119,12 +119,12 @@ def test_jobs_isolated_per_user(client: TestClient) -> None:
     b_headers = {"Authorization": f"Bearer {b_token}"}
 
     job_id = client.post(
-        "/api/jobs/",
+        "/api/jobs",
         headers=a_headers,
         json={"name": "private"},
     ).json()["data"]["id"]
 
-    assert client.get("/api/jobs/", headers=b_headers).json()["data"] == []
+    assert client.get("/api/jobs", headers=b_headers).json()["data"] == []
     assert (
         client.post(
             f"/api/jobs/{job_id}/migrate", headers=b_headers, json={}

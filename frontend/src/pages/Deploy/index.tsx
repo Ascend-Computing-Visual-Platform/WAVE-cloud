@@ -1,0 +1,43 @@
+import { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { DeployBatchPanel } from "./DeployBatchPanel";
+import { DeployDedicatedPanel } from "./DeployDedicatedPanel";
+import { DeployEdgePanel } from "./DeployEdgePanel";
+import { DeployOverviewPanel } from "./DeployOverviewPanel";
+import { DeploySegmentNav } from "./DeploySegmentNav";
+import { parseDeployTab, type DeployTab } from "./deployConfig";
+
+export function DeployPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseDeployTab(searchParams.get("tab"));
+
+  useEffect(() => {
+    if (!searchParams.get("tab")) {
+      setSearchParams({ tab: "overview" }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  function setTab(next: DeployTab) {
+    setSearchParams({ tab: next }, { replace: true });
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+        <div className="px-4 pb-8 pt-4 md:px-10 md:pt-6">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-xl font-medium text-foreground">部署</h1>
+            <DeploySegmentNav active={tab} onChange={setTab} />
+          </div>
+
+          {tab === "overview" ? (
+            <DeployOverviewPanel onNavigateTab={setTab} />
+          ) : null}
+          {tab === "dedicated" ? <DeployDedicatedPanel /> : null}
+          {tab === "batch" ? <DeployBatchPanel /> : null}
+          {tab === "edge" ? <DeployEdgePanel /> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

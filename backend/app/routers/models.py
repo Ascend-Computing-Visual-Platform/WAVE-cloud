@@ -15,7 +15,7 @@ from app.storage_local import new_storage_key, write_local_file
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("")
 def list_models(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],

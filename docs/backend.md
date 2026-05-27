@@ -44,7 +44,7 @@ backend/
 │   ├── auth_utils.py
 │   ├── logging.py        # structlog 结构化日志初始化
 │   ├── storage_local.py  # 本地 data/files
-│   ├── routers/          # auth, datasets, models, train, jobs, editor, media
+│   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
 │   └── services/         # oidc, obs, codearts, jobs
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
@@ -76,12 +76,32 @@ backend/
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
 | `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
+| `/api/workspaces` | `routers/workspaces.py` | 工作区列表/创建、成员、额度 |
+| `/api/activity` | `routers/activity.py` | 活动流（任务 + Copilot 会话） |
+| `/api/workflows` | `routers/workflows_api.py` | 工作流列表、`/chat`、按 `url_slug` 读写 spec |
+| `/api/workspaces/{workspace_slug}/projects` | `routers/projects.py` | 项目、文件夹 |
+| `/api/workspaces/{workspace_slug}/teams` | `routers/teams.py` | 团队列表/详情/成员/项目权限 |
+| `/api/workspaces/{workspace_slug}/roles` | `routers/custom_roles.py` | 自定义角色 |
+| `/api/deploy` | `routers/deploy.py` | API Key、推理 stub |
+
+### Workflows API（`workflows_api.py`，前缀 `/api/workflows`）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/workflows/` | 列表 |
+| POST | `/api/workflows/` | 创建 |
+| POST | `/api/workflows/chat` | Body: `{ message, workflow? }` → `{ reply, updatedWorkflow? }` |
+| GET | `/api/workflows/{url_slug}` | 返回 JSON spec；无记录时默认 inputs/steps/outputs |
+| POST | `/api/workflows/{url_slug}` | Body: `{ spec, name? }` 持久化到 `saved_workflows` |
+
+ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_models.py`）。lifespan 中 `create_all` + `ensure_saved_workflows_schema`；生产建议 W8 起 Alembic。
 
 ## 完整端点表
 
 | 方法 | 路径 | 认证 | 说明 |
 |------|------|------|------|
 | GET | `/health` | 无 | 健康检查 |
+| GET | `/api/auth/me` | Bearer | 当前用户资料（含 `avatar_url`） |
 | POST | `/api/auth/login` | 无 | 表单登录 |
 | POST | `/api/auth/register` | 无 | 注册 |
 | GET | `/api/auth/huawei/authorize` | 无 | OIDC 授权 URL |
@@ -89,6 +109,7 @@ backend/
 | POST | `/api/auth/huawei/demo` | 无 | `HUAWEI_IAM_DEMO=true` 时演示 JWT |
 | GET | `/api/datasets/` | Bearer | 列表 |
 | POST | `/api/datasets/` | Bearer | 创建 |
+| GET | `/api/datasets/{id}` | Bearer | 数据集详情 |
 | GET | `/api/datasets/{id}/images` | Bearer | 图片列表 |
 | POST | `/api/datasets/{id}/images` | Bearer | 上传 |
 | GET | `/api/datasets/{id}/images/{image_id}/presign` | Bearer | 预签名/媒体 URL |
@@ -119,6 +140,20 @@ backend/
 | POST | `/api/copilot/sessions/{id}/messages` | Bearer | 发送消息，运行 LangGraph 一轮 |
 | POST | `/api/copilot/sessions/{id}/messages/stream` | Bearer | 同上，SSE 流式事件 |
 | POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
+| GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认）；含 `plan_tier` |
+| GET | `/api/workspaces/{slug}/tier` | Bearer | 档位 + `workspace_tier_config` + `upgrade_url` |
+| PATCH | `/api/workspaces/{slug}/tier` | Bearer admin | 切换 `standard` / `business`（降级冲突 409） |
+| PATCH | `/api/workspaces/{slug}/tier/config` | Bearer admin | Business 配置（Standard 调用返回 402） |
+| GET | `/api/workspaces/{slug}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
+| GET | `/api/workspaces/{slug}/members` | Bearer | 成员列表 |
+| POST | `/api/workspaces/{slug}/members` | Bearer | 按用户名邀请成员 |
+| GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站（软删除的工作流） |
+| POST | `/api/workspaces/{slug}/trash/{type}/{id}/restore` | Bearer | 从回收站恢复 |
+| GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
+| GET/POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
+| GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
+| DELETE | `/api/workflows/{url_slug}` | Bearer | 软删除工作流（进入回收站） |
+| GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
 
 > **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
 
@@ -138,7 +173,9 @@ backend/
 
 或 FastAPI `HTTPException`（如 401 `detail: "未登录"`）。
 
-前端通过 `unwrapApi()`（`frontend/src/api/client.ts`）解析 `ok` 字段。
+**租户档位**（402/403/409）见 [tenant-tiers.md](tenant-tiers.md)；`code` 字段如 `TIER_REQUIRED`、`FEATURE_NOT_ENABLED`。
+
+前端通过 `unwrapApi()`（`frontend/src/api/client.ts`）解析 `ok` 字段；402 由全局拦截器弹出升级引导。
 
 ## 认证
 
@@ -231,6 +268,8 @@ sequenceDiagram
 | 事件 | 载荷 | 说明 |
 |------|------|------|
 | `job:metrics` | `{ epoch, loss, lr, job_id? }` | 训练指标 |
+| `copilot:event` | `{ session_id, type, ... }` | Copilot 图节点进度（发往 `user:{id}` 房间） |
+| `activity:updated` | 活动项摘要 | 预留：任务/会话状态变更推送 |
 | `job:log` | `{ line, job_id? }` | 日志行 |
 
 **Socket 事件（客户端 → 服务端）**

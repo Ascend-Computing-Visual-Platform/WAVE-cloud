@@ -7,5 +7,5 @@ export function PrivateRoute({ children }: { children: ReactNode }) {
   if (!token) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  return <>{children}</>;
+  return <div className="h-full min-h-0">{children}</div>;
 }
