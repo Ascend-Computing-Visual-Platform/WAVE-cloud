@@ -42,6 +42,8 @@
 | 非组件逻辑 | `camelCase.ts` | `workflowCanvasConnection.ts` |
 | 样式 | `kebab-case.css` | `workflow-json-panel.css`、`project-template-editor.css` |
 
+> **shadcn/ui 组件说明**：`components/ui/` 目录中 shadcn/ui 生成的基础组件保持 lowercase 命名（如 `button.tsx`、`card.tsx`），项目自建的 UI 组件使用 PascalCase（如 `EmptyState.tsx`、`PageHeader.tsx`）。这是双轨制设计，无需统一。
+
 ## 设计系统
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
@@ -282,8 +284,35 @@ pages/VisionEvents/
 | `ProjectAnnotatePage.tsx` | 项目标注工作台（深色画布区，α 路径） |
 | `ProjectTemplateBuilder.tsx` | 模板构建器壳 |
 | `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
+| `ProjectTemplatePreview.tsx` | 模板预览主组件（组合子模块） |
 | `ProjectTemplateAskAI.tsx` | Ask AI 侧栏 |
 | `lib/projectTemplateXml.ts` / `projectTemplateXmlLinter.ts` | 模板 XML 解析与校验 |
+
+### 项目模板预览组件结构
+
+`ProjectTemplatePreview.tsx` 已重构为模块化结构，避免 God Class：
+
+| 文件 | 职责 | 行数 |
+|------|------|------|
+| `previewAnnotationTypes.ts` | 类型定义（ModeTool、Point、Rect、CompletedPolygon 等） | ~60 |
+| `previewAnnotationHelpers.ts` | 几何/标注工具函数（distance、pointInPolygon 等） | ~200 |
+| `PreviewIcons.tsx` | SVG 图标组件（Move、Pan、Polygon、Zoom 等） | ~90 |
+| `PreviewToolbar.tsx` | 工具栏子组件 | ~110 |
+| `ImageStatusBanner.tsx` | 图片加载状态横幅 | ~25 |
+| `usePreviewAnnotation.ts` | 核心标注状态管理 Hook | ~400 |
+| `PreviewAnnotationSvg.tsx` | SVG 覆盖层渲染组件 | ~150 |
+| `PreviewLabelList.tsx` | 底部标签列表组件 | ~75 |
+| `ProjectTemplatePreview.tsx` | 主组件（组合各子模块） | ~300 |
+
+### 工具函数库
+
+| 文件 | 职责 |
+|------|------|
+| `lib/projectTemplateXml.ts` | 模板 XML 解析与生成 |
+| `lib/previewAnnotations.ts` | Label Studio 格式标注转换 |
+| `lib/projectTemplateXmlCompletions.ts` | XML 自动补全 |
+| `lib/templateCopilot.ts` | 模板 Copilot 逻辑 |
+| `lib/formatTemplateEditorValue.ts` | 编辑器值格式化 |
 
 ## 开发
 
