@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { VISION_FEATURES } from "./visionEventsData";
+import { VISION_FEATURES } from "./visionEventsConfig";
 
 export function VisionEventsPreview() {
   return (

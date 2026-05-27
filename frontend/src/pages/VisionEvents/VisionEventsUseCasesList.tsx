@@ -19,7 +19,7 @@ import {
   VisionEventsTableWrap,
 } from "./VisionEventsM3";
 import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
-import { ve } from "./visionEventsM3Classes";
+import { ve } from "./visionEventsUiClasses";
 
 type ListView = "active" | "archived";
 

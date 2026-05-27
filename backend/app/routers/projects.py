@@ -1,14 +1,23 @@
 from __future__ import annotations
 
+import logging
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.auth_utils import create_media_token
 from app.database import get_db
 from app.db_models import Project, ProjectCollaborator, ProjectFolder, User
-from app.dependencies import get_current_user, require_project_read
+from app.dependencies import (
+    get_current_user,
+    require_project_read,
+    require_project_write,
+)
 from app.routers._workspace_utils import (
     get_workspace_by_slug,
     normalize_slug,
@@ -16,7 +25,10 @@ from app.routers._workspace_utils import (
     unique_slug_in_workspace,
 )
 from app.schemas.workspace import FolderCreate, ProjectCreate, ProjectUpdate
+from app.services import obs as obs_service
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -194,3 +206,211 @@ def update_project(
     db.commit()
     db.refresh(project)
     return {"ok": True, "data": _project_dict(project)}
+
+
+# ---------------------------------------------------------------------------
+# Project Preview: Template + Image endpoints
+# ---------------------------------------------------------------------------
+
+_DEFAULT_TEMPLATE_XML = """\
+<View>
+  <Image name="image" value="$image"/>
+  <PolygonLabels name="label" toName="image">
+    <Label value="Airbus" background="blue"/>
+    <Label value="Boeing" background="red"/>
+  </PolygonLabels>
+</View>"""
+
+
+def _parse_template_xml(xml_text: str) -> dict[str, Any]:
+    """Parse Label Studio template XML and extract preview-relevant data."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise HTTPException(status_code=400, detail=f"XML 解析失败: {exc}")
+
+    title = "标注预览"
+    labels: list[dict[str, str]] = []
+    image_name = "image"
+    image_value = "$image"
+    labels_name = "label"
+
+    for elem in root.iter():
+        tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+        if tag == "Header":
+            header_val = elem.get("value", "")
+            if header_val:
+                title = header_val
+        if tag in (
+            "PolygonLabels",
+            "RectangleLabels",
+            "BrushLabels",
+            "EllipseLabels",
+            "KeyPointLabels",
+            "Choices",
+        ):
+            name = elem.get("name", "")
+            if name:
+                labels_name = name
+                if title == "标注预览":
+                    title = f"配置 {name}"
+        if tag in (
+            "Label",
+            "PolygonLabel",
+            "RectangleLabel",
+            "BrushLabel",
+            "EllipseLabel",
+            "KeyPointLabel",
+            "Choice",
+        ):
+            value = elem.get("value", "")
+            bg = elem.get("background", elem.get("color", "#3b82f6"))
+            if value:
+                labels.append({"value": value, "background": bg})
+        if tag == "Image":
+            image_name = elem.get("name", image_name)
+            image_value = elem.get("value", image_value)
+
+    return {
+        "title": title,
+        "labels": labels,
+        "labels_name": labels_name,
+        "image_name": image_name,
+        "image_value": image_value,
+    }
+
+
+class TemplateUpdateBody(BaseModel):
+    label_config_xml: str
+
+
+class PreviewEventBody(BaseModel):
+    event: str  # template_loaded | image_loaded | image_error | image_timeout
+    detail: str | None = None
+    timestamp: str | None = None
+
+
+@router.get("/{project_slug}/preview/template")
+def get_preview_template(
+    workspace_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_read)],
+) -> dict:
+    xml_text = project.label_config_xml or _DEFAULT_TEMPLATE_XML
+    parsed = _parse_template_xml(xml_text)
+    return {
+        "ok": True,
+        "data": {
+            "label_config_xml": xml_text,
+            "parsed": parsed,
+            "updated_at": (
+                project.updated_at.isoformat() if project.updated_at else None
+            ),
+        },
+    }
+
+
+@router.put("/{project_slug}/preview/template")
+def update_preview_template(
+    workspace_slug: str,
+    body: TemplateUpdateBody,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_write)],
+) -> dict:
+    parsed = _parse_template_xml(body.label_config_xml)
+    project.label_config_xml = body.label_config_xml
+    db.commit()
+    db.refresh(project)
+    return {
+        "ok": True,
+        "data": {
+            "label_config_xml": body.label_config_xml,
+            "parsed": parsed,
+            "updated_at": (
+                project.updated_at.isoformat() if project.updated_at else None
+            ),
+        },
+    }
+
+
+@router.get("/{project_slug}/preview/image")
+def get_preview_image(
+    workspace_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_read)],
+) -> dict:
+    key = project.preview_default_image_key
+    if key:
+        url = obs_service.presign_get_url(key, 3600)
+        exp = obs_service.expires_at_iso(3600)
+        if url:
+            return {
+                "ok": True,
+                "data": {"url": url, "expires_at": exp, "source": "obs"},
+            }
+        tk = create_media_token(key, 3600)
+        return {
+            "ok": True,
+            "data": {
+                "url": f"/api/media/dataset-image?tk={tk}",
+                "expires_at": exp,
+                "source": "local",
+            },
+        }
+    return {
+        "ok": True,
+        "data": {
+            "url": None,
+            "expires_at": None,
+            "source": "default",
+            "default_url": (
+                "https://images.unsplash.com/photo-1436491865332-7a61a109cc05"
+                "?auto=format&fit=crop&w=996&h=668&q=80"
+            ),
+        },
+    }
+
+
+@router.post("/{project_slug}/preview/events")
+def log_preview_event(
+    workspace_slug: str,
+    body: PreviewEventBody,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_read)],
+) -> dict:
+    logger.info(
+        "preview_event",
+        project_id=project.id,
+        project_slug=project.slug,
+        user_id=user.id,
+        event=body.event,
+        detail=body.detail,
+        timestamp=body.timestamp or datetime.now(timezone.utc).isoformat(),
+    )
+    return {"ok": True, "data": {"logged": True}}
+
+
+@router.get("/{project_slug}/preview/health")
+def preview_health(
+    workspace_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_read)],
+) -> dict:
+    has_template = bool(project.label_config_xml)
+    has_image = bool(project.preview_default_image_key)
+    return {
+        "ok": True,
+        "data": {
+            "status": "ready",
+            "has_custom_template": has_template,
+            "has_custom_image": has_image,
+            "template_source": "custom" if has_template else "default",
+            "image_source": "custom" if has_image else "default",
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+        },
+    }

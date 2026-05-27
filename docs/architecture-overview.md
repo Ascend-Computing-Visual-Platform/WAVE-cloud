@@ -150,6 +150,7 @@ flowchart LR
 | Socket.IO 训练监控推送 | `app/realtime.py` + `asgi_app` |
 | 本地媒体代理 | `/api/media` |
 | 健康检查 | `GET /health` |
+| 项目模板编辑器（XML 编辑、预览、标注） | `/api/workspaces/{slug}/projects` |
 
 ### 占位或部分实现
 

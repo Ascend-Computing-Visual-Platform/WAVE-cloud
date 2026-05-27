@@ -29,6 +29,12 @@ export function ResizablePanel({
 
 export function ResizableHandle() {
   return (
-    <Separator className="w-1 bg-muted transition-colors hover:bg-primary/40 data-[resize-handle-active]:bg-primary" />
+    <Separator className="w-1 bg-transparent transition-colors hover:bg-primary/20 data-[resize-handle-active]:bg-primary/35" />
+  );
+}
+
+export function ResizableHorizontalHandle() {
+  return (
+    <Separator className="h-1 w-full bg-transparent transition-colors hover:bg-primary/20 data-[resize-handle-active]:bg-primary/35" />
   );
 }
