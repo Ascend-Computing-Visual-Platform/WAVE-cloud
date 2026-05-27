@@ -6,6 +6,8 @@ export type UserProfile = {
   id: number;
   username: string;
   display_name?: string | null;
+  email?: string | null;
+  avatar_url?: string | null;
   created_at?: string;
 };
 
@@ -46,6 +48,51 @@ export type AnnotationPayload = {
     x2: number;
     y2: number;
   }>;
+  polygons?: Array<{
+    id: string;
+    label: string;
+    points: number[];
+  }>;
+};
+
+export type CopilotPendingAction = {
+  id: string;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  risk: string;
+  summary: string;
+  decision: string;
+  comment?: string | null;
+  created_at?: string | null;
+};
+
+export type CopilotMessageItem = {
+  id: string;
+  role: string;
+  content: { text?: string; [key: string]: unknown };
+  created_at?: string | null;
+};
+
+export type CopilotSessionDetail = {
+  id: string;
+  status: string;
+  goal_text?: string | null;
+  job_id?: string | null;
+  graph_thread_id: string;
+  current_step?: string | null;
+  pipeline_config: Record<string, unknown>;
+  pending_action?: CopilotPendingAction | null;
+  messages: CopilotMessageItem[];
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type CopilotSessionSummary = {
+  id: string;
+  status: string;
+  goal_text?: string | null;
+  job_id?: string | null;
+  updated_at?: string | null;
 };
 
 export type JobItem = {
@@ -56,6 +103,8 @@ export type JobItem = {
   git_commit?: string;
   obs_checkpoint_key?: string;
   db_meta_version?: string;
+  hyperparams?: Record<string, unknown> | null;
+  metrics_summary?: Record<string, unknown> | null;
   updated_at: string;
 };
 

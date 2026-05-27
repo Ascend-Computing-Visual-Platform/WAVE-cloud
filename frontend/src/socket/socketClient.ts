@@ -19,12 +19,21 @@ export function disconnectSocket(): void {
   useConnectionStore.getState().setSocketState("offline");
 }
 
-export function connectSocket(): Socket {
+export function connectSocket(): Socket | null {
+  const token = localStorage.getItem("access_token");
+  if (!token) {
+    useConnectionStore.getState().setSocketState("offline");
+    return null;
+  }
+
   if (socket?.connected) return socket;
 
   const url = resolveSocketUrl();
   socket = io(url, {
     path: "/socket.io",
+    auth: (cb) => {
+      cb({ token: localStorage.getItem("access_token") ?? "" });
+    },
     transports: ["websocket", "polling"],
     reconnection: true,
     reconnectionAttempts: Infinity,
@@ -50,18 +59,29 @@ export function connectSocket(): Socket {
     useConnectionStore.getState().setSocketState("offline", err.message);
   });
 
-  socket.on("job:log", (payload: { line?: string } | string) => {
+  socket.on("job:log", (payload: { line?: string; job_id?: string } | string) => {
     const line = typeof payload === "string" ? payload : payload.line;
     if (!line) return;
-    useConnectionStore.getState().pushLog(line);
+    const jobId = typeof payload === "object" ? payload.job_id : undefined;
+    useConnectionStore.getState().pushLog(line, jobId);
   });
 
-  socket.on("job:metrics", (payload: { epoch?: number; loss?: number; lr?: number }) => {
+  socket.on("job:metrics", (payload: { epoch?: number; loss?: number; lr?: number; job_id?: string }) => {
     const loss = typeof payload.loss === "number" ? payload.loss : 0;
     const lr = typeof payload.lr === "number" ? payload.lr : 0;
     const t = typeof payload.epoch === "number" ? payload.epoch : Date.now();
-    useConnectionStore.getState().pushMetric({ t, loss, lr });
+    const jobId = payload.job_id;
+    useConnectionStore.getState().pushMetric({ t, loss, lr, jobId });
   });
 
   return socket;
+}
+
+/** 订阅指定任务房间（可选；登录后已进入 user 房间，可收该用户全部任务事件） */
+export function subscribeJob(jobId: string): void {
+  getSocket()?.emit("job_subscribe", { job_id: jobId });
+}
+
+export function unsubscribeJob(jobId: string): void {
+  getSocket()?.emit("job_unsubscribe", { job_id: jobId });
 }

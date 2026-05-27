@@ -1,0 +1,9 @@
+scripts:
+  - name: echo_plan
+    path: echo_plan.py
+    risk: low
+    description: 打印 pipeline 配置摘要（开发联调，不写盘）
+    args:
+      - name: message
+        type: string
+        required: false

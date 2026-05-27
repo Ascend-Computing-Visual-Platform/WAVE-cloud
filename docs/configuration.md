@@ -70,11 +70,11 @@ flowchart LR
 | `JWT_SECRET` | `jwt_secret` | 生产必须修改 |
 | — | `jwt_algorithm` | `HS256` |
 | — | `jwt_expire_minutes` | `1440` |
+| `CORS_ORIGINS` | `cors_origins` | `["*"]`；生产应配置具体域名（逗号分隔） |
+| `LOG_LEVEL` | `log_level` | `INFO`；可选 `DEBUG` / `WARNING` / `ERROR` |
 | `HW_AK` | `hw_ak` | OBS Access Key |
 | `HW_SK` | `hw_sk` | OBS Secret Key |
-| `HW_REGION` | `hw_region` | `cn-east-3` |
-| `OBS_BUCKET` | `obs_bucket` | 未设则本地存储 |
-| `OBS_ENDPOINT` | `obs_endpoint` | 可选完整 endpoint URL |
+| `OBS_URL` | `obs_url` | 桶访问域名（一个 URL；与 AK/SK 一并配置） |
 | `OIDC_ISSUER` | `oidc_issuer` | |
 | `OIDC_CLIENT_ID` | `oidc_client_id` | |
 | `OIDC_CLIENT_SECRET` | `oidc_client_secret` | |
@@ -83,6 +83,13 @@ flowchart LR
 | `HUAWEI_IAM_DEMO` | `huawei_iam_demo` | `true` 启用演示登录 |
 | `CODEARTS_BASE_URL` | `codearts_base_url` | |
 | `CODEARTS_TOKEN` | `codearts_token` | |
+| `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
+| `COPILOT_ENABLED` | `copilot_enabled` | 是否启用 Copilot API，默认 `true` |
+| `OPENAI_API_KEY` | `openai_api_key` | Copilot LLM（OpenAI 兼容） |
+| `OPENAI_BASE_URL` | `openai_base_url` | 可选，兼容 DeepSeek / MiMo 等 |
+| `COPILOT_MODEL` | `copilot_model` | 默认 `gpt-4o-mini` |
+| `COPILOT_MAX_STEPS` | `copilot_max_steps` | 图步数上限 |
+| `COPILOT_REQUIRE_APPROVAL` | `copilot_require_approval` | 敏感工具是否必须审批 |
 | `DATA_DIR` | `data_dir` | 默认 `backend/data/files` |
 
 `.env.example` 中的 `SILICONFLOW_API_KEY` **未**映射到 `Settings`（历史注释）。
@@ -96,7 +103,7 @@ flowchart LR
 | `VITE_API_BASE` | API 根路径，默认 `/api` |
 | `VITE_USE_MOCK` | `true` 启用 `mockApi.ts` |
 | `VITE_DEV_PROXY_TARGET` | Vite 代理目标，默认 `http://127.0.0.1:5000` |
-| `VITE_SOCKET_URL` | Socket.IO（后端未实现） |
+| `VITE_SOCKET_URL` | Socket.IO 完整 URL（可选）；未设则连当前 origin + `/socket.io` 代理 |
 
 ### Docker Compose（`docker-compose.yml`）
 
@@ -118,8 +125,10 @@ VITE_USE_MOCK: "false"
 
 | 服务 | 参数 | 默认 |
 |------|------|------|
-| api | `PIP_INDEX_URL` | 清华 tuna（可改官方 PyPI） |
-| web | `NPM_REGISTRY` | npmmirror（可改 npmjs） |
+| api | `PIP_INDEX_URL` | 阿里云 PyPI（失败回退清华 tuna） |
+| web | `NPM_REGISTRY` | npmmirror（`frontend/Dockerfile` 内 `NPM_CONFIG_*` 含二进制镜像） |
+
+本地非 Docker：安装前设置 `NPM_CONFIG_REGISTRY=https://registry.npmmirror.com`（或运行 [`scripts/ci-local.ps1`](../scripts/ci-local.ps1)）；pip 使用 `pip install -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com`。
 
 ---
 
@@ -144,6 +153,7 @@ MiMo 相关变量（`MIMO_API_KEY` 等）**不在** `.env.example` 中，也不�
 
 ## 相关文档
 
+- [copilot.md](copilot.md) — Copilot 环境变量与联调
 - [integrations.md](integrations.md) — OIDC/OBS 行为
 - [development-and-ci.md](development-and-ci.md) — 启动命令
 - [README.md](README.md) — 文档索引

@@ -38,7 +38,7 @@
 
 ```bash
 cp .env.example .env
-# 编辑 .env：至少 JWT_SECRET；开发可 HUAWEI_IAM_DEMO=true
+# 编辑 .env：至少 JWT_SECRET；开发可 HUAWEI_IAM_DEMO=true、JOB_AGENT_SECRET（监控联调）
 
 docker compose up --build
 # 后台：docker compose up --build -d
@@ -64,10 +64,44 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 source .venv/bin/activate   # Linux/macOS
 pip install -r ../requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 5000
+uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 ```
 
 工作目录为 `backend/`；`.env` 放在**仓库根**即可被 `config.py` 加载。
+
+数据库结构变更（工作区/团队/项目等）请使用 Alembic：
+
+```bash
+cd backend
+python -m alembic upgrade head
+```
+
+> 必须使用 **`asgi_app`** 才能启用 Socket.IO；`app.main:app` 仅 REST，监控页 Socket 会一直 offline。
+
+### 训练监控联调（Socket + Agent）
+
+1. 登录前端 → **任务与迁移** 新建任务，记下 `job_id`。
+2. 打开 **训练监控**，确认连接徽标为 **online**。
+3. 在仓库根配置 `JOB_AGENT_SECRET` 后执行：
+
+```bash
+# 示例：向后端推送 5 步假指标/日志
+set JOB_AGENT_SECRET=your-secret   # Windows
+export JOB_AGENT_SECRET=your-secret # Linux/macOS
+python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
+```
+
+曲线与日志 tail 应随上报更新。详见 [backend.md](backend.md)「Socket.IO 与 Agent 上报」。
+
+### Copilot（AI 助手）
+
+1. 确保 `.env` 中 `COPILOT_ENABLED=true`（可选配置 `OPENAI_API_KEY`）。
+2. 前端打开 **AI 助手**（`/copilot`），输入训练意图；敏感步骤需页面内 **批准**。
+3. 联调用例与 API 说明见 [copilot.md](copilot.md)。
+
+```bash
+python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_tools.py -v
+```
 
 ### 前端
 
@@ -78,6 +112,56 @@ npm run dev
 ```
 
 Vite 从仓库根读取 `.env*`；默认代理到 `http://127.0.0.1:5000`。覆盖代理或 Mock：复制 `.env.local.example` → `.env.local`。
+
+---
+
+## 生产部署
+
+### Docker 部署（推荐）
+
+```bash
+# 构建镜像（多阶段：Node 构建前端 + Python 运行后端）
+docker build -f deploy/Dockerfile -t acvp-cloud:latest .
+
+# 运行
+docker run -d -p 5000:5000 --env-file .env --name acvp-cloud acvp-cloud:latest
+
+# 或使用生产 compose
+docker compose -f deploy/docker-compose.prod.yml up -d
+```
+
+### 裸机部署（Systemd + Nginx）
+
+```bash
+# 1. 克隆代码
+git clone <repo-url> /opt/acvp-cloud
+cd /opt/acvp-cloud
+
+# 2. 创建虚拟环境并安装依赖
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. 构建前端
+cd frontend && npm ci && npm run build && cd ..
+
+# 4. 配置环境变量
+cp .env.example .env
+# 编辑 .env：设置 JWT_SECRET、CORS_ORIGINS 等
+
+# 5. 安装 Systemd 服务
+sudo cp deploy/systemd/acvp-cloud.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable acvp-cloud
+sudo systemctl start acvp-cloud
+
+# 6. 配置 Nginx
+sudo cp deploy/nginx/nginx.conf /etc/nginx/sites-available/acvp-cloud
+sudo ln -s /etc/nginx/sites-available/acvp-cloud /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+生产部署详细配置见 [backend.md](backend.md)「生产部署」章节。
 
 ---
 
@@ -174,5 +258,6 @@ pre-commit run --all-files
 ## 相关文档
 
 - [configuration.md](configuration.md) — 环境变量
+- [backend.md](backend.md) — 后端架构与生产部署
 - [README.md](README.md) — 文档索引与任务导航
 - [mimo-proxy.md](mimo-proxy.md) — MiMo 代理（非 CI 一部分）
