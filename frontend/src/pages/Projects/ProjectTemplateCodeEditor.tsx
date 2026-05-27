@@ -16,10 +16,28 @@ import { projectTemplateXmlEditorLinter } from "@/lib/projectTemplateXmlLinter";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { getVscodeEditorExtensions } from "@/lib/vscodeEditorTheme";
 import {
-  openInlineCopilotAtCursor,
   ProjectTemplateInlineCopilot,
 } from "./ProjectTemplateInlineCopilot";
 import "./project-template-editor.css";
+
+function openInlineCopilotAtCursor(
+  view: EditorView,
+  wrapEl: Element | null,
+  setState: (s: { open: true; top: number; left: number } | { open: false }) => void,
+) {
+  const pos = view.state.selection.main.head;
+  const coords = view.coordsAtPos(pos);
+  const wrapBox = wrapEl?.getBoundingClientRect();
+  if (!coords || !wrapBox) {
+    setState({ open: true, top: 48, left: 16 });
+    return;
+  }
+  setState({
+    open: true,
+    top: coords.bottom - wrapBox.top + 6,
+    left: coords.left - wrapBox.left,
+  });
+}
 
 const cmBasicSetup = {
   lineNumbers: true,
