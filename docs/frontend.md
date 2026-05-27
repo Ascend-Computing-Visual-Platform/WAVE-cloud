@@ -300,7 +300,7 @@ npm run test
 npm run test:coverage
 ```
 
-单元测试位于 [`frontend/tests/`](../frontend/tests/)（Vitest + jsdom + Testing Library）。`test:coverage` 对 tier、lib 纯函数、Shell/Deploy/设置常量等模块统计覆盖率（阈值见 `vite.config.ts`）。
+单元测试位于 [`frontend/tests/`](../frontend/tests/)（Vitest + jsdom + Testing Library），类型检查配置见 [`tsconfig.test.json`](../frontend/tsconfig.test.json) 与 [`tests/tsconfig.json`](../frontend/tests/tsconfig.json)（供 IDE 解析 `@testing-library/*` 等）。`test:coverage` 对 tier、lib 纯函数、Shell/Deploy/设置常量等模块统计覆盖率（阈值见 `vite.config.ts`）。
 
 **PowerShell 注意**：`cd frontend; npm run test:coverage` 之后当前目录仍在 `frontend/`，后端测试须在**仓库根目录**执行，例如：
 
