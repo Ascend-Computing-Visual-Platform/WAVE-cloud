@@ -9,6 +9,35 @@ vi.mock("@/api/datasets", () => ({
   uploadDatasetImage: vi.fn(),
 }));
 
+vi.mock("@/api/activity", () => ({
+  listActivity: vi.fn(async () => []),
+}));
+
+vi.mock("@/api/copilot", () => ({
+  createCopilotSession: vi.fn(),
+  listCopilotSessions: vi.fn(async () => []),
+  sendCopilotMessage: vi.fn(),
+  streamCopilotMessage: vi.fn(),
+}));
+
+vi.mock("@/api/copilotHealth", () => ({
+  isCopilotAvailable: vi.fn(async () => true),
+}));
+
+vi.mock("@/api/workspaces", () => ({
+  createWorkspace: vi.fn(),
+  getWorkspaceUsage: vi.fn(async () => ({
+    workspace_id: "demo",
+    used: 0,
+    limit: 15,
+    reset_at: "2026-05-27T00:00:00Z",
+    reset_label: "monthly",
+  })),
+  listWorkspaces: vi.fn(async () => [
+    { id: "demo", name: "Demo Workspace", slug: "demo", plan: "Free", member_count: 1 },
+  ]),
+}));
+
 vi.mock("@/api/auth", () => ({
   login: vi.fn(async (username: string, password: string) => {
     if (username === "homeuser" && password === "password1") {
@@ -24,6 +53,32 @@ vi.mock("@/api/auth", () => ({
     }
     throw new Error("用户名或密码错误");
   }),
+  persistUserSession: vi.fn(
+    (
+      res: {
+        access_token: string;
+        user: { username: string; email?: string | null; avatar_url?: string | null };
+      },
+      authProvider?: string,
+    ) => {
+      localStorage.setItem("access_token", res.access_token);
+      localStorage.setItem("username", res.user.username);
+      if (authProvider) {
+        localStorage.setItem("auth_provider", authProvider);
+      }
+      if (res.user.avatar_url) {
+        localStorage.setItem("avatar_url", res.user.avatar_url);
+      } else {
+        localStorage.removeItem("avatar_url");
+      }
+      const email = res.user.email ?? res.user.username;
+      if (email.includes("@")) {
+        localStorage.setItem("user_email", email);
+      } else {
+        localStorage.removeItem("user_email");
+      }
+    },
+  ),
   register: vi.fn(),
   githubAuthorize: vi.fn(),
   wechatAuthorize: vi.fn(),
@@ -46,7 +101,7 @@ describe("home login flow", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("redirects anonymous home visits to login and returns to datasets after login", async () => {
+  it("redirects anonymous home visits to login and returns to home after login", async () => {
     render(<App />);
 
     expect(await screen.findByText("快捷登录")).toBeInTheDocument();
@@ -62,8 +117,8 @@ describe("home login flow", () => {
 
     await waitFor(() => {
       expect(localStorage.getItem("access_token")).toBe("jwt-for-homeuser");
-      expect(window.location.pathname).toBe("/datasets");
+      expect(window.location.pathname).toBe("/home");
     });
-    expect(await screen.findByRole("heading", { name: /数据集/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /homeuser/ })).toBeInTheDocument();
   });
 });
