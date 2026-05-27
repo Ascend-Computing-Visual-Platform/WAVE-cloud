@@ -6,7 +6,11 @@ import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ProjectSidebar } from "./ProjectSidebar";
-import { ProjectTemplateBuilder } from "./ProjectTemplateBuilder";
+import {
+  ProjectTemplateBuilder,
+  ProjectTemplateTopControls,
+  type TopTab,
+} from "./ProjectTemplateBuilder";
 import { pe } from "./projectM3Classes";
 import type { ProjectTypeId } from "./projectTypes";
 
@@ -24,6 +28,8 @@ export function ProjectAnnotatePage() {
 
   const [project, setProject] = useState<ProjectSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [topTab, setTopTab] = useState<TopTab>("builder");
+  const [advancedMode, setAdvancedMode] = useState(false);
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? "public";
@@ -81,18 +87,30 @@ export function ProjectAnnotatePage() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header
             className={cn(
-              "flex shrink-0 items-center gap-3 border-b px-4 py-4 md:px-6",
+              "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-6",
               pe.outline,
               "bg-card",
             )}
           >
-            <div className={pe.iconFrame}>
-              <i className="far fa-object-group" aria-hidden />
+            <div className="flex items-center gap-3">
+              <div className={pe.iconFrame}>
+                <i className="far fa-object-group" aria-hidden />
+              </div>
+              <h1 className={pe.titleMd}>标注</h1>
             </div>
-            <h1 className={pe.titleMd}>标注</h1>
+            <ProjectTemplateTopControls
+              topTab={topTab}
+              onTopTabChange={setTopTab}
+              advancedMode={advancedMode}
+              onAdvancedModeChange={setAdvancedMode}
+            />
           </header>
 
-          <ProjectTemplateBuilder />
+          <ProjectTemplateBuilder
+            workspaceSlug={workspaceSlug}
+            projectSlug={projectSlug}
+            topTab={topTab}
+          />
         </div>
       </div>
     </div>

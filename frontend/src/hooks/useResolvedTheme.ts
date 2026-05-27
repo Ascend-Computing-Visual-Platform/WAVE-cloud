@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { useTheme } from "@/components/useTheme";
+import { useTheme } from "@/hooks/useTheme";
 import { resolveTheme, type ThemePreference } from "@/lib/theme";
 
 function subscribeHtmlClass(onStoreChange: () => void) {

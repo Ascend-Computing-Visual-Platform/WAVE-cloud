@@ -1,0 +1,102 @@
+.tpl-data-panel__pane {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-container-lowest, var(--background));
+}
+
+.tpl-data-panel__pane + .tpl-data-panel__pane {
+  background: var(--surface-container-low);
+}
+
+.tpl-data-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 120px;
+  min-width: 0;
+  background: var(--surface-container-low);
+}
+
+.tpl-data-panel--collapsed {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.tpl-data-panel__expand-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: none;
+  background: var(--surface-container-low);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tpl-data-panel__expand-btn:hover {
+  background: var(--state-hover);
+  color: var(--foreground);
+}
+
+.tpl-data-panel__header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--surface-container-low);
+}
+
+.tpl-data-panel__titles {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+}
+
+.tpl-data-panel__title {
+  flex: 1;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+}
+
+.tpl-data-panel__title-divider {
+  display: none;
+}
+
+.tpl-data-panel__collapse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.tpl-data-panel__collapse-btn:hover {
+  background: var(--state-hover);
+  color: var(--foreground);
+}
+
+.tpl-data-panel__body {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}

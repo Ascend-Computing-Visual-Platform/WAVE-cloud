@@ -96,7 +96,7 @@
 | 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | `LineTabs` `variant="segmented"`（工作流 / API / 边缘接入） |
 | 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/EmptyState.tsx) |
 
-排版与表面 class 常量：[`visionEventsM3Classes.ts`](../frontend/src/pages/VisionEvents/visionEventsM3Classes.ts)（`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
+排版与表面 class 常量：[`visionEventsUiClasses.ts`](../frontend/src/pages/VisionEvents/visionEventsUiClasses.ts)（`ve` 对象；`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
 
 ### 2.3 列表项状态（颜色）
 

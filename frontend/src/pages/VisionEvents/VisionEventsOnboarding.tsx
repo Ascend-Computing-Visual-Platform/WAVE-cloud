@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { VISION_FEATURES } from "./visionEventsData";
-import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
+import { VISION_FEATURES, VISION_EVENTS_DOCS } from "./visionEventsConfig";
 import { VisionEventsPreview, VisionFeatureList } from "./VisionEventsIntro";
 
 export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => void }) {

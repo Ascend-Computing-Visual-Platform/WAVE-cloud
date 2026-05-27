@@ -187,6 +187,39 @@ def ensure_project_collaborators_schema(engine: Engine) -> None:
             )
 
 
+_PROJECT_PREVIEW_MISSING_COLUMNS = {
+    "label_config_xml": "TEXT",
+    "preview_default_image_key": "VARCHAR(512)",
+}
+
+
+def ensure_project_preview_schema(engine: Engine) -> None:
+    """Add preview-related columns to projects table."""
+    cols = _table_columns(engine, "projects")
+    if not cols:
+        return
+
+    missing = {
+        col: dtype
+        for col, dtype in _PROJECT_PREVIEW_MISSING_COLUMNS.items()
+        if col not in cols
+    }
+    if not missing:
+        return
+
+    with engine.begin() as conn:
+        for col, dtype in missing.items():
+            logger.warning(
+                "adding_column",
+                table="projects",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col} {dtype}"))
+
+    logger.info("project_preview_schema_updated", added_columns=list(missing.keys()))
+
+
 def ensure_tier_schema(engine: Engine) -> None:
     """Add plan_tier to workspaces and create workspace_tier_config if needed."""
     ws_cols = _table_columns(engine, "workspaces")

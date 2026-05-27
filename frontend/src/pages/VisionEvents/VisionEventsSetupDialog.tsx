@@ -88,7 +88,7 @@ export function VisionEventsSetupDialog({
           aria-label="关闭"
           onClick={() => resetAndClose(false)}
         >
-          <i className="fal fa-times text-sm" aria-hidden />
+          <i className="fas fa-times text-sm" aria-hidden />
         </Button>
 
         <div className="flex shrink-0 items-center gap-3 border-b border-border py-4 pl-6 pr-12">

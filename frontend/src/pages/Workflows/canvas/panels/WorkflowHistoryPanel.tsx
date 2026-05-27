@@ -85,7 +85,7 @@ export function WorkflowHistoryPanel({
           aria-label={t("closeHistory")}
           onClick={onClose}
         >
-          <i className="fal fa-times text-base" aria-hidden />
+          <i className="fas fa-times text-base" aria-hidden />
         </button>
       </div>
 
@@ -208,7 +208,7 @@ function VersionRow({
             className="shrink-0 rounded-full"
             aria-label={t("versionActions")}
           >
-            <i className="fal fa-ellipsis-v text-muted-foreground" aria-hidden />
+            <i className="fas fa-ellipsis-v text-muted-foreground" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-36">
