@@ -235,8 +235,8 @@ pages/VisionEvents/
   index.tsx                    # 路由壳：列表 / 详情 / 引导 + Setup 向导
   useVisionUseCases.ts         # 列表状态与变更（对接 API 时只改此 hook）
   visionEventsStorage.ts       # 用例 CRUD、归档
-  visionEventsConfig.ts        # 事件类型、文档 URL、curl 片段、WireUp Tab 常量
-  visionEventsM3Classes.ts     # M3 排版 / 表面 class 常量
+  visionEventsConfig.ts        # 功能介绍、事件类型、文档 URL、curl 片段、WireUp Tab 常量
+  visionEventsUiClasses.ts     # M3 排版 / 表面 class 常量（camelCase 工具模块）
   VisionEventsM3.tsx           # PageShell、VisionEventsTabs、GuideSteps、WireUpPanel
   VisionEventsWireUp.tsx       # 工作流 / API / 边缘接入（WireUpTabs）
   VisionEventsSendEventsStep.tsx # 向导第 2 步薄包装（标题 + WireUpTabs）
@@ -255,7 +255,8 @@ pages/VisionEvents/
 | `VisionEventsWireUp.tsx` | 接入 UI（预览块、API/Edge 子面板、`WireUpTabs`） |
 | `VisionEventsSendEventsStep.tsx` | 仅向导标题 + 调用 `WireUpTabs` |
 | `VisionEventsM3.tsx` | M3 可复用原语，无业务状态 |
-| `visionEventsConfig.ts` | 常量、文档 URL、curl 生成（合并原 constants/links/snippets） |
+| `visionEventsConfig.ts` | 功能介绍常量、事件类型、文档 URL、curl 生成 |
+| `visionEventsUiClasses.ts` | M3 排版 / 表面 Tailwind class 常量（`ve` 对象） |
 
 - 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览；详情与向导共用 `VisionEventsWireUpTabs`（`header` 区分文案）。
 - 接入说明：见 `VisionEventsWireUp.tsx`；文档 URL 与 curl 见 `visionEventsConfig.ts`。
@@ -283,26 +284,26 @@ pages/VisionEvents/
 |------|------|
 | `ProjectAnnotatePage.tsx` | 项目标注工作台（深色画布区，α 路径） |
 | `ProjectTemplateBuilder.tsx` | 模板构建器壳 |
-| `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
+| `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑 + 行内 Copilot（Ctrl+K，[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
 | `ProjectTemplatePreview.tsx` | 模板预览主组件（组合子模块） |
 | `ProjectTemplateAskAI.tsx` | Ask AI 侧栏 |
 | `lib/projectTemplateXml.ts` / `projectTemplateXmlLinter.ts` | 模板 XML 解析与校验 |
 
 ### 项目模板预览组件结构
 
-`ProjectTemplatePreview.tsx` 已重构为模块化结构，避免 God Class：
+`ProjectTemplatePreview.tsx` 已重构为模块化结构，避免 God Class；`usePreviewAnnotation.ts`（~460 行）负责标签/缩放/同步，`usePreviewAnnotationInteractions.ts`（~330 行）负责指针与 SVG 交互：
 
 | 文件 | 职责 | 行数 |
 |------|------|------|
-| `previewAnnotationTypes.ts` | 类型定义（ModeTool、Point、Rect、CompletedPolygon 等） | ~60 |
-| `previewAnnotationHelpers.ts` | 几何/标注工具函数（distance、pointInPolygon 等） | ~200 |
+| `previewAnnotationUtils.ts` | 类型定义与几何/标注工具函数（合并原 types + helpers） | ~220 |
 | `PreviewIcons.tsx` | SVG 图标组件（Move、Pan、Polygon、Zoom 等） | ~90 |
 | `PreviewToolbar.tsx` | 工具栏子组件 | ~110 |
 | `ImageStatusBanner.tsx` | 图片加载状态横幅 | ~25 |
-| `usePreviewAnnotation.ts` | 核心标注状态管理 Hook | ~400 |
+| `usePreviewAnnotation.ts` | 标注状态、标签可见性、缩放与键盘快捷键 | ~460 |
+| `usePreviewAnnotationInteractions.ts` | 指针拖拽、框选、多边形绘制等 SVG 交互 | ~330 |
 | `PreviewAnnotationSvg.tsx` | SVG 覆盖层渲染组件 | ~150 |
 | `PreviewLabelList.tsx` | 底部标签列表组件 | ~75 |
-| `ProjectTemplatePreview.tsx` | 主组件（组合各子模块） | ~300 |
+| `ProjectTemplatePreview.tsx` | 主组件（组合各子模块） | ~370 |
 
 ### 工具函数库
 
