@@ -1,6 +1,6 @@
 import { resolveUseCaseDisplayName } from "./visionEventsConfig";
 import { VisionEventsWireUpTabs } from "./VisionEventsWireUp";
-import { ve } from "./visionEventsM3Classes";
+import { ve } from "./visionEventsUiClasses";
 
 /** 设置向导第 2 步：接入说明标题 + WireUpTabs */
 export function VisionEventsSendEventsStep({ useCaseName }: { useCaseName: string }) {
