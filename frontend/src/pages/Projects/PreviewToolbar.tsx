@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { type ModeTool } from "./previewAnnotationTypes";
+import { type ModeTool } from "./previewAnnotationUtils";
 import { IconMove, IconPan, IconPolygon, IconZoomIn, IconZoomOut, IconZoomPresets } from "./PreviewIcons";
 
 export function PreviewToolbar({

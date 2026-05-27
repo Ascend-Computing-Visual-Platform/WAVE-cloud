@@ -1,4 +1,4 @@
-import { type ImageStatus } from "./previewAnnotationTypes";
+import { type ImageStatus } from "./previewAnnotationUtils";
 
 export function ImageStatusBanner({ status, onRetry }: { status: ImageStatus; onRetry: () => void }) {
   if (status === "loaded" || status === "idle") return null;
