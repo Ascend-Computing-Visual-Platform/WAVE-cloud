@@ -7,8 +7,9 @@ import {
   type ResizeHandle,
   HANDLE_VISUAL,
   HANDLE_CURSORS,
-} from "./previewAnnotationTypes";
-import { pointsToString, getHandlePositions } from "./previewAnnotationHelpers";
+  pointsToString,
+  getHandlePositions,
+} from "./previewAnnotationUtils";
 
 interface PreviewAnnotationSvgProps {
   imageSize: { w: number; h: number };
