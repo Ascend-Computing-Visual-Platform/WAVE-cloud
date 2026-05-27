@@ -34,7 +34,7 @@ export function HomePage() {
     }
     const sessionId = await startConversation(trimmed);
     if (sessionId) {
-      navigate(`/copilot?session=${encodeURIComponent(sessionId)}`);
+      void navigate(`/copilot?session=${encodeURIComponent(sessionId)}`);
     } else if (error) {
       toast.error(error);
     }

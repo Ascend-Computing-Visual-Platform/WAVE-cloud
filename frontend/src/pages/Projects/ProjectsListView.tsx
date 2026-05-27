@@ -14,11 +14,11 @@ export function ProjectsListView({
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-base font-semibold text-primary">Projects</h1>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">你的项目</h2>
+          <p className="text-sm font-medium tracking-wide text-primary uppercase">项目</p>
+          <h1 className="mt-1 text-2xl font-normal leading-8 text-foreground">你的项目</h1>
           <p className="mt-2 text-sm text-muted-foreground">管理数据集与训练任务</p>
         </div>
-        <Button onClick={onNewProject}>
+        <Button onClick={onNewProject} className="rounded-[var(--radius-full)]">
           <i className="far fa-plus mr-1.5" aria-hidden />
           新建项目
         </Button>

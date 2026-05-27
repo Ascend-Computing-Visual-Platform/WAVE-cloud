@@ -39,7 +39,7 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run pre-commit
         run: |
@@ -67,7 +67,7 @@ jobs:
       - name: Install, test, build
         working-directory: frontend
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run test:coverage
           npm run build
 

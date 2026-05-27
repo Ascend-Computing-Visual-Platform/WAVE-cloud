@@ -1,0 +1,17 @@
+{
+  "agent": "Agent",
+  "projects": "项目",
+  "models": "模型",
+  "deploy": "部署",
+  "deployOverview": "概览",
+  "deployDedicated": "专属部署",
+  "deployBatch": "批处理",
+  "deployEdge": "边缘设备",
+  "workflows": "工作流",
+  "visionEvents": "视觉事件",
+  "explore": "探索",
+  "openMenu": "打开菜单",
+  "closeMenu": "关闭菜单",
+  "menu": "菜单",
+  "user": "用户"
+}

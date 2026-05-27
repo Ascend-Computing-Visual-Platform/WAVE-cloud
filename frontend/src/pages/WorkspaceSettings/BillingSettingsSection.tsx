@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
@@ -10,50 +11,50 @@ import {
 import { SettingsRowIcon } from "./SettingsRowIcon";
 
 export function BillingSettingsSection() {
+  const { t } = useTranslation("workspace");
+
   return (
     <>
       <section className={sectionClass}>
-        <h3 className={sectionTitleClass}>Billing</h3>
+        <h3 className={sectionTitleClass}>{t("billing")}</h3>
         <div className={settingsRowClass}>
           <SettingsRowIcon>
             <i className="fa-solid fa-credit-card" />
           </SettingsRowIcon>
           <div className="min-w-0 flex-1">
-            <p className={settingsRowTitleClass}>Billing Portal</p>
-            <p className={settingsRowDescClass}>Manage payment methods &amp; view previous invoices.</p>
+            <p className={settingsRowTitleClass}>{t("billingPortal")}</p>
+            <p className={settingsRowDescClass}>{t("managePayment")}</p>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="shrink-0"
-            onClick={() => notifyComingSoon("Billing Portal")}
+            onClick={() => notifyComingSoon(t("billingPortal"))}
           >
-            Go to Portal
+            {t("goToPortal")}
           </Button>
         </div>
       </section>
 
       <section className={sectionClass}>
-        <h3 className={sectionTitleClass}>Additional Settings</h3>
+        <h3 className={sectionTitleClass}>{t("additionalSettings")}</h3>
         <div className={settingsRowClass}>
           <SettingsRowIcon>
             <i className="fa-solid fa-microscope" />
           </SettingsRowIcon>
           <div className="min-w-0 flex-1">
-            <p className={settingsRowTitleClass}>Using WAVE for research or education?</p>
-            <p className={settingsRowDescClass}>
-              Accounts with academic emails can request access to increased account limits.
-            </p>
+            <p className={settingsRowTitleClass}>{t("researchEducationTitle")}</p>
+            <p className={settingsRowDescClass}>{t("researchEducationDesc")}</p>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="shrink-0"
-            onClick={() => notifyComingSoon("Request Access")}
+            onClick={() => notifyComingSoon(t("requestAccess"))}
           >
-            Request Access
+            {t("requestAccess")}
           </Button>
         </div>
       </section>

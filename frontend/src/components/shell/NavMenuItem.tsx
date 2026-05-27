@@ -2,10 +2,19 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useShellNavStore } from "@/stores/shellNavStore";
 import { ShellListMenuItem } from "./ShellListMenuItem";
-import { ShellMenuPanel, ShellMenuScroll } from "./ShellMenuPanel";
-import { shellNavLinkClass } from "./shellNavLinkClass";
+import { ShellMenuPanel } from "./ShellMenuPanel";
+import { ShellNavTooltip } from "./ShellNavRailUi";
+import {
+  shellNavItemIconClass,
+  shellNavItemLabelClass,
+  shellNavLinkClass,
+  shellNavTrailingIconClass,
+} from "./shellNavLinkClass";
 import type { NavSubItemConfig } from "./shellNavConfig";
+
+type NavSubItemWithLabel = NavSubItemConfig & { label: string };
 
 function isSubItemActive(
   item: NavSubItemConfig,
@@ -51,10 +60,11 @@ export function NavMenuItem({
 }: {
   label: string;
   icon: string;
-  items: NavSubItemConfig[];
+  items: NavSubItemWithLabel[];
   matchPaths?: string[];
 }) {
   const location = useLocation();
+  const collapsed = useShellNavStore((s) => s.collapsed);
   const [open, setOpen] = useState(false);
   const active = isNavMenuActive(
     location.pathname,
@@ -70,28 +80,32 @@ export function NavMenuItem({
   }, [location.pathname, location.search]);
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={cn(shellNavLinkClass(active || open), "group")}
-          aria-haspopup="menu"
-          aria-expanded={open}
+    <ShellNavTooltip label={label}>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={cn(shellNavLinkClass(active || open, "group", collapsed))}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-label={label}
+          >
+            <i className={shellNavItemIconClass(icon)} aria-hidden />
+            <span className={shellNavItemLabelClass}>{label}</span>
+            <i
+              className={cn(
+                shellNavTrailingIconClass,
+                "opacity-0 transition-opacity group-hover:opacity-100 group-data-[state=open]:opacity-100",
+              )}
+              aria-hidden
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <ShellMenuPanel
+          anchor="right start"
+          variant="compact"
+          className="!min-w-[200px] !max-w-[250px]"
         >
-          <i className={cn("far fa-fw w-5 text-center text-base", icon)} aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-          <i
-            className="far fa-chevron-right ml-auto shrink-0 text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-data-[state=open]:opacity-100"
-            aria-hidden
-          />
-        </button>
-      </DropdownMenuTrigger>
-      <ShellMenuPanel
-        anchor="right start"
-        variant="compact"
-        className="!min-w-[200px] !max-w-[250px]"
-      >
-        <ShellMenuScroll>
           {items.map((item) => (
             <ShellListMenuItem
               key={item.to}
@@ -101,8 +115,8 @@ export function NavMenuItem({
               active={isSubItemActive(item, location.pathname, location.search)}
             />
           ))}
-        </ShellMenuScroll>
-      </ShellMenuPanel>
-    </DropdownMenu>
+        </ShellMenuPanel>
+      </DropdownMenu>
+    </ShellNavTooltip>
   );
 }

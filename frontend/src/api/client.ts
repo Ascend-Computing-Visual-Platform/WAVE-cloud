@@ -64,7 +64,7 @@ api.interceptors.response.use(
         if (payload) notifyTierRequired(payload);
       }
     }
-    return Promise.reject(err);
+    return Promise.reject(err instanceof Error ? err : new Error(String(err)));
   },
 );
 

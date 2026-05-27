@@ -13,67 +13,98 @@ export type WorkflowBlockSection = {
   items: WorkflowBlockItem[];
 };
 
-export const WORKFLOW_BLOCK_SECTIONS: WorkflowBlockSection[] = [
+import i18n from "@/i18n";
+
+type BlockSectionDef = {
+  id: string;
+  titleKey: string;
+  descriptionKey: string;
+  icon: string;
+  colorClass: string;
+  items: { type: string; labelKey: string; custom?: boolean }[];
+};
+
+const BLOCK_SECTION_DEFS: BlockSectionDef[] = [
   {
     id: "model",
-    title: "Model",
-    description: "Run a fine-tuned or foundational vision model.",
+    titleKey: "blocks.model.title",
+    descriptionKey: "blocks.model.description",
     icon: "far fa-chart-network",
     colorClass: "purboflow",
     items: [
-      { type: "roboflow_core/object_detection@v1", label: "Object Detection" },
-      { type: "roboflow_core/instance_segmentation@v1", label: "Instance Segmentation" },
-      { type: "roboflow_core/classification@v1", label: "Classification" },
+      { type: "roboflow_core/object_detection@v1", labelKey: "blocks.objectDetection" },
+      { type: "roboflow_core/instance_segmentation@v1", labelKey: "blocks.instanceSegmentation" },
+      { type: "roboflow_core/classification@v1", labelKey: "blocks.classification" },
     ],
   },
   {
     id: "visualization",
-    title: "Visualization",
-    description: "Visualize the output of a model.",
+    titleKey: "blocks.visualization.title",
+    descriptionKey: "blocks.visualization.description",
     icon: "far fa-object-group",
     colorClass: "blue",
     items: [
-      { type: "roboflow_core/bounding_box_visualization@v1", label: "Bounding Box Visualization" },
-      { type: "roboflow_core/label_visualization@v1", label: "Label Visualization" },
+      { type: "roboflow_core/bounding_box_visualization@v1", labelKey: "blocks.boundingBoxVisualization" },
+      { type: "roboflow_core/label_visualization@v1", labelKey: "blocks.labelVisualization" },
     ],
   },
   {
     id: "flow_control",
-    title: "Logic and Branching",
-    description: "Control the flow of your workflow.",
+    titleKey: "blocks.flowControl.title",
+    descriptionKey: "blocks.flowControl.description",
     icon: "far fa-code-branch",
     colorClass: "yellow",
     items: [
-      { type: "roboflow_core/filter@v1", label: "Filter" },
-      { type: "roboflow_core/continue_if@v1", label: "Continue If" },
+      { type: "roboflow_core/filter@v1", labelKey: "blocks.filter" },
+      { type: "roboflow_core/continue_if@v1", labelKey: "blocks.continueIf" },
     ],
   },
   {
     id: "transformation",
-    title: "Transformation",
-    description: "Manipulate image and prediction data.",
+    titleKey: "blocks.transformation.title",
+    descriptionKey: "blocks.transformation.description",
     icon: "far fa-crop-alt",
     colorClass: "green",
     items: [
-      { type: "roboflow_core/crop@v1", label: "Crop" },
-      { type: "roboflow_core/resize@v1", label: "Resize" },
+      { type: "roboflow_core/crop@v1", labelKey: "blocks.crop" },
+      { type: "roboflow_core/resize@v1", labelKey: "blocks.resize" },
     ],
   },
   {
     id: "custom",
-    title: "Custom",
-    description: "Create custom blocks for tasks default blocks don't support.",
+    titleKey: "blocks.custom.title",
+    descriptionKey: "blocks.custom.description",
     icon: "far fa-code",
     colorClass: "brown",
-    items: [{ type: "custom/python_block@v1", label: "Python Block", custom: true }],
+    items: [{ type: "custom/python_block@v1", labelKey: "blocks.pythonBlock", custom: true }],
   },
 ];
 
+export function getWorkflowBlockSections(): WorkflowBlockSection[] {
+  return BLOCK_SECTION_DEFS.map((section) => ({
+    id: section.id,
+    title: i18n.t(`workflows:${section.titleKey}`),
+    description: i18n.t(`workflows:${section.descriptionKey}`),
+    icon: section.icon,
+    colorClass: section.colorClass,
+    items: section.items.map(
+      (item): WorkflowBlockItem => ({
+        type: item.type,
+        label: i18n.t(`workflows:${item.labelKey}`),
+        custom: item.custom,
+      }),
+    ),
+  }));
+}
+
 export function getBlockColorClass(blockType: string): string {
-  for (const section of WORKFLOW_BLOCK_SECTIONS) {
+  for (const section of BLOCK_SECTION_DEFS) {
     if (section.items.some((item) => item.type === blockType)) {
       return section.colorClass;
     }
   }
   return "purboflow";
 }
+
+/** Static snapshot at module load; prefer getWorkflowBlockSections() in React components. */
+export const WORKFLOW_BLOCK_SECTIONS = getWorkflowBlockSections();

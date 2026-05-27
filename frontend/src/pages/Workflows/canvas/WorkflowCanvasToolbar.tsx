@@ -1,4 +1,5 @@
 import { Panel } from "@xyflow/react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,9 @@ export function WorkflowCanvasToolbar({
   onPublish: () => void;
   onDiscard: () => void;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
+
   return (
     <Panel position="top-right" className="m-4!">
       <div className="flex shrink-0 flex-col items-end gap-2">
@@ -41,10 +45,8 @@ export function WorkflowCanvasToolbar({
               <button
                 type="button"
                 className="relative flex h-8 w-8 items-center justify-center rounded-full bg-destructive/15 transition-colors hover:bg-destructive/25"
-                aria-label={`${issueCount} validation issues`}
-                onClick={() =>
-                  toast.info(`工作流有 ${issueCount} 项待修复，请检查各步骤的必填字段`)
-                }
+                aria-label={t("validationIssues", { count: issueCount })}
+                onClick={() => toast.info(t("issuesToFix", { count: issueCount }))}
               >
                 <i className="far fa-exclamation-triangle text-sm text-destructive" aria-hidden />
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
@@ -62,7 +64,7 @@ export function WorkflowCanvasToolbar({
                   ? "bg-secondary text-secondary-foreground"
                   : "bg-muted text-foreground",
               )}
-              aria-label="版本历史"
+              aria-label={t("versionHistory")}
               aria-expanded={showHistory}
               onClick={onToggleHistory}
             >
@@ -76,7 +78,7 @@ export function WorkflowCanvasToolbar({
                   ? "bg-secondary text-secondary-foreground"
                   : "bg-muted text-foreground",
               )}
-              aria-label="运行预览"
+              aria-label={t("runPreview")}
               aria-expanded={showRun}
               onClick={onToggleRun}
             >
@@ -89,23 +91,23 @@ export function WorkflowCanvasToolbar({
             />
             <div className="h-8 w-px shrink-0 bg-border" aria-hidden />
             <Button type="button" variant="outline" size="xs" onClick={onSave}>
-              Save
+              {tc("save")}
             </Button>
             <Button type="button" size="xs" onClick={onPublish}>
-              Publish
+              {t("publish")}
             </Button>
           </div>
         </div>
         {dirty ? (
           <div id="workflow-unsaved-changes-banner" className="pointer-events-auto text-[11px]">
             <span className="flex items-center gap-2 whitespace-nowrap">
-              <span className="text-muted-foreground">Unsaved changes</span>
+              <span className="text-muted-foreground">{t("unsavedChanges")}</span>
               <button
                 type="button"
                 className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 onClick={onDiscard}
               >
-                Discard
+                {t("discard")}
               </button>
             </span>
           </div>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export function WorkspaceSettingsTitle({
@@ -8,11 +9,13 @@ export function WorkspaceSettingsTitle({
   workspaceName: string;
   actions?: ReactNode;
 }) {
+  const { t } = useTranslation("workspace");
+
   return (
     <PageHeader
-      title={`${workspaceName} Settings`}
+      title={t("settingsTitle", { name: workspaceName })}
       backTo="/workspaces"
-      backLabel="返回工作区"
+      backLabel={t("backToWorkspaces")}
       titleSize="xl"
       actions={actions}
     />

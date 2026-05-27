@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,13 +21,15 @@ export function WorkflowMainColumn({
   onToggleChat?: () => void;
   onOpenConfigure?: () => void;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const [mode, setMode] = useState<"preview" | "editor">("editor");
   const navigate = useNavigate();
   const dirty = useWorkflowDirty();
 
   const handleRunFromAnywhere = () => {
     void copyWorkflowShareUrl(workflowUrl);
-    toast.info("分享链接已复制，可在其他环境运行工作流");
+    toast.info(t("shareLinkCopied"));
   };
 
   const handleShare = () => {
@@ -35,11 +38,11 @@ export function WorkflowMainColumn({
 
   const handleTitleClick = () => {
     setMode("editor");
-    toast.success("已切换到 Editor 模式");
+    toast.success(t("switchedToEditor"));
   };
 
   const handleDeploy = () => {
-    navigate("/deploy");
+    void navigate("/deploy");
   };
 
   return (
@@ -56,7 +59,7 @@ export function WorkflowMainColumn({
             type="button"
             data-ai-assistant-btn="true"
             className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label={chatOpen ? "收起侧栏" : "展开侧栏"}
+            aria-label={chatOpen ? t("collapseSidebar") : t("expandSidebar")}
             onClick={onToggleChat}
           >
             <i className="fas fa-table-columns text-sm" />
@@ -76,7 +79,7 @@ export function WorkflowMainColumn({
           </div>
           {dirty ? (
             <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-              Unsaved
+              {t("unsaved")}
             </span>
           ) : null}
         </div>
@@ -110,7 +113,7 @@ export function WorkflowMainColumn({
           </div>
 
           <button
-            title="Run from Anywhere"
+            title={t("runFromAnywhere")}
             className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground md:flex"
             onClick={handleRunFromAnywhere}
           >
@@ -118,9 +121,9 @@ export function WorkflowMainColumn({
           </button>
 
           <button
-            title="Share"
+            title={tc("share")}
             className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground md:flex"
-            aria-label="Share"
+            aria-label={tc("share")}
             onClick={handleShare}
           >
             <i className="far fa-share-nodes text-sm" />
@@ -133,7 +136,7 @@ export function WorkflowMainColumn({
             onClick={handleDeploy}
           >
             <i className="far fa-rocket text-[10px]" />
-            Deploy
+            {t("deploy")}
           </Button>
         </div>
       </div>

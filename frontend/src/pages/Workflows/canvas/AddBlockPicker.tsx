@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import {
-  WORKFLOW_BLOCK_SECTIONS,
+  getWorkflowBlockSections,
   type WorkflowBlockItem,
   type WorkflowBlockSection,
 } from "./workflowBlockCatalog";
@@ -17,13 +18,15 @@ export function AddBlockPicker({
   onClose: () => void;
   className?: string;
 }) {
+  const { t, i18n } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return WORKFLOW_BLOCK_SECTIONS.map((section) => {
+    return getWorkflowBlockSections().map((section) => {
       let items = section.items;
       if (tab === "custom") {
         items = items.filter((i) => i.custom);
@@ -38,7 +41,7 @@ export function AddBlockPicker({
       }
       return { ...section, items };
     }).filter((s) => s.items.length > 0 || (!q && tab === "all"));
-  }, [query, tab]);
+  }, [query, tab, i18n.language]);
 
   return (
     <div
@@ -49,11 +52,11 @@ export function AddBlockPicker({
     >
       <div className="sticky top-0 z-10 shrink-0 border-b border-border bg-card p-4">
         <div className="ghost-node-drag-handle flex cursor-grab flex-row items-center justify-between gap-1 active:cursor-grabbing">
-          <h3 className="m-0 text-base font-medium text-foreground">Add Block</h3>
+          <h3 className="m-0 text-base font-medium text-foreground">{t("addBlock")}</h3>
           <button
             type="button"
             className="nodrag flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
-            aria-label="关闭"
+            aria-label={tc("close")}
             onClick={onClose}
           >
             <i className="far fa-times text-sm" aria-hidden />
@@ -63,7 +66,7 @@ export function AddBlockPicker({
           <input
             id="add-block-searchbar"
             type="text"
-            placeholder="Search workflow blocks"
+            placeholder={t("searchBlocks")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="nodrag w-full rounded border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
@@ -80,7 +83,7 @@ export function AddBlockPicker({
             )}
             onClick={() => setTab("all")}
           >
-            All
+            {t("allBlocks")}
           </button>
           <button
             type="button"
@@ -92,7 +95,7 @@ export function AddBlockPicker({
             )}
             onClick={() => setTab("custom")}
           >
-            Custom
+            {t("customBlocks")}
           </button>
         </div>
       </div>
@@ -111,7 +114,7 @@ export function AddBlockPicker({
             />
           ))}
           {sections.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">无匹配块</p>
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
           ) : null}
         </div>
       </div>
@@ -121,7 +124,7 @@ export function AddBlockPicker({
         className="nodrag shrink-0 border-t border-border bg-card p-3 text-center text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)]"
         onClick={onClose}
       >
-        View All Blocks
+        {t("viewAllBlocks")}
       </button>
     </div>
   );

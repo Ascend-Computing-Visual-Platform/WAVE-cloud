@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
@@ -14,6 +15,7 @@ export function WorkflowStepFieldRow({
   onChange: (v: string) => void;
   onClear: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const required = "required" in field && field.required;
 
   return (
@@ -59,7 +61,7 @@ export function WorkflowStepFieldRow({
               className="text-xs text-primary hover:underline"
               onClick={() => onChange("$inputs.image")}
             >
-              Connect inputs.image
+              {t("connectInputsImage")}
             </button>
           )
         ) : null}
@@ -74,19 +76,19 @@ export function WorkflowStepFieldRow({
                   ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
                   : "border-destructive/40 bg-card text-muted-foreground",
               )}
-              onClick={() => notifyComingSoon("选择模型")}
+              onClick={() => notifyComingSoon(t("selectModel"))}
             >
-              <span className="min-w-0 flex-1 truncate">{value || "No Model Selected"}</span>
+              <span className="min-w-0 flex-1 truncate">{value || t("noModelSelected")}</span>
               {value ? (
                 <span
                   role="button"
                   tabIndex={0}
                   className="ml-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  title="Copy model name"
+                  title={t("copyModelName")}
                   onClick={(e) => {
                     e.stopPropagation();
                     void navigator.clipboard.writeText(value).then(() => {
-                      toast.success("已复制模型名称");
+                      toast.success(t("modelCopied"));
                     });
                   }}
                   onKeyDown={(e) => {
@@ -99,7 +101,7 @@ export function WorkflowStepFieldRow({
               <i className="far fa-pencil ml-1 text-xs text-muted-foreground" aria-hidden />
             </button>
             {!value ? (
-              <p className="mt-1 text-[11px] text-destructive">Required input is missing</p>
+              <p className="mt-1 text-[11px] text-destructive">{t("requiredInputMissing")}</p>
             ) : null}
           </div>
         ) : null}

@@ -1,31 +1,35 @@
-import { LayoutGroup } from "framer-motion";
 import { Fragment } from "react";
+import { useTranslation } from "react-i18next";
 import { NavLinkItem } from "./NavLinkItem";
 import { NavMenuItem } from "./NavMenuItem";
 import { NavSectionLabel } from "./NavSectionLabel";
 import { isNavMenu, SHELL_NAV_BOTTOM_ITEMS, SHELL_NAV_SECTIONS } from "./shellNavConfig";
 
 export function ShellNavLinks() {
+  const { t } = useTranslation("nav");
+
   return (
-    <LayoutGroup id="shell-nav">
     <>
-      {SHELL_NAV_SECTIONS.map((section) => (
-        <Fragment key={section.title ?? "global"}>
-          {section.title ? <NavSectionLabel>{section.title}</NavSectionLabel> : null}
+      {SHELL_NAV_SECTIONS.map((section, idx) => (
+        <Fragment key={section.titleKey ?? `section-${idx}`}>
+          {section.titleKey ? <NavSectionLabel>{t(section.titleKey)}</NavSectionLabel> : null}
           {section.items.map((item) =>
             isNavMenu(item) ? (
               <NavMenuItem
-                key={item.label}
-                label={item.label}
+                key={item.labelKey}
+                label={t(item.labelKey)}
                 icon={item.icon}
-                items={item.items}
+                items={item.items.map((sub) => ({
+                  ...sub,
+                  label: t(sub.labelKey),
+                }))}
                 matchPaths={item.matchPaths}
               />
             ) : (
               <NavLinkItem
-                key={`${item.to}-${item.label}`}
+                key={`${item.to}-${item.labelKey}`}
                 to={item.to}
-                label={item.label}
+                label={t(item.labelKey)}
                 icon={item.icon}
                 end={item.end}
                 matchPaths={item.matchPaths}
@@ -38,12 +42,11 @@ export function ShellNavLinks() {
         <NavLinkItem
           key={item.to}
           to={item.to}
-          label={item.label}
+          label={t(item.labelKey)}
           icon={item.icon}
           end={item.end}
         />
       ))}
     </>
-    </LayoutGroup>
   );
 }

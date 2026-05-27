@@ -32,7 +32,7 @@
 | [ui.md](ui.md) | M3 设计规范、滚动条、CodeMirror 嵌入注意点 |
 | [integrations.md](integrations.md) | OIDC、OBS、CodeArts、媒体 token |
 | [configuration.md](configuration.md) | 环境变量分层、Settings 字段、Compose |
-| [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI 脚本 |
+| [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI、前端无障碍 ESLint |
 | [mimo-proxy.md](mimo-proxy.md) | MiMo Cursor 代理（独立工具） |
 | [deploy-network.md](deploy-network.md) | 远程无法访问 `:5000` 的网络排查 |
 | [copilot.md](copilot.md) | LangGraph Copilot 助手、审批流、Tool、联调 |
@@ -46,6 +46,7 @@
 | 改数据集 / 标注 API | [backend.md](backend.md), [integrations.md](integrations.md) | `backend/app/routers/datasets.py` |
 | 改图片上传 / 存储 | [integrations.md](integrations.md) | `backend/app/services/obs.py`, `backend/app/storage_local.py` |
 | 改前端页面或路由 | [frontend.md](frontend.md), [ui.md](ui.md) | `frontend/src/App.tsx`, `frontend/src/pages/` |
+| 改前端中文文案 / i18n | [frontend.md](frontend.md) § 国际化 | `frontend/src/i18n/`, 各页 `useTranslation` |
 | 改工作区/项目/工作流 | [frontend.md](frontend.md), [backend.md](backend.md) | `api/workspaces.ts`, `api/projects.ts`, `api/workflowChat.ts`, `WorkflowEditorPage.tsx`, `WorkflowJsonPanel.tsx`, `routers/workspaces.py` 等 |
 | 对照本周任务与里程碑 | [daily-schedule.md](daily-schedule.md) | W1–W16 勾选与联调日 |
 | 改前端 API 调用 | [frontend.md](frontend.md) | `frontend/src/api/` |
@@ -64,6 +65,7 @@
 | 改前端状态管理 | [frontend.md](frontend.md) | `frontend/src/stores/connectionStore.ts` |
 | 改 Socket.IO 推送 | [backend.md](backend.md), [frontend.md](frontend.md) | `app/realtime.py`, `frontend/src/socket/socketClient.ts` |
 | 跑本地测试 | [development-and-ci.md](development-and-ci.md) | `backend/tests/`, `frontend/tests/` |
+| 前端无障碍 ESLint | [development-and-ci.md](development-and-ci.md) § pre-commit | `frontend/eslint.config.js`, `eslint-plugin-jsx-a11y` |
 | 改 CI 流水线 | [development-and-ci.md](development-and-ci.md) | `.github/workflows/ci.yml`, `scripts/ci-local.*` |
 | 切换数据库 | [configuration.md](configuration.md) | `DATABASE_URL`, `backend/app/config.py` |
 | 配置 OBS 存储 | [integrations.md](integrations.md) | `HW_AK`, `HW_SK`, `OBS_URL` |

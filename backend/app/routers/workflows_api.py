@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -83,7 +84,10 @@ def list_workflows(
     user: Annotated[User, Depends(get_current_user)],
     workspace_id: str | None = Query(default=None),
 ) -> dict:
-    stmt = select(SavedWorkflow).where(SavedWorkflow.owner_id == user.id)
+    stmt = select(SavedWorkflow).where(
+        SavedWorkflow.owner_id == user.id,
+        SavedWorkflow.deleted_at.is_(None),
+    )
     rows = db.scalars(stmt.order_by(SavedWorkflow.updated_at.desc())).all()
     return {"ok": True, "data": [_row_summary(r) for r in rows]}
 
@@ -149,6 +153,7 @@ def get_workflow(
         select(SavedWorkflow).where(
             SavedWorkflow.url_slug == url_slug,
             SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.is_(None),
         )
     )
     if not row:
@@ -171,6 +176,7 @@ def update_workflow_meta(
         select(SavedWorkflow).where(
             SavedWorkflow.url_slug == url_slug,
             SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.is_(None),
         )
     )
     if not row:
@@ -183,6 +189,7 @@ def update_workflow_meta(
                 SavedWorkflow.url_slug == new_slug,
                 SavedWorkflow.owner_id == user.id,
                 SavedWorkflow.id != row.id,
+                SavedWorkflow.deleted_at.is_(None),
             )
         )
         if conflict:
@@ -210,6 +217,7 @@ def save_workflow(
         select(SavedWorkflow).where(
             SavedWorkflow.url_slug == url_slug,
             SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.is_(None),
         )
     )
     definition_json = json.dumps(body.spec)
@@ -239,10 +247,11 @@ def delete_workflow(
         select(SavedWorkflow).where(
             SavedWorkflow.url_slug == url_slug,
             SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.is_(None),
         )
     )
     if not row:
         raise HTTPException(status_code=404, detail="工作流不存在")
-    db.delete(row)
+    row.deleted_at = datetime.now(UTC)
     db.commit()
     return {"ok": True, "data": {"deleted": True}}

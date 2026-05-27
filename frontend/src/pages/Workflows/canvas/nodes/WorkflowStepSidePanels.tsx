@@ -1,14 +1,17 @@
+import { useTranslation } from "react-i18next";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 
 export function WorkflowStepInputsSidePanel() {
+  const { t } = useTranslation("workflows");
+
   return (
     <div className="nodrag nowheel nopan flex animate-in fade-in-0 slide-in-from-left-10 duration-300">
       <div className="flex w-[280px] flex-col overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border p-4 pb-3">
-          <div className="text-sm font-semibold text-foreground">1 Input</div>
+          <div className="text-sm font-semibold text-foreground">{t("inputCount", { count: 1 })}</div>
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <i className="far fa-arrows-up-down-left-right text-muted-foreground" aria-hidden />
-            <span>Drag to block fields to connect</span>
+            <span>{t("dragToConnect")}</span>
           </div>
         </div>
         <div className="scrollbar-hidden max-h-[400px] min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2">
@@ -42,16 +45,20 @@ export function WorkflowStepOutputsSidePanel({
 }: {
   outputs: { name: string; label: string; icon: string }[];
 }) {
+  const { t } = useTranslation("workflows");
+
   return (
     <div className="nodrag flex animate-in fade-in-0 slide-in-from-left-10 duration-300">
       <div className="w-[280px] rounded-lg border border-border bg-card p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-foreground">{outputs.length} Outputs</div>
+          <div className="text-sm font-semibold text-foreground">
+            {t("outputsCount", { count: outputs.length })}
+          </div>
           <button
             type="button"
             className="flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label="Outputs help"
-            onClick={() => notifyComingSoon("Outputs help")}
+            aria-label={t("outputsHelp")}
+            onClick={() => notifyComingSoon(t("outputsHelp"))}
           >
             <i className="far fa-question-circle text-xs" aria-hidden />
           </button>
