@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LineTabs, type LineTabItem } from "@/components/ui/LineTabs";
 import { cn } from "@/lib/utils";
-import { ve } from "./visionEventsM3Classes";
+import { ve } from "./visionEventsUiClasses";
 
 export function VisionEventsPageIcon() {
   return (
