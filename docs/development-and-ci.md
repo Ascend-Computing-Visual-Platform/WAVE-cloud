@@ -296,8 +296,16 @@ npx eslint tests      # 仅测试
 
 1. `cd frontend && npm ci --ignore-scripts && npm run test && npm run build`（`build`/`dev` 会执行 `copy-fontawesome`，不在 `npm ci` 的 postinstall 里改写已跟踪资源）
 2. 验证 `frontend/dist/index.html` 存在
-3. `pip install -r requirements-dev.txt`
-4. `cd backend && pytest tests/ -v --tb=short`
+3. 使用 `backend/.venv`（优先 `Scripts/python.exe`；不存在则自动创建）
+4. `pip install -r requirements-dev.txt` 后 `cd backend && pytest tests/ -v --tb=short`
+
+**Windows + WSL pre-commit**：若出现 `externally-managed-environment` 或 venv 无 pip，在 PowerShell 执行一次：
+
+```powershell
+.\scripts\ensure-backend-venv.ps1
+```
+
+不要在 WSL 里单独 `python3 -m venv` 覆盖已有 Windows venv（会生成无 pip 的 `bin/python` 软链）。
 
 ---
 
