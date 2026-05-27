@@ -118,7 +118,11 @@ export function ProjectTemplateBuilder() {
           "bg-[var(--surface-container-low)]",
         )}
       >
-        <M3SegmentedButton active={topTab} onSelect={setTopTab} items={TOP_TABS} />
+        <M3SegmentedButton<TopTab>
+          active={topTab}
+          onSelect={(id) => setTopTab(id)}
+          items={TOP_TABS}
+        />
         <div className="flex items-center gap-1.5">
           <Label htmlFor="annotate-advanced" className={pe.m3SwitchLabel}>
             高级模式
@@ -154,9 +158,9 @@ export function ProjectTemplateBuilder() {
 
             <div className="flex min-h-0 min-w-0 flex-col overflow-hidden xl:border-l xl:border-[var(--outline-variant)]">
               <div className="flex shrink-0 items-center border-b border-[var(--outline-variant)] bg-[var(--surface-container-low)] px-3 py-1.5">
-                <M3SegmentedButton
+                <M3SegmentedButton<EditorMode>
                   active={editorMode}
-                  onSelect={setEditorMode}
+                  onSelect={(id) => setEditorMode(id)}
                   items={EDITOR_MODES}
                 />
               </div>
