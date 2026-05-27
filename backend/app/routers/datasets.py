@@ -10,8 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.auth_utils import create_media_token
 from app.database import get_db
-from app.db_models import AnnotationTask, Dataset, DatasetImage, User
+from app.db_models import AnnotationTask, Dataset, DatasetImage, Project, User
 from app.dependencies import get_current_user
+from app.services.resource_access import (
+    dataset_read_allowed,
+    require_dataset_read,
+    require_dataset_write,
+)
+from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services import obs as obs_service
 from app.storage_local import new_storage_key, write_local_file
 
@@ -21,31 +27,29 @@ router = APIRouter()
 class DatasetCreate(BaseModel):
     name: str
     label_config: dict[str, Any] | None = None  # e.g. {"labels": ["cat","dog"]}
+    wave_project_id: int | None = None
 
 
 class AnnotationPayload(BaseModel):
     image_id: str
     width: int
     height: int
-    boxes: list[dict[str, Any]]
+    boxes: list[dict[str, Any]] = []
+    polygons: list[dict[str, Any]] = []
 
 
-@router.get("/")
+@router.get("")
 def list_datasets(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     rows = (
-        db.execute(
-            select(Dataset)
-            .where(Dataset.owner_id == user.id)
-            .order_by(Dataset.updated_at.desc())
-        )
-        .scalars()
-        .all()
+        db.execute(select(Dataset).order_by(Dataset.updated_at.desc())).scalars().all()
     )
     out = []
     for d in rows:
+        if not dataset_read_allowed(db, user, d):
+            continue
         cnt = db.execute(
             select(func.count())
             .select_from(DatasetImage)
@@ -61,20 +65,31 @@ def list_datasets(
                     if d.updated_at
                     else d.created_at.isoformat()
                 ),
+                "wave_project_id": d.wave_project_id,
             }
         )
     return {"ok": True, "data": out}
 
 
-@router.post("/")
+@router.post("")
 def create_dataset(
     body: DatasetCreate,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    if body.wave_project_id is not None:
+        proj = db.get(Project, body.wave_project_id)
+        if not proj:
+            raise HTTPException(status_code=400, detail="项目不存在")
+        perm = resolve_project_permission(db, user.id, proj.id)
+        if not perm_at_least(perm, "write"):
+            raise HTTPException(status_code=403, detail="权限不足")
     lc = json.dumps(body.label_config) if body.label_config is not None else None
     d = Dataset(
-        owner_id=user.id, name=body.name.strip() or "未命名", label_config_json=lc
+        owner_id=user.id,
+        name=body.name.strip() or "未命名",
+        label_config_json=lc,
+        wave_project_id=body.wave_project_id,
     )
     db.add(d)
     db.commit()
@@ -99,8 +114,9 @@ def list_images(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_read(db, user, d)
     imgs = (
         db.execute(select(DatasetImage).where(DatasetImage.dataset_id == dataset_id))
         .scalars()
@@ -127,8 +143,9 @@ async def upload_image(
     file: UploadFile = File(...),
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_write(db, user, d)
     raw = await file.read()
     if not raw:
         return {"ok": False, "error": "空文件"}
@@ -162,8 +179,9 @@ def presign_image(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_read(db, user, d)
     img = db.get(DatasetImage, image_id)
     if not img or img.dataset_id != dataset_id:
         raise HTTPException(status_code=404, detail="图片不存在")
@@ -186,8 +204,9 @@ def export_annotations(
     export_format: str = Query("json", alias="format"),
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_read(db, user, d)
     tasks = (
         db.execute(
             select(AnnotationTask).where(AnnotationTask.dataset_id == dataset_id)
@@ -228,8 +247,9 @@ def list_tasks(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_read(db, user, d)
     tasks = (
         db.execute(
             select(AnnotationTask).where(AnnotationTask.dataset_id == dataset_id)
@@ -264,8 +284,9 @@ def patch_task(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_write(db, user, d)
     t = db.get(AnnotationTask, task_id)
     if not t or t.dataset_id != dataset_id:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -283,8 +304,9 @@ def save_annotations(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     d = db.get(Dataset, dataset_id)
-    if not d or d.owner_id != user.id:
+    if not d:
         raise HTTPException(status_code=404, detail="数据集不存在")
+    require_dataset_write(db, user, d)
     img = db.get(DatasetImage, payload.image_id)
     if not img or img.dataset_id != dataset_id:
         raise HTTPException(status_code=404, detail="图片不存在")
@@ -297,12 +319,17 @@ def save_annotations(
         )
         db.add(task)
         db.flush()
+    result: list[dict[str, Any]] = [
+        {"type": "rectanglelabels", "value": b} for b in payload.boxes
+    ]
+    for poly in payload.polygons:
+        result.append({"type": "polygonlabels", "value": poly})
     ls_like = {
         "version": 1,
         "image_id": payload.image_id,
         "width": payload.width,
         "height": payload.height,
-        "result": [{"type": "rectanglelabels", "value": b} for b in payload.boxes],
+        "result": result,
     }
     task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
     task.status = "completed"

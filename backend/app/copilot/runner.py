@@ -1,0 +1,316 @@
+"""Run Copilot graph — message turn, approval resume, SSE events."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Callable, Iterator
+from typing import Any
+
+from langgraph.types import Command
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.copilot.context import CopilotRunContext, set_run_context
+from app.copilot.graph import get_compiled_graph
+from app.copilot.state import CopilotGraphState
+from app.db_models import CopilotPendingAction, CopilotSession, User
+from app.realtime import emit_copilot_event, emit_job_log
+from app.services import copilot_session as sess_service
+from app.services import copilot_tools
+from app.services.pipeline_config import PipelineConfig
+
+
+def _merge_events(result: dict[str, Any]) -> list[dict[str, Any]]:
+    return list(result.get("events") or [])
+
+
+def _extract_interrupts(snap: Any) -> list[Any]:
+    """Collect interrupt payloads from LangGraph StateSnapshot.tasks."""
+    if snap is None:
+        return []
+    out: list[Any] = []
+    for task in snap.tasks or ():
+        for intr in task.interrupts or ():
+            out.append(intr)
+    return out
+
+
+def _interrupt_payload(intr: Any) -> dict[str, Any]:
+    val = getattr(intr, "value", intr)
+    if isinstance(val, dict):
+        return val
+    return {"summary": str(val)}
+
+
+def _persist_pipeline(
+    db: Session, session: CopilotSession, cfg_dict: dict[str, Any]
+) -> None:
+    config = PipelineConfig.model_validate(cfg_dict)
+    session.pipeline_config_json = config.to_json()
+    db.commit()
+
+
+async def _execute_approved_tool(
+    db: Session,
+    user: User,
+    session: CopilotSession,
+    tool_name: str,
+    arguments: dict[str, Any],
+) -> dict[str, Any]:
+    if tool_name in ("create_job", "create_and_start_job"):
+        job = copilot_tools.create_job(
+            db,
+            user,
+            name=str(arguments.get("name", "Copilot 训练任务")),
+            git_commit=arguments.get("git_commit"),
+        )
+        session.job_id = job["id"]
+        db.commit()
+        started = copilot_tools.start_job(db, user, job["id"])
+        await emit_job_log(
+            job["id"],
+            user.id,
+            "[copilot] 任务已创建并标记为本地运行",
+        )
+        return {"job": started}
+    if tool_name == "start_job":
+        jid = arguments.get("job_id") or session.job_id
+        if not jid:
+            raise ValueError("缺少 job_id")
+        job = copilot_tools.start_job(db, user, str(jid))
+        await emit_job_log(jid, user.id, "[copilot] 本地运行已启动")
+        return {"job": job}
+    if tool_name == "migrate_job":
+        jid = arguments.get("job_id") or session.job_id
+        if not jid:
+            raise ValueError("缺少 job_id")
+        job = copilot_tools.migrate_job(db, user, str(jid))
+        return {"job": job}
+    if tool_name == "create_dataset":
+        ds = copilot_tools.create_dataset(
+            db, user, str(arguments.get("name", "Copilot 数据集"))
+        )
+        return {"dataset": ds}
+    if tool_name == "run_copilot_script":
+        from app.copilot.tools.scripts import run_script
+
+        return run_script(
+            str(arguments.get("name", "echo_plan")),
+            arguments.get("args"),
+        )
+    raise ValueError(f"未知工具: {tool_name}")
+
+
+def run_message_turn(
+    db: Session,
+    user: User,
+    session: CopilotSession,
+    content: str,
+    *,
+    event_sink: Callable[[dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
+    """Run one user message through the graph (or resume if waiting)."""
+    settings = get_settings()
+    if not settings.copilot_enabled:
+        raise RuntimeError("Copilot 未启用")
+
+    pending = sess_service.get_pending_action(db, session.id)
+    if pending:
+        raise RuntimeError("会话有待审批操作，请先批准或拒绝")
+
+    pipeline = PipelineConfig.from_json(session.pipeline_config_json)
+    initial: CopilotGraphState = {
+        "session_id": session.id,
+        "user_id": user.id,
+        "user_message": content,
+        "goal": session.goal_text or content,
+        "pipeline_config": pipeline.model_dump(),
+        "job_id": session.job_id,
+        "step_index": 0,
+        "events": [],
+    }
+
+    if not session.goal_text:
+        session.goal_text = content
+        db.commit()
+
+    sess_service.add_message(db, session.id, "user", {"text": content})
+
+    collected: list[dict[str, Any]] = []
+
+    def on_event(ev: dict[str, Any]) -> None:
+        collected.append(ev)
+        if event_sink:
+            event_sink(ev)
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(emit_copilot_event(user.id, session.id, ev))
+        except RuntimeError:
+            pass
+
+    set_run_context(
+        CopilotRunContext(db=db, user=user, session_id=session.id, on_event=on_event)
+    )
+
+    graph = get_compiled_graph()
+    config = {"configurable": {"thread_id": session.graph_thread_id}}
+
+    result = graph.invoke(initial, config=config)
+
+    snap = graph.get_state(config)
+    if _extract_interrupts(snap):
+        return _handle_interrupt(db, session, snap, collected, content)
+
+    return _finalize_run(db, session, result, collected, content)
+
+
+def _handle_interrupt(
+    db: Session,
+    session: CopilotSession,
+    snap: Any,
+    collected: list[dict[str, Any]],
+    user_content: str,
+) -> dict[str, Any]:
+    interrupts = _extract_interrupts(snap)
+    interrupt_val = _interrupt_payload(interrupts[0]) if interrupts else {}
+    tool_name = interrupt_val.get("tool_name", "unknown")
+    arguments = interrupt_val.get("arguments") or {}
+    risk = interrupt_val.get("risk", "high")
+    summary = interrupt_val.get("summary", "需要您的批准")
+
+    pa = sess_service.create_pending_action(
+        db, session.id, tool_name, arguments, risk, summary
+    )
+
+    ev = {
+        "type": "interrupt",
+        "pending_action": sess_service.pending_action_to_dict(pa),
+        "summary": summary,
+    }
+    collected.append(ev)
+
+    sess_service.add_message(
+        db,
+        session.id,
+        "assistant",
+        {"text": summary, "interrupt": True, "pending_action_id": pa.id},
+    )
+
+    return {
+        "status": "waiting_approval",
+        "events": collected,
+        "pending_action": sess_service.pending_action_to_dict(pa),
+    }
+
+
+def _finalize_run(
+    db: Session,
+    session: CopilotSession,
+    result: dict[str, Any],
+    collected: list[dict[str, Any]],
+    user_content: str,
+) -> dict[str, Any]:
+    cfg = result.get("pipeline_config") or {}
+    if cfg:
+        _persist_pipeline(db, session, cfg)
+
+    job_id = result.get("job_id") or session.job_id
+    if job_id:
+        session.job_id = job_id
+
+    status = result.get("status") or "completed"
+    if status not in ("failed", "waiting_approval"):
+        status = "completed"
+    session.status = status
+    session.current_step = None
+    db.commit()
+
+    for ev in _merge_events(result):
+        if ev not in collected:
+            collected.append(ev)
+
+    summary = result.get("plan_summary") or "流水线步骤已完成"
+    assistant_text = summary
+    if result.get("error"):
+        assistant_text = f"失败：{result['error']}"
+
+    sess_service.add_message(
+        db, session.id, "assistant", {"text": assistant_text, "events": collected}
+    )
+
+    done_ev = {"type": "done", "message": assistant_text, "job_id": session.job_id}
+    collected.append(done_ev)
+
+    return {"status": session.status, "events": collected, "job_id": session.job_id}
+
+
+async def run_approval_resume(
+    db: Session,
+    user: User,
+    session: CopilotSession,
+    pending: CopilotPendingAction,
+    approved: bool,
+    comment: str | None = None,
+) -> dict[str, Any]:
+    pending.decision = "approved" if approved else "rejected"
+    pending.comment = comment
+    session.status = "active" if approved else "failed"
+    db.commit()
+
+    if not approved:
+        sess_service.add_message(
+            db,
+            session.id,
+            "assistant",
+            {"text": comment or "已拒绝操作", "rejected": True},
+        )
+        graph = get_compiled_graph()
+        config = {"configurable": {"thread_id": session.graph_thread_id}}
+        graph.invoke(
+            Command(resume={"approved": False, "comment": comment}),
+            config=config,
+        )
+        return {"status": "failed", "events": [{"type": "done", "message": "已拒绝"}]}
+
+    # Execute tool then resume graph
+    try:
+        tool_result = await _execute_approved_tool(
+            db, user, session, pending.tool_name, json.loads(pending.arguments_json)
+        )
+    except (ValueError, RuntimeError) as exc:
+        session.status = "failed"
+        db.commit()
+        raise exc
+
+    job = tool_result.get("job")
+    if job:
+        session.job_id = job.get("id", session.job_id)
+        db.commit()
+
+    collected: list[dict[str, Any]] = [
+        {"type": "tool", "tool": pending.tool_name, "message": "已执行批准的操作"}
+    ]
+
+    set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))
+
+    graph = get_compiled_graph()
+    config = {"configurable": {"thread_id": session.graph_thread_id}}
+    resume_val = {"approved": True, "comment": comment, "tool_result": tool_result}
+
+    state_patch: CopilotGraphState = {"job_id": session.job_id}
+    graph.update_state(config, state_patch)
+
+    result = graph.invoke(Command(resume=resume_val), config=config)
+
+    snap = graph.get_state(config)
+    if _extract_interrupts(snap):
+        return _handle_interrupt(db, session, snap, collected, "")
+
+    return _finalize_run(db, session, result, collected, "")
+
+
+def stream_sse_events(events: list[dict[str, Any]]) -> Iterator[str]:
+    for ev in events:
+        payload = json.dumps(ev, ensure_ascii=False)
+        yield f"event: {ev.get('type', 'message')}\ndata: {payload}\n\n"

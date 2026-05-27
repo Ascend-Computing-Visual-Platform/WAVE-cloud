@@ -1,26 +1,61 @@
-# 外部集成（华为云与媒体访问）
+# 外部集成（认证、存储与媒体访问）
 
 ## Scope
 
-- **覆盖**：华为 IAM/OIDC 登录流、OBS 与本地存储回退、CodeArts、媒体 JWT。
+- **覆盖**：多 OAuth 提供商登录（华为 IAM/OIDC、GitHub、微信、华为账号）、OBS 与本地存储回退、CodeArts、媒体 JWT。
 - **不覆盖**：通用 JWT 登录实现细节（见 [backend.md](backend.md)）、前端回调页 UI（见 [frontend.md](frontend.md)）。
 
 ## Key paths
 
 | 路径 | 用途 |
 |------|------|
-| `backend/app/routers/auth.py` | 登录、注册、华为 OIDC |
-| `backend/app/services/oidc.py` | 发现文档、JWKS、验签 |
+| `backend/app/routers/auth.py` | 登录、注册、所有 OAuth 端点 |
+| `backend/app/services/oidc.py` | 华为 IAM 发现文档、JWKS、验签 |
+| `backend/app/services/oauth_github.py` | GitHub OAuth 服务 |
+| `backend/app/services/oauth_wechat.py` | 微信开放平台 OAuth 服务 |
+| `backend/app/services/oauth_huawei_consumer.py` | 华为消费者账号 OAuth 服务 |
 | `backend/app/services/obs.py` | OBS 预签名 |
 | `backend/app/storage_local.py` | 本地 `data/files` |
 | `backend/app/routers/media.py` | 本地文件 HTTP 代理 |
 | `backend/app/auth_utils.py` | 应用 JWT、媒体 token |
 | `backend/app/services/codearts.py` | CodeArts 仓库 API |
-| `frontend/src/pages/AuthCallback.tsx` | OIDC 回调页 |
+| `backend/app/realtime.py` | Socket.IO、`job:metrics` / `job:log` |
+| `backend/app/routers/jobs.py` | 训练任务、迁移、Agent 上报 |
+| `backend/scripts/agent_ingest_demo.py` | Agent 上报演示脚本 |
+| `frontend/src/pages/AuthCallback.tsx` | 统一 OAuth 回调页 |
+| `frontend/src/pages/Login.tsx` | 登录页（多 provider 按钮） |
 
 ## When to read
 
 - 配置华为云账号、排查登录/图片无法显示、切换 OBS 与本地存储时。
+
+---
+
+## 认证架构概览
+
+项目支持多种 OAuth 提供商，所有 OAuth 流程共享统一的用户解析逻辑：
+
+```mermaid
+flowchart TD
+    A[用户点击 OAuth 登录] --> B[前端获取授权 URL]
+    B --> C[浏览器跳转提供商登录页]
+    C --> D[用户授权后回调]
+    D --> E[前端用 code 换取应用 JWT]
+    E --> F{_resolve_oauth_user}
+    F -->|已有 OAuthAccount| G[返回关联用户]
+    F -->|邮箱匹配| H[关联到现有用户]
+    F -->|新用户| I[创建 User + OAuthAccount]
+    G --> J[签发应用 JWT]
+    H --> J
+    I --> J
+```
+
+### 数据模型
+
+- `User` 表：存储用户基本信息（username, email, avatar_url, password_hash）
+- `OAuthAccount` 表：存储第三方登录绑定（provider, provider_user_id, email）
+- 一个用户可绑定多个 OAuth 提供商
+- 通过邮箱自动关联同一用户（不同提供商）
 
 ---
 
@@ -72,30 +107,163 @@ sequenceDiagram
 
 ---
 
+## GitHub OAuth
+
+### 配置项
+
+| 变量 | 说明 |
+|------|------|
+| `GITHUB_CLIENT_ID` | GitHub OAuth App Client ID |
+| `GITHUB_CLIENT_SECRET` | GitHub OAuth App Client Secret |
+| `GITHUB_REDIRECT_URI` | 回调地址，如 `http://localhost:5173/auth/callback?provider=github` |
+
+### 申请步骤
+
+1. 访问 https://github.com/settings/developers
+2. 创建 OAuth App
+3. Homepage URL 填 `http://localhost:5173`
+4. Authorization callback URL 填 `http://localhost:5173/auth/callback?provider=github`
+
+### 授权码流程
+
+```mermaid
+sequenceDiagram
+  participant SPA as Frontend SPA
+  participant API as FastAPI /api/auth
+  participant GH as GitHub
+  participant DB as Database
+
+  SPA->>API: GET /github/authorize
+  API-->>SPA: authorization_url
+  SPA->>GH: 浏览器跳转 GitHub 登录
+  GH-->>SPA: redirect ?code=...
+  SPA->>API: POST /github/token { code }
+  API->>GH: POST /login/oauth/access_token
+  API->>GH: GET /api/user
+  API->>DB: 按 github_id 创建或关联 User
+  API-->>SPA: access_token 应用 JWT
+```
+
+### 用户信息
+
+- GitHub 用户名 → `display_name`
+- GitHub 头像 → `avatar_url`
+- GitHub 邮箱 → `email`（用于跨 provider 关联）
+
+---
+
+## 微信开放平台登录
+
+### 配置项
+
+| 变量 | 说明 |
+|------|------|
+| `WECHAT_APP_ID` | 微信开放平台 AppID |
+| `WECHAT_APP_SECRET` | 微信开放平台 AppSecret |
+| `WECHAT_REDIRECT_URI` | 回调地址，如 `http://localhost:5173/auth/callback?provider=wechat` |
+
+### 申请步骤
+
+1. 访问 https://open.weixin.qq.com
+2. 创建网站应用
+3. 授权回调域填 `localhost:5173`
+
+### 授权码流程
+
+```mermaid
+sequenceDiagram
+  participant SPA as Frontend SPA
+  participant API as FastAPI /api/auth
+  participant WX as 微信开放平台
+  participant DB as Database
+
+  SPA->>API: GET /wechat/authorize
+  API-->>SPA: authorization_url（PC 扫码）
+  SPA->>WX: 用户扫码授权
+  WX-->>SPA: redirect ?code=...
+  SPA->>API: POST /wechat/token { code }
+  API->>WX: GET /sns/oauth2/access_token
+  API->>WX: GET /sns/userinfo
+  API->>DB: 按 unionid 创建或关联 User
+  API-->>SPA: access_token 应用 JWT
+```
+
+### 特殊说明
+
+- 微信返回 `openid`（应用唯一）和 `unionid`（开放平台唯一）
+- 优先使用 `unionid` 作为 `provider_user_id`（跨应用稳定）
+- 微信不提供邮箱，无法通过邮箱关联其他 provider
+
+---
+
+## 华为消费者账号登录
+
+### 配置项
+
+| 变量 | 说明 |
+|------|------|
+| `HUAWEI_CONSUMER_CLIENT_ID` | 华为开发者应用 Client ID |
+| `HUAWEI_CONSUMER_CLIENT_SECRET` | 华为开发者应用 Client Secret |
+| `HUAWEI_CONSUMER_REDIRECT_URI` | 回调地址，如 `http://localhost:5173/auth/callback?provider=huawei-consumer` |
+
+### 申请步骤
+
+1. 访问 https://developer.huawei.com/consumer
+2. 创建应用并开通「帐号服务」
+3. 配置 OAuth 2.0 授权回调 URL
+
+### 授权码流程
+
+```mermaid
+sequenceDiagram
+  participant SPA as Frontend SPA
+  participant API as FastAPI /api/auth
+  participant HW as 华为账号服务
+  participant DB as Database
+
+  SPA->>API: GET /huawei-consumer/authorize
+  API-->>SPA: authorization_url
+  SPA->>HW: 浏览器跳转华为账号登录
+  HW-->>SPA: redirect ?code=...
+  SPA->>API: POST /huawei-consumer/token { code }
+  API->>HW: POST /oauth2/v3/token
+  API->>HW: GET /rest.php (userinfo)
+  API->>DB: 按 openid 创建或关联 User
+  API-->>SPA: access_token 应用 JWT
+```
+
+### 特殊说明
+
+- 华为消费者账号与华为 IAM 是两套独立系统
+- `openid` 作为 `provider_user_id`
+- 可通过 id_token 的 `sub` 字段获取唯一标识
+
+---
+
 ## 对象存储（OBS）与本地回退
 
 ### 判定逻辑（`services/obs.py`）
 
-`obs_configured()` 为真需同时配置：`HW_AK`、`HW_SK`、`OBS_BUCKET`。
+`obs_configured()` 为真需同时配置：`HW_AK`、`HW_SK`、`OBS_URL`（可解析出 endpoint 与桶名）。
 
 | 场景 | 上传 | 访问 URL |
 |------|------|----------|
 | OBS 已配置 | 写入 OBS `storage_key` | `presign_get_url` 返回 HTTPS |
 | OBS 未配置 | `storage_local.py` 写入 `DATA_DIR` | `presign` 返回 `/api/media/dataset-image?tk=...` |
 
-相关环境变量：`HW_AK`, `HW_SK`, `HW_REGION`, `OBS_BUCKET`, `OBS_ENDPOINT`。
+相关环境变量：`HW_AK`, `HW_SK`, `OBS_URL`（三项均填才启用 OBS）。
 
 ### OBS 函数清单（`services/obs.py`）
 
 | 函数 | 说明 |
 |------|------|
-| `obs_configured()` | 检查 AK + SK + Bucket 是否均已配置 |
+| `obs_configured()` | 检查 AK + SK + OBS_URL 是否均已配置且可解析 |
 | `presign_get_url(storage_key, expires_seconds)` | 生成 GET 预签名 URL，未配置 OBS 返回 None |
 | `presign_put_url(storage_key, expires_seconds)` | 生成 PUT 预签名 URL |
 | `put_object_bytes(storage_key, data, content_type)` | 直接上传字节到 OBS |
 | `expires_at_iso(seconds)` | 返回 UTC 过期时间 ISO 字符串 |
 
-OBS 连接端点格式：`https://obs.{region}.myhuaweicloud.com`。
+`OBS_URL` 填 OBS 控制台桶概览中的**访问域名**，例如 `https://my-bucket.obs.cn-east-3.myhuaweicloud.com`；VPC 可用 `https://<vpce>/<桶名>`。
 
 ### 本地存储（`storage_local.py`）
 
@@ -143,7 +311,32 @@ OBS 连接端点格式：`https://obs.{region}.myhuaweicloud.com`。
 
 API 调用：`GET {codearts_base_url}/v4/repos` + `PRIVATE-TOKEN` header。
 
-**无真实训练任务调度**；监控页主要消费前端 UI 与占位 jobs API。
+---
+
+## 训练任务与实时监控
+
+| 能力 | 路径 / 模块 |
+|------|-------------|
+| 任务持久化 | `training_jobs` 表、`routers/jobs.py` |
+| 迁移云端 | `POST /api/jobs/{id}/migrate`（Bearer） |
+| Agent 上报 | `POST /api/jobs/{id}/metrics`、`/logs`（`X-Agent-Token`） |
+| 实时推送 | `app/realtime.py` → Socket 事件 `job:metrics`、`job:log` |
+
+### 环境变量
+
+| 变量 | 说明 |
+|------|------|
+| `JOB_AGENT_SECRET` | Agent HTTP 上报密钥；与请求头 `X-Agent-Token` 一致 |
+
+未配置 `JOB_AGENT_SECRET` 时，上报接口在开发环境可接受 Bearer JWT（不推荐生产）。
+
+### 数据流
+
+1. 浏览器 Socket 连接时提交应用 JWT，进入 `user:{owner_id}` 房间。
+2. 桌面/训练进程 Agent 调用 metrics/logs API（无需用户 Cookie，仅需 Agent 密钥与 `job_id`）。
+3. 后端向 `user:{owner_id}` 与 `job:{job_id}` 广播，前端 `MonitorPage` 与 `connectionStore` 消费。
+
+**云训练调度 worker** 尚未接入；`migrate` 仅更新数据库状态（`mode=cloud`, `status=queued`）。演示上报见 `backend/scripts/agent_ingest_demo.py` 与 [development-and-ci.md](development-and-ci.md)。
 
 ---
 

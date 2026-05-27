@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#111827"/>
+  <rect x="80" y="120" width="200" height="120" rx="8" stroke="#c084fc" stroke-width="2" fill="none"/>
+  <rect x="120" y="200" width="80" height="40" rx="4" fill="#3b82f6" opacity="0.8"/>
+  <text x="320" y="190" fill="#e5e7eb" font-family="system-ui,sans-serif" font-size="18" text-anchor="middle">f†\Yö</text>
+</svg>

@@ -1,0 +1,289 @@
+import { api, isMockEnabled, unwrapApi } from "@/api/client";
+import type { ApiEnvelope } from "@/types/api";
+import type { WorkspaceSummary } from "@/types/workspace";
+
+/** Raw workspace row from `/api/workspaces/` (backend uses `display_name`). */
+type WorkspaceApiRow = {
+  id: number | string;
+  slug: string;
+  display_name?: string;
+  name?: string;
+  plan?: string;
+  member_count?: number;
+};
+
+function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceSummary {
+  return {
+    id: String(row.id),
+    name: row.display_name ?? row.name ?? row.slug,
+    slug: row.slug,
+    plan: row.plan ?? "Free",
+    member_count: row.member_count ?? 0,
+  };
+}
+
+export type WorkspaceUsage = {
+  workspace_id: string;
+  used: number;
+  limit: number;
+  reset_at: string;
+  reset_label: string;
+  breakdown?: { copilot_sessions: number; training_jobs: number };
+};
+
+export type WorkspaceMember = {
+  id: string;
+  workspace_id: string;
+  user_id: number;
+  username: string;
+  display_name: string;
+  email?: string | null;
+  avatar_url?: string | null;
+  role: string;
+};
+
+export type WorkspaceMembersPayload = {
+  members: WorkspaceMember[];
+  member_count: number;
+  seat_limit: number;
+  seats_available: number;
+};
+
+export type WorkspaceInviteLink = {
+  token: string;
+  role: string;
+  expires_at?: string | null;
+};
+
+export type WorkspaceDetail = WorkspaceSummary & {
+  my_role?: string;
+  description?: string | null;
+};
+
+async function mockWorkspaces(): Promise<WorkspaceSummary[]> {
+  return [
+    {
+      id: "ws-mock-1",
+      name: "演示工作区",
+      slug: "demo",
+      plan: "Public Plan",
+      member_count: 1,
+    },
+  ];
+}
+
+export async function listWorkspaces(): Promise<WorkspaceSummary[]> {
+  if (isMockEnabled()) return mockWorkspaces();
+  const rows = await unwrapApi(api.get<ApiEnvelope<WorkspaceApiRow[]>>("/workspaces/"));
+  return rows.map(mapWorkspaceSummary);
+}
+
+export async function getWorkspaceUsage(workspaceId: string): Promise<WorkspaceUsage> {
+  if (isMockEnabled()) {
+    return {
+      workspace_id: workspaceId,
+      used: 0,
+      limit: 15,
+      reset_at: new Date().toISOString(),
+      reset_label: "每月 1 日重置",
+    };
+  }
+  return unwrapApi(
+    api.get<ApiEnvelope<WorkspaceUsage>>(`/workspaces/${workspaceId}/usage`),
+  );
+}
+
+function normalizeMemberRow(row: Record<string, unknown>): WorkspaceMember {
+  const user = row.user as Record<string, unknown> | undefined;
+  if (user) {
+    return {
+      id: String(row.id ?? user.id ?? ""),
+      workspace_id: String(row.workspace_id ?? ""),
+      user_id: Number(user.id ?? 0),
+      username: String(user.username ?? ""),
+      display_name: String(user.display_name ?? user.username ?? ""),
+      email: (user.email as string | null) ?? null,
+      avatar_url: (user.avatar_url as string | null) ?? null,
+      role: String(row.role ?? "member"),
+    };
+  }
+  return row as unknown as WorkspaceMember;
+}
+
+export async function getWorkspace(slug: string): Promise<WorkspaceDetail> {
+  if (isMockEnabled()) {
+    const list = await mockWorkspaces();
+    return { ...(list[0] ?? { id: "1", name: "演示", slug: "demo", plan: "Free" }), my_role: "owner" };
+  }
+  const row = await unwrapApi(
+    api.get<ApiEnvelope<WorkspaceApiRow & { my_role?: string }>>(`/workspaces/${slug}`),
+  );
+  return { ...mapWorkspaceSummary(row), my_role: row.my_role };
+}
+
+export async function fetchWorkspaceMembers(
+  workspaceId: string,
+): Promise<WorkspaceMembersPayload> {
+  if (isMockEnabled()) {
+    const email = localStorage.getItem("user_email") ?? "demo@example.com";
+    return {
+      members: [
+        {
+          id: "m-mock",
+          workspace_id: workspaceId,
+          user_id: 1,
+          username: "demo",
+          display_name: "演示用户",
+          email,
+          role: "owner",
+        },
+      ],
+      member_count: 1,
+      seat_limit: 3,
+      seats_available: 2,
+    };
+  }
+  const data = await unwrapApi(
+    api.get<ApiEnvelope<WorkspaceMembersPayload | WorkspaceMember[]>>(
+      `/workspaces/${workspaceId}/members`,
+    ),
+  );
+  if (Array.isArray(data)) {
+    const members = data.map((m) => normalizeMemberRow(m as unknown as Record<string, unknown>));
+    return {
+      members,
+      member_count: members.length,
+      seat_limit: 3,
+      seats_available: Math.max(0, 3 - members.length),
+    };
+  }
+  return {
+    ...data,
+    members: data.members.map((m) =>
+      normalizeMemberRow(m as unknown as Record<string, unknown>),
+    ),
+  };
+}
+
+/** @deprecated Use fetchWorkspaceMembers */
+export async function listWorkspaceMembers(
+  workspaceId: string,
+): Promise<WorkspaceMember[]> {
+  const payload = await fetchWorkspaceMembers(workspaceId);
+  return payload.members;
+}
+
+export async function inviteWorkspaceMembers(
+  workspaceId: string,
+  opts: { emails?: string; username?: string; role?: string },
+): Promise<WorkspaceMember[]> {
+  if (isMockEnabled()) {
+    return listWorkspaceMembers(workspaceId);
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceMember[]>>(`/workspaces/${workspaceId}/members`, {
+      emails: opts.emails,
+      username: opts.username,
+      role: opts.role ?? "admin",
+    }),
+  );
+}
+
+export async function getWorkspaceInviteLink(
+  workspaceId: string,
+): Promise<WorkspaceInviteLink | null> {
+  if (isMockEnabled()) {
+    return { token: "mock-invite-token", role: "admin" };
+  }
+  return unwrapApi(
+    api.get<ApiEnvelope<WorkspaceInviteLink | null>>(`/workspaces/${workspaceId}/invites`),
+  );
+}
+
+export async function createWorkspaceInviteLink(
+  workspaceId: string,
+  role: string,
+): Promise<WorkspaceInviteLink> {
+  if (isMockEnabled()) {
+    return { token: `mock-${Date.now()}`, role };
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceInviteLink>>(`/workspaces/${workspaceId}/invites`, {
+      role,
+    }),
+  );
+}
+
+export type WorkspaceTierConfig = {
+  workspace_id: number;
+  copilot_llm_provider: "external" | "local" | "none";
+  audit_log_enabled: boolean;
+  audit_log_retention_days: number;
+  audit_log_immutable: boolean;
+  obs_sts_enabled: boolean;
+  obs_sts_token_ttl_seconds: number;
+  byok_kms_key_id: string | null;
+  dedicated_queue_enabled: boolean;
+};
+
+export type WorkspaceTierSummary = {
+  workspace_id: number;
+  plan_tier: "standard" | "business";
+  config: WorkspaceTierConfig;
+  upgrade_url: string;
+};
+
+export async function getWorkspaceTier(slug: string): Promise<WorkspaceTierSummary> {
+  if (isMockEnabled()) {
+    return {
+      workspace_id: 1,
+      plan_tier: "standard",
+      config: {
+        workspace_id: 1,
+        copilot_llm_provider: "external",
+        audit_log_enabled: false,
+        audit_log_retention_days: 90,
+        audit_log_immutable: true,
+        obs_sts_enabled: false,
+        obs_sts_token_ttl_seconds: 900,
+        byok_kms_key_id: null,
+        dedicated_queue_enabled: false,
+      },
+      upgrade_url: "/workspace-settings/plan?upgrade=business",
+    };
+  }
+  return unwrapApi(
+    api.get<ApiEnvelope<WorkspaceTierSummary>>(`/workspaces/${slug}/tier`),
+  );
+}
+
+export async function patchWorkspaceTier(
+  slug: string,
+  plan_tier: "standard" | "business",
+): Promise<WorkspaceTierSummary> {
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkspaceTierSummary>>(`/workspaces/${slug}/tier`, {
+      plan_tier,
+    }),
+  );
+}
+
+export function workspaceInviteUrl(token: string): string {
+  return `${window.location.origin}/join/${token}`;
+}
+
+export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
+  if (isMockEnabled()) {
+    return {
+      id: `ws-${Date.now()}`,
+      name,
+      slug: name.toLowerCase().replace(/\s+/g, "-"),
+      plan: "free",
+      member_count: 1,
+    };
+  }
+  const row = await unwrapApi(
+    api.post<ApiEnvelope<WorkspaceApiRow>>("/workspaces/", { display_name: name }),
+  );
+  return mapWorkspaceSummary(row);
+}
