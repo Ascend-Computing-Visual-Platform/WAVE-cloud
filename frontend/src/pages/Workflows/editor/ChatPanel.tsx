@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { openProductFeedback } from "@/lib/uiFeedback";
+import { sendWorkflowChat } from "@/api/workflowChat";
+import { useChatStore } from "@/stores/chatStore";
+import { useWorkflowStore } from "@/stores/workflowStore";
+import { ChatComposer } from "./ChatComposer";
+import { ChatMessageList } from "./ChatMessageList";
+
+export function ChatPanel({
+  workflowTitle = "Untitled Solution",
+}: {
+  workflowTitle?: string;
+}) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
+  const { messages, addMessage } = useChatStore();
+  const workflow = useWorkflowStore((s) => s.workflow);
+  const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
+  }, []);
+
+  const send = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || busy) return;
+
+      addMessage({
+        id: `u-${Date.now()}`,
+        sender: "user",
+        timestamp: Date.now(),
+        content: trimmed,
+      });
+      setInput("");
+      setBusy(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const res = await sendWorkflowChat(trimmed, workflow);
+        if (controller.signal.aborted) return;
+        addMessage({
+          id: `a-${Date.now()}`,
+          sender: "ai",
+          timestamp: Date.now(),
+          content: res.reply,
+        });
+        if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        toast.error(e instanceof Error ? e.message : tc("sendFailed"));
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setBusy(false);
+        }
+      }
+    },
+    [addMessage, busy, setWorkflow, tc, workflow],
+  );
+
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
+
+  useEffect(() => {
+    return useWorkflowStore.subscribe((state, prevState) => {
+      if (!state.pendingPrompt || state.pendingPrompt === prevState.pendingPrompt) {
+        return;
+      }
+      const text = useWorkflowStore.getState().takePendingPrompt();
+      if (text.trim()) {
+        void send(text);
+      }
+    });
+  }, [send]);
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col border-gray-200 bg-white dark:border-border dark:bg-background">
+      <div className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex dark:bg-background">
+        <p className="flex-1 truncate text-sm font-normal text-gray-900 dark:text-foreground">
+          {workflowTitle}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="relative shrink-0 shadow-none"
+          aria-label={tc("feedback")}
+          onClick={openProductFeedback}
+        >
+          <i className="far fa-comment-smile" aria-hidden />
+          <span>{tc("feedback")}</span>
+        </Button>
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+          <ChatMessageList
+            messages={messages}
+            busy={busy}
+            onExampleSelect={(label) => {
+              setInput(label);
+              void send(label);
+            }}
+          />
+          <div ref={scrollEndRef} className="h-0" />
+        </div>
+
+        <ChatComposer
+          value={input}
+          onChange={setInput}
+          busy={busy}
+          placeholder={t("enterText")}
+          onSend={() => void send(input)}
+          onStop={busy ? stop : undefined}
+        />
+      </div>
+    </div>
+  );
+}

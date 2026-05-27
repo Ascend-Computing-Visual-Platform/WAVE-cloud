@@ -11,10 +11,10 @@ describe("PrivateRoute", () => {
 
   it("redirects to login when no token", () => {
     render(
-      <MemoryRouter initialEntries={["/datasets"]}>
+      <MemoryRouter initialEntries={["/workspaces"]}>
         <Routes>
           <Route
-            path="/datasets"
+            path="/workspaces"
             element={
               <PrivateRoute>
                 <div>protected</div>
@@ -31,10 +31,10 @@ describe("PrivateRoute", () => {
   it("renders children when token exists", () => {
     localStorage.setItem("access_token", "test-token");
     render(
-      <MemoryRouter initialEntries={["/datasets"]}>
+      <MemoryRouter initialEntries={["/workspaces"]}>
         <Routes>
           <Route
-            path="/datasets"
+            path="/workspaces"
             element={
               <PrivateRoute>
                 <div>protected</div>

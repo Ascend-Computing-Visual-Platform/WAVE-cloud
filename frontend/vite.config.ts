@@ -2,7 +2,29 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+
+/** 在 Vite 注入的 Tailwind 样式之后加载 FA，避免 @import 被 CSS 规范丢弃 */
+function fontAwesomeStylesheet(): Plugin {
+  return {
+    name: "inject-fontawesome",
+    transformIndexHtml: {
+      order: "post",
+      handler() {
+        return [
+          {
+            tag: "link",
+            attrs: {
+              rel: "stylesheet",
+              href: "/fontawesome/all.min.css",
+            },
+            injectTo: "head",
+          },
+        ];
+      },
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const envDir = path.resolve(__dirname, "..");
@@ -11,7 +33,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     envDir,
-    plugins: [react(), tailwindcss()],
+    cacheDir: path.resolve(__dirname, "node_modules/.vite"),
+    plugins: [react(), tailwindcss(), fontAwesomeStylesheet()],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "src"),
@@ -43,6 +66,29 @@ export default defineConfig(({ mode }) => {
       include: ["tests/**/*.test.{ts,tsx}"],
       esbuild: {
         jsx: "automatic",
+      },
+      coverage: {
+        provider: "v8",
+        include: [
+          "src/lib/tierUpgradeStore.ts",
+          "src/lib/persistedState.ts",
+          "src/lib/theme.ts",
+          "src/lib/formatRelativeTime.ts",
+          "src/lib/utils.ts",
+          "src/lib/workflowSnapshot.ts",
+          "src/lib/workflowAdapter.ts",
+          "src/lib/workflowEditorJson.ts",
+          "src/api/client.ts",
+          "src/components/shell/shellNavConfig.ts",
+          "src/components/shell/shellNavLinkClass.ts",
+          "src/pages/Deploy/deployConfig.ts",
+          "src/pages/WorkspaceSettings/planBillingConstants.ts",
+          "src/pages/WorkspaceSettings/membersConstants.ts",
+        ],
+        exclude: ["src/**/*.d.ts", "src/mocks/**"],
+        thresholds: {
+          lines: 70,
+        },
       },
     },
   };

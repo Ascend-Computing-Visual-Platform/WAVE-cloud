@@ -1,0 +1,49 @@
+export type WorkspaceSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  member_count: number;
+};
+
+export type ProjectSummary = {
+  id: string;
+  slug: string;
+  workspace_id: string;
+  name: string;
+  type: string;
+  cover_url?: string | null;
+  updated_at: string;
+};
+
+/** 与 ProjectSummary 同构，供团队权限等页面使用 */
+export type ProjectItem = ProjectSummary;
+
+export type ProjectFolderItem = {
+  id: string;
+  name: string;
+};
+
+export type TeamItem = {
+  id: number | string;
+  name: string;
+  slug: string;
+};
+
+export type TeamProjectPerm = {
+  project_slug: string;
+  project_name: string;
+  permission: string;
+};
+
+export type WorkflowSpec = {
+  version: string;
+  inputs: Array<{ type: string; name: string }>;
+  steps: Array<{
+    type: string;
+    name: string;
+    inputs?: Record<string, unknown>;
+    outputs?: Record<string, unknown>;
+  }>;
+  outputs: Array<{ type: string; name: string; selector?: string }>;
+};

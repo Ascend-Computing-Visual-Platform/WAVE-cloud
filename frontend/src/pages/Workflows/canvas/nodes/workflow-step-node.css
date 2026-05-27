@@ -1,0 +1,201 @@
+/* ── Block color themes ── */
+.workflow-step-node.purboflow {
+  --step-accent: var(--color-purboflow-500);
+  --step-border: var(--color-purboflow-300);
+  --step-icon-bg: color-mix(in srgb, var(--color-purboflow-100) 80%, var(--card));
+  --step-output-bg: var(--color-purboflow-100);
+  --step-output-fg: var(--color-purboflow-700);
+  --step-output-border: var(--color-purboflow-300);
+}
+
+.workflow-step-node.blue {
+  --step-accent: #3b82f6;
+  --step-border: #93c5fd;
+  --step-icon-bg: #eff6ff;
+  --step-output-bg: #eff6ff;
+  --step-output-fg: #1d4ed8;
+  --step-output-border: #93c5fd;
+}
+
+.workflow-step-node.yellow {
+  --step-accent: #eab308;
+  --step-border: #fde047;
+  --step-icon-bg: #fefce8;
+  --step-output-bg: #fefce8;
+  --step-output-fg: #854d0e;
+  --step-output-border: #fde047;
+}
+
+.workflow-step-node.green {
+  --step-accent: #22c55e;
+  --step-border: #86efac;
+  --step-icon-bg: #f0fdf4;
+  --step-output-bg: #f0fdf4;
+  --step-output-fg: #15803d;
+  --step-output-border: #86efac;
+}
+
+.dark .workflow-step-node.blue {
+  --step-accent: #60a5fa;
+  --step-border: #1e3a5f;
+  --step-icon-bg: #1e293b;
+  --step-output-bg: #1e293b;
+  --step-output-fg: #93c5fd;
+  --step-output-border: #334155;
+}
+
+.dark .workflow-step-node.yellow {
+  --step-accent: #facc15;
+  --step-border: #422006;
+  --step-icon-bg: #292524;
+  --step-output-bg: #292524;
+  --step-output-fg: #fde047;
+  --step-output-border: #44403c;
+}
+
+.dark .workflow-step-node.green {
+  --step-accent: #4ade80;
+  --step-border: #14532d;
+  --step-icon-bg: #1a2e1a;
+  --step-output-bg: #1a2e1a;
+  --step-output-fg: #86efac;
+  --step-output-border: #166534;
+}
+
+.dark .workflow-step-node.brown {
+  --step-accent: #d97706;
+  --step-border: #451a03;
+  --step-icon-bg: #292524;
+  --step-output-bg: #292524;
+  --step-output-fg: #fcd34d;
+  --step-output-border: #44403c;
+}
+
+.dark .workflow-step-node .workflow-form-fields input::placeholder,
+.dark .workflow-step-node .workflow-form-fields textarea::placeholder {
+  color: var(--muted-foreground);
+}
+
+.workflow-step-node.brown {
+  --step-accent: #a16207;
+  --step-border: #fcd34d;
+  --step-icon-bg: #fffbeb;
+  --step-output-bg: #fffbeb;
+  --step-output-fg: #92400e;
+  --step-output-border: #fcd34d;
+}
+
+/* ── Accent strip (left color bar) ── */
+.workflow-step-node .stepNodeAccent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+  background: var(--step-accent, var(--primary));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.workflow-step-node.selected .stepNodeAccent,
+.workflow-step-node.group:hover .stepNodeAccent {
+  opacity: 1;
+}
+
+/* ── Main block card ── */
+.workflow-step-node .graphBlock {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  gap: 0;
+  overflow: visible;
+  border-radius: var(--radius-md);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-width: 0;
+  border: 1px solid var(--step-border, var(--border));
+  background: var(--card);
+  padding: 0.75rem;
+  transition:
+    opacity 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.workflow-step-node .graphBlock.selected {
+  border-color: var(--step-accent, var(--primary));
+  background: color-mix(in srgb, var(--step-icon-bg, var(--muted)) 40%, var(--card));
+}
+
+.workflow-step-node.group:hover .graphBlock:not(.selected) {
+  background: color-mix(in srgb, var(--step-icon-bg, var(--muted)) 18%, var(--card));
+}
+
+.workflow-step-node .graphBlockIcon {
+  display: flex;
+  height: 2rem;
+  width: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--step-icon-bg, var(--muted));
+  color: var(--muted-foreground);
+}
+
+.workflow-step-node .graphBlockBody {
+  min-width: 0;
+  flex: 1;
+}
+
+/* ── Form fields ── */
+.workflow-step-node .workflow-form-fields input[type="text"],
+.workflow-step-node .workflow-form-fields input[type="number"],
+.workflow-step-node .workflow-form-fields input:not([type]):not([class*="__input"]),
+.workflow-step-node .workflow-form-fields select {
+  height: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  font-size: 12px !important;
+}
+
+.workflow-step-node .workflow-form-fields textarea {
+  border-radius: 6px;
+  font-size: 12px !important;
+}
+
+.workflow-step-node .workflow-form-fields input::placeholder,
+.workflow-step-node .workflow-form-fields textarea::placeholder {
+  font-size: 12px;
+  color: rgb(128 128 128);
+}
+
+.workflow-step-node .drop-zone-base .field-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.workflow-step-node .output-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--step-output-border, var(--color-purboflow-300));
+  background: var(--step-output-bg, var(--color-purboflow-100));
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--step-output-fg, var(--color-purboflow-700));
+}

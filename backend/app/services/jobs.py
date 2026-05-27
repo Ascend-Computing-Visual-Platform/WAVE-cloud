@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 
 from app.db_models import TrainingJob
@@ -31,6 +32,18 @@ def checkpoint_uri_for_job(job_id: str) -> str:
 
 def job_to_dict(job: TrainingJob) -> dict:
     updated = job.updated_at or job.created_at
+    hyperparams = None
+    metrics_summary = None
+    if job.config_json:
+        try:
+            hyperparams = json.loads(job.config_json)
+        except json.JSONDecodeError:
+            hyperparams = None
+    if job.metrics_snapshot_json:
+        try:
+            metrics_summary = json.loads(job.metrics_snapshot_json)
+        except json.JSONDecodeError:
+            metrics_summary = None
     return {
         "id": job.id,
         "name": job.name,
@@ -39,5 +52,7 @@ def job_to_dict(job: TrainingJob) -> dict:
         "git_commit": job.git_commit,
         "obs_checkpoint_key": job.obs_checkpoint_key,
         "db_meta_version": job.db_meta_version,
+        "hyperparams": hyperparams,
+        "metrics_summary": metrics_summary,
         "updated_at": updated.isoformat() if updated else None,
     }

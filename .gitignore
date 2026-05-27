@@ -1,9 +1,19 @@
 .env
 .env.local
+.env.*.local
 __pycache__/
 *.pyc
 node_modules/
 dist/
+# Vite 误写到仓库根目录的版本号缓存目录（本地/CI 偶发）
+v8.0.13/
+**/.vite/
+
+# Test coverage (Vitest / pytest-cov — generated locally or in CI)
+coverage/
+htmlcov/
+.coverage
+.coverage.*
 .DS_Store
 *.key
 .vscode/
