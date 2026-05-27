@@ -11,8 +11,8 @@ import {
 } from "@/api/projectPreview";
 import { type LabelStudioPolygonResult } from "@/lib/previewAnnotations";
 import { parseProjectTemplateXml } from "@/lib/projectTemplateXml";
-import { type ImageStatus } from "./previewAnnotationTypes";
-import { resolveLabelColor } from "./previewAnnotationHelpers";
+import { type ImageStatus } from "./previewAnnotationUtils";
+import { resolveLabelColor } from "./previewAnnotationUtils";
 import { usePreviewAnnotation } from "./usePreviewAnnotation";
 import { PreviewToolbar } from "./PreviewToolbar";
 import { ImageStatusBanner } from "./ImageStatusBanner";

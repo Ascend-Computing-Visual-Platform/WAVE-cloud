@@ -14,22 +14,14 @@ import {
   ZOOM_STEP,
   MIN_ZOOM,
   MAX_ZOOM,
-} from "./previewAnnotationTypes";
-import {
   distance,
-  generateId,
   getPolygonBounds,
-  normalizeRect,
-  rectsIntersect,
-  computeResizedBounds,
-  transformPointsToBounds,
   calcDisplayedImageSize,
   resolveLabelColor,
-  findHandleAtPoint,
-  findPolygonAtPoint,
   isTypingTarget,
   computeLabelToggle,
-} from "./previewAnnotationHelpers";
+} from "./previewAnnotationUtils";
+import { usePreviewAnnotationInteractions } from "./usePreviewAnnotationInteractions";
 
 interface UsePreviewAnnotationOptions {
   labels: Array<{ name: string; color: string; bg: string; hotkey: string; selected: boolean }>;
@@ -383,273 +375,40 @@ export function usePreviewAnnotation({
     [labels],
   );
 
-  const toSvgPoint = useCallback((clientX: number, clientY: number): Point | null => {
-    const svg = svgRef.current;
-    if (!svg) return null;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return null;
-    const inv = ctm.inverse();
-    const pt = svg.createSVGPoint();
-    pt.x = clientX;
-    pt.y = clientY;
-    const svgPt = pt.matrixTransform(inv);
-    return { x: svgPt.x, y: svgPt.y };
-  }, []);
-
-  const finalizeSelection = useCallback(
-    (start: Point, end: Point) => {
-      const rect = normalizeRect(start, end);
-      if (rect.w < 3 && rect.h < 3) {
-        setSelectedPolygonIds(new Set());
-        return;
-      }
-      const matched = displayPolygons
-        .filter((poly) => rectsIntersect(rect, getPolygonBounds(poly.points)))
-        .map((poly) => poly.id);
-      setSelectedPolygonIds(new Set(matched));
-    },
-    [displayPolygons],
-  );
-
-  const beginResize = useCallback(
-    (e: React.PointerEvent, handle: ResizeHandle) => {
-      e.stopPropagation();
-      if (modeTool !== "move" || !selectionBounds) return;
-
-      const originalPoints = new Map<string, Point[]>();
-      for (const poly of completedPolygons) {
-        if (selectedPolygonIds.has(poly.id)) {
-          originalPoints.set(
-            poly.id,
-            poly.points.map((p) => ({ ...p })),
-          );
-        }
-      }
-
-      didDragRef.current = true;
-      suppressClickRef.current = true;
-      dragRef.current = {
-        type: "resize",
-        startClient: { x: e.clientX, y: e.clientY },
-        startPan: { ...pan },
-        startSvg: { x: 0, y: 0 },
-        currentSvg: { x: 0, y: 0 },
-        handle,
-        startBounds: selectionBounds,
-        originalPoints,
-      };
-      setIsDragging(true);
-      svgRef.current?.setPointerCapture(e.pointerId);
-    },
-    [modeTool, selectionBounds, completedPolygons, selectedPolygonIds, pan],
-  );
-
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      if (e.button !== 0) return;
-      const pt = toSvgPoint(e.clientX, e.clientY);
-      if (!pt) return;
-
-      if (modeTool === "move") {
-        if (selectionBounds) {
-          const handle = findHandleAtPoint(pt, selectionBounds);
-          if (handle) {
-            beginResize(e, handle);
-            return;
-          }
-        }
-
-        e.currentTarget.setPointerCapture(e.pointerId);
-        didDragRef.current = false;
-        suppressClickRef.current = false;
-        dragRef.current = {
-          type: "select",
-          startClient: { x: e.clientX, y: e.clientY },
-          startPan: { ...pan },
-          startSvg: pt,
-          currentSvg: pt,
-        };
-        return;
-      }
-
-      if (modeTool === "pan") {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        dragRef.current = {
-          type: "pan",
-          startClient: { x: e.clientX, y: e.clientY },
-          startPan: { ...pan },
-          startSvg: pt,
-          currentSvg: pt,
-        };
-        setIsDragging(true);
-      }
-    },
-    [modeTool, pan, toSvgPoint, selectionBounds, beginResize],
-  );
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag) {
-        if (isPolygonTool && canDraw) {
-          const pt = toSvgPoint(e.clientX, e.clientY);
-          if (pt) setMousePos(pt);
-        }
-        return;
-      }
-
-      if (drag.type === "pan") {
-        const dx = e.clientX - drag.startClient.x;
-        const dy = e.clientY - drag.startClient.y;
-        setPan({ x: drag.startPan.x + dx, y: drag.startPan.y + dy });
-        return;
-      }
-
-      if (drag.type === "resize" && drag.handle && drag.startBounds && drag.originalPoints) {
-        const pt = toSvgPoint(e.clientX, e.clientY);
-        if (!pt) return;
-        const newBounds = computeResizedBounds(drag.startBounds, drag.handle, pt);
-        setCompletedPolygons((prev) =>
-          prev.map((poly) => {
-            const orig = drag.originalPoints?.get(poly.id);
-            if (!orig) return poly;
-            return {
-              ...poly,
-              points: transformPointsToBounds(orig, drag.startBounds!, newBounds),
-            };
-          }),
-        );
-        return;
-      }
-
-      if (drag.type === "select") {
-        const dx = e.clientX - drag.startClient.x;
-        const dy = e.clientY - drag.startClient.y;
-        if (!didDragRef.current && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
-          didDragRef.current = true;
-          setIsDragging(true);
-          setSelectionRect(normalizeRect(drag.startSvg, drag.startSvg));
-        }
-        if (!didDragRef.current) return;
-
-        const pt = toSvgPoint(e.clientX, e.clientY);
-        if (!pt) return;
-        drag.currentSvg = pt;
-        setSelectionRect(normalizeRect(drag.startSvg, pt));
-      }
-    },
-    [isPolygonTool, canDraw, toSvgPoint],
-  );
-
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-
-      if (drag.type === "resize") {
-        e.preventDefault();
-        suppressClickRef.current = true;
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      }
-
-      if (drag.type === "select" && didDragRef.current) {
-        e.preventDefault();
-        const pt = toSvgPoint(e.clientX, e.clientY);
-        if (pt) finalizeSelection(drag.startSvg, pt);
-        suppressClickRef.current = true;
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      }
-
-      dragRef.current = null;
-      setSelectionRect(null);
-      setIsDragging(false);
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        /* already released */
-      }
-    },
-    [finalizeSelection, toSvgPoint],
-  );
-
-  const handleSvgClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (suppressClickRef.current) return;
-      const pt = toSvgPoint(e.clientX, e.clientY);
-      if (!pt) return;
-
-      if (modeTool === "move") {
-        const hit = findPolygonAtPoint(pt, displayPolygons);
-        if (hit) {
-          setSelectedPolygonIds(new Set([hit.id]));
-        } else {
-          setSelectedPolygonIds(new Set());
-        }
-        return;
-      }
-
-      if (modeTool !== "polygon" || !canDraw) return;
-
-      if (drawingPoints.length >= 3) {
-        const first = drawingPoints[0];
-        if (distance(pt, first) < CLOSE_THRESHOLD) {
-          if (!drawLabel) return;
-          setCompletedPolygons((prev) => [
-            ...prev,
-            {
-              id: generateId(),
-              points: drawingPoints,
-              labelName: drawLabel.name,
-              labelColor: resolveLabelColor(drawLabel.color),
-            },
-          ]);
-          setDrawingPoints([]);
-          setMousePos(null);
-          setSelectedPolygonIds(new Set());
-          return;
-        }
-      }
-
-      setDrawingPoints((prev) => [...prev, pt]);
-    },
-    [modeTool, canDraw, drawingPoints, displayPolygons, drawLabel, toSvgPoint],
-  );
-
-  const handleSvgDoubleClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (modeTool !== "polygon" || drawingPoints.length === 0) return;
-      e.preventDefault();
-      setDrawingPoints([]);
-      setMousePos(null);
-    },
-    [modeTool, drawingPoints.length],
-  );
-
-  const handleSvgContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (modeTool !== "polygon" || drawingPoints.length === 0) return;
-      e.preventDefault();
-      setDrawingPoints((prev) => prev.slice(0, -1));
-    },
-    [modeTool, drawingPoints.length],
-  );
-
-  const handleSvgMouseLeave = useCallback(() => {
-    if (isPolygonTool) setMousePos(null);
-  }, [isPolygonTool]);
-
-  const handleSvgMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (!isPolygonTool || !canDraw || isDragging) return;
-      const pt = toSvgPoint(e.clientX, e.clientY);
-      if (pt) setMousePos(pt);
-    },
-    [isPolygonTool, canDraw, isDragging, toSvgPoint],
-  );
+  const {
+    beginResize,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handleSvgClick,
+    handleSvgDoubleClick,
+    handleSvgContextMenu,
+    handleSvgMouseLeave,
+    handleSvgMouseMove,
+  } = usePreviewAnnotationInteractions({
+    svgRef,
+    dragRef,
+    didDragRef,
+    suppressClickRef,
+    modeTool,
+    pan,
+    setPan,
+    completedPolygons,
+    setCompletedPolygons,
+    selectedPolygonIds,
+    setSelectedPolygonIds,
+    selectionBounds,
+    displayPolygons,
+    drawingPoints,
+    setDrawingPoints,
+    drawLabel,
+    canDraw,
+    isPolygonTool,
+    isDragging,
+    setMousePos,
+    setSelectionRect,
+    setIsDragging,
+  });
 
   const isNearFirst =
     drawingPoints.length >= 3 &&
