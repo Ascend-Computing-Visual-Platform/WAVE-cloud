@@ -69,6 +69,13 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 
 工作目录为 `backend/`；`.env` 放在**仓库根**即可被 `config.py` 加载。
 
+数据库结构变更（工作区/团队/项目等）请使用 Alembic：
+
+```bash
+cd backend
+python -m alembic upgrade head
+```
+
 > 必须使用 **`asgi_app`** 才能启用 Socket.IO；`app.main:app` 仅 REST，监控页 Socket 会一直 offline。
 
 ### 训练监控联调（Socket + Agent）
@@ -234,14 +241,60 @@ pre-commit run --all-files
 | `mixed-line-ending` | pre-commit-hooks | 统一 LF 换行 |
 | `black` | psf/black | Python 格式化（`backend\|agent\|model-service`） |
 | `flake8` | PyCQA/flake8 | Python lint（配置：`backend/.flake8`） |
-| `frontend-eslint` | local | `npm --prefix frontend run lint` |
+| `frontend-eslint` | local | `npm --prefix frontend run lint`（含 WCAG 2.x / ARIA 静态检查，见下） |
 | `ci-integration` | local | `bash scripts/ci-integration.sh` |
+
+### 前端无障碍 ESLint（WCAG 2.x / ARIA APG）
+
+对 `frontend/src/**` 与 `frontend/tests/**` 做 **静态** JSX 无障碍检查，对齐 WCAG 2.x 常见失败模式与 [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/)。
+
+**工具链**
+
+| 项 | 说明 |
+|----|------|
+| 插件 | [`eslint-plugin-jsx-a11y`](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) v6，`flatConfigs.recommended` |
+| 配置 | [`frontend/eslint.config.js`](../frontend/eslint.config.js)（含 react-router `Link` 的 `anchor-is-valid`） |
+| 触发 | `npm --prefix frontend run lint`、pre-commit `frontend-eslint`、CI `pre-commit` job |
+
+**依赖说明**：`@testing-library/react` 需安装 peer [`@testing-library/dom`](../frontend/package.json)（测试里 `screen` / `waitFor` 等类型与 ESLint 解析）；`eslint-plugin-jsx-a11y@6.x` 官方 peer 尚未声明 ESLint 10，通过 [`frontend/.npmrc`](../frontend/.npmrc) 的 `legacy-peer-deps=true` 安装，待上游 [#1081](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1081) 合并后可移除。
+
+**规则与标准（节选）**
+
+| ESLint 规则 | 主要标准 / 实践 |
+|-------------|-----------------|
+| `label-has-associated-control` | WCAG 1.3.1、3.3.2；表单标签可编程关联 |
+| `alt-text` | WCAG 1.1.1 非文本内容 |
+| `anchor-is-valid` | WCAG 2.4.4；ARIA APG（链接 vs 按钮） |
+| `click-events-have-key-events` | WCAG 2.1.1 键盘可操作 |
+| `no-autofocus` | WCAG 2.4.3 焦点顺序 |
+| `role-has-required-aria-props` | ARIA APG 各 widget 必填状态 |
+| `role-supports-aria-props` | ARIA 1.2 属性与角色兼容 |
+| `tabindex-no-positive` | 可聚焦顺序（键盘导航） |
+
+完整规则表：[Supported Rules](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y#supported-rules)。
+
+**本地命令**
+
+```bash
+cd frontend
+npm run lint          # tsc -b + 全部 ESLint（与 CI 一致）
+npx eslint src        # 仅源码（含 a11y）
+npx eslint tests      # 仅测试
+```
+
+**局限**
+
+- 不检查运行期对比度、动画、真实读屏播报。
+- Tab、live region 等复杂模式需结合 ARIA APG 做人工评审。
+- 画布 / 流程图等隔离指针事件时，应在 ESLint 例外处写清注释（例如 React Flow 面板）。
+
+**更严规则**：在 `frontend/eslint.config.js` 将 `flatConfigs.recommended` 换为 `flatConfigs.strict`（含 `control-has-associated-label` 等），并分批修复存量告警。
 
 ### ci-integration.sh
 
 `scripts/ci-integration.sh` 与 CI 的 `frontend` + `backend-test` job 对齐：
 
-1. `cd frontend && npm ci && npm run test && npm run build`
+1. `cd frontend && npm ci --ignore-scripts && npm run test && npm run build`（`build`/`dev` 会执行 `copy-fontawesome`，不在 `npm ci` 的 postinstall 里改写已跟踪资源）
 2. 验证 `frontend/dist/index.html` 存在
 3. `pip install -r requirements-dev.txt`
 4. `cd backend && pytest tests/ -v --tb=short`

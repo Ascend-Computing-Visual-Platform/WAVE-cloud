@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,6 +22,7 @@ class JobCreate(BaseModel):
     git_commit: str | None = None
     mode: str = "local"
     status: str = "queued"
+    hyperparams: dict | None = None
 
 
 class JobPatch(BaseModel):
@@ -54,7 +56,7 @@ def _get_job_or_404(db: Session, job_id: str) -> TrainingJob:
     return job
 
 
-@router.get("/")
+@router.get("")
 def list_jobs(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
@@ -71,7 +73,7 @@ def list_jobs(
     return {"ok": True, "data": [jobs_service.job_to_dict(j) for j in rows]}
 
 
-@router.post("/")
+@router.post("")
 def create_job(
     body: JobCreate,
     db: Annotated[Session, Depends(get_db)],
@@ -91,6 +93,7 @@ def create_job(
         status=status,
         git_commit=body.git_commit.strip() if body.git_commit else None,
         db_meta_version="meta-1",
+        config_json=json.dumps(body.hyperparams) if body.hyperparams else None,
     )
     db.add(job)
     db.commit()

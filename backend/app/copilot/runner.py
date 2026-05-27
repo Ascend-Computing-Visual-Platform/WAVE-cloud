@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -14,7 +15,7 @@ from app.copilot.context import CopilotRunContext, set_run_context
 from app.copilot.graph import get_compiled_graph
 from app.copilot.state import CopilotGraphState
 from app.db_models import CopilotPendingAction, CopilotSession, User
-from app.realtime import emit_job_log
+from app.realtime import emit_copilot_event, emit_job_log
 from app.services import copilot_session as sess_service
 from app.services import copilot_tools
 from app.services.pipeline_config import PipelineConfig
@@ -142,6 +143,11 @@ def run_message_turn(
         collected.append(ev)
         if event_sink:
             event_sink(ev)
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(emit_copilot_event(user.id, session.id, ev))
+        except RuntimeError:
+            pass
 
     set_run_context(
         CopilotRunContext(db=db, user=user, session_id=session.id, on_event=on_event)

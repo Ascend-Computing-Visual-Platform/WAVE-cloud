@@ -1,0 +1,186 @@
+import { useCallback, type MutableRefObject } from "react";
+import {
+  addEdge,
+  reconnectEdge,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type FinalConnectionState,
+  type HandleType,
+  type Node,
+  type OnConnect,
+  type OnConnectEnd,
+  type XYPosition,
+} from "@xyflow/react";
+import { toast } from "sonner";
+import { useWorkflowStore } from "@/stores/workflowStore";
+import type { RFNodeData } from "@/types/workflow";
+import type { BuilderAssistMode } from "./builderAssist";
+import {
+  GHOST_EDGE_ID,
+  GHOST_NODE_ID,
+  createGhostNode,
+  createPendingEdge,
+  ghostAnchorPosition,
+  isGhostConnection,
+  isValidWorkflowCanvasConnection,
+  stripGhostFromFlow,
+  type PendingConnectionSource,
+} from "./workflowCanvasConnection";
+
+type CommitFlow = (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
+
+export function useWorkflowCanvasConnect({
+  nodes,
+  edges,
+  assistMode,
+  commitFlow,
+  applyAssistEdges,
+  suppressPaneClickRef,
+  dismissGhost,
+}: {
+  nodes: Node<RFNodeData>[];
+  edges: Edge[];
+  assistMode: BuilderAssistMode;
+  commitFlow: CommitFlow;
+  applyAssistEdges: (
+    nextNodes: Node<RFNodeData>[],
+    nextEdges: Edge[],
+    mode: BuilderAssistMode,
+  ) => Edge[];
+  suppressPaneClickRef: MutableRefObject<boolean>;
+  dismissGhost: () => void;
+}) {
+  const { screenToFlowPosition } = useReactFlow();
+
+  const placeGhost = useCallback(
+    (flowPoint: XYPosition, source: PendingConnectionSource) => {
+      const { nodes: n, edges: e } = useWorkflowStore.getState();
+      const stripped = stripGhostFromFlow(n, e);
+      commitFlow(
+        [...stripped.nodes, createGhostNode(ghostAnchorPosition(flowPoint), source)],
+        [...stripped.edges, createPendingEdge(source)],
+      );
+    },
+    [commitFlow],
+  );
+
+  const onConnectStart = useCallback(() => {
+    const { nodes: n, edges: e } = useWorkflowStore.getState();
+    const stripped = stripGhostFromFlow(n, e);
+    if (stripped.nodes.length !== n.length || stripped.edges.length !== e.length) {
+      commitFlow(stripped.nodes, stripped.edges);
+    }
+  }, [commitFlow]);
+
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, state) => {
+      if (state.isValid) return;
+      if (!state.fromNode) return;
+
+      const source: PendingConnectionSource = {
+        nodeId: state.fromNode.id,
+        handleId: state.fromHandle?.id ?? null,
+      };
+      const flowPoint = screenToFlowPosition({
+        x: (event as MouseEvent).clientX,
+        y: (event as MouseEvent).clientY,
+      });
+      placeGhost(flowPoint, source);
+      suppressPaneClickRef.current = true;
+      window.setTimeout(() => {
+        suppressPaneClickRef.current = false;
+      }, 0);
+    },
+    [placeGhost, screenToFlowPosition, suppressPaneClickRef],
+  );
+
+  const onConnect: OnConnect = useCallback(
+    (conn: Connection) => {
+      if (isGhostConnection(conn)) return;
+      const stripped = stripGhostFromFlow(nodes, edges);
+      const rawEdges = addEdge(conn, stripped.edges);
+      if (assistMode === "quick") {
+        commitFlow(stripped.nodes, rawEdges);
+        toast.info("已连接；切换到 Auto 可一键串联各步骤");
+        return;
+      }
+      commitFlow(
+        stripped.nodes,
+        applyAssistEdges(stripped.nodes, rawEdges, assistMode),
+      );
+    },
+    [nodes, edges, commitFlow, assistMode, applyAssistEdges],
+  );
+
+  const onReconnect = useCallback(
+    (oldEdge: Edge, newConnection: Connection) => {
+      const stripped = stripGhostFromFlow(nodes, edges);
+      if (
+        oldEdge.id === GHOST_EDGE_ID &&
+        newConnection.target &&
+        !isGhostConnection(newConnection)
+      ) {
+        commitFlow(
+          stripped.nodes,
+          reconnectEdge(oldEdge, newConnection, stripped.edges),
+        );
+        return;
+      }
+      if (oldEdge.id !== GHOST_EDGE_ID) {
+        commitFlow(
+          stripped.nodes,
+          reconnectEdge(oldEdge, newConnection, stripped.edges),
+        );
+      }
+    },
+    [nodes, edges, commitFlow],
+  );
+
+  const onReconnectEnd = useCallback(
+    (
+      event: MouseEvent | TouchEvent,
+      edge: Edge,
+      _handleType: HandleType,
+      state: FinalConnectionState,
+    ) => {
+      if (state.isValid || edge.id !== GHOST_EDGE_ID) return;
+      const source: PendingConnectionSource = {
+        nodeId: edge.source,
+        handleId: edge.sourceHandle ?? null,
+      };
+      const client =
+        event instanceof MouseEvent
+          ? { x: event.clientX, y: event.clientY }
+          : {
+              x: event.changedTouches[0]?.clientX ?? 0,
+              y: event.changedTouches[0]?.clientY ?? 0,
+            };
+      placeGhost(screenToFlowPosition(client), source);
+    },
+    [placeGhost, screenToFlowPosition],
+  );
+
+  const isValidConnection = useCallback(
+    (connection: Connection | Edge) => isValidWorkflowCanvasConnection(connection),
+    [],
+  );
+
+  const onPaneClick = useCallback(() => {
+    if (suppressPaneClickRef.current) return;
+    const { nodes: n } = useWorkflowStore.getState();
+    if (n.some((node) => node.id === GHOST_NODE_ID)) {
+      dismissGhost();
+    }
+  }, [dismissGhost, suppressPaneClickRef]);
+
+  return {
+    onConnectStart,
+    onConnectEnd,
+    onConnect,
+    onReconnect,
+    onReconnectEnd,
+    isValidConnection,
+    onPaneClick,
+  };
+}

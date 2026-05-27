@@ -1,0 +1,63 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { listProjects } from "@/api/projects";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import type { ProjectSummary } from "@/types/workspace";
+import { ProjectPageEmptyState } from "./ProjectPageEmptyState";
+import { ProjectsListView } from "./ProjectsListView";
+import type { ProjectTypeOption } from "./ProjectTypeCard";
+
+export function ProjectsHomePage() {
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const workspaceId = search.get("workspace") ?? getActiveWorkspaceId() ?? undefined;
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      try {
+        const data = await listProjects(workspaceId);
+        if (!cancelled) setProjects(data);
+      } catch (e) {
+        if (!cancelled) toast.error(e instanceof Error ? e.message : "加载失败");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
+
+  function openCreate(type?: ProjectTypeOption) {
+    const params = new URLSearchParams();
+    if (workspaceId) params.set("workspace", workspaceId);
+    if (type) params.set("type", type.projectType);
+    const qs = params.toString();
+    void navigate(qs ? `/projects/create?${qs}` : "/projects/create");
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-full min-h-[50vh] items-center justify-center p-8">
+        <Skeleton className="h-64 w-full max-w-2xl" />
+      </div>
+    );
+  }
+
+  if (projects.length === 0) {
+    return (
+      <ProjectPageEmptyState
+        onNewProject={() => openCreate()}
+        onQuickCreate={(opt) => openCreate(opt)}
+      />
+    );
+  }
+
+  return <ProjectsListView projects={projects} onNewProject={() => openCreate()} />;
+}

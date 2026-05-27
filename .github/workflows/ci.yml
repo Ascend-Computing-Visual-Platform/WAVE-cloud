@@ -14,9 +14,18 @@ permissions:
   contents: read
 
 jobs:
+  # 代码质量检查（pre-commit）
   pre-commit:
     name: Code quality
     runs-on: ubuntu-latest
+    env:
+      PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+      PIP_TRUSTED_HOST: mirrors.aliyun.com
+      NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+      NPM_CONFIG_AUDIT: "false"
+      NPM_CONFIG_DISTURL: https://npmmirror.com/mirrors/node/
+      NPM_CONFIG_ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      NPM_CONFIG_SASS_BINARY_SITE: https://npmmirror.com/mirrors/node-sass/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,44 +33,60 @@ jobs:
           python-version-file: .python-version
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version: 22.x
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci
+        run: npm ci --ignore-scripts
+
       - name: Run pre-commit
         run: |
-          pip install pre-commit
+          pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" pre-commit
           pre-commit run --all-files --show-diff-on-failure
 
+  # 前端 测试 + 构建
   frontend:
     name: Frontend test & build
     runs-on: ubuntu-latest
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+      NPM_CONFIG_AUDIT: "false"
+      NPM_CONFIG_DISTURL: https://npmmirror.com/mirrors/node/
+      NPM_CONFIG_ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      NPM_CONFIG_SASS_BINARY_SITE: https://npmmirror.com/mirrors/node-sass/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version: 22.x
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install, test, and build
+
+      - name: Install, test, build
         working-directory: frontend
         run: |
-          npm ci
-          npm run test
+          npm ci --ignore-scripts
+          npm run test:coverage
           npm run build
-      - name: Verify build output
+
+      - name: Verify build
         run: test -f frontend/dist/index.html
+
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
           path: frontend/dist/
           retention-days: 7
 
+  # 后端 Python 测试
   backend-test:
     name: Backend tests
     runs-on: ubuntu-latest
+    env:
+      PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+      PIP_TRUSTED_HOST: mirrors.aliyun.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -69,7 +94,8 @@ jobs:
           python-version-file: .python-version
           cache: pip
           cache-dependency-path: requirements-dev.txt
-      - name: Install dependencies and run tests
+
+      - name: Install dependencies & test
         run: |
-          pip install -r requirements-dev.txt
-          cd backend && pytest tests/ -v --tb=short
+          pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" -r requirements-dev.txt
+          cd backend && pytest tests/ -v --tb=short --cov=app --cov-report=term-missing

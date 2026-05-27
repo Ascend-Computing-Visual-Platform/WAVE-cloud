@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useState } from "react";
+import { listCopilotSessions } from "@/api/copilot";
+import type { CopilotSessionSummary } from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { HistorySessionRow } from "./HistorySessionRow";
+
+export function AgentChatHistory({
+  open,
+  docked = false,
+  currentId,
+  onClose,
+  onSelect,
+}: {
+  open: boolean;
+  docked?: boolean;
+  currentId?: string | null;
+  onClose: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const [sessions, setSessions] = useState<CopilotSessionSummary[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      try {
+        const list = await listCopilotSessions();
+        if (!cancelled) setSessions(list);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const sortedSessions = useMemo(() => {
+    const copy = [...sessions];
+    copy.sort((a, b) => {
+      const ta = a.updated_at ? Date.parse(a.updated_at) : 0;
+      const tb = b.updated_at ? Date.parse(b.updated_at) : 0;
+      return sortOrder === "newest" ? tb - ta : ta - tb;
+    });
+    return copy;
+  }, [sessions, sortOrder]);
+
+  if (!open) return null;
+
+  function handleSelect(id: string) {
+    onSelect(id);
+    onClose();
+  }
+
+  const panel = (
+    <aside
+      className={cn(
+        "flex h-full w-[min(360px,90vw)] shrink-0 flex-col border-r border-border bg-card",
+        docked
+          ? "relative z-auto shadow-none md:w-68"
+          : "fixed left-0 top-0 z-50 shadow-none md:left-[60px] md:w-68",
+      )}
+      aria-label="对话历史"
+    >
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
+          对话历史
+        </h2>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            className="size-8 rounded-lg border-border bg-card text-muted-foreground shadow-none"
+            aria-label={sortOrder === "newest" ? "当前：最新优先" : "当前：最早优先"}
+            title={sortOrder === "newest" ? "最新优先" : "最早优先"}
+            onClick={() =>
+              setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))
+            }
+          >
+            <i
+              className={cn(
+                "far text-sm",
+                sortOrder === "newest"
+                  ? "fa-arrow-down-wide-short"
+                  : "fa-arrow-up-wide-short",
+              )}
+              aria-hidden
+            />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-8 rounded-lg text-muted-foreground"
+            aria-label="关闭"
+            onClick={onClose}
+          >
+            <i className="far fa-xmark" aria-hidden />
+          </Button>
+        </div>
+      </header>
+      <div className="flex-1 overflow-y-auto p-3">
+        {loading && (
+          <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
+        )}
+        {!loading && sortedSessions.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">暂无历史对话</p>
+        )}
+        {!loading && sortedSessions.length > 0 && (
+          <div className="flex flex-col gap-2">
+            {sortedSessions.map((s) => (
+              <HistorySessionRow
+                key={s.id}
+                session={s}
+                selected={s.id === currentId}
+                onOpen={handleSelect}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+
+  if (docked) return panel;
+
+  return (
+    <>
+      <button
+        type="button"
+        className="fixed inset-0 z-40 bg-foreground/20 md:left-[60px]"
+        aria-label="关闭历史"
+        onClick={onClose}
+      />
+      {panel}
+    </>
+  );
+}
