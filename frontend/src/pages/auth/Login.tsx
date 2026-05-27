@@ -140,9 +140,11 @@ export function LoginPage() {
               {/* 输入表单 */}
               <div className="space-y-3.5">
                 <div>
-                  <label htmlFor="username" className="block text-xs font-medium text-zinc-400 mb-1">用户名</label>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-username">
+                    用户名
+                  </label>
                   <input
-                    id="username"
+                    id="login-username"
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -153,9 +155,11 @@ export function LoginPage() {
 
                 {tab === "register" && (
                   <div className="animate-fade-in">
-                    <label htmlFor="displayName" className="block text-xs font-medium text-zinc-400 mb-1">个性昵称 (可选)</label>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-display-name">
+                      个性昵称 (可选)
+                    </label>
                     <input
-                      id="displayName"
+                      id="login-display-name"
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
@@ -166,9 +170,11 @@ export function LoginPage() {
                 )}
 
                 <div>
-                  <label htmlFor="password" className="block text-xs font-medium text-zinc-400 mb-1">安全密码</label>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-password">
+                    安全密码
+                  </label>
                   <input
-                    id="password"
+                    id="login-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
