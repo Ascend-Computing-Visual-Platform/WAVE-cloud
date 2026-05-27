@@ -1,4 +1,5 @@
 import type { CopilotPendingAction } from "@/types/api";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   action: CopilotPendingAction;
@@ -9,33 +10,23 @@ type Props = {
 
 export function ApprovalCard({ action, busy, onApprove, onReject }: Props) {
   return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-4">
-      <div className="text-sm font-medium text-amber-200">需要您的批准</div>
-      <p className="mt-2 text-sm text-zinc-200">{action.summary}</p>
-      <div className="mt-2 text-xs text-zinc-400">
-        工具：<code className="text-zinc-300">{action.tool_name}</code> · 风险：
-        <span className="text-amber-300"> {action.risk}</span>
+    <div className="rounded-lg p-4">
+      <div className="text-sm font-medium text-amber-900 dark:text-amber-200">需要您的批准</div>
+      <p className="mt-2 text-sm text-foreground">{action.summary}</p>
+      <div className="mt-2 text-xs text-muted-foreground">
+        工具：<code className="text-foreground">{action.tool_name}</code> · 风险：
+        <span className="text-amber-700 dark:text-amber-300"> {action.risk}</span>
       </div>
-      <pre className="mt-2 max-h-32 overflow-auto rounded bg-black/30 p-2 text-xs text-zinc-400">
+      <pre className="mt-2 max-h-32 overflow-auto rounded border border-border bg-background p-2 text-xs text-muted-foreground">
         {JSON.stringify(action.arguments, null, 2)}
       </pre>
       <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          className="rounded-md bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-500 disabled:opacity-50"
-          onClick={onApprove}
-        >
+        <Button type="button" size="sm" disabled={busy} onClick={onApprove}>
           批准执行
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          className="rounded-md bg-zinc-700 px-4 py-2 text-sm text-white hover:bg-zinc-600 disabled:opacity-50"
-          onClick={onReject}
-        >
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onReject}>
           拒绝
-        </button>
+        </Button>
       </div>
     </div>
   );

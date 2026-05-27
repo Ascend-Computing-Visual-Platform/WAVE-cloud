@@ -54,7 +54,7 @@ docker compose down
 
 ## 本地开发（非 Docker）
 
-后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖。Vite 从仓库根读取 `.env*`；[.env.development](.env.development) 默认 `VITE_USE_MOCK=false`（经 Vite 代理 `/api` 到 `VITE_DEV_PROXY_TARGET`）。需覆盖代理或临时 Mock 时，复制 [.env.local.example](.env.local.example) 为 `.env.local`。
+后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖。国内源：npm 使用 **npmmirror**（`package-lock.json` 与 [`frontend/Dockerfile`](frontend/Dockerfile) 中 `NPM_CONFIG_*`）；pip 使用 **阿里云 PyPI**（`docker-compose.yml` / [`backend/Dockerfile`](backend/Dockerfile)）。本地可执行 [`scripts/ci-local.ps1`](scripts/ci-local.ps1) 或 [`scripts/ci-integration.sh`](scripts/ci-integration.sh)，脚本会设置上述镜像环境变量。Vite 从仓库根读取 `.env*`；[.env.development](.env.development) 默认 `VITE_USE_MOCK=false`（经 Vite 代理 `/api` 到 `VITE_DEV_PROXY_TARGET`）。需覆盖代理或临时 Mock 时，复制 [.env.local.example](.env.local.example) 为 `.env.local`。
 
 ## 测试
 

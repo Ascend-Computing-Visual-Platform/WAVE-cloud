@@ -1,10 +1,46 @@
 ﻿import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
+import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
 
+/** 浏览器无法解析 Docker 服务名；误配 VITE_API_BASE=http://api:5000/api 时回退为相对路径走 Vite 代理 */
+export function resolveApiBase(): string {
+  const raw = import.meta.env.VITE_API_BASE?.trim();
+  if (!raw) return "/api";
+  if (typeof window !== "undefined" && /^https?:\/\/(api|web)(:\d+)?(\/|$)/i.test(raw)) {
+    return "/api";
+  }
+  return raw;
+}
+
+/** Parse 402 TIER_REQUIRED body for tests and interceptors. */
+export function extractTierRequiredPayload(
+  status: number,
+  body: unknown,
+): TierRequiredPayload | null {
+  if (status !== 402 || !body || typeof body !== "object") return null;
+  const envelope = body as {
+    code?: string;
+    data?: { required?: string; current?: string; upgrade_url?: string };
+  };
+  if (
+    envelope.code !== "TIER_REQUIRED" ||
+    !envelope.data?.required ||
+    !envelope.data?.current ||
+    !envelope.data?.upgrade_url
+  ) {
+    return null;
+  }
+  return {
+    required: envelope.data.required,
+    current: envelope.data.current,
+    upgrade_url: envelope.data.upgrade_url,
+  };
+}
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE ?? "/api",
+  baseURL: resolveApiBase(),
 });
 
 api.interceptors.request.use((config) => {
@@ -18,11 +54,17 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err: unknown) => {
-    if (axios.isAxiosError(err) && err.response?.status === 401) {
-      localStorage.removeItem("access_token");
-      window.location.assign("/login");
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status;
+      if (status === 401) {
+        localStorage.removeItem("access_token");
+        window.location.assign("/login");
+      } else if (status === 402) {
+        const payload = extractTierRequiredPayload(status, err.response?.data);
+        if (payload) notifyTierRequired(payload);
+      }
     }
-    return Promise.reject(err);
+    return Promise.reject(err instanceof Error ? err : new Error(String(err)));
   },
 );
 

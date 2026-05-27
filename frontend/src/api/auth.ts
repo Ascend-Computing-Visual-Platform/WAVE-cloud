@@ -1,8 +1,31 @@
-﻿import { api, isMockEnabled, unwrapApi } from "@/api/client";
+import { api, isMockEnabled, unwrapApi } from "@/api/client";
 import { mockHuaweiAuthorize, mockHuaweiDemoLogin, mockLogin } from "@/mocks/mockApi";
 import type { ApiEnvelope, HuaweiAuthorizeResponse, UserProfile } from "@/types/api";
 
 export type LoginResult = { access_token: string; user: UserProfile };
+
+export function persistUserSession(res: LoginResult, authProvider?: string) {
+  localStorage.setItem("access_token", res.access_token);
+  localStorage.setItem("username", res.user.username);
+  if (authProvider) {
+    localStorage.setItem("auth_provider", authProvider);
+  }
+  if (res.user.avatar_url) {
+    localStorage.setItem("avatar_url", res.user.avatar_url);
+  } else {
+    localStorage.removeItem("avatar_url");
+  }
+  const email = res.user.email ?? res.user.username;
+  if (email.includes("@")) {
+    localStorage.setItem("user_email", email);
+  } else {
+    localStorage.removeItem("user_email");
+  }
+}
+
+export async function getMe(): Promise<UserProfile> {
+  return unwrapApi(api.get<ApiEnvelope<UserProfile>>("/auth/me"));
+}
 
 export async function login(username: string, password: string): Promise<LoginResult> {
   if (isMockEnabled()) {

@@ -1,181 +1,319 @@
-# 前端架构（React + Vite）
-
-## Scope
-
-- **覆盖**：路由、页面与 API 模块映射、Axios 客户端、Mock 模式、布局与鉴权组件。
-- **不覆盖**：后端 API 契约细节（见 [backend.md](backend.md)）、Vite 官方模板通用说明。
-
-## Key paths
-
-| 路径 | 用途 |
-|------|------|
-| `frontend/src/App.tsx` | 路由定义 |
-| `frontend/src/main.tsx` | React 入口 |
-| `frontend/src/api/client.ts` | Axios 实例、JWT、401 跳转 |
-| `frontend/src/api/*.ts` | 按领域封装的 API 函数 |
-| `frontend/src/pages/` | 页面组件 |
-| `frontend/src/components/AppLayout.tsx` | 侧栏布局 |
-| `frontend/src/components/PrivateRoute.tsx` | 登录守卫 |
-| `frontend/src/mocks/mockApi.ts` | Mock 数据实现 |
-| `frontend/vite.config.ts` | 代理、`envDir` 指向仓库根 |
-
-## When to read
-
-- 新增页面、改导航、改 API 调用或 Mock 行为时。
-
----
+# 前端架构（Roboflow 风格 UI）
 
 ## 技术栈
 
-React 19、TypeScript、Vite 6、Tailwind CSS 4、React Router 7、Axios、@xyflow/react（图编辑）、Vitest + jsdom。
+- Vite + React 19 + TypeScript
+- Tailwind CSS v4（`@theme` + `tokens.css`）
+- React Router 7
+- `@xyflow/react`（工作流画布）
+- Zustand（`chatStore` / `workflowStore`）
+- Sonner（Toast）
+- i18next + react-i18next（zh-CN 文案）
+- Vitest + jsdom（单元测试）
 
-环境变量从**仓库根**加载（`vite.config.ts` 中 `envDir: ..`），仅 `VITE_*` 注入客户端。
+## 国际化（i18n）
 
-## 路由表（`App.tsx`）
+入口：[`frontend/src/i18n/index.ts`](../frontend/src/i18n/index.ts)（在 [`main.tsx`](../frontend/src/main.tsx) 侧 import）。
 
-| 路径 | 组件 | 鉴权 | 说明 |
-|------|------|------|------|
-| `/login` | `LoginPage` | 否 | 登录 |
-| `/auth/callback` | `AuthCallbackPage` | 否 | 华为 OIDC 回调 |
-| `/` | `AppLayout` + `PrivateRoute` | 是 | 默认重定向到 `/datasets` |
-| `/datasets` | `DatasetsPage` | 是 | 数据集列表 |
-| `/datasets/:datasetId/annotate` | `AnnotatePage`（lazy） | 是 | 标注 |
-| `/editor` | `GraphEditorPage`（lazy） | 是 | 工作流/DSL 图编辑 |
-| `/models` | `ModelsPage`（lazy） | 是 | 模型文件 |
-| `/train/repos` | `TrainReposPage`（lazy） | 是 | 训练仓库绑定 |
-| `/train/monitor` | `MonitorPage`（lazy） | 是 | 训练监控；`?job=` 选任务、Socket 过滤 |
-| `/jobs` | `JobsPage`（lazy） | 是 | 任务 CRUD、本地运行、迁移、跳转监控 |
-| `/copilot` | `CopilotPage`（lazy） | 是 | AI 助手：对话、流水线配置、敏感操作审批 |
-| `*` | 重定向到 `/datasets` | — | — |
+| 命名空间 | 文件 | 典型用途 |
+|----------|------|----------|
+| `common` | `locales/zh-CN/common.json` | 通用按钮、状态 |
+| `nav` | `locales/zh-CN/nav.json` | 壳层导航 |
+| `workspace` | `locales/zh-CN/workspace.json` | 工作区设置各 Tab |
+| `workflows` | `locales/zh-CN/workflows.json` | 工作流列表 / 编辑器 / 画布 |
+| `agent` | `locales/zh-CN/agent.json` | Copilot / Home / 消息 UI |
+| `projects` | `locales/zh-CN/projects.json` | 项目与模板编辑器 |
+| `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
 
-重页面使用 `React.lazy` + `Suspense`，fallback 为「加载中…」。
+用法：`useTranslation("workflows")` + `t("editor.chatTitle")`。单测：[`frontend/tests/i18n.test.ts`](../frontend/tests/i18n.test.ts)。
 
-## API 客户端（`api/client.ts`）
+## 主题
 
-```typescript
-// 要点（非完整代码）
-baseURL: import.meta.env.VITE_API_BASE ?? "/api"
-// 请求头：localStorage access_token → Authorization: Bearer
-// 401：清除 token 并跳转 /login
-unwrapApi(): 检查 envelope.ok，否则 throw Error
-isMockEnabled(): VITE_USE_MOCK === "true"
-```
+- 解析：[`useResolvedTheme`](../frontend/src/hooks/useResolvedTheme.ts) — 将 `light` / `dark` / `system` 解析为 `light` | `dark`（工作流画布 `colorMode`、CodeMirror 等共用）
+- Toast：[`ThemedToaster`](../frontend/src/components/ThemedToaster.tsx) — 随主题切换 Sonner 样式（在 `App.tsx` 挂载）
+- 切换：[`ThemeToggle`](../frontend/src/components/shell/ThemeToggle.tsx)
 
-## API 模块与页面
+## 文件命名约定
 
-| 文件 | 职责 | 典型页面 |
+| 类型 | 约定 | 示例 |
+|------|------|------|
+| React 组件 | `PascalCase.tsx`，与导出名一致 | `WorkflowCanvas.tsx` |
+| Hooks | `use` + `PascalCase.ts` | `useResolvedTheme.ts` |
+| 非组件逻辑 | `camelCase.ts` | `workflowCanvasConnection.ts` |
+| 样式 | `kebab-case.css` | `workflow-json-panel.css`、`project-template-editor.css` |
+
+## 设计系统
+
+- 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
+- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero` 等
+- Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellNavItemLabelClass`、`shellNavTrailingIconClass`、`shellListItemClass`、`workspaceSwitcherItemClass`
+- 壳层导航状态：[`shellNavStore.ts`](../frontend/src/stores/shellNavStore.ts) — 展开 200px / 坍缩 52px、用户偏好 `localStorage`、双栏路由自动坍缩
+- 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
+- 图标：Font Awesome 6（`@fortawesome/fontawesome-free`）
+- 字体：Roboto（`@fontsource/roboto`）
+
+## 应用壳层
+
+[`AppLayout`](../frontend/src/components/AppLayout.tsx) + [`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)：
+
+| 组件 | 职责 |
+|------|------|
+| `NavLogo` | 品牌与返回 `/home` |
+| `ShellNavCollapseToggle`（[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)） | 桌面侧栏展开/坍缩 |
+| `WorkspaceSwitcher` | 当前工作区切换 |
+| `NavLinkItem` / `NavMenuItem` | 主导航链接与「部署」子菜单 |
+| `ActivityPanel` | 最近任务 |
+| `AccountMenu` | 账户、Copilot、退出（`clearAuthSession` 统一清理 token） |
+| `CreditsBar` | 额度与升级入口（展开/坍缩双布局） |
+| `ShellSecondarySidebar` | 包裹项目详情、工作区设置等第二列侧栏，并触发主壳层自动坍缩 |
+| `RowOverflowMenu` | 表格/卡片行 ⋯ 菜单（`ShellMenuPanel` compact + 冒泡阻止） |
+| `MobileNavDrawer` | 小屏抽屉 |
+
+- 桌面：左侧 **Navigation Rail**（`md:w-[200px]` ↔ `md:w-[52px]`）；坍缩时图标 + 右侧 Tooltip（`ShellNavTooltip`）
+- **自动坍缩**：`/projects/:slug/*`、`/workspace-settings/*` 出现第二列侧栏时，主壳层自动坍缩（不写用户 `localStorage` 偏好）；`AppLayout` 按路由调用 `setAutoCollapsed`
+- **全屏变体**：`/home`、`/workflows` 编辑器、`/copilot` 等 main 零 padding
+
+## 路由（节选）
+
+| 路径 | 页面 | 说明 |
+|------|------|------|
+| `/` | 重定向 | 默认 `/home` |
+| `/home` | Agent 首页 | Copilot 串联入口 |
+| `/workspaces` | 工作区 | 列表与设置 |
+| `/workflows` | 工作流列表 | `WorkflowsListPage` |
+| `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
+| `/copilot` | Copilot | 支持 `?session=` |
+| `/deploy` | 部署 | Deploy 分段面板（工作流列表、API Key） |
+| `/vision-events` | 视觉事件 | 用例列表 / 空状态引导；数据暂存 `localStorage` |
+| `/vision-events/:useCaseId` | 视觉事件详情 | 概览（接入指引）/ 搜索（事件列表占位） |
+| `/universe`、`/universe/:id` | Universe | 对接 `api/datasets` 列表与详情 |
+| `/workspace-settings/*` | 工作区设置 | account / members / teams / roles / trash / plan |
+| `/workspace-settings/teams/:teamSlug` | 团队详情 | 成员与项目权限 |
+| `/login`、`/auth/callback` | 登录 / OAuth | [`pages/auth/`](../frontend/src/pages/auth/) |
+
+未注册路由的 ML 专页（AnnotatePage、JobsPage、MonitorPage 等）已移除；`api/datasets.ts`、`api/jobs.ts` 等仍保留供 Copilot / Mock；Universe 与设置 Tab 已对接后端。
+
+### 动效与目录
+
+- 壳层路由淡入：[`components/motion/PageTransition.tsx`](../frontend/src/components/motion/PageTransition.tsx) + [`lib/motion.ts`](../frontend/src/lib/motion.ts)
+- 列表 stagger：[`components/motion/StaggerList.tsx`](../frontend/src/components/motion/StaggerList.tsx)（工作流 / 项目 / 模型 / 工作区等列表页）
+- 侧栏选中：展开态 `bg-sidebar-accent` 药丸（`NavLinkItem` / `NavMenuItem`）；标签淡入淡出与宽度动画分步（`labelsVisible` + `index.css` 中 `.shell-nav-item-label`）
+
+重页面使用 `React.lazy` + `Suspense`；工作流路由从 [`pages/Workflows/index.tsx`](../frontend/src/pages/Workflows/index.tsx) 统一导出。
+
+## API 客户端
+
+- `baseURL`：`import.meta.env.VITE_API_BASE ?? "/api"`
+- 请求头：`localStorage` 中 `access_token` → `Authorization: Bearer`
+- 401：清除 token 并跳转 `/login`
+- Mock：`VITE_USE_MOCK=true` 时走 `mocks/mockApi.ts`
+
+| 模块 | 职责 | 典型页面 |
 |------|------|----------|
-| `api/auth.ts` | 登录、注册、华为 authorize/token/demo | `Login`, `AuthCallback` |
-| `api/datasets.ts` | 数据集、图片、任务、标注、导出 | `Datasets`, `Annotate` |
-| `api/models.ts` | 模型列表、上传、预签名 | `Models` |
-| `api/train.ts` | CodeArts 仓库 | `TrainRepos` |
-| `api/jobs.ts` | 列表、详情、创建、patch、start、migrate | `Jobs`, `Monitor` |
-| `api/copilot.ts` | 会话、消息、审批、SSE 流 | `Copilot` |
-| `api/editor.ts` | DSL 翻译 | `GraphEditor` |
-| `api/workflow.ts` | 工作流校验 | `GraphEditor` |
+| `api/workflowChat.ts` | `POST /workflows/chat`、按 slug 存取 | Workflows 编辑器 |
+| `api/workflows.ts` | 工作流列表 CRUD | Workflows 列表 |
+| `api/workflow.ts` | 校验 | 运行侧栏 |
+| `api/deploy.ts` | 推理、Deploy Key | Run / Deploy |
+| `api/copilot.ts` | Copilot SSE | Home、Copilot |
+| `api/teams.ts` | 团队 CRUD、权限 | Workspace Settings |
+| `api/roles.ts` | 自定义角色 | Workspace Settings |
+| `api/workspaces.ts` | tier、trash、重命名 | Plan、Trash |
+| `api/datasets.ts` | 数据集列表/详情 | Universe |
+| `api/auth.ts` | `getMe` | Account 设置 |
 
-各模块在 `VITE_USE_MOCK=true` 时应分支到 `mocks/mockApi.ts`（与 `isMockEnabled()` 配合）。
+## Workflows（Solutions 布局）
 
-## Mock 模式
+```text
+[IconRail 60px] | [ChatPanel 420px 固定宽，可折叠] | [MainColumn flex-1]
+                                      ├─ Preview：上传 / 运行测试
+                                      └─ Editor：React Flow 画布 + Run 侧栏
+```
 
-| 变量 | 作用 |
+入口：[`frontend/src/pages/Workflows/`](../frontend/src/pages/Workflows/)
+
+### 编辑器三栏布局（`WorkflowEditorPage`）
+
+| 区域 | 宽度 / 行为 | 关键文件 |
+|------|-------------|----------|
+| 左侧 Icon Rail | 桌面 `60px` 固定 | `WorkflowEditorPage.tsx` |
+| Chat 侧栏 | 桌面 **`420px` 固定**（`md:w-[420px] md:shrink-0`），折叠时 `w-0`；**勿**对侧栏使用 `flex-1` / `flexGrow: 1`，否则会与主列抢宽 | `WorkflowEditorPage.tsx`, `editor/ChatPanel.tsx` |
+| 主列 | `flex-1 min-w-0`，Preview / Editor | `WorkflowMainColumn.tsx` |
+
+Chat 输入区 [`ChatComposer`](../frontend/src/pages/Workflows/editor/ChatComposer.tsx)：
+
+- 底部 `absolute` 固定，消息列表在上方 `overflow-y-auto` 滚动
+- Textarea 自动增高：空内容 **24px**；有内容时先置 `0` 再测 `scrollHeight`，上限 **160px**（`TEXTAREA_MIN_HEIGHT` / `TEXTAREA_MAX_HEIGHT`）
+- 与 Copilot 首页 [`AgentChatComposer`](../frontend/src/components/agent/AgentChatComposer.tsx)（上限 200px）独立维护
+
+### Workflow JSON 浮窗（`WorkflowJsonPanel`）
+
+画布上可拖拽的 JSON 编辑器浮窗，CodeMirror 6 + VS Code Light+ 主题。
+
+| 项 | 说明 |
+|----|------|
+| 结构 | 标题栏 + 可选解析错误条 + **单层** `flex-1` 编辑区（无内嵌圆角边框容器） |
+| 高度 | `ResizeObserver` 测量容器像素高度 → `@uiw/react-codemirror` 的 `height` prop；尺寸变化时 `editorView.requestMeasure()` |
+| 样式 | [`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css) |
+| 行号 | **禁止**对 `.cm-gutters` 设置 `min-height: 0 !important`，否则会覆盖 CM 内联高度，滚动后行号消失 |
+| 滚动条 | `.cm-scroller` 细滚动条（6px、圆角 thumb、`color-mix` 半透明）；深浅色分别适配（`useResolvedTheme`） |
+| 主题 | React Flow `colorMode`、CodeMirror 随 `useResolvedTheme` |
+
+布局持久化：[`panelLayouts.ts`](../frontend/src/pages/Workflows/canvas/panels/panelLayouts.ts)（浮窗位置与 Run 侧栏宽度）。
+
+### 目录结构
+
+```text
+pages/Workflows/
+  index.tsx                 # 路由 barrel：列表页 + 编辑器页
+  WorkflowEditorPage.tsx    # /workflows/:urlSlug 壳（Chat + MainColumn）
+  WorkflowMainColumn.tsx    # Preview | Editor 切换
+  list/                     # 列表卡片 / 表格 / 缩略预览
+  editor/                   # ChatPanel、ChatComposer（420px 侧栏内）
+  canvas/                   # React Flow 编辑器
+    canvasContext.ts        # 画布动作 Context 类型
+    WorkflowCanvasProvider.tsx
+    useWorkflowCanvasActions.ts
+    WorkflowCanvas.tsx      # ReactFlowProvider 壳
+    WorkflowCanvasInner.tsx # 画布布局与面板编排
+    workflowCanvasFlowTypes.ts   # nodeTypes / edgeTypes / PALETTE
+    useWorkflowCanvasConnect.ts  # 连线 / reconnect / paneClick
+    useWorkflowCanvasBlockActions.ts # 增删块、ghost、insertBlockOnEdge
+    WorkflowCanvasToolbar.tsx
+    builderAssist.ts        # Manual / Quick / Auto（localStorage）
+    workflowNodeChrome.ts   # 节点共享 class 常量
+    workflowBlockCatalog.ts
+    workflowStepSchemas.ts
+    workflowCanvasConnection.ts
+    useWorkflowCanvasHistory.ts
+    nodes/                  # Input / Output / Step / Ghost / EmptyPrompt
+    edges/                  # WorkflowEdge、连线预览
+    panels/
+      panelLayouts.ts       # Run 侧栏宽度 + JSON 浮窗位置
+      WorkflowJsonPanel.tsx # 可拖拽 JSON 浮窗（CodeMirror）
+      workflow-json-panel.css # JSON 编辑器滚动条 / gutter 样式
+      WorkflowHistoryPanel.tsx
+      workflowVersionHistory.ts
+  run/                      # 校验 + 推理
+    useWorkflowRun.ts
+    WorkflowRunPanelContent.tsx   # Input / Output / 媒体区（共享）
+    WorkflowRunSidebar.tsx        # 编辑器内 Run
+    WorkflowPreviewPanel.tsx      # Preview 模式
+```
+
+### 共享逻辑（`lib/`）
+
+| 文件 | 职责 |
 |------|------|
-| `VITE_USE_MOCK=true` | 使用 `mockApi.ts`，不请求真实后端 |
-| `VITE_USE_MOCK=false` | 默认；经 Vite 代理访问 `/api` |
+| [`workflowAdapter.ts`](../frontend/src/lib/workflowAdapter.ts) | WorkflowDefinition ↔ React Flow；`buildAutoConnectedEdges` |
+| [`workflowRunBody.ts`](../frontend/src/lib/workflowRunBody.ts) | 校验 / 运行请求 body |
+| [`persistedState.ts`](../frontend/src/lib/persistedState.ts) | Run 宽度、Builder Assist、数值型 localStorage |
+| [`jsonStorage.ts`](../frontend/src/lib/jsonStorage.ts) | JSON 数组/对象读写（Vision 用例、工作流版本历史等） |
+| [`authSession.ts`](../frontend/src/lib/authSession.ts) | 登出时统一 `localStorage` 字段 + `disconnectSocket` |
+| [`sessionUser.ts`](../frontend/src/lib/sessionUser.ts) | 版本历史「保存者」展示名 |
+| [`workflowSnapshot.ts`](../frontend/src/lib/workflowSnapshot.ts) | 画布快照导入导出 |
 
-`.env.development` 默认 `VITE_USE_MOCK=false`。仅看 UI 时在 `.env.local` 设为 `true`。
+状态：[`workflowStore.ts`](../frontend/src/stores/workflowStore.ts)、[`chatStore.ts`](../frontend/src/stores/chatStore.ts)。
 
-## 开发代理
+画布壳层 CSS：`.workflow-canvas-shell` 为 **横向** `flex-row`（避免 Run 侧栏挤占高度导致画布高度为 0）。
 
-`vite.config.ts`：
+## Vision Events（`/vision-events`）
 
-- `/api` → `VITE_DEV_PROXY_TARGET`（默认 `http://127.0.0.1:5000`）
-- `/socket.io` → 同上（WebSocket）；后端由 `app.main:asgi_app` 提供 Socket.IO 服务
+参考 Roboflow Vision Events 的用例化事件汇总流程；**当前无后端 API**，用例与计数保存在浏览器 `localStorage`（[`visionEventsStorage.ts`](../frontend/src/pages/VisionEvents/visionEventsStorage.ts)，底层 [`jsonStorage.ts`](../frontend/src/lib/jsonStorage.ts)）。
 
-Docker Compose 中 `web` 服务设置 `VITE_DEV_PROXY_TARGET=http://api:5000`。
+| 路径 | 组件 | 说明 |
+|------|------|------|
+| 无活动用例 | `VisionEventsOnboarding` | 功能轮播 +「设置视觉事件」 |
+| 有用例 | `VisionEventsUseCasesList` | 表格、归档子视图、`VisionEventsPageShell` |
+| `/:useCaseId` | `VisionEventsUseCaseDetail` | 顶栏返回 + `VisionEventsTabs`（概览 / 搜索） |
 
-### Socket.IO 客户端（`socket/socketClient.ts`）
+入口：[`pages/VisionEvents/index.tsx`](../frontend/src/pages/VisionEvents/index.tsx) + [`useVisionUseCases.ts`](../frontend/src/pages/VisionEvents/useVisionUseCases.ts)（列表 refresh、归档/删除 + toast）。
 
-- **连接地址**：`VITE_SOCKET_URL`（可选）；未设则用当前页面 origin，经 Vite 代理到后端
-- **鉴权**：`auth: (cb) => cb({ token: localStorage access_token })`；无效 token 时连接被拒绝
-- **自动重连**：无限次，延迟 500ms–20s，随机因子 0.5
-- **服务端事件**：
-  - `job:log`：日志行 → `connectionStore.logLines`（最多 500 条）
-  - `job:metrics`：`{ epoch, loss, lr }` → `connectionStore.metrics`（最多 2000 个点）
-- **客户端事件**（可选）：
-  - `job_subscribe` / `job_unsubscribe`：`{ job_id }`，加入/离开 `job:{id}` 房间
-  - 导出函数：`subscribeJob(jobId)`、`unsubscribeJob(jobId)`
-- **状态同步**：`AppLayout` 挂载时 `connectSocket()`；`ConnectionBadge` 显示 online/offline/reconnecting
-- **Mock 模式**：`VITE_USE_MOCK=true` 时监控页本地定时假数据；真实联调需 `false` 且 Agent 或演示脚本上报
+```text
+pages/VisionEvents/
+  index.tsx                    # 路由壳：列表 / 详情 / 引导 + Setup 向导
+  useVisionUseCases.ts         # 列表状态与变更（对接 API 时只改此 hook）
+  visionEventsStorage.ts       # 用例 CRUD、归档
+  visionEventsConfig.ts        # 事件类型、文档 URL、curl 片段、WireUp Tab 常量
+  visionEventsM3Classes.ts     # M3 排版 / 表面 class 常量
+  VisionEventsM3.tsx           # PageShell、VisionEventsTabs、GuideSteps、WireUpPanel
+  VisionEventsWireUp.tsx       # 工作流 / API / 边缘接入（WireUpTabs）
+  VisionEventsSendEventsStep.tsx # 向导第 2 步薄包装（标题 + WireUpTabs）
+  VisionEventsOnboarding.tsx
+  VisionEventsSetupDialog.tsx  # 两步创建向导
+  VisionEventsUseCasesList.tsx
+  VisionEventsUseCaseRowMenu.tsx   # RowOverflowMenu 配置项
+  VisionEventsUseCaseDetail.tsx
+  VisionEventsSearchTab.tsx      # 主从布局（无嵌套 ve.page）
+```
 
-## 鉴权流（前端侧）
+**结构说明（避免 God class 与过度拆分）**
 
-1. 登录成功后将 `access_token` 存入 `localStorage`。
-2. `PrivateRoute` 检查 token，无则跳转 `/login`。
-3. 华为登录：`/auth/callback` 用 code 调 `/api/auth/huawei/token`，再存 token。
-
-## 类型定义
-
-- `frontend/src/types/api.ts` — API 信封与 DTO
-- `frontend/src/types/dsl.ts` — 图编辑器 DSL 结构
-
-## 其它前端资源
-
-| 路径 | 说明 |
+| 文件 | 职责 |
 |------|------|
-| `hooks/usePresignedImage.ts` | 预签名图片 URL（自动取消、loading 状态） |
-| `stores/connectionStore.ts` | Zustand 全局状态：Socket 连接、日志、指标 |
-| `socket/socketClient.ts` | Socket.IO 客户端（自动重连） |
-| `components/ConnectionBadge.tsx` | 连接状态展示（online/offline/reconnecting） |
+| `VisionEventsWireUp.tsx` | 接入 UI（预览块、API/Edge 子面板、`WireUpTabs`） |
+| `VisionEventsSendEventsStep.tsx` | 仅向导标题 + 调用 `WireUpTabs` |
+| `VisionEventsM3.tsx` | M3 可复用原语，无业务状态 |
+| `visionEventsConfig.ts` | 常量、文档 URL、curl 生成（合并原 constants/links/snippets） |
 
-### Zustand Store（`stores/connectionStore.ts`）
+- 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览；详情与向导共用 `VisionEventsWireUpTabs`（`header` 区分文案）。
+- 接入说明：见 `VisionEventsWireUp.tsx`；文档 URL 与 curl 见 `visionEventsConfig.ts`。
+- UI：页面 Tab 使用 `VisionEventsTabs`（[`LineTabs`](../frontend/src/components/ui/LineTabs.tsx)）；空状态使用 [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)。
 
-```typescript
-interface ConnectionState {
-  socketState: "online" | "offline" | "reconnecting";
-  lastError?: string;
-  logLines: string[];      // 最多保留 500 条
-  metrics: MetricPoint[];  // 最多保留 2000 个点 { t, loss, lr }
-}
-```
+## Agent 组件（`components/agent/`）
 
-- Socket.IO 客户端通过 `job:log` 和 `job:metrics` 事件推送到 store。
-- `ConnectionBadge` 组件从 store 读取状态并展示。
+| 文件 | 职责 |
+|------|------|
+| `AgentChatLayout.tsx` / `AgentChatMessages.tsx` | 会话布局与消息列表 |
+| `AgentChatComposer.tsx` | 输入区（含上下文环） |
+| `AgentUserBubble.tsx` / `AgentAssistantMessage.tsx` | 用户 / 助手消息气泡 |
+| `AgentMarkdown.tsx` / `AgentMessageActions.tsx` | Markdown 渲染与操作 |
+| `ConversationContextRing.tsx` | 上下文用量环 |
+| `agentChatUtils.ts` | `isAgentUserRole`、`estimateContextUsagePercent` 等 |
 
-### usePresignedImage Hook
+## Agent 首页（`/home`）
 
-```typescript
-function usePresignedImage(datasetId: string, imageId: string): {
-  url: string | null;
-  error: string | null;
-  loading: boolean;
-}
-```
+- 页面：[`frontend/src/pages/Home/`](../frontend/src/pages/Home/)（`HomeComposer` 使用 `agentChatUtils`）
+- 发送逻辑：[`useCopilotSend`](../frontend/src/hooks/useCopilotSend.ts)
 
-- 自动在 `datasetId`/`imageId` 变化时调用 `presignDatasetImage`。
-- 内置取消逻辑（`cancelled` flag）防止组件卸载后更新状态。
+## 项目模板与标注
 
-## 路径别名
+| 文件 | 职责 |
+|------|------|
+| `ProjectAnnotatePage.tsx` | 项目标注工作台（深色画布区，α 路径） |
+| `ProjectTemplateBuilder.tsx` | 模板构建器壳 |
+| `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
+| `ProjectTemplateAskAI.tsx` | Ask AI 侧栏 |
+| `lib/projectTemplateXml.ts` / `projectTemplateXmlLinter.ts` | 模板 XML 解析与校验 |
 
-`vite.config.ts` 配置了 `@` → `src/` 的路径别名：
-
-```typescript
-import { Button } from "@/components/Button";
-import { api } from "@/api/client";
-```
-
-## 测试与构建
+## 开发
 
 ```bash
 cd frontend
-npm ci
-npm run test    # Vitest，tests/**/*.test.{ts,tsx}
-npm run build   # 输出 frontend/dist/
+npm install
+npm run dev
 ```
 
-## 相关文档
+```bash
+npm run build
+npm run lint
+npm run test
+npm run test:coverage
+```
 
-- [copilot.md](copilot.md) — `/copilot` 页面、SSE、审批 UI
-- [backend.md](backend.md) — REST 端点表
-- [configuration.md](configuration.md) — `VITE_*` 变量
-- [development-and-ci.md](development-and-ci.md) — 本地启动
+单元测试位于 [`frontend/tests/`](../frontend/tests/)（Vitest + jsdom + Testing Library）。`test:coverage` 对 tier、lib 纯函数、Shell/Deploy/设置常量等模块统计覆盖率（阈值见 `vite.config.ts`）。
+
+**PowerShell 注意**：`cd frontend; npm run test:coverage` 之后当前目录仍在 `frontend/`，后端测试须在**仓库根目录**执行，例如：
+
+```powershell
+cd D:\path\to\WAVE-cloud\frontend; npm run test:coverage
+cd ..
+python -m pytest backend/tests/ -q
+```
+
+或分两个终端，避免在 `frontend/` 下运行 `backend/tests/`（会报 `file or directory not found`）。
+
+可选 Mock：`VITE_USE_MOCK=true`。Copilot 联调见 [copilot.md](copilot.md)。
+
+## 与学期排期
+
+- Roboflow UI + Workflows 壳层在 **W1 提前交付**（见 [daily-schedule.md](daily-schedule.md)），不替代 **α（6/14）** 的标注联调签字。
