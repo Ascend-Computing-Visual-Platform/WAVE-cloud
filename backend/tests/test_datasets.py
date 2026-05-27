@@ -116,9 +116,9 @@ def test_list_images_other_user_dataset(
         "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
     }
 
-    # Try to access first user's dataset
+    # Try to access first user's dataset (exists but forbidden)
     res = client.get(f"/api/datasets/{dataset_id}/images", headers=other_headers)
-    assert res.status_code == 404
+    assert res.status_code == 403
 
 
 def test_upload_image(client: TestClient, auth_headers: dict[str, str]) -> None:
