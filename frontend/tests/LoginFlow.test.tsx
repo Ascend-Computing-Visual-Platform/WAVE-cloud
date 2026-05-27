@@ -1,12 +1,45 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 
 vi.mock("@/api/datasets", () => ({
   listDatasets: vi.fn(() => Promise.resolve([])),
   createDataset: vi.fn(),
   uploadDatasetImage: vi.fn(),
+}));
+
+vi.mock("@/api/copilotHealth", () => ({
+  isCopilotAvailable: vi.fn(() => Promise.resolve(false)),
+}));
+
+vi.mock("@/api/copilot", () => ({
+  listCopilotSessions: vi.fn(() => Promise.resolve([])),
+}));
+
+vi.mock("@/api/activity", () => ({
+  listActivity: vi.fn(() => Promise.resolve([])),
+}));
+
+vi.mock("@/api/workspaces", () => ({
+  listWorkspaces: vi.fn(() => Promise.resolve([])),
+  createWorkspace: vi.fn(),
+  getWorkspaceUsage: vi.fn(() =>
+    Promise.resolve({
+      workspace_id: "ws-test",
+      used: 0,
+      limit: 15,
+      reset_label: "每月 1 日重置",
+    }),
+  ),
+}));
+
+vi.mock("@/hooks/useCopilotSend", () => ({
+  useCopilotSend: vi.fn(() => ({
+    busy: false,
+    error: null,
+    startConversation: vi.fn(() => Promise.resolve(null)),
+  })),
 }));
 
 vi.mock("@/api/auth", () => ({
@@ -69,8 +102,17 @@ describe("home login flow", () => {
     window.history.pushState({}, "", "/");
   });
 
+  afterEach(async () => {
+    cleanup();
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+  });
+
   it("redirects anonymous home visits to login and returns home after login", async () => {
-    render(<App />);
+    const { unmount } = render(<App />);
 
     expect(await screen.findByText("快捷登录")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
@@ -90,5 +132,12 @@ describe("home login flow", () => {
     expect(
       await screen.findByRole("heading", { name: /今天要构建什么/ }),
     ).toBeInTheDocument();
+
+    unmount();
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
   });
 });
