@@ -1,0 +1,32 @@
+{
+    "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+    "organizeImports": {
+      "enabled": false
+    },
+    "linter": {
+      "enabled": true,
+      "rules": {
+        "recommended": true,
+        "complexity": {
+          "noImportantStyles": "off"
+        },
+        "a11y": {
+          "useGenericFontNames": "off"
+        }
+      }
+    },
+    "css": {
+      "linter": {
+        "enabled": false
+      },
+      "parser": {
+        "cssModule": false,
+        "allowWrongLineComments": true
+      }
+    },
+    "javascript": {
+      "formatter": {
+        "quoteStyle": "double"
+      }
+    }
+}
