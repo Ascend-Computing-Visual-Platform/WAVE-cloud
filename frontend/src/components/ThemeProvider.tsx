@@ -12,7 +12,7 @@ import {
   setStoredTheme,
   type ThemePreference,
 } from "@/lib/theme";
-import { ThemeContext } from "./themeContext";
+import { ThemeContext } from "@/lib/themeContext";
 
 function subscribeSystemTheme(onStoreChange: () => void) {
   const mq = window.matchMedia("(prefers-color-scheme: dark)");

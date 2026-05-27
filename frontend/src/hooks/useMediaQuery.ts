@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { breakpoints } from "./mediaQueryBreakpoints";
+import { breakpoints } from "@/lib/mediaQueryBreakpoints";
 
 /**
  * 跟踪媒体查询匹配状态（viewport 变化时更新）。
