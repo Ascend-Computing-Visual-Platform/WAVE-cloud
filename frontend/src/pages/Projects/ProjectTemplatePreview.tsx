@@ -1,0 +1,399 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  getPreviewHealth,
+  getPreviewImage,
+  getPreviewTemplate,
+  logPreviewEvent,
+  type ParsedTemplate,
+  type PreviewHealthResponse,
+} from "@/api/projectPreview";
+import { type LabelStudioPolygonResult } from "@/lib/previewAnnotations";
+import { parseProjectTemplateXml } from "@/lib/projectTemplateXml";
+import { type ImageStatus } from "./previewAnnotationTypes";
+import { resolveLabelColor } from "./previewAnnotationHelpers";
+import { usePreviewAnnotation } from "./usePreviewAnnotation";
+import { PreviewToolbar } from "./PreviewToolbar";
+import { ImageStatusBanner } from "./ImageStatusBanner";
+import { PreviewAnnotationSvg } from "./PreviewAnnotationSvg";
+import { PreviewLabelList } from "./PreviewLabelList";
+import "./project-template-preview.css";
+
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=996&h=668&q=80";
+
+const IMAGE_TIMEOUT_MS = 15_000;
+const HEALTH_POLL_MS = 60_000;
+
+export function ProjectTemplatePreview({
+  workspaceSlug,
+  projectSlug,
+  taskImageUrl,
+  templateXml,
+  onRemoveLabel,
+  onAddLabel,
+  annotationResults,
+  onAnnotationsChange,
+}: {
+  workspaceSlug?: string;
+  projectSlug?: string;
+  taskImageUrl?: string | null;
+  templateXml?: string;
+  onRemoveLabel?: (labelValue: string) => void;
+  onAddLabel?: () => void;
+  annotationResults?: LabelStudioPolygonResult[];
+  onAnnotationsChange?: (results: LabelStudioPolygonResult[]) => void;
+}) {
+  const [parsed, setParsed] = useState<ParsedTemplate | null>(null);
+  const [apiImageUrl, setApiImageUrl] = useState<string>(FALLBACK_IMAGE);
+  const displayImageUrl = taskImageUrl ?? apiImageUrl;
+  const [imageStatus, setImageStatus] = useState<ImageStatus>("idle");
+  const [imageKey, setImageKey] = useState(0);
+  const [health, setHealth] = useState<PreviewHealthResponse | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchSeqRef = useRef(0);
+  const [imageSize, setImageSize] = useState<{ w: number; h: number }>({ w: 996, h: 668 });
+  const imageWrapRef = useRef<HTMLDivElement>(null);
+
+  const safeLog = useCallback(
+    (event: string, detail?: string) => {
+      if (!workspaceSlug || !projectSlug) return;
+      logPreviewEvent(workspaceSlug, projectSlug, event, detail).catch(() => {});
+    },
+    [workspaceSlug, projectSlug],
+  );
+
+  useEffect(() => {
+    if (!workspaceSlug || !projectSlug) return;
+    let cancelled = false;
+    getPreviewTemplate(workspaceSlug, projectSlug)
+      .then((res) => {
+        if (cancelled) return;
+        setParsed(res.parsed);
+        safeLog("template_loaded");
+      })
+      .catch(() => {
+        if (!cancelled) safeLog("template_error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceSlug, projectSlug, safeLog]);
+
+  useEffect(() => {
+    if (!workspaceSlug || !projectSlug) return;
+    let cancelled = false;
+    fetchSeqRef.current += 1;
+    const mySeq = fetchSeqRef.current;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- valid: tracking async loading state
+    setImageStatus("loading");
+    getPreviewImage(workspaceSlug, projectSlug)
+      .then((res) => {
+        if (cancelled || fetchSeqRef.current !== mySeq) return;
+        const url = res.url ?? res.default_url ?? FALLBACK_IMAGE;
+        setApiImageUrl(url);
+        setImageKey((k) => k + 1);
+        safeLog("image_url_resolved", res.source);
+      })
+      .catch(() => {
+        if (cancelled || fetchSeqRef.current !== mySeq) return;
+        setApiImageUrl(FALLBACK_IMAGE);
+        setImageKey((k) => k + 1);
+        setImageStatus("error");
+        safeLog("image_url_error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceSlug, projectSlug, safeLog]);
+
+  useEffect(() => {
+    if (imageStatus !== "loading") return;
+    timeoutRef.current = setTimeout(() => {
+      setImageStatus((prev) => {
+        if (prev === "loading") {
+          safeLog("image_timeout");
+          return "timeout";
+        }
+        return prev;
+      });
+    }, IMAGE_TIMEOUT_MS);
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, [imageStatus, safeLog]);
+
+  useEffect(() => {
+    if (!workspaceSlug || !projectSlug) return;
+    let cancelled = false;
+    getPreviewHealth(workspaceSlug, projectSlug)
+      .then((h) => {
+        if (!cancelled) setHealth(h);
+      })
+      .catch(() => {});
+    const id = setInterval(() => {
+      getPreviewHealth(workspaceSlug, projectSlug)
+        .then((h) => {
+          if (!cancelled) setHealth(h);
+        })
+        .catch(() => {});
+    }, HEALTH_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [workspaceSlug, projectSlug]);
+
+  const hasTemplateXml = Boolean(templateXml?.trim());
+
+  const parsedFromXml = useMemo(
+    () => (hasTemplateXml ? parseProjectTemplateXml(templateXml!) : null),
+    [templateXml, hasTemplateXml],
+  );
+
+  const title =
+    (hasTemplateXml ? parsedFromXml?.title : parsed?.title) ?? "Label the image with polygons";
+  const templateMeta = hasTemplateXml ? parsedFromXml : parsed;
+  const xmlParseFailed = hasTemplateXml && parsedFromXml === null;
+  const labels = useMemo(() => {
+    const source = templateMeta?.labels;
+    if (!source?.length) return [];
+    return source.map((l, i) => {
+      const color = resolveLabelColor(l.background);
+      return {
+        name: l.value,
+        color,
+        bg: `${color}26`,
+        hotkey: String(i + 1),
+        selected: false,
+      };
+    });
+  }, [templateMeta?.labels]);
+
+  const templateLabelsName = templateMeta?.labels_name ?? parsed?.labels_name ?? "label";
+  const templateImageName = templateMeta?.image_name ?? parsed?.image_name ?? "image";
+
+  const {
+    modeTool,
+    drawingPoints,
+    mousePos,
+    visibleLabelNames,
+    drawLabelName,
+    selectedPolygonIds,
+    svgRef,
+    zoom,
+    pan,
+    zoomPresetsOpen,
+    selectionRect,
+    isDragging,
+    canDraw,
+    isActivelyDrawing,
+    isPolygonTool,
+    selectionBounds,
+    primarySelectedColor,
+    displayPolygons,
+    drawLabel,
+    isNearFirst,
+    toggleLabelVisibility,
+    selectDrawLabel,
+    handleDeleteLabel,
+    handleZoomFit,
+    handleZoomActual,
+    handleZoomIn,
+    handleZoomOut,
+    handleModeToolChange,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handleSvgClick,
+    handleSvgDoubleClick,
+    handleSvgContextMenu,
+    handleSvgMouseLeave,
+    handleSvgMouseMove,
+    setZoomPresetsOpen,
+  } = usePreviewAnnotation({
+    labels,
+    imageSize,
+    annotationResults,
+    onAnnotationsChange,
+    templateLabelsName,
+    templateImageName,
+    imageWrapRef,
+  });
+
+  const handleImageLoad = useCallback(
+    (e: React.SyntheticEvent<HTMLImageElement>) => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      setImageStatus("loaded");
+      const img = e.currentTarget;
+      setImageSize({ w: img.naturalWidth, h: img.naturalHeight });
+      safeLog("image_loaded");
+    },
+    [safeLog],
+  );
+
+  const handleImageError = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setImageStatus((prev) => {
+      if (prev === "loaded") return prev;
+      safeLog("image_error");
+      return "error";
+    });
+    setApiImageUrl((prev) => {
+      if (prev !== FALLBACK_IMAGE) return FALLBACK_IMAGE;
+      return prev;
+    });
+    setImageKey((k) => k + 1);
+  }, [safeLog]);
+
+  const handleRetry = useCallback(() => {
+    setImageStatus("loading");
+    setApiImageUrl(FALLBACK_IMAGE);
+    setImageKey((k) => k + 1);
+    fetchSeqRef.current += 1;
+    const mySeq = fetchSeqRef.current;
+    if (!workspaceSlug || !projectSlug) return;
+    getPreviewImage(workspaceSlug, projectSlug)
+      .then((res) => {
+        if (fetchSeqRef.current !== mySeq) return;
+        const url = res.url ?? res.default_url ?? FALLBACK_IMAGE;
+        setApiImageUrl(url);
+        setImageKey((k) => k + 1);
+      })
+      .catch(() => {});
+  }, [workspaceSlug, projectSlug]);
+
+  const overlayCursorClass =
+    modeTool === "pan"
+      ? isDragging
+        ? "tpl-preview-overlay--panning"
+        : "tpl-preview-overlay--pan"
+      : isPolygonTool
+        ? "tpl-preview-overlay--drawing"
+        : "tpl-preview-overlay--select";
+
+  const hintText = (() => {
+    if (labels.length === 0) {
+      if (xmlParseFailed) return "XML 存在语法错误，请先修复后再添加标签";
+      return "点击「添加标签」或在 XML 中添加 <Label> 后开始标注";
+    }
+    if (modeTool === "polygon" && isActivelyDrawing) {
+      if (isNearFirst) return "点击起点闭合多边形";
+      return "继续点击放置顶点，右键删除上一个点，Esc 取消";
+    }
+    if (modeTool === "polygon") {
+      if (!canDraw) return "请先点击标签以选择绘制类别";
+      return `使用「${drawLabel?.name ?? ""}」绘制多边形，点击其他标签可切换`;
+    }
+    if (modeTool === "move" && selectedPolygonIds.size > 0) {
+      return "已选中标注，拖动控制点缩放，按 Delete 或 Backspace 删除";
+    }
+    if (modeTool === "move") return "拖动框选或点击标注区域以选中";
+    if (modeTool === "pan") return "拖动平移图片";
+    return "点击标签切换显示，可多选；数字键 1–9 快捷切换";
+  })();
+
+  return (
+    <div className="tpl-preview-ls">
+      <div className="flex items-center justify-between">
+        <h3 className="tpl-preview-ls__title">{title}</h3>
+        <div className="flex items-center gap-1">
+          {health && (
+            <span
+              className={cn(
+                "inline-block size-2 rounded-full",
+                health.status === "ready" ? "bg-green-500" : "bg-yellow-500",
+              )}
+              title={`预览状态: ${health.status}`}
+            />
+          )}
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="全屏预览">
+            <i className="far fa-expand text-xs" aria-hidden />
+          </Button>
+        </div>
+      </div>
+
+      <div className="tpl-preview-object">
+        <PreviewToolbar
+          modeTool={modeTool}
+          onModeToolChange={handleModeToolChange}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          zoomPresetsOpen={zoomPresetsOpen}
+          onToggleZoomPresets={() => setZoomPresetsOpen((v) => !v)}
+          onZoomFit={handleZoomFit}
+          onZoomActual={handleZoomActual}
+        />
+        <div className="tpl-preview-container">
+          <div className="tpl-preview-filler" aria-hidden />
+          <div className="tpl-preview-stage">
+            <div ref={imageWrapRef} className="tpl-preview-image-wrap">
+              <div
+                className="tpl-preview-viewport"
+                style={{
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                }}
+              >
+                <img
+                  key={taskImageUrl ?? `api-${imageKey}`}
+                  crossOrigin="anonymous"
+                  alt="预览图"
+                  src={displayImageUrl}
+                  onLoad={handleImageLoad}
+                  onError={handleImageError}
+                  draggable={false}
+                />
+                <PreviewAnnotationSvg
+                  imageSize={imageSize}
+                  displayPolygons={displayPolygons}
+                  drawingPoints={drawingPoints}
+                  mousePos={mousePos}
+                  drawLabel={drawLabel}
+                  selectionRect={selectionRect}
+                  modeTool={modeTool}
+                  selectedPolygonIds={selectedPolygonIds}
+                  selectionBounds={selectionBounds}
+                  primarySelectedColor={primarySelectedColor}
+                  isNearFirst={isNearFirst}
+                  isActivelyDrawing={isActivelyDrawing}
+                  overlayCursorClass={overlayCursorClass}
+                  svgRef={svgRef}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onClick={handleSvgClick}
+                  onDoubleClick={handleSvgDoubleClick}
+                  onMouseMove={handleSvgMouseMove}
+                  onMouseLeave={handleSvgMouseLeave}
+                  onContextMenu={handleSvgContextMenu}
+                  onBeginResize={(e, handle) => {
+                    e.stopPropagation();
+                    if (modeTool !== "move" || !selectionBounds) return;
+                    handlePointerDown(e);
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ImageStatusBanner status={imageStatus} onRetry={handleRetry} />
+
+      <p className="tpl-preview-hint">{hintText}</p>
+
+      <PreviewLabelList
+        labels={labels}
+        modeTool={modeTool}
+        visibleLabelNames={visibleLabelNames}
+        drawLabelName={drawLabelName}
+        xmlParseFailed={xmlParseFailed}
+        onToggleLabelVisibility={toggleLabelVisibility}
+        onSelectDrawLabel={selectDrawLabel}
+        onDeleteLabel={onRemoveLabel ? (labelValue) => handleDeleteLabel(labelValue, onRemoveLabel) : undefined}
+        onAddLabel={onAddLabel}
+      />
+    </div>
+  );
+}
