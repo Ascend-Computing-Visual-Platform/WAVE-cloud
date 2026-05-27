@@ -83,12 +83,13 @@ export function WorkflowsListPage() {
         </div>
 
         <div className="z-30 flex flex-wrap items-center gap-2">
-          <label className="relative flex items-center">
+          <label htmlFor="workflows-search" className="relative flex items-center">
             <i
               className="far fa-search pointer-events-none absolute left-3 text-sm text-muted-foreground"
               aria-hidden
             />
             <Input
+              id="workflows-search"
               className="h-10 w-full rounded-full pl-9 sm:w-80"
               placeholder="按名称、ID 或 URL 搜索"
               type="search"

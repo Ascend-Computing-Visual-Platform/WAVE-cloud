@@ -51,9 +51,7 @@ export function UpgradePromptDialog() {
             稍后再说
           </Button>
           <Button asChild>
-            <Link to={href} onClick={() => setOpen(false)}>
-              查看升级选项
-            </Link>
+            <Link to={href}>查看升级选项</Link>
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -8,13 +8,46 @@
 - `@xyflow/react`（工作流画布）
 - Zustand（`chatStore` / `workflowStore`）
 - Sonner（Toast）
+- i18next + react-i18next（zh-CN 文案）
 - Vitest + jsdom（单元测试）
+
+## 国际化（i18n）
+
+入口：[`frontend/src/i18n/index.ts`](../frontend/src/i18n/index.ts)（在 [`main.tsx`](../frontend/src/main.tsx) 侧 import）。
+
+| 命名空间 | 文件 | 典型用途 |
+|----------|------|----------|
+| `common` | `locales/zh-CN/common.json` | 通用按钮、状态 |
+| `nav` | `locales/zh-CN/nav.json` | 壳层导航 |
+| `workspace` | `locales/zh-CN/workspace.json` | 工作区设置各 Tab |
+| `workflows` | `locales/zh-CN/workflows.json` | 工作流列表 / 编辑器 / 画布 |
+| `agent` | `locales/zh-CN/agent.json` | Copilot / Home / 消息 UI |
+| `projects` | `locales/zh-CN/projects.json` | 项目与模板编辑器 |
+| `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
+
+用法：`useTranslation("workflows")` + `t("editor.chatTitle")`。单测：[`frontend/tests/i18n.test.ts`](../frontend/tests/i18n.test.ts)。
+
+## 主题
+
+- 解析：[`useResolvedTheme`](../frontend/src/hooks/useResolvedTheme.ts) — 将 `light` / `dark` / `system` 解析为 `light` | `dark`（工作流画布 `colorMode`、CodeMirror 等共用）
+- Toast：[`ThemedToaster`](../frontend/src/components/ThemedToaster.tsx) — 随主题切换 Sonner 样式（在 `App.tsx` 挂载）
+- 切换：[`ThemeToggle`](../frontend/src/components/shell/ThemeToggle.tsx)
+
+## 文件命名约定
+
+| 类型 | 约定 | 示例 |
+|------|------|------|
+| React 组件 | `PascalCase.tsx`，与导出名一致 | `WorkflowCanvas.tsx` |
+| Hooks | `use` + `PascalCase.ts` | `useResolvedTheme.ts` |
+| 非组件逻辑 | `camelCase.ts` | `workflowCanvasConnection.ts` |
+| 样式 | `kebab-case.css` | `workflow-json-panel.css`、`project-template-editor.css` |
 
 ## 设计系统
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
-- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader` 等
-- Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellMenuRowClass`、`workspaceSwitcherItemClass`
+- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero` 等
+- Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellNavItemLabelClass`、`shellNavTrailingIconClass`、`shellListItemClass`、`workspaceSwitcherItemClass`
+- 壳层导航状态：[`shellNavStore.ts`](../frontend/src/stores/shellNavStore.ts) — 展开 200px / 坍缩 52px、用户偏好 `localStorage`、双栏路由自动坍缩
 - 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
 - 图标：Font Awesome 6（`@fortawesome/fontawesome-free`）
 - 字体：Roboto（`@fontsource/roboto`）
@@ -26,14 +59,19 @@
 | 组件 | 职责 |
 |------|------|
 | `NavLogo` | 品牌与返回 `/home` |
+| `ShellNavCollapseToggle`（[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)） | 桌面侧栏展开/坍缩 |
 | `WorkspaceSwitcher` | 当前工作区切换 |
-| `NavLinkItem` / `NavDropdown` | 主导航与子菜单 |
+| `NavLinkItem` / `NavMenuItem` | 主导航链接与「部署」子菜单 |
 | `ActivityPanel` | 最近任务 |
-| `AccountMenu` | 账户、Copilot、退出 |
+| `AccountMenu` | 账户、Copilot、退出（`clearAuthSession` 统一清理 token） |
+| `CreditsBar` | 额度与升级入口（展开/坍缩双布局） |
+| `ShellSecondarySidebar` | 包裹项目详情、工作区设置等第二列侧栏，并触发主壳层自动坍缩 |
+| `RowOverflowMenu` | 表格/卡片行 ⋯ 菜单（`ShellMenuPanel` compact + 冒泡阻止） |
 | `MobileNavDrawer` | 小屏抽屉 |
 
-- 桌面：左侧固定导航
-- **全屏变体**：`/home`、`/workflows` 无顶栏、main 零 padding
+- 桌面：左侧 **Navigation Rail**（`md:w-[200px]` ↔ `md:w-[52px]`）；坍缩时图标 + 右侧 Tooltip（`ShellNavTooltip`）
+- **自动坍缩**：`/projects/:slug/*`、`/workspace-settings/*` 出现第二列侧栏时，主壳层自动坍缩（不写用户 `localStorage` 偏好）；`AppLayout` 按路由调用 `setAutoCollapsed`
+- **全屏变体**：`/home`、`/workflows` 编辑器、`/copilot` 等 main 零 padding
 
 ## 路由（节选）
 
@@ -45,16 +83,21 @@
 | `/workflows` | 工作流列表 | `WorkflowsListPage` |
 | `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
 | `/copilot` | Copilot | 支持 `?session=` |
-| `/deploy` | 部署 | Deploy 分段面板 |
+| `/deploy` | 部署 | Deploy 分段面板（工作流列表、API Key） |
+| `/vision-events` | 视觉事件 | 用例列表 / 空状态引导；数据暂存 `localStorage` |
+| `/vision-events/:useCaseId` | 视觉事件详情 | 概览（接入指引）/ 搜索（事件列表占位） |
+| `/universe`、`/universe/:id` | Universe | 对接 `api/datasets` 列表与详情 |
+| `/workspace-settings/*` | 工作区设置 | account / members / teams / roles / trash / plan |
+| `/workspace-settings/teams/:teamSlug` | 团队详情 | 成员与项目权限 |
 | `/login`、`/auth/callback` | 登录 / OAuth | [`pages/auth/`](../frontend/src/pages/auth/) |
 
-未注册路由的 ML 前端页（数据集、标注、训练监控等）已移除；对应 API 客户端（`api/datasets.ts` 等）仍保留供 Copilot / Mock 使用。
+未注册路由的 ML 专页（AnnotatePage、JobsPage、MonitorPage 等）已移除；`api/datasets.ts`、`api/jobs.ts` 等仍保留供 Copilot / Mock；Universe 与设置 Tab 已对接后端。
 
 ### 动效与目录
 
 - 壳层路由淡入：[`components/motion/PageTransition.tsx`](../frontend/src/components/motion/PageTransition.tsx) + [`lib/motion.ts`](../frontend/src/lib/motion.ts)
 - 列表 stagger：[`components/motion/StaggerList.tsx`](../frontend/src/components/motion/StaggerList.tsx)（工作流 / 项目 / 模型 / 工作区等列表页）
-- 侧栏选中指示：`NavLinkItem` 使用 `layoutId` 药丸背景（尊重 `prefers-reduced-motion`）
+- 侧栏选中：展开态 `bg-sidebar-accent` 药丸（`NavLinkItem` / `NavMenuItem`）；标签淡入淡出与宽度动画分步（`labelsVisible` + `index.css` 中 `.shell-nav-item-label`）
 
 重页面使用 `React.lazy` + `Suspense`；工作流路由从 [`pages/Workflows/index.tsx`](../frontend/src/pages/Workflows/index.tsx) 统一导出。
 
@@ -70,8 +113,13 @@
 | `api/workflowChat.ts` | `POST /workflows/chat`、按 slug 存取 | Workflows 编辑器 |
 | `api/workflows.ts` | 工作流列表 CRUD | Workflows 列表 |
 | `api/workflow.ts` | 校验 | 运行侧栏 |
-| `api/deploy.ts` | 推理 | Run / Preview |
+| `api/deploy.ts` | 推理、Deploy Key | Run / Deploy |
 | `api/copilot.ts` | Copilot SSE | Home、Copilot |
+| `api/teams.ts` | 团队 CRUD、权限 | Workspace Settings |
+| `api/roles.ts` | 自定义角色 | Workspace Settings |
+| `api/workspaces.ts` | tier、trash、重命名 | Plan、Trash |
+| `api/datasets.ts` | 数据集列表/详情 | Universe |
+| `api/auth.ts` | `getMe` | Account 设置 |
 
 ## Workflows（Solutions 布局）
 
@@ -107,7 +155,8 @@ Chat 输入区 [`ChatComposer`](../frontend/src/pages/Workflows/editor/ChatCompo
 | 高度 | `ResizeObserver` 测量容器像素高度 → `@uiw/react-codemirror` 的 `height` prop；尺寸变化时 `editorView.requestMeasure()` |
 | 样式 | [`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css) |
 | 行号 | **禁止**对 `.cm-gutters` 设置 `min-height: 0 !important`，否则会覆盖 CM 内联高度，滚动后行号消失 |
-| 滚动条 | `.cm-scroller` 细滚动条（6px、圆角 thumb、`color-mix` 半透明）；深浅色分别适配 |
+| 滚动条 | `.cm-scroller` 细滚动条（6px、圆角 thumb、`color-mix` 半透明）；深浅色分别适配（`useResolvedTheme`） |
+| 主题 | React Flow `colorMode`、CodeMirror 随 `useResolvedTheme` |
 
 布局持久化：[`panelLayouts.ts`](../frontend/src/pages/Workflows/canvas/panels/panelLayouts.ts)（浮窗位置与 Run 侧栏宽度）。
 
@@ -124,10 +173,14 @@ pages/Workflows/
     canvasContext.ts        # 画布动作 Context 类型
     WorkflowCanvasProvider.tsx
     useWorkflowCanvasActions.ts
-    WorkflowCanvas.tsx      # 主画布（连线、ghost、保存）
+    WorkflowCanvas.tsx      # ReactFlowProvider 壳
+    WorkflowCanvasInner.tsx # 画布布局与面板编排
+    workflowCanvasFlowTypes.ts   # nodeTypes / edgeTypes / PALETTE
+    useWorkflowCanvasConnect.ts  # 连线 / reconnect / paneClick
+    useWorkflowCanvasBlockActions.ts # 增删块、ghost、insertBlockOnEdge
     WorkflowCanvasToolbar.tsx
     builderAssist.ts        # Manual / Quick / Auto（localStorage）
-    nodeChrome.ts           # 节点共享 class
+    workflowNodeChrome.ts   # 节点共享 class 常量
     workflowBlockCatalog.ts
     workflowStepSchemas.ts
     workflowCanvasConnection.ts
@@ -154,6 +207,8 @@ pages/Workflows/
 | [`workflowAdapter.ts`](../frontend/src/lib/workflowAdapter.ts) | WorkflowDefinition ↔ React Flow；`buildAutoConnectedEdges` |
 | [`workflowRunBody.ts`](../frontend/src/lib/workflowRunBody.ts) | 校验 / 运行请求 body |
 | [`persistedState.ts`](../frontend/src/lib/persistedState.ts) | Run 宽度、Builder Assist、数值型 localStorage |
+| [`jsonStorage.ts`](../frontend/src/lib/jsonStorage.ts) | JSON 数组/对象读写（Vision 用例、工作流版本历史等） |
+| [`authSession.ts`](../frontend/src/lib/authSession.ts) | 登出时统一 `localStorage` 字段 + `disconnectSocket` |
 | [`sessionUser.ts`](../frontend/src/lib/sessionUser.ts) | 版本历史「保存者」展示名 |
 | [`workflowSnapshot.ts`](../frontend/src/lib/workflowSnapshot.ts) | 画布快照导入导出 |
 
@@ -161,10 +216,74 @@ pages/Workflows/
 
 画布壳层 CSS：`.workflow-canvas-shell` 为 **横向** `flex-row`（避免 Run 侧栏挤占高度导致画布高度为 0）。
 
+## Vision Events（`/vision-events`）
+
+参考 Roboflow Vision Events 的用例化事件汇总流程；**当前无后端 API**，用例与计数保存在浏览器 `localStorage`（[`visionEventsStorage.ts`](../frontend/src/pages/VisionEvents/visionEventsStorage.ts)，底层 [`jsonStorage.ts`](../frontend/src/lib/jsonStorage.ts)）。
+
+| 路径 | 组件 | 说明 |
+|------|------|------|
+| 无活动用例 | `VisionEventsOnboarding` | 功能轮播 +「设置视觉事件」 |
+| 有用例 | `VisionEventsUseCasesList` | 表格、归档子视图、`VisionEventsPageShell` |
+| `/:useCaseId` | `VisionEventsUseCaseDetail` | 顶栏返回 + `VisionEventsTabs`（概览 / 搜索） |
+
+入口：[`pages/VisionEvents/index.tsx`](../frontend/src/pages/VisionEvents/index.tsx) + [`useVisionUseCases.ts`](../frontend/src/pages/VisionEvents/useVisionUseCases.ts)（列表 refresh、归档/删除 + toast）。
+
+```text
+pages/VisionEvents/
+  index.tsx                    # 路由壳：列表 / 详情 / 引导 + Setup 向导
+  useVisionUseCases.ts         # 列表状态与变更（对接 API 时只改此 hook）
+  visionEventsStorage.ts       # 用例 CRUD、归档
+  visionEventsConfig.ts        # 事件类型、文档 URL、curl 片段、WireUp Tab 常量
+  visionEventsM3Classes.ts     # M3 排版 / 表面 class 常量
+  VisionEventsM3.tsx           # PageShell、VisionEventsTabs、GuideSteps、WireUpPanel
+  VisionEventsWireUp.tsx       # 工作流 / API / 边缘接入（WireUpTabs）
+  VisionEventsSendEventsStep.tsx # 向导第 2 步薄包装（标题 + WireUpTabs）
+  VisionEventsOnboarding.tsx
+  VisionEventsSetupDialog.tsx  # 两步创建向导
+  VisionEventsUseCasesList.tsx
+  VisionEventsUseCaseRowMenu.tsx   # RowOverflowMenu 配置项
+  VisionEventsUseCaseDetail.tsx
+  VisionEventsSearchTab.tsx      # 主从布局（无嵌套 ve.page）
+```
+
+**结构说明（避免 God class 与过度拆分）**
+
+| 文件 | 职责 |
+|------|------|
+| `VisionEventsWireUp.tsx` | 接入 UI（预览块、API/Edge 子面板、`WireUpTabs`） |
+| `VisionEventsSendEventsStep.tsx` | 仅向导标题 + 调用 `WireUpTabs` |
+| `VisionEventsM3.tsx` | M3 可复用原语，无业务状态 |
+| `visionEventsConfig.ts` | 常量、文档 URL、curl 生成（合并原 constants/links/snippets） |
+
+- 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览；详情与向导共用 `VisionEventsWireUpTabs`（`header` 区分文案）。
+- 接入说明：见 `VisionEventsWireUp.tsx`；文档 URL 与 curl 见 `visionEventsConfig.ts`。
+- UI：页面 Tab 使用 `VisionEventsTabs`（[`LineTabs`](../frontend/src/components/ui/LineTabs.tsx)）；空状态使用 [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)。
+
+## Agent 组件（`components/agent/`）
+
+| 文件 | 职责 |
+|------|------|
+| `AgentChatLayout.tsx` / `AgentChatMessages.tsx` | 会话布局与消息列表 |
+| `AgentChatComposer.tsx` | 输入区（含上下文环） |
+| `AgentUserBubble.tsx` / `AgentAssistantMessage.tsx` | 用户 / 助手消息气泡 |
+| `AgentMarkdown.tsx` / `AgentMessageActions.tsx` | Markdown 渲染与操作 |
+| `ConversationContextRing.tsx` | 上下文用量环 |
+| `agentChatUtils.ts` | `isAgentUserRole`、`estimateContextUsagePercent` 等 |
+
 ## Agent 首页（`/home`）
 
-- 页面：[`frontend/src/pages/Home/`](../frontend/src/pages/Home/)
+- 页面：[`frontend/src/pages/Home/`](../frontend/src/pages/Home/)（`HomeComposer` 使用 `agentChatUtils`）
 - 发送逻辑：[`useCopilotSend`](../frontend/src/hooks/useCopilotSend.ts)
+
+## 项目模板与标注
+
+| 文件 | 职责 |
+|------|------|
+| `ProjectAnnotatePage.tsx` | 项目标注工作台（深色画布区，α 路径） |
+| `ProjectTemplateBuilder.tsx` | 模板构建器壳 |
+| `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
+| `ProjectTemplateAskAI.tsx` | Ask AI 侧栏 |
+| `lib/projectTemplateXml.ts` / `projectTemplateXmlLinter.ts` | 模板 XML 解析与校验 |
 
 ## 开发
 

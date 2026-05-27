@@ -6,13 +6,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
 import {
   saveBuilderAssistMode,
   type BuilderAssistMode,
 } from "./builderAssist";
-
-export type { BuilderAssistMode } from "./builderAssist";
 
 const MODES: {
   id: BuilderAssistMode;
@@ -55,7 +52,7 @@ export function BuilderAssistMenu({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const active = MODES.find((m) => m.id === mode) ?? MODES[2]!;
+  const active = MODES.find((m) => m.id === mode) ?? MODES[2];
 
   useEffect(() => {
     saveBuilderAssistMode(mode);

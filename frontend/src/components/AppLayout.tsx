@@ -5,6 +5,10 @@ import { PageTransition } from "@/components/motion/PageTransition";
 import { RoboflowNav } from "@/components/shell/RoboflowNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
+import {
+  pathnameHasSecondarySidebar,
+  useShellNavStore,
+} from "@/stores/shellNavStore";
 
 function layoutMode(
   pathname: string,
@@ -12,7 +16,7 @@ function layoutMode(
   if (pathname.startsWith("/home")) return "home";
   if (/^\/workflows\/[^/]+/.test(pathname)) return "workflowEditor";
   if (pathname === "/workflows" || pathname === "/workflows/") return "workflowsList";
-  if (pathname === "/projects" || pathname.startsWith("/projects")) return "projects";
+  if (pathname === "/projects" || pathname.startsWith("/projects/")) return "projects";
   if (pathname.startsWith("/models")) return "modelsList";
   if (pathname.startsWith("/deploy")) return "deployList";
   if (pathname.startsWith("/vision-events")) return "visionEvents";
@@ -33,6 +37,8 @@ export function AppLayout() {
   const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage;
 
   const settingsPage = location.pathname.startsWith("/workspace-settings");
+  const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
+  const showShellNav = mode !== "workflowEditor" && !copilotPage;
 
   useEffect(() => {
     const s = connectSocket();
@@ -40,6 +46,14 @@ export function AppLayout() {
       if (s) disconnectSocket();
     };
   }, []);
+
+  useEffect(() => {
+    if (!showShellNav) {
+      setAutoCollapsed(false);
+      return;
+    }
+    setAutoCollapsed(pathnameHasSecondarySidebar(location.pathname));
+  }, [location.pathname, showShellNav, setAutoCollapsed]);
 
   const mainClassName =
     fullscreen || projectsPage

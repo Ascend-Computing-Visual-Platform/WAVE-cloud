@@ -84,9 +84,21 @@
 - 侧栏子菜单 / 账户：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx)（`flex` 列、无滚动条）+ `ShellMenuPanelHeader` + `ShellMenuScroll`（`menu-container__body`）
 - 单行列表项：[`ShellListMenuItem`](../frontend/src/components/shell/ShellListMenuItem.tsx)（`role="menuitem"`，无 Radix Item 包裹）
 - 多行工作区项：[`workspaceSwitcherItemClass`](../frontend/src/components/shell/shellNavLinkClass.ts)
-- 页面内小菜单：`ShellMenuPanel` `variant="compact"`
+- 页面内小菜单：`ShellMenuPanel` `variant="compact"`；行级 ⋯ 统一 [`RowOverflowMenu`](../frontend/src/components/shell/RowOverflowMenu.tsx)（样式常量见 [`rowMenuPanelClass.ts`](../frontend/src/components/shell/rowMenuPanelClass.ts)，满足 Fast Refresh 单组件导出）。用于视觉事件用例、工作流卡片、对话列表等。
 
-### 2.2 列表项状态（颜色）
+### 2.2 页面级 Tab（非 Radix Tabs）
+
+复杂业务页可在模块内复用 M3 模式，避免 elevation：
+
+| 模式 | 实现 | 示例 |
+|------|------|------|
+| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`LineTabs`](../frontend/src/components/ui/LineTabs.tsx) `variant="underline"`；Vision Events 经 [`VisionEventsTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx) |
+| 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | `LineTabs` `variant="segmented"`（工作流 / API / 边缘接入） |
+| 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/EmptyState.tsx) |
+
+排版与表面 class 常量：[`visionEventsM3Classes.ts`](../frontend/src/pages/VisionEvents/visionEventsM3Classes.ts)（`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
+
+### 2.3 列表项状态（颜色）
 
 | 状态 | 背景 | 文字 |
 |------|------|------|
@@ -99,10 +111,15 @@
 
 Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式见 `index.css` 后代选择器。
 
-### 2.3 侧栏 Navigation Rail
+### 2.4 侧栏 Navigation Rail
 
-- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)
+- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)、[`NavMenuItem`](../frontend/src/components/shell/NavMenuItem.tsx)
+- 宽度：展开 **200px**、坍缩 **52px**（[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) + `data-collapsed` / `data-labels-visible`）
+- 坍缩交互：先藏标签（120ms）再改宽度（200ms）；展开相反；用户偏好存 `wave.shellNav.collapsed`
+- Rail 辅助：[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)（`ShellNavTooltip`、`ShellNavCollapseToggle`）
+- 行内结构：图标 + `shell-nav-item-label`（勿给尾部 chevron 加 `flex-1`，用 `shellNavTrailingIconClass`）
 - 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）
+- 子菜单/账户下拉：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx) `menu-container--shell` 与侧栏同色（`bg-sidebar`）
 - 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)
 
 ---
@@ -131,6 +148,9 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
 | 表单 | `Input`、`Textarea`、`Select`（outlined） |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
+| 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
+| 页面 Tab | `LineTabs`（underline / segmented） |
+| 插图空状态 | `EmptyStateHero` |
 | 通知 | `sonner` |
 
 添加 shadcn 组件：
@@ -163,7 +183,9 @@ cd frontend && npx shadcn@latest add <name> -y
 | 场景 | 类名 / 选择器 | 说明 |
 |------|----------------|------|
 | Preview 输入列表 | `.workflow-preview-scroll`（[`index.css`](../frontend/src/index.css)） | 6px、圆角 track/thumb；hover 加深 |
-| Workflow JSON 编辑器 | `.workflow-json-panel .cm-scroller`（[`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)） | 透明 track、半透明 thumb；`scrollbar-width: thin` |
+| Workflow JSON 编辑器 | `.workflow-json-panel .cm-scroller`（[`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)） | 透明 track、半透明 thumb；`scrollbar-width: thin`；随 `useResolvedTheme` 深浅色 |
+| 项目模板 XML 编辑器 | `.project-template-editor .cm-scroller`（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） | 与 JSON 面板同风格的细滚动条 |
+| Toast（Sonner） | [`ThemedToaster`](../frontend/src/components/ThemedToaster.tsx) | 随 `light` / `dark` 切换，无 elevation 阴影 |
 | 隐藏滚动条 | `.scrollbar-hidden` | 侧栏步骤面板等 |
 
 **CodeMirror gutter 注意**：勿用 `min-height: 0 !important` 覆盖 `.cm-gutters`，否则行号 gutter 高度与文档不同步，滚动后行号缺失。

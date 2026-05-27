@@ -7,13 +7,16 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { listActivity, type ActivityItem } from "@/api/activity";
-import { shellNavLinkClass } from "./shellNavLinkClass";
+import { useShellNavStore } from "@/stores/shellNavStore";
+import { ShellNavTooltip } from "./ShellNavRailUi";
+import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
 import { cn, truncateChars } from "@/lib/utils";
 
 const ACTIVITY_TITLE_MAX = 36;
 const ACTIVITY_STATUS_MAX = 10;
 
 export function ActivityPanel({ compact }: { compact?: boolean }) {
+  const collapsed = useShellNavStore((s) => s.collapsed);
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -59,18 +62,20 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   }
 
   return (
-    <div className="w-full px-2">
+    <div className={cn("w-full", !collapsed && "px-1.5")}>
       <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className={cn(shellNavLinkClass(false), "w-full")}
-            aria-label="活动"
-          >
-            <i className="far fa-bell fa-fw w-5 text-center text-base" aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-left">活动</span>
-          </button>
-        </PopoverTrigger>
+        <ShellNavTooltip label="活动">
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={shellNavLinkClass(false, undefined, collapsed)}
+              aria-label="活动"
+            >
+              <i className={shellNavItemIconClass("fa-bell")} aria-hidden />
+              <span className={shellNavItemLabelClass}>活动</span>
+            </button>
+          </PopoverTrigger>
+        </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
           <ActivityList items={items} loading={loading} />
         </PopoverContent>

@@ -1,4 +1,5 @@
-﻿import { useNavigate } from "react-router-dom";
+﻿import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { NavLogo } from "./NavLogo";
@@ -8,7 +9,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import { CreditsBar } from "./CreditsBar";
 import { ThemeToggle } from "./ThemeToggle";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { disconnectSocket } from "@/socket/socketClient";
+import { clearAuthSession } from "@/lib/authSession";
 
 export function MobileNavDrawer({
   open,
@@ -17,14 +18,14 @@ export function MobileNavDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("nav");
+  const { t: ta } = useTranslation("auth");
   const navigate = useNavigate();
   const username = getSessionUsername();
 
   function signOut() {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("username");
-    disconnectSocket();
-    navigate("/login", { replace: true });
+    clearAuthSession();
+    void navigate("/login", { replace: true });
     onClose();
   }
 
@@ -38,12 +39,12 @@ export function MobileNavDrawer({
         <div className="flex h-full flex-col justify-between gap-2 p-3 pb-4 pt-4">
           <div className="shell-nav-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="mb-3 flex shrink-0 items-center justify-between px-1">
-              <span className="text-sm font-medium text-foreground">菜单</span>
+              <span className="text-sm font-medium text-foreground">{t("menu")}</span>
               <button
                 type="button"
                 className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
                 onClick={onClose}
-                aria-label="关闭菜单"
+                aria-label={t("closeMenu")}
               >
                 <i className="far fa-times" />
               </button>
@@ -58,11 +59,11 @@ export function MobileNavDrawer({
             <ThemeToggle className="px-2" />
             <ActivityPanel />
             <div className="px-2">
-              <p className="px-2 text-xs font-medium text-muted-foreground">用户</p>
+              <p className="px-2 text-xs font-medium text-muted-foreground">{t("user")}</p>
               <p className="px-2 py-1 text-sm text-foreground">{username}</p>
               <Button variant="ghost" className="w-full justify-start" onClick={signOut}>
                 <i className="far fa-right-from-bracket" />
-                退出登录
+                {ta("logout")}
               </Button>
             </div>
             <CreditsBar />

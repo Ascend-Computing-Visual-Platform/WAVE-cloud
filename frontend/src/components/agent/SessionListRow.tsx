@@ -1,11 +1,6 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
+import { RowOverflowMenu } from "@/components/shell/RowOverflowMenu";
 import { cn } from "@/lib/utils";
+import { notifyComingSoon } from "@/lib/uiFeedback";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import type { CopilotSessionSummary } from "@/types/api";
 
@@ -68,28 +63,15 @@ export function SessionListRow({
         </span>
         <span className="text-xs text-muted-foreground">{timeLabel}</span>
       </div>
-      <div
-        className="shrink-0 self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:border-border hover:bg-[var(--state-hover)]"
-              aria-label="更多操作"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onClick={() => onOpen(session.id)}>打开对话</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <div className="shrink-0 self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <RowOverflowMenu
+          ariaLabel="更多操作"
+          panelClassName="!min-w-[12rem]"
+          items={[
+            { icon: "fa-pen", label: "重命名", onClick: () => notifyComingSoon("重命名对话") },
+            { icon: "fa-trash", label: "删除", danger: true, onClick: () => notifyComingSoon("删除对话") },
+          ]}
+        />
       </div>
     </div>
   );

@@ -8,8 +8,8 @@ WORKDIR /app
 # 与本地一致：Vite envDir 为仓库根，供 loadEnv 读取（compose 中的环境变量仍优先生效）
 COPY .env.development /app/.env.development
 
-# 依赖层：仅 lock + manifest，改源码不触发重装（与 deploy/Dockerfile 一致）
-COPY frontend/package.json frontend/package-lock.json /app/frontend/
+# 依赖层：仅 lock + manifest + .npmrc（legacy-peer-deps），改源码不触发重装
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc /app/frontend/
 
 WORKDIR /app/frontend
 

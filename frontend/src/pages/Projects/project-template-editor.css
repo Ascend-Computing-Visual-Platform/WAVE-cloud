@@ -1,0 +1,106 @@
+/* 与 workflow-json-panel 一致的 CodeMirror 嵌入样式 */
+.project-template-editor .project-template-cm {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.project-template-editor .project-template-cm .cm-editor {
+  height: 100%;
+  font-size: 11px;
+  line-height: 1.625;
+  background-color: var(--background);
+}
+
+.project-template-editor .project-template-cm .cm-editor.cm-focused {
+  outline: none;
+}
+
+.project-template-editor .project-template-cm .cm-scroller {
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+.project-template-editor .project-template-cm .cm-scroller::-webkit-scrollbar {
+  width: 6px;
+}
+
+.project-template-editor .project-template-cm .cm-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.project-template-editor .project-template-cm .cm-scroller::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+.project-template-editor .project-template-cm .cm-scroller:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
+}
+
+.project-template-editor .project-template-cm .cm-gutters {
+  font-size: 10px;
+  background-color: var(--muted);
+  border-right: 1px solid var(--border);
+}
+
+.project-template-editor .project-template-cm .cm-lintRange-error {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='m0 3 3 0 3 -3' fill='%23e51400'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  padding-bottom: 2px;
+}
+
+.project-template-editor .project-template-cm .cm-lintRange-warning {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='m0 3 3 0 3 -3' fill='%23bf8803'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  padding-bottom: 2px;
+}
+
+.project-template-editor .project-template-cm .cm-tooltip-lint {
+  font-size: 11px;
+  max-width: 320px;
+}
+
+.project-template-editor .project-template-cm .cm-gutter-lint {
+  width: 0.875rem;
+}
+
+.project-template-editor .project-template-cm .cm-gutter-lint .cm-gutterElement {
+  padding: 0 1px;
+}
+
+.project-template-editor .project-template-cm .cm-lint-marker-error::after {
+  content: "●";
+  color: var(--destructive);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.project-template-editor .project-template-cm .cm-lint-marker-warning::after {
+  content: "●";
+  color: #bf8803;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.dark .project-template-editor .project-template-cm .cm-editor {
+  background-color: var(--card);
+}
+
+.dark .project-template-editor .project-template-cm .cm-scroller {
+  scrollbar-color: color-mix(in srgb, var(--border) 80%, transparent) transparent;
+}
+
+.dark .project-template-editor .project-template-cm .cm-scroller::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--border) 90%, transparent);
+}
+
+.dark .project-template-editor .project-template-cm .cm-scroller:hover::-webkit-scrollbar-thumb {
+  background-color: var(--muted-foreground);
+}

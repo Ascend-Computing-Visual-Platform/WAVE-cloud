@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     envDir,
+    cacheDir: path.resolve(__dirname, "node_modules/.vite"),
     plugins: [react(), tailwindcss(), fontAwesomeStylesheet()],
     resolve: {
       alias: {

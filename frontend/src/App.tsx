@@ -18,6 +18,18 @@ const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
   return { default: m.ProjectsHomePage };
 });
+const CreateProjectPage = lazy(async () => {
+  const m = await import("@/pages/Projects/CreateProjectPage");
+  return { default: m.CreateProjectPage };
+});
+const ProjectUploadPage = lazy(async () => {
+  const m = await import("@/pages/Projects/ProjectUploadPage");
+  return { default: m.ProjectUploadPage };
+});
+const ProjectAnnotatePage = lazy(async () => {
+  const m = await import("@/pages/Projects/ProjectAnnotatePage");
+  return { default: m.ProjectAnnotatePage };
+});
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };
@@ -37,6 +49,10 @@ const JoinWorkspacePage = lazy(async () => {
 const WorkspaceTeamsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TeamsTab");
   return { default: m.WorkspaceTeamsTab };
+});
+const TeamDetailPage = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/TeamDetail");
+  return { default: m.TeamDetailPage };
 });
 const WorkspaceRolesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/RolesTab");
@@ -111,10 +127,14 @@ export default function App() {
               <Route path="home" element={<HomePage />} />
               <Route path="workspaces" element={<WorkspacesPage />} />
               <Route path="projects" element={<ProjectsHomePage />} />
+              <Route path="projects/create" element={<CreateProjectPage />} />
+              <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
+              <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
               <Route path="vision-events" element={<VisionEventsPage />} />
+              <Route path="vision-events/:useCaseId" element={<VisionEventsPage />} />
               <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
               <Route path="join/:token" element={<JoinWorkspacePage />} />
@@ -123,6 +143,7 @@ export default function App() {
                 <Route path="account" element={<AccountLoginTab />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
+                <Route path="teams/:teamSlug" element={<TeamDetailPage />} />
                 <Route path="roles" element={<WorkspaceRolesTab />} />
                 <Route path="trash" element={<WorkspaceTrashTab />} />
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />

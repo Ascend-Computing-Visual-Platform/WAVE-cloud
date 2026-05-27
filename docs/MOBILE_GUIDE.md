@@ -208,29 +208,13 @@ Common Tailwind patterns:
 
 ## Page-Specific Adaptations
 
-### Datasets Page
+### Universe Page（原 Datasets/Jobs 专页已移除）
 
-**Desktop**: Horizontal form layout, table with all columns visible
-**Mobile**: Vertical form layout, card grid with key info
+**Desktop / Mobile**: 使用 `/universe` 卡片网格；数据来自 `GET /api/datasets`。详情页 `/universe/:id` 展示图片统计。
 
-### Jobs Page
+> **已移除的前端路由**：独立 Datasets、Jobs、Monitor、Annotate、GraphEditor 页面；对应 REST 仍可由 Copilot 或后续功能调用。
 
-**Desktop**: Multi-column table with all fields
-**Mobile**: Card grid with essential info (task, status, actions)
-
-### Monitor Page
-
-**Desktop**: Charts side-by-side, logs in right column
-**Mobile**: Charts stacked, logs below in scrollable container
-**Chart height**: Adaptive (240px mobile, 320px desktop)
-
-### Annotate Page
-
-**Desktop**: Sidebar task list + main canvas layout
-**Mobile**: Task list below canvas, scrollable
-**Canvas**: Scales to container width, max-height responsive
-
-### GraphEditor Page
+### Workflows / Deploy Page
 
 **Desktop**: Full flow editor with MiniMap
 **Mobile**: Reduced height (40vh), MiniMap hidden

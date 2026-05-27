@@ -36,11 +36,11 @@ export function CopilotPage() {
     cancel();
     setSession(null);
     setInput("");
-    navigate("/copilot", { replace: true });
+    void navigate("/copilot", { replace: true });
   }
 
   function onSelectSession(id: string) {
-    navigate(`/copilot?session=${encodeURIComponent(id)}`);
+    void navigate(`/copilot?session=${encodeURIComponent(id)}`);
   }
 
   async function onApprove(approved: boolean) {

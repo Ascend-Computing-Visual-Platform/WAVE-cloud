@@ -1,20 +1,11 @@
-import { motion } from "framer-motion";
 import { NavLink, useLocation } from "react-router-dom";
-import { cn } from "@/lib/utils";
-import { motionDuration, motionEase, useMotionEnabled } from "@/lib/motion";
-import { shellNavLinkClass, shellPillRadiusClass } from "./shellNavLinkClass";
-
-function NavLinkInner({ label, icon }: { label: string; icon: string }) {
-  return (
-    <>
-      <i
-        className={cn("far fa-fw w-5 text-center text-base", icon)}
-        aria-hidden
-      />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-    </>
-  );
-}
+import { useShellNavStore } from "@/stores/shellNavStore";
+import { ShellNavTooltip } from "./ShellNavRailUi";
+import {
+  shellNavItemIconClass,
+  shellNavItemLabelClass,
+  shellNavLinkClass,
+} from "./shellNavLinkClass";
 
 export function NavLinkItem({
   to,
@@ -33,58 +24,43 @@ export function NavLinkItem({
   matchPaths?: string[];
 }) {
   const location = useLocation();
-  const motionEnabled = useMotionEnabled();
+  const collapsed = useShellNavStore((s) => s.collapsed);
   const prefixActive =
     matchPaths?.some(
       (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
     ) ?? false;
 
+  const linkClass = (active: boolean) =>
+    shellNavLinkClass(active || prefixActive, undefined, collapsed);
+
+  const inner = () => (
+    <>
+      <i className={shellNavItemIconClass(icon)} aria-hidden />
+      <span className={shellNavItemLabelClass}>{label}</span>
+    </>
+  );
+
   if (external) {
     return (
-      <a
-        href={to}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={shellNavLinkClass(false)}
-        aria-label={label}
-      >
-        <NavLinkInner label={label} icon={icon} />
-      </a>
+      <ShellNavTooltip label={label}>
+        <a
+          href={to}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass(false)}
+          aria-label={label}
+        >
+          {inner()}
+        </a>
+      </ShellNavTooltip>
     );
   }
 
   return (
-    <NavLink
-      to={to}
-      end={end}
-      className={({ isActive }) =>
-        cn(
-          shellNavLinkClass(isActive || prefixActive, "relative"),
-          (isActive || prefixActive) && motionEnabled && "bg-transparent text-sidebar-accent-foreground",
-        )
-      }
-    >
-      {({ isActive }) => {
-        const active = isActive || prefixActive;
-        return (
-          <>
-            {active && motionEnabled ? (
-              <motion.span
-                layoutId="shell-nav-active"
-                className={cn(
-                  "pointer-events-none absolute inset-0 bg-sidebar-accent",
-                  shellPillRadiusClass,
-                )}
-                transition={{ duration: motionDuration.fast, ease: motionEase.m3 }}
-                aria-hidden
-              />
-            ) : null}
-            <span className="relative z-10 flex w-full items-center gap-3">
-              <NavLinkInner label={label} icon={icon} />
-            </span>
-          </>
-        );
-      }}
-    </NavLink>
+    <ShellNavTooltip label={label}>
+      <NavLink to={to} end={end} className={({ isActive }) => linkClass(isActive || prefixActive)}>
+        {inner()}
+      </NavLink>
+    </ShellNavTooltip>
   );
 }

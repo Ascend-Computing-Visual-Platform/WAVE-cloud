@@ -28,7 +28,7 @@ export type AnnotationTaskItem = {
   id: string;
   image_id: string;
   filename: string;
-  status: "pending" | "in_progress" | "completed" | "skipped" | string;
+  status: string;
 };
 
 export type PresignResponse = {

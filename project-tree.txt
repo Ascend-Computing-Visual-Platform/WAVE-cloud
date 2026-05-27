@@ -1,5 +1,5 @@
 WAVE-cloud
-# 目录快照（非自动生成）。coverage/、node_modules/、dist/ 等见 .gitignore，不在此列出。
+# 目录快照（非自动生成）。coverage/、node_modules/、dist/、.vite/、.pytest_cache/、v8.0.13/ 等见 .gitignore 或本地缓存，不在此列出。
 ├── .github
 │   ├── workflows
 │   │   └── ci.yml
@@ -91,8 +91,6 @@ WAVE-cloud
 │   │   ├── main.py
 │   │   ├── realtime.py
 │   │   └── storage_local.py
-│   ├── data
-│   │   └── app.db
 │   ├── scripts
 │   │   ├── copilot
 │   │   │   ├── echo_plan.py
@@ -147,8 +145,6 @@ WAVE-cloud
 │   ├── tenant-tiers.md
 │   └── ui.md
 ├── frontend
-│   ├── .vite
-│   │   └── deps
 │   ├── public
 │   │   ├── examples
 │   │   │   ├── ball-detection.svg
@@ -266,7 +262,6 @@ WAVE-cloud
 │   │   │   │   ├── textarea.tsx
 │   │   │   │   └── tooltip.tsx
 │   │   │   ├── wizard
-│   │   │   │   └── CreateProjectWizard.tsx
 │   │   │   ├── AppLayout.tsx
 │   │   │   ├── ConnectionBadge.tsx
 │   │   │   ├── ErrorBoundary.tsx
@@ -304,8 +299,8 @@ WAVE-cloud
 │   │   │   ├── Copilot
 │   │   │   │   └── index.tsx
 │   │   │   ├── Deploy
-│   │   │   │   ├── deployConfig.ts
 │   │   │   │   ├── DeployBatchPanel.tsx
+│   │   │   │   ├── deployConfig.ts
 │   │   │   │   ├── DeployDedicatedPanel.tsx
 │   │   │   │   ├── DeployEdgePanel.tsx
 │   │   │   │   ├── DeployOverviewPanel.tsx
@@ -319,23 +314,26 @@ WAVE-cloud
 │   │   │   │   ├── HomeHero.tsx
 │   │   │   │   ├── HomeQuickChips.tsx
 │   │   │   │   └── index.tsx
-│   │   │   ├── Projects
-│   │   │   │   ├── ProjectSettings
-│   │   │   │   │   ├── CollaboratorsTab.tsx
-│   │   │   │   │   └── DangerZoneTab.tsx
-│   │   │   │   ├── FolderSection.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── ProjectCard.tsx
-│   │   │   │   ├── ProjectConveyor.tsx
-│   │   │   │   ├── ProjectPageEmptyState.tsx
-│   │   │   │   ├── ProjectsListView.tsx
-│   │   │   │   └── ProjectTypeCard.tsx
 │   │   │   ├── Models
 │   │   │   │   ├── index.tsx
 │   │   │   │   ├── MyModelsEmptyState.tsx
 │   │   │   │   ├── MyModelsList.tsx
 │   │   │   │   ├── openSourceCatalog.ts
 │   │   │   │   └── OpenSourceModelsSection.tsx
+│   │   │   ├── Projects
+│   │   │   │   ├── ProjectSettings
+│   │   │   │   │   ├── CollaboratorsTab.tsx
+│   │   │   │   │   └── DangerZoneTab.tsx
+│   │   │   │   ├── CreateProjectModal.tsx
+│   │   │   │   ├── CreateProjectPage.tsx
+│   │   │   │   ├── FolderSection.tsx
+│   │   │   │   ├── index.tsx
+│   │   │   │   ├── ProjectCard.tsx
+│   │   │   │   ├── ProjectConveyor.tsx
+│   │   │   │   ├── ProjectPageEmptyState.tsx
+│   │   │   │   ├── ProjectsListView.tsx
+│   │   │   │   ├── ProjectTypeCard.tsx
+│   │   │   │   └── projectTypes.ts
 │   │   │   ├── Universe
 │   │   │   │   ├── Detail.tsx
 │   │   │   │   └── index.tsx
@@ -374,8 +372,8 @@ WAVE-cloud
 │   │   │   │   │   ├── useWorkflowCanvasHistory.ts
 │   │   │   │   │   ├── workflowBlockCatalog.ts
 │   │   │   │   │   ├── WorkflowCanvas.tsx
-│   │   │   │   │   ├── WorkflowCanvasControls.tsx
 │   │   │   │   │   ├── workflowCanvasConnection.ts
+│   │   │   │   │   ├── WorkflowCanvasControls.tsx
 │   │   │   │   │   ├── WorkflowCanvasProvider.tsx
 │   │   │   │   │   ├── WorkflowCanvasToolbar.tsx
 │   │   │   │   │   └── workflowStepSchemas.ts
@@ -384,13 +382,13 @@ WAVE-cloud
 │   │   │   │   │   ├── ChatMessageList.tsx
 │   │   │   │   │   └── ChatPanel.tsx
 │   │   │   │   ├── list
+│   │   │   │   │   ├── useWorkflowsList.ts
 │   │   │   │   │   ├── WorkflowCardContextMenu.tsx
 │   │   │   │   │   ├── WorkflowListCard.tsx
 │   │   │   │   │   ├── WorkflowListPreview.tsx
 │   │   │   │   │   ├── WorkflowListPreviewNodes.tsx
 │   │   │   │   │   ├── WorkflowListTable.tsx
-│   │   │   │   │   ├── WorkflowsListPage.tsx
-│   │   │   │   │   └── useWorkflowsList.ts
+│   │   │   │   │   └── WorkflowsListPage.tsx
 │   │   │   │   ├── run
 │   │   │   │   │   ├── useWorkflowRun.ts
 │   │   │   │   │   ├── WorkflowPreviewPanel.tsx
@@ -402,28 +400,28 @@ WAVE-cloud
 │   │   │   │   ├── useWorkflowEditorLoad.ts
 │   │   │   │   ├── WorkflowEditorPage.tsx
 │   │   │   │   └── WorkflowMainColumn.tsx
-│   │   │   ├── WorkspaceSettings
-│   │   │   │   ├── AccountLoginTab.tsx
-│   │   │   │   ├── BillingSettingsSection.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── InviteRoleMenu.tsx
-│   │   │   │   ├── JoinWorkspacePage.tsx
-│   │   │   │   ├── membersConstants.ts
-│   │   │   │   ├── MembersTab.tsx
-│   │   │   │   ├── planBillingConstants.ts
-│   │   │   │   ├── PlanBillingTab.tsx
-│   │   │   │   ├── PlanTierSection.tsx
-│   │   │   │   ├── RolesTab.tsx
-│   │   │   │   ├── SettingsRowIcon.tsx
-│   │   │   │   ├── TeamDetail.tsx
-│   │   │   │   ├── TeamsTab.tsx
-│   │   │   │   ├── TrashTab.tsx
-│   │   │   │   ├── useWorkspaceMembers.ts
-│   │   │   │   ├── WorkspaceComingSoonTab.tsx
-│   │   │   │   ├── WorkspaceSettingsLayout.tsx
-│   │   │   │   └── WorkspaceSettingsTitle.tsx
-│   │   │   └── Workspaces
-│   │   │       └── index.tsx
+│   │   │   ├── Workspaces
+│   │   │   │   └── index.tsx
+│   │   │   └── WorkspaceSettings
+│   │   │       ├── AccountLoginTab.tsx
+│   │   │       ├── BillingSettingsSection.tsx
+│   │   │       ├── index.tsx
+│   │   │       ├── InviteRoleMenu.tsx
+│   │   │       ├── JoinWorkspacePage.tsx
+│   │   │       ├── membersConstants.ts
+│   │   │       ├── MembersTab.tsx
+│   │   │       ├── planBillingConstants.ts
+│   │   │       ├── PlanBillingTab.tsx
+│   │   │       ├── PlanTierSection.tsx
+│   │   │       ├── RolesTab.tsx
+│   │   │       ├── SettingsRowIcon.tsx
+│   │   │       ├── TeamDetail.tsx
+│   │   │       ├── TeamsTab.tsx
+│   │   │       ├── TrashTab.tsx
+│   │   │       ├── useWorkspaceMembers.ts
+│   │   │       ├── WorkspaceComingSoonTab.tsx
+│   │   │       ├── WorkspaceSettingsLayout.tsx
+│   │   │       └── WorkspaceSettingsTitle.tsx
 │   │   ├── socket
 │   │   │   └── socketClient.ts
 │   │   ├── stores
@@ -431,7 +429,6 @@ WAVE-cloud
 │   │   │   ├── connectionStore.ts
 │   │   │   └── workflowStore.ts
 │   │   ├── styles
-│   │   │   ├── material
 │   │   │   └── tokens.css
 │   │   ├── types
 │   │   │   ├── api.ts
@@ -465,6 +462,7 @@ WAVE-cloud
 │   │   ├── workflowEditorJson.test.ts
 │   │   └── workflowSnapshot.test.ts
 │   ├── .gitignore
+│   ├── .npmrc
 │   ├── components.json
 │   ├── Dockerfile
 │   ├── eslint.config.js
@@ -481,11 +479,6 @@ WAVE-cloud
 │   ├── ci-integration.sh
 │   ├── ci-local.ps1
 │   └── ci-local.sh
-├── v8.0.13
-│   └── .vite
-│       └── deps
-│           ├── _metadata.json
-│           └── package.json
 ├── .dockerignore
 ├── .env
 ├── .env.development

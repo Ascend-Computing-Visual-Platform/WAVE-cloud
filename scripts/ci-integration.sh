@@ -111,7 +111,8 @@ export NPM_CONFIG_SASS_BINARY_SITE="https://npmmirror.com/mirrors/node-sass/"
 
 # 1. 前端体检（npmmirror 国内 npm 源）
 cd "$ROOT/frontend"
-npm ci
+# 不跑 postinstall：避免 copy-fontawesome 改写已提交的 public/fontawesome（pre-commit 会报 files were modified）
+npm ci --ignore-scripts
 npm run test
 npm run build
 test -f "$ROOT/frontend/dist/index.html"

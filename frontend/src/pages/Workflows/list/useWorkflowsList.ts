@@ -18,7 +18,7 @@ export function useWorkflowsList() {
 
   useEffect(() => {
     if (legacySlug) {
-      navigate(`/workflows/${encodeURIComponent(legacySlug)}`, { replace: true });
+      void navigate(`/workflows/${encodeURIComponent(legacySlug)}`, { replace: true });
     }
   }, [legacySlug, navigate]);
 
@@ -94,7 +94,7 @@ export function useWorkflowsList() {
     setCreating(true);
     try {
       const w = await createWorkflow("Custom Workflow", workspaceId);
-      navigate(`/workflows/${encodeURIComponent(w.url_slug)}`);
+      void navigate(`/workflows/${encodeURIComponent(w.url_slug)}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "创建工作流失败");
     } finally {

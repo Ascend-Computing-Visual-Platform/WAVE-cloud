@@ -446,7 +446,7 @@ class ProjectCollaborator(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     permission: Mapped[str] = mapped_column(String(16), default="read")
     added_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
+    added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
@@ -531,4 +531,7 @@ class SavedWorkflow(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
     )

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState, startTransition } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { createDeployKey } from "@/api/deploy";
+import { createDeployKey, listDeployKeys } from "@/api/deploy";
+import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -33,14 +34,43 @@ const DEPLOY_TYPE_CARDS: Array<{
   },
 ];
 
-const UNDEPLOYED_WORKFLOWS = [
-  { id: "wf-2", name: "Custom Workflow 2", edited: "约 2 天前" },
-  { id: "wf-1", name: "Custom Workflow", edited: "约 4 天前" },
-];
+function formatEditedAt(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const diff = Date.now() - d.getTime();
+  const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+  if (days < 1) return "今天";
+  if (days === 1) return "约 1 天前";
+  return `约 ${days} 天前`;
+}
 
 export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: DeployTab) => void }) {
   const navigate = useNavigate();
   const [listTab, setListTab] = useState<"deployed" | "pending">("pending");
+  const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
+  const [keyCount, setKeyCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [wfs, keys] = await Promise.all([listWorkflows(), listDeployKeys()]);
+      setWorkflows(wfs);
+      setKeyCount(keys.length);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "加载部署数据失败");
+      setWorkflows([]);
+      setKeyCount(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    startTransition(() => {
+      void loadOverview();
+    });
+  }, [loadOverview]);
 
   async function onCreateKey() {
     try {
@@ -153,58 +183,70 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               </a>
             </Button>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => void onCreateKey()}>
-              API Key
+              API Key{keyCount > 0 ? ` (${keyCount})` : ""}
               <i className="far fa-copy text-xs" aria-hidden />
             </Button>
-            <Button size="icon-sm" variant="outline" aria-label="新建部署" onClick={() => navigate("/workflows")}>
+            <Button size="icon-sm" variant="outline" aria-label="新建部署" onClick={() => { void navigate("/workflows"); }}>
               <i className="far fa-plus" aria-hidden />
             </Button>
           </div>
         </div>
 
         {listTab === "pending" ? (
-          <Card padding={false} className="overflow-hidden">
-            <table className="w-full border-collapse text-sm">
-              <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">名称</th>
-                  <th className="w-32 px-4 py-3 font-medium">编辑时间</th>
-                  <th className="w-20 px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {UNDEPLOYED_WORKFLOWS.map((row) => (
-                  <tr key={row.id} className="border-t border-border hover:bg-[var(--state-hover)]">
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        className="group flex min-w-0 items-center gap-3 text-left"
-                        onClick={() => navigate("/workflows")}
-                      >
-                        <i className="far fa-network-wired shrink-0 text-muted-foreground" aria-hidden />
-                        <span className="truncate font-medium text-foreground group-hover:underline">
-                          {row.name}
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{row.edited}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1">
-                        <Button size="icon-sm" variant="ghost" aria-label="复制">
-                          <i className="far fa-copy" aria-hidden />
-                        </Button>
-                        <Button size="icon-sm" variant="tonal" aria-label="部署">
-                          <i className="far fa-rocket" aria-hidden />
-                        </Button>
-                      </div>
-                    </td>
+          loading ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">加载中…</p>
+          ) : workflows.length === 0 ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">暂无工作流，请先创建工作流</p>
+          ) : (
+            <Card padding={false} className="overflow-hidden">
+              <table className="w-full border-collapse text-sm">
+                <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">名称</th>
+                    <th className="w-32 px-4 py-3 font-medium">编辑时间</th>
+                    <th className="w-20 px-4 py-3" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
+                </thead>
+                <tbody>
+                  {workflows.map((row) => (
+                    <tr key={row.id} className="border-t border-border hover:bg-[var(--state-hover)]">
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          className="group flex min-w-0 items-center gap-3 text-left"
+                          onClick={() => { void navigate(`/workflows/${row.url_slug}`); }}
+                        >
+                          <i className="far fa-network-wired shrink-0 text-muted-foreground" aria-hidden />
+                          <span className="truncate font-medium text-foreground group-hover:underline">
+                            {row.name}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {formatEditedAt(row.updated_at)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1">
+                          <Button
+                            size="icon-sm"
+                            variant="tonal"
+                            aria-label="部署"
+                            onClick={() => { void navigate(`/workflows/${row.url_slug}`); }}
+                          >
+                            <i className="far fa-rocket" aria-hidden />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )
         ) : (
-          <p className="py-12 text-center text-sm text-muted-foreground">暂无已部署项目</p>
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            暂无已部署项目（后端尚未记录部署状态）
+          </p>
         )}
       </div>
     </div>

@@ -14,6 +14,7 @@ from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, engine
 from app.db_migrate import (
+    ensure_project_collaborators_schema,
     ensure_saved_workflows_schema,
     ensure_tier_schema,
     ensure_training_jobs_schema,
@@ -37,7 +38,6 @@ from app.routers import (
     train,
     workflows_api,
     teams,
-    workflows,
     workspaces,
 )
 from app.services.tier_errors import (
@@ -74,6 +74,7 @@ async def lifespan(_: FastAPI):
     ensure_workspace_schema(engine)
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)
+    ensure_project_collaborators_schema(engine)
     ensure_tier_schema(engine)
     logger.info("app_started", database_url=get_settings().database_url.split("@")[-1])
     yield
@@ -206,7 +207,6 @@ api.include_router(
     custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
 )
 api.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-api.include_router(workflows.router, tags=["workflows"])
 app.include_router(api)
 
 
