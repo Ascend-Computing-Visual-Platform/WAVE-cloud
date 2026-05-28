@@ -1,0 +1,233 @@
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { notifyComingSoon } from "@/lib/uiFeedback";
+import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
+import { useProjectDataset } from "../shared/useProjectDataset";
+import { getLabelerName } from "./annotateBoardShared";
+
+type LabelerOption = {
+  id: string;
+  displayName: string;
+  email?: string;
+  avatarUrl?: string;
+  type: "member" | "service";
+};
+
+function getAvailableLabelers(): LabelerOption[] {
+  const username =
+    typeof localStorage !== "undefined" ? localStorage.getItem("username") ?? "You" : "You";
+  const email =
+    typeof localStorage !== "undefined" ? localStorage.getItem("user_email") ?? undefined : undefined;
+  const avatarUrl =
+    typeof localStorage !== "undefined" ? localStorage.getItem("avatar_url") ?? undefined : undefined;
+
+  return [
+    {
+      id: "current-user",
+      displayName: username,
+      email,
+      avatarUrl,
+      type: "member",
+    },
+    {
+      id: "roboflow-labeling",
+      displayName: "Roboflow Labeling",
+      type: "service",
+    },
+  ];
+}
+
+function findLabelerOptionByName(
+  labelers: LabelerOption[],
+  name: string,
+): LabelerOption | undefined {
+  return labelers.find((l) => l.displayName === name);
+}
+
+function resolveLabelerOptionId(labelers: LabelerOption[], labelerName: string): string {
+  return findLabelerOptionByName(labelers, labelerName)?.id ?? labelers[0]?.id ?? "current-user";
+}
+
+function LabelerOptionRow({
+  option,
+  selected,
+  onSelect,
+}: {
+  option: LabelerOption;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "m3-labeler-option w-full cursor-pointer rounded-[var(--radius-sm)] border border-transparent p-2 text-left transition-colors",
+        selected && "m3-labeler-option--selected",
+      )}
+      onClick={onSelect}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        {option.type === "service" ? (
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+            <i className="fas fa-bolt pt-px text-xs" aria-hidden />
+          </div>
+        ) : (
+          <Avatar size="sm" className="size-8 shrink-0">
+            {option.avatarUrl ? (
+              <AvatarImage src={option.avatarUrl} alt={option.displayName} />
+            ) : null}
+            <AvatarFallback className="text-xs font-semibold">
+              {option.displayName.charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-foreground">{option.displayName}</div>
+          {option.email ? (
+            <div className="truncate text-xs text-muted-foreground">{option.email}</div>
+          ) : null}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+export function ReassignJobDialog({
+  projectSlug,
+  batchId,
+  open,
+  onOpenChange,
+}: {
+  projectSlug: string;
+  batchId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  useProjectDataset(projectSlug);
+  const batch = getProjectBatch(projectSlug, batchId);
+  const labelers = useMemo(() => getAvailableLabelers(), []);
+  const currentLabeler = batch?.labeler ?? getLabelerName();
+
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState(() =>
+    resolveLabelerOptionId(labelers, currentLabeler),
+  );
+
+  useEffect(() => {
+    if (open) {
+      setSearch("");
+      setSelectedId(resolveLabelerOptionId(labelers, currentLabeler));
+    }
+  }, [open, currentLabeler, labelers]);
+
+  const filteredLabelers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return labelers;
+    return labelers.filter(
+      (l) =>
+        l.displayName.toLowerCase().includes(q) ||
+        (l.email?.toLowerCase().includes(q) ?? false),
+    );
+  }, [labelers, search]);
+
+  const selectedOption = labelers.find((l) => l.id === selectedId);
+  const hasChange = selectedOption != null && selectedOption.displayName !== currentLabeler;
+
+  const handleReassign = () => {
+    if (!selectedOption || !hasChange) return;
+    reassignBatchLabeler(projectSlug, batchId, selectedOption.displayName);
+    onOpenChange(false);
+  };
+
+  if (!batch) return null;
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="m3-reassign-dialog flex w-full flex-col gap-0 p-0 sm:max-w-md"
+      >
+        <div className="flex items-center justify-between border-b px-6 py-4">
+          <SheetTitle className="text-lg font-semibold">Reassign Job</SheetTitle>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full shadow-none"
+            aria-label="Close"
+            onClick={() => onOpenChange(false)}
+          >
+            <i className="fal fa-times" aria-hidden />
+          </Button>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4">
+          <div className="relative mb-4">
+            <i
+              className="far fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              placeholder="Search for team members..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 pl-9 text-sm shadow-none"
+            />
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+            <h2 className="mb-2 text-sm font-semibold text-foreground">Labelers</h2>
+            <div className="flex flex-col gap-1">
+              {filteredLabelers.map((option) => (
+                <LabelerOptionRow
+                  key={option.id}
+                  option={option}
+                  selected={selectedId === option.id}
+                  onSelect={() => setSelectedId(option.id)}
+                />
+              ))}
+              {filteredLabelers.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">No labelers found</p>
+              ) : null}
+            </div>
+
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="gap-2 shadow-none"
+                onClick={() => notifyComingSoon("Invite labeler")}
+              >
+                <i className="far fa-user-plus" aria-hidden />
+                Invite Labeler
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t px-6 py-4">
+          <Button
+            type="button"
+            size="sm"
+            className="w-full rounded-[var(--radius-full)] shadow-none"
+            disabled={!hasChange}
+            onClick={handleReassign}
+          >
+            Reassign Job
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
