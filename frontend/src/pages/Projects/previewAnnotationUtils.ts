@@ -93,8 +93,8 @@ export function getHandlePositions(bounds: Rect): { handle: ResizeHandle; x: num
   ];
 }
 
-export function findHandleAtPoint(pt: Point, bounds: Rect): ResizeHandle | null {
-  const half = HANDLE_HIT / 2;
+export function findHandleAtPoint(pt: Point, bounds: Rect, hitSize = HANDLE_HIT): ResizeHandle | null {
+  const half = hitSize / 2;
   for (const { handle, x, y } of getHandlePositions(bounds)) {
     if (Math.abs(pt.x - x) <= half && Math.abs(pt.y - y) <= half) return handle;
   }
@@ -145,6 +145,26 @@ export function calcDisplayedImageSize(
     return { w: containerW, h: containerW / imgAspect };
   }
   return { w: containerH * imgAspect, h: containerH };
+}
+
+/** 将屏幕像素长度换算为 SVG viewBox（原图像素）单位，使标注线宽/点大小在屏幕上保持稳定 */
+export function screenPxToImageUnits(
+  px: number,
+  imageSize: { w: number; h: number },
+  containerSize: { w: number; h: number },
+  zoom: number,
+): number {
+  if (!imageSize.w || !imageSize.h || !containerSize.w || !containerSize.h || zoom <= 0) {
+    return px;
+  }
+  const displayed = calcDisplayedImageSize(
+    containerSize.w,
+    containerSize.h,
+    imageSize.w,
+    imageSize.h,
+  );
+  const displayScale = displayed.w / imageSize.w;
+  return px / (displayScale * zoom);
 }
 
 const NAMED_LABEL_COLORS: Record<string, string> = {

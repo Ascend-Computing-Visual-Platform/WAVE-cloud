@@ -20,23 +20,71 @@ import {
 } from "./ProjectTemplateInlineCopilot";
 import "./project-template-editor.css";
 
+const INLINE_COPILOT_DEFAULT_WIDTH = 320;
+const INLINE_COPILOT_MARGIN = 8;
+const INLINE_COPILOT_GAP = 6;
+const INLINE_COPILOT_EST_HEIGHT = 152;
+
+function clampInlineCopilotPosition(
+  anchor: { top: number; bottom: number; left: number },
+  container: { width: number; height: number },
+): { top: number; left: number } {
+  const panelW = Math.min(INLINE_COPILOT_DEFAULT_WIDTH, container.width - INLINE_COPILOT_MARGIN * 2);
+  let left = anchor.left;
+  left = Math.max(
+    INLINE_COPILOT_MARGIN,
+    Math.min(left, container.width - panelW - INLINE_COPILOT_MARGIN),
+  );
+
+  const panelH = INLINE_COPILOT_EST_HEIGHT;
+  const spaceBelow = container.height - INLINE_COPILOT_MARGIN - (anchor.bottom + INLINE_COPILOT_GAP);
+  const spaceAbove = anchor.top - INLINE_COPILOT_GAP - INLINE_COPILOT_MARGIN;
+
+  let top: number;
+  if (spaceBelow >= panelH) {
+    // 优先：光标行下方，不遮挡当前行
+    top = anchor.bottom + INLINE_COPILOT_GAP;
+  } else if (spaceAbove >= panelH) {
+    // 下方不够：整面板移到光标行上方
+    top = anchor.top - panelH - INLINE_COPILOT_GAP;
+  } else if (spaceBelow >= spaceAbove) {
+    // 两侧都放不下完整面板：仍贴在光标下方，允许底部裁切
+    top = anchor.bottom + INLINE_COPILOT_GAP;
+  } else {
+    // 上方空间更大但仍不足：仍优先贴在光标下方，避免压到当前行
+    top = anchor.bottom + INLINE_COPILOT_GAP;
+  }
+
+  return { top, left };
+}
+
 function openInlineCopilotAtCursor(
   view: EditorView,
   wrapEl: Element | null,
-  setState: (s: { open: true; top: number; left: number } | { open: false }) => void,
+  setState: (
+    s:
+      | { open: true; top: number; left: number; anchorTop: number; anchorBottom: number }
+      | { open: false },
+  ) => void,
 ) {
   const pos = view.state.selection.main.head;
   const coords = view.coordsAtPos(pos);
   const wrapBox = wrapEl?.getBoundingClientRect();
   if (!coords || !wrapBox) {
-    setState({ open: true, top: 48, left: 16 });
+    setState({ open: true, top: 48, left: INLINE_COPILOT_MARGIN, anchorTop: 40, anchorBottom: 56 });
     return;
   }
-  setState({
-    open: true,
-    top: coords.bottom - wrapBox.top + 6,
-    left: coords.left - wrapBox.left,
-  });
+  const anchorTop = coords.top - wrapBox.top;
+  const anchorBottom = coords.bottom - wrapBox.top;
+  const { top, left } = clampInlineCopilotPosition(
+    {
+      top: anchorTop,
+      bottom: anchorBottom,
+      left: coords.left - wrapBox.left,
+    },
+    { width: wrapBox.width, height: wrapBox.height },
+  );
+  setState({ open: true, top, left, anchorTop, anchorBottom });
 }
 
 const cmBasicSetup = {
@@ -105,7 +153,8 @@ export function ProjectTemplateCodeEditor({
   }, [value]);
   const [editorHeight, setEditorHeight] = useState(280);
   const [copilotPos, setCopilotPos] = useState<
-    { open: true; top: number; left: number } | { open: false }
+    | { open: true; top: number; left: number; anchorTop: number; anchorBottom: number }
+    | { open: false }
   >({ open: false });
   const theme = useResolvedTheme();
 
@@ -282,9 +331,19 @@ export function ProjectTemplateCodeEditor({
         />
         {inlineCopilot && language === "xml" && inlineCopilotSubmit ? (
           <ProjectTemplateInlineCopilot
+            key={
+              copilotPos.open
+                ? `copilot-${copilotPos.top}-${copilotPos.left}`
+                : "copilot-closed"
+            }
             open={copilotPos.open}
             top={copilotPos.open ? copilotPos.top : 0}
             left={copilotPos.open ? copilotPos.left : 0}
+            anchorLine={
+              copilotPos.open
+                ? { top: copilotPos.anchorTop, bottom: copilotPos.anchorBottom }
+                : undefined
+            }
             onClose={() => setCopilotPos({ open: false })}
             onSubmit={inlineCopilotSubmit}
             busy={inlineCopilotBusy}

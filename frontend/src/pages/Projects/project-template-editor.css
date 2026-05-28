@@ -109,22 +109,29 @@
 
 .tpl-inline-copilot {
   border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
-  background: var(--popover, var(--card));
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 12%, transparent);
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: none;
   overflow: hidden;
+  height: 100%;
 }
 
 .tpl-inline-copilot__header {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--primary) 6%, var(--background));
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
   font-size: 11px;
   font-weight: 600;
   color: var(--foreground);
+  user-select: none;
+  touch-action: none;
+}
+
+.tpl-inline-copilot__header:active {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--card));
 }
 
 .tpl-inline-copilot__hint {
@@ -137,26 +144,37 @@
 .tpl-inline-copilot__input {
   display: block;
   width: 100%;
-  min-height: 52px;
-  resize: vertical;
+  min-height: 40px;
+  resize: none;
   border: none;
-  padding: 10px;
-  background: transparent;
+  padding: 8px 10px;
+  background: var(--card);
   color: var(--foreground);
   font-size: 12px;
   line-height: 1.5;
   outline: none;
+  box-shadow: none;
+  overflow: auto;
+}
+
+.tpl-inline-copilot__input:focus {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--card));
 }
 
 .tpl-inline-copilot__input::placeholder {
   color: var(--muted-foreground);
 }
 
+.tpl-inline-copilot__input:disabled {
+  background: color-mix(in srgb, var(--foreground) 3%, var(--card));
+  color: var(--muted-foreground);
+}
+
 .tpl-inline-copilot__error {
   margin: 0;
   padding: 6px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--destructive) 25%, transparent);
-  background: color-mix(in srgb, var(--destructive) 8%, transparent);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--destructive) 10%, var(--card));
   color: var(--destructive);
   font-size: 11px;
   line-height: 1.4;
@@ -167,8 +185,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--foreground) 3%, var(--card));
 }
 
 .tpl-inline-copilot__link {
@@ -177,14 +196,18 @@
   background: transparent;
   font-size: 11px;
   font-weight: 500;
-  color: var(--primary);
+  color: var(--muted-foreground);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .tpl-inline-copilot__link:hover {
-  text-decoration: underline;
+  color: var(--foreground);
+}
+
+.tpl-inline-copilot__link:active {
+  color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
 }
 
 .tpl-inline-copilot__btn {
@@ -196,21 +219,62 @@
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .tpl-inline-copilot__btn:hover {
-  background: var(--muted);
+  background: color-mix(in srgb, var(--foreground) 8%, var(--card));
+  color: var(--foreground);
+}
+
+.tpl-inline-copilot__btn:active {
+  background: color-mix(in srgb, var(--foreground) 12%, var(--card));
   color: var(--foreground);
 }
 
 .tpl-inline-copilot__btn--primary {
+  background: color-mix(in srgb, var(--primary) 88%, var(--card));
+  color: var(--primary-foreground);
+}
+
+.tpl-inline-copilot__btn--primary:hover:not(:disabled) {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 
-.tpl-inline-copilot__btn--primary:hover {
-  background: var(--primary);
+.tpl-inline-copilot__btn--primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 78%, var(--foreground));
   color: var(--primary-foreground);
-  opacity: 0.92;
+}
+
+.tpl-inline-copilot__btn--primary:disabled {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--card));
+  color: var(--muted-foreground);
+  cursor: not-allowed;
+}
+
+.tpl-inline-copilot__resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  cursor: se-resize;
+  touch-action: none;
+}
+
+.tpl-inline-copilot__resize-handle:hover {
+  color: var(--foreground);
+}
+
+.tpl-inline-copilot__resize-handle:active {
+  color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground));
 }
