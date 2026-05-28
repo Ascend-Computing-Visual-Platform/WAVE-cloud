@@ -1,22 +1,28 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "./BatchImagePreviewLightbox";
 import { AnnotationInstructionsSection } from "./AnnotationInstructionsSection";
 import { ReassignJobDialog } from "./ReassignJobDialog";
+import { RenameJobDialog } from "./RenameJobDialog";
 import {
   AnnotationJobProgressBar,
   LockChip,
   M3ImageTab,
   UserAvatarBadge,
-} from "./annotateBoardShared";
+} from "./AnnotateBoardUi";
 import {
-  formatRoboflowBatchTitle,
+  getBatchDisplayTitle,
   getLabelerName,
   type SortOption,
-} from "./annotateBoardShared";
-import { getBatchImages, getProjectBatch, type ProjectImage } from "../shared/projectDatasetStore";
+} from "./annotateBoardUtils";
+import {
+  getBatchImages,
+  getProjectBatch,
+  renameBatchDisplayName,
+  type ProjectImage,
+} from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { pe } from "../shared/projectM3Classes";
 import "./project-annotate-board.css";
@@ -42,6 +48,7 @@ export function AnnotationJobDetailView({
   onClose: () => void;
   onStartAnnotating: () => void;
 }) {
+  const { t } = useTranslation("projects");
   useProjectDataset(projectSlug);
   const batch = getProjectBatch(projectSlug, batchId);
   const allImages = getBatchImages(projectSlug, batchId);
@@ -49,8 +56,9 @@ export function AnnotationJobDetailView({
   const [sortBy] = useState<SortOption>("newest");
   const [previewImageId, setPreviewImageId] = useState<string | null>(null);
   const [reassignOpen, setReassignOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
 
-  const title = batch ? formatRoboflowBatchTitle(batch.createdAt) : "";
+  const title = batch ? getBatchDisplayTitle(batch) : "";
   const labeler = batch?.labeler ?? getLabelerName();
   const assignedAt = batch?.assignedAt ?? batch?.createdAt;
 
@@ -67,18 +75,6 @@ export function AnnotationJobDetailView({
   const previewImage = previewImageId ? allImages.find((img) => img.id === previewImageId) : null;
 
   if (!batch) return null;
-
-  const timelineDate = assignedAt
-    ? new Date(assignedAt).toLocaleString("en-US", {
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      })
-    : "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -97,8 +93,8 @@ export function AnnotationJobDetailView({
               variant="ghost"
               size="icon-xs"
               className="shrink-0 rounded-full shadow-none"
-              aria-label="Rename batch"
-              onClick={() => notifyComingSoon("Rename batch")}
+              aria-label={t("annotateBoard.renameBatch")}
+              onClick={() => setRenameOpen(true)}
             >
               <i className="far fa-pen-to-square text-xs text-muted-foreground" aria-hidden />
             </Button>
@@ -107,7 +103,7 @@ export function AnnotationJobDetailView({
         <div className="flex shrink-0 flex-row items-center gap-2">
           <Button type="button" size="sm" className="gap-2 rounded-[var(--radius-full)] shadow-none" onClick={onStartAnnotating}>
             <i className="far fa-object-group text-sm" aria-hidden />
-            Start Annotating
+            {t("annotateBoard.startAnnotating")}
           </Button>
           <Button
             type="button"
@@ -116,7 +112,7 @@ export function AnnotationJobDetailView({
             disabled
             className="gap-2 rounded-[var(--radius-full)] opacity-70 shadow-none"
           >
-            Submit for Review
+            {t("annotateBoard.jobDetail.submitForReview")}
             <LockChip />
           </Button>
           <Button
@@ -124,7 +120,7 @@ export function AnnotationJobDetailView({
             variant="ghost"
             size="icon-sm"
             className="rounded-full shadow-none"
-            aria-label="Close"
+            aria-label={t("annotateBoard.jobDetail.close")}
             onClick={onClose}
           >
             <i className="far fa-times" aria-hidden />
@@ -139,7 +135,7 @@ export function AnnotationJobDetailView({
           )}
         >
           <div>
-            <h3 className={pe.fieldLabel}>Progress</h3>
+            <h3 className={pe.fieldLabel}>{t("annotateBoard.jobDetail.progress")}</h3>
             <AnnotationJobProgressBar projectSlug={projectSlug} batchId={batchId} className="pt-2" />
           </div>
 
@@ -147,7 +143,7 @@ export function AnnotationJobDetailView({
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-row items-center justify-between">
-              <h3 className={pe.fieldLabel}>Assignment</h3>
+              <h3 className={pe.fieldLabel}>{t("annotateBoard.jobDetail.assignment")}</h3>
               <Button
                 type="button"
                 variant="ghost"
@@ -155,20 +151,20 @@ export function AnnotationJobDetailView({
                 className="h-auto px-1 text-primary shadow-none"
                 onClick={() => setReassignOpen(true)}
               >
-                <i className="fas fa-edit text-[10px]" aria-hidden /> Reassign
+                <i className="fas fa-edit text-[10px]" aria-hidden /> {t("annotateBoard.jobDetail.reassign")}
               </Button>
             </div>
             <div className="flex flex-row gap-3">
               <UserAvatarBadge name={labeler} />
               <div className="min-w-0 flex-1">
                 <div className="text-sm text-foreground">{labeler}</div>
-                <div className="font-mono text-xs text-muted-foreground">Labeler</div>
+                <div className="font-mono text-xs text-muted-foreground">{t("annotateBoard.labelerRole")}</div>
               </div>
             </div>
           </div>
 
           <div>
-            <h3 className={pe.fieldLabel}>Timeline</h3>
+            <h3 className={pe.fieldLabel}>{t("annotateBoard.jobDetail.timeline")}</h3>
             <div className="relative py-4 pl-1">
               <div
                 className="absolute bg-[var(--outline-variant)]"
@@ -178,9 +174,21 @@ export function AnnotationJobDetailView({
                 <UserAvatarBadge name={labeler} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-foreground">
-                    Job created and assigned to {labeler}.
+                    {t("annotateBoard.jobDetail.jobAssigned", { name: labeler })}
                   </p>
-                  <p className="font-mono text-xs text-muted-foreground">{timelineDate}</p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {assignedAt
+                      ? new Date(assignedAt).toLocaleString("zh-CN", {
+                      year: "numeric",
+                      month: "numeric",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                      hour12: false,
+                    })
+                      : "—"}
+                  </p>
                 </div>
               </div>
             </div>
@@ -198,13 +206,13 @@ export function AnnotationJobDetailView({
             >
               <M3ImageTab
                 active={imageTab === "unannotated"}
-                label="Unannotated"
+                label={t("annotateBoard.jobDetail.tabUnannotated")}
                 count={unannotatedCount}
                 onClick={() => setImageTab("unannotated")}
               />
               <M3ImageTab
                 active={imageTab === "annotated"}
-                label="Annotated"
+                label={t("annotateBoard.jobDetail.tabAnnotated")}
                 count={annotatedCount}
                 onClick={() => setImageTab("annotated")}
               />
@@ -220,7 +228,7 @@ export function AnnotationJobDetailView({
                         style={{ backgroundImage: `url("${img.previewUrl}")` }}
                         role="button"
                         tabIndex={0}
-                        aria-label={`Preview ${img.name}`}
+                        aria-label={t("annotateBoard.previewImage", { name: img.name })}
                         onClick={() => setPreviewImageId(img.id)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") setPreviewImageId(img.id);
@@ -238,7 +246,7 @@ export function AnnotationJobDetailView({
                       variant="secondary"
                       size="icon-xs"
                       className="absolute left-3 top-3 size-6 rounded-[var(--radius-xs)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
-                      aria-label="Preview image"
+                      aria-label={t("annotateBoard.jobDetail.previewImage")}
                       onClick={() => setPreviewImageId(img.id)}
                     >
                       <i className="fas fa-expand-alt text-[10px]" aria-hidden />
@@ -247,7 +255,14 @@ export function AnnotationJobDetailView({
                 ))}
               </ul>
               {filteredImages.length === 0 ? (
-                <p className={cn(pe.body, "py-12 text-center")}>No {imageTab} images</p>
+                <p className={cn(pe.body, "py-12 text-center")}>
+                  {t("annotateBoard.jobDetail.noTabImages", {
+                    tab:
+                      imageTab === "annotated"
+                        ? t("annotateBoard.jobDetail.tabAnnotatedShort")
+                        : t("annotateBoard.jobDetail.tabUnannotatedShort"),
+                  })}
+                </p>
               ) : null}
             </div>
           </div>
@@ -266,6 +281,15 @@ export function AnnotationJobDetailView({
         batchId={batchId}
         open={reassignOpen}
         onOpenChange={setReassignOpen}
+      />
+
+      <RenameJobDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        currentName={title}
+        onSubmit={(newName) => {
+          renameBatchDisplayName(projectSlug, batchId, newName);
+        }}
       />
     </div>
   );

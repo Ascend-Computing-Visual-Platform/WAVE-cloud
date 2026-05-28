@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import MDEditor from "@uiw/react-md-editor";
 import "@uiw/react-md-editor/markdown-editor.css";
 import ReactMarkdown from "react-markdown";
@@ -38,6 +39,7 @@ export function AnnotationInstructionsSection({
   projectSlug: string;
   batchId: string;
 }) {
+  const { t } = useTranslation(["projects", "common"]);
   useProjectDataset(projectSlug);
   const batch = getProjectBatch(projectSlug, batchId);
   const savedInstructions = batch?.instructions ?? "";
@@ -62,7 +64,7 @@ export function AnnotationInstructionsSection({
   if (editing) {
     return (
       <div className="pt-4">
-        <div className="text-base font-semibold">Instructions</div>
+        <div className="text-base font-semibold">{t("annotateBoard.instructionsSection.title")}</div>
         <div
           className="editAnnotationInstructions mt-2"
           data-color-mode={colorMode}
@@ -77,10 +79,10 @@ export function AnnotationInstructionsSection({
         </div>
         <div className="mt-2 flex flex-row justify-end gap-2">
           <Button type="button" variant="secondary" size="xs" onClick={handleCancel}>
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button type="button" size="xs" disabled={!hasChanges} onClick={handleSave}>
-            Save Instructions
+            {t("annotateBoard.instructionsSection.save")}
           </Button>
         </div>
       </div>
@@ -92,7 +94,7 @@ export function AnnotationInstructionsSection({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-row items-center justify-between">
-        <h3 className={pe.fieldLabel}>Instructions</h3>
+        <h3 className={pe.fieldLabel}>{t("annotateBoard.instructionsSection.title")}</h3>
         <Button
           type="button"
           variant="ghost"
@@ -103,7 +105,7 @@ export function AnnotationInstructionsSection({
             setEditing(true);
           }}
         >
-          <i className="fas fa-edit text-[10px]" aria-hidden /> Edit
+          <i className="fas fa-edit text-[10px]" aria-hidden /> {t("annotateBoard.instructionsSection.edit")}
         </Button>
       </div>
       {hasInstructions ? (
@@ -118,7 +120,7 @@ export function AnnotationInstructionsSection({
         </div>
       ) : (
         <div className={cn("border-l-2 pl-3", pe.outline, pe.body)}>
-          <p>No specific instructions were added when this job was assigned</p>
+          <p>{t("annotateBoard.instructionsSection.empty")}</p>
         </div>
       )}
     </div>
