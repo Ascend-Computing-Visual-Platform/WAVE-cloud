@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import type { ProjectImage } from "../shared/projectDatasetStore";
@@ -12,6 +13,8 @@ export function BatchImagePreviewLightbox({
   onClose: () => void;
   onDelete?: () => void;
 }) {
+  const { t } = useTranslation("projects");
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -21,10 +24,9 @@ export function BatchImagePreviewLightbox({
   }, [onClose]);
 
   useEffect(() => {
-    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = prev;
+      document.body.style.overflow = "";
     };
   }, []);
 
@@ -33,12 +35,12 @@ export function BatchImagePreviewLightbox({
       className="fixed inset-0 z-[100] flex items-center justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`预览 ${image.name}`}
+      aria-label={t("datasetPage.previewDialog", { name: image.name })}
     >
       <button
         type="button"
         className="absolute inset-0 bg-black/60"
-        aria-label="关闭预览"
+        aria-label={t("preview.close")}
         onClick={onClose}
       />
 
@@ -54,7 +56,7 @@ export function BatchImagePreviewLightbox({
           <button
             type="button"
             className="absolute -right-10 top-0 flex size-8 items-center justify-center rounded-full bg-card shadow-lg transition-colors hover:bg-[var(--state-hover)] md:-right-12"
-            aria-label="关闭预览"
+            aria-label={t("preview.close")}
             onClick={onClose}
           >
             <svg className="size-5 text-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
@@ -70,8 +72,8 @@ export function BatchImagePreviewLightbox({
                   "flex size-8 items-center justify-center rounded-full bg-red-500 shadow-lg",
                   "transition-all duration-200 hover:scale-110 hover:bg-red-600",
                 )}
-                title="删除图像"
-                aria-label="删除图像"
+                title={t("preview.deleteImage")}
+                aria-label={t("preview.deleteImage")}
                 onClick={onDelete}
               >
                 <i className="fas fa-trash text-sm text-white" aria-hidden />
