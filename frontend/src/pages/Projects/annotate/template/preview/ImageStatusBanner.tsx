@@ -1,20 +1,23 @@
+import { useTranslation } from "react-i18next";
 import { type ImageStatus } from "./previewAnnotationUtils";
 
 export function ImageStatusBanner({ status, onRetry }: { status: ImageStatus; onRetry: () => void }) {
+  const { t } = useTranslation("projects");
+
   if (status === "loaded" || status === "idle") return null;
 
   const messages: Record<string, string> = {
-    loading: "加载中...",
-    error: "图片加载失败",
-    timeout: "图片加载超时",
+    loading: t("preview.statusLoading"),
+    error: t("preview.statusError"),
+    timeout: t("preview.statusTimeout"),
   };
 
   return (
     <div className="tpl-preview-status-banner" role="alert">
-      <span>{messages[status] ?? "未知状态"}</span>
+      <span>{messages[status] ?? t("preview.statusUnknown")}</span>
       {(status === "error" || status === "timeout") && (
         <button type="button" className="tpl-preview-status-retry" onClick={onRetry}>
-          重试
+          {t("preview.retry")}
         </button>
       )}
     </div>
