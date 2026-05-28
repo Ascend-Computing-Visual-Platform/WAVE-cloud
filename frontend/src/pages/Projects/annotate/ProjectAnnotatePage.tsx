@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { listProjects } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -24,6 +25,7 @@ type LocationState = {
 };
 
 export function ProjectAnnotatePage() {
+  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
   const location = useLocation();
@@ -41,7 +43,11 @@ export function ProjectAnnotatePage() {
   const { confirmLeave } = useUnsavedAnnotationGuard(guardUnsaved);
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? "public";
+  const visibility = state.visibility ?? project?.visibility ?? "private";
+
+  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
+    setProject((current) => (current ? { ...current, ...patch } : current));
+  }
 
   useEffect(() => {
     if (!projectSlug) return;
@@ -107,6 +113,8 @@ export function ProjectAnnotatePage() {
           visibility={visibility}
           active="annotate"
           workspaceSlug={workspaceSlug}
+          updatedAt={project.updated_at}
+          onMetaChange={handleProjectMetaChange}
         />
       </ShellSecondarySidebar>
 
@@ -126,7 +134,7 @@ export function ProjectAnnotatePage() {
                     variant="ghost"
                     size="icon-sm"
                     className="rounded-full shadow-none"
-                    aria-label="返回标注看板"
+                    aria-label={t("backToAnnotateBoard")}
                     onClick={closeLabelBuilder}
                   >
                     <i className="far fa-arrow-left" aria-hidden />
@@ -134,7 +142,7 @@ export function ProjectAnnotatePage() {
                   <div className={pe.iconFrame}>
                     <i className="far fa-object-group" aria-hidden />
                   </div>
-                  <h1 className={pe.titleMd}>标注</h1>
+                  <h1 className={pe.titleMd}>{t("annotatePage.title")}</h1>
                 </div>
                 <ProjectTemplateTopControls
                   topTab={topTab}
