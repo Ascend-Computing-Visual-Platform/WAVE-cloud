@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import {
 import {
   getBatchImages,
   getImageAnnotations,
+  recordDatasetJobFromSave,
   saveImageAnnotations,
   type ProjectImage,
 } from "../../shared/projectDatasetStore";
@@ -40,10 +42,17 @@ type TopTab = "gallery" | "builder";
 
 export type { TopTab };
 
-const TOP_TABS = [
-  { id: "gallery" as const, label: "模板库" },
-  { id: "builder" as const, label: "模板构建" },
-] as const;
+function useTopTabs() {
+  const { t } = useTranslation("projects");
+  return useMemo(
+    () =>
+      [
+        { id: "gallery" as const, label: t("template.gallery") },
+        { id: "builder" as const, label: t("template.builder") },
+      ] as const,
+    [t],
+  );
+}
 
 function M3SegmentedButton<T extends string>({
   active,
@@ -86,6 +95,7 @@ function BatchImageNavigator({
   imageIndex: number;
   onIndexChange: (index: number) => void;
 }) {
+  const { t } = useTranslation("projects");
   if (!images.length) return null;
 
   const current = images[imageIndex];
@@ -100,7 +110,7 @@ function BatchImageNavigator({
         size="icon-xs"
         className="shrink-0 rounded-full shadow-none"
         disabled={!canPrev}
-        aria-label="上一张"
+        aria-label={t("template.prevImage")}
         onClick={() => onIndexChange(imageIndex - 1)}
       >
         <i className="far fa-chevron-left text-xs" aria-hidden />
@@ -117,7 +127,7 @@ function BatchImageNavigator({
         size="icon-xs"
         className="shrink-0 rounded-full shadow-none"
         disabled={!canNext}
-        aria-label="下一张"
+        aria-label={t("template.nextImage")}
         onClick={() => onIndexChange(imageIndex + 1)}
       >
         <i className="far fa-chevron-right text-xs" aria-hidden />
@@ -144,6 +154,8 @@ export function ProjectTemplateTopControls({
   onTopTabChange: (tab: TopTab) => void;
   annotationSubmit?: AnnotationSubmitConfig | null;
 }) {
+  const { t } = useTranslation("projects");
+  const topTabs = useTopTabs();
   const canSave = Boolean(annotationSubmit?.hasAnyUnsaved && !annotationSubmit.saveDisabled);
 
   return (
@@ -151,7 +163,7 @@ export function ProjectTemplateTopControls({
       <M3SegmentedButton<TopTab>
         active={topTab}
         onSelect={onTopTabChange}
-        items={TOP_TABS}
+        items={topTabs}
       />
       {annotationSubmit ? (
         <Button
@@ -162,7 +174,7 @@ export function ProjectTemplateTopControls({
           onClick={annotationSubmit.onSubmit}
         >
           <i className="far fa-check text-xs" aria-hidden />
-          保存标注
+          {t("template.saveAnnotations")}
         </Button>
       ) : null}
     </div>
@@ -182,6 +194,7 @@ export function ProjectTemplateBuilder({
   batchId?: string;
   onSubmitConfigChange?: (config: AnnotationSubmitConfig | null) => void;
 }) {
+  const { t } = useTranslation("projects");
   useProjectDataset(projectSlug);
 
   const [templateXml, setTemplateXml] = useState(DEFAULT_TEMPLATE);
@@ -233,7 +246,7 @@ export function ProjectTemplateBuilder({
 
   const handleSubmitAnnotations = useCallback(() => {
     if (!projectSlug || !useUploadImages) {
-      toast.error("当前没有可保存的图像");
+      toast.error(t("template.noImageToSave"));
       return;
     }
 
@@ -253,6 +266,7 @@ export function ProjectTemplateBuilder({
 
     let savedImageCount = 0;
     let savedPolygonCount = 0;
+    const savedChanges: { imageId: string; polygonCount: number }[] = [];
 
     for (const img of batchImages) {
       const working = mergedWorking[img.id] ?? getImageAnnotations(projectSlug, img.id);
@@ -267,24 +281,34 @@ export function ProjectTemplateBuilder({
       saveImageAnnotations(projectSlug, img.id, working);
       savedImageCount += 1;
       savedPolygonCount += working.length;
+      savedChanges.push({ imageId: img.id, polygonCount: working.length });
     }
 
     if (savedImageCount === 0) {
-      toast.info("没有需要保存的修改");
+      toast.info(t("template.noChangesToSave"));
       return;
+    }
+
+    if (batchId) {
+      recordDatasetJobFromSave(projectSlug, batchId, savedChanges);
     }
 
     setWorkingByImageId(mergedWorking);
     toast.success(
       savedPolygonCount > 0
-        ? `已保存 ${savedImageCount} 张图像，共 ${savedPolygonCount} 处标注`
-        : `已保存 ${savedImageCount} 张图像（无标注）`,
+        ? t("template.saveSuccessWithPolygons", {
+            imageCount: savedImageCount,
+            polygonCount: savedPolygonCount,
+          })
+        : t("template.saveSuccessNoPolygons", { imageCount: savedImageCount }),
     );
   }, [
     annotationOutputJson,
     batchImages,
+    batchId,
     currentBatchImage,
     projectSlug,
+    t,
     useUploadImages,
     workingByImageId,
   ]);
@@ -363,9 +387,9 @@ export function ProjectTemplateBuilder({
           <div className={pe.iconFrame}>
             <i className="far fa-grid-2" aria-hidden />
           </div>
-          <p className="text-base font-medium text-foreground">模板库即将上线</p>
+          <p className="text-base font-medium text-foreground">{t("template.galleryComingSoon")}</p>
           <p className="max-w-md text-sm text-muted-foreground">
-            可从常用计算机视觉任务模板快速开始；当前请使用「模板构建」自定义配置。
+            {t("template.galleryComingSoonDesc")}
           </p>
         </div>
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   getAnnotationResultsParseError,
   getTaskDataParseError,
@@ -30,6 +31,7 @@ export function ProjectTemplateDataPanel({
   onToggleCollapsed: () => void;
   layoutKey?: string | number;
 }) {
+  const { t } = useTranslation("projects");
   const [inputError, setInputError] = useState<string | null>(null);
   const [outputError, setOutputError] = useState<string | null>(null);
 
@@ -49,11 +51,11 @@ export function ProjectTemplateDataPanel({
         <button
           type="button"
           className="tpl-data-panel__expand-btn"
-          aria-label="展开 Data Input / Output"
+          aria-label={t("templateDataPanel.expand")}
           onClick={onToggleCollapsed}
         >
           <i className="far fa-chevron-up text-[10px]" aria-hidden />
-          <span>Data Input / Output</span>
+          <span>{t("templateDataPanel.panelTitle")}</span>
         </button>
       </div>
     );
@@ -63,14 +65,14 @@ export function ProjectTemplateDataPanel({
     <div className="tpl-data-panel">
       <div className="tpl-data-panel__header">
         <div className="tpl-data-panel__titles">
-          <span className="tpl-data-panel__title">Data Input</span>
+          <span className="tpl-data-panel__title">{t("templateDataPanel.dataInput")}</span>
           <span className="tpl-data-panel__title-divider" aria-hidden />
-          <span className="tpl-data-panel__title">Data Output</span>
+          <span className="tpl-data-panel__title">{t("templateDataPanel.dataOutput")}</span>
         </div>
         <button
           type="button"
           className="tpl-data-panel__collapse-btn"
-          aria-label="折叠面板"
+          aria-label={t("templateDataPanel.collapse")}
           onClick={onToggleCollapsed}
         >
           <i className="far fa-chevron-down text-[10px]" aria-hidden />
@@ -83,7 +85,7 @@ export function ProjectTemplateDataPanel({
             value={taskDataJson}
             onChange={handleInputChange}
             language="json"
-            title="Data Input"
+            title={t("templateDataPanel.dataInput")}
             hideHeader
             borderless
             showLint
@@ -99,7 +101,7 @@ export function ProjectTemplateDataPanel({
             value={annotationOutputJson}
             onChange={handleOutputChange}
             language="json"
-            title="Data Output"
+            title={t("templateDataPanel.dataOutput")}
             hideHeader
             borderless
             showLint

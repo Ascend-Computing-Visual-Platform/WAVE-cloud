@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -47,6 +48,7 @@ export function ProjectTemplatePreview({
   annotationResults?: LabelStudioPolygonResult[];
   onAnnotationsChange?: (results: LabelStudioPolygonResult[]) => void;
 }) {
+  const { t } = useTranslation("projects");
   const [parsed, setParsed] = useState<ParsedTemplate | null>(null);
   const [apiImageUrl, setApiImageUrl] = useState<string>(FALLBACK_IMAGE);
   const displayImageUrl = taskImageUrl ?? apiImageUrl;
@@ -156,7 +158,7 @@ export function ProjectTemplatePreview({
   );
 
   const title =
-    (hasTemplateXml ? parsedFromXml?.title : parsed?.title) ?? "Label the image with polygons";
+    (hasTemplateXml ? parsedFromXml?.title : parsed?.title) ?? t("preview.defaultTitle");
   const templateMeta = hasTemplateXml ? parsedFromXml : parsed;
   const xmlParseFailed = hasTemplateXml && parsedFromXml === null;
   const labels = useMemo(() => {
@@ -292,28 +294,32 @@ export function ProjectTemplatePreview({
 
   const hintText = (() => {
     if (labels.length === 0) {
-      if (xmlParseFailed) return "XML 存在语法错误，请先修复后再添加标签";
-      return "点击「添加标签」或在 XML 中添加 <Label> 后开始标注";
+      if (xmlParseFailed) return t("preview.hintXmlError");
+      return t("preview.hintAddLabel");
     }
     if (modeTool === "polygon" && isActivelyDrawing) {
-      if (isNearFirst) return "点击起点闭合多边形";
-      return "继续点击放置顶点，右键删除上一个点，Esc 取消";
+      if (isNearFirst) return t("preview.hintClosePolygon");
+      return t("preview.hintDrawPolygon");
     }
     if (modeTool === "polygon") {
-      if (!canDraw) return "请先点击标签以选择绘制类别";
+      if (!canDraw) return t("preview.hintSelectLabel");
       const marked = displayPolygons.length;
-      const markedHint = marked > 0 ? `，已标记 ${marked} 处` : "";
-      return `使用「${drawLabel?.name ?? ""}」绘制多边形，点击标签切换类别${markedHint}`;
+      const markedHint =
+        marked > 0 ? t("preview.markedCountSuffix", { count: marked }) : "";
+      return t("preview.hintDrawPolygonActive", {
+        label: drawLabel?.name ?? "",
+        markedHint,
+      });
     }
     if (modeTool === "move" && edgeSnap) {
-      return "点击吸附点在此边添加新节点";
+      return t("preview.hintAddNode");
     }
     if (modeTool === "move" && selectedPolygonIds.size > 0) {
-      return "靠近边线出现吸附点可添加节点；拖动标注平移，拖动顶点调整形状，Delete 删除";
+      return t("preview.hintEditShape");
     }
-    if (modeTool === "move") return "靠近边线出现吸附点可添加节点；拖动框选或点击标注选中";
-    if (modeTool === "pan") return "拖动平移图片";
-    return "点击标签切换显示，可多选；数字键 1–9 快捷切换";
+    if (modeTool === "move") return t("preview.hintMoveSelect");
+    if (modeTool === "pan") return t("preview.hintPan");
+    return t("preview.hintToggleLabels");
   })();
 
   return (
@@ -327,10 +333,10 @@ export function ProjectTemplatePreview({
                 "inline-block size-2 rounded-full",
                 health.status === "ready" ? "bg-green-500" : "bg-yellow-500",
               )}
-              title={`预览状态: ${health.status}`}
+              title={t("preview.previewStatus", { status: health.status })}
             />
           )}
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="全屏预览">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("preview.fullscreen")}>
             <i className="far fa-expand text-xs" aria-hidden />
           </Button>
         </div>
@@ -360,7 +366,7 @@ export function ProjectTemplatePreview({
                 <img
                   key={taskImageUrl ?? `api-${imageKey}`}
                   crossOrigin={displayImageUrl.startsWith("blob:") ? undefined : "anonymous"}
-                  alt="预览图"
+                  alt={t("preview.imageAlt")}
                   src={displayImageUrl}
                   onLoadStart={handleImageLoadStart}
                   onLoad={handleImageLoad}
