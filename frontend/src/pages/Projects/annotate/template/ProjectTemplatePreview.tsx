@@ -11,13 +11,13 @@ import {
 } from "@/api/projectPreview";
 import { type LabelStudioPolygonResult } from "@/lib/previewAnnotations";
 import { parseProjectTemplateXml } from "@/lib/projectTemplateXml";
-import { type ImageStatus } from "./previewAnnotationUtils";
-import { resolveLabelColor } from "./previewAnnotationUtils";
-import { usePreviewAnnotation } from "./usePreviewAnnotation";
-import { PreviewToolbar } from "./PreviewToolbar";
-import { ImageStatusBanner } from "./ImageStatusBanner";
-import { PreviewAnnotationSvg } from "./PreviewAnnotationSvg";
-import { PreviewLabelList } from "./PreviewLabelList";
+import { type ImageStatus } from "./preview/previewAnnotationUtils";
+import { resolveLabelColor } from "./preview/previewAnnotationUtils";
+import { usePreviewAnnotation } from "./preview/usePreviewAnnotation";
+import { PreviewToolbar } from "./preview/PreviewToolbar";
+import { ImageStatusBanner } from "./preview/ImageStatusBanner";
+import { PreviewAnnotationSvg } from "./preview/PreviewAnnotationSvg";
+import { PreviewLabelList } from "./preview/PreviewLabelList";
 import "./project-template-preview.css";
 
 const FALLBACK_IMAGE =
@@ -31,6 +31,7 @@ export function ProjectTemplatePreview({
   projectSlug,
   taskImageUrl,
   templateXml,
+  skipApiImageLoad = false,
   onRemoveLabel,
   onAddLabel,
   annotationResults,
@@ -40,6 +41,7 @@ export function ProjectTemplatePreview({
   projectSlug?: string;
   taskImageUrl?: string | null;
   templateXml?: string;
+  skipApiImageLoad?: boolean;
   onRemoveLabel?: (labelValue: string) => void;
   onAddLabel?: () => void;
   annotationResults?: LabelStudioPolygonResult[];
@@ -53,7 +55,8 @@ export function ProjectTemplatePreview({
   const [health, setHealth] = useState<PreviewHealthResponse | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchSeqRef = useRef(0);
-  const [imageSize, setImageSize] = useState<{ w: number; h: number }>({ w: 996, h: 668 });
+  const [imageSize, setImageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
   const imageWrapRef = useRef<HTMLDivElement>(null);
 
   const safeLog = useCallback(
@@ -82,7 +85,7 @@ export function ProjectTemplatePreview({
   }, [workspaceSlug, projectSlug, safeLog]);
 
   useEffect(() => {
-    if (!workspaceSlug || !projectSlug) return;
+    if (skipApiImageLoad || !workspaceSlug || !projectSlug) return;
     let cancelled = false;
     fetchSeqRef.current += 1;
     const mySeq = fetchSeqRef.current;
@@ -106,7 +109,7 @@ export function ProjectTemplatePreview({
     return () => {
       cancelled = true;
     };
-  }, [workspaceSlug, projectSlug, safeLog]);
+  }, [workspaceSlug, projectSlug, safeLog, skipApiImageLoad]);
 
   useEffect(() => {
     if (imageStatus !== "loading") return;
@@ -221,6 +224,8 @@ export function ProjectTemplatePreview({
   } = usePreviewAnnotation({
     labels,
     imageSize,
+    imageUrl: displayImageUrl,
+    loadedImageUrl,
     annotationResults,
     onAnnotationsChange,
     templateLabelsName,
@@ -228,15 +233,21 @@ export function ProjectTemplatePreview({
     imageWrapRef,
   });
 
+  const handleImageLoadStart = useCallback(() => {
+    setImageSize({ w: 0, h: 0 });
+    setLoadedImageUrl(null);
+  }, []);
+
   const handleImageLoad = useCallback(
     (e: React.SyntheticEvent<HTMLImageElement>) => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       setImageStatus("loaded");
       const img = e.currentTarget;
       setImageSize({ w: img.naturalWidth, h: img.naturalHeight });
+      setLoadedImageUrl(displayImageUrl);
       safeLog("image_loaded");
     },
-    [safeLog],
+    [displayImageUrl, safeLog],
   );
 
   const handleImageError = useCallback(() => {
@@ -348,9 +359,10 @@ export function ProjectTemplatePreview({
               >
                 <img
                   key={taskImageUrl ?? `api-${imageKey}`}
-                  crossOrigin="anonymous"
+                  crossOrigin={displayImageUrl.startsWith("blob:") ? undefined : "anonymous"}
                   alt="预览图"
                   src={displayImageUrl}
+                  onLoadStart={handleImageLoadStart}
                   onLoad={handleImageLoad}
                   onError={handleImageError}
                   draggable={false}
