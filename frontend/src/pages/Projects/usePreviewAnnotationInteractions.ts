@@ -6,6 +6,7 @@ import {
   type Rect,
   type ResizeHandle,
   CLOSE_THRESHOLD,
+  HANDLE_HIT,
   computeResizedBounds,
   distance,
   findHandleAtPoint,
@@ -49,6 +50,7 @@ interface UsePreviewAnnotationInteractionsOptions {
   canDraw: boolean;
   isPolygonTool: boolean;
   isDragging: boolean;
+  pxToUnit: (px: number) => number;
   setMousePos: Dispatch<SetStateAction<Point | null>>;
   setSelectionRect: Dispatch<SetStateAction<Rect | null>>;
   setIsDragging: Dispatch<SetStateAction<boolean>>;
@@ -74,6 +76,7 @@ export function usePreviewAnnotationInteractions({
   canDraw,
   isPolygonTool,
   isDragging,
+  pxToUnit,
   setMousePos,
   setSelectionRect,
   setIsDragging,
@@ -158,7 +161,7 @@ export function usePreviewAnnotationInteractions({
 
       if (modeTool === "move") {
         if (selectionBounds) {
-          const handle = findHandleAtPoint(pt, selectionBounds);
+          const handle = findHandleAtPoint(pt, selectionBounds, pxToUnit(HANDLE_HIT));
           if (handle) {
             beginResize(e, handle);
             return;
@@ -195,6 +198,7 @@ export function usePreviewAnnotationInteractions({
       pan,
       toSvgPoint,
       selectionBounds,
+      pxToUnit,
       beginResize,
       didDragRef,
       suppressClickRef,
@@ -331,7 +335,7 @@ export function usePreviewAnnotationInteractions({
 
       if (drawingPoints.length >= 3) {
         const first = drawingPoints[0];
-        if (distance(pt, first) < CLOSE_THRESHOLD) {
+        if (distance(pt, first) < pxToUnit(CLOSE_THRESHOLD)) {
           if (!drawLabel) return;
           setCompletedPolygons((prev) => [
             ...prev,
@@ -359,6 +363,7 @@ export function usePreviewAnnotationInteractions({
       canDraw,
       drawingPoints,
       drawLabel,
+      pxToUnit,
       setSelectedPolygonIds,
       setCompletedPolygons,
       setDrawingPoints,
