@@ -196,7 +196,7 @@ export function WorkspaceMembersTab() {
                             aria-label={t("memberActions")}
                             onClick={() => notifyComingSoon(t("memberActions"))}
                           >
-                            <i className="fal fa-ellipsis-v" aria-hidden />
+                            <i className="fas fa-ellipsis-v" aria-hidden />
                           </button>
                         </td>
                       </tr>

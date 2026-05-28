@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { VisionEventsChipFilter } from "./VisionEventsM3";
-import { ve } from "./visionEventsM3Classes";
+import { ve } from "./visionEventsUiClasses";
 
 export function VisionEventsSearchTab({
   useCase,

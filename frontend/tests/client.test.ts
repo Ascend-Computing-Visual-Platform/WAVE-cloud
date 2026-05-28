@@ -71,15 +71,15 @@ describe("API collection paths", () => {
 
   beforeEach(() => {
     requestedUrls.length = 0;
-    api.defaults.adapter = async (config) => {
+    api.defaults.adapter = (config) => {
       requestedUrls.push(config.url);
-      return {
+      return Promise.resolve({
         config,
         data: { ok: true, data: [] },
         headers: {},
         status: 200,
         statusText: "OK",
-      };
+      });
     };
   });
 

@@ -1,5 +1,12 @@
 import type { Diagnostic } from "@codemirror/lint";
 
+/** 最小合法 Label Studio 模板骨架（无 Label 子项） */
+export const MIN_PROJECT_TEMPLATE_XML = `<View>
+  <Image name="image" value="$image"/>
+  <PolygonLabels name="label" toName="image"/>
+</View>
+`;
+
 /** Label Studio 配置中常见标签（非完整列表，未知标签仅警告） */
 const KNOWN_LS_TAGS = new Set([
   "View",
@@ -26,6 +33,7 @@ const KNOWN_LS_TAGS = new Set([
   "Polygon",
   "PolygonLabels",
   "PolygonLabel",
+  "Label",
   "KeyPoint",
   "KeyPointLabels",
   "KeyPointLabel",
@@ -107,10 +115,15 @@ function xmlParseDiagnostics(text: string): Diagnostic[] {
   ];
 }
 
-function findTagOpenPosition(text: string, tagName: string): number {
-  const re = new RegExp(`<${tagName}(\\s|>|/)`, "i");
-  const match = re.exec(text);
-  return match?.index ?? 0;
+function findTagOpenPosition(text: string, tagName: string, occurrence = 0): number {
+  const re = new RegExp(`<${tagName}(\\s|>|/)`, "gi");
+  let match: RegExpExecArray | null;
+  let count = 0;
+  while ((match = re.exec(text)) !== null) {
+    if (count === occurrence) return match.index;
+    count++;
+  }
+  return 0;
 }
 
 function labelStudioStructureDiagnostics(text: string): Diagnostic[] {
@@ -137,13 +150,16 @@ function labelStudioStructureDiagnostics(text: string): Diagnostic[] {
   }
 
   const elements = root.getElementsByTagName("*");
+  const tagOccurrence = new Map<string, number>();
   for (let i = 0; i < elements.length; i++) {
     const el = elements.item(i);
     if (!el) continue;
     const name = el.localName;
     if (!name || KNOWN_LS_TAGS.has(name)) continue;
 
-    const from = findTagOpenPosition(text, name);
+    const occurrence = tagOccurrence.get(name) ?? 0;
+    tagOccurrence.set(name, occurrence + 1);
+    const from = findTagOpenPosition(text, name, occurrence);
     diagnostics.push({
       from,
       to: Math.min(text.length, from + name.length + 1),
@@ -199,4 +215,209 @@ export function lintProjectTemplateXml(text: string): Diagnostic[] {
 export function getFirstProjectTemplateXmlError(text: string): string | null {
   const issue = lintProjectTemplateXml(text).find((d) => d.severity === "error");
   return issue?.message ?? null;
+}
+
+export interface ParsedProjectTemplate {
+  title: string;
+  labels: Array<{ value: string; background: string }>;
+  labels_name: string;
+  image_name: string;
+  image_value: string;
+}
+
+const LABEL_VALUE_TAGS = new Set([
+  "Label",
+  "PolygonLabel",
+  "RectangleLabel",
+  "BrushLabel",
+  "EllipseLabel",
+  "KeyPointLabel",
+  "Choice",
+]);
+
+function localName(tag: string): string {
+  return tag.includes("}") ? tag.split("}").pop()! : tag;
+}
+
+/** 客户端解析 Label Studio 模板 XML（与后端 preview 解析对齐） */
+export function parseProjectTemplateXml(xmlText: string): ParsedProjectTemplate | null {
+  if (!xmlText.trim()) return null;
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if (doc.querySelector("parsererror")) return null;
+
+  let title = "标注预览";
+  const labels: Array<{ value: string; background: string }> = [];
+  let image_name = "image";
+  let image_value = "$image";
+  let labels_name = "label";
+
+  for (const elem of doc.getElementsByTagName("*")) {
+    const tag = localName(elem.tagName);
+    if (tag === "Header") {
+      const headerVal = elem.getAttribute("value") ?? "";
+      if (headerVal) title = headerVal;
+    }
+    if (
+      tag === "PolygonLabels" ||
+      tag === "RectangleLabels" ||
+      tag === "BrushLabels" ||
+      tag === "EllipseLabels" ||
+      tag === "KeyPointLabels" ||
+      tag === "Choices"
+    ) {
+      const name = elem.getAttribute("name") ?? "";
+      if (name) {
+        labels_name = name;
+        if (title === "标注预览") title = `配置 ${name}`;
+      }
+    }
+    if (LABEL_VALUE_TAGS.has(tag)) {
+      const value = elem.getAttribute("value") ?? "";
+      const bg = elem.getAttribute("background") ?? elem.getAttribute("color") ?? "#3b82f6";
+      if (value) labels.push({ value, background: bg });
+    }
+    if (tag === "Image") {
+      image_name = elem.getAttribute("name") ?? image_name;
+      image_value = elem.getAttribute("value") ?? image_value;
+    }
+  }
+
+  return { title, labels, labels_name, image_name, image_value };
+}
+
+function escapeXmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+}
+
+function formatProjectTemplateElement(el: Element, depth: number): string {
+  const indent = "  ".repeat(depth);
+  const tag = localName(el.tagName);
+
+  const attrs: string[] = [];
+  for (let i = 0; i < el.attributes.length; i++) {
+    const attr = el.attributes.item(i);
+    if (!attr || attr.name.startsWith("xmlns")) continue;
+    attrs.push(`${attr.name}="${escapeXmlAttr(attr.value)}"`);
+  }
+  const attrStr = attrs.length ? ` ${attrs.join(" ")}` : "";
+
+  const childElements = Array.from(el.children);
+  if (childElements.length === 0) {
+    return `${indent}<${tag}${attrStr}/>`;
+  }
+
+  const inner = childElements.map((child) => formatProjectTemplateElement(child, depth + 1)).join("\n");
+  return `${indent}<${tag}${attrStr}>\n${inner}\n${indent}</${tag}>`;
+}
+
+/** 将模板 XML 格式化为缩进结构，不保留空行 */
+export function formatProjectTemplateXml(xmlText: string): string {
+  if (!xmlText.trim()) return xmlText;
+
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if (doc.querySelector("parsererror")) return xmlText;
+
+  const root = doc.documentElement;
+  if (!root) return xmlText;
+
+  return `${formatProjectTemplateElement(root, 0)}\n`;
+}
+
+const LABELS_CONTAINER_TAGS = new Set([
+  "PolygonLabels",
+  "RectangleLabels",
+  "BrushLabels",
+  "EllipseLabels",
+  "KeyPointLabels",
+  "Choices",
+]);
+
+const ADD_LABEL_COLORS = ["blue", "red", "green", "orange", "purple", "#14b8a6", "#f59e0b"];
+
+function labelChildTagForContainer(container: Element): string {
+  const existingChild = Array.from(container.children).find((child) =>
+    LABEL_VALUE_TAGS.has(localName(child.tagName)),
+  );
+  if (existingChild) return localName(existingChild.tagName);
+  if (localName(container.tagName) === "Choices") return "Choice";
+  return "Label";
+}
+
+function uniqueLabelValue(existing: Set<string>, preferred?: string): string {
+  if (preferred && !existing.has(preferred)) return preferred;
+  let n = existing.size + 1;
+  while (existing.has(`Label ${n}`)) n += 1;
+  return `Label ${n}`;
+}
+
+/** 向模板 XML 的 Labels 容器中追加一个标签 */
+export function addLabelToTemplateXml(
+  xmlText: string,
+  options?: { value?: string; background?: string },
+): string {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if (doc.querySelector("parsererror")) return xmlText;
+
+  let container: Element | null = null;
+  for (const elem of doc.getElementsByTagName("*")) {
+    if (LABELS_CONTAINER_TAGS.has(localName(elem.tagName))) {
+      container = elem;
+      break;
+    }
+  }
+
+  const root = doc.documentElement;
+  if (!root) return xmlText;
+
+  if (!container) {
+    let imageName = "image";
+    for (const elem of doc.getElementsByTagName("*")) {
+      if (localName(elem.tagName) === "Image") {
+        imageName = elem.getAttribute("name") ?? imageName;
+        break;
+      }
+    }
+    container = doc.createElement("PolygonLabels");
+    container.setAttribute("name", "label");
+    container.setAttribute("toName", imageName);
+    root.appendChild(container);
+  }
+
+  const existing = new Set<string>();
+  for (const elem of doc.getElementsByTagName("*")) {
+    if (!LABEL_VALUE_TAGS.has(localName(elem.tagName))) continue;
+    const value = elem.getAttribute("value");
+    if (value) existing.add(value);
+  }
+
+  const value = uniqueLabelValue(existing, options?.value);
+  const background =
+    options?.background ?? ADD_LABEL_COLORS[existing.size % ADD_LABEL_COLORS.length];
+
+  const labelElem = doc.createElement(labelChildTagForContainer(container));
+  labelElem.setAttribute("value", value);
+  labelElem.setAttribute("background", background);
+  container.appendChild(labelElem);
+
+  return formatProjectTemplateXml(new XMLSerializer().serializeToString(root));
+}
+
+/** 从模板 XML 中移除指定 value 的标签（可通过编辑器撤销恢复） */
+export function removeLabelFromTemplateXml(xmlText: string, labelValue: string): string {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if (doc.querySelector("parsererror")) return xmlText;
+
+  const toRemove: Element[] = [];
+  for (const elem of doc.getElementsByTagName("*")) {
+    if (!LABEL_VALUE_TAGS.has(localName(elem.tagName))) continue;
+    if (elem.getAttribute("value") === labelValue) toRemove.push(elem);
+  }
+  for (const elem of toRemove) elem.parentNode?.removeChild(elem);
+
+  const root = doc.documentElement;
+  if (!root) return xmlText;
+  return formatProjectTemplateXml(new XMLSerializer().serializeToString(root));
 }

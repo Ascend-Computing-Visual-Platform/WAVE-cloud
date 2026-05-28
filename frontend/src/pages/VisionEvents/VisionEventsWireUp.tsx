@@ -19,7 +19,7 @@ import {
   type VisionApiEventTypeId,
   type WireUpTabId,
 } from "./visionEventsConfig";
-import { ve } from "./visionEventsM3Classes";
+import { ve } from "./visionEventsUiClasses";
 
 function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
   return (

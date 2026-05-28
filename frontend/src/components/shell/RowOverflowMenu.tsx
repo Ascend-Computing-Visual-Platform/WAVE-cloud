@@ -39,7 +39,7 @@ export function RowOverflowMenu({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
-            <i className="fal fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
+            <i className="fas fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
           </Button>
         )}
       </DropdownMenuTrigger>

@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.database import Base, engine
 from app.db_migrate import (
     ensure_project_collaborators_schema,
+    ensure_project_preview_schema,
     ensure_saved_workflows_schema,
     ensure_tier_schema,
     ensure_training_jobs_schema,
@@ -75,6 +76,7 @@ async def lifespan(_: FastAPI):
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)
     ensure_project_collaborators_schema(engine)
+    ensure_project_preview_schema(engine)
     ensure_tier_schema(engine)
     logger.info("app_started", database_url=get_settings().database_url.split("@")[-1])
     yield

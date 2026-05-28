@@ -421,6 +421,10 @@ class Project(Base):
     default_branch: Mapped[str] = mapped_column(String(128), default="main")
     has_git: Mapped[bool] = mapped_column(default=False)
     workflow_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    label_config_xml: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preview_default_image_key: Mapped[str | None] = mapped_column(
+        String(512), nullable=True
+    )
     created_by: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True
     )
