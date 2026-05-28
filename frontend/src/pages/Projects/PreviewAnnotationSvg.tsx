@@ -5,6 +5,8 @@ import {
   type Rect,
   type CompletedPolygon,
   type ResizeHandle,
+  type VertexRef,
+  type EdgeSnapTarget,
   HANDLE_VISUAL,
   HANDLE_CURSORS,
   pointsToString,
@@ -21,9 +23,12 @@ interface PreviewAnnotationSvgProps {
   modeTool: ModeTool;
   selectedPolygonIds: Set<string>;
   selectionBounds: Rect | null;
+  selectedPolygons: CompletedPolygon[];
   primarySelectedColor: string;
   isNearFirst: boolean;
   isActivelyDrawing: boolean;
+  isVertexDragging: boolean;
+  edgeSnap: EdgeSnapTarget | null;
   overlayCursorClass: string;
   pxToUnit: (px: number) => number;
   svgRef: React.RefObject<SVGSVGElement | null>;
@@ -36,6 +41,7 @@ interface PreviewAnnotationSvgProps {
   onMouseLeave: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
   onBeginResize: (e: React.PointerEvent, handle: ResizeHandle) => void;
+  onBeginVertexDrag: (e: React.PointerEvent, vertexRef: VertexRef) => void;
 }
 
 export function PreviewAnnotationSvg({
@@ -48,9 +54,12 @@ export function PreviewAnnotationSvg({
   modeTool,
   selectedPolygonIds,
   selectionBounds,
+  selectedPolygons,
   primarySelectedColor,
   isNearFirst,
   isActivelyDrawing,
+  isVertexDragging,
+  edgeSnap,
   overlayCursorClass,
   pxToUnit,
   svgRef,
@@ -63,6 +72,7 @@ export function PreviewAnnotationSvg({
   onMouseLeave,
   onContextMenu,
   onBeginResize,
+  onBeginVertexDrag,
 }: PreviewAnnotationSvgProps) {
   const strokeColor = drawLabel?.color ?? "#2563eb";
   const lineStroke = pxToUnit(2);
@@ -73,6 +83,8 @@ export function PreviewAnnotationSvg({
   const polygonStroke = pxToUnit(2.5);
   const polygonStrokeSelected = pxToUnit(3.5);
   const handleSize = pxToUnit(HANDLE_VISUAL);
+  const vertexSize = pxToUnit(6);
+  const snapSize = pxToUnit(5);
   const selectionStroke = pxToUnit(1.5);
 
   return (
@@ -182,6 +194,19 @@ export function PreviewAnnotationSvg({
         />
       )}
 
+      {modeTool === "move" && edgeSnap && (
+        <circle
+          className="tpl-annotation-edge-snap"
+          cx={edgeSnap.point.x}
+          cy={edgeSnap.point.y}
+          r={snapSize}
+          fill="#fff"
+          stroke={edgeSnap.labelColor}
+          strokeWidth={selectionStroke}
+          style={{ pointerEvents: "none" }}
+        />
+      )}
+
       {selectionRect && selectionRect.w > 0 && selectionRect.h > 0 && (
         <rect
           className="tpl-annotation-selection"
@@ -195,28 +220,48 @@ export function PreviewAnnotationSvg({
 
       {modeTool === "move" && selectionBounds && selectedPolygonIds.size > 0 && (
         <g className="tpl-annotation-transform" aria-hidden={false}>
-          <rect
-            className="tpl-annotation-bbox"
-            x={selectionBounds.x}
-            y={selectionBounds.y}
-            width={selectionBounds.w}
-            height={selectionBounds.h}
-            fill={primarySelectedColor}
-            strokeWidth={selectionStroke}
-          />
-          {getHandlePositions(selectionBounds).map(({ handle, x, y }) => (
-            <rect
-              key={handle}
-              className={cn("tpl-annotation-handle", `tpl-annotation-handle--${handle}`)}
-              x={x - handleSize / 2}
-              y={y - handleSize / 2}
-              width={handleSize}
-              height={handleSize}
-              strokeWidth={selectionStroke}
-              style={{ cursor: HANDLE_CURSORS[handle] }}
-              onPointerDown={(e) => onBeginResize(e, handle)}
-            />
-          ))}
+          {selectedPolygons.map((poly) =>
+            poly.points.map((pt, i) => (
+              <circle
+                key={`${poly.id}-vertex-${i}`}
+                className="tpl-annotation-vertex"
+                cx={pt.x}
+                cy={pt.y}
+                r={vertexSize}
+                fill="#fff"
+                stroke={poly.labelColor}
+                strokeWidth={selectionStroke}
+                style={{ cursor: isVertexDragging ? "grabbing" : "grab" }}
+                onPointerDown={(e) => onBeginVertexDrag(e, { polygonId: poly.id, vertexIndex: i })}
+              />
+            )),
+          )}
+          {!isVertexDragging && (
+            <>
+              <rect
+                className="tpl-annotation-bbox"
+                x={selectionBounds.x}
+                y={selectionBounds.y}
+                width={selectionBounds.w}
+                height={selectionBounds.h}
+                fill={primarySelectedColor}
+                strokeWidth={selectionStroke}
+              />
+              {getHandlePositions(selectionBounds).map(({ handle, x, y }) => (
+                <rect
+                  key={handle}
+                  className={cn("tpl-annotation-handle", `tpl-annotation-handle--${handle}`)}
+                  x={x - handleSize / 2}
+                  y={y - handleSize / 2}
+                  width={handleSize}
+                  height={handleSize}
+                  strokeWidth={selectionStroke}
+                  style={{ cursor: HANDLE_CURSORS[handle] }}
+                  onPointerDown={(e) => onBeginResize(e, handle)}
+                />
+              ))}
+            </>
+          )}
         </g>
       )}
     </svg>
