@@ -1,26 +1,14 @@
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useTranslation } from "react-i18next";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
-import {
-  ShellMenuAction,
-  ShellMenuDivider,
-  ShellMenuPanel,
-} from "@/components/shell/ShellMenuPanel";
-import { rowMenuPanelClass } from "@/components/shell/rowMenuPanelClass";
-import { shellListItemClass, shellMenuIcon, shellMenuIconClass } from "@/components/shell/shellNavLinkClass";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
 import { pe } from "./projectM3Classes";
+import { ProjectSidebarTitleRow } from "./ProjectSidebarTitleRow";
 import { useProjectDataset } from "./useProjectDataset";
+import { resolveProjectCoverDisplayUrl } from "./projectDatasetStore";
 
 export type ProjectNavId =
   | "upload"
@@ -35,26 +23,26 @@ export type ProjectNavId =
   | "test"
   | "deploy";
 
-type NavItem = { id: ProjectNavId; label: string; icon: string; href: string };
+type NavItem = { id: ProjectNavId; icon: string; href: string };
 
 const DATA_NAV: NavItem[] = [
-  { id: "upload", label: "上传数据", icon: "fa-arrow-up", href: "upload" },
-  { id: "annotate", label: "标注", icon: "fa-object-group", href: "annotate" },
-  { id: "dataset", label: "数据集", icon: "fa-images", href: "dataset" },
-  { id: "versions", label: "版本", icon: "fa-rectangle-vertical-history", href: "versions" },
-  { id: "analytics", label: "分析", icon: "fa-heartbeat", href: "analytics" },
-  { id: "classes", label: "类别与标签", icon: "fa-list-ol", href: "classes" },
+  { id: "upload", icon: "fa-arrow-up", href: "upload" },
+  { id: "annotate", icon: "fa-object-group", href: "annotate" },
+  { id: "dataset", icon: "fa-images", href: "dataset" },
+  { id: "versions", icon: "fa-rectangle-vertical-history", href: "versions" },
+  { id: "analytics", icon: "fa-heartbeat", href: "analytics" },
+  { id: "classes", icon: "fa-list-ol", href: "classes" },
 ];
 
 const MODEL_NAV: NavItem[] = [
-  { id: "train", label: "训练", icon: "fa-circle-nodes", href: "train" },
-  { id: "models", label: "模型", icon: "fa-chart-network", href: "models" },
-  { id: "nas", label: "NAS", icon: "fa-wand-magic-sparkles", href: "nas" },
-  { id: "test", label: "测试", icon: "fa-chart-bar", href: "test" },
+  { id: "train", icon: "fa-circle-nodes", href: "train" },
+  { id: "models", icon: "fa-chart-network", href: "models" },
+  { id: "nas", icon: "fa-wand-magic-sparkles", href: "nas" },
+  { id: "test", icon: "fa-chart-bar", href: "test" },
 ];
 
 const DEPLOY_NAV: NavItem[] = [
-  { id: "deploy", label: "部署", icon: "fa-rocket", href: "deploy" },
+  { id: "deploy", icon: "fa-rocket", href: "deploy" },
 ];
 
 function NavSection({
@@ -72,6 +60,7 @@ function NavSection({
   workspaceSlug?: string;
   datasetImageCount: number;
 }) {
+  const { t } = useTranslation("projects");
   const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
 
   return (
@@ -102,7 +91,7 @@ function NavSection({
             >
               <i className={cn("far", item.icon)} />
             </span>
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            <span className="min-w-0 flex-1 truncate">{t(`sidebar.nav.${item.id}`)}</span>
             {item.id === "dataset" && datasetImageCount > 0 ? (
               <span className={pe.sidebarBadge}>{datasetImageCount}</span>
             ) : null}
@@ -148,106 +137,6 @@ function useWorkspaceDisplayName(workspaceSlug?: string): string | null {
   return name;
 }
 
-function ProjectSidebarTitleRow({
-  projectName,
-  projectId,
-  visibility,
-}: {
-  projectName: string;
-  projectId: string;
-  visibility: "public" | "private";
-}) {
-  async function copyText(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`已复制${label}`);
-    } catch {
-      toast.error("复制失败");
-    }
-  }
-
-  return (
-    <div className={pe.sidebarProjectRow}>
-      <span
-        role="button"
-        tabIndex={0}
-        className={pe.sidebarProjectTitle}
-        title={projectName}
-        onClick={() => void copyText(projectName, "项目名称")}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") void copyText(projectName, "项目名称");
-        }}
-      >
-        {projectName}
-      </span>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0 rounded-full text-muted-foreground shadow-none hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)] data-[state=open]:bg-[var(--menu-list-item-active-bg)] data-[state=open]:text-[var(--menu-list-item-active-fg)]"
-            aria-label="打开项目菜单"
-          >
-            <i className="far fa-ellipsis-v fa-fw text-sm" aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <ShellMenuPanel
-          anchor="bottom end"
-          variant="compact"
-          className={cn(rowMenuPanelClass, "!min-w-[12rem] !gap-0")}
-        >
-            <ShellListMenuItem
-              icon="fa-copy"
-              label="复制项目 ID"
-              onClick={() => void copyText(projectId, "项目 ID")}
-            />
-            <ShellMenuDivider />
-            <ShellListMenuItem
-              icon="fa-pencil"
-              label="重命名项目"
-              onClick={() => notifyComingSoon("重命名项目")}
-            />
-            <ShellMenuAction
-              onSelect={() =>
-                notifyComingSoon(visibility === "public" ? "设为私密" : "设为公开")
-              }
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className={shellListItemClass({ className: "gap-2 px-3 py-1.5 font-normal" })}
-              >
-                <i className={cn(shellMenuIcon("fa-lock"), shellMenuIconClass())} aria-hidden />
-                <span className="min-w-0 flex-1 truncate pt-0.5">
-                  {visibility === "public" ? "设为私密" : "设为公开"}
-                </span>
-                {visibility === "public" ? (
-                  <span className="pointer-events-none ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-xs)] bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-400">
-                    <i className="fas fa-lock text-[10px]" aria-hidden />
-                  </span>
-                ) : null}
-              </button>
-            </ShellMenuAction>
-            <ShellListMenuItem
-              icon="fa-book-open"
-              label="项目概览"
-              onClick={() => notifyComingSoon("项目概览")}
-            />
-            <ShellMenuDivider />
-            <ShellListMenuItem
-              icon="fa-trash-alt"
-              label="移至回收站"
-              danger
-              onClick={() => notifyComingSoon("移至回收站")}
-            />
-          </ShellMenuPanel>
-        </DropdownMenu>
-    </div>
-  );
-}
-
 export function ProjectSidebar({
   projectName,
   projectId,
@@ -255,6 +144,8 @@ export function ProjectSidebar({
   visibility,
   active,
   workspaceSlug,
+  updatedAt,
+  onMetaChange,
 }: {
   projectName: string;
   projectId?: string;
@@ -262,17 +153,20 @@ export function ProjectSidebar({
   visibility: "public" | "private";
   active: ProjectNavId;
   workspaceSlug?: string;
+  updatedAt?: string;
+  onMetaChange?: (patch: { name?: string; visibility?: "public" | "private" }) => void;
 }) {
+  const { t } = useTranslation("projects");
   const { projectSlug = "" } = useParams<{ projectSlug: string }>();
   const dataset = useProjectDataset(projectSlug);
-  const coverUrl = dataset.coverUrl ?? dataset.images[0]?.previewUrl ?? null;
+  const coverUrl = resolveProjectCoverDisplayUrl(projectSlug);
   const typeDef = PROJECT_TYPES.find((t) => t.id === projectType) ?? PROJECT_TYPES[0];
   const resolvedWorkspaceSlug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
   const workspaceDisplayName = useWorkspaceDisplayName(resolvedWorkspaceSlug);
   const backHref = resolvedWorkspaceSlug
     ? `/projects?workspace=${encodeURIComponent(resolvedWorkspaceSlug)}`
     : "/projects";
-  const backLabel = workspaceDisplayName ?? "返回项目列表";
+  const backLabel = workspaceDisplayName ?? t("backToProjects");
   const resolvedProjectId = projectId ?? projectSlug;
 
   return (
@@ -309,13 +203,18 @@ export function ProjectSidebar({
         <ProjectSidebarTitleRow
           projectName={projectName}
           projectId={resolvedProjectId}
+          projectSlug={projectSlug}
+          projectType={projectType}
           visibility={visibility}
+          workspaceSlug={resolvedWorkspaceSlug}
+          updatedAt={updatedAt}
+          onMetaChange={onMetaChange}
         />
       </header>
 
       <nav className={pe.sidebarNav}>
         <NavSection
-          title="数据"
+          title={t("sidebar.sections.data")}
           items={DATA_NAV}
           active={active}
           projectSlug={projectSlug}
@@ -323,7 +222,7 @@ export function ProjectSidebar({
           datasetImageCount={dataset.images.length}
         />
         <NavSection
-          title="模型"
+          title={t("sidebar.sections.model")}
           items={MODEL_NAV}
           active={active}
           projectSlug={projectSlug}
@@ -331,7 +230,7 @@ export function ProjectSidebar({
           datasetImageCount={dataset.images.length}
         />
         <NavSection
-          title="部署"
+          title={t("sidebar.sections.deploy")}
           items={DEPLOY_NAV}
           active={active}
           projectSlug={projectSlug}
