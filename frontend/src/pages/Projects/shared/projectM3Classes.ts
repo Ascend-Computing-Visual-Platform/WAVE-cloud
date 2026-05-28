@@ -37,14 +37,19 @@ export const pe = {
     "border-transparent bg-secondary text-secondary-foreground",
   /** 项目内导航抽屉 */
   sidebarAside:
-    "flex h-full min-h-0 w-full shrink-0 flex-col border-r md:w-[200px] lg:w-[220px] border-[var(--outline-variant)] bg-[var(--surface-container-low)]",
-  sidebarHeader: "shrink-0 border-b border-[var(--outline-variant)] bg-card p-4",
-  sidebarBack:
-    "mb-4 inline-flex min-h-10 items-center gap-2 rounded-[var(--radius-full)] px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground",
-  sidebarTypeChip:
-    "inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-transparent px-2.5 py-1 text-xs font-medium text-muted-foreground",
+    "hidden h-full min-h-0 w-full shrink-0 flex-col border-r border-[var(--outline-variant)] bg-[var(--surface-container-low)] md:flex md:w-[200px] lg:w-[220px]",
+  sidebarHeader:
+    "flex shrink-0 flex-col gap-3 border-b border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-3",
+  sidebarWorkspaceBack:
+    "inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-[var(--radius-full)] px-3 py-2 text-sm font-medium text-[var(--menu-list-item-fg)] transition-colors hover:bg-[var(--state-hover)] hover:text-[var(--menu-list-item-hover-fg)] active:bg-[var(--state-pressed)]",
   sidebarCover:
-    "relative flex h-24 items-center justify-center overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface-container-high)] ring-1 ring-inset ring-[var(--outline-variant)]",
+    "h-24 w-full shrink-0 overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] bg-cover bg-center bg-no-repeat ring-1 ring-inset ring-[var(--outline-variant)]",
+  sidebarCoverEmpty:
+    "flex h-24 w-full shrink-0 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] ring-1 ring-inset ring-[var(--outline-variant)] text-primary/40",
+  sidebarProjectRow:
+    "flex min-w-0 items-center gap-0.5 border-t border-[var(--outline-variant)] pt-3",
+  sidebarProjectTitle:
+    "min-w-0 flex-1 cursor-copy select-none truncate text-sm font-medium leading-5 text-foreground",
   sidebarNav:
     "project-sidebar-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 md:p-3 [scrollbar-gutter:stable]",
   sidebarSectionLabel: "px-3 py-0.5 text-xs font-medium text-muted-foreground",
