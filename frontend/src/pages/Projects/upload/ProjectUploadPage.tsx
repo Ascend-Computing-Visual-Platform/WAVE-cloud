@@ -99,7 +99,11 @@ export function ProjectUploadPage() {
   const [uploadPhase, setUploadPhase] = useState<UploadPhase>("idle");
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? "public";
+  const visibility = state.visibility ?? project?.visibility ?? "private";
+
+  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
+    setProject((current) => (current ? { ...current, ...patch } : current));
+  }
   const hasFiles = pendingFiles.length > 0;
 
   useEffect(() => {
@@ -305,6 +309,8 @@ export function ProjectUploadPage() {
           visibility={visibility}
           active="upload"
           workspaceSlug={workspaceSlug}
+          updatedAt={project.updated_at}
+          onMetaChange={handleProjectMetaChange}
         />
       </ShellSecondarySidebar>
 
