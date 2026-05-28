@@ -148,8 +148,8 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | GET | `/api/workspaces/{slug}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
 | GET | `/api/workspaces/{slug}/members` | Bearer | 成员列表 |
 | POST | `/api/workspaces/{slug}/members` | Bearer | 按用户名邀请成员 |
-| GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站（软删除的工作流） |
-| POST | `/api/workspaces/{slug}/trash/{type}/{id}/restore` | Bearer | 从回收站恢复 |
+| GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站：`type` 为 `workflow`（`deleted_at`）或 `project`（`archived_at`），按删除时间倒序 |
+| POST | `/api/workspaces/{slug}/trash/{type}/{id}/restore` | Bearer | 恢复回收站项；`item_type` 支持 `workflow`、`project` |
 | GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
 | GET/POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |

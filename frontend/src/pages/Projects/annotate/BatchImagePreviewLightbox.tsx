@@ -1,0 +1,88 @@
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+import type { ProjectImage } from "../shared/projectDatasetStore";
+
+export function BatchImagePreviewLightbox({
+  image,
+  onClose,
+  onDelete,
+}: {
+  image: ProjectImage;
+  onClose: () => void;
+  onDelete?: () => void;
+}) {
+  const { t } = useTranslation("projects");
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("datasetPage.previewDialog", { name: image.name })}
+    >
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/60"
+        aria-label={t("preview.close")}
+        onClick={onClose}
+      />
+
+      <div className="pointer-events-auto relative z-10 flex h-full w-full items-center justify-center p-6 md:p-12">
+        <div className="relative h-full max-w-[min(90vw,100%)] bg-[var(--surface-container-high)]">
+          <img
+            data-testid="SOURCE_IMAGE"
+            src={image.previewUrl}
+            alt={image.name}
+            className="h-full w-full object-contain"
+          />
+
+          <button
+            type="button"
+            className="absolute -right-10 top-0 flex size-8 items-center justify-center rounded-full bg-card shadow-lg transition-colors hover:bg-[var(--state-hover)] md:-right-12"
+            aria-label={t("preview.close")}
+            onClick={onClose}
+          >
+            <svg className="size-5 text-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={4} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          {onDelete ? (
+            <div className="absolute -right-10 top-12 z-10 md:-right-12">
+              <button
+                type="button"
+                className={cn(
+                  "flex size-8 items-center justify-center rounded-full bg-red-500 shadow-lg",
+                  "transition-all duration-200 hover:scale-110 hover:bg-red-600",
+                )}
+                title={t("preview.deleteImage")}
+                aria-label={t("preview.deleteImage")}
+                onClick={onDelete}
+              >
+                <i className="fas fa-trash text-sm text-white" aria-hidden />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

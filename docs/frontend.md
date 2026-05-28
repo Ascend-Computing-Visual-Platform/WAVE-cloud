@@ -278,32 +278,100 @@ pages/VisionEvents/
 - 页面：[`frontend/src/pages/Home/`](../frontend/src/pages/Home/)（`HomeComposer` 使用 `agentChatUtils`）
 - 发送逻辑：[`useCopilotSend`](../frontend/src/hooks/useCopilotSend.ts)
 
+## 项目模块（`/projects`）
+
+入口：[`pages/Projects/index.tsx`](../frontend/src/pages/Projects/index.tsx)。按功能分子目录，避免 `pages/Projects/` 根目录堆叠 God class。
+
+```text
+pages/Projects/
+  index.tsx                 # 项目列表路由
+  list/                     # 列表、创建项目向导
+  shared/                   # 侧栏、M3 class、内存数据集 store
+    ProjectSidebar.tsx
+    projectDatasetStore.ts
+    projectM3Classes.ts
+    projectTypes.ts
+    useProjectDataset.ts
+  upload/                   # 上传页 + 文件面板
+  annotate/                 # 标注看板、任务详情、模板编辑器
+    ProjectAnnotateBoard.tsx
+    AnnotateBoard.tsx
+    BatchDetailView.tsx
+    BatchTeamAssignmentPanel.tsx
+    AnnotationJobDetailView.tsx
+    annotateBoardUtils.ts   # 排序、标题、进度统计等纯函数
+    AnnotateBoardUi.tsx     # M3SortSelect、进度条等共享 UI
+    team/                   # 批次团队分配子表单
+    template/               # XML 模板构建与预览
+  shared/
+    ProjectOverviewDialog.tsx
+    RenameProjectDialog.tsx
+    ProjectSidebarTitleRow.tsx
+    projectI18nUtils.ts
+      preview/              # 预览 SVG、hooks、工具函数
+  dataset/                  # Roboflow 风格数据集浏览
+  settings/                 # 项目设置占位 Tab
+```
+
+| 路径 | 页面 | 说明 |
+|------|------|------|
+| `/projects` | 列表 | `list/ProjectsListView` |
+| `/projects/:slug/upload` | 上传 | 批次上传 → 内存 `projectDatasetStore` |
+| `/projects/:slug/annotate` | 标注 | 三列看板（Unassigned / Annotating / Dataset）+ 模板编辑器 |
+| `/projects/:slug/dataset` | 数据集 | 搜索、筛选、网格浏览（`DatasetBrowseView`） |
+
+**命名约定（本模块）**
+
+| 类型 | 约定 | 示例 |
+|------|------|------|
+| React 组件 | `PascalCase.tsx` | `ProjectAnnotateBoard.tsx` |
+| Hooks | `use` + `PascalCase.ts` | `useProjectDataset.ts` |
+| 工具 / store | `camelCase.ts` | `projectDatasetStore.ts`、`datasetBrowseUtils.ts` |
+| M3 样式常量 | `projectM3Classes.ts` | 导出 `pe` 对象 |
+| 页面 CSS | `kebab-case.css` | `project-annotate-board.css` |
+
+**结构说明（避免 God class 与过度拆分）**
+
+| 文件 | 行数（约） | 职责 |
+|------|-----------|------|
+| `ProjectAnnotateBoard.tsx` | ~90 | 路由编排：看板 / 批次详情 / 任务详情切换 |
+| `AnnotateBoard.tsx` | ~170 | 三列看板（Unassigned / Annotating / Dataset） |
+| `BatchDetailView.tsx` | ~310 | 批次详情、标注方式选择与团队分配入口 |
+| `BatchTeamAssignmentPanel.tsx` | ~280 | 团队分配主面板（子表单在 `annotate/team/`） |
+| `DatasetBrowseView.tsx` | ~480 | 数据集浏览（搜索/筛选/网格/分页） |
+| `DatasetImageCard.tsx` | ~100 | 数据集网格单图卡片 |
+| `annotateBoardUtils.ts` | ~100 | 排序、标题格式化、进度统计 |
+| `AnnotateBoardUi.tsx` | ~200 | 进度条、排序 Select、共享 UI 组件 |
+| `AnnotationJobDetailView.tsx` | ~295 | 任务详情、Instructions、Reassign |
+| `projectDatasetStore.ts` | ~380 | 内存批次/图片/标注（刷新丢失，待接 API） |
+
+预览标注子模块仍按 [`annotate/template/preview/`](../frontend/src/pages/Projects/annotate/template/preview/) 拆分；`usePreviewAnnotation.ts` / `usePreviewAnnotationInteractions.ts` 较长但职责单一（状态与指针/SVG 交互），**不强制**合并到 300–500 行。
+
 ## 项目模板与标注
 
 | 文件 | 职责 |
 |------|------|
-| `ProjectAnnotatePage.tsx` | 项目标注工作台（深色画布区，α 路径） |
-| `ProjectTemplateBuilder.tsx` | 模板构建器壳 |
-| `ProjectTemplateCodeEditor.tsx` | CodeMirror XML 编辑 + 行内 Copilot（Ctrl+K，[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） |
-| `ProjectTemplatePreview.tsx` | 模板预览主组件（组合子模块） |
-| `ProjectTemplateAskAI.tsx` | Ask AI 侧栏 |
+| `annotate/ProjectAnnotatePage.tsx` | 标注路由壳：侧栏 + 看板 / 模板编辑器切换 |
+| `annotate/template/ProjectTemplateBuilder.tsx` | 多图模板构建、批次保存 |
+| `annotate/template/ProjectTemplateCodeEditor.tsx` | CodeMirror XML + 行内 Copilot（[`project-template-editor.css`](../frontend/src/pages/Projects/annotate/template/project-template-editor.css)） |
+| `annotate/template/ProjectTemplatePreview.tsx` | 模板预览主组件 |
 | `lib/projectTemplateXml.ts` / `projectTemplateXmlLinter.ts` | 模板 XML 解析与校验 |
 
 ### 项目模板预览组件结构
 
-`ProjectTemplatePreview.tsx` 已重构为模块化结构，避免 God Class；`usePreviewAnnotation.ts`（~460 行）负责标签/缩放/同步，`usePreviewAnnotationInteractions.ts`（~330 行）负责指针与 SVG 交互：
+`ProjectTemplatePreview.tsx` 已重构为模块化结构；`usePreviewAnnotation.ts` 负责标签/缩放/同步，`usePreviewAnnotationInteractions.ts` 负责指针与 SVG 交互：
 
-| 文件 | 职责 | 行数 |
-|------|------|------|
-| `previewAnnotationUtils.ts` | 类型定义与几何/标注工具函数（合并原 types + helpers） | ~220 |
-| `PreviewIcons.tsx` | SVG 图标组件（Move、Pan、Polygon、Zoom 等） | ~90 |
-| `PreviewToolbar.tsx` | 工具栏子组件 | ~110 |
-| `ImageStatusBanner.tsx` | 图片加载状态横幅 | ~25 |
-| `usePreviewAnnotation.ts` | 标注状态、标签可见性、缩放与键盘快捷键 | ~460 |
-| `usePreviewAnnotationInteractions.ts` | 指针拖拽、框选、多边形绘制等 SVG 交互 | ~330 |
-| `PreviewAnnotationSvg.tsx` | SVG 覆盖层渲染组件 | ~150 |
-| `PreviewLabelList.tsx` | 底部标签列表组件 | ~75 |
-| `ProjectTemplatePreview.tsx` | 主组件（组合各子模块） | ~370 |
+| 文件 | 职责 | 行数（约） |
+|------|------|-----------|
+| `preview/previewAnnotationUtils.ts` | 类型与几何/标注工具 | ~350 |
+| `preview/PreviewIcons.tsx` | SVG 图标 | ~80 |
+| `preview/PreviewToolbar.tsx` | 工具栏 | ~110 |
+| `preview/ImageStatusBanner.tsx` | 加载状态横幅 | ~25 |
+| `preview/usePreviewAnnotation.ts` | 标注状态、缩放、键盘 | ~515 |
+| `preview/usePreviewAnnotationInteractions.ts` | 拖拽、框选、多边形 | ~630 |
+| `preview/PreviewAnnotationSvg.tsx` | SVG 覆盖层 | ~260 |
+| `preview/PreviewLabelList.tsx` | 底部标签列表 | ~100 |
+| `annotate/template/ProjectTemplatePreview.tsx` | 组合各子模块 | ~400 |
 
 ### 工具函数库
 
