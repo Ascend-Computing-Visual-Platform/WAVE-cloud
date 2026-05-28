@@ -41,7 +41,7 @@ export async function listDatasets(): Promise<DatasetItem[]> {
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<DatasetItem[]>>("/datasets"));
+  return unwrapApi(api.get<ApiEnvelope<DatasetItem[]>>("/datasets/"));
 }
 
 export async function createDataset(name: string, label_config?: { labels: string[] }): Promise<DatasetItem> {
@@ -50,7 +50,7 @@ export async function createDataset(name: string, label_config?: { labels: strin
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.post<ApiEnvelope<DatasetItem>>("/datasets", { name, label_config }));
+  return unwrapApi(api.post<ApiEnvelope<DatasetItem>>("/datasets/", { name, label_config }));
 }
 
 export async function listDatasetImages(datasetId: string): Promise<DatasetImageItem[]> {
