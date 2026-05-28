@@ -7,7 +7,7 @@ import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 
 import { CreateProjectModal } from "./CreateProjectModal";
-import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
+import { PROJECT_TYPES, type ProjectTypeId } from "../shared/projectTypes";
 
 function parseProjectType(value: string | null): ProjectTypeId {
   const found = PROJECT_TYPES.find((t) => t.id === value);
