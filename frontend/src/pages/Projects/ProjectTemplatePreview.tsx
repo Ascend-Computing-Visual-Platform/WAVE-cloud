@@ -187,14 +187,17 @@ export function ProjectTemplatePreview({
     zoomPresetsOpen,
     selectionRect,
     isDragging,
+    isVertexDragging,
     canDraw,
     isActivelyDrawing,
     isPolygonTool,
     selectionBounds,
     primarySelectedColor,
+    selectedPolygons,
     displayPolygons,
     drawLabel,
     isNearFirst,
+    edgeSnap,
     pxToUnit,
     toggleLabelVisibility,
     selectDrawLabel,
@@ -205,6 +208,7 @@ export function ProjectTemplatePreview({
     handleZoomOut,
     handleModeToolChange,
     beginResize,
+    beginVertexDrag,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
@@ -290,10 +294,13 @@ export function ProjectTemplatePreview({
       const markedHint = marked > 0 ? `，已标记 ${marked} 处` : "";
       return `使用「${drawLabel?.name ?? ""}」绘制多边形，点击标签切换类别${markedHint}`;
     }
-    if (modeTool === "move" && selectedPolygonIds.size > 0) {
-      return "已选中标注，拖动控制点缩放，按 Delete 或 Backspace 删除";
+    if (modeTool === "move" && edgeSnap) {
+      return "点击吸附点在此边添加新节点";
     }
-    if (modeTool === "move") return "拖动框选或点击标注区域以选中";
+    if (modeTool === "move" && selectedPolygonIds.size > 0) {
+      return "靠近边线出现吸附点可添加节点；拖动标注平移，拖动顶点调整形状，Delete 删除";
+    }
+    if (modeTool === "move") return "靠近边线出现吸附点可添加节点；拖动框选或点击标注选中";
     if (modeTool === "pan") return "拖动平移图片";
     return "点击标签切换显示，可多选；数字键 1–9 快捷切换";
   })();
@@ -358,9 +365,12 @@ export function ProjectTemplatePreview({
                   modeTool={modeTool}
                   selectedPolygonIds={selectedPolygonIds}
                   selectionBounds={selectionBounds}
+                  selectedPolygons={selectedPolygons}
                   primarySelectedColor={primarySelectedColor}
                   isNearFirst={isNearFirst}
                   isActivelyDrawing={isActivelyDrawing}
+                  isVertexDragging={isVertexDragging}
+                  edgeSnap={edgeSnap}
                   overlayCursorClass={overlayCursorClass}
                   pxToUnit={pxToUnit}
                   svgRef={svgRef}
@@ -373,6 +383,7 @@ export function ProjectTemplatePreview({
                   onMouseLeave={handleSvgMouseLeave}
                   onContextMenu={handleSvgContextMenu}
                   onBeginResize={beginResize}
+                  onBeginVertexDrag={beginVertexDrag}
                 />
               </div>
             </div>

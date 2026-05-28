@@ -416,6 +416,14 @@
   cursor: default;
 }
 
+.tpl-preview-overlay--select:has(.tpl-annotation-edge-snap) {
+  cursor: crosshair;
+}
+
+.tpl-preview-overlay--select:has(.tpl-annotation-bbox):not(:has(.tpl-annotation-edge-snap)) {
+  cursor: move;
+}
+
 .tpl-preview-overlay--pan {
   cursor: grab;
 }
@@ -430,7 +438,7 @@
 
 .tpl-annotation-polygon--clickable {
   pointer-events: visiblePainted;
-  cursor: pointer;
+  cursor: inherit;
 }
 
 .tpl-annotation-polygon--clickable:hover {
@@ -463,6 +471,19 @@
   fill: #fff;
   stroke: #2563eb;
   pointer-events: all;
+}
+
+.tpl-annotation-vertex {
+  pointer-events: all;
+  touch-action: none;
+}
+
+.tpl-annotation-vertex:active {
+  cursor: grabbing;
+}
+
+.tpl-annotation-edge-snap {
+  pointer-events: none;
 }
 
 .tpl-annotation-handle:hover {

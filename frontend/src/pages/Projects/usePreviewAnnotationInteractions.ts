@@ -1,26 +1,36 @@
-import { useCallback, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import {
   type CompletedPolygon,
   type ModeTool,
   type Point,
   type Rect,
   type ResizeHandle,
+  type VertexRef,
+  type EdgeSnapTarget,
   CLOSE_THRESHOLD,
+  EDGE_SNAP_DISTANCE,
+  EDGE_SNAP_RELEASE,
   HANDLE_HIT,
+  VERTEX_SNAP_CLEARANCE,
   computeResizedBounds,
   distance,
   findHandleAtPoint,
   findPolygonAtPoint,
+  findVertexAtPoint,
   generateId,
   getPolygonBounds,
+  insertPolygonVertex,
   normalizeRect,
+  pointInRect,
   rectsIntersect,
   resolveLabelColor,
+  resolveStickyEdgeSnap,
   transformPointsToBounds,
+  translatePolygonPoints,
 } from "./previewAnnotationUtils";
 
 type DragState = {
-  type: "select" | "pan" | "resize";
+  type: "select" | "pan" | "resize" | "translate" | "vertex";
   startClient: Point;
   startPan: Point;
   startSvg: Point;
@@ -28,6 +38,7 @@ type DragState = {
   handle?: ResizeHandle;
   startBounds?: Rect;
   originalPoints?: Map<string, Point[]>;
+  vertexRef?: VertexRef;
 } | null;
 
 interface UsePreviewAnnotationInteractionsOptions {
@@ -52,8 +63,11 @@ interface UsePreviewAnnotationInteractionsOptions {
   isDragging: boolean;
   pxToUnit: (px: number) => number;
   setMousePos: Dispatch<SetStateAction<Point | null>>;
+  setEdgeSnap: Dispatch<SetStateAction<EdgeSnapTarget | null>>;
   setSelectionRect: Dispatch<SetStateAction<Rect | null>>;
   setIsDragging: Dispatch<SetStateAction<boolean>>;
+  onVertexDragStart?: () => void;
+  onVertexDragEnd?: () => void;
 }
 
 export function usePreviewAnnotationInteractions({
@@ -78,9 +92,44 @@ export function usePreviewAnnotationInteractions({
   isDragging,
   pxToUnit,
   setMousePos,
+  setEdgeSnap,
   setSelectionRect,
   setIsDragging,
+  onVertexDragStart,
+  onVertexDragEnd,
 }: UsePreviewAnnotationInteractionsOptions) {
+  const edgeSnapRef = useRef<EdgeSnapTarget | null>(null);
+
+  const commitEdgeSnap = useCallback(
+    (next: EdgeSnapTarget | null) => {
+      edgeSnapRef.current = next;
+      setEdgeSnap(next);
+    },
+    [setEdgeSnap],
+  );
+
+  useEffect(() => {
+    if (modeTool !== "move") edgeSnapRef.current = null;
+  }, [modeTool]);
+
+  const pickEdgeSnapAtPoint = useCallback(
+    (pt: Point): EdgeSnapTarget | null => {
+      const active = edgeSnapRef.current;
+      if (active && distance(pt, active.point) <= pxToUnit(EDGE_SNAP_RELEASE)) {
+        return active;
+      }
+      return resolveStickyEdgeSnap(
+        pt,
+        displayPolygons,
+        active,
+        pxToUnit(EDGE_SNAP_DISTANCE),
+        pxToUnit(EDGE_SNAP_RELEASE),
+        pxToUnit(VERTEX_SNAP_CLEARANCE),
+      );
+    },
+    [displayPolygons, pxToUnit],
+  );
+
   const toSvgPoint = useCallback((clientX: number, clientY: number): Point | null => {
     const svg = svgRef.current;
     if (!svg) return null;
@@ -93,6 +142,57 @@ export function usePreviewAnnotationInteractions({
     const svgPt = pt.matrixTransform(inv);
     return { x: svgPt.x, y: svgPt.y };
   }, [svgRef]);
+
+  const updateEdgeSnap = useCallback(
+    (clientX: number, clientY: number) => {
+      if (modeTool !== "move" || isDragging) {
+        if (edgeSnapRef.current !== null) commitEdgeSnap(null);
+        return;
+      }
+      const pt = toSvgPoint(clientX, clientY);
+      if (!pt) {
+        if (edgeSnapRef.current !== null) commitEdgeSnap(null);
+        return;
+      }
+
+      const next = resolveStickyEdgeSnap(
+        pt,
+        displayPolygons,
+        edgeSnapRef.current,
+        pxToUnit(EDGE_SNAP_DISTANCE),
+        pxToUnit(EDGE_SNAP_RELEASE),
+        pxToUnit(VERTEX_SNAP_CLEARANCE),
+      );
+
+      const prev = edgeSnapRef.current;
+      const minMove = pxToUnit(0.5);
+      const changed =
+        (prev === null) !== (next === null) ||
+        (prev !== null &&
+          next !== null &&
+          (prev.polygonId !== next.polygonId ||
+            prev.afterIndex !== next.afterIndex ||
+            distance(prev.point, next.point) > minMove));
+
+      if (changed) commitEdgeSnap(next);
+    },
+    [modeTool, isDragging, toSvgPoint, displayPolygons, pxToUnit, commitEdgeSnap],
+  );
+
+  const insertEdgeSnapVertex = useCallback(
+    (snap: EdgeSnapTarget) => {
+      setCompletedPolygons((prev) =>
+        prev.map((poly) =>
+          poly.id === snap.polygonId
+            ? { ...poly, points: insertPolygonVertex(poly.points, snap.afterIndex, snap.point) }
+            : poly,
+        ),
+      );
+      setSelectedPolygonIds(new Set([snap.polygonId]));
+      commitEdgeSnap(null);
+    },
+    [setCompletedPolygons, setSelectedPolygonIds, commitEdgeSnap],
+  );
 
   const finalizeSelection = useCallback(
     (start: Point, end: Point) => {
@@ -109,20 +209,23 @@ export function usePreviewAnnotationInteractions({
     [displayPolygons, setSelectedPolygonIds],
   );
 
+  const captureOriginalPoints = useCallback((): Map<string, Point[]> => {
+    const originalPoints = new Map<string, Point[]>();
+    for (const poly of completedPolygons) {
+      if (selectedPolygonIds.has(poly.id)) {
+        originalPoints.set(
+          poly.id,
+          poly.points.map((p) => ({ ...p })),
+        );
+      }
+    }
+    return originalPoints;
+  }, [completedPolygons, selectedPolygonIds]);
+
   const beginResize = useCallback(
     (e: React.PointerEvent, handle: ResizeHandle) => {
       e.stopPropagation();
       if (modeTool !== "move" || !selectionBounds) return;
-
-      const originalPoints = new Map<string, Point[]>();
-      for (const poly of completedPolygons) {
-        if (selectedPolygonIds.has(poly.id)) {
-          originalPoints.set(
-            poly.id,
-            poly.points.map((p) => ({ ...p })),
-          );
-        }
-      }
 
       didDragRef.current = true;
       suppressClickRef.current = true;
@@ -134,7 +237,7 @@ export function usePreviewAnnotationInteractions({
         currentSvg: { x: 0, y: 0 },
         handle,
         startBounds: selectionBounds,
-        originalPoints,
+        originalPoints: captureOriginalPoints(),
       };
       setIsDragging(true);
       svgRef.current?.setPointerCapture(e.pointerId);
@@ -142,13 +245,84 @@ export function usePreviewAnnotationInteractions({
     [
       modeTool,
       selectionBounds,
-      completedPolygons,
-      selectedPolygonIds,
       pan,
       didDragRef,
       suppressClickRef,
       dragRef,
       setIsDragging,
+      svgRef,
+      captureOriginalPoints,
+    ],
+  );
+
+  const beginTranslate = useCallback(
+    (e: React.PointerEvent, startSvg: Point) => {
+      e.stopPropagation();
+      if (modeTool !== "move" || selectedPolygonIds.size === 0) return;
+
+      didDragRef.current = true;
+      suppressClickRef.current = true;
+      dragRef.current = {
+        type: "translate",
+        startClient: { x: e.clientX, y: e.clientY },
+        startPan: { ...pan },
+        startSvg,
+        currentSvg: startSvg,
+        originalPoints: captureOriginalPoints(),
+      };
+      setIsDragging(true);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    [
+      modeTool,
+      selectedPolygonIds.size,
+      pan,
+      didDragRef,
+      suppressClickRef,
+      dragRef,
+      setIsDragging,
+      captureOriginalPoints,
+    ],
+  );
+
+  const beginVertexDrag = useCallback(
+    (e: React.PointerEvent, vertexRef: VertexRef) => {
+      e.stopPropagation();
+      if (modeTool !== "move") return;
+
+      const poly = completedPolygons.find((p) => p.id === vertexRef.polygonId);
+      const originalPoints = new Map<string, Point[]>();
+      if (poly) {
+        originalPoints.set(
+          poly.id,
+          poly.points.map((p) => ({ ...p })),
+        );
+      }
+
+      didDragRef.current = true;
+      suppressClickRef.current = true;
+      dragRef.current = {
+        type: "vertex",
+        startClient: { x: e.clientX, y: e.clientY },
+        startPan: { ...pan },
+        startSvg: { x: 0, y: 0 },
+        currentSvg: { x: 0, y: 0 },
+        vertexRef,
+        originalPoints,
+      };
+      setIsDragging(true);
+      onVertexDragStart?.();
+      svgRef.current?.setPointerCapture(e.pointerId);
+    },
+    [
+      modeTool,
+      completedPolygons,
+      pan,
+      didDragRef,
+      suppressClickRef,
+      dragRef,
+      setIsDragging,
+      onVertexDragStart,
       svgRef,
     ],
   );
@@ -160,10 +334,37 @@ export function usePreviewAnnotationInteractions({
       if (!pt) return;
 
       if (modeTool === "move") {
+        if (pickEdgeSnapAtPoint(pt)) {
+          return;
+        }
+
+        const selected = displayPolygons.filter((poly) => selectedPolygonIds.has(poly.id));
+        const vertexHit = findVertexAtPoint(pt, selected, pxToUnit(HANDLE_HIT));
+        if (vertexHit) {
+          beginVertexDrag(e, vertexHit);
+          return;
+        }
+
         if (selectionBounds) {
           const handle = findHandleAtPoint(pt, selectionBounds, pxToUnit(HANDLE_HIT));
           if (handle) {
             beginResize(e, handle);
+            return;
+          }
+        }
+
+        if (selected.length > 0) {
+          const bodyHit = findPolygonAtPoint(pt, selected);
+          if (bodyHit) {
+            beginTranslate(e, pt);
+            return;
+          }
+          if (
+            selectionBounds &&
+            pointInRect(pt, selectionBounds) &&
+            !findHandleAtPoint(pt, selectionBounds, pxToUnit(HANDLE_HIT))
+          ) {
+            beginTranslate(e, pt);
             return;
           }
         }
@@ -198,12 +399,17 @@ export function usePreviewAnnotationInteractions({
       pan,
       toSvgPoint,
       selectionBounds,
+      displayPolygons,
+      selectedPolygonIds,
       pxToUnit,
       beginResize,
+      beginTranslate,
+      beginVertexDrag,
       didDragRef,
       suppressClickRef,
       dragRef,
       setIsDragging,
+      pickEdgeSnapAtPoint,
     ],
   );
 
@@ -214,6 +420,8 @@ export function usePreviewAnnotationInteractions({
         if (isPolygonTool && canDraw) {
           const pt = toSvgPoint(e.clientX, e.clientY);
           if (pt) setMousePos(pt);
+        } else if (modeTool === "move") {
+          updateEdgeSnap(e.clientX, e.clientY);
         }
         return;
       }
@@ -242,6 +450,39 @@ export function usePreviewAnnotationInteractions({
         return;
       }
 
+      if (drag.type === "translate" && drag.originalPoints) {
+        const pt = toSvgPoint(e.clientX, e.clientY);
+        if (!pt) return;
+        const dx = pt.x - drag.startSvg.x;
+        const dy = pt.y - drag.startSvg.y;
+        setCompletedPolygons((prev) =>
+          prev.map((poly) => {
+            const orig = drag.originalPoints?.get(poly.id);
+            if (!orig) return poly;
+            return { ...poly, points: translatePolygonPoints(orig, dx, dy) };
+          }),
+        );
+        return;
+      }
+
+      if (drag.type === "vertex" && drag.vertexRef && drag.originalPoints) {
+        const pt = toSvgPoint(e.clientX, e.clientY);
+        if (!pt) return;
+        const { polygonId, vertexIndex } = drag.vertexRef;
+        const orig = drag.originalPoints.get(polygonId);
+        if (!orig) return;
+        setCompletedPolygons((prev) =>
+          prev.map((poly) => {
+            if (poly.id !== polygonId) return poly;
+            return {
+              ...poly,
+              points: orig.map((p, i) => (i === vertexIndex ? { x: pt.x, y: pt.y } : p)),
+            };
+          }),
+        );
+        return;
+      }
+
       if (drag.type === "select") {
         const dx = e.clientX - drag.startClient.x;
         const dy = e.clientY - drag.startClient.y;
@@ -261,6 +502,7 @@ export function usePreviewAnnotationInteractions({
     [
       isPolygonTool,
       canDraw,
+      modeTool,
       toSvgPoint,
       dragRef,
       didDragRef,
@@ -269,6 +511,7 @@ export function usePreviewAnnotationInteractions({
       setIsDragging,
       setSelectionRect,
       setMousePos,
+      updateEdgeSnap,
     ],
   );
 
@@ -277,7 +520,9 @@ export function usePreviewAnnotationInteractions({
       const drag = dragRef.current;
       if (!drag) return;
 
-      if (drag.type === "resize") {
+      const wasVertexDrag = drag.type === "vertex";
+
+      if (drag.type === "resize" || drag.type === "translate" || drag.type === "vertex") {
         e.preventDefault();
         suppressClickRef.current = true;
         window.setTimeout(() => {
@@ -298,6 +543,7 @@ export function usePreviewAnnotationInteractions({
       dragRef.current = null;
       setSelectionRect(null);
       setIsDragging(false);
+      if (wasVertexDrag) onVertexDragEnd?.();
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {
@@ -312,6 +558,7 @@ export function usePreviewAnnotationInteractions({
       toSvgPoint,
       setSelectionRect,
       setIsDragging,
+      onVertexDragEnd,
     ],
   );
 
@@ -322,6 +569,12 @@ export function usePreviewAnnotationInteractions({
       if (!pt) return;
 
       if (modeTool === "move") {
+        const snap = pickEdgeSnapAtPoint(pt);
+        if (snap) {
+          insertEdgeSnapVertex(snap);
+          return;
+        }
+
         const hit = findPolygonAtPoint(pt, displayPolygons);
         if (hit) {
           setSelectedPolygonIds(new Set([hit.id]));
@@ -364,10 +617,12 @@ export function usePreviewAnnotationInteractions({
       drawingPoints,
       drawLabel,
       pxToUnit,
+      pickEdgeSnapAtPoint,
       setSelectedPolygonIds,
       setCompletedPolygons,
       setDrawingPoints,
       setMousePos,
+      insertEdgeSnapVertex,
     ],
   );
 
@@ -392,19 +647,26 @@ export function usePreviewAnnotationInteractions({
 
   const handleSvgMouseLeave = useCallback(() => {
     if (isPolygonTool) setMousePos(null);
-  }, [isPolygonTool, setMousePos]);
+    if (modeTool === "move") commitEdgeSnap(null);
+  }, [isPolygonTool, modeTool, setMousePos, commitEdgeSnap]);
 
   const handleSvgMouseMove = useCallback(
     (e: React.MouseEvent) => {
-      if (!isPolygonTool || !canDraw || isDragging) return;
-      const pt = toSvgPoint(e.clientX, e.clientY);
-      if (pt) setMousePos(pt);
+      if (isPolygonTool && canDraw && !isDragging) {
+        const pt = toSvgPoint(e.clientX, e.clientY);
+        if (pt) setMousePos(pt);
+        return;
+      }
+      if (modeTool === "move" && !isDragging) {
+        updateEdgeSnap(e.clientX, e.clientY);
+      }
     },
-    [isPolygonTool, canDraw, isDragging, toSvgPoint, setMousePos],
+    [isPolygonTool, modeTool, canDraw, isDragging, toSvgPoint, setMousePos, updateEdgeSnap],
   );
 
   return {
     beginResize,
+    beginVertexDrag,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,

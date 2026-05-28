@@ -10,6 +10,7 @@ import {
   type Rect,
   type CompletedPolygon,
   type ResizeHandle,
+  type EdgeSnapTarget,
   CLOSE_THRESHOLD,
   ZOOM_STEP,
   MIN_ZOOM,
@@ -47,6 +48,8 @@ export function usePreviewAnnotation({
   const [drawingPoints, setDrawingPoints] = useState<Point[]>([]);
   const [completedPolygons, setCompletedPolygons] = useState<CompletedPolygon[]>([]);
   const [mousePos, setMousePos] = useState<Point | null>(null);
+  const [edgeSnap, setEdgeSnap] = useState<EdgeSnapTarget | null>(null);
+  const [isVertexDragging, setIsVertexDragging] = useState(false);
   const [visibleLabelNames, setVisibleLabelNames] = useState<Set<string>>(() => new Set());
   const [drawLabelName, setDrawLabelName] = useState<string | null>(null);
   const visibleLabelNamesRef = useRef(visibleLabelNames);
@@ -83,7 +86,7 @@ export function usePreviewAnnotation({
   );
 
   const dragRef = useRef<{
-    type: "select" | "pan" | "resize";
+    type: "select" | "pan" | "resize" | "translate" | "vertex";
     startClient: Point;
     startPan: Point;
     startSvg: Point;
@@ -91,6 +94,7 @@ export function usePreviewAnnotation({
     handle?: ResizeHandle;
     startBounds?: Rect;
     originalPoints?: Map<string, Point[]>;
+    vertexRef?: { polygonId: string; vertexIndex: number };
   } | null>(null);
   const [selectionRect, setSelectionRect] = useState<Rect | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -222,6 +226,8 @@ export function usePreviewAnnotation({
 
   useEffect(() => {
     if (!onAnnotationsChange) return;
+    // 拖动过程中不写回 Data Output，避免百分比坐标往返精度损失导致顶点抽动
+    if (isDragging) return;
     const results = toLabelStudioPolygonResults(
       completedPolygons,
       imageSize,
@@ -230,24 +236,13 @@ export function usePreviewAnnotation({
     );
     lastEmittedResultsJson.current = JSON.stringify(results);
     onAnnotationsChange(results);
-  }, [completedPolygons, imageSize, templateLabelsName, templateImageName, onAnnotationsChange]);
+  }, [completedPolygons, imageSize, templateLabelsName, templateImageName, onAnnotationsChange, isDragging]);
 
   useEffect(() => {
     if (annotationResults === undefined) return;
     const incoming = JSON.stringify(annotationResults);
+    // 与画布最近一次 emit 相同则跳过（避免画布 → Data Output 回写后再 import 形成循环）
     if (incoming === lastEmittedResultsJson.current) return;
-
-    const localJson = JSON.stringify(
-      toLabelStudioPolygonResults(
-        completedPolygonsRef.current,
-        imageSize,
-        templateLabelsName,
-        templateImageName,
-      ),
-    );
-    if (localJson === lastEmittedResultsJson.current && incoming !== lastEmittedResultsJson.current) {
-      return;
-    }
 
     lastEmittedResultsJson.current = incoming;
     setCompletedPolygons(
@@ -259,6 +254,7 @@ export function usePreviewAnnotation({
     setSelectedPolygonIds(new Set());
     setDrawingPoints([]);
     setMousePos(null);
+    setEdgeSnap(null);
   }, [annotationResults, imageSize, templateLabelsName, templateImageName]);
 
   const canDraw = Boolean(drawLabel);
@@ -277,6 +273,11 @@ export function usePreviewAnnotation({
     const first = visiblePolygons.find((p) => selectedPolygonIds.has(p.id));
     return first?.labelColor ?? "#2563eb";
   }, [visiblePolygons, selectedPolygonIds]);
+
+  const selectedPolygons = useMemo(
+    () => visiblePolygons.filter((p) => selectedPolygonIds.has(p.id)),
+    [visiblePolygons, selectedPolygonIds],
+  );
 
   const handleZoomFit = useCallback(() => {
     setZoom(1);
@@ -393,6 +394,8 @@ export function usePreviewAnnotation({
       setModeTool(tool);
       setDrawingPoints([]);
       setMousePos(null);
+      setEdgeSnap(null);
+      setIsVertexDragging(false);
       setSelectionRect(null);
       dragRef.current = null;
       setIsDragging(false);
@@ -402,6 +405,7 @@ export function usePreviewAnnotation({
 
   const {
     beginResize,
+    beginVertexDrag,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
@@ -432,8 +436,11 @@ export function usePreviewAnnotation({
     isDragging,
     pxToUnit,
     setMousePos,
+    setEdgeSnap,
     setSelectionRect,
     setIsDragging,
+    onVertexDragStart: () => setIsVertexDragging(true),
+    onVertexDragEnd: () => setIsVertexDragging(false),
   });
 
   const isNearFirst =
@@ -446,6 +453,7 @@ export function usePreviewAnnotation({
     drawingPoints,
     completedPolygons,
     mousePos,
+    edgeSnap,
     visibleLabelNames,
     drawLabelName,
     selectedPolygonIds,
@@ -455,11 +463,13 @@ export function usePreviewAnnotation({
     zoomPresetsOpen,
     selectionRect,
     isDragging,
+    isVertexDragging,
     canDraw,
     isActivelyDrawing,
     isPolygonTool,
     selectionBounds,
     primarySelectedColor,
+    selectedPolygons,
     displayPolygons,
     visiblePolygons,
     drawLabel,
@@ -474,6 +484,7 @@ export function usePreviewAnnotation({
     handleZoomOut,
     handleModeToolChange,
     beginResize,
+    beginVertexDrag,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
