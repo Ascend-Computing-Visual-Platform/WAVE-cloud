@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 interface PreviewLabelListProps {
@@ -23,6 +24,8 @@ export function PreviewLabelList({
   onDeleteLabel,
   onAddLabel,
 }: PreviewLabelListProps) {
+  const { t } = useTranslation("projects");
+
   return (
     <div className="tpl-preview-labels" role="list">
       {labels.map((label, i) => {
@@ -51,11 +54,11 @@ export function PreviewLabelList({
               title={
                 isPolygonMode
                   ? isDrawTarget
-                    ? "当前绘制标签"
-                    : "点击选择此标签进行绘制"
+                    ? t("preview.labelDrawActive")
+                    : t("preview.labelDrawSelect")
                   : isVisible
-                    ? "再次点击隐藏此标签"
-                    : "点击显示此标签"
+                    ? t("preview.labelHide")
+                    : t("preview.labelShow")
               }
               className="tpl-preview-label"
               style={{ color: label.color }}
@@ -72,7 +75,7 @@ export function PreviewLabelList({
               <button
                 type="button"
                 className="tpl-preview-label__remove"
-                aria-label={`删除标签 ${label.name}`}
+                aria-label={t("preview.deleteLabel", { name: label.name })}
                 onClick={() => onDeleteLabel(label.name)}
               >
                 <i className="far fa-xmark text-[9px]" aria-hidden />
@@ -85,13 +88,13 @@ export function PreviewLabelList({
         <button
           type="button"
           className="tpl-preview-label-add"
-          aria-label="添加标签"
+          aria-label={t("preview.addLabel")}
           disabled={xmlParseFailed}
-          title={xmlParseFailed ? "请先修复 XML 语法错误" : undefined}
+          title={xmlParseFailed ? t("preview.fixXmlFirst") : undefined}
           onClick={onAddLabel}
         >
           <i className="far fa-plus text-[10px]" aria-hidden />
-          <span>添加标签</span>
+          <span>{t("preview.addLabel")}</span>
         </button>
       ) : null}
     </div>

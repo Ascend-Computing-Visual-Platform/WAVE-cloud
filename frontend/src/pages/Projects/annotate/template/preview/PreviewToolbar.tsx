@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { type ModeTool } from "./previewAnnotationUtils";
 import { IconMove, IconPan, IconPolygon, IconZoomIn, IconZoomOut, IconZoomPresets } from "./PreviewIcons";
@@ -22,6 +23,7 @@ export function PreviewToolbar({
   onZoomFit: () => void;
   onZoomActual: () => void;
 }) {
+  const { t } = useTranslation("projects");
   const presetsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,14 +37,14 @@ export function PreviewToolbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [zoomPresetsOpen, onToggleZoomPresets]);
 
-  const modeTools: { id: ModeTool; icon: React.ReactNode; label: string }[] = [
-    { id: "move", icon: <IconMove />, label: "Move" },
-    { id: "polygon", icon: <IconPolygon />, label: "Polygon" },
-    { id: "pan", icon: <IconPan />, label: "Pan Image" },
+  const modeTools: { id: ModeTool; icon: React.ReactNode; labelKey: string }[] = [
+    { id: "move", icon: <IconMove />, labelKey: "preview.toolMove" },
+    { id: "polygon", icon: <IconPolygon />, labelKey: "preview.toolPolygon" },
+    { id: "pan", icon: <IconPan />, labelKey: "preview.toolPan" },
   ];
 
   return (
-    <div className="tpl-preview-toolbar tpl-preview-toolbar--left" role="toolbar" aria-label="标注工具">
+    <div className="tpl-preview-toolbar tpl-preview-toolbar--left" role="toolbar" aria-label={t("preview.toolbarLabel")}>
       <div className="tpl-preview-toolbar__group" aria-hidden />
       <div className="tpl-preview-toolbar__group">
         {modeTools.map((tool) => (
@@ -50,7 +52,7 @@ export function PreviewToolbar({
             key={tool.id}
             type="button"
             className={cn("tpl-preview-tool", modeTool === tool.id && "tpl-preview-tool--active")}
-            aria-label={tool.label}
+            aria-label={t(tool.labelKey)}
             tabIndex={-1}
             onClick={() => onModeToolChange(tool.id)}
           >
@@ -63,7 +65,7 @@ export function PreviewToolbar({
         <button
           type="button"
           className="tpl-preview-tool"
-          aria-label="Zoom In"
+          aria-label={t("preview.zoomIn")}
           tabIndex={-1}
           onClick={onZoomIn}
         >
@@ -74,7 +76,7 @@ export function PreviewToolbar({
           <button
             type="button"
             className={cn("tpl-preview-tool", zoomPresetsOpen && "tpl-preview-tool--active")}
-            aria-label="Zoom presets"
+            aria-label={t("preview.zoomPresets")}
             aria-expanded={zoomPresetsOpen}
             tabIndex={-1}
             onClick={onToggleZoomPresets}
@@ -84,14 +86,14 @@ export function PreviewToolbar({
           {zoomPresetsOpen && (
             <div className="tpl-preview-zoom-flyout" role="menu">
               <button type="button" className="tpl-preview-zoom-flyout__item" role="menuitem" onClick={onZoomFit}>
-                <span>Zoom to fit</span>
+                <span>{t("preview.zoomFit")}</span>
                 <span className="tpl-preview-zoom-flyout__shortcut">
                   <kbd>shift</kbd>
                   <kbd>1</kbd>
                 </span>
               </button>
               <button type="button" className="tpl-preview-zoom-flyout__item" role="menuitem" onClick={onZoomActual}>
-                <span>Zoom to actual size</span>
+                <span>{t("preview.zoomActual")}</span>
                 <span className="tpl-preview-zoom-flyout__shortcut">
                   <kbd>shift</kbd>
                   <kbd>2</kbd>
@@ -104,7 +106,7 @@ export function PreviewToolbar({
         <button
           type="button"
           className="tpl-preview-tool"
-          aria-label="Zoom Out"
+          aria-label={t("preview.zoomOut")}
           tabIndex={-1}
           onClick={onZoomOut}
         >
