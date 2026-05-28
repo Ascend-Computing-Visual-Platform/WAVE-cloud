@@ -295,9 +295,19 @@ pages/Projects/
   upload/                   # 上传页 + 文件面板
   annotate/                 # 标注看板、任务详情、模板编辑器
     ProjectAnnotateBoard.tsx
+    AnnotateBoard.tsx
+    BatchDetailView.tsx
+    BatchTeamAssignmentPanel.tsx
     AnnotationJobDetailView.tsx
-    annotateBoardShared.tsx # 看板 UI + 排序/进度工具（合并原 utils）
+    annotateBoardUtils.ts   # 排序、标题、进度统计等纯函数
+    AnnotateBoardUi.tsx     # M3SortSelect、进度条等共享 UI
+    team/                   # 批次团队分配子表单
     template/               # XML 模板构建与预览
+  shared/
+    ProjectOverviewDialog.tsx
+    RenameProjectDialog.tsx
+    ProjectSidebarTitleRow.tsx
+    projectI18nUtils.ts
       preview/              # 预览 SVG、hooks、工具函数
   dataset/                  # Roboflow 风格数据集浏览
   settings/                 # 项目设置占位 Tab
@@ -324,13 +334,18 @@ pages/Projects/
 
 | 文件 | 行数（约） | 职责 |
 |------|-----------|------|
-| `ProjectAnnotateBoard.tsx` | ~620 | 看板三列、批次详情、路由到 Job Detail |
-| `DatasetBrowseView.tsx` | ~560 | 数据集浏览 UI（搜索/筛选/网格/分页） |
-| `annotateBoardShared.tsx` | ~260 | 进度条、排序 Select、共享 UI + 看板工具函数 |
-| `AnnotationJobDetailView.tsx` | ~255 | 任务详情、Instructions 编辑、Reassign |
-| `projectDatasetStore.ts` | ~220 | 内存批次/图片/标注（刷新丢失，待接 API） |
+| `ProjectAnnotateBoard.tsx` | ~90 | 路由编排：看板 / 批次详情 / 任务详情切换 |
+| `AnnotateBoard.tsx` | ~170 | 三列看板（Unassigned / Annotating / Dataset） |
+| `BatchDetailView.tsx` | ~310 | 批次详情、标注方式选择与团队分配入口 |
+| `BatchTeamAssignmentPanel.tsx` | ~280 | 团队分配主面板（子表单在 `annotate/team/`） |
+| `DatasetBrowseView.tsx` | ~480 | 数据集浏览（搜索/筛选/网格/分页） |
+| `DatasetImageCard.tsx` | ~100 | 数据集网格单图卡片 |
+| `annotateBoardUtils.ts` | ~100 | 排序、标题格式化、进度统计 |
+| `AnnotateBoardUi.tsx` | ~200 | 进度条、排序 Select、共享 UI 组件 |
+| `AnnotationJobDetailView.tsx` | ~295 | 任务详情、Instructions、Reassign |
+| `projectDatasetStore.ts` | ~380 | 内存批次/图片/标注（刷新丢失，待接 API） |
 
-预览标注子模块仍按 [`annotate/template/preview/`](../frontend/src/pages/Projects/annotate/template/preview/) 拆分；`usePreviewAnnotationInteractions.ts` 较长但职责单一（指针/SVG 交互），暂不合并。
+预览标注子模块仍按 [`annotate/template/preview/`](../frontend/src/pages/Projects/annotate/template/preview/) 拆分；`usePreviewAnnotation.ts` / `usePreviewAnnotationInteractions.ts` 较长但职责单一（状态与指针/SVG 交互），**不强制**合并到 300–500 行。
 
 ## 项目模板与标注
 
