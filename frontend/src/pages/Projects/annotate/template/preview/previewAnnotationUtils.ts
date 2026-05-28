@@ -302,6 +302,18 @@ export function calcDisplayedImageSize(
   return { w: containerH * imgAspect, h: containerH };
 }
 
+/** 缩放以 transform-origin (0,0) 为基准时，使居中 object-fit 图像保持在容器中心的平移量 */
+export function calcCenteredPanForZoom(
+  containerW: number,
+  containerH: number,
+  zoom: number,
+): Point {
+  return {
+    x: (containerW / 2) * (1 - zoom),
+    y: (containerH / 2) * (1 - zoom),
+  };
+}
+
 /** 将屏幕像素长度换算为 SVG viewBox（原图像素）单位，使标注线宽/点大小在屏幕上保持稳定 */
 export function screenPxToImageUnits(
   px: number,

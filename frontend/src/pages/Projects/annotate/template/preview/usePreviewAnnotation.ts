@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   fromLabelStudioPolygonResults,
   toLabelStudioPolygonResults,
@@ -18,6 +18,7 @@ import {
   distance,
   getPolygonBounds,
   calcDisplayedImageSize,
+  calcCenteredPanForZoom,
   resolveLabelColor,
   isTypingTarget,
   computeLabelToggle,
@@ -28,6 +29,8 @@ import { usePreviewAnnotationInteractions } from "./usePreviewAnnotationInteract
 interface UsePreviewAnnotationOptions {
   labels: Array<{ name: string; color: string; bg: string; hotkey: string; selected: boolean }>;
   imageSize: { w: number; h: number };
+  imageUrl?: string | null;
+  loadedImageUrl?: string | null;
   annotationResults?: LabelStudioPolygonResult[];
   onAnnotationsChange?: (results: LabelStudioPolygonResult[]) => void;
   templateLabelsName: string;
@@ -38,6 +41,8 @@ interface UsePreviewAnnotationOptions {
 export function usePreviewAnnotation({
   labels,
   imageSize,
+  imageUrl,
+  loadedImageUrl,
   annotationResults,
   onAnnotationsChange,
   templateLabelsName,
@@ -101,6 +106,11 @@ export function usePreviewAnnotation({
   const didDragRef = useRef(false);
   const suppressClickRef = useRef(false);
   const lastEmittedResultsJson = useRef("");
+  const lastImportedImageSizeRef = useRef({ w: 0, h: 0 });
+  const suppressEmitRef = useRef(false);
+  const polygonsReadyForUrlRef = useRef<string | null>(null);
+  const onAnnotationsChangeRef = useRef(onAnnotationsChange);
+  onAnnotationsChangeRef.current = onAnnotationsChange;
   const completedPolygonsRef = useRef(completedPolygons);
   const labelsRef = useRef<Array<{ name: string; color: string }>>([]);
 
@@ -211,23 +221,56 @@ export function usePreviewAnnotation({
     [labels, drawLabelName],
   );
 
+  const imageAnnotationsReady = useMemo(() => {
+    if (!imageSize.w || !imageSize.h) return false;
+    if (imageUrl && loadedImageUrl !== imageUrl) return false;
+    if (annotationResults === undefined || annotationResults.length === 0) return true;
+    const { original_width: ow, original_height: oh } = annotationResults[0];
+    if (!ow || !oh) return true;
+    return ow === imageSize.w && oh === imageSize.h;
+  }, [annotationResults, imageSize, imageUrl, loadedImageUrl]);
+
+  const renderedPolygons = useMemo(
+    () => (imageAnnotationsReady ? completedPolygons : []),
+    [imageAnnotationsReady, completedPolygons],
+  );
+
+  useLayoutEffect(() => {
+    polygonsReadyForUrlRef.current = null;
+    suppressEmitRef.current = true;
+    lastEmittedResultsJson.current = "";
+    lastImportedImageSizeRef.current = { w: 0, h: 0 };
+    setCompletedPolygons([]);
+    setSelectedPolygonIds(new Set());
+    setDrawingPoints([]);
+    setMousePos(null);
+    setEdgeSnap(null);
+  }, [imageUrl]);
+
   const visiblePolygons = useMemo(() => {
     if (visibleLabelNames.size === 0) return [];
-    return completedPolygons.filter((poly) => visibleLabelNames.has(poly.labelName));
-  }, [completedPolygons, visibleLabelNames]);
+    return renderedPolygons.filter((poly) => visibleLabelNames.has(poly.labelName));
+  }, [renderedPolygons, visibleLabelNames]);
 
   const displayPolygons = useMemo(() => {
     if (modeTool === "polygon") {
       if (!drawLabelName) return [];
-      return completedPolygons.filter((poly) => poly.labelName === drawLabelName);
+      return renderedPolygons.filter((poly) => poly.labelName === drawLabelName);
     }
     return visiblePolygons;
-  }, [modeTool, visiblePolygons, drawLabelName, completedPolygons]);
+  }, [modeTool, visiblePolygons, drawLabelName, renderedPolygons]);
 
   useEffect(() => {
-    if (!onAnnotationsChange) return;
+    if (!onAnnotationsChangeRef.current) return;
     // 拖动过程中不写回 Data Output，避免百分比坐标往返精度损失导致顶点抽动
     if (isDragging) return;
+    if (!imageAnnotationsReady) return;
+    if (!imageSize.w || !imageSize.h) return;
+    if (polygonsReadyForUrlRef.current !== (imageUrl ?? null)) return;
+    if (suppressEmitRef.current) {
+      suppressEmitRef.current = false;
+      return;
+    }
     const results = toLabelStudioPolygonResults(
       completedPolygons,
       imageSize,
@@ -235,16 +278,33 @@ export function usePreviewAnnotation({
       templateImageName,
     );
     lastEmittedResultsJson.current = JSON.stringify(results);
-    onAnnotationsChange(results);
-  }, [completedPolygons, imageSize, templateLabelsName, templateImageName, onAnnotationsChange, isDragging]);
+    onAnnotationsChangeRef.current(results);
+  }, [completedPolygons, imageSize, imageAnnotationsReady, imageUrl, templateLabelsName, templateImageName, isDragging]);
 
   useEffect(() => {
     if (annotationResults === undefined) return;
-    const incoming = JSON.stringify(annotationResults);
-    // 与画布最近一次 emit 相同则跳过（避免画布 → Data Output 回写后再 import 形成循环）
-    if (incoming === lastEmittedResultsJson.current) return;
+    if (!imageAnnotationsReady) return;
 
+    const incoming = JSON.stringify(annotationResults);
+    const sizeChanged =
+      lastImportedImageSizeRef.current.w !== imageSize.w ||
+      lastImportedImageSizeRef.current.h !== imageSize.h;
+
+    if (incoming === lastEmittedResultsJson.current && !sizeChanged) return;
+
+    if (
+      annotationResults.length === 0 &&
+      completedPolygonsRef.current.length > 0 &&
+      polygonsReadyForUrlRef.current === null
+    ) {
+      polygonsReadyForUrlRef.current = imageUrl ?? null;
+      return;
+    }
+
+    lastImportedImageSizeRef.current = imageSize;
+    suppressEmitRef.current = true;
     lastEmittedResultsJson.current = incoming;
+    polygonsReadyForUrlRef.current = imageUrl ?? null;
     setCompletedPolygons(
       fromLabelStudioPolygonResults(annotationResults, imageSize, (labelName) => {
         const label = labelsRef.current.find((l) => l.name === labelName);
@@ -255,7 +315,7 @@ export function usePreviewAnnotation({
     setDrawingPoints([]);
     setMousePos(null);
     setEdgeSnap(null);
-  }, [annotationResults, imageSize, templateLabelsName, templateImageName]);
+  }, [annotationResults, imageSize, imageAnnotationsReady, imageUrl, templateLabelsName, templateImageName]);
 
   const canDraw = Boolean(drawLabel);
   const isActivelyDrawing = modeTool === "polygon" && drawingPoints.length > 0;
@@ -280,21 +340,28 @@ export function usePreviewAnnotation({
   );
 
   const handleZoomFit = useCallback(() => {
+    const wrap = imageWrapRef.current;
+    if (!wrap || !imageSize.w || !containerSize.w) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setZoomPresetsOpen(false);
+      return;
+    }
     setZoom(1);
-    setPan({ x: 0, y: 0 });
+    setPan(calcCenteredPanForZoom(containerSize.w, containerSize.h, 1));
     setZoomPresetsOpen(false);
-  }, []);
+  }, [imageSize.w, containerSize.w, containerSize.h, imageWrapRef]);
 
   const handleZoomActual = useCallback(() => {
     const wrap = imageWrapRef.current;
-    if (!wrap || !imageSize.w) return;
-    const { width: cw, height: ch } = wrap.getBoundingClientRect();
-    const displayed = calcDisplayedImageSize(cw, ch, imageSize.w, imageSize.h);
+    if (!wrap || !imageSize.w || !containerSize.w) return;
+    const displayed = calcDisplayedImageSize(containerSize.w, containerSize.h, imageSize.w, imageSize.h);
     const actualZoom = imageSize.w / displayed.w;
-    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, actualZoom)));
-    setPan({ x: 0, y: 0 });
+    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, actualZoom));
+    setZoom(z);
+    setPan(calcCenteredPanForZoom(containerSize.w, containerSize.h, z));
     setZoomPresetsOpen(false);
-  }, [imageSize.w, imageSize.h, imageWrapRef]);
+  }, [imageSize.w, imageSize.h, containerSize.w, containerSize.h, imageWrapRef]);
 
   const handleZoomIn = useCallback(() => {
     setZoom((z) => Math.min(MAX_ZOOM, z * ZOOM_STEP));
