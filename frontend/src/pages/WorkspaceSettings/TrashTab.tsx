@@ -118,7 +118,13 @@ export function WorkspaceTrashTab() {
                   <div>
                     <p className="font-medium text-foreground">{item.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {item.type} · {item.deleted_at ? new Date(item.deleted_at).toLocaleString() : ""}
+                      {item.type === "project"
+                        ? t("trashTypeProject")
+                        : item.type === "workflow"
+                          ? t("trashTypeWorkflow")
+                          : item.type}
+                      {" · "}
+                      {item.deleted_at ? new Date(item.deleted_at).toLocaleString() : ""}
                     </p>
                   </div>
                   <Button type="button" variant="outline" size="sm" onClick={() => void onRestore(item)}>
