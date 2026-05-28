@@ -5,9 +5,9 @@ import { listProjects } from "@/api/projects";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import type { ProjectSummary } from "@/types/workspace";
-import { ProjectPageEmptyState } from "./ProjectPageEmptyState";
-import { ProjectsListView } from "./ProjectsListView";
-import type { ProjectTypeOption } from "./ProjectTypeCard";
+import { ProjectPageEmptyState } from "./list/ProjectPageEmptyState";
+import { ProjectsListView } from "./list/ProjectsListView";
+import type { ProjectTypeOption } from "./list/ProjectTypeCard";
 
 export function ProjectsHomePage() {
   const navigate = useNavigate();
