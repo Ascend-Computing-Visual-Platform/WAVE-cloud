@@ -25,6 +25,7 @@ interface PreviewAnnotationSvgProps {
   isNearFirst: boolean;
   isActivelyDrawing: boolean;
   overlayCursorClass: string;
+  pxToUnit: (px: number) => number;
   svgRef: React.RefObject<SVGSVGElement | null>;
   onPointerDown: (e: React.PointerEvent) => void;
   onPointerMove: (e: React.PointerEvent) => void;
@@ -51,6 +52,7 @@ export function PreviewAnnotationSvg({
   isNearFirst,
   isActivelyDrawing,
   overlayCursorClass,
+  pxToUnit,
   svgRef,
   onPointerDown,
   onPointerMove,
@@ -62,12 +64,25 @@ export function PreviewAnnotationSvg({
   onContextMenu,
   onBeginResize,
 }: PreviewAnnotationSvgProps) {
+  const strokeColor = drawLabel?.color ?? "#2563eb";
+  const lineStroke = pxToUnit(2);
+  const rubberStroke = pxToUnit(1.5);
+  const pointRadius = pxToUnit(4);
+  const firstPointRadius = pxToUnit(isNearFirst ? 7 : 4);
+  const previewPointRadius = pxToUnit(3.5);
+  const polygonStroke = pxToUnit(2.5);
+  const polygonStrokeSelected = pxToUnit(3.5);
+  const handleSize = pxToUnit(HANDLE_VISUAL);
+  const selectionStroke = pxToUnit(1.5);
+
   return (
     <svg
       ref={svgRef}
       className={cn("tpl-preview-overlay", overlayCursorClass)}
       viewBox={`0 0 ${imageSize.w} ${imageSize.h}`}
       preserveAspectRatio="xMinYMin meet"
+      width="100%"
+      height="100%"
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
@@ -86,13 +101,14 @@ export function PreviewAnnotationSvg({
             className={cn(
               "tpl-annotation-polygon",
               modeTool === "move" && "tpl-annotation-polygon--clickable",
+              modeTool === "polygon" && "tpl-annotation-polygon--reference",
               isSelected && "tpl-annotation-polygon--selected",
             )}
             points={pointsToString(poly.points)}
             fill={poly.labelColor}
-            fillOpacity={isSelected ? 0.28 : 0.18}
+            fillOpacity={modeTool === "polygon" ? 0.14 : isSelected ? 0.28 : 0.18}
             stroke={poly.labelColor}
-            strokeWidth={isSelected ? 3.5 : 2.5}
+            strokeWidth={modeTool === "polygon" ? polygonStroke : isSelected ? polygonStrokeSelected : polygonStroke}
           />
         );
       })}
@@ -102,9 +118,9 @@ export function PreviewAnnotationSvg({
           className="tpl-annotation-drawing-line"
           points={pointsToString(drawingPoints)}
           fill="none"
-          stroke={drawLabel?.color ?? "#2563eb"}
-          strokeWidth={2}
-          strokeDasharray={drawingPoints.length >= 2 ? "6 3" : undefined}
+          stroke={strokeColor}
+          strokeWidth={lineStroke}
+          strokeDasharray={drawingPoints.length >= 2 ? `${pxToUnit(6)} ${pxToUnit(3)}` : undefined}
         />
       )}
 
@@ -115,10 +131,10 @@ export function PreviewAnnotationSvg({
           y1={drawingPoints[drawingPoints.length - 1].y}
           x2={mousePos.x}
           y2={mousePos.y}
-          stroke={drawLabel?.color ?? "#2563eb"}
-          strokeWidth={1.5}
-          strokeDasharray="5 4"
-          opacity={0.6}
+          stroke={strokeColor}
+          strokeWidth={rubberStroke}
+          strokeDasharray={`${pxToUnit(5)} ${pxToUnit(4)}`}
+          opacity={0.85}
         />
       )}
 
@@ -128,10 +144,10 @@ export function PreviewAnnotationSvg({
           y1={drawingPoints[drawingPoints.length - 1].y}
           x2={drawingPoints[0].x}
           y2={drawingPoints[0].y}
-          stroke={drawLabel?.color ?? "#2563eb"}
-          strokeWidth={1.5}
-          strokeDasharray="5 4"
-          opacity={0.4}
+          stroke={strokeColor}
+          strokeWidth={rubberStroke}
+          strokeDasharray={`${pxToUnit(5)} ${pxToUnit(4)}`}
+          opacity={0.65}
         />
       )}
 
@@ -143,10 +159,10 @@ export function PreviewAnnotationSvg({
             className={cn("tpl-annotation-point", isFirst && "tpl-annotation-point--first")}
             cx={pt.x}
             cy={pt.y}
-            r={isFirst && isNearFirst ? 7 : 4}
-            fill={isFirst ? (drawLabel?.color ?? "#2563eb") : "#fff"}
-            stroke={drawLabel?.color ?? "#2563eb"}
-            strokeWidth={2}
+            r={isFirst ? firstPointRadius : pointRadius}
+            fill={isFirst ? strokeColor : "#fff"}
+            stroke={strokeColor}
+            strokeWidth={pxToUnit(2)}
             style={{ pointerEvents: "none" }}
           />
         );
@@ -156,12 +172,12 @@ export function PreviewAnnotationSvg({
         <circle
           cx={mousePos.x}
           cy={mousePos.y}
-          r={3.5}
-          fill={drawLabel?.color ?? "#2563eb"}
-          fillOpacity={0.4}
-          stroke={drawLabel?.color ?? "#2563eb"}
-          strokeWidth={1}
-          strokeOpacity={0.6}
+          r={previewPointRadius}
+          fill={strokeColor}
+          fillOpacity={0.45}
+          stroke={strokeColor}
+          strokeWidth={pxToUnit(1)}
+          strokeOpacity={0.75}
           style={{ pointerEvents: "none" }}
         />
       )}
@@ -173,6 +189,7 @@ export function PreviewAnnotationSvg({
           y={selectionRect.y}
           width={selectionRect.w}
           height={selectionRect.h}
+          strokeWidth={selectionStroke}
         />
       )}
 
@@ -185,15 +202,17 @@ export function PreviewAnnotationSvg({
             width={selectionBounds.w}
             height={selectionBounds.h}
             fill={primarySelectedColor}
+            strokeWidth={selectionStroke}
           />
           {getHandlePositions(selectionBounds).map(({ handle, x, y }) => (
             <rect
               key={handle}
               className={cn("tpl-annotation-handle", `tpl-annotation-handle--${handle}`)}
-              x={x - HANDLE_VISUAL / 2}
-              y={y - HANDLE_VISUAL / 2}
-              width={HANDLE_VISUAL}
-              height={HANDLE_VISUAL}
+              x={x - handleSize / 2}
+              y={y - handleSize / 2}
+              width={handleSize}
+              height={handleSize}
+              strokeWidth={selectionStroke}
               style={{ cursor: HANDLE_CURSORS[handle] }}
               onPointerDown={(e) => onBeginResize(e, handle)}
             />

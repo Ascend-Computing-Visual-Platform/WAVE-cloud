@@ -20,6 +20,7 @@ import {
   resolveLabelColor,
   isTypingTarget,
   computeLabelToggle,
+  screenPxToImageUnits,
 } from "./previewAnnotationUtils";
 import { usePreviewAnnotationInteractions } from "./usePreviewAnnotationInteractions";
 
@@ -59,6 +60,27 @@ export function usePreviewAnnotation({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoomPresetsOpen, setZoomPresetsOpen] = useState(false);
+  const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const wrap = imageWrapRef.current;
+    if (!wrap) return;
+
+    const sync = () => {
+      const { width, height } = wrap.getBoundingClientRect();
+      setContainerSize({ w: width, h: height });
+    };
+
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [imageWrapRef]);
+
+  const pxToUnit = useCallback(
+    (px: number) => screenPxToImageUnits(px, imageSize, containerSize, zoom),
+    [imageSize, containerSize, zoom],
+  );
 
   const dragRef = useRef<{
     type: "select" | "pan" | "resize";
@@ -191,9 +213,12 @@ export function usePreviewAnnotation({
   }, [completedPolygons, visibleLabelNames]);
 
   const displayPolygons = useMemo(() => {
-    if (modeTool === "polygon") return [];
+    if (modeTool === "polygon") {
+      if (!drawLabelName) return [];
+      return completedPolygons.filter((poly) => poly.labelName === drawLabelName);
+    }
     return visiblePolygons;
-  }, [modeTool, visiblePolygons]);
+  }, [modeTool, visiblePolygons, drawLabelName, completedPolygons]);
 
   useEffect(() => {
     if (!onAnnotationsChange) return;
@@ -405,6 +430,7 @@ export function usePreviewAnnotation({
     canDraw,
     isPolygonTool,
     isDragging,
+    pxToUnit,
     setMousePos,
     setSelectionRect,
     setIsDragging,
@@ -413,7 +439,7 @@ export function usePreviewAnnotation({
   const isNearFirst =
     drawingPoints.length >= 3 &&
     mousePos !== null &&
-    distance(mousePos, drawingPoints[0]) < CLOSE_THRESHOLD;
+    distance(mousePos, drawingPoints[0]) < pxToUnit(CLOSE_THRESHOLD);
 
   return {
     modeTool,
@@ -438,6 +464,7 @@ export function usePreviewAnnotation({
     visiblePolygons,
     drawLabel,
     isNearFirst,
+    pxToUnit,
     toggleLabelVisibility,
     selectDrawLabel,
     handleDeleteLabel,

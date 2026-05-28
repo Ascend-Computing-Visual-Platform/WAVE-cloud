@@ -195,6 +195,7 @@ export function ProjectTemplatePreview({
     displayPolygons,
     drawLabel,
     isNearFirst,
+    pxToUnit,
     toggleLabelVisibility,
     selectDrawLabel,
     handleDeleteLabel,
@@ -285,7 +286,9 @@ export function ProjectTemplatePreview({
     }
     if (modeTool === "polygon") {
       if (!canDraw) return "请先点击标签以选择绘制类别";
-      return `使用「${drawLabel?.name ?? ""}」绘制多边形，点击其他标签可切换`;
+      const marked = displayPolygons.length;
+      const markedHint = marked > 0 ? `，已标记 ${marked} 处` : "";
+      return `使用「${drawLabel?.name ?? ""}」绘制多边形，点击标签切换类别${markedHint}`;
     }
     if (modeTool === "move" && selectedPolygonIds.size > 0) {
       return "已选中标注，拖动控制点缩放，按 Delete 或 Backspace 删除";
@@ -359,6 +362,7 @@ export function ProjectTemplatePreview({
                   isNearFirst={isNearFirst}
                   isActivelyDrawing={isActivelyDrawing}
                   overlayCursorClass={overlayCursorClass}
+                  pxToUnit={pxToUnit}
                   svgRef={svgRef}
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
