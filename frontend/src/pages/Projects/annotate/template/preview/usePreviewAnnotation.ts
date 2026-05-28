@@ -110,16 +110,16 @@ export function usePreviewAnnotation({
   const suppressEmitRef = useRef(false);
   const polygonsReadyForUrlRef = useRef<string | null>(null);
   const onAnnotationsChangeRef = useRef(onAnnotationsChange);
-  onAnnotationsChangeRef.current = onAnnotationsChange;
   const completedPolygonsRef = useRef(completedPolygons);
   const labelsRef = useRef<Array<{ name: string; color: string }>>([]);
 
   useEffect(() => {
+    onAnnotationsChangeRef.current = onAnnotationsChange;
     drawLabelNameRef.current = drawLabelName;
     visibleLabelNamesRef.current = visibleLabelNames;
     completedPolygonsRef.current = completedPolygons;
     labelsRef.current = labels;
-  }, [drawLabelName, visibleLabelNames, completedPolygons, labels]);
+  }, [onAnnotationsChange, drawLabelName, visibleLabelNames, completedPolygons, labels]);
 
   useEffect(() => {
     const names = new Set(labels.map((l) => l.name));
@@ -240,6 +240,8 @@ export function usePreviewAnnotation({
     suppressEmitRef.current = true;
     lastEmittedResultsJson.current = "";
     lastImportedImageSizeRef.current = { w: 0, h: 0 };
+    // 切换图像时需同步清空画布状态，避免上一张图的标注残留
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset editor state on imageUrl change
     setCompletedPolygons([]);
     setSelectedPolygonIds(new Set());
     setDrawingPoints([]);

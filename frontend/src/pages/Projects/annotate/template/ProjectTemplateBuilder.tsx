@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
 import { Button } from "@/components/ui/button";
@@ -191,22 +191,6 @@ export function ProjectTemplateBuilder({
   >(() => buildInitialWorkingAnnotations(projectSlug, batchId));
   const [dataPanelCollapsed, setDataPanelCollapsed] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
-  const annotationHandlersRef = useRef(
-    new Map<string, (results: LabelStudioPolygonResult[]) => void>(),
-  );
-  const latestByImageIdRef = useRef<Record<string, LabelStudioPolygonResult[]>>({});
-
-  const getAnnotationChangeHandler = useCallback((imageId: string) => {
-    let handler = annotationHandlersRef.current.get(imageId);
-    if (!handler) {
-      handler = (results: LabelStudioPolygonResult[]) => {
-        latestByImageIdRef.current[imageId] = results;
-        setWorkingByImageId((prev) => ({ ...prev, [imageId]: results }));
-      };
-      annotationHandlersRef.current.set(imageId, handler);
-    }
-    return handler;
-  }, []);
 
   const batchImages = useMemo(
     () => (batchId && projectSlug ? getBatchImages(projectSlug, batchId) : []),
@@ -217,10 +201,10 @@ export function ProjectTemplateBuilder({
   const currentBatchImage = useUploadImages ? batchImages[imageIndex] : null;
 
   const annotationResults = useMemo((): LabelStudioPolygonResult[] => {
-    if (!useUploadImages || !currentBatchImage) return [];
+    if (!useUploadImages || !currentBatchImage || !projectSlug) return [];
     const id = currentBatchImage.id;
-    return workingByImageId[id] ?? latestByImageIdRef.current[id] ?? [];
-  }, [useUploadImages, currentBatchImage, workingByImageId]);
+    return workingByImageId[id] ?? getImageAnnotations(projectSlug, id);
+  }, [useUploadImages, currentBatchImage, projectSlug, workingByImageId]);
 
   const annotationOutputJson = useMemo(
     () => JSON.stringify(annotationResults, null, 2),
@@ -243,19 +227,9 @@ export function ProjectTemplateBuilder({
 
   const previewTaskImageUrl = currentBatchImage?.previewUrl ?? parseTaskDataImageUrl(taskDataJson);
 
-  const handleImageIndexChange = useCallback(
-    (index: number) => {
-      if (currentBatchImage) {
-        const id = currentBatchImage.id;
-        const latest = latestByImageIdRef.current[id] ?? workingByImageId[id];
-        if (latest) {
-          setWorkingByImageId((prev) => ({ ...prev, [id]: latest }));
-        }
-      }
-      setImageIndex(index);
-    },
-    [currentBatchImage, workingByImageId],
-  );
+  const handleImageIndexChange = useCallback((index: number) => {
+    setImageIndex(index);
+  }, []);
 
   const handleSubmitAnnotations = useCallback(() => {
     if (!projectSlug || !useUploadImages) {
@@ -265,12 +239,9 @@ export function ProjectTemplateBuilder({
 
     const mergedWorking: Record<string, LabelStudioPolygonResult[]> = {
       ...workingByImageId,
-      ...latestByImageIdRef.current,
     };
     if (currentBatchImage) {
-      const latest =
-        latestByImageIdRef.current[currentBatchImage.id] ??
-        workingByImageId[currentBatchImage.id];
+      const latest = workingByImageId[currentBatchImage.id];
       if (latest) mergedWorking[currentBatchImage.id] = latest;
     }
 
@@ -344,9 +315,9 @@ export function ProjectTemplateBuilder({
   const handleAnnotationsChange = useCallback(
     (results: LabelStudioPolygonResult[]) => {
       if (!currentBatchImage) return;
-      getAnnotationChangeHandler(currentBatchImage.id)(results);
+      setWorkingByImageId((prev) => ({ ...prev, [currentBatchImage.id]: results }));
     },
-    [currentBatchImage, getAnnotationChangeHandler],
+    [currentBatchImage],
   );
 
   const handleAnnotationOutputChange = useCallback(
@@ -354,9 +325,9 @@ export function ProjectTemplateBuilder({
       if (getAnnotationResultsParseError(jsonText)) return;
       if (!currentBatchImage) return;
       const parsed = JSON.parse(jsonText) as LabelStudioPolygonResult[];
-      getAnnotationChangeHandler(currentBatchImage.id)(parsed);
+      setWorkingByImageId((prev) => ({ ...prev, [currentBatchImage.id]: parsed }));
     },
-    [currentBatchImage, getAnnotationChangeHandler],
+    [currentBatchImage],
   );
 
   const handleRemoveLabel = useCallback((labelValue: string) => {
@@ -434,11 +405,7 @@ export function ProjectTemplateBuilder({
                   onRemoveLabel={handleRemoveLabel}
                   onAddLabel={handleAddLabel}
                   annotationResults={annotationResults}
-                  onAnnotationsChange={
-                    currentBatchImage
-                      ? getAnnotationChangeHandler(currentBatchImage.id)
-                      : handleAnnotationsChange
-                  }
+                  onAnnotationsChange={handleAnnotationsChange}
                 />
               </div>
 
