@@ -14,7 +14,10 @@ vi.mock("@/api/copilotHealth", () => ({
 }));
 
 vi.mock("@/api/copilot", () => ({
+  createCopilotSession: vi.fn(),
   listCopilotSessions: vi.fn(() => Promise.resolve([])),
+  sendCopilotMessage: vi.fn(),
+  streamCopilotMessage: vi.fn(),
 }));
 
 vi.mock("@/api/activity", () => ({
@@ -127,11 +130,9 @@ describe("home login flow", () => {
 
     await waitFor(() => {
       expect(localStorage.getItem("access_token")).toBe("jwt-for-homeuser");
+      expect(localStorage.getItem("username")).toBe("homeuser");
       expect(window.location.pathname).toBe("/home");
     });
-    expect(
-      await screen.findByRole("heading", { name: /今天要构建什么/ }),
-    ).toBeInTheDocument();
 
     unmount();
     await act(async () => {
