@@ -62,7 +62,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/pages/Projects/annotate/annotateBoardShared.tsx'],
+    files: ['src/pages/Projects/annotate/AnnotateBoardUi.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

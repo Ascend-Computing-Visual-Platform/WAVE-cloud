@@ -6,84 +6,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
-import { getBatchImages, type ProjectBatch, type ProjectImage } from "../shared/projectDatasetStore";
 import { pe } from "../shared/projectM3Classes";
+import { projectSortLabel } from "../shared/projectI18nUtils";
+import {
+  getBatchAnnotationStats,
+  pct,
+  type SortOption,
+} from "./annotateBoardUtils";
 
-export type SortOption = "newest" | "oldest" | "name";
-
-export type BatchAnnotationStats = {
-  total: number;
-  annotated: number;
-  unannotated: number;
-  rejected: number;
-  approved: number;
-};
-
-export function sortBatches(batches: ProjectBatch[], sortBy: SortOption): ProjectBatch[] {
-  const list = [...batches];
-  if (sortBy === "newest") {
-    return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }
-  if (sortBy === "oldest") {
-    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  }
-  return list.sort((a, b) => a.name.localeCompare(b.name, "en"));
-}
-
-export function formatRoboflowBatchTitle(createdAt: string): string {
-  const date = new Date(createdAt);
-  const datePart = date.toLocaleString("en-US", {
-    month: "2-digit",
-    day: "2-digit",
-    year: "2-digit",
-  });
-  const timePart = date.toLocaleString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-  return `Uploaded on ${datePart} at ${timePart}`;
-}
-
-export function getBatchAnnotationStats(
-  projectSlug: string,
-  batchId: string,
-  images?: ProjectImage[],
-): BatchAnnotationStats {
-  const batchImages = images ?? getBatchImages(projectSlug, batchId);
-  const total = batchImages.length;
-  const annotated = batchImages.filter((img) => img.annotated).length;
-  return {
-    total,
-    annotated,
-    unannotated: total - annotated,
-    rejected: 0,
-    approved: 0,
-  };
-}
-
-export function pct(count: number, total: number): number {
-  if (total <= 0) return 0;
-  return (count / total) * 100;
-}
-
-export function getLabelerName(): string {
-  if (typeof localStorage === "undefined") return "You";
-  return localStorage.getItem("username") ?? "You";
-}
-
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "oldest", label: "Oldest" },
-  { value: "name", label: "Name" },
-];
+const SORT_VALUES: SortOption[] = ["newest", "oldest", "name"];
 
 export function M3SortSelect({
   value,
   onChange,
-  "aria-label": ariaLabel = "Sort batches",
+  "aria-label": ariaLabel,
   className,
 }: {
   value: SortOption;
@@ -91,11 +30,14 @@ export function M3SortSelect({
   "aria-label"?: string;
   className?: string;
 }) {
+  const { t } = useTranslation("projects");
+  const resolvedAriaLabel = ariaLabel ?? t("sort.sortBatchesAria");
+
   return (
     <Select value={value} onValueChange={(next) => onChange(next as SortOption)}>
       <SelectTrigger
         size="sm"
-        aria-label={ariaLabel}
+        aria-label={resolvedAriaLabel}
         className={cn(
           "h-9 min-w-[7.5rem] gap-2 rounded-[var(--radius-sm)] border bg-background px-3 shadow-none",
           pe.outline,
@@ -117,16 +59,16 @@ export function M3SortSelect({
         position="popper"
         sideOffset={4}
       >
-        {SORT_OPTIONS.map((opt) => (
+        {SORT_VALUES.map((opt) => (
           <SelectItem
-            key={opt.value}
-            value={opt.value}
+            key={opt}
+            value={opt}
             className={cn(
               "cursor-pointer rounded-[var(--radius-sm)] py-2 pl-2 pr-8 text-sm",
               "focus:bg-[var(--state-hover)] focus:text-foreground",
             )}
           >
-            {opt.label}
+            {projectSortLabel(opt)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -153,6 +95,7 @@ export function AnnotationJobProgressBar({
   showInfo?: boolean;
   className?: string;
 }) {
+  const { t } = useTranslation("projects");
   const stats = getBatchAnnotationStats(projectSlug, batchId);
   const { total, annotated, unannotated, rejected, approved } = stats;
 
@@ -165,15 +108,19 @@ export function AnnotationJobProgressBar({
         <div className="m3-progress-section m3-progress-section--unannotated" style={{ width: `${pct(unannotated, total)}%` }} />
       </div>
       <p className="py-1 text-xs font-medium text-foreground">
-        {total} {total === 1 ? "Image" : "Images"}
+        {t("annotateBoard.imageCount", { count: total })}
       </p>
       <div className="m3-progress-legend">
         <span className="m3-progress-legend-dot m3-progress-legend-dot--annotated" />
-        <span className="font-mono text-xs text-muted-foreground">{annotated} Annotated</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {t("annotateBoard.annotatedCount", { count: annotated })}
+        </span>
       </div>
       <div className="m3-progress-legend">
         <span className="m3-progress-legend-dot m3-progress-legend-dot--unannotated" />
-        <span className="font-mono text-xs text-muted-foreground">{unannotated} Unannotated</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {t("annotateBoard.unannotatedCount", { count: unannotated })}
+        </span>
       </div>
       {showInfo ? (
         <div className="absolute bottom-0 right-0">
@@ -182,10 +129,10 @@ export function AnnotationJobProgressBar({
             variant="secondary"
             size="icon-xs"
             className="size-5 rounded-[var(--radius-xs)] shadow-none"
-            aria-label="Batch info"
+            aria-label={t("annotateBoard.batchInfo")}
             onClick={(e) => {
               e.stopPropagation();
-              notifyComingSoon("Batch info");
+              notifyComingSoon(t("annotateBoard.batchInfo"));
             }}
           >
             <i className="fa-regular fa-info text-[10px]" aria-hidden />
@@ -197,6 +144,7 @@ export function AnnotationJobProgressBar({
 }
 
 export function ColumnHelpButton({ label }: { label: string }) {
+  const { t } = useTranslation("projects");
   return (
     <div className="absolute right-2 top-2">
       <Button
@@ -204,8 +152,8 @@ export function ColumnHelpButton({ label }: { label: string }) {
         variant="ghost"
         size="icon-xs"
         className="size-5 rounded-full text-muted-foreground shadow-none"
-        aria-label={`${label} help`}
-        onClick={() => notifyComingSoon(`${label} help`)}
+        aria-label={t("annotateBoard.columnHelp", { label })}
+        onClick={() => notifyComingSoon(t("annotateBoard.columnHelp", { label }))}
       >
         <i className="far fa-question-circle text-xs" aria-hidden />
       </Button>

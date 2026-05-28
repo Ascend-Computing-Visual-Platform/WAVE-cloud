@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
-import { getLabelerName } from "./annotateBoardShared";
+import { getLabelerName } from "./annotateBoardUtils";
 
 type LabelerOption = {
   id: string;
@@ -21,9 +22,9 @@ type LabelerOption = {
   type: "member" | "service";
 };
 
-function getAvailableLabelers(): LabelerOption[] {
+function getAvailableLabelers(youLabel: string, roboflowLabel: string): LabelerOption[] {
   const username =
-    typeof localStorage !== "undefined" ? localStorage.getItem("username") ?? "You" : "You";
+    typeof localStorage !== "undefined" ? localStorage.getItem("username") ?? youLabel : youLabel;
   const email =
     typeof localStorage !== "undefined" ? localStorage.getItem("user_email") ?? undefined : undefined;
   const avatarUrl =
@@ -39,7 +40,7 @@ function getAvailableLabelers(): LabelerOption[] {
     },
     {
       id: "roboflow-labeling",
-      displayName: "Roboflow Labeling",
+      displayName: roboflowLabel,
       type: "service",
     },
   ];
@@ -111,9 +112,17 @@ export function ReassignJobDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation("projects");
   useProjectDataset(projectSlug);
   const batch = getProjectBatch(projectSlug, batchId);
-  const labelers = useMemo(() => getAvailableLabelers(), []);
+  const labelers = useMemo(
+    () =>
+      getAvailableLabelers(
+        t("annotateBoard.you"),
+        t("annotateBoard.reassignDialog.roboflowLabeling"),
+      ),
+    [t],
+  );
   const currentLabeler = batch?.labeler ?? getLabelerName();
 
   const [search, setSearch] = useState("");
@@ -158,13 +167,13 @@ export function ReassignJobDialog({
         className="m3-reassign-dialog flex w-full flex-col gap-0 p-0 sm:max-w-md"
       >
         <div className="flex items-center justify-between border-b px-6 py-4">
-          <SheetTitle className="text-lg font-semibold">Reassign Job</SheetTitle>
+          <SheetTitle className="text-lg font-semibold">{t("annotateBoard.reassignDialog.title")}</SheetTitle>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             className="rounded-full shadow-none"
-            aria-label="Close"
+            aria-label={t("annotateBoard.reassignDialog.close")}
             onClick={() => handleOpenChange(false)}
           >
             <i className="fal fa-times" aria-hidden />
@@ -179,7 +188,7 @@ export function ReassignJobDialog({
             />
             <Input
               type="search"
-              placeholder="Search for team members..."
+              placeholder={t("annotateBoard.reassignDialog.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-9 pl-9 text-sm shadow-none"
@@ -187,7 +196,9 @@ export function ReassignJobDialog({
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-            <h2 className="mb-2 text-sm font-semibold text-foreground">Labelers</h2>
+            <h2 className="mb-2 text-sm font-semibold text-foreground">
+              {t("annotateBoard.reassignDialog.labelers")}
+            </h2>
             <div className="flex flex-col gap-1">
               {filteredLabelers.map((option) => (
                 <LabelerOptionRow
@@ -198,7 +209,9 @@ export function ReassignJobDialog({
                 />
               ))}
               {filteredLabelers.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">No labelers found</p>
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  {t("annotateBoard.reassignDialog.noLabelersFound")}
+                </p>
               ) : null}
             </div>
 
@@ -208,10 +221,10 @@ export function ReassignJobDialog({
                 variant="secondary"
                 size="sm"
                 className="gap-2 shadow-none"
-                onClick={() => notifyComingSoon("Invite labeler")}
+                onClick={() => notifyComingSoon(t("annotateBoard.reassignDialog.inviteComingSoon"))}
               >
                 <i className="far fa-user-plus" aria-hidden />
-                Invite Labeler
+                {t("annotateBoard.reassignDialog.inviteLabeler")}
               </Button>
             </div>
           </div>
@@ -225,7 +238,7 @@ export function ReassignJobDialog({
             disabled={!hasChange}
             onClick={handleReassign}
           >
-            Reassign Job
+            {t("annotateBoard.reassignDialog.confirm")}
           </Button>
         </div>
       </SheetContent>
