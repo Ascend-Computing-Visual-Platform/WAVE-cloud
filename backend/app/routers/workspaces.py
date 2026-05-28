@@ -394,6 +394,14 @@ def list_workspace_trash(
         )
         .order_by(SavedWorkflow.deleted_at.desc())
     ).all()
+    archived_projects = db.scalars(
+        select(Project)
+        .where(
+            Project.workspace_id == ws.id,
+            Project.archived_at.isnot(None),
+        )
+        .order_by(Project.archived_at.desc())
+    ).all()
     items = [
         {
             "type": "workflow",
@@ -404,6 +412,17 @@ def list_workspace_trash(
         }
         for r in rows
     ]
+    items.extend(
+        {
+            "type": "project",
+            "id": str(p.id),
+            "slug": p.slug,
+            "name": p.name,
+            "deleted_at": p.archived_at.isoformat() if p.archived_at else None,
+        }
+        for p in archived_projects
+    )
+    items.sort(key=lambda x: x.get("deleted_at") or "", reverse=True)
     return {"ok": True, "data": {"items": items, "count": len(items)}}
 
 
@@ -417,21 +436,40 @@ def restore_trash_item(
 ) -> dict:
     ws = get_workspace_by_slug(db, slug)
     require_workspace_member(db, ws, user.id)
-    if item_type != "workflow":
-        raise HTTPException(status_code=400, detail="不支持的资源类型")
-    row = db.scalar(
-        select(SavedWorkflow).where(
-            SavedWorkflow.id == item_id,
-            SavedWorkflow.owner_id == user.id,
-            SavedWorkflow.deleted_at.isnot(None),
+    if item_type == "workflow":
+        row = db.scalar(
+            select(SavedWorkflow).where(
+                SavedWorkflow.id == item_id,
+                SavedWorkflow.owner_id == user.id,
+                SavedWorkflow.deleted_at.isnot(None),
+            )
         )
-    )
-    if not row:
-        raise HTTPException(status_code=404, detail="回收站中未找到该项")
-    project_ids = _workspace_project_ids(db, ws.id)
-    scope = row.project_id is None or row.project_id in project_ids
-    if not scope:
-        raise HTTPException(status_code=403, detail="无权恢复该项")
-    row.deleted_at = None
-    db.commit()
-    return {"ok": True, "data": {"restored": True, "type": item_type, "id": item_id}}
+        if not row:
+            raise HTTPException(status_code=404, detail="回收站中未找到该项")
+        project_ids = _workspace_project_ids(db, ws.id)
+        scope = row.project_id is None or row.project_id in project_ids
+        if not scope:
+            raise HTTPException(status_code=403, detail="无权恢复该项")
+        row.deleted_at = None
+        db.commit()
+        return {
+            "ok": True,
+            "data": {"restored": True, "type": item_type, "id": item_id},
+        }
+    if item_type == "project":
+        project = db.scalar(
+            select(Project).where(
+                Project.id == int(item_id),
+                Project.workspace_id == ws.id,
+                Project.archived_at.isnot(None),
+            )
+        )
+        if not project:
+            raise HTTPException(status_code=404, detail="回收站中未找到该项目")
+        project.archived_at = None
+        db.commit()
+        return {
+            "ok": True,
+            "data": {"restored": True, "type": item_type, "id": item_id},
+        }
+    raise HTTPException(status_code=400, detail="不支持的资源类型")
