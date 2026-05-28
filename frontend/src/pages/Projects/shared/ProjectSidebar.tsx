@@ -122,31 +122,29 @@ function formatWorkspaceFallbackName(slug: string): string {
 }
 
 function useWorkspaceDisplayName(workspaceSlug?: string): string | null {
+  const resolvedSlug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
   const [name, setName] = useState<string | null>(null);
 
   useEffect(() => {
-    const slug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
-    if (!slug) {
-      setName(null);
-      return;
-    }
+    if (!resolvedSlug) return;
 
     let cancelled = false;
     void listWorkspaces()
       .then((list) => {
         if (cancelled) return;
-        const match = list.find((w) => w.slug === slug || w.id === slug);
-        setName(match?.name ?? formatWorkspaceFallbackName(slug));
+        const match = list.find((w) => w.slug === resolvedSlug || w.id === resolvedSlug);
+        setName(match?.name ?? formatWorkspaceFallbackName(resolvedSlug));
       })
       .catch(() => {
-        if (!cancelled) setName(formatWorkspaceFallbackName(slug));
+        if (!cancelled) setName(formatWorkspaceFallbackName(resolvedSlug));
       });
 
     return () => {
       cancelled = true;
     };
-  }, [workspaceSlug]);
+  }, [resolvedSlug]);
 
+  if (!resolvedSlug) return null;
   return name;
 }
 

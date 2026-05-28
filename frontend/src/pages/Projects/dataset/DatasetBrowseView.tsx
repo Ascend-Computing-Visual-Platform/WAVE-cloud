@@ -73,7 +73,7 @@ function DatasetImageCard({
 
         <div className="m3-dataset-image-thumb">
           <div className="m3-dataset-checkbox-btn absolute -right-0.5 -top-0.5 z-30">
-            <label className="flex cursor-pointer items-center">
+            <label className="flex cursor-pointer items-center" aria-label={`选择 ${image.name}`}>
               <span
                 className={cn(
                   "group relative flex size-6 items-center justify-center overflow-hidden rounded-md border border-[var(--outline-variant)] bg-card shadow-sm transition hover:bg-[var(--state-hover)]",
