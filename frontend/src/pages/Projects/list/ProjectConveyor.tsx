@@ -1,6 +1,6 @@
 import type { ProjectTypeOption } from "./ProjectTypeCard";
 import { ProjectTypeCard } from "./ProjectTypeCard";
-import { PROJECT_TYPES } from "./projectTypes";
+import { PROJECT_TYPES } from "../shared/projectTypes";
 
 const DEFAULT_TYPES: ProjectTypeOption[] = PROJECT_TYPES.filter((t) => !t.hidden).map((t) => ({
   id: t.id,

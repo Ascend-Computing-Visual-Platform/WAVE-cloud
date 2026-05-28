@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-import { pe } from "./projectM3Classes";
-import { LICENSE_OPTIONS, PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
+import { pe } from "../shared/projectM3Classes";
+import { LICENSE_OPTIONS, PROJECT_TYPES, type ProjectTypeId } from "../shared/projectTypes";
 
 type CreateProjectModalProps = {
   workspaceName: string;
