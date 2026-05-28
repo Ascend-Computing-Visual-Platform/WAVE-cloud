@@ -57,7 +57,7 @@ pie title 四层能力加权完成度（估算）
 
 | 维度 | 状态 | 完成度（估算） | 说明 |
 |------|------|----------------|------|
-| 表现与交互层 | 🟡 进行中 | **~87%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`ProjectAnnotatePage` / 模板 XML 编辑器在架；WorkflowCanvas 已拆分为 Inner + hooks |
+| 表现与交互层 | 🟡 进行中 | **~87%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览；WorkflowCanvas 已拆分为 Inner + hooks |
 | 控制与路由层 | 🟡 进行中 | **~65%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
 | 计算执行层 | 🔴 早期 | **~20%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本 |
@@ -74,7 +74,7 @@ pie title 四层能力加权完成度（估算）
 
 | 愿景能力 | 状态 | 本仓库实现 |
 |----------|------|------------|
-| 数据集标注、大图预览 | 🟡 | `/api/datasets` 已通；Universe 列表/详情已对接；[`ProjectAnnotatePage`](../frontend/src/pages/Projects/ProjectAnnotatePage.tsx) + 模板 XML 编辑器（`projectTemplateXml`） |
+| 数据集标注、大图预览 | 🟡 | `/api/datasets` 已通；Universe 列表/详情已对接；[`Projects/annotate`](../frontend/src/pages/Projects/annotate/) 标注看板 + 模板编辑器；[`Projects/dataset`](../frontend/src/pages/Projects/dataset/) Roboflow 风格浏览（内存 store，待持久化 API） |
 | 低代码图元编辑器 (React-Flow) | 🟡 | `GraphEditorPage` + xyflow；DSL 提交有，**翻译为 stub** |
 | 看板监控 (Loss/日志) | 🟡 | Socket `job_subscribe` 已实现；`MonitorPage` UI 已移除 |
 | 任务与迁移 UI | 🟡 | `/api/jobs` 完整；`JobsPage` UI 已移除 |
