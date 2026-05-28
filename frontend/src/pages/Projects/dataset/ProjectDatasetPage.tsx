@@ -26,7 +26,11 @@ export function ProjectDatasetPage() {
   const [loading, setLoading] = useState(true);
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? "public";
+  const visibility = state.visibility ?? project?.visibility ?? "private";
+
+  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
+    setProject((current) => (current ? { ...current, ...patch } : current));
+  }
   const dataset = useProjectDataset(projectSlug);
 
   useEffect(() => {
@@ -79,6 +83,8 @@ export function ProjectDatasetPage() {
           visibility={visibility}
           active="dataset"
           workspaceSlug={workspaceSlug}
+          updatedAt={project.updated_at}
+          onMetaChange={handleProjectMetaChange}
         />
       </ShellSecondarySidebar>
 

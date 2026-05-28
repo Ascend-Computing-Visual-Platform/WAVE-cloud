@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import type { ProjectImage } from "../shared/projectDatasetStore";
+import { DatasetImageCard } from "./DatasetImageCard";
+import { projectSortLabel } from "../shared/projectI18nUtils";
 import {
   filterDatasetImages,
   formatPageRange,
@@ -23,108 +26,7 @@ import {
 import "./project-dataset-browse.css";
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
-const SORT_OPTIONS: { value: DatasetSortOption; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "oldest", label: "Oldest" },
-  { value: "name", label: "Name" },
-];
-
-function DatasetImageCard({
-  image,
-  selected,
-  showAnnotations,
-  onToggleSelect,
-  onPreview,
-}: {
-  image: ProjectImage;
-  selected: boolean;
-  showAnnotations: boolean;
-  onToggleSelect: () => void;
-  onPreview: () => void;
-}) {
-  return (
-    <li
-      className={cn(
-        "m3-dataset-image-card list-none",
-        selected && "m3-dataset-image-card--selected",
-      )}
-      data-image-id={image.id}
-    >
-      <div
-        className="m3-dataset-image-card-link"
-        role="button"
-        tabIndex={0}
-        onClick={onPreview}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") onPreview();
-        }}
-      >
-        <button
-          type="button"
-          title="Search similar images"
-          className="m3-dataset-similar-btn absolute left-4 top-4 z-30 flex size-6 cursor-pointer items-center justify-center rounded-md border border-[var(--outline-variant)] bg-card text-foreground transition hover:bg-[var(--state-hover)]"
-          onClick={(e) => {
-            e.stopPropagation();
-            notifyComingSoon("Search similar images");
-          }}
-        >
-          <i className="fas fa-search text-xs" aria-hidden />
-        </button>
-
-        <div className="m3-dataset-image-thumb">
-          <div className="m3-dataset-checkbox-btn absolute -right-0.5 -top-0.5 z-30">
-            <label className="flex cursor-pointer items-center" aria-label={`选择 ${image.name}`}>
-              <span
-                className={cn(
-                  "group relative flex size-6 items-center justify-center overflow-hidden rounded-md border border-[var(--outline-variant)] bg-card shadow-sm transition hover:bg-[var(--state-hover)]",
-                  selected && "border-primary bg-primary/10",
-                )}
-              >
-                <i
-                  className={cn(
-                    "far fa-check pointer-events-none text-xs",
-                    selected ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
-                  )}
-                  aria-hidden
-                />
-                <input
-                  type="checkbox"
-                  className="absolute inset-0 m-0 size-6 cursor-pointer opacity-0"
-                  checked={selected}
-                  aria-checked={selected}
-                  onChange={(e) => {
-                    e.stopPropagation();
-                    onToggleSelect();
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </span>
-            </label>
-          </div>
-
-          <img src={image.previewUrl} alt="" />
-          {showAnnotations && image.annotated ? (
-            <div className="m3-dataset-image-overlay" aria-hidden />
-          ) : null}
-
-          {image.annotated ? (
-            <div className="m3-dataset-train-badge">
-              <i className="fas fa-running text-xs" aria-hidden />
-              <span className="m3-dataset-train-badge-label">Train</span>
-            </div>
-          ) : null}
-        </div>
-
-        <p
-          title={image.name}
-          className="mt-2 truncate break-all text-center text-xs font-normal text-muted-foreground"
-        >
-          {image.name}
-        </p>
-      </div>
-    </li>
-  );
-}
+const SORT_VALUES: DatasetSortOption[] = ["newest", "oldest", "name"];
 
 export function DatasetBrowseView({
   images,
@@ -133,6 +35,7 @@ export function DatasetBrowseView({
   images: ProjectImage[];
   onUpload: () => void;
 }) {
+  const { t } = useTranslation("projects");
   const [searchQuery, setSearchQuery] = useState("");
   const [filenameFilter, setFilenameFilter] = useState("");
   const [sortBy, setSortBy] = useState<DatasetSortOption>("newest");
@@ -143,6 +46,17 @@ export function DatasetBrowseView({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<ProjectImage | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const bulkActions = useMemo(
+    () => [
+      { icon: "fa-tag", label: t("datasetPage.bulkAddTags") },
+      { icon: "fa-send-back", label: t("datasetPage.bulkReassign") },
+      { icon: "fa-empty-set", label: t("datasetPage.bulkMarkNull") },
+      { icon: "fa-columns", label: t("datasetPage.bulkChangeSplit") },
+      { icon: "fa-file-times", label: t("datasetPage.bulkDelete") },
+    ],
+    [t],
+  );
 
   const filteredImages = useMemo(
     () => filterDatasetImages(images, { searchQuery, filenameFilter, sortBy }),
@@ -190,16 +104,16 @@ export function DatasetBrowseView({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
             <div className="flex flex-row items-center gap-2.5 pt-1">
               <i className="far fa-images text-xl text-foreground" aria-hidden />
-              <h1 className="m-0 text-2xl font-semibold text-foreground">Dataset</h1>
+              <h1 className="m-0 text-2xl font-semibold text-foreground">{t("datasetPage.title")}</h1>
               <Button
                 type="button"
                 variant="ghost"
                 size="xs"
                 className="relative gap-1.5 px-2 text-[11px] shadow-none"
-                onClick={() => notifyComingSoon("How to Search")}
+                onClick={() => notifyComingSoon(t("datasetPage.howToSearch"))}
               >
                 <i className="far fa-question-circle" aria-hidden />
-                How to Search
+                {t("datasetPage.howToSearch")}
               </Button>
             </div>
             <div className="flex flex-row flex-wrap items-center gap-2">
@@ -207,10 +121,10 @@ export function DatasetBrowseView({
                 type="button"
                 size="sm"
                 className="gap-2 rounded-[var(--radius-full)] shadow-none"
-                onClick={() => notifyComingSoon("Train Model")}
+                onClick={() => notifyComingSoon(t("datasetPage.trainModel"))}
               >
                 <i className="far fa-bolt" aria-hidden />
-                Train Model
+                {t("datasetPage.trainModel")}
                 <i className="fas fa-chevron-down text-xs" aria-hidden />
               </Button>
             </div>
@@ -230,7 +144,7 @@ export function DatasetBrowseView({
                         <input
                           type="search"
                           className="m3-dataset-search-input"
-                          placeholder="Search images"
+                          placeholder={t("datasetPage.searchPlaceholder")}
                           value={searchQuery}
                           onChange={(e) => {
                             setSearchQuery(e.target.value);
@@ -242,7 +156,7 @@ export function DatasetBrowseView({
                             <button
                               type="button"
                               className="far fa-times flex h-full w-5 items-center justify-center text-sm text-muted-foreground transition hover:text-foreground"
-                              aria-label="Clear search"
+                              aria-label={t("datasetPage.clearSearch")}
                               onClick={() => {
                                 setSearchQuery("");
                                 setPage(1);
@@ -258,7 +172,7 @@ export function DatasetBrowseView({
                             className="h-full rounded-l-none shadow-none"
                           >
                             <i className="far fa-search" aria-hidden />
-                            Search
+                            {t("datasetPage.search")}
                           </Button>
                         </div>
                       </div>
@@ -269,11 +183,11 @@ export function DatasetBrowseView({
                         variant="secondary"
                         size="sm"
                         className="gap-2 shadow-none"
-                        title="Download search results"
-                        onClick={() => notifyComingSoon("Export")}
+                        title={t("datasetPage.exportTitle")}
+                        onClick={() => notifyComingSoon(t("datasetPage.export"))}
                       >
                         <i className="far fa-download" aria-hidden />
-                        Export
+                        {t("datasetPage.export")}
                       </Button>
                     </div>
                   </div>
@@ -283,7 +197,7 @@ export function DatasetBrowseView({
                   <div className="flex flex-row flex-wrap gap-1">
                     <Input
                       className="h-9 w-44 text-sm shadow-none"
-                      placeholder="Filter by filename"
+                      placeholder={t("datasetPage.filterFilename")}
                       value={filenameFilter}
                       onChange={(e) => {
                         setFilenameFilter(e.target.value);
@@ -293,25 +207,25 @@ export function DatasetBrowseView({
                     <button
                       type="button"
                       className="m3-dataset-filter-btn"
-                      onClick={() => notifyComingSoon("Split filter")}
+                      onClick={() => notifyComingSoon(t("datasetPage.filterSplit"))}
                     >
-                      Split
+                      {t("datasetPage.filterSplit")}
                       <i className="far fa-chevron-down text-xs opacity-75" aria-hidden />
                     </button>
                     <button
                       type="button"
                       className="m3-dataset-filter-btn"
-                      onClick={() => notifyComingSoon("Classes filter")}
+                      onClick={() => notifyComingSoon(t("datasetPage.filterClasses"))}
                     >
-                      Classes
+                      {t("datasetPage.filterClasses")}
                       <i className="far fa-chevron-down text-xs opacity-75" aria-hidden />
                     </button>
                     <button
                       type="button"
                       className="m3-dataset-filter-btn"
-                      onClick={() => notifyComingSoon("Tags filter")}
+                      onClick={() => notifyComingSoon(t("datasetPage.filterTags"))}
                     >
-                      Tags
+                      {t("datasetPage.filterTags")}
                       <i className="far fa-chevron-down text-xs opacity-75" aria-hidden />
                     </button>
                     <Select
@@ -319,14 +233,14 @@ export function DatasetBrowseView({
                       onValueChange={(v) => setSortBy(v as DatasetSortOption)}
                     >
                       <SelectTrigger className="m3-dataset-filter-btn h-9 min-w-[7rem] shadow-none">
-                        <span className="text-muted-foreground">Sort By</span>
+                        <span className="text-muted-foreground">{t("datasetPage.sortBy")}</span>
                         <SelectValue />
                         <i className="far fa-chevron-down ml-1 text-xs opacity-75" aria-hidden />
                       </SelectTrigger>
                       <SelectContent>
-                        {SORT_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
+                        {SORT_VALUES.map((opt) => (
+                          <SelectItem key={opt} value={opt}>
+                            {projectSortLabel(opt)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -337,14 +251,14 @@ export function DatasetBrowseView({
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <i className="far fa-image" aria-hidden />
-                      Search by Image
+                      {t("datasetPage.searchByImage")}
                     </button>
                     <input
                       ref={fileInputRef}
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={() => notifyComingSoon("Search by Image")}
+                      onChange={() => notifyComingSoon(t("datasetPage.searchByImage"))}
                     />
                   </div>
 
@@ -360,7 +274,7 @@ export function DatasetBrowseView({
                         htmlFor="show-annotations"
                         className="ml-2 cursor-pointer text-xs text-primary"
                       >
-                        Show annotations
+                        {t("datasetPage.showAnnotations")}
                       </label>
                     </div>
                     <div className="flex text-xs">
@@ -372,10 +286,10 @@ export function DatasetBrowseView({
                             ? "m3-dataset-view-toggle-btn--active"
                             : "m3-dataset-view-toggle-btn--idle",
                         )}
-                        aria-label="List view"
+                        aria-label={t("datasetPage.listView")}
                         onClick={() => {
                           setViewMode("list");
-                          notifyComingSoon("List view");
+                          notifyComingSoon(t("datasetPage.listView"));
                         }}
                       >
                         <i className="far fa-list-ul" aria-hidden />
@@ -388,7 +302,7 @@ export function DatasetBrowseView({
                             ? "m3-dataset-view-toggle-btn--active"
                             : "m3-dataset-view-toggle-btn--idle",
                         )}
-                        aria-label="Grid view"
+                        aria-label={t("datasetPage.gridView")}
                         onClick={() => setViewMode("grid")}
                       >
                         <i className="far fa-th" aria-hidden />
@@ -406,15 +320,15 @@ export function DatasetBrowseView({
           >
             {images.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-                <p className="text-lg font-medium text-foreground">No images in this project yet</p>
-                <p className="text-sm text-muted-foreground">Upload images to browse your dataset</p>
+                <p className="text-lg font-medium text-foreground">{t("datasetPage.emptyTitle")}</p>
+                <p className="text-sm text-muted-foreground">{t("datasetPage.emptyDesc")}</p>
                 <Button type="button" className="gap-2 rounded-[var(--radius-full)]" onClick={onUpload}>
                   <i className="fas fa-arrow-up text-xs" aria-hidden />
-                  Upload Images
+                  {t("datasetPage.uploadImages")}
                 </Button>
               </div>
             ) : filteredImages.length === 0 ? (
-              <p className="py-16 text-center text-sm text-muted-foreground">No images match your search</p>
+              <p className="py-16 text-center text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
             ) : viewMode === "grid" ? (
               <ul
                 data-test="searchResultsList"
@@ -478,17 +392,11 @@ export function DatasetBrowseView({
                       />
                     </span>
                     <span className="cursor-pointer pl-2 text-sm text-muted-foreground">
-                      {selectedIds.size} images selected
+                      {t("datasetPage.selectedCount", { count: selectedIds.size })}
                     </span>
                   </label>
                   <div className="flex flex-row flex-wrap items-center gap-2">
-                    {[
-                      { icon: "fa-tag", label: "Add Tags & Metadata" },
-                      { icon: "fa-send-back", label: "Reassign For Labeling" },
-                      { icon: "fa-empty-set", label: "Mark Null" },
-                      { icon: "fa-columns", label: "Change Dataset Split" },
-                      { icon: "fa-file-times", label: "Delete Image" },
-                    ].map(({ icon, label }) => (
+                    {bulkActions.map(({ icon, label }) => (
                       <Button
                         key={label}
                         type="button"
@@ -510,7 +418,7 @@ export function DatasetBrowseView({
                 <div className="mx-auto flex max-w-5xl flex-row justify-between">
                   <div className="flex flex-row gap-2 pr-3">
                     <span className="flex items-center text-xs text-muted-foreground">
-                      Images per page:
+                      {t("datasetPage.imagesPerPage")}
                     </span>
                     <Select
                       value={String(pageSize)}
@@ -538,7 +446,7 @@ export function DatasetBrowseView({
                       size="icon-xs"
                       className="size-6 rounded-full shadow-none"
                       disabled={safePage <= 1}
-                      aria-label="Previous page"
+                      aria-label={t("datasetPage.previousPage")}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
                       <i className="far fa-chevron-left text-[10px]" aria-hidden />
@@ -547,7 +455,7 @@ export function DatasetBrowseView({
                       <span className="mr-1 font-semibold text-foreground">
                         {formatPageRange(safePage, pageSize, filteredImages.length)}
                       </span>
-                      of {filteredImages.length}
+                      {t("datasetPage.pageOf", { total: filteredImages.length })}
                     </span>
                     <Button
                       type="button"
@@ -555,7 +463,7 @@ export function DatasetBrowseView({
                       size="icon-xs"
                       className="size-6 rounded-full shadow-none"
                       disabled={safePage >= totalPages}
-                      aria-label="Next page"
+                      aria-label={t("datasetPage.nextPage")}
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     >
                       <i className="far fa-chevron-right text-[10px]" aria-hidden />
