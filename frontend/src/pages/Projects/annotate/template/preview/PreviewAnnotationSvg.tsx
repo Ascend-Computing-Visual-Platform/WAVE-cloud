@@ -92,7 +92,7 @@ export function PreviewAnnotationSvg({
       ref={svgRef}
       className={cn("tpl-preview-overlay", overlayCursorClass)}
       viewBox={`0 0 ${imageSize.w} ${imageSize.h}`}
-      preserveAspectRatio="xMinYMin meet"
+      preserveAspectRatio="xMidYMid meet"
       width="100%"
       height="100%"
       onClick={onClick}
