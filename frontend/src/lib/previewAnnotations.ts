@@ -152,3 +152,14 @@ export const MIN_TASK_DATA_JSON = JSON.stringify({ image: "$image" }, null, 2);
 
 /** 最小合法 Data Output（空标注结果数组） */
 export const MIN_ANNOTATION_OUTPUT_JSON = "[]";
+
+export function buildTaskDataJsonFromImage(imageUrl: string, fileName?: string): string {
+  return JSON.stringify(
+    {
+      image: imageUrl,
+      ...(fileName ? { file_name: fileName } : {}),
+    },
+    null,
+    2,
+  );
+}
