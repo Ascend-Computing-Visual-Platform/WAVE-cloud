@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
+import { useTranslation } from "react-i18next";
 import type { ProjectSummary } from "@/types/workspace";
 import { ProjectCard } from "./ProjectCard";
 
@@ -10,17 +11,19 @@ export function ProjectsListView({
   projects: ProjectSummary[];
   onNewProject: () => void;
 }) {
+  const { t } = useTranslation("projects");
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium tracking-wide text-primary uppercase">项目</p>
-          <h1 className="mt-1 text-2xl font-normal leading-8 text-foreground">你的项目</h1>
-          <p className="mt-2 text-sm text-muted-foreground">管理数据集与训练任务</p>
+          <p className="text-sm font-medium tracking-wide text-primary uppercase">{t("listEyebrow")}</p>
+          <h1 className="mt-1 text-2xl font-normal leading-8 text-foreground">{t("listTitle")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t("listSubtitle")}</p>
         </div>
         <Button onClick={onNewProject} className="rounded-[var(--radius-full)]">
           <i className="far fa-plus mr-1.5" aria-hidden />
-          新建项目
+          {t("newProject")}
         </Button>
       </div>
       <StaggerList
