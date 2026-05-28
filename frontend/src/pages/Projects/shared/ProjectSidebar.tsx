@@ -1,0 +1,243 @@
+import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { listWorkspaces } from "@/api/workspaces";
+import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { cn } from "@/lib/utils";
+import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
+import { pe } from "./projectM3Classes";
+import { ProjectSidebarTitleRow } from "./ProjectSidebarTitleRow";
+import { useProjectDataset } from "./useProjectDataset";
+import { resolveProjectCoverDisplayUrl } from "./projectDatasetStore";
+
+export type ProjectNavId =
+  | "upload"
+  | "annotate"
+  | "dataset"
+  | "versions"
+  | "analytics"
+  | "classes"
+  | "train"
+  | "models"
+  | "nas"
+  | "test"
+  | "deploy";
+
+type NavItem = { id: ProjectNavId; icon: string; href: string };
+
+const DATA_NAV: NavItem[] = [
+  { id: "upload", icon: "fa-arrow-up", href: "upload" },
+  { id: "annotate", icon: "fa-object-group", href: "annotate" },
+  { id: "dataset", icon: "fa-images", href: "dataset" },
+  { id: "versions", icon: "fa-rectangle-vertical-history", href: "versions" },
+  { id: "analytics", icon: "fa-heartbeat", href: "analytics" },
+  { id: "classes", icon: "fa-list-ol", href: "classes" },
+];
+
+const MODEL_NAV: NavItem[] = [
+  { id: "train", icon: "fa-circle-nodes", href: "train" },
+  { id: "models", icon: "fa-chart-network", href: "models" },
+  { id: "nas", icon: "fa-wand-magic-sparkles", href: "nas" },
+  { id: "test", icon: "fa-chart-bar", href: "test" },
+];
+
+const DEPLOY_NAV: NavItem[] = [
+  { id: "deploy", icon: "fa-rocket", href: "deploy" },
+];
+
+function NavSection({
+  title,
+  items,
+  active,
+  projectSlug,
+  workspaceSlug,
+  datasetImageCount,
+}: {
+  title: string;
+  items: NavItem[];
+  active: ProjectNavId;
+  projectSlug: string;
+  workspaceSlug?: string;
+  datasetImageCount: number;
+}) {
+  const { t } = useTranslation("projects");
+  const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className={pe.sidebarSectionLabel}>{title}</span>
+      {items.map((item) => {
+        const selected = active === item.id;
+        const path =
+          item.id === "upload"
+            ? `/projects/${projectSlug}/upload${ws}`
+            : `/projects/${projectSlug}/${item.href}${ws}`;
+        return (
+          <Link
+            key={item.id}
+            to={path}
+            className={cn(
+              pe.sidebarNavItem,
+              selected ? pe.sidebarNavActive : pe.sidebarNavIdle,
+            )}
+            aria-current={selected ? "page" : undefined}
+          >
+            <span
+              className={cn(
+                pe.sidebarNavIcon,
+                selected ? pe.sidebarNavIconActive : pe.sidebarNavIconIdle,
+              )}
+              aria-hidden
+            >
+              <i className={cn("far", item.icon)} />
+            </span>
+            <span className="min-w-0 flex-1 truncate">{t(`sidebar.nav.${item.id}`)}</span>
+            {item.id === "dataset" && datasetImageCount > 0 ? (
+              <span className={pe.sidebarBadge}>{datasetImageCount}</span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function formatWorkspaceFallbackName(slug: string): string {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function useWorkspaceDisplayName(workspaceSlug?: string): string | null {
+  const resolvedSlug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
+  const [name, setName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!resolvedSlug) return;
+
+    let cancelled = false;
+    void listWorkspaces()
+      .then((list) => {
+        if (cancelled) return;
+        const match = list.find((w) => w.slug === resolvedSlug || w.id === resolvedSlug);
+        setName(match?.name ?? formatWorkspaceFallbackName(resolvedSlug));
+      })
+      .catch(() => {
+        if (!cancelled) setName(formatWorkspaceFallbackName(resolvedSlug));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedSlug]);
+
+  if (!resolvedSlug) return null;
+  return name;
+}
+
+export function ProjectSidebar({
+  projectName,
+  projectId,
+  projectType,
+  visibility,
+  active,
+  workspaceSlug,
+  updatedAt,
+  onMetaChange,
+}: {
+  projectName: string;
+  projectId?: string;
+  projectType: ProjectTypeId;
+  visibility: "public" | "private";
+  active: ProjectNavId;
+  workspaceSlug?: string;
+  updatedAt?: string;
+  onMetaChange?: (patch: { name?: string; visibility?: "public" | "private" }) => void;
+}) {
+  const { t } = useTranslation("projects");
+  const { projectSlug = "" } = useParams<{ projectSlug: string }>();
+  const dataset = useProjectDataset(projectSlug);
+  const coverUrl = resolveProjectCoverDisplayUrl(projectSlug);
+  const typeDef = PROJECT_TYPES.find((t) => t.id === projectType) ?? PROJECT_TYPES[0];
+  const resolvedWorkspaceSlug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
+  const workspaceDisplayName = useWorkspaceDisplayName(resolvedWorkspaceSlug);
+  const backHref = resolvedWorkspaceSlug
+    ? `/projects?workspace=${encodeURIComponent(resolvedWorkspaceSlug)}`
+    : "/projects";
+  const backLabel = workspaceDisplayName ?? t("backToProjects");
+  const resolvedProjectId = projectId ?? projectSlug;
+
+  return (
+    <aside className={pe.sidebarAside}>
+      <header className={pe.sidebarHeader}>
+        <Link id="projectBackLink" to={backHref} className={pe.sidebarWorkspaceBack}>
+          <span className={cn(pe.sidebarNavIcon, pe.sidebarNavIconIdle)} aria-hidden>
+            <i className="far fa-arrow-left" />
+          </span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-left">{backLabel}</span>
+        </Link>
+
+        {coverUrl ? (
+          <div
+            className={pe.sidebarCover}
+            style={{ backgroundImage: `url("${coverUrl}")` }}
+            role="img"
+            aria-label=""
+          />
+        ) : (
+          <div className={pe.sidebarCoverEmpty} aria-hidden>
+            <i className="far fa-image text-2xl" />
+          </div>
+        )}
+
+        <span className={cn(pe.filterChip, "w-fit gap-1.5 px-2.5 py-1 text-xs")}>
+          <i
+            className={cn("far", visibility === "public" ? "fa-globe" : "fa-lock")}
+            aria-hidden
+          />
+          {typeDef.label}
+        </span>
+
+        <ProjectSidebarTitleRow
+          projectName={projectName}
+          projectId={resolvedProjectId}
+          projectSlug={projectSlug}
+          projectType={projectType}
+          visibility={visibility}
+          workspaceSlug={resolvedWorkspaceSlug}
+          updatedAt={updatedAt}
+          onMetaChange={onMetaChange}
+        />
+      </header>
+
+      <nav className={pe.sidebarNav}>
+        <NavSection
+          title={t("sidebar.sections.data")}
+          items={DATA_NAV}
+          active={active}
+          projectSlug={projectSlug}
+          workspaceSlug={workspaceSlug}
+          datasetImageCount={dataset.images.length}
+        />
+        <NavSection
+          title={t("sidebar.sections.model")}
+          items={MODEL_NAV}
+          active={active}
+          projectSlug={projectSlug}
+          workspaceSlug={workspaceSlug}
+          datasetImageCount={dataset.images.length}
+        />
+        <NavSection
+          title={t("sidebar.sections.deploy")}
+          items={DEPLOY_NAV}
+          active={active}
+          projectSlug={projectSlug}
+          workspaceSlug={workspaceSlug}
+          datasetImageCount={dataset.images.length}
+        />
+      </nav>
+    </aside>
+  );
+}

@@ -109,6 +109,8 @@
   "trashItemCount_other": "回收站中有 {{count}} 项",
   "trashDesc": "移入回收站的项目会从工作区隐藏，但会保留 30 天以便恢复。30 天后将永久删除且无法恢复。",
   "trashIsEmpty": "回收站为空",
+  "trashTypeProject": "项目",
+  "trashTypeWorkflow": "工作流",
   "restored": "已恢复",
   "restoreFailed": "恢复失败",
   "loadTrashFailed": "加载回收站失败",

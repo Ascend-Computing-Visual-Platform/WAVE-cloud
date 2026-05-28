@@ -193,7 +193,7 @@ def update_project(
     workspace_slug: str,
     body: ProjectUpdate,
     db: Annotated[Session, Depends(get_db)],
-    project: Annotated[Project, Depends(require_project_read)],
+    project: Annotated[Project, Depends(require_project_write)],
 ) -> dict:
     if body.name is not None:
         project.name = body.name.strip()
@@ -206,6 +206,19 @@ def update_project(
     db.commit()
     db.refresh(project)
     return {"ok": True, "data": _project_dict(project)}
+
+
+@router.post("/{project_slug}/archive")
+def archive_project(
+    workspace_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    project: Annotated[Project, Depends(require_project_write)],
+) -> dict:
+    if project.archived_at is not None:
+        raise HTTPException(status_code=400, detail="项目已在回收站中")
+    project.archived_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "data": {"archived": True, "id": project.id}}
 
 
 # ---------------------------------------------------------------------------

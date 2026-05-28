@@ -1,0 +1,255 @@
+.m3-dataset-browse {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  flex-direction: column;
+  background: var(--background);
+}
+
+.m3-dataset-header-bar {
+  display: flex;
+  width: 100%;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--background);
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.m3-dataset-controls {
+  flex-shrink: 0;
+  background: var(--background);
+}
+
+@media (min-width: 640px) {
+  .m3-dataset-header-bar {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+.m3-dataset-search-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.m3-dataset-search-input {
+  display: flex;
+  height: 2.25rem;
+  width: 100%;
+  align-items: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-high);
+  padding-left: 0.75rem;
+  padding-right: 5.5rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.m3-dataset-search-input:hover {
+  background: var(--state-hover);
+}
+
+.m3-dataset-search-input:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.m3-dataset-search-actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.m3-dataset-image-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.2s;
+}
+
+.m3-dataset-image-card-link {
+  display: block;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  padding: 0.5rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.m3-dataset-image-card-link:hover {
+  border-color: var(--outline-variant);
+  background: var(--state-hover);
+}
+
+.m3-dataset-image-thumb {
+  position: relative;
+  margin-left: auto;
+  margin-right: auto;
+  height: 8rem;
+  width: auto;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.m3-dataset-image-thumb img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.m3-dataset-image-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  border: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  pointer-events: none;
+}
+
+.m3-dataset-train-badge {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  height: 1.5rem;
+  align-items: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--primary);
+  width: 1.5rem;
+  transition: width 0.2s ease-in-out, padding 0.2s ease-in-out;
+}
+
+.m3-dataset-image-card:hover .m3-dataset-train-badge {
+  width: 4rem;
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.m3-dataset-train-badge-label {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.m3-dataset-image-card:hover .m3-dataset-train-badge-label {
+  opacity: 1;
+}
+
+.m3-dataset-checkbox-btn {
+  visibility: hidden;
+}
+
+.m3-dataset-image-card:hover .m3-dataset-checkbox-btn,
+.m3-dataset-image-card--selected .m3-dataset-checkbox-btn {
+  visibility: visible;
+}
+
+.m3-dataset-similar-btn {
+  visibility: hidden;
+}
+
+.m3-dataset-image-card:hover .m3-dataset-similar-btn {
+  visibility: visible;
+}
+
+.m3-dataset-selection-bar {
+  position: sticky;
+  bottom: 4rem;
+  z-index: 50;
+  margin-left: auto;
+  margin-right: auto;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 3rem);
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-high);
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+
+.m3-dataset-view-toggle-btn {
+  display: flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--outline-variant);
+  padding-top: 0.125rem;
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.m3-dataset-view-toggle-btn--active {
+  z-index: 10;
+  margin-left: -1px;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-container-high));
+  color: var(--primary);
+}
+
+.m3-dataset-view-toggle-btn--idle {
+  z-index: 0;
+  background: var(--surface-container-high);
+  color: var(--muted-foreground);
+}
+
+.m3-dataset-view-toggle-btn--idle:hover {
+  border-color: var(--outline-variant);
+  background: var(--state-hover);
+  color: var(--foreground);
+}
+
+.m3-dataset-filter-btn {
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-high);
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  transition: color 0.2s, background-color 0.2s;
+}
+
+.m3-dataset-filter-btn:hover {
+  background: var(--state-hover);
+  color: var(--foreground);
+}
+
+.m3-dataset-footer {
+  z-index: 60;
+  flex-shrink: 0;
+  border-top: 1px solid var(--outline-variant);
+  background: var(--background);
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  padding-right: 6rem;
+}

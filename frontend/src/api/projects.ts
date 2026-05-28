@@ -8,8 +8,17 @@ type ProjectApiRow = {
   slug: string;
   name: string;
   project_type?: string;
+  visibility?: string;
+  description?: string | null;
   updated_at?: string;
+  created_at?: string;
 };
+
+const mockProjects = new Map<string, ProjectSummary>();
+
+function normalizeVisibility(value?: string | null): "public" | "private" {
+  return value === "public" ? "public" : "private";
+}
 
 function mapProject(row: ProjectApiRow, workspaceId: string): ProjectSummary {
   return {
@@ -18,7 +27,10 @@ function mapProject(row: ProjectApiRow, workspaceId: string): ProjectSummary {
     workspace_id: workspaceId,
     name: row.name,
     type: row.project_type ?? "general",
+    visibility: normalizeVisibility(row.visibility),
+    description: row.description ?? null,
     updated_at: row.updated_at ?? new Date().toISOString(),
+    created_at: row.created_at,
   };
 }
 
@@ -40,16 +52,19 @@ async function resolveWorkspaceSlug(workspaceIdOrSlug?: string): Promise<string>
 
 export async function listProjects(workspaceIdOrSlug?: string): Promise<ProjectSummary[]> {
   if (isMockEnabled()) {
-    return [
-      {
+    if (mockProjects.size === 0) {
+      const sample: ProjectSummary = {
         id: "proj-1",
         slug: "sample-detection",
         workspace_id: "ws-mock-1",
         name: "示例检测项目",
         type: "object-detection",
+        visibility: "private",
         updated_at: new Date().toISOString(),
-      },
-    ];
+      };
+      mockProjects.set(sample.slug, sample);
+    }
+    return [...mockProjects.values()];
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);
@@ -60,6 +75,77 @@ export async function listProjects(workspaceIdOrSlug?: string): Promise<ProjectS
   return rows.map((r) => mapProject(r, workspaceId));
 }
 
+export async function getProject(
+  projectSlug: string,
+  workspaceIdOrSlug?: string,
+): Promise<ProjectSummary> {
+  if (isMockEnabled()) {
+    const list = await listProjects(workspaceIdOrSlug);
+    const found = list.find((p) => p.slug === projectSlug);
+    if (!found) throw new Error("项目不存在");
+    return found;
+  }
+  const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
+  const ws = (await listWorkspaces()).find((w) => w.slug === slug);
+  const row = await unwrapApi(
+    api.get<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects/${projectSlug}`),
+  );
+  return mapProject(row, ws?.id ?? slug);
+}
+
+export type ProjectUpdatePayload = {
+  name?: string;
+  description?: string | null;
+  visibility?: "public" | "private";
+  project_type?: string;
+};
+
+export async function updateProject(
+  projectSlug: string,
+  payload: ProjectUpdatePayload,
+  workspaceIdOrSlug?: string,
+): Promise<ProjectSummary> {
+  if (isMockEnabled()) {
+    const list = await listProjects(workspaceIdOrSlug);
+    const found = list.find((p) => p.slug === projectSlug);
+    if (!found) throw new Error("项目不存在");
+    const next: ProjectSummary = {
+      ...found,
+      ...payload,
+      updated_at: new Date().toISOString(),
+    };
+    mockProjects.set(projectSlug, next);
+    return next;
+  }
+  const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
+  const ws = (await listWorkspaces()).find((w) => w.slug === slug);
+  const row = await unwrapApi(
+    api.put<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects/${projectSlug}`, {
+      name: payload.name,
+      description: payload.description,
+      visibility: payload.visibility,
+      project_type: payload.project_type,
+    }),
+  );
+  return mapProject(row, ws?.id ?? slug);
+}
+
+export async function archiveProject(
+  projectSlug: string,
+  workspaceIdOrSlug?: string,
+): Promise<void> {
+  if (isMockEnabled()) {
+    mockProjects.delete(projectSlug);
+    return;
+  }
+  const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
+  await unwrapApi(
+    api.post<ApiEnvelope<{ archived: boolean }>>(
+      `/workspaces/${slug}/projects/${projectSlug}/archive`,
+    ),
+  );
+}
+
 export async function createProject(
   name: string,
   workspaceIdOrSlug?: string,
@@ -67,14 +153,17 @@ export async function createProject(
   visibility: "public" | "private" = "private",
 ): Promise<ProjectSummary> {
   if (isMockEnabled()) {
-    return {
+    const project: ProjectSummary = {
       id: `proj-${Date.now()}`,
       slug: name.toLowerCase().replace(/\s+/g, "-"),
       workspace_id: workspaceIdOrSlug ?? "ws-mock-1",
       name,
       type: projectType,
+      visibility,
       updated_at: new Date().toISOString(),
     };
+    mockProjects.set(project.slug, project);
+    return project;
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);

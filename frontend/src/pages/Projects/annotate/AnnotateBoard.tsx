@@ -1,0 +1,167 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { AnnotateBoardHeader } from "./AnnotateBoardHeader";
+import { AnnotationJobCard } from "./AnnotationJobCard";
+import { DatasetJobCard } from "./DatasetJobCard";
+import { UnassignedBatchCard } from "./UnassignedBatchCard";
+import { ColumnHelpButton } from "./AnnotateBoardUi";
+import { sortBatches, sortDatasetJobs, type SortOption } from "./annotateBoardUtils";
+import {
+  getBatchStatus,
+  getDatasetJobs,
+} from "../shared/projectDatasetStore";
+import { useProjectDataset } from "../shared/useProjectDataset";
+import { pe } from "../shared/projectM3Classes";
+
+export function AnnotateBoard({
+  projectSlug,
+  onOpenUnassignedBatch,
+  onOpenJobDetail,
+  onStartAnnotating,
+  onUploadMore,
+  onSeeAllDataset,
+}: {
+  projectSlug: string;
+  onOpenUnassignedBatch: (batchId: string) => void;
+  onOpenJobDetail: (batchId: string) => void;
+  onStartAnnotating: (batchId: string) => void;
+  onUploadMore: () => void;
+  onSeeAllDataset: () => void;
+}) {
+  const { t } = useTranslation("projects");
+  const dataset = useProjectDataset(projectSlug);
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const unassignedBatches = sortBatches(
+    dataset.batches.filter((b) => getBatchStatus(b) === "unassigned"),
+    sortBy,
+  );
+  const annotatingBatches = sortBatches(
+    dataset.batches.filter((b) => getBatchStatus(b) === "annotating"),
+    sortBy,
+  );
+  const datasetJobs = sortDatasetJobs(getDatasetJobs(projectSlug));
+  const annotatedImageCount = dataset.images.filter((img) => img.annotated).length;
+
+  return (
+    <div className="m3-annotate-board flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <AnnotateBoardHeader sortBy={sortBy} onSortChange={setSortBy} />
+
+      <div className="m3-annotate-columns flex-1">
+        <section className="m3-annotate-column relative whitespace-normal">
+          <div className="flex flex-col items-center justify-center gap-1 pt-1">
+            <div className="flex flex-row items-baseline gap-1">
+              <h2 className={pe.titleSm}>{t("annotateBoard.columnUnassigned")}</h2>
+            </div>
+            <span className="font-mono text-xs text-muted-foreground">
+              {t("annotateBoard.batch", { count: unassignedBatches.length })}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto justify-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-primary shadow-none hover:bg-primary/10"
+              onClick={onUploadMore}
+            >
+              <i className="far fa-arrow-square-up text-xs" aria-hidden />
+              <span>{t("annotateBoard.uploadMoreImages")}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto justify-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-primary shadow-none hover:bg-primary/10"
+              disabled={unassignedBatches.length === 0}
+              onClick={() => {
+                const first = unassignedBatches[0];
+                if (first) onOpenUnassignedBatch(first.id);
+              }}
+            >
+              <i className="far fa-search text-xs" aria-hidden />
+              <span>{t("annotateBoard.viewUnassignedImages")}</span>
+            </Button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto whitespace-normal">
+            {unassignedBatches.map((batch) => (
+              <UnassignedBatchCard
+                key={batch.id}
+                batch={batch}
+                projectSlug={projectSlug}
+                onOpen={() => onOpenUnassignedBatch(batch.id)}
+              />
+            ))}
+          </div>
+          <ColumnHelpButton label={t("annotateBoard.columnUnassigned")} />
+        </section>
+
+        <section className="m3-annotate-column relative">
+          <div className="flex flex-col items-center justify-center gap-0 py-1">
+            <h2 className={pe.titleSm}>{t("annotateBoard.columnAnnotating")}</h2>
+            <span className={cn(pe.sidebarBadge, "font-mono text-xs")}>
+              {t("annotateBoard.job", { count: annotatingBatches.length })}
+            </span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="flex flex-col gap-3">
+              {annotatingBatches.map((batch) => (
+                <AnnotationJobCard
+                  key={batch.id}
+                  batch={batch}
+                  projectSlug={projectSlug}
+                  onStartAnnotating={() => onStartAnnotating(batch.id)}
+                  onViewBatch={() => onOpenJobDetail(batch.id)}
+                />
+              ))}
+            </div>
+          </div>
+          <ColumnHelpButton label={t("annotateBoard.columnAnnotating")} />
+        </section>
+
+        <section className="m3-annotate-column relative">
+          <div className="flex flex-col items-center justify-center gap-0 py-1">
+            <div className="flex flex-row items-baseline gap-1">
+              <h2 className={pe.titleSm}>{t("annotateBoard.columnDataset")}</h2>
+            </div>
+            <span className="font-mono text-xs text-muted-foreground">
+              {t("annotateBoard.job", { count: datasetJobs.length })}
+            </span>
+          </div>
+          {annotatedImageCount > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="justify-start gap-2 rounded-[var(--radius-full)] text-primary shadow-none hover:bg-primary/10"
+              onClick={onSeeAllDataset}
+            >
+              <i className="far fa-images text-xs" aria-hidden />
+              {t("annotateBoard.seeAllImages", { count: annotatedImageCount })}
+            </Button>
+          ) : null}
+          {datasetJobs.length === 0 ? (
+            <p className={cn(pe.body, "p-4 text-center")}>
+              {t("annotateBoard.datasetEmptyHint")}
+            </p>
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="flex flex-col gap-4">
+                {datasetJobs.map((job) => (
+                  <DatasetJobCard
+                    key={job.id}
+                    job={job}
+                    projectSlug={projectSlug}
+                    onOpen={onSeeAllDataset}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          <ColumnHelpButton label={t("annotateBoard.columnDataset")} />
+        </section>
+      </div>
+    </div>
+  );
+}

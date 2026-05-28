@@ -19,16 +19,20 @@ const ProjectsHomePage = lazy(async () => {
   return { default: m.ProjectsHomePage };
 });
 const CreateProjectPage = lazy(async () => {
-  const m = await import("@/pages/Projects/CreateProjectPage");
+  const m = await import("@/pages/Projects/list/CreateProjectPage");
   return { default: m.CreateProjectPage };
 });
 const ProjectUploadPage = lazy(async () => {
-  const m = await import("@/pages/Projects/ProjectUploadPage");
+  const m = await import("@/pages/Projects/upload/ProjectUploadPage");
   return { default: m.ProjectUploadPage };
 });
 const ProjectAnnotatePage = lazy(async () => {
-  const m = await import("@/pages/Projects/ProjectAnnotatePage");
+  const m = await import("@/pages/Projects/annotate/ProjectAnnotatePage");
   return { default: m.ProjectAnnotatePage };
+});
+const ProjectDatasetPage = lazy(async () => {
+  const m = await import("@/pages/Projects/dataset/ProjectDatasetPage");
+  return { default: m.ProjectDatasetPage };
 });
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
@@ -130,6 +134,7 @@ export default function App() {
               <Route path="projects/create" element={<CreateProjectPage />} />
               <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
               <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
+              <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
