@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -121,12 +121,13 @@ export function ReassignJobDialog({
     resolveLabelerOptionId(labelers, currentLabeler),
   );
 
-  useEffect(() => {
-    if (open) {
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
       setSearch("");
       setSelectedId(resolveLabelerOptionId(labelers, currentLabeler));
     }
-  }, [open, currentLabeler, labelers]);
+    onOpenChange(nextOpen);
+  };
 
   const filteredLabelers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -144,13 +145,13 @@ export function ReassignJobDialog({
   const handleReassign = () => {
     if (!selectedOption || !hasChange) return;
     reassignBatchLabeler(projectSlug, batchId, selectedOption.displayName);
-    onOpenChange(false);
+    handleOpenChange(false);
   };
 
   if (!batch) return null;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
         showCloseButton={false}
@@ -164,7 +165,7 @@ export function ReassignJobDialog({
             size="icon-sm"
             className="rounded-full shadow-none"
             aria-label="Close"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
           >
             <i className="fal fa-times" aria-hidden />
           </Button>

@@ -45,10 +45,6 @@ export function AnnotationInstructionsSection({
   const [draft, setDraft] = useState(savedInstructions);
   const colorMode = useColorMode();
 
-  useEffect(() => {
-    if (!editing) setDraft(savedInstructions);
-  }, [savedInstructions, editing]);
-
   if (!batch) return null;
 
   const hasChanges = draft !== savedInstructions;
@@ -102,7 +98,10 @@ export function AnnotationInstructionsSection({
           variant="ghost"
           size="xs"
           className="h-auto px-1 text-primary shadow-none"
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            setDraft(savedInstructions);
+            setEditing(true);
+          }}
         >
           <i className="fas fa-edit text-[10px]" aria-hidden /> Edit
         </Button>
