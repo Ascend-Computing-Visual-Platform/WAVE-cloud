@@ -228,6 +228,7 @@ WAVE-cloud
 │   │   │   │   ├── ShellUserAvatar.tsx
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   ├── UpgradePromptDialog.tsx
+│   │   │   │   ├── useActiveWorkspaceId.ts
 │   │   │   │   ├── useWorkspaceSwitcher.ts
 │   │   │   │   ├── workspaceActiveStorage.ts
 │   │   │   │   └── WorkspaceSwitcher.tsx
@@ -321,19 +322,66 @@ WAVE-cloud
 │   │   │   │   ├── openSourceCatalog.ts
 │   │   │   │   └── OpenSourceModelsSection.tsx
 │   │   │   ├── Projects
-│   │   │   │   ├── ProjectSettings
-│   │   │   │   │   ├── CollaboratorsTab.tsx
-│   │   │   │   │   └── DangerZoneTab.tsx
-│   │   │   │   ├── CreateProjectModal.tsx
-│   │   │   │   ├── CreateProjectPage.tsx
-│   │   │   │   ├── FolderSection.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── ProjectCard.tsx
-│   │   │   │   ├── ProjectConveyor.tsx
-│   │   │   │   ├── ProjectPageEmptyState.tsx
-│   │   │   │   ├── ProjectsListView.tsx
-│   │   │   │   ├── ProjectTypeCard.tsx
-│   │   │   │   └── projectTypes.ts
+│   │   │   │   ├── annotate
+│   │   │   │   │   ├── template
+│   │   │   │   │   │   └── preview
+│   │   │   │   │   ├── team
+│   │   │   │   │   ├── AnnotateBoard.tsx
+│   │   │   │   │   ├── AnnotateBoardHeader.tsx
+│   │   │   │   │   ├── AnnotateBoardUi.tsx
+│   │   │   │   │   ├── AnnotationInstructionsSection.tsx
+│   │   │   │   │   ├── AnnotationJobCard.tsx
+│   │   │   │   │   ├── AnnotationJobDetailView.tsx
+│   │   │   │   │   ├── annotateBoardUtils.ts
+│   │   │   │   │   ├── annotationSessionUtils.ts
+│   │   │   │   │   ├── BatchDetailView.tsx
+│   │   │   │   │   ├── BatchImagePreviewLightbox.tsx
+│   │   │   │   │   ├── BatchTeamAssignmentPanel.tsx
+│   │   │   │   │   ├── DatasetJobCard.tsx
+│   │   │   │   │   ├── ProjectAnnotateBoard.tsx
+│   │   │   │   │   ├── ProjectAnnotatePage.tsx
+│   │   │   │   │   ├── ReassignJobDialog.tsx
+│   │   │   │   │   ├── RenameJobDialog.tsx
+│   │   │   │   │   └── UnassignedBatchCard.tsx
+│   │   │   │   ├── dataset
+│   │   │   │   │   ├── DatasetBrowseView.tsx
+│   │   │   │   │   ├── DatasetImageCard.tsx
+│   │   │   │   │   ├── datasetBrowseUtils.ts
+│   │   │   │   │   └── ProjectDatasetPage.tsx
+│   │   │   │   ├── list
+│   │   │   │   │   ├── AssetLibraryTab.tsx
+│   │   │   │   │   ├── CreateProjectModal.tsx
+│   │   │   │   │   ├── CreateProjectPage.tsx
+│   │   │   │   │   ├── FolderSection.tsx
+│   │   │   │   │   ├── ProjectCard.tsx
+│   │   │   │   │   ├── ProjectConveyor.tsx
+│   │   │   │   │   ├── ProjectListGrid.tsx
+│   │   │   │   │   ├── ProjectPageEmptyState.tsx
+│   │   │   │   │   ├── ProjectsListView.tsx
+│   │   │   │   │   ├── ProjectsWorkspaceView.tsx
+│   │   │   │   │   ├── projectsOnboardingStorage.ts
+│   │   │   │   │   ├── projects-workspace.css
+│   │   │   │   │   ├── ProjectTile.tsx
+│   │   │   │   │   ├── ProjectTileMenu.tsx
+│   │   │   │   │   ├── ProjectTypeCard.tsx
+│   │   │   │   │   └── ProjectWorkspaceEmptyPanel.tsx
+│   │   │   │   ├── shared
+│   │   │   │   │   ├── projectDatasetStore.ts
+│   │   │   │   │   ├── projectI18nUtils.ts
+│   │   │   │   │   ├── projectM3Classes.ts
+│   │   │   │   │   ├── ProjectOverviewDialog.tsx
+│   │   │   │   │   ├── projectTypes.ts
+│   │   │   │   │   ├── ProjectSidebar.tsx
+│   │   │   │   │   ├── ProjectSidebarTitleRow.tsx
+│   │   │   │   │   ├── RenameProjectDialog.tsx
+│   │   │   │   │   └── useProjectDataset.ts
+│   │   │   │   ├── settings
+│   │   │   │   │   └── ProjectSettingsPlaceholderTabs.tsx
+│   │   │   │   ├── upload
+│   │   │   │   │   ├── ProjectUploadFilesPanel.tsx
+│   │   │   │   │   ├── ProjectUploadPage.tsx
+│   │   │   │   │   └── uploadPageUtils.ts
+│   │   │   │   └── index.tsx
 │   │   │   ├── Universe
 │   │   │   │   ├── Detail.tsx
 │   │   │   │   └── index.tsx
