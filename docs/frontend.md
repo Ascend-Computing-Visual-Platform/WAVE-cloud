@@ -284,8 +284,17 @@ pages/VisionEvents/
 
 ```text
 pages/Projects/
-  index.tsx                 # 项目列表路由
-  list/                     # 列表、创建项目向导
+  index.tsx                 # 项目列表路由（响应式工作区订阅）
+  list/                     # 工作区视图、列表、创建项目向导
+    ProjectsWorkspaceView.tsx   # 工作区主视图（Tab 切换、搜索、排序）
+    ProjectListGrid.tsx         # 项目网格布局
+    ProjectTile.tsx             # 项目磁贴卡片
+    ProjectTileMenu.tsx         # 磁贴右键菜单（重命名、可见性、归档）
+    AssetLibraryTab.tsx         # 资源库标签页（跨项目图片浏览）
+    ProjectWorkspaceEmptyPanel.tsx  # 工作区空状态面板
+    ProjectPageEmptyState.tsx   # 新用户引导页
+    projectsOnboardingStorage.ts    # 引导状态 localStorage
+    projects-workspace.css      # 工作区视图样式
   shared/                   # 侧栏、M3 class、内存数据集 store
     ProjectSidebar.tsx
     projectDatasetStore.ts
@@ -315,10 +324,18 @@ pages/Projects/
 
 | 路径 | 页面 | 说明 |
 |------|------|------|
-| `/projects` | 列表 | `list/ProjectsListView` |
+| `/projects` | 工作区视图 | `ProjectsWorkspaceView`（项目列表 + 资源库 Tab） |
 | `/projects/:slug/upload` | 上传 | 批次上传 → 内存 `projectDatasetStore` |
 | `/projects/:slug/annotate` | 标注 | 三列看板（Unassigned / Annotating / Dataset）+ 模板编辑器 |
 | `/projects/:slug/dataset` | 数据集 | 搜索、筛选、网格浏览（`DatasetBrowseView`） |
+
+**工作区视图架构**
+
+`ProjectsWorkspaceView` 是工作区级的项目管理主视图，包含：
+- **项目标签页**：搜索、排序（按编辑时间/名称）、项目网格（`ProjectTile`）
+- **资源库标签页**：跨项目图片浏览（`AssetLibraryTab`）
+- **空状态处理**：新用户引导（`ProjectPageEmptyState`）和工作区空面板（`ProjectWorkspaceEmptyPanel`）
+- **响应式工作区切换**：通过 `useActiveWorkspaceId` hook 订阅 localStorage 变更，切换工作区时自动重新加载项目列表
 
 **命名约定（本模块）**
 

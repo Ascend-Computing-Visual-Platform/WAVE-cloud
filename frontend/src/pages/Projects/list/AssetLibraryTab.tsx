@@ -1,0 +1,254 @@
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { notifyComingSoon } from "@/lib/uiFeedback";
+import type { ProjectSummary } from "@/types/workspace";
+import { pe } from "../shared/projectM3Classes";
+import { DatasetImageCard } from "../dataset/DatasetImageCard";
+import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
+import type { ProjectImage } from "../shared/projectDatasetStore";
+import { getProjectDataset, subscribeProjectDataset } from "../shared/projectDatasetStore";
+
+type WorkspaceImage = ProjectImage & { projectSlug: string; projectName: string };
+
+function buildWorkspaceImages(projects: ProjectSummary[]): WorkspaceImage[] {
+  const out: WorkspaceImage[] = [];
+  for (const p of projects) {
+    const dataset = getProjectDataset(p.slug);
+    for (const img of dataset.images) {
+      out.push({ ...img, projectSlug: p.slug, projectName: p.name });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
+function useWorkspaceImages(projects: ProjectSummary[]): WorkspaceImage[] {
+  const slugKey = projects.map((p) => p.slug).join("\0");
+  const storeTick = useSyncExternalStore(
+    subscribeProjectDataset,
+    () => {
+      let n = 0;
+      for (const p of projects) n += getProjectDataset(p.slug).images.length;
+      return `${slugKey}:${n}`;
+    },
+    () => `${slugKey}:0`,
+  );
+  return useMemo(() => buildWorkspaceImages(projects), [projects, storeTick]); // storeTick 订阅内存数据集变更
+}
+
+export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
+  const { t } = useTranslation("projects");
+  const images = useWorkspaceImages(projects);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filenameFilter, setFilenameFilter] = useState("");
+  const [showAnnotations, setShowAnnotations] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [previewImage, setPreviewImage] = useState<WorkspaceImage | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const fn = filenameFilter.trim().toLowerCase();
+    return images.filter((img) => {
+      if (q && !img.name.toLowerCase().includes(q) && !img.projectName.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (fn && !img.name.toLowerCase().includes(fn)) return false;
+      return true;
+    });
+  }, [images, searchQuery, filenameFilter]);
+
+  function imageKey(img: WorkspaceImage) {
+    return `${img.projectSlug}:${img.id}`;
+  }
+
+  function toggleSelect(img: WorkspaceImage) {
+    const key = imageKey(img);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  return (
+    <div className="m3-asset-library">
+      <div className="m3-asset-library-toolbar px-4 py-3 md:px-6">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center">
+            <div className="flex h-9 w-full items-stretch gap-2">
+              <div className="relative h-full min-w-0 flex-1">
+                <Input
+                  type="search"
+                  className={cn(
+                    "h-full rounded-[var(--radius-md)] pr-24 text-sm shadow-none",
+                    pe.outline,
+                  )}
+                  placeholder={t("assetLibrary.searchPlaceholder")}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label={t("assetLibrary.searchPlaceholder")}
+                />
+                <div className="absolute right-0 top-0 flex h-full items-center">
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      className="far fa-times flex h-full w-8 items-center justify-center text-sm text-muted-foreground hover:text-foreground"
+                      aria-label={t("assetLibrary.clearSearch")}
+                      onClick={() => setSearchQuery("")}
+                    />
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-full rounded-l-none shadow-none"
+                  >
+                    <i className="far fa-search" aria-hidden />
+                    {t("assetLibrary.search")}
+                  </Button>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-9 shrink-0 rounded-[var(--radius-full)] shadow-none"
+                onClick={() => notifyComingSoon(t("assetLibrary.export"))}
+              >
+                <i className="far fa-download" aria-hidden />
+                {t("assetLibrary.export")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-row flex-wrap justify-between gap-2">
+            <div className="flex flex-row flex-wrap gap-1.5">
+              <Input
+                className={cn("h-9 w-44 rounded-[var(--radius-sm)] text-sm shadow-none", pe.outline)}
+                placeholder={t("assetLibrary.filterFilename")}
+                value={filenameFilter}
+                onChange={(e) => setFilenameFilter(e.target.value)}
+              />
+              {[
+                t("assetLibrary.filterSplit"),
+                t("assetLibrary.filterProjects"),
+              ].map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={cn(
+                    pe.filterChip,
+                    "h-9 gap-1 px-3 text-xs hover:bg-[var(--state-hover)]",
+                  )}
+                  onClick={() => notifyComingSoon(label)}
+                >
+                  {label}
+                  <i className="far fa-chevron-down text-[10px] opacity-70" aria-hidden />
+                </button>
+              ))}
+              <button
+                type="button"
+                className={cn(
+                  pe.filterChip,
+                  "h-9 gap-1.5 px-3 text-xs hover:bg-[var(--state-hover)]",
+                )}
+                onClick={() => notifyComingSoon(t("assetLibrary.searchByImage"))}
+              >
+                <i className="far fa-image text-xs" aria-hidden />
+                {t("assetLibrary.searchByImage")}
+              </button>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="mr-2 flex flex-row-reverse items-center gap-2">
+                <Switch
+                  id="asset-show-annotations"
+                  checked={showAnnotations}
+                  onCheckedChange={setShowAnnotations}
+                  size="sm"
+                />
+                <label htmlFor="asset-show-annotations" className={pe.m3SwitchLabel}>
+                  {t("assetLibrary.showAnnotations")}
+                </label>
+              </div>
+              <div className={cn(pe.m3SegmentedTrack, "p-0.5")}>
+                <button
+                  type="button"
+                  className={cn(pe.m3SegmentedItem, "size-8 px-0")}
+                  aria-label={t("assetLibrary.listView")}
+                  onClick={() => notifyComingSoon(t("assetLibrary.listView"))}
+                >
+                  <i className="far fa-list-ul text-xs" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={cn(pe.m3SegmentedItem, pe.m3SegmentedItemActive, "size-8 px-0")}
+                  aria-label={t("assetLibrary.gridView")}
+                >
+                  <i className="far fa-th text-xs" aria-hidden />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="assetLibraryGrid" className="m3-asset-library-scroll px-4 py-4 md:px-6">
+        {filtered.length === 0 ? (
+          <p className={cn(pe.body, "py-16 text-center")}>{t("assetLibrary.empty")}</p>
+        ) : (
+          <ul className="grid grid-cols-2 gap-3 content-start sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6">
+            {filtered.map((img) => (
+              <DatasetImageCard
+                key={imageKey(img)}
+                image={img}
+                selected={selectedIds.has(imageKey(img))}
+                showAnnotations={showAnnotations}
+                onToggleSelect={() => toggleSelect(img)}
+                onPreview={() => setPreviewImage(img)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {filtered.length > 0 ? (
+        <div className="m3-asset-library-bar sticky bottom-4 z-50 mx-4 mb-4 flex w-max max-w-[calc(100%-2rem)] flex-col gap-2 px-3 py-2 md:mx-6">
+          <div className="flex flex-row flex-wrap items-center gap-3">
+            <span className="text-sm text-muted-foreground">
+              {t("assetLibrary.selectedCount", { count: selectedIds.size })}
+            </span>
+            <div className="flex flex-row flex-wrap items-center gap-2">
+              {[
+                { icon: "fa-tag", label: t("assetLibrary.bulkAddTags") },
+                { icon: "fa-folder-plus", label: t("assetLibrary.bulkNewProject") },
+                { icon: "fa-arrow-right", label: t("assetLibrary.bulkAddToProject") },
+                { icon: "fa-trash-alt", label: t("assetLibrary.bulkDelete") },
+              ].map(({ icon, label }) => (
+                <Button
+                  key={label}
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  className="gap-1.5 shadow-none"
+                  disabled={selectedIds.size === 0}
+                  onClick={() => notifyComingSoon(label)}
+                >
+                  <i className={cn("far", icon)} aria-hidden />
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {previewImage ? (
+        <BatchImagePreviewLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
+      ) : null}
+    </div>
+  );
+}
