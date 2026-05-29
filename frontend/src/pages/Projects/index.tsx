@@ -3,18 +3,17 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { listProjects } from "@/api/projects";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { useActiveWorkspaceId } from "@/components/shell/useActiveWorkspaceId";
 import type { ProjectSummary } from "@/types/workspace";
-import { ProjectPageEmptyState } from "./list/ProjectPageEmptyState";
-import { ProjectsListView } from "./list/ProjectsListView";
+import { ProjectsWorkspaceView } from "./list/ProjectsWorkspaceView";
 import type { ProjectTypeOption } from "./list/ProjectTypeCard";
 
 export function ProjectsHomePage() {
   const navigate = useNavigate();
   const { t: tc } = useTranslation("common");
   const [search] = useSearchParams();
-  const workspaceId = search.get("workspace") ?? getActiveWorkspaceId() ?? undefined;
+  const storedWorkspaceId = useActiveWorkspaceId();
+  const workspaceId = search.get("workspace") ?? storedWorkspaceId ?? undefined;
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -34,7 +33,7 @@ export function ProjectsHomePage() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [workspaceId, tc]);
 
   function openCreate(type?: ProjectTypeOption) {
     const params = new URLSearchParams();
@@ -44,22 +43,26 @@ export function ProjectsHomePage() {
     void navigate(qs ? `/projects/create?${qs}` : "/projects/create");
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-full min-h-[50vh] items-center justify-center p-8">
-        <Skeleton className="h-64 w-full max-w-2xl" />
-      </div>
+  function handleProjectUpdated(projectId: string, patch: Partial<ProjectSummary>) {
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, ...patch } : p)),
     );
   }
 
-  if (projects.length === 0) {
-    return (
-      <ProjectPageEmptyState
-        onNewProject={() => openCreate()}
-        onQuickCreate={(opt) => openCreate(opt)}
-      />
-    );
+  function handleProjectRemoved(projectId: string) {
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
   }
 
-  return <ProjectsListView projects={projects} onNewProject={() => openCreate()} />;
+  return (
+    <ProjectsWorkspaceView
+      key={workspaceId}
+      workspaceId={workspaceId}
+      projects={projects}
+      loading={loading}
+      onNewProject={() => openCreate()}
+      onQuickCreate={(opt) => openCreate(opt)}
+      onProjectUpdated={handleProjectUpdated}
+      onProjectRemoved={handleProjectRemoved}
+    />
+  );
 }
