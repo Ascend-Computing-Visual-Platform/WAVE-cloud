@@ -191,19 +191,20 @@ export function M3ImageTab({
       role="tab"
       aria-selected={active}
       className={cn(
-        "group flex cursor-pointer flex-row items-center justify-center gap-2 rounded-t-[var(--radius-sm)] border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+        "inline-flex items-center gap-2 rounded-[var(--radius-full)] px-3 py-1.5 text-sm font-medium shadow-none transition-colors",
         active
-          ? "border-primary text-primary"
-          : "border-transparent text-muted-foreground hover:border-primary/40 hover:text-foreground",
+          ? "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] active:bg-[var(--menu-list-item-pressed-bg)]"
+          : "text-muted-foreground hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)] hover:text-foreground",
       )}
       onClick={onClick}
     >
       <span className="truncate whitespace-nowrap">{label}</span>
       <span
         className={cn(
-          pe.filterChip,
-          "hidden rounded-[var(--radius-full)] px-2 py-0.5 font-mono text-[10px] sm:inline-flex",
-          active ? pe.filterChipActive : "group-hover:border-primary/30 group-hover:text-foreground",
+          "rounded-[var(--radius-full)] px-1.5 py-0.5 font-mono text-[10px]",
+          active
+            ? "bg-primary/20 text-primary"
+            : "bg-[var(--surface-container-highest)] text-muted-foreground",
         )}
       >
         {count}
