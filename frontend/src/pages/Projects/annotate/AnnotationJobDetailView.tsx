@@ -199,8 +199,7 @@ export function AnnotationJobDetailView({
           <div className="flex h-full min-h-0 flex-col">
             <div
               className={cn(
-                "flex w-full flex-row items-end gap-1 border-b px-4 pt-2 md:sticky md:top-0 md:z-10 md:bg-card",
-                pe.outline,
+                "flex flex-wrap gap-1 border-b border-[var(--outline-variant)] px-4 pb-1 pt-2 md:sticky md:top-0 md:z-10 md:bg-card",
               )}
               role="tablist"
             >
