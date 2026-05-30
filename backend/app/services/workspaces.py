@@ -7,11 +7,21 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.db_models import (
     CopilotSession,
+    CustomRole,
+    Dataset,
+    FolderPermission,
+    Project,
+    ProjectCollaborator,
+    ProjectFolder,
+    SavedWorkflow,
+    Team,
+    TeamMember,
+    TeamProjectPermission,
     TrainingJob,
     User,
     Workspace,
@@ -28,7 +38,7 @@ PLAN_CREDIT_LIMITS: dict[str, int] = {
 }
 
 
-def ensure_member(db: Session, user_id: int, workspace_id: str) -> WorkspaceMember:
+def ensure_member(db: Session, user_id: int, workspace_id: int) -> WorkspaceMember:
     m = db.scalar(
         select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == workspace_id,
@@ -40,7 +50,7 @@ def ensure_member(db: Session, user_id: int, workspace_id: str) -> WorkspaceMemb
     return m
 
 
-def get_workspace_or_404(db: Session, workspace_id: str) -> Workspace:
+def get_workspace_or_404(db: Session, workspace_id: int) -> Workspace:
     ws = db.get(Workspace, workspace_id)
     if not ws:
         raise HTTPException(status_code=404, detail="工作区不存在")
@@ -124,7 +134,7 @@ def _seat_limit_for_workspace(ws: Workspace) -> int:
     return 10
 
 
-def list_members(db: Session, workspace_id: str) -> list[dict[str, Any]]:
+def list_members(db: Session, workspace_id: int) -> list[dict[str, Any]]:
     rows = db.execute(
         select(WorkspaceMember, User)
         .join(User, User.id == WorkspaceMember.user_id)
@@ -160,7 +170,7 @@ def workspace_member_meta(db: Session, ws: Workspace) -> dict[str, Any]:
 
 def add_member_by_username(
     db: Session,
-    workspace_id: str,
+    workspace_id: int,
     username: str,
     *,
     role: str = "member",
@@ -255,3 +265,89 @@ def get_active_workspace_invite(
         "role": inv.role,
         "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
     }
+
+
+def count_user_workspaces(db: Session, user_id: int) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(WorkspaceMember)
+            .where(WorkspaceMember.user_id == user_id)
+        )
+        or 0
+    )
+
+
+def delete_workspace(db: Session, workspace: Workspace) -> None:
+    """Permanently delete a workspace and its scoped resources."""
+    ws_id = workspace.id
+    project_ids = list(
+        db.scalars(select(Project.id).where(Project.workspace_id == ws_id)).all()
+    )
+    team_ids = list(
+        db.scalars(select(Team.id).where(Team.workspace_id == ws_id)).all()
+    )
+    folder_ids = list(
+        db.scalars(
+            select(ProjectFolder.id).where(ProjectFolder.workspace_id == ws_id)
+        ).all()
+    )
+
+    if project_ids:
+        db.execute(
+            update(Dataset)
+            .where(Dataset.wave_project_id.in_(project_ids))
+            .values(wave_project_id=None)
+        )
+        db.execute(
+            update(TrainingJob)
+            .where(TrainingJob.wave_project_id.in_(project_ids))
+            .values(wave_project_id=None)
+        )
+        db.execute(
+            delete(SavedWorkflow).where(SavedWorkflow.project_id.in_(project_ids))
+        )
+        db.execute(
+            delete(TeamProjectPermission).where(
+                TeamProjectPermission.project_id.in_(project_ids)
+            )
+        )
+        db.execute(
+            delete(ProjectCollaborator).where(
+                ProjectCollaborator.project_id.in_(project_ids)
+            )
+        )
+
+    if team_ids:
+        db.execute(
+            delete(TeamProjectPermission).where(
+                TeamProjectPermission.team_id.in_(team_ids)
+            )
+        )
+        db.execute(delete(TeamMember).where(TeamMember.team_id.in_(team_ids)))
+        db.execute(delete(Team).where(Team.workspace_id == ws_id))
+
+    if folder_ids:
+        db.execute(
+            delete(FolderPermission).where(FolderPermission.folder_id.in_(folder_ids))
+        )
+
+    db.execute(delete(Project).where(Project.workspace_id == ws_id))
+
+    if folder_ids:
+        db.execute(
+            update(ProjectFolder)
+            .where(ProjectFolder.workspace_id == ws_id)
+            .values(parent_id=None)
+        )
+        db.execute(delete(ProjectFolder).where(ProjectFolder.workspace_id == ws_id))
+
+    db.execute(delete(CustomRole).where(CustomRole.workspace_id == ws_id))
+    db.execute(delete(WorkspaceInvite).where(WorkspaceInvite.workspace_id == ws_id))
+    db.execute(
+        update(WorkspaceMember)
+        .where(WorkspaceMember.workspace_id == ws_id)
+        .values(custom_role_id=None)
+    )
+    db.execute(delete(WorkspaceMember).where(WorkspaceMember.workspace_id == ws_id))
+    db.delete(workspace)

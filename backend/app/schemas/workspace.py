@@ -19,6 +19,10 @@ class WorkspaceUpdate(BaseModel):
     avatar_url: str | None = None
 
 
+class WorkspaceDelete(BaseModel):
+    confirm_name: str
+
+
 class MemberRoleUpdate(BaseModel):
     role: str
     custom_role_id: int | None = None
@@ -50,6 +54,7 @@ class ProjectCreate(BaseModel):
     visibility: str = "private"
     project_type: str = "general"
     folder_id: int | None = None
+    folder_slug: str | None = None
     default_branch: str = "main"
     has_git: bool = False
 
@@ -65,6 +70,8 @@ class FolderCreate(BaseModel):
     name: str
     description: str | None = None
     position: float = 0.0
+    parent_id: int | None = None
+    parent_slug: str | None = None
 
 
 class CustomRoleCreate(BaseModel):
