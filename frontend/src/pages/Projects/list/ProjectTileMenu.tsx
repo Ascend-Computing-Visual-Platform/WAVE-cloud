@@ -87,7 +87,8 @@ export function ProjectTileMenu({
     }
   }
 
-  async function handleArchiveConfirm(_opts: { deleteAssetImages: boolean }) {
+  async function handleArchiveConfirm(opts: { deleteAssetImages: boolean }) {
+    void opts;
     await archiveProject(project.slug, workspaceSlug);
     toast.success(t("archive.success"));
     setMenuOpen(false);

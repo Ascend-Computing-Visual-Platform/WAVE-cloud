@@ -91,8 +91,10 @@ function FolderCardBody({
       </div>
       <div
         className="folder-tile-menu relative ml-auto flex items-center"
+        role="presentation"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
         <FolderTileMenu
           folder={folder}
