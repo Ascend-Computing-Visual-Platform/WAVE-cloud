@@ -119,8 +119,8 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 - Rail 辅助：[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)（`ShellNavTooltip`、`ShellNavCollapseToggle`）
 - 行内结构：图标 + `shell-nav-item-label`（勿给尾部 chevron 加 `flex-1`，用 `shellNavTrailingIconClass`）
 - 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）
-- 子菜单/账户下拉：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx) `menu-container--shell` 与侧栏同色（`bg-sidebar`）
-- 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)
+- 子菜单/账户下拉：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx) `menu-container--shell` 与侧栏同色（`bg-sidebar`）；小屏 `side=bottom`、面板宽 `min(20rem, 100vw-2rem)`
+- 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)；工作区 [`WorkspaceSwitcherPanel`](../frontend/src/components/shell/WorkspaceSwitcherPanel.tsx) 内联展开；Logo 用 `.shell-mobile-drawer`（Sheet Portal 不在 `.shell-nav` 内）
 
 ---
 
