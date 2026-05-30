@@ -14,6 +14,7 @@ export function ProjectsHomePage() {
   const [search] = useSearchParams();
   const storedWorkspaceId = useActiveWorkspaceId();
   const workspaceId = search.get("workspace") ?? storedWorkspaceId ?? undefined;
+  const currentGroup = search.get("group") ?? undefined;
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,7 +23,7 @@ export function ProjectsHomePage() {
     void (async () => {
       setLoading(true);
       try {
-        const data = await listProjects(workspaceId);
+        const data = await listProjects(workspaceId, currentGroup);
         if (!cancelled) setProjects(data);
       } catch (e) {
         if (!cancelled) toast.error(e instanceof Error ? e.message : tc("loadFailed"));
@@ -33,11 +34,12 @@ export function ProjectsHomePage() {
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, tc]);
+  }, [workspaceId, currentGroup, tc]);
 
   function openCreate(type?: ProjectTypeOption) {
     const params = new URLSearchParams();
     if (workspaceId) params.set("workspace", workspaceId);
+    if (currentGroup) params.set("group", currentGroup);
     if (type) params.set("type", type.projectType);
     const qs = params.toString();
     void navigate(qs ? `/projects/create?${qs}` : "/projects/create");

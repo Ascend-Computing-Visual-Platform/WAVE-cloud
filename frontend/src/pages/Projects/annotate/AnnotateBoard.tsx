@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { sortBatches, sortDatasetJobs, type SortOption } from "./annotateBoardUt
 import {
   getBatchStatus,
   getDatasetJobs,
+  syncAnnotatingBatchCompletion,
 } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { pe } from "../shared/projectM3Classes";
@@ -33,12 +34,17 @@ export function AnnotateBoard({
   const { t } = useTranslation("projects");
   const dataset = useProjectDataset(projectSlug);
   const [sortBy, setSortBy] = useState<SortOption>("newest");
+
+  useEffect(() => {
+    syncAnnotatingBatchCompletion(projectSlug);
+  }, [projectSlug, dataset.batches, dataset.images]);
+
   const unassignedBatches = sortBatches(
-    dataset.batches.filter((b) => getBatchStatus(b) === "unassigned"),
+    dataset.batches.filter((b) => getBatchStatus(b, projectSlug) === "unassigned"),
     sortBy,
   );
   const annotatingBatches = sortBatches(
-    dataset.batches.filter((b) => getBatchStatus(b) === "annotating"),
+    dataset.batches.filter((b) => getBatchStatus(b, projectSlug) === "annotating"),
     sortBy,
   );
   const datasetJobs = sortDatasetJobs(getDatasetJobs(projectSlug));
@@ -58,12 +64,12 @@ export function AnnotateBoard({
               {t("annotateBoard.batch", { count: unassignedBatches.length })}
             </span>
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="m3-annotate-column-actions">
             <Button
               type="button"
-              variant="ghost"
+              variant="tonal"
               size="sm"
-              className="h-auto justify-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-primary shadow-none hover:bg-primary/10"
+              className="m3-annotate-column-action"
               onClick={onUploadMore}
             >
               <i className="far fa-arrow-square-up text-xs" aria-hidden />
@@ -71,9 +77,9 @@ export function AnnotateBoard({
             </Button>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="h-auto justify-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-primary shadow-none hover:bg-primary/10"
+              className="m3-annotate-column-action"
               disabled={unassignedBatches.length === 0}
               onClick={() => {
                 const first = unassignedBatches[0];
@@ -154,6 +160,7 @@ export function AnnotateBoard({
                     job={job}
                     projectSlug={projectSlug}
                     onOpen={onSeeAllDataset}
+                    onViewJobDetail={() => onOpenJobDetail(job.batchId)}
                   />
                 ))}
               </div>

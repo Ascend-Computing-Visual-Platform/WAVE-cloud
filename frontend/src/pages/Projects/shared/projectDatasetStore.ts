@@ -39,6 +39,10 @@ export type DatasetJob = {
   labeler: string;
   imageIds: string[];
   changes: DatasetJobChange[];
+  /** 本次保存纳入数据集的图像数 */
+  acceptedImageCount: number;
+  /** 保存后原批次中仍未标注的图像数 */
+  remainingImageCount: number;
   /** 用户自定义 Job 显示名（Rename Job） */
   displayName?: string;
 };
@@ -95,12 +99,40 @@ export function resolveProjectCoverDisplayUrl(
   return getProjectCoverUrl(projectSlug) ?? apiCoverUrl ?? null;
 }
 
-export function getBatchStatus(batch: ProjectBatch): BatchStatus {
-  return batch.status ?? "unassigned";
+export function isBatchFullyAnnotated(projectSlug: string, batch: ProjectBatch): boolean {
+  const images = getBatchImages(projectSlug, batch.id);
+  if (images.length === 0) return false;
+  return images.every((img) => img.annotated);
+}
+
+export function getBatchStatus(batch: ProjectBatch, projectSlug?: string): BatchStatus {
+  const stored = batch.status ?? "unassigned";
+  if (projectSlug && stored === "annotating" && isBatchFullyAnnotated(projectSlug, batch)) {
+    return "dataset";
+  }
+  return stored;
 }
 
 export function getBatchesByStatus(projectSlug: string, status: BatchStatus): ProjectBatch[] {
-  return getProjectDataset(projectSlug).batches.filter((b) => getBatchStatus(b) === status);
+  return getProjectDataset(projectSlug).batches.filter(
+    (b) => getBatchStatus(b, projectSlug) === status,
+  );
+}
+
+/** 批次内图像全部标注完成后，从「标注中」移至「数据集」列 */
+export function syncAnnotatingBatchCompletion(projectSlug: string, batchId?: string): void {
+  const current = getProjectDataset(projectSlug);
+  let changed = false;
+  const newBatches = current.batches.map((b) => {
+    if (b.status !== "annotating") return b;
+    if (batchId && b.id !== batchId) return b;
+    if (!isBatchFullyAnnotated(projectSlug, b)) return b;
+    changed = true;
+    return { ...b, status: "dataset" as const };
+  });
+  if (!changed) return;
+  store.set(projectSlug, { ...current, batches: newBatches });
+  emit();
 }
 
 export function getProjectBatch(projectSlug: string, batchId: string): ProjectBatch | null {
@@ -149,6 +181,8 @@ export function recordDatasetJobFromSave(
     labeler,
     imageIds: savedChanges.map((c) => c.imageId),
     changes: savedChanges,
+    acceptedImageCount: savedChanges.length,
+    remainingImageCount: getBatchImages(projectSlug, batchId).filter((img) => !img.annotated).length,
   };
 
   store.set(projectSlug, {
@@ -156,6 +190,7 @@ export function recordDatasetJobFromSave(
     datasetJobs: [...(current.datasetJobs ?? []), job],
   });
   emit();
+  syncAnnotatingBatchCompletion(projectSlug, batchId);
   return job;
 }
 
@@ -281,6 +316,23 @@ export function renameDatasetJobDisplayName(
   return true;
 }
 
+export function deleteProjectBatch(projectSlug: string, batchId: string): boolean {
+  const current = getProjectDataset(projectSlug);
+  const batchIndex = current.batches.findIndex((b) => b.id === batchId);
+  if (batchIndex === -1) return false;
+
+  const newBatches = current.batches.filter((b) => b.id !== batchId);
+  const newJobs = (current.datasetJobs ?? []).filter((j) => j.batchId !== batchId);
+
+  store.set(projectSlug, {
+    ...current,
+    batches: newBatches,
+    datasetJobs: newJobs,
+  });
+  emit();
+  return true;
+}
+
 export function assignBatchToAnnotating(
   projectSlug: string,
   batchId: string,
@@ -337,6 +389,12 @@ export function saveImageAnnotations(
     },
   });
   emit();
+
+  for (const batch of getProjectDataset(projectSlug).batches) {
+    if (batch.status === "annotating" && batch.imageIds.includes(imageId)) {
+      syncAnnotatingBatchCompletion(projectSlug, batch.id);
+    }
+  }
 }
 
 export function removeImageFromBatch(

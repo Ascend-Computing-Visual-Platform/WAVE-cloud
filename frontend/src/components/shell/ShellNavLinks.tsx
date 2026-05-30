@@ -3,9 +3,14 @@ import { useTranslation } from "react-i18next";
 import { NavLinkItem } from "./NavLinkItem";
 import { NavMenuItem } from "./NavMenuItem";
 import { NavSectionLabel } from "./NavSectionLabel";
-import { isNavMenu, SHELL_NAV_BOTTOM_ITEMS, SHELL_NAV_SECTIONS } from "./shellNavConfig";
+import {
+  isNavMenu,
+  SHELL_NAV_BOTTOM_ITEMS,
+  SHELL_NAV_SECTIONS,
+  WORKSPACE_SETTINGS_NAV,
+} from "./shellNavConfig";
 
-export function ShellNavLinks() {
+export function ShellNavLinks({ includeWorkspaceSettings = true }: { includeWorkspaceSettings?: boolean }) {
   const { t } = useTranslation("nav");
 
   return (
@@ -47,6 +52,19 @@ export function ShellNavLinks() {
           end={item.end}
         />
       ))}
+      {includeWorkspaceSettings ? (
+        <NavMenuItem
+          label={t(WORKSPACE_SETTINGS_NAV.labelKey)}
+          icon={WORKSPACE_SETTINGS_NAV.icon}
+          menuTitle={t("workspaceSettingsMenuTitle")}
+          panelVariant="account"
+          matchPaths={WORKSPACE_SETTINGS_NAV.matchPaths}
+          items={WORKSPACE_SETTINGS_NAV.items.map((sub) => ({
+            ...sub,
+            label: t(sub.labelKey),
+          }))}
+        />
+      ) : null}
     </>
   );
 }

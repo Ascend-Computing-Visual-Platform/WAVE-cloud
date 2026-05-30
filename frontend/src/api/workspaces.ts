@@ -1,4 +1,4 @@
-import { api, isMockEnabled, unwrapApi } from "@/api/client";
+import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type { WorkspaceSummary } from "@/types/workspace";
 
@@ -281,9 +281,12 @@ export function workspaceInviteUrl(token: string): string {
 export type TrashItem = {
   type: string;
   id: string;
+  slug?: string;
   url_slug?: string;
   name: string;
   deleted_at: string | null;
+  deleted_by_email?: string | null;
+  days_remaining?: number | null;
 };
 
 export type TrashPayload = {
@@ -305,6 +308,22 @@ export async function restoreTrashItem(
       `/workspaces/${slug}/trash/${itemType}/${itemId}/restore`,
     ),
   );
+}
+
+export async function purgeTrashItem(
+  slug: string,
+  itemType: string,
+  itemId: string,
+): Promise<void> {
+  try {
+    await unwrapApi(
+      api.delete<ApiEnvelope<{ purged: boolean }>>(
+        `/workspaces/${slug}/trash/${itemType}/${itemId}`,
+      ),
+    );
+  } catch (e: unknown) {
+    throw new Error(apiErrorMessage(e, "永久删除失败"), { cause: e });
+  }
 }
 
 export async function updateWorkspace(
@@ -338,4 +357,20 @@ export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
     api.post<ApiEnvelope<WorkspaceApiRow>>("/workspaces/", { display_name: name }),
   );
   return mapWorkspaceSummary(row);
+}
+
+export async function deleteWorkspace(slug: string, confirmName: string): Promise<void> {
+  if (isMockEnabled()) {
+    if (!confirmName.trim()) throw new Error("工作区名称不匹配，请重新输入");
+    return;
+  }
+  try {
+    await unwrapApi(
+      api.delete<ApiEnvelope<{ deleted: boolean; slug: string }>>(`/workspaces/${slug}`, {
+        data: { confirm_name: confirmName },
+      }),
+    );
+  } catch (e: unknown) {
+    throw new Error(apiErrorMessage(e, "删除工作区失败"), { cause: e });
+  }
 }

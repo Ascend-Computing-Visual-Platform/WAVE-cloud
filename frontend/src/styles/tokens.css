@@ -114,6 +114,15 @@
   --state-focus: color-mix(in srgb, var(--primary) 12%, transparent);
   --state-pressed: color-mix(in srgb, var(--primary) 12%, transparent);
   --state-active: color-mix(in srgb, var(--primary) 14%, var(--card));
+
+  /* Dialog warning banner */
+  --warning-banner-bg: color-mix(in srgb, #f57c00 5%, var(--card));
+  --warning-banner-border: color-mix(in srgb, #f57c00 14%, var(--outline-variant));
+  --warning-banner-fg: var(--muted-foreground);
+  --warning-banner-icon: #e65100;
+  --warning-banner-strong-fg: var(--foreground);
+  --warning-banner-code-bg: color-mix(in srgb, var(--foreground) 5%, var(--card));
+  --warning-banner-code-fg: var(--foreground);
 }
 
 .dark {
@@ -202,4 +211,13 @@
   --menu-surface: var(--menu-list-surface);
   --menu-item-active-bg: var(--menu-list-item-active-bg);
   --menu-item-active-fg: var(--menu-list-item-active-fg);
+
+  /* Dialog warning banner */
+  --warning-banner-bg: color-mix(in srgb, #ffb74d 8%, var(--card));
+  --warning-banner-border: color-mix(in srgb, #ffb74d 16%, var(--outline-variant));
+  --warning-banner-fg: var(--muted-foreground);
+  --warning-banner-icon: #ffcc80;
+  --warning-banner-strong-fg: var(--foreground);
+  --warning-banner-code-bg: color-mix(in srgb, var(--foreground) 7%, var(--card));
+  --warning-banner-code-fg: var(--foreground);
 }

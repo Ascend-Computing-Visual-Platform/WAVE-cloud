@@ -88,11 +88,13 @@ export function AnnotationJobProgressBar({
   projectSlug,
   batchId,
   showInfo = false,
+  onInfoClick,
   className,
 }: {
   projectSlug: string;
   batchId: string;
   showInfo?: boolean;
+  onInfoClick?: () => void;
   className?: string;
 }) {
   const { t } = useTranslation("projects");
@@ -130,9 +132,11 @@ export function AnnotationJobProgressBar({
             size="icon-xs"
             className="size-5 rounded-[var(--radius-xs)] shadow-none"
             aria-label={t("annotateBoard.batchInfo")}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              notifyComingSoon(t("annotateBoard.batchInfo"));
+              e.preventDefault();
+              onInfoClick?.();
             }}
           >
             <i className="fa-regular fa-info text-[10px]" aria-hidden />

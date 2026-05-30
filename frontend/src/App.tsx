@@ -34,6 +34,10 @@ const ProjectDatasetPage = lazy(async () => {
   const m = await import("@/pages/Projects/dataset/ProjectDatasetPage");
   return { default: m.ProjectDatasetPage };
 });
+const ProjectVersionsPage = lazy(async () => {
+  const m = await import("@/pages/Projects/versions/ProjectVersionsPage");
+  return { default: m.ProjectVersionsPage };
+});
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };
@@ -65,6 +69,10 @@ const WorkspaceRolesTab = lazy(async () => {
 const WorkspaceTrashTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TrashTab");
   return { default: m.WorkspaceTrashTab };
+});
+const WorkspaceSettingsSoonTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceSettingsSoonTab");
+  return { default: m.WorkspaceSettingsSoonTab };
 });
 const WorkspacePlanBillingTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/PlanBillingTab");
@@ -135,6 +143,7 @@ export default function App() {
               <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
               <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
               <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
+              <Route path="projects/:projectSlug/versions" element={<ProjectVersionsPage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
@@ -152,6 +161,13 @@ export default function App() {
                 <Route path="roles" element={<WorkspaceRolesTab />} />
                 <Route path="trash" element={<WorkspaceTrashTab />} />
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
+                <Route path="usage" element={<WorkspaceSettingsSoonTab pageKey="usage" />} />
+                <Route path="audit-logs" element={<WorkspaceSettingsSoonTab pageKey="auditLogs" />} />
+                <Route path="api" element={<WorkspaceSettingsSoonTab pageKey="apiKeys" />} />
+                <Route
+                  path="datasources"
+                  element={<WorkspaceSettingsSoonTab pageKey="thirdPartyKeys" />}
+                />
               </Route>
               <Route path="models" element={<ModelsPage />} />
               <Route path="copilot" element={<CopilotPage />} />
