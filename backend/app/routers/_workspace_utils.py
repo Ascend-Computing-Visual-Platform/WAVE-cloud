@@ -65,6 +65,15 @@ def require_workspace_admin(db: Session, workspace: Workspace, user_id: int) -> 
         raise HTTPException(status_code=403, detail="需要工作区管理员权限")
 
 
+def require_workspace_owner(db: Session, workspace: Workspace, user_id: int) -> None:
+    if workspace.owner_id == user_id:
+        return
+    m = get_workspace_member(db, workspace.id, user_id)
+    if m and m.role == "owner":
+        return
+    raise HTTPException(status_code=403, detail="只有工作区所有者可以删除工作区")
+
+
 def get_project_in_workspace(
     db: Session, workspace_id: int, project_slug: str
 ) -> Project:
