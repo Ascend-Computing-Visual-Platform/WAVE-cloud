@@ -6,10 +6,7 @@ import {
 } from "./shellNavLinkClass";
 import { ShellMenuPanelHeader, ShellMenuScroll } from "./ShellMenuPanel";
 import type { WorkspaceSummary } from "@/types/workspace";
-
-export function workspaceMemberLabel(count: number): string {
-  return count === 1 ? "1 位成员" : `${count} 位成员`;
-}
+import { workspaceMemberLabel } from "./workspaceMemberLabel";
 
 export function WorkspaceSwitcherPanel({
   workspaces,
