@@ -284,9 +284,7 @@ def delete_workspace(db: Session, workspace: Workspace) -> None:
     project_ids = list(
         db.scalars(select(Project.id).where(Project.workspace_id == ws_id)).all()
     )
-    team_ids = list(
-        db.scalars(select(Team.id).where(Team.workspace_id == ws_id)).all()
-    )
+    team_ids = list(db.scalars(select(Team.id).where(Team.workspace_id == ws_id)).all())
     folder_ids = list(
         db.scalars(
             select(ProjectFolder.id).where(ProjectFolder.workspace_id == ws_id)
