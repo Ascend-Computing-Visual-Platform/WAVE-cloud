@@ -389,7 +389,9 @@ class WorkspaceInvite(Base):
 class ProjectFolder(Base):
     __tablename__ = "project_folders"
     __table_args__ = (
-        UniqueConstraint("workspace_id", "slug", name="uq_project_folder_workspace_slug"),
+        UniqueConstraint(
+            "workspace_id", "slug", name="uq_project_folder_workspace_slug"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
