@@ -7,8 +7,8 @@ import { notifyComingSoon } from "@/lib/uiFeedback";
 import { AnnotateJobCardShell } from "./AnnotateJobCardShell";
 import {
   AnnotateJobOverflowMenu,
-  closeAnnotateJobMenuThen,
 } from "./AnnotateJobOverflowMenu";
+import { closeAnnotateJobMenuThen } from "./annotateJobMenuUtils";
 import { RenameJobDialog } from "./RenameJobDialog";
 import {
   formatDatasetJobChangesSummary,

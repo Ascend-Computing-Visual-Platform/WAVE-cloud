@@ -5,10 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
 import { ShellMenuDivider } from "@/components/shell/ShellMenuPanel";
 import { AnnotateJobCardShell } from "./AnnotateJobCardShell";
-import {
-  AnnotateJobOverflowMenu,
-  closeAnnotateJobMenuThen,
-} from "./AnnotateJobOverflowMenu";
+import { AnnotateJobOverflowMenu } from "./AnnotateJobOverflowMenu";
+import { closeAnnotateJobMenuThen } from "./annotateJobMenuUtils";
 import { DeleteBatchDialog } from "./DeleteBatchDialog";
 import { RenameJobDialog } from "./RenameJobDialog";
 import { getBatchDisplayTitle } from "./annotateBoardUtils";

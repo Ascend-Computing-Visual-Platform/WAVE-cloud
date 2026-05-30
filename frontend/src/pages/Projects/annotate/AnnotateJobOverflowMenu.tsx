@@ -8,14 +8,6 @@ import { ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
 import { rowMenuPanelClass } from "@/components/shell/rowMenuPanelClass";
 import { cn } from "@/lib/utils";
 
-export function closeAnnotateJobMenuThen(
-  setMenuOpen: (open: boolean) => void,
-  action: () => void,
-) {
-  setMenuOpen(false);
-  window.setTimeout(action, 0);
-}
-
 export function AnnotateJobOverflowMenu({
   menuOpen,
   onMenuOpenChange,
