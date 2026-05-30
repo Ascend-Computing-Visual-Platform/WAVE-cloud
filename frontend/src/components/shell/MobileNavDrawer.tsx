@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { NavLogo } from "./NavLogo";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -35,12 +35,13 @@ export function MobileNavDrawer({
       <SheetContent
         side="left"
         showCloseButton={false}
-        className="w-[min(100%,280px)] border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground md:hidden"
+        aria-describedby={undefined}
+        className="shell-mobile-drawer w-[min(100%,280px)] border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground md:hidden"
       >
         <div className="flex h-full flex-col justify-between gap-2 p-3 pb-4 pt-4">
           <div className="shell-nav-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="mb-3 flex shrink-0 items-center justify-between px-1">
-              <span className="text-sm font-medium text-foreground">{t("menu")}</span>
+              <SheetTitle className="text-sm font-medium text-foreground">{t("menu")}</SheetTitle>
               <button
                 type="button"
                 className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
@@ -50,7 +51,7 @@ export function MobileNavDrawer({
                 <i className="far fa-times" />
               </button>
             </div>
-            <NavLogo />
+            <NavLogo inDrawer />
             <WorkspaceSwitcher />
             <nav className="mt-2 flex w-full flex-col gap-1 px-1">
               <ShellNavLinks includeWorkspaceSettings={false} />

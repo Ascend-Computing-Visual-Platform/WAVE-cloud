@@ -219,10 +219,20 @@
   margin-left: 0;
 }
 
+.shell-nav-logo-mark {
+  flex-shrink: 0;
+  transition: width 200ms, height 200ms;
+}
+
+/* Sheet 挂到 body，不在 .shell-nav 内，需单独限定尺寸 */
+.shell-mobile-drawer .shell-nav-logo-mark {
+  width: 1rem;
+  height: 1rem;
+}
+
 .shell-nav .shell-nav-logo-mark {
   width: 1.5rem;
   height: 1.5rem;
-  transition: width 200ms, height 200ms;
 }
 
 .shell-nav[data-collapsed="true"] .shell-nav-logo-mark {
