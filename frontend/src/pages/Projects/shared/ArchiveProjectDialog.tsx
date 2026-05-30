@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { M3DialogWarningBanner } from "@/components/dialogs/M3DialogShell";
-import { RoboflowConfirmDialog } from "./RoboflowConfirmDialog";
+import { M3ConfirmDialog } from "./M3ConfirmDialog";
 
 export function ArchiveProjectDialog({
   open,
@@ -51,7 +51,7 @@ export function ArchiveProjectDialog({
   }
 
   return (
-    <RoboflowConfirmDialog
+    <M3ConfirmDialog
       open={open}
       onOpenChange={handleOpenChange}
       title={t("archive.dialogTitle")}
@@ -109,6 +109,6 @@ export function ArchiveProjectDialog({
           }}
         />
       </div>
-    </RoboflowConfirmDialog>
+    </M3ConfirmDialog>
   );
 }

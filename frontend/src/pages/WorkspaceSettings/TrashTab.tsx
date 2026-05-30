@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { pe } from "@/pages/Projects/shared/projectM3Classes";
-import { RoboflowConfirmDialog } from "@/pages/Projects/shared/RoboflowConfirmDialog";
+import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { DeleteWorkspaceSection } from "./DeleteWorkspaceSection";
 import "./workspace-settings.css";
@@ -277,8 +277,7 @@ export function WorkspaceTrashTab() {
               <Button
                 type="button"
                 variant="tonal"
-                size="sm"
-                className="rounded-[var(--radius-full)] shadow-none"
+                size="toolbar"
                 disabled={busy || targetItems.length === 0}
                 onClick={() => void handleRestoreAll()}
               >
@@ -288,8 +287,7 @@ export function WorkspaceTrashTab() {
               <Button
                 type="button"
                 variant="destructive"
-                size="sm"
-                className="rounded-[var(--radius-full)] shadow-none"
+                size="toolbar"
                 disabled={busy || targetItems.length === 0}
                 onClick={() => setEmptyOpen(true)}
               >
@@ -340,7 +338,7 @@ export function WorkspaceTrashTab() {
 
       <DeleteWorkspaceSection />
 
-      <RoboflowConfirmDialog
+      <M3ConfirmDialog
         open={emptyOpen}
         onOpenChange={(next) => {
           if (!busy) setEmptyOpen(next);
@@ -352,7 +350,7 @@ export function WorkspaceTrashTab() {
         onConfirm={() => void handleEmptyTrash()}
       >
         <p className={pe.body}>{t("trashEmptyConfirmDesc", { count: targetItems.length })}</p>
-      </RoboflowConfirmDialog>
+      </M3ConfirmDialog>
     </div>
   );
 }

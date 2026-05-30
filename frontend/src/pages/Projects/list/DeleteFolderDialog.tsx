@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { M3DialogTargetBox } from "@/components/dialogs/M3DialogShell";
-import { RoboflowConfirmDialog } from "../shared/RoboflowConfirmDialog";
+import { M3ConfirmDialog } from "../shared/M3ConfirmDialog";
 
 export function DeleteFolderDialog({
   open,
@@ -31,7 +31,7 @@ export function DeleteFolderDialog({
   }
 
   return (
-    <RoboflowConfirmDialog
+    <M3ConfirmDialog
       open={open}
       onOpenChange={(next) => {
         if (!busy) onOpenChange(next);
@@ -47,6 +47,6 @@ export function DeleteFolderDialog({
       <M3DialogTargetBox label={t("folder.deleteDialogTargetLabel")} value={folderName} />
       <p className="text-sm leading-relaxed text-muted-foreground">{t("folder.deleteDialogDesc")}</p>
       <p className="text-sm font-medium text-foreground">{t("folder.deleteDialogIrreversible")}</p>
-    </RoboflowConfirmDialog>
+    </M3ConfirmDialog>
   );
 }
