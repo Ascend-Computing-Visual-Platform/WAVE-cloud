@@ -37,12 +37,15 @@ def generate_folder_slug(db: Session) -> str:
 
 def folder_dict(db: Session, folder: ProjectFolder) -> dict[str, Any]:
     """构建文件夹响应字典，包含项目数量"""
-    project_count = db.scalar(
-        select(sa_func.count(Project.id)).where(
-            Project.folder_id == folder.id,
-            Project.archived_at.is_(None),
+    project_count = (
+        db.scalar(
+            select(sa_func.count(Project.id)).where(
+                Project.folder_id == folder.id,
+                Project.archived_at.is_(None),
+            )
         )
-    ) or 0
+        or 0
+    )
     parent_slug: str | None = None
     if folder.parent_id:
         parent = db.get(ProjectFolder, folder.parent_id)
@@ -272,11 +275,17 @@ def delete_folder(
     folder_slug: str,
 ) -> dict[str, Any]:
     folder = get_folder(db, workspace_id, folder_slug)
-    for p in db.execute(select(Project).where(Project.folder_id == folder.id)).scalars().all():
+    for p in (
+        db.execute(select(Project).where(Project.folder_id == folder.id))
+        .scalars()
+        .all()
+    ):
         p.folder_id = None
-    for child in db.execute(
-        select(ProjectFolder).where(ProjectFolder.parent_id == folder.id)
-    ).scalars().all():
+    for child in (
+        db.execute(select(ProjectFolder).where(ProjectFolder.parent_id == folder.id))
+        .scalars()
+        .all()
+    ):
         child.parent_id = folder.parent_id
     db.delete(folder)
     db.commit()

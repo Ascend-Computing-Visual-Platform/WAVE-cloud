@@ -416,7 +416,9 @@ def _user_email(db: Session, user_id: int | None) -> str | None:
 def _purge_archived_project(db: Session, project: Project) -> None:
     pid = project.id
     db.execute(
-        update(Dataset).where(Dataset.wave_project_id == pid).values(wave_project_id=None)
+        update(Dataset)
+        .where(Dataset.wave_project_id == pid)
+        .values(wave_project_id=None)
     )
     db.execute(
         update(TrainingJob)
@@ -424,7 +426,9 @@ def _purge_archived_project(db: Session, project: Project) -> None:
         .values(wave_project_id=None)
     )
     db.execute(delete(SavedWorkflow).where(SavedWorkflow.project_id == pid))
-    db.execute(delete(TeamProjectPermission).where(TeamProjectPermission.project_id == pid))
+    db.execute(
+        delete(TeamProjectPermission).where(TeamProjectPermission.project_id == pid)
+    )
     db.execute(delete(ProjectCollaborator).where(ProjectCollaborator.project_id == pid))
     db.delete(project)
 
