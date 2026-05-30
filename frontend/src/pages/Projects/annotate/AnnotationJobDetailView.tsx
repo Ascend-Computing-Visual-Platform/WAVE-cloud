@@ -2,6 +2,10 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  AnnotationJobTimelineSection,
+  type AnnotationJobTimelineEvent,
+} from "./AnnotationJobTimelineView";
 import { BatchImagePreviewLightbox } from "./BatchImagePreviewLightbox";
 import { AnnotationInstructionsSection } from "./AnnotationInstructionsSection";
 import { ReassignJobDialog } from "./ReassignJobDialog";
@@ -13,6 +17,7 @@ import {
   UserAvatarBadge,
 } from "./AnnotateBoardUi";
 import {
+  buildBatchTimelineEvents,
   getBatchDisplayTitle,
   getLabelerName,
   type SortOption,
@@ -60,7 +65,6 @@ export function AnnotationJobDetailView({
 
   const title = batch ? getBatchDisplayTitle(batch) : "";
   const labeler = batch?.labeler ?? getLabelerName();
-  const assignedAt = batch?.assignedAt ?? batch?.createdAt;
 
   const filteredImages = useMemo(() => {
     const tabbed =
@@ -73,6 +77,11 @@ export function AnnotationJobDetailView({
   const unannotatedCount = allImages.filter((img) => !img.annotated).length;
   const annotatedCount = allImages.filter((img) => img.annotated).length;
   const previewImage = previewImageId ? allImages.find((img) => img.id === previewImageId) : null;
+
+  const timelineEvents = useMemo((): AnnotationJobTimelineEvent[] => {
+    if (!batch) return [];
+    return buildBatchTimelineEvents(projectSlug, batchId);
+  }, [batch, batchId, projectSlug]);
 
   if (!batch) return null;
 
@@ -163,43 +172,17 @@ export function AnnotationJobDetailView({
             </div>
           </div>
 
-          <div>
-            <h3 className={pe.fieldLabel}>{t("annotateBoard.jobDetail.timeline")}</h3>
-            <div className="relative py-4 pl-1">
-              <div
-                className="absolute bg-[var(--outline-variant)]"
-                style={{ left: 15, width: 2, top: "1.5rem", bottom: "0.5rem" }}
-              />
-              <div className="relative flex flex-row gap-3 pb-2">
-                <UserAvatarBadge name={labeler} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-foreground">
-                    {t("annotateBoard.jobDetail.jobAssigned", { name: labeler })}
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {assignedAt
-                      ? new Date(assignedAt).toLocaleString("zh-CN", {
-                      year: "numeric",
-                      month: "numeric",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                      hour12: false,
-                    })
-                      : "—"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <AnnotationJobTimelineSection
+            title={t("annotateBoard.jobDetail.timeline")}
+            events={timelineEvents}
+          />
         </aside>
 
         <div className="relative flex min-h-0 flex-1 flex-col bg-card md:bg-transparent">
           <div className="flex h-full min-h-0 flex-col">
             <div
               className={cn(
-                "flex flex-wrap gap-1 border-b border-[var(--outline-variant)] px-4 pb-1 pt-2 md:sticky md:top-0 md:z-10 md:bg-card",
+                "flex flex-wrap gap-1 px-4 pb-1 pt-2 md:sticky md:top-0 md:z-10 md:bg-card",
               )}
               role="tablist"
             >
