@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,11 +18,13 @@ import { cn } from "@/lib/utils";
 
 import { pe } from "../shared/projectM3Classes";
 import { LICENSE_OPTIONS, PROJECT_TYPES, type ProjectTypeId } from "../shared/projectTypes";
+import { isSiblingNameTaken } from "@/lib/siblingNameUtils";
 
 type CreateProjectModalProps = {
   workspaceName: string;
   initialName?: string;
   initialType?: ProjectTypeId;
+  siblingNames?: readonly string[];
   busy?: boolean;
   onCancel: () => void;
   onSubmit: (payload: {
@@ -79,10 +82,12 @@ export function CreateProjectModal({
   workspaceName,
   initialName = "My First Project",
   initialType = "object-detection",
+  siblingNames = [],
   busy = false,
   onCancel,
   onSubmit,
 }: CreateProjectModalProps) {
+  const { t } = useTranslation("projects");
   const navigate = useNavigate();
   const [name, setName] = useState(initialName);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
@@ -97,6 +102,11 @@ export function CreateProjectModal({
     [showMore],
   );
   const activeType = PROJECT_TYPES.find((t) => t.id === selectedType) ?? PROJECT_TYPES[0];
+
+  const duplicateName = useMemo(
+    () => isSiblingNameTaken(name, siblingNames),
+    [name, siblingNames],
+  );
 
   const createLabel =
     visibility === "public" ? "创建公开项目" : "创建私有项目";
@@ -162,9 +172,15 @@ export function CreateProjectModal({
                     value={name}
                     maxLength={32}
                     placeholder="例如：犬种识别、车型检测"
-                    className="rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-background"
+                    className={cn(
+                      "rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-background",
+                      duplicateName && name.trim() && "border-red-500 focus-visible:ring-red-500",
+                    )}
                     onChange={(e) => setName(e.target.value)}
                   />
+                  {duplicateName && name.trim() ? (
+                    <p className="mt-1.5 text-sm text-red-600">{t("folder.duplicateName")}</p>
+                  ) : null}
                 </div>
                 <div>
                   <FieldLabel>可见性</FieldLabel>
@@ -365,7 +381,7 @@ export function CreateProjectModal({
         <Button
           type="button"
           className="rounded-[var(--radius-full)]"
-          disabled={busy || !name.trim()}
+          disabled={busy || !name.trim() || duplicateName}
           onClick={() =>
             onSubmit({
               name: name.trim(),
