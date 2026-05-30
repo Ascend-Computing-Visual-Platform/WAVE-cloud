@@ -226,6 +226,7 @@ def test_folder_permission_restricts_access(db: Session, users: dict):
     _add_member(db, ws, users["member"], "member")
     folder = ProjectFolder(
         workspace_id=ws.id,
+        slug="test-folder-f",
         name="F",
         position=0.0,
         created_by=users["owner"].id,
