@@ -164,6 +164,7 @@ export function ReassignJobDialog({
       <SheetContent
         side="right"
         showCloseButton={false}
+        aria-describedby={undefined}
         className="m3-reassign-dialog flex w-full flex-col gap-0 p-0 sm:max-w-md"
       >
         <div className="flex items-center justify-between border-b px-6 py-4">
