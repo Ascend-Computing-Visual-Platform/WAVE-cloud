@@ -140,7 +140,7 @@ export function AnnotateBoard({
               type="button"
               variant="ghost"
               size="sm"
-              className="justify-start gap-2 rounded-[var(--radius-full)] text-primary shadow-none hover:bg-primary/10"
+              className="justify-start gap-2 text-primary hover:bg-primary/10"
               onClick={onSeeAllDataset}
             >
               <i className="far fa-images text-xs" aria-hidden />

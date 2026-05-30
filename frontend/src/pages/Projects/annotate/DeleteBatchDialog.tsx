@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RoboflowConfirmDialog } from "../shared/RoboflowConfirmDialog";
+import { M3ConfirmDialog } from "../shared/M3ConfirmDialog";
 import { buildBatchTimelineEvents } from "./annotateBoardUtils";
 import { AnnotationJobTimelineSection } from "./AnnotationJobTimelineView";
 
@@ -28,7 +28,7 @@ export function DeleteBatchDialog({
   );
 
   return (
-    <RoboflowConfirmDialog
+    <M3ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("annotateBoard.deleteBatchDialog.title")}
@@ -50,6 +50,6 @@ export function DeleteBatchDialog({
           />
         ) : null}
       </div>
-    </RoboflowConfirmDialog>
+    </M3ConfirmDialog>
   );
 }
