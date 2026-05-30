@@ -22,6 +22,7 @@ import type { ProjectTypeId } from "./projectTypes";
 import { pe } from "./projectM3Classes";
 import { ProjectOverviewDialog } from "./ProjectOverviewDialog";
 import { RenameProjectDialog } from "./RenameProjectDialog";
+import { ArchiveProjectDialog } from "./ArchiveProjectDialog";
 
 export function ProjectSidebarTitleRow({
   projectName,
@@ -46,6 +47,7 @@ export function ProjectSidebarTitleRow({
   const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
   const [renameOpen, setRenameOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,23 +98,13 @@ export function ProjectSidebarTitleRow({
     }
   }
 
-  async function handleArchive() {
-    if (!window.confirm(t("archive.confirm", { name: projectName }))) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await archiveProject(projectSlug, workspaceSlug);
-      toast.success(t("archive.success"));
-      setMenuOpen(false);
-      const ws = workspaceSlug ?? getActiveWorkspaceId();
-      const qs = ws ? `?workspace=${encodeURIComponent(ws)}` : "";
-      void navigate(`/projects${qs}`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("archive.failed"));
-    } finally {
-      setBusy(false);
-    }
+  async function handleArchiveConfirm(_opts: { deleteAssetImages: boolean }) {
+    await archiveProject(projectSlug, workspaceSlug);
+    toast.success(t("archive.success"));
+    setMenuOpen(false);
+    const ws = workspaceSlug ?? getActiveWorkspaceId();
+    const qs = ws ? `?workspace=${encodeURIComponent(ws)}` : "";
+    void navigate(`/projects${qs}`);
   }
 
   return (
@@ -201,7 +193,10 @@ export function ProjectSidebarTitleRow({
             icon="fa-trash-alt"
             label={t("menu.moveToTrash")}
             danger
-            onClick={() => void handleArchive()}
+            onClick={() => {
+              setMenuOpen(false);
+              window.setTimeout(() => setArchiveOpen(true), 0);
+            }}
           />
         </ShellMenuPanel>
       </DropdownMenu>
@@ -222,6 +217,21 @@ export function ProjectSidebarTitleRow({
         fallbackId={projectId}
         fallbackVisibility={visibility}
         fallbackUpdatedAt={updatedAt}
+      />
+
+      <ArchiveProjectDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        projectName={projectName}
+        projectSlug={projectSlug}
+        onConfirm={async (opts) => {
+          try {
+            await handleArchiveConfirm(opts);
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : t("archive.failed"));
+            throw e;
+          }
+        }}
       />
     </div>
   );
