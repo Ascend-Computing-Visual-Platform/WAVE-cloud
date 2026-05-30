@@ -205,6 +205,7 @@ WAVE-cloud
 │   │   │   │   └── PlanCard.tsx
 │   │   │   ├── dialogs
 │   │   │   │   ├── DiscardUnsavedChangesDialog.tsx
+│   │   │   │   ├── M3DialogShell.tsx
 │   │   │   │   ├── NewConversationDialog.tsx
 │   │   │   │   └── WorkflowConfigureDialog.tsx
 │   │   │   ├── home
@@ -221,7 +222,10 @@ WAVE-cloud
 │   │   │   │   ├── NavLogo.tsx
 │   │   │   │   ├── NavMenuItem.tsx
 │   │   │   │   ├── NavSectionLabel.tsx
-│   │   │   │   ├── RoboflowNav.tsx
+│   │   │   │   ├── RowOverflowMenu.tsx
+│   │   │   │   ├── ShellNav.tsx
+│   │   │   │   ├── ShellNavRailUi.tsx
+│   │   │   │   ├── ShellSecondarySidebar.tsx
 │   │   │   │   ├── ShellListMenuItem.tsx
 │   │   │   │   ├── ShellMenuPanel.tsx
 │   │   │   │   ├── shellNavConfig.ts
@@ -247,8 +251,12 @@ WAVE-cloud
 │   │   │   │   ├── dialog.tsx
 │   │   │   │   ├── dropdown-menu.tsx
 │   │   │   │   ├── EmptyState.tsx
+│   │   │   │   ├── EmptyStateHero.tsx
+│   │   │   │   ├── input-variants.ts
 │   │   │   │   ├── input.tsx
 │   │   │   │   ├── label.tsx
+│   │   │   │   ├── LineTabs.tsx
+│   │   │   │   ├── M3Select.tsx
 │   │   │   │   ├── PageContainer.tsx
 │   │   │   │   ├── PageHeader.tsx
 │   │   │   │   ├── popover.tsx
@@ -275,10 +283,20 @@ WAVE-cloud
 │   │   ├── hooks
 │   │   │   ├── mediaQueryBreakpoints.ts
 │   │   │   ├── useCopilotSend.ts
-│   │   │   └── useMediaQuery.ts
+│   │   │   ├── useMediaQuery.ts
+│   │   │   └── useResolvedTheme.ts
+│   │   ├── i18n
+│   │   │   ├── index.ts
+│   │   │   └── locales/zh-CN
+│   │   │       ├── workflow-block-items.json
+│   │   │       └── workflows.json
 │   │   ├── lib
 │   │   │   ├── formatRelativeTime.ts
+│   │   │   ├── m3InputClasses.ts
+│   │   │   ├── m3SelectClasses.ts
+│   │   │   ├── m3SurfaceClasses.ts
 │   │   │   ├── motion.ts
+│   │   │   ├── motionClasses.ts
 │   │   │   ├── persistedState.ts
 │   │   │   ├── sessionUser.ts
 │   │   │   ├── theme.ts
@@ -384,7 +402,7 @@ WAVE-cloud
 │   │   │   │   │   ├── ProjectSidebarTitleRow.tsx
 │   │   │   │   │   ├── RenameEntityDialog.tsx
 │   │   │   │   │   ├── RenameProjectDialog.tsx
-│   │   │   │   │   ├── RoboflowConfirmDialog.tsx
+│   │   │   │   │   ├── M3ConfirmDialog.tsx
 │   │   │   │   │   └── useProjectDataset.ts
 │   │   │   │   ├── settings
 │   │   │   │   │   └── ProjectSettingsPlaceholderTabs.tsx
@@ -402,6 +420,23 @@ WAVE-cloud
 │   │   │   │   ├── VisionEventsIntro.tsx
 │   │   │   │   └── VisionEventsSetupDialog.tsx
 │   │   │   ├── Workflows
+│   │   │   │   ├── blocks
+│   │   │   │   │   ├── annotation
+│   │   │   │   │   ├── custom
+│   │   │   │   │   ├── data-input
+│   │   │   │   │   ├── deployment
+│   │   │   │   │   ├── flow-control
+│   │   │   │   │   ├── legacy
+│   │   │   │   │   ├── model-evaluation
+│   │   │   │   │   ├── model-training
+│   │   │   │   │   ├── shared
+│   │   │   │   │   ├── transformation
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── registry
+│   │   │   │   │   ├── categories.ts
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   ├── registry.ts
+│   │   │   │   │   └── types.ts
 │   │   │   │   ├── canvas
 │   │   │   │   │   ├── edges
 │   │   │   │   │   │   ├── WorkflowConnectionLine.tsx
@@ -422,19 +457,24 @@ WAVE-cloud
 │   │   │   │   │   │   ├── WorkflowHistoryPanel.tsx
 │   │   │   │   │   │   ├── WorkflowJsonPanel.tsx
 │   │   │   │   │   │   └── workflowVersionHistory.ts
+│   │   │   │   │   ├── add-block-picker.css
 │   │   │   │   │   ├── AddBlockPicker.tsx
 │   │   │   │   │   ├── builderAssist.ts
 │   │   │   │   │   ├── BuilderAssistMenu.tsx
 │   │   │   │   │   ├── canvasContext.ts
-│   │   │   │   │   ├── nodeChrome.ts
 │   │   │   │   │   ├── useWorkflowCanvasActions.ts
+│   │   │   │   │   ├── useWorkflowCanvasBlockActions.ts
+│   │   │   │   │   ├── useWorkflowCanvasConnect.ts
 │   │   │   │   │   ├── useWorkflowCanvasHistory.ts
 │   │   │   │   │   ├── workflowBlockCatalog.ts
 │   │   │   │   │   ├── WorkflowCanvas.tsx
 │   │   │   │   │   ├── workflowCanvasConnection.ts
 │   │   │   │   │   ├── WorkflowCanvasControls.tsx
+│   │   │   │   │   ├── WorkflowCanvasInner.tsx
 │   │   │   │   │   ├── WorkflowCanvasProvider.tsx
 │   │   │   │   │   ├── WorkflowCanvasToolbar.tsx
+│   │   │   │   │   ├── workflowInputRefDrag.ts
+│   │   │   │   │   ├── workflowNodeChrome.ts
 │   │   │   │   │   └── workflowStepSchemas.ts
 │   │   │   │   ├── editor
 │   │   │   │   │   ├── ChatComposer.tsx
