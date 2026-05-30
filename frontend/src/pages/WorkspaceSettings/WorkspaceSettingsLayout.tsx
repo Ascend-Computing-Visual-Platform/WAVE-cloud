@@ -29,13 +29,13 @@ export function WorkspaceSettingsLayout() {
   const isAccountPage = location.pathname.includes("/workspace-settings/account");
 
   const workspaceSubLinks = [
-    { labelKey: "planBilling", key: "plan" },
-    { labelKey: "usage", key: "usage" },
+    { labelKey: "planBilling", path: "plan" },
+    { labelKey: "usage", path: "usage" },
     { labelKey: "teamMembers", path: "members" },
-    { labelKey: "apiKeys", key: "api" },
-    { labelKey: "thirdPartyKeys", key: "thirdparty" },
+    { labelKey: "apiKeys", path: "api" },
+    { labelKey: "thirdPartyKeys", path: "datasources" },
     { labelKey: "projectSettings", key: "project-settings" },
-    { labelKey: "auditLogs", key: "audit-logs" },
+    { labelKey: "auditLogs", path: "audit-logs" },
     { labelKey: "trash", path: "trash" },
   ] as const;
 
