@@ -106,15 +106,7 @@ export function NavMenuItem({
             />
           </button>
         </DropdownMenuTrigger>
-        <ShellMenuPanel
-          anchor="right start"
-          variant={panelVariant}
-          className={
-            panelVariant === "account"
-              ? "!min-w-[250px] !max-w-[250px]"
-              : "!min-w-[200px] !max-w-[250px]"
-          }
-        >
+        <ShellMenuPanel anchor="right start" variant={panelVariant}>
           {menuTitle ? (
             <>
               <ShellMenuSectionTitle>{menuTitle}</ShellMenuSectionTitle>

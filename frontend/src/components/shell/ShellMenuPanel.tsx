@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
 type Anchor =
@@ -41,22 +42,26 @@ export function ShellMenuPanel({
   variant?: "wide" | "compact" | "account";
   className?: string;
 }) {
-  const { side, align } = anchorToPlacement(anchor);
+  const isMobile = useIsMobile();
+  const placement = anchorToPlacement(anchor);
+  const side = isMobile ? "bottom" : placement.side;
+  const align = isMobile ? "start" : placement.align;
   const isWide = variant === "wide";
   const isAccount = variant === "account";
   return (
     <DropdownMenuContent
       side={side}
       align={align}
-      sideOffset={isAccount ? 16 : 8}
+      sideOffset={isAccount ? 16 : isMobile ? 6 : 8}
+      collisionPadding={16}
       className={cn(
         "menu-container menu-container--shell flex flex-col border-0 bg-sidebar text-sidebar-foreground shadow-none ring-0",
         isAccount &&
-          "menu-container--account z-50 min-w-[250px] max-w-[250px]",
+          "menu-container--account z-50 w-[min(250px,calc(100vw-2rem))] max-w-[min(250px,calc(100vw-2rem))]",
         isWide &&
-          "menu-container--wide z-50 !w-80 min-w-0 !max-w-80",
+          "menu-container--wide z-50 w-[min(20rem,calc(100vw-2rem))] max-w-[min(20rem,calc(100vw-2rem))]",
         variant === "compact" &&
-          "menu-container--compact z-[60] !w-auto min-w-32 max-w-[calc(100vw-2rem)]",
+          "menu-container--compact z-[60] w-auto min-w-32 max-w-[min(16rem,calc(100vw-2rem))]",
         className,
       )}
     >
@@ -89,9 +94,17 @@ export function ShellMenuPanelHeader({
 }
 
 /** 列表区（flex 列，随内容增高，无 ScrollArea） */
-export function ShellMenuScroll({ children }: { children: ReactNode }) {
+export function ShellMenuScroll({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="menu-container__body flex min-w-0 flex-col gap-[2px]">{children}</div>
+    <div className={cn("menu-container__body flex min-w-0 flex-col gap-[2px]", className)}>
+      {children}
+    </div>
   );
 }
 
