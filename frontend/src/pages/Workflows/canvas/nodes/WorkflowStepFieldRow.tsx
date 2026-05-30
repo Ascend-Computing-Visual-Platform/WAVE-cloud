@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -41,7 +41,7 @@ export function WorkflowStepFieldRow({
               {field.hint}
             </p>
           ) : null}
-          <CustomField field={field} value={value} onChange={onChange} onClear={onClear} />
+          {createElement(CustomField, { field, value, onChange, onClear })}
         </div>
       );
     }
