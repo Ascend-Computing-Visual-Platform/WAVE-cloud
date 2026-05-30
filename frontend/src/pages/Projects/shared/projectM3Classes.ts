@@ -39,7 +39,7 @@ export const pe = {
   sidebarAside:
     "hidden h-full min-h-0 w-full shrink-0 flex-col border-r border-[var(--outline-variant)] bg-[var(--surface-container-low)] md:flex md:w-[200px] lg:w-[220px]",
   sidebarHeader:
-    "flex shrink-0 flex-col gap-3 border-b border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-3",
+    "flex shrink-0 flex-col gap-3 bg-[var(--surface-container-low)] p-3",
   sidebarWorkspaceBack:
     "inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-[var(--radius-full)] px-3 py-2 text-sm font-medium text-[var(--menu-list-item-fg)] transition-colors hover:bg-[var(--state-hover)] hover:text-[var(--menu-list-item-hover-fg)] active:bg-[var(--state-pressed)]",
   sidebarCover:
