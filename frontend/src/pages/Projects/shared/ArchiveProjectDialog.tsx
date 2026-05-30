@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -27,16 +27,13 @@ export function ArchiveProjectDialog({
 
   const slugMatches = confirmSlug === projectSlug;
 
-  useEffect(() => {
-    if (open) {
+  function handleOpenChange(next: boolean) {
+    if (busy) return;
+    if (next) {
       setConfirmSlug("");
       setDeleteAssetImages(false);
       setBusy(false);
     }
-  }, [open, projectSlug]);
-
-  function handleOpenChange(next: boolean) {
-    if (busy) return;
     onOpenChange(next);
   }
 

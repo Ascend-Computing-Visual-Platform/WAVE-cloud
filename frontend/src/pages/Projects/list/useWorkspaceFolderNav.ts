@@ -9,7 +9,8 @@ export function useWorkspaceFolderNav(workspaceId?: string) {
 
   const [folders, setFolders] = useState<FolderSummary[]>([]);
   const [foldersLoading, setFoldersLoading] = useState(false);
-  const [currentFolder, setCurrentFolder] = useState<FolderSummary | null>(null);
+  const [loadedFolder, setLoadedFolder] = useState<FolderSummary | null>(null);
+  const currentFolder = currentGroupId ? loadedFolder : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -30,17 +31,14 @@ export function useWorkspaceFolderNav(workspaceId?: string) {
   }, [workspaceId, currentGroupId]);
 
   useEffect(() => {
-    if (!currentGroupId) {
-      setCurrentFolder(null);
-      return;
-    }
+    if (!currentGroupId) return;
     let cancelled = false;
     void getFolder(currentGroupId, workspaceId)
       .then((folder) => {
-        if (!cancelled) setCurrentFolder(folder);
+        if (!cancelled) setLoadedFolder(folder);
       })
       .catch(() => {
-        if (!cancelled) setCurrentFolder(null);
+        if (!cancelled) setLoadedFolder(null);
       });
     return () => {
       cancelled = true;
@@ -54,7 +52,7 @@ export function useWorkspaceFolderNav(workspaceId?: string) {
       params.delete("group");
       const qs = params.toString();
       void navigate(qs ? `/projects?${qs}` : "/projects", { replace: true });
-      setCurrentFolder(null);
+      setLoadedFolder(null);
     }
   }
 
