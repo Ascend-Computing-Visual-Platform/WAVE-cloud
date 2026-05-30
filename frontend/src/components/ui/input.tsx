@@ -1,19 +1,23 @@
-import * as React from "react"
+import * as React from "react";
+import { type VariantProps } from "class-variance-authority";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
+import { inputVariants } from "@/components/ui/input-variants";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+function Input({
+  className,
+  type,
+  variant,
+  ...props
+}: React.ComponentProps<"input"> & VariantProps<typeof inputVariants>) {
   return (
     <input
       type={type}
       data-slot="input"
-      className={cn(
-        "h-10 w-full min-w-0 rounded-sm border border-input bg-background px-4 py-2 text-base transition-colors outline-none file:inline-flex file:h-8 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-2 focus-visible:border-primary disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-38 aria-invalid:border-destructive aria-invalid:focus-visible:border-destructive md:text-sm",
-        className
-      )}
+      className={cn(inputVariants({ variant, className }))}
       {...props}
     />
-  )
+  );
 }
 
-export { Input }
+export { Input };
