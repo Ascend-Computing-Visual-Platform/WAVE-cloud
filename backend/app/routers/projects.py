@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
@@ -26,31 +25,12 @@ from app.routers._workspace_utils import (
 )
 from app.schemas.workspace import FolderCreate, ProjectCreate, ProjectUpdate
 from app.services import obs as obs_service
+from app.services import projects as project_service
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-def _project_dict(p: Project, extra: dict[str, Any] | None = None) -> dict[str, Any]:
-    out: dict[str, Any] = {
-        "id": p.id,
-        "slug": p.slug,
-        "name": p.name,
-        "description": p.description,
-        "visibility": p.visibility,
-        "project_type": p.project_type,
-        "folder_id": p.folder_id,
-        "default_branch": p.default_branch,
-        "has_git": p.has_git,
-        "archived_at": p.archived_at.isoformat() if p.archived_at else None,
-        "created_at": p.created_at.isoformat() if p.created_at else None,
-        "updated_at": p.updated_at.isoformat() if p.updated_at else None,
-    }
-    if extra:
-        out.update(extra)
-    return out
 
 
 @router.post("")
@@ -65,9 +45,29 @@ def create_project(
     slug = unique_slug_in_workspace(
         db, Project, ws.id, normalize_slug(body.slug or body.name)
     )
+    folder_id = body.folder_id
+    if body.folder_slug and not folder_id:
+        folder = db.execute(
+            select(ProjectFolder).where(
+                ProjectFolder.slug == body.folder_slug,
+                ProjectFolder.workspace_id == ws.id,
+            )
+        ).scalar_one_or_none()
+        if folder:
+            folder_id = folder.id
+    if project_service.name_taken_at_level(
+        db,
+        ws.id,
+        body.name,
+        parent_folder_id=folder_id,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="此目录下已存在同名的文件夹或项目",
+        )
     project = Project(
         workspace_id=ws.id,
-        folder_id=body.folder_id,
+        folder_id=folder_id,
         name=body.name.strip(),
         slug=slug,
         description=body.description,
@@ -89,7 +89,7 @@ def create_project(
     )
     db.commit()
     db.refresh(project)
-    return {"ok": True, "data": _project_dict(project)}
+    return {"ok": True, "data": project_service.project_dict(project)}
 
 
 @router.get("")
@@ -98,6 +98,7 @@ def list_projects(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     search: Annotated[str | None, Query()] = None,
+    group: Annotated[str | None, Query()] = None,
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     q = select(Project).where(
@@ -107,12 +108,23 @@ def list_projects(
     if search:
         like = f"%{search.strip()}%"
         q = q.where(or_(Project.name.ilike(like), Project.slug.ilike(like)))
+    if group:
+        folder = db.execute(
+            select(ProjectFolder).where(
+                ProjectFolder.slug == group,
+                ProjectFolder.workspace_id == ws.id,
+            )
+        ).scalar_one_or_none()
+        if folder:
+            q = q.where(Project.folder_id == folder.id)
+        else:
+            return {"ok": True, "data": []}
     projects = db.execute(q.order_by(Project.updated_at.desc())).scalars().all()
     out = []
     for p in projects:
         perm = resolve_project_permission(db, user.id, p.id)
         if perm_at_least(perm, "read"):
-            out.append(_project_dict(p, {"permission": perm}))
+            out.append(project_service.project_dict(p, {"permission": perm}))
     return {"ok": True, "data": out}
 
 
@@ -121,30 +133,27 @@ def list_folders(
     workspace_slug: str,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
+    parent: Annotated[str | None, Query()] = None,
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
-    folders = (
-        db.execute(
-            select(ProjectFolder)
-            .where(ProjectFolder.workspace_id == ws.id)
-            .order_by(ProjectFolder.position, ProjectFolder.name)
-        )
-        .scalars()
-        .all()
-    )
     return {
         "ok": True,
-        "data": [
-            {
-                "id": f.id,
-                "name": f.name,
-                "description": f.description,
-                "position": f.position,
-            }
-            for f in folders
-        ],
+        "data": project_service.list_folders(db, ws.id, parent_slug=parent),
     }
+
+
+@router.get("/folders/{folder_slug}")
+def get_folder(
+    workspace_slug: str,
+    folder_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, ws, user.id)
+    folder = project_service.get_folder(db, ws.id, folder_slug)
+    return {"ok": True, "data": project_service.folder_dict(db, folder)}
 
 
 @router.post("/folders")
@@ -156,24 +165,40 @@ def create_folder(
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
-    folder = ProjectFolder(
-        workspace_id=ws.id,
-        name=body.name.strip(),
-        description=body.description,
-        position=body.position,
-        created_by=user.id,
-    )
-    db.add(folder)
-    db.commit()
-    db.refresh(folder)
     return {
         "ok": True,
-        "data": {
-            "id": folder.id,
-            "name": folder.name,
-            "description": folder.description,
-            "position": folder.position,
-        },
+        "data": project_service.create_folder(db, ws.id, user.id, body),
+    }
+
+
+@router.put("/folders/{folder_slug}")
+def update_folder(
+    workspace_slug: str,
+    folder_slug: str,
+    body: FolderCreate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, ws, user.id)
+    return {
+        "ok": True,
+        "data": project_service.update_folder(db, ws.id, folder_slug, body),
+    }
+
+
+@router.delete("/folders/{folder_slug}")
+def delete_folder(
+    workspace_slug: str,
+    folder_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, ws, user.id)
+    return {
+        "ok": True,
+        "data": project_service.delete_folder(db, ws.id, folder_slug),
     }
 
 
@@ -185,7 +210,10 @@ def get_project(
     project: Annotated[Project, Depends(require_project_read)],
 ) -> dict:
     perm = resolve_project_permission(db, user.id, project.id)
-    return {"ok": True, "data": _project_dict(project, {"permission": perm})}
+    return {
+        "ok": True,
+        "data": project_service.project_dict(project, {"permission": perm}),
+    }
 
 
 @router.put("/{project_slug}")
@@ -196,7 +224,19 @@ def update_project(
     project: Annotated[Project, Depends(require_project_write)],
 ) -> dict:
     if body.name is not None:
-        project.name = body.name.strip()
+        next_name = body.name.strip()
+        if project_service.name_taken_at_level(
+            db,
+            project.workspace_id,
+            next_name,
+            parent_folder_id=project.folder_id,
+            exclude_project_id=project.id,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="此目录下已存在同名的文件夹或项目",
+            )
+        project.name = next_name
     if body.description is not None:
         project.description = body.description
     if body.visibility is not None:
@@ -205,7 +245,7 @@ def update_project(
         project.project_type = body.project_type
     db.commit()
     db.refresh(project)
-    return {"ok": True, "data": _project_dict(project)}
+    return {"ok": True, "data": project_service.project_dict(project)}
 
 
 @router.post("/{project_slug}/archive")
@@ -221,84 +261,12 @@ def archive_project(
     return {"ok": True, "data": {"archived": True, "id": project.id}}
 
 
-# ---------------------------------------------------------------------------
-# Project Preview: Template + Image endpoints
-# ---------------------------------------------------------------------------
-
-_DEFAULT_TEMPLATE_XML = """\
-<View>
-  <Image name="image" value="$image"/>
-  <PolygonLabels name="label" toName="image">
-    <Label value="Airbus" background="blue"/>
-    <Label value="Boeing" background="red"/>
-  </PolygonLabels>
-</View>"""
-
-
-def _parse_template_xml(xml_text: str) -> dict[str, Any]:
-    """Parse Label Studio template XML and extract preview-relevant data."""
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError as exc:
-        raise HTTPException(status_code=400, detail=f"XML 解析失败: {exc}")
-
-    title = "标注预览"
-    labels: list[dict[str, str]] = []
-    image_name = "image"
-    image_value = "$image"
-    labels_name = "label"
-
-    for elem in root.iter():
-        tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
-        if tag == "Header":
-            header_val = elem.get("value", "")
-            if header_val:
-                title = header_val
-        if tag in (
-            "PolygonLabels",
-            "RectangleLabels",
-            "BrushLabels",
-            "EllipseLabels",
-            "KeyPointLabels",
-            "Choices",
-        ):
-            name = elem.get("name", "")
-            if name:
-                labels_name = name
-                if title == "标注预览":
-                    title = f"配置 {name}"
-        if tag in (
-            "Label",
-            "PolygonLabel",
-            "RectangleLabel",
-            "BrushLabel",
-            "EllipseLabel",
-            "KeyPointLabel",
-            "Choice",
-        ):
-            value = elem.get("value", "")
-            bg = elem.get("background", elem.get("color", "#3b82f6"))
-            if value:
-                labels.append({"value": value, "background": bg})
-        if tag == "Image":
-            image_name = elem.get("name", image_name)
-            image_value = elem.get("value", image_value)
-
-    return {
-        "title": title,
-        "labels": labels,
-        "labels_name": labels_name,
-        "image_name": image_name,
-        "image_value": image_value,
-    }
-
-
 class TemplateUpdateBody(BaseModel):
     label_config_xml: str
 
 
 class PreviewEventBody(BaseModel):
-    event: str  # template_loaded | image_loaded | image_error | image_timeout
+    event: str
     detail: str | None = None
     timestamp: str | None = None
 
@@ -310,8 +278,8 @@ def get_preview_template(
     user: Annotated[User, Depends(get_current_user)],
     project: Annotated[Project, Depends(require_project_read)],
 ) -> dict:
-    xml_text = project.label_config_xml or _DEFAULT_TEMPLATE_XML
-    parsed = _parse_template_xml(xml_text)
+    xml_text = project.label_config_xml or project_service.DEFAULT_TEMPLATE_XML
+    parsed = project_service.parse_template_xml(xml_text)
     return {
         "ok": True,
         "data": {
@@ -332,7 +300,7 @@ def update_preview_template(
     user: Annotated[User, Depends(get_current_user)],
     project: Annotated[Project, Depends(require_project_write)],
 ) -> dict:
-    parsed = _parse_template_xml(body.label_config_xml)
+    parsed = project_service.parse_template_xml(body.label_config_xml)
     project.label_config_xml = body.label_config_xml
     db.commit()
     db.refresh(project)
