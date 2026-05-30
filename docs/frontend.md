@@ -286,15 +286,21 @@ pages/VisionEvents/
 pages/Projects/
   index.tsx                 # 项目列表路由（响应式工作区订阅）
   list/                     # 工作区视图、列表、创建项目向导
-    ProjectsWorkspaceView.tsx   # 工作区主视图（Tab 切换、搜索、排序）
+    ProjectsWorkspaceView.tsx   # 工作区主视图（Tab 切换、搜索、排序、文件夹导航）
+    useWorkspaceFolderNav.ts    # 文件夹列表/当前文件夹 hook
+    WorkspaceFolderToolbar.tsx  # 搜索、排序、新建文件夹/项目工具栏
     ProjectListGrid.tsx         # 项目网格布局
     ProjectTile.tsx             # 项目磁贴卡片
     ProjectTileMenu.tsx         # 磁贴右键菜单（重命名、可见性、归档）
+    FolderCard.tsx              # 文件夹磁贴
+    CreateFolderDialog.tsx      # 创建文件夹对话框
+    WorkspaceFolderBreadcrumb.tsx  # 文件夹面包屑
+    FolderProjectsEmptyPanel.tsx   # 文件夹内空项目状态
     AssetLibraryTab.tsx         # 资源库标签页（跨项目图片浏览）
     ProjectWorkspaceEmptyPanel.tsx  # 工作区空状态面板
     ProjectPageEmptyState.tsx   # 新用户引导页
-    projectsOnboardingStorage.ts    # 引导状态 localStorage
-    projects-workspace.css      # 工作区视图样式
+    projectOnboardingStorage.ts    # 引导状态 localStorage
+    project-workspace.css       # 工作区视图样式（仅在 ProjectsWorkspaceView 入口 import）
   shared/                   # 侧栏、M3 class、内存数据集 store
     ProjectSidebar.tsx
     projectDatasetStore.ts
@@ -303,6 +309,8 @@ pages/Projects/
     useProjectDataset.ts
   upload/                   # 上传页 + 文件面板
   annotate/                 # 标注看板、任务详情、模板编辑器
+    AnnotateJobCardShell.tsx    # Job 卡片共享壳层
+    AnnotateJobOverflowMenu.tsx # Job 卡片溢出菜单
     ProjectAnnotateBoard.tsx
     AnnotateBoard.tsx
     BatchDetailView.tsx
@@ -314,11 +322,14 @@ pages/Projects/
     template/               # XML 模板构建与预览
   shared/
     ProjectOverviewDialog.tsx
-    RenameProjectDialog.tsx
+    RenameEntityDialog.tsx      # 通用重命名对话框
+    RenameProjectDialog.tsx     # 项目重命名（薄包装）
+    RoboflowConfirmDialog.tsx   # M3 确认对话框
     ProjectSidebarTitleRow.tsx
     projectI18nUtils.ts
       preview/              # 预览 SVG、hooks、工具函数
   dataset/                  # Roboflow 风格数据集浏览
+  versions/                 # 数据集版本生成向导（VersionsGenerateView 较长，可按步骤后续拆文件）
   settings/                 # 项目设置占位 Tab
 ```
 
@@ -345,7 +356,7 @@ pages/Projects/
 | Hooks | `use` + `PascalCase.ts` | `useProjectDataset.ts` |
 | 工具 / store | `camelCase.ts` | `projectDatasetStore.ts`、`datasetBrowseUtils.ts` |
 | M3 样式常量 | `projectM3Classes.ts` | 导出 `pe` 对象 |
-| 页面 CSS | `kebab-case.css` | `project-annotate-board.css` |
+| 页面 CSS | `kebab-case.css` | `project-annotate-board.css`、`project-workspace.css` |
 
 **结构说明（避免 God class 与过度拆分）**
 
