@@ -27,8 +27,6 @@ export function formatUploadedBatchTitle(createdAt: string): string {
   return tp("annotateBoard.uploadedOn", { date: datePart, time: timePart });
 }
 
-export function formatDatasetJobTitle(batchCreatedAt: string, jobNumber: number): string {
-  const base = formatUploadedBatchTitle(batchCreatedAt);
-  if (jobNumber <= 1) return base;
-  return tp("annotateBoard.jobNumberSuffix", { base, number: jobNumber });
+export function formatDatasetJobTitle(batchName: string, jobNumber: number): string {
+  return tp("annotateBoard.jobTitleWithNumber", { batchName, number: jobNumber });
 }
