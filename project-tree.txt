@@ -237,7 +237,10 @@ WAVE-cloud
 │   │   │   │   ├── useActiveWorkspaceId.ts
 │   │   │   │   ├── useWorkspaceSwitcher.ts
 │   │   │   │   ├── workspaceActiveStorage.ts
-│   │   │   │   └── WorkspaceSwitcher.tsx
+│   │   │   │   ├── workspaceMemberLabel.ts
+│   │   │   │   ├── WorkspaceSettingsMobileSection.tsx
+│   │   │   │   ├── WorkspaceSwitcher.tsx
+│   │   │   │   └── WorkspaceSwitcherPanel.tsx
 │   │   │   ├── ui
 │   │   │   │   ├── alert-dialog.tsx
 │   │   │   │   ├── alert.tsx

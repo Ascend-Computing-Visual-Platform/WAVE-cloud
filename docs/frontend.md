@@ -63,16 +63,20 @@
 |------|------|
 | `NavLogo` | 品牌与返回 `/home` |
 | `ShellNavCollapseToggle`（[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)） | 桌面侧栏展开/坍缩 |
-| `WorkspaceSwitcher` | 当前工作区切换 |
+| `WorkspaceSwitcher` | 当前工作区切换；桌面为 `DropdownMenu` + [`WorkspaceSwitcherPanel`](./../frontend/src/components/shell/WorkspaceSwitcherPanel.tsx)，小屏抽屉内为内联展开（复用同一 Panel） |
+| `WorkspaceSwitcherPanel` | 工作区列表与新建入口（`ShellMenuPanelHeader` + `ShellMenuScroll`） |
 | `NavLinkItem` / `NavMenuItem` | 主导航链接与「部署」子菜单 |
 | `ActivityPanel` | 最近任务 |
 | `AccountMenu` | 账户、Copilot、退出（`clearAuthSession` 统一清理 token） |
 | `CreditsBar` | 额度与升级入口（展开/坍缩双布局） |
 | `ShellSecondarySidebar` | 包裹项目详情、工作区设置等第二列侧栏，并触发主壳层自动坍缩 |
 | `RowOverflowMenu` | 表格/卡片行 ⋯ 菜单（`ShellMenuPanel` compact + 冒泡阻止） |
-| `MobileNavDrawer` | 小屏抽屉 |
+| `MobileNavDrawer` | 小屏抽屉（`shell-mobile-drawer`）；`SheetTitle` 满足 Radix 无障碍；`NavLogo inDrawer` 因 Portal 不在 `.shell-nav` 内，Logo 尺寸见 `index.css` |
+| `ShellMenuPanel` | 壳层下拉大面板；小屏 `useIsMobile` 时 `side=bottom`、`collisionPadding`，宽度 `min(20rem, 100vw-2rem)`，勿再覆写 `!w-80` |
+| `WorkspaceSettingsMobileSection` | 抽屉内工作区设置入口（桌面由 `NavMenuItem` 弹出） |
 
 - 桌面：左侧 **Navigation Rail**（`md:w-[200px]` ↔ `md:w-[52px]`）；坍缩时图标 + 右侧 Tooltip（`ShellNavTooltip`）
+- 小屏：`shellNavItemIconClass` 为 `text-xs md:text-sm`；工作区/子菜单避免视口外溢出
 - **自动坍缩**：`/projects/:slug/*`、`/workspace-settings/*` 出现第二列侧栏时，主壳层自动坍缩（不写用户 `localStorage` 偏好）；`AppLayout` 按路由调用 `setAutoCollapsed`
 - **全屏变体**：`/home`、`/workflows` 编辑器、`/copilot` 等 main 零 padding
 
