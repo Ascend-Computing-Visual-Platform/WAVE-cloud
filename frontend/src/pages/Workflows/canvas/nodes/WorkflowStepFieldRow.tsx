@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/M3Select";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
+import { workflowRegistry } from "../../registry";
+import { readWorkflowInputRefFromDragEvent } from "../workflowInputRefDrag";
 import type { StepField } from "../workflowStepSchemas";
 
 export function WorkflowStepFieldRow({
@@ -16,65 +21,111 @@ export function WorkflowStepFieldRow({
   onClear: () => void;
 }) {
   const { t } = useTranslation("workflows");
+  const [dragOver, setDragOver] = useState(false);
   const required = "required" in field && field.required;
+  const acceptsInputRef = field.kind === "image_ref";
 
-  return (
-    <div data-field-name={field.name} className="mb-4 min-w-0 last:mb-0">
-      <div className="mb-1.5 flex cursor-help flex-col gap-0.5">
-        <label className="flex cursor-help items-center justify-between text-xs font-medium text-muted-foreground">
-          <div className="flex items-center gap-1">
+  if (field.kind === "custom") {
+    const CustomField = workflowRegistry.getFieldComponent(field.componentKey);
+    if (CustomField) {
+      return (
+        <div data-field-name={field.name} className="min-w-0">
+          <label className="mb-1.5 flex cursor-help items-center justify-between text-xs font-medium text-muted-foreground">
             <span>
               {field.label}
               {required ? <span className="ml-1 text-pink-800">*</span> : null}
             </span>
-          </div>
-          {"icon" in field && field.icon ? (
-            <i className={cn("text-[10px] text-muted-foreground", field.icon)} aria-hidden />
+          </label>
+          {"hint" in field && field.hint ? (
+            <p className="mb-1.5 line-clamp-1 text-[11px] leading-relaxed text-muted-foreground">
+              {field.hint}
+            </p>
           ) : null}
-        </label>
-        {"hint" in field && field.hint ? (
-          <p className="line-clamp-1 text-[11px] leading-relaxed text-muted-foreground">
-            {field.hint}
-          </p>
-        ) : null}
-      </div>
+          <CustomField field={field} value={value} onChange={onChange} onClear={onClear} />
+        </div>
+      );
+    }
+  }
 
-      <div className="nodrag drop-zone-base">
+  const handleDragOver = (event: React.DragEvent) => {
+    if (!acceptsInputRef) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setDragOver(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    if (!acceptsInputRef) return;
+    if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+    setDragOver(false);
+  };
+
+  const handleDrop = (event: React.DragEvent) => {
+    if (!acceptsInputRef) return;
+    event.preventDefault();
+    setDragOver(false);
+    const ref = readWorkflowInputRefFromDragEvent(event.nativeEvent);
+    if (!ref) {
+      toast.error(t("invalidInputRefDrop"));
+      return;
+    }
+    onChange(ref);
+  };
+
+  return (
+    <div data-field-name={field.name} className="min-w-0">
+      <label className="mb-1.5 flex cursor-help items-center justify-between text-xs font-medium text-muted-foreground">
+        <span>
+          {field.label}
+          {required ? <span className="ml-1 text-pink-800">*</span> : null}
+        </span>
+        {"icon" in field && field.icon ? (
+          <i className={cn("text-[10px] text-muted-foreground", field.icon)} aria-hidden />
+        ) : null}
+      </label>
+      {"hint" in field && field.hint ? (
+        <p className="mb-1.5 line-clamp-1 text-[11px] leading-relaxed text-muted-foreground">{field.hint}</p>
+      ) : null}
+
+      <div
+        className={cn(
+          "nodrag drop-zone-base rounded-lg transition-all duration-200",
+          acceptsInputRef && dragOver && "drop-zone-active",
+        )}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         {field.kind === "image_ref" ? (
           value ? (
-            <div className="field-chip">
-              <i className="far fa-image" aria-hidden />
-              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-                {value}
-              </span>
+            <div className="field-chip animate-in fade-in-0 zoom-in-95 duration-200">
+              <i className="far fa-image text-[10px]" aria-hidden />
+              <span className="min-w-0 truncate">{value.replace(/^\$/, "")}</span>
               <button
                 type="button"
-                className="ml-0.5 flex h-4 w-4 items-center justify-center rounded text-current hover:bg-black/10"
+                className="field-chip-dismiss"
+                aria-label={t("clearField")}
                 onClick={onClear}
               >
                 <i className="far fa-times text-[10px]" aria-hidden />
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              className="text-xs text-primary hover:underline"
-              onClick={() => onChange("$inputs.image")}
-            >
-              {t("connectInputsImage")}
-            </button>
+            <div className="flex h-7 items-center rounded-full border border-dashed border-border px-3 text-xs text-muted-foreground">
+              {dragOver ? t("dropToConnect") : t("dragInputRefHere")}
+            </div>
           )
         ) : null}
 
         {field.kind === "model" ? (
-          <div className="flex w-full flex-col">
+          <>
             <button
               type="button"
               className={cn(
-                "flex h-8 min-h-8 w-full flex-1 cursor-pointer items-center justify-between rounded-lg border px-2.5 text-left text-xs transition-colors duration-200",
+                "flex h-8 w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 text-left text-xs transition-colors duration-200",
                 value
                   ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
-                  : "border-destructive/40 bg-card text-muted-foreground",
+                  : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted",
               )}
               onClick={() => notifyComingSoon(t("selectModel"))}
             >
@@ -97,29 +148,45 @@ export function WorkflowStepFieldRow({
                 >
                   <i className="far fa-copy text-xs" aria-hidden />
                 </span>
-              ) : null}
-              <i className="far fa-pencil ml-1 text-xs text-muted-foreground" aria-hidden />
+              ) : (
+                <i className="far fa-pencil ml-1 text-xs text-pink-700" aria-hidden />
+              )}
             </button>
             {!value ? (
-              <p className="mt-1 text-[11px] text-destructive">{t("requiredInputMissing")}</p>
+              <p className="mt-1 text-[11px] text-pink-800">{t("requiredInputMissing")}</p>
             ) : null}
-          </div>
+          </>
         ) : null}
 
         {field.kind === "select" ? (
-          <div className="nodrag w-full">
-            <select
-              className="h-8 w-full rounded-lg border border-border bg-card px-2 text-xs"
-              value={value || field.options[0]?.value}
-              onChange={(e) => onChange(e.target.value)}
-            >
-              {field.options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <M3Select
+            value={value || field.options[0]?.value}
+            onValueChange={onChange}
+            triggerClassName="nodrag nowheel w-full"
+            contentClassName="nodrag nowheel"
+            options={field.options.map((o) => ({ value: o.value, label: o.label }))}
+          />
+        ) : null}
+
+        {field.kind === "text" ? (
+          <Input
+            className="nodrag nowheel h-8 text-xs"
+            value={value}
+            placeholder={"placeholder" in field ? field.placeholder : undefined}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        ) : null}
+
+        {field.kind === "number" ? (
+          <Input
+            type="number"
+            className="nodrag nowheel h-8 text-xs"
+            value={value}
+            min={"min" in field ? field.min : undefined}
+            max={"max" in field ? field.max : undefined}
+            step={"step" in field ? field.step : undefined}
+            onChange={(e) => onChange(e.target.value)}
+          />
         ) : null}
       </div>
     </div>

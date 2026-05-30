@@ -54,6 +54,7 @@ import {
 } from "./workflowCanvasFlowTypes";
 import { useWorkflowCanvasBlockActions } from "./useWorkflowCanvasBlockActions";
 import { useWorkflowCanvasConnect } from "./useWorkflowCanvasConnect";
+import { selectSingleWorkflowNode } from "./workflowCanvasConnection";
 
 export function WorkflowCanvasInner({
   workflowUrl,
@@ -108,16 +109,26 @@ export function WorkflowCanvasInner({
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
-      commitFlow(applyNodeChanges(changes, nodes) as Node<RFNodeData>[], edges);
+      const { nodes, edges, setFlowNodes } = useWorkflowStore.getState();
+      const nextNodes = applyNodeChanges(changes, nodes) as Node<RFNodeData>[];
+      const isActiveDrag = changes.some(
+        (change) => change.type === "position" && change.dragging === true,
+      );
+      if (isActiveDrag) {
+        setFlowNodes(nextNodes);
+        return;
+      }
+      commitFlow(nextNodes, edges);
     },
-    [nodes, edges, commitFlow],
+    [commitFlow],
   );
 
   const onEdgesChange = useCallback(
     (changes: Parameters<typeof applyEdgeChanges>[0]) => {
+      const { nodes, edges } = useWorkflowStore.getState();
       commitFlow(nodes, applyEdgeChanges(changes, edges));
     },
-    [nodes, edges, commitFlow],
+    [commitFlow],
   );
 
   const { canvasActions, dismissGhost, nodeIdSeqRef } = useWorkflowCanvasBlockActions({
@@ -165,7 +176,7 @@ export function WorkflowCanvasInner({
       nextEdges.push({ id: `e-in-${id}`, source: INPUT_ID, target: id });
       nextEdges.push({ id: `e-out-${id}`, source: id, target: OUTPUT_ID });
     }
-    commitFlow(nextNodes, nextEdges);
+    commitFlow(selectSingleWorkflowNode(nextNodes, id), nextEdges);
   };
 
   const handleAutoLayout = () => {
@@ -273,6 +284,7 @@ export function WorkflowCanvasInner({
             nodesDraggable={!flowLocked}
             nodesConnectable={!flowLocked}
             elementsSelectable={!flowLocked}
+            nodeDragThreshold={5}
             panOnDrag={!flowLocked}
             zoomOnScroll={!flowLocked}
             fitView

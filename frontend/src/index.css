@@ -447,6 +447,22 @@ i.fa-solid,
   animation: conveyor-up 60s linear infinite;
 }
 
+/* M3 全局浮层入场：淡入 + 位移（与 lib/motionClasses.ts 配套） */
+@layer utilities {
+  .motion-enter-from-bottom {
+    @apply animate-in fade-in-0 slide-in-from-bottom-10 duration-300;
+  }
+  .motion-enter-from-top {
+    @apply animate-in fade-in-0 slide-in-from-top-10 duration-300;
+  }
+  .motion-enter-from-left {
+    @apply animate-in fade-in-0 slide-in-from-left-10 duration-300;
+  }
+  .motion-enter-from-right {
+    @apply animate-in fade-in-0 slide-in-from-right-10 duration-300;
+  }
+}
+
 /* Workflow editor — M3 surfaces */
 @layer components {
   .workflow-surface {
@@ -479,6 +495,9 @@ i.fa-solid,
   }
   .workflow-canvas-area .react-flow__node-connectionGhost {
     pointer-events: all !important;
+  }
+  .workflow-canvas-area .react-flow__node {
+    overflow: visible;
   }
   .workflow-preview-bg {
     background: radial-gradient(
@@ -599,6 +618,35 @@ i.fa-solid,
     background: color-mix(in srgb, var(--border) 80%, transparent);
   }
   .dark .project-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background: var(--muted-foreground);
+  }
+
+  .add-block-picker-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--border) 90%, transparent) transparent;
+  }
+  .add-block-picker-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .add-block-picker-scroll::-webkit-scrollbar-track {
+    margin-block: 0.25rem;
+    border-radius: 9999px;
+    background: transparent;
+  }
+  .add-block-picker-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--border) 85%, transparent);
+  }
+  .add-block-picker-scroll:hover::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted-foreground) 55%, var(--border));
+  }
+  .dark .add-block-picker-scroll {
+    scrollbar-color: color-mix(in srgb, var(--border) 90%, transparent) transparent;
+  }
+  .dark .add-block-picker-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--border) 80%, transparent);
+  }
+  .dark .add-block-picker-scroll:hover::-webkit-scrollbar-thumb {
     background: var(--muted-foreground);
   }
 }

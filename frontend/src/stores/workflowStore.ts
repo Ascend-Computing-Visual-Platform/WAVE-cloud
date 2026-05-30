@@ -18,6 +18,8 @@ type State = {
   savedSnapshot: string | null;
   setWorkflow: (wf: WorkflowSpec) => void;
   syncFromFlow: (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
+  /** 拖拽过程中仅更新节点坐标，跳过 spec 转换与历史记录。 */
+  setFlowNodes: (nodes: Node<RFNodeData>[]) => void;
   markWorkflowSaved: () => void;
   discardWorkflowChanges: () => void;
   setSidebarOpen: (open: boolean) => void;
@@ -51,6 +53,7 @@ export const useWorkflowStore = create<State>((set, get) => ({
     const workflow = flowToSpec(nodes);
     set({ nodes, edges, workflow });
   },
+  setFlowNodes: (nodes) => set({ nodes }),
   markWorkflowSaved: () => {
     const { workflow, nodes, edges } = get();
     set({ savedSnapshot: captureWorkflowSnapshot(workflow, nodes, edges) });
