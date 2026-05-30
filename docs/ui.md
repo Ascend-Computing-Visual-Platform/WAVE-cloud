@@ -113,7 +113,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ### 2.4 侧栏 Navigation Rail
 
-- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)、[`NavMenuItem`](../frontend/src/components/shell/NavMenuItem.tsx)
+- 组件：[`ShellNav`](../frontend/src/components/shell/ShellNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)、[`NavMenuItem`](../frontend/src/components/shell/NavMenuItem.tsx)
 - 宽度：展开 **200px**、坍缩 **52px**（[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) + `data-collapsed` / `data-labels-visible`）
 - 坍缩交互：先藏标签（120ms）再改宽度（200ms）；展开相反；用户偏好存 `wave.shellNav.collapsed`
 - Rail 辅助：[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)（`ShellNavTooltip`、`ShellNavCollapseToggle`）
@@ -136,6 +136,10 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | `ghost` | Text |
 | `destructive` | Error filled |
 
+| `size` | 用途 |
+|--------|------|
+| `toolbar` | 工具栏 / 页顶操作（`h-9`；勿再叠 `rounded-full` / `shadow-none`） |
+
 遗留 [`Btn.tsx`](../frontend/src/components/ui/Btn.tsx)：`primary`→`default`，`secondary`→`outline`，`ghost`→`ghost`。
 
 ---
@@ -144,9 +148,11 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 | 用途 | 路径 |
 |------|------|
-| 按钮 | `@/components/ui/button` |
+| 按钮 | `@/components/ui/button`（`size="toolbar"` 用于工具栏） |
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
-| 表单 | `Input`、`Textarea`、`Select`（outlined） |
+| 共享 M3 表面/排版 | `@/lib/m3SurfaceClasses`（`m3`）；域模块 `pe` / `ve` spread 后扩展 |
+| M3 Select | `@/components/ui/M3Select` + `@/lib/m3SelectClasses` |
+| 表单输入 | `Input` `variant="outlined"`（[`m3InputClasses`](../frontend/src/lib/m3InputClasses.ts)）；`Textarea`；裸 `Select` 或 `M3Select` |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
 | 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
 | 页面 Tab | `LineTabs`（underline / segmented） |
