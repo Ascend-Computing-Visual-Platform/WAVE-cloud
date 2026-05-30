@@ -19,6 +19,10 @@
   "addNote": "添加备注",
   "requiredInputMissing": "缺少必填输入",
   "dragToConnect": "拖拽到块字段以连接",
+  "dropToConnect": "松开以连接",
+  "dragInputRefHere": "从右侧拖入输入字段",
+  "invalidInputRefDrop": "无法识别该输入引用",
+  "clearField": "清除",
   "uploadMediaHint": "上传短视频或图片",
   "tryVisualizationBlock": "尝试添加可视化块。",
   "editOutput": "编辑输出",
@@ -123,9 +127,29 @@
     "stream": "流"
   },
   "blocks": {
+    "dataInput": {
+      "title": "数据输入",
+      "description": "导入图片、数据集、视频流或 API 数据源。"
+    },
+    "annotation": {
+      "title": "数据标注",
+      "description": "对图像进行边界框、多边形、分割或关键点标注。"
+    },
     "model": {
       "title": "模型",
       "description": "运行微调或基础视觉模型。"
+    },
+    "modelTraining": {
+      "title": "模型训练",
+      "description": "配置训练任务、数据增强与超参数调优。"
+    },
+    "modelEvaluation": {
+      "title": "模型评估",
+      "description": "评估模型精度、生成混淆矩阵与对比报告。"
+    },
+    "deployment": {
+      "title": "模型部署",
+      "description": "导出模型、部署 API 或发布到边缘设备。"
     },
     "visualization": {
       "title": "可视化",
@@ -135,23 +159,40 @@
       "title": "逻辑与分支",
       "description": "控制工作流执行流程。"
     },
+    "dataStorage": {
+      "title": "数据存储",
+      "description": "将数据保存至数据集或外部数据库。"
+    },
+    "notifications": {
+      "title": "通知",
+      "description": "发送短信、邮件等告警通知。"
+    },
+    "video": {
+      "title": "视频",
+      "description": "执行有状态视频分析，如目标跟踪、区域停留与越线检测。"
+    },
     "transformation": {
       "title": "变换",
-      "description": "处理图像与预测数据。"
+      "description": "处理图像与预测数据，如裁剪、拼接与偏移。"
+    },
+    "classicalCv": {
+      "title": "经典计算机视觉",
+      "description": "执行边缘检测、模板匹配、尺寸测量等经典 CV 任务。"
+    },
+    "advanced": {
+      "title": "高级",
+      "description": "使用合格/不合格逻辑、数据缓存、嵌入相似度等高级能力。"
+    },
+    "industrial": {
+      "title": "工业集成",
+      "description": "连接 PLC、IoT 协议等工业系统，用于工厂自动化。"
     },
     "custom": {
       "title": "自定义",
       "description": "为默认块不支持的任务创建自定义块。"
     },
-    "objectDetection": "目标检测",
-    "instanceSegmentation": "实例分割",
-    "classification": "分类",
-    "boundingBoxVisualization": "边界框可视化",
-    "labelVisualization": "标签可视化",
-    "filter": "筛选",
-    "continueIf": "条件继续",
-    "crop": "裁剪",
-    "resize": "调整大小",
-    "pythonBlock": "Python 块"
+    "customFields": {
+      "bboxConfigHint": "JSON 格式的标注配置，例如最小框尺寸。"
+    }
   }
 }
