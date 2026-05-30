@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import type { ProjectImage } from "../shared/projectDatasetStore";
+import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
 import { DatasetImageCard } from "./DatasetImageCard";
 import { projectSortLabel } from "../shared/projectI18nUtils";
 import {
@@ -30,10 +31,10 @@ const SORT_VALUES: DatasetSortOption[] = ["newest", "oldest", "name"];
 
 export function DatasetBrowseView({
   images,
-  onUpload,
+  uploadHref,
 }: {
   images: ProjectImage[];
-  onUpload: () => void;
+  uploadHref: string;
 }) {
   const { t } = useTranslation("projects");
   const [searchQuery, setSearchQuery] = useState("");
@@ -319,14 +320,13 @@ export function DatasetBrowseView({
             className="relative mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-auto"
           >
             {images.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-                <p className="text-lg font-medium text-foreground">{t("datasetPage.emptyTitle")}</p>
-                <p className="text-sm text-muted-foreground">{t("datasetPage.emptyDesc")}</p>
-                <Button type="button" className="gap-2 rounded-[var(--radius-full)]" onClick={onUpload}>
-                  <i className="fas fa-arrow-up text-xs" aria-hidden />
-                  {t("datasetPage.uploadImages")}
-                </Button>
-              </div>
+              <ProjectNoImagesEmptyPanel
+                uploadHref={uploadHref}
+                titleKey="datasetPage.emptyTitle"
+                descriptionKey="datasetPage.emptyDesc"
+                buttonKey="datasetPage.uploadImages"
+                iconClassName="far fa-images"
+              />
             ) : filteredImages.length === 0 ? (
               <p className="py-16 text-center text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
             ) : viewMode === "grid" ? (
