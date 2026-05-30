@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { listProjects } from "@/api/projects";
 import { Button } from "@/components/ui/button";
@@ -18,11 +19,15 @@ import {
 } from "./ProjectUploadFilesPanel";
 import { pe } from "../shared/projectM3Classes";
 import type { ProjectTypeId } from "../shared/projectTypes";
-import { addUploadBatch } from "../shared/projectDatasetStore";
+import { addUploadBatch, getProjectDataset } from "../shared/projectDatasetStore";
+import { UploadAllDuplicatesDialog } from "./UploadAllDuplicatesDialog";
 import {
+  buildUploadDuplicateCheckSet,
   canStartUpload,
   createUploadFileItem,
   filesFromInput,
+  normalizeUploadFileName,
+  partitionUploadFilesByDuplicate,
   revokeUploadFiles,
   type UploadFileItem,
   type UploadPhase,
@@ -73,6 +78,7 @@ function UploadAsideCard({
 const PROCESS_MS = 900;
 
 export function ProjectUploadPage() {
+  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
   const location = useLocation();
@@ -97,6 +103,7 @@ export function ProjectUploadPage() {
   const [dragOver, setDragOver] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<UploadFileItem[]>([]);
   const [uploadPhase, setUploadPhase] = useState<UploadPhase>("idle");
+  const [allDuplicatesOpen, setAllDuplicatesOpen] = useState(false);
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
@@ -105,6 +112,12 @@ export function ProjectUploadPage() {
     setProject((current) => (current ? { ...current, ...patch } : current));
   }
   const hasFiles = pendingFiles.length > 0;
+
+  useEffect(() => {
+    if (!projectSlug || typeof localStorage === "undefined") return;
+    // 清理旧版重复检测缓存（曾错误地在无图时仍保留文件名）
+    localStorage.removeItem(`wave:upload-image-names:${projectSlug}`);
+  }, [projectSlug]);
 
   useEffect(() => {
     pendingFilesRef.current = pendingFiles;
@@ -156,21 +169,38 @@ export function ProjectUploadPage() {
     (list: FileList | File[] | null | undefined) => {
       const picked = filesFromInput(list);
       if (!picked.length) {
-        toast.error("未找到可上传的图像文件");
+        toast.error(t("uploadPage.noImagesFound"));
+        return;
+      }
+      if (!projectSlug) return;
+
+      const pendingNames = pendingFilesRef.current.map((f) => f.file.name);
+      const existingNames = buildUploadDuplicateCheckSet(
+        getProjectDataset(projectSlug).images.map((img) => img.name),
+        pendingNames,
+      );
+      const { unique, duplicates } = partitionUploadFilesByDuplicate(picked, existingNames);
+
+      if (unique.length === 0) {
+        setAllDuplicatesOpen(true);
         return;
       }
 
-      const items = picked.map(createUploadFileItem);
+      if (duplicates.length > 0) {
+        toast.info(t("uploadPage.partialDuplicatesSkipped", { count: duplicates.length }));
+      }
+
+      const items = unique.map(createUploadFileItem);
       setUploadPhase("idle");
       setPendingFiles((prev) => [...prev, ...items]);
-      toast.success(`已添加 ${items.length} 个文件`);
+      toast.success(t("uploadPage.filesAdded", { count: items.length }));
 
       for (const item of items) {
         const timerId = window.setTimeout(() => markFileReady(item.id), PROCESS_MS);
         processTimersRef.current.push(timerId);
       }
     },
-    [markFileReady],
+    [markFileReady, projectSlug, t],
   );
 
   const removeFile = useCallback((id: string) => {
@@ -213,7 +243,7 @@ export function ProjectUploadPage() {
       }
       if (!uploadDoneToastRef.current) {
         uploadDoneToastRef.current = true;
-        toast.success("上传完成");
+        toast.success(t("uploadPage.uploadComplete"));
       }
 
       addUploadBatch(projectSlug, batchName, completedFiles);
@@ -231,7 +261,7 @@ export function ProjectUploadPage() {
         state: { visibility, projectType },
       });
     },
-    [projectSlug, batchName, workspaceSlug, navigate, visibility, projectType],
+    [projectSlug, batchName, workspaceSlug, navigate, visibility, projectType, t],
   );
 
   useEffect(() => {
@@ -267,21 +297,45 @@ export function ProjectUploadPage() {
 
   const onSaveAndContinue = useCallback(() => {
     if (!canStartUpload(pendingFiles)) {
-      toast.error("请等待文件处理完成");
+      toast.error(t("uploadPage.waitForProcessing"));
       return;
+    }
+    if (!projectSlug) return;
+
+    const existingNames = buildUploadDuplicateCheckSet(
+      getProjectDataset(projectSlug).images.map((img) => img.name),
+      [],
+    );
+    const filesToUpload = pendingFiles.filter(
+      (f) => !existingNames.has(normalizeUploadFileName(f.file.name)),
+    );
+    const skippedFiles = pendingFiles.filter((f) =>
+      existingNames.has(normalizeUploadFileName(f.file.name)),
+    );
+
+    if (filesToUpload.length === 0) {
+      revokeUploadFiles(pendingFiles);
+      setPendingFiles([]);
+      setAllDuplicatesOpen(true);
+      return;
+    }
+
+    if (skippedFiles.length > 0) {
+      revokeUploadFiles(skippedFiles);
+      toast.info(t("uploadPage.partialDuplicatesSkipped", { count: skippedFiles.length }));
     }
 
     uploadDoneToastRef.current = false;
     uploadHandledRef.current = false;
     setUploadPhase("uploading");
-    setPendingFiles((prev) =>
-      prev.map((f) =>
+    setPendingFiles(
+      filesToUpload.map((f) =>
         f.status === "ready" || f.status === "complete"
           ? { ...f, status: "uploading" as const, progress: 0 }
           : f,
       ),
     );
-  }, [pendingFiles]);
+  }, [pendingFiles, projectSlug, t]);
 
   if (!projectSlug) {
     return <Navigate to="/projects" replace />;
@@ -483,6 +537,8 @@ export function ProjectUploadPage() {
             ) : null}
           </div>
         </div>
+
+      <UploadAllDuplicatesDialog open={allDuplicatesOpen} onOpenChange={setAllDuplicatesOpen} />
     </div>
   );
 }
