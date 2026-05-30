@@ -2,7 +2,18 @@ import { useReducedMotion } from "framer-motion";
 
 export const motionDuration = {
   fast: 0.2,
+  overlay: 0.3,
 } as const;
+
+export {
+  motionDialogContent,
+  motionDuration as motionDurationClass,
+  motionEnterFromBottom,
+  motionEnterFromLeft,
+  motionOverlayBackdrop,
+  motionOverlayContent,
+  motionSheetContent,
+} from "./motionClasses";
 
 export const motionEase = {
   m3: [0.2, 0, 0, 1] as const,

@@ -20,7 +20,7 @@
 | `common` | `locales/zh-CN/common.json` | 通用按钮、状态 |
 | `nav` | `locales/zh-CN/nav.json` | 壳层导航 |
 | `workspace` | `locales/zh-CN/workspace.json` | 工作区设置各 Tab |
-| `workflows` | `locales/zh-CN/workflows.json` | 工作流列表 / 编辑器 / 画布 |
+| `workflows` | `locales/zh-CN/workflows.json` + `workflow-block-items.json`（合并至 `blocks`） | 工作流列表 / 编辑器 / 画布 / Block 词条 |
 | `agent` | `locales/zh-CN/agent.json` | Copilot / Home / 消息 UI |
 | `projects` | `locales/zh-CN/projects.json` | 项目与模板编辑器 |
 | `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
@@ -47,7 +47,8 @@
 ## 设计系统
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
-- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero` 等
+- 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero`、`M3Select` 等
+- **M3 复用约定**：跨页样式常量放 [`frontend/src/lib/`](../frontend/src/lib/)（`m3SurfaceClasses`、`m3SelectClasses`、`m3InputClasses`、`motionClasses`）；Radix 重复组装（≥2 处）抽 [`components/ui/M3*.tsx`](../frontend/src/components/ui/M3Select.tsx)
 - Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellNavItemLabelClass`、`shellNavTrailingIconClass`、`shellListItemClass`、`workspaceSwitcherItemClass`
 - 壳层导航状态：[`shellNavStore.ts`](../frontend/src/stores/shellNavStore.ts) — 展开 200px / 坍缩 52px、用户偏好 `localStorage`、双栏路由自动坍缩
 - 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
@@ -56,22 +57,26 @@
 
 ## 应用壳层
 
-[`AppLayout`](../frontend/src/components/AppLayout.tsx) + [`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)：
+[`AppLayout`](../frontend/src/components/AppLayout.tsx) + [`ShellNav`](../frontend/src/components/shell/ShellNav.tsx)：
 
 | 组件 | 职责 |
 |------|------|
 | `NavLogo` | 品牌与返回 `/home` |
 | `ShellNavCollapseToggle`（[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)） | 桌面侧栏展开/坍缩 |
-| `WorkspaceSwitcher` | 当前工作区切换 |
+| `WorkspaceSwitcher` | 当前工作区切换；桌面为 `DropdownMenu` + [`WorkspaceSwitcherPanel`](./../frontend/src/components/shell/WorkspaceSwitcherPanel.tsx)，小屏抽屉内为内联展开（复用同一 Panel） |
+| `WorkspaceSwitcherPanel` | 工作区列表与新建入口（`ShellMenuPanelHeader` + `ShellMenuScroll`） |
 | `NavLinkItem` / `NavMenuItem` | 主导航链接与「部署」子菜单 |
 | `ActivityPanel` | 最近任务 |
 | `AccountMenu` | 账户、Copilot、退出（`clearAuthSession` 统一清理 token） |
 | `CreditsBar` | 额度与升级入口（展开/坍缩双布局） |
 | `ShellSecondarySidebar` | 包裹项目详情、工作区设置等第二列侧栏，并触发主壳层自动坍缩 |
 | `RowOverflowMenu` | 表格/卡片行 ⋯ 菜单（`ShellMenuPanel` compact + 冒泡阻止） |
-| `MobileNavDrawer` | 小屏抽屉 |
+| `MobileNavDrawer` | 小屏抽屉（`shell-mobile-drawer`）；`SheetTitle` 满足 Radix 无障碍；`NavLogo inDrawer` 因 Portal 不在 `.shell-nav` 内，Logo 尺寸见 `index.css` |
+| `ShellMenuPanel` | 壳层下拉大面板；小屏 `useIsMobile` 时 `side=bottom`、`collisionPadding`，宽度 `min(20rem, 100vw-2rem)`，勿再覆写 `!w-80` |
+| `WorkspaceSettingsMobileSection` | 抽屉内工作区设置入口（桌面由 `NavMenuItem` 弹出） |
 
 - 桌面：左侧 **Navigation Rail**（`md:w-[200px]` ↔ `md:w-[52px]`）；坍缩时图标 + 右侧 Tooltip（`ShellNavTooltip`）
+- 小屏：`shellNavItemIconClass` 为 `text-xs md:text-sm`；工作区/子菜单避免视口外溢出
 - **自动坍缩**：`/projects/:slug/*`、`/workspace-settings/*` 出现第二列侧栏时，主壳层自动坍缩（不写用户 `localStorage` 偏好）；`AppLayout` 按路由调用 `setAutoCollapsed`
 - **全屏变体**：`/home`、`/workflows` 编辑器、`/copilot` 等 main 零 padding
 
@@ -171,6 +176,8 @@ pages/Workflows/
   WorkflowMainColumn.tsx    # Preview | Editor 切换
   list/                     # 列表卡片 / 表格 / 缩略预览
   editor/                   # ChatPanel、ChatComposer（420px 侧栏内）
+  registry/                 # Block 注册表（分类、Schema、i18n 解析）
+  blocks/                   # 按分类注册的 Block 定义与 StepSchema
   canvas/                   # React Flow 编辑器
     canvasContext.ts        # 画布动作 Context 类型
     WorkflowCanvasProvider.tsx
@@ -183,8 +190,10 @@ pages/Workflows/
     WorkflowCanvasToolbar.tsx
     builderAssist.ts        # Manual / Quick / Auto（localStorage）
     workflowNodeChrome.ts   # 节点共享 class 常量
-    workflowBlockCatalog.ts
-    workflowStepSchemas.ts
+    workflowBlockCatalog.ts   # 委托 workflowRegistry.buildBlockSections(i18n)
+    workflowStepSchemas.ts    # 委托 workflowRegistry.getSchema
+    workflowInputRefDrag.ts   # 输入引用拖放到字段
+    add-block-picker.css      # AddBlockPicker 样式
     workflowCanvasConnection.ts
     useWorkflowCanvasHistory.ts
     nodes/                  # Input / Output / Step / Ghost / EmptyPrompt
@@ -324,7 +333,7 @@ pages/Projects/
     ProjectOverviewDialog.tsx
     RenameEntityDialog.tsx      # 通用重命名对话框
     RenameProjectDialog.tsx     # 项目重命名（薄包装）
-    RoboflowConfirmDialog.tsx   # M3 确认对话框
+    M3ConfirmDialog.tsx          # M3 确认对话框
     ProjectSidebarTitleRow.tsx
     projectI18nUtils.ts
       preview/              # 预览 SVG、hooks、工具函数

@@ -94,8 +94,8 @@ export function WorkspaceFolderToolbar({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="h-9 gap-1.5 rounded-[var(--radius-full)] px-3 text-xs shadow-none"
+            size="toolbar"
+            className="px-3 text-xs"
             onClick={onCreateFolder}
           >
             <i className="far fa-plus text-xs" aria-hidden />
@@ -103,8 +103,8 @@ export function WorkspaceFolderToolbar({
           </Button>
           <Button
             type="button"
-            size="sm"
-            className="h-9 gap-1.5 rounded-[var(--radius-full)] px-4 text-xs shadow-none"
+            size="toolbar"
+            className="px-4 text-xs"
             onClick={onNewProject}
           >
             <i className="far fa-plus text-xs" aria-hidden />

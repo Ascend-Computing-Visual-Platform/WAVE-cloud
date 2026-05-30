@@ -7,13 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { M3Select } from "@/components/ui/M3Select";
 import { cn } from "@/lib/utils";
 
 import { pe } from "../shared/projectM3Classes";
@@ -172,10 +166,12 @@ export function CreateProjectModal({
                     value={name}
                     maxLength={32}
                     placeholder="例如：犬种识别、车型检测"
-                    className={cn(
-                      "rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-background",
-                      duplicateName && name.trim() && "border-red-500 focus-visible:ring-red-500",
-                    )}
+                    variant="outlined"
+                    className={
+                      duplicateName && name.trim()
+                        ? "border-red-500 focus-visible:ring-red-500"
+                        : undefined
+                    }
                     onChange={(e) => setName(e.target.value)}
                   />
                   {duplicateName && name.trim() ? (
@@ -198,18 +194,16 @@ export function CreateProjectModal({
               <div className="flex flex-1 flex-col gap-5">
                 <div>
                   <FieldLabel>许可证</FieldLabel>
-                  <Select value={license} onValueChange={setLicense}>
-                    <SelectTrigger className="h-10 w-full rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {LICENSE_OPTIONS.map((opt) => (
-                        <SelectItem key={opt} value={opt}>
-                          {opt}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <M3Select
+                    value={license}
+                    onValueChange={setLicense}
+                    size="default"
+                    triggerClassName="h-10 w-full"
+                    options={LICENSE_OPTIONS.map((opt) => ({
+                      value: opt,
+                      label: opt,
+                    }))}
+                  />
                 </div>
                 <div>
                   <FieldLabel>标注工具</FieldLabel>

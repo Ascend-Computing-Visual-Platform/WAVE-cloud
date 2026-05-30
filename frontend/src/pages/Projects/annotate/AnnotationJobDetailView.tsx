@@ -110,16 +110,16 @@ export function AnnotationJobDetailView({
           </div>
         </div>
         <div className="flex shrink-0 flex-row items-center gap-2">
-          <Button type="button" size="sm" className="gap-2 rounded-[var(--radius-full)] shadow-none" onClick={onStartAnnotating}>
+          <Button type="button" size="toolbar" className="gap-2" onClick={onStartAnnotating}>
             <i className="far fa-object-group text-sm" aria-hidden />
             {t("annotateBoard.startAnnotating")}
           </Button>
           <Button
             type="button"
             variant="secondary"
-            size="sm"
+            size="toolbar"
             disabled
-            className="gap-2 rounded-[var(--radius-full)] opacity-70 shadow-none"
+            className="gap-2 opacity-70"
           >
             {t("annotateBoard.jobDetail.submitForReview")}
             <LockChip />

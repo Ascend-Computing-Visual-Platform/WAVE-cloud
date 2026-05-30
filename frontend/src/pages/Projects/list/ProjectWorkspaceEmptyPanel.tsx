@@ -29,8 +29,8 @@ export function ProjectWorkspaceEmptyPanel({ onNewProject }: { onNewProject: () 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <Button
             variant="outline"
-            size="sm"
-            className="gap-2 rounded-[var(--radius-full)] shadow-none"
+            size="toolbar"
+            className="gap-2"
             asChild
           >
             <a href="https://docs.roboflow.com" target="_blank" rel="noopener noreferrer">
@@ -38,7 +38,7 @@ export function ProjectWorkspaceEmptyPanel({ onNewProject }: { onNewProject: () 
               {t("empty.viewTutorial")}
             </a>
           </Button>
-          <Button size="sm" className="gap-2 rounded-[var(--radius-full)] shadow-none" onClick={onNewProject}>
+          <Button size="toolbar" className="gap-2" onClick={onNewProject}>
             <i className="far fa-plus text-xs" aria-hidden />
             <span className="whitespace-nowrap">
               <span className="hidden lg:inline">{t("empty.newProjectShort")}</span> {t("empty.projectWord")}

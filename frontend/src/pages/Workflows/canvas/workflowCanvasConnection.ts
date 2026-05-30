@@ -22,6 +22,16 @@ export function stripGhostFromFlow(
   };
 }
 
+export function selectSingleWorkflowNode(
+  nodes: Node<RFNodeData>[],
+  nodeId: string,
+): Node<RFNodeData>[] {
+  return nodes.map((node) => ({
+    ...node,
+    selected: node.id === nodeId,
+  }));
+}
+
 export function ghostAnchorPosition(flowPoint: XYPosition): XYPosition {
   return { x: flowPoint.x - 140, y: flowPoint.y - 48 };
 }

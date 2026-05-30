@@ -5,14 +5,14 @@ const STORAGE_KEY = "wave.shellNav.collapsed";
 
 /** 文字先淡出，再改宽度，避免坍缩过程中换行挤压 */
 export const SHELL_NAV_LABELS_MS = 120;
-/** 与 RoboflowNav `transition-[width] duration-200` 一致 */
+/** 与 ShellNav `transition-[width] duration-200` 一致 */
 export const SHELL_NAV_WIDTH_MS = 200;
 
 function readUserCollapsed(): boolean {
   return loadStoredJson(STORAGE_KEY, (v) => v === true) ?? false;
 }
 
-/** 主壳层外还有整列侧栏的路由（与 RoboflowNav 并存） */
+/** 主壳层外还有整列侧栏的路由（与 ShellNav 并存） */
 export function pathnameHasSecondarySidebar(pathname: string): boolean {
   return (
     /^\/projects\/[^/]+/.test(pathname) ||

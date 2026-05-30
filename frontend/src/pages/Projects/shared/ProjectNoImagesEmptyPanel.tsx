@@ -43,8 +43,8 @@ export function ProjectNoImagesEmptyPanel({
         </div>
         <div className="emptyStateButtons">
           <Button
-            size="sm"
-            className="gap-2 rounded-[var(--radius-full)] shadow-none"
+            size="toolbar"
+            className="gap-2"
             asChild
           >
             <Link to={uploadHref}>

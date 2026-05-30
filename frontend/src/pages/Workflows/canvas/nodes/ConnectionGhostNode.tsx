@@ -32,12 +32,11 @@ export function ConnectionGhostNode() {
         isConnectable={false}
       />
       <GhostBlockSkeleton />
-      <div className="absolute top-1/2 left-full ml-4 -translate-y-1/2">
-        <AddBlockPicker
-          onSelect={(block) => addBlockFromPicker(block)}
-          onClose={dismissGhost}
-        />
-      </div>
+      <AddBlockPicker
+        onSelect={(block) => addBlockFromPicker(block)}
+        onClose={dismissGhost}
+        className="nodrag nowheel nopan pointer-events-auto absolute top-1/2 left-full ml-4 -translate-y-1/2"
+      />
     </div>
   );
 }
