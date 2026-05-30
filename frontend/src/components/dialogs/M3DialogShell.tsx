@@ -104,8 +104,8 @@ export function M3DialogFooter({
       <div className="flex justify-end border-t border-[var(--outline-variant)] px-6 py-4">
         <Button
           type="button"
-          size="sm"
-          className="rounded-[var(--radius-full)] px-6 shadow-none"
+          size="toolbar"
+          className="px-6"
           onClick={onConfirm}
         >
           {confirmLabel}
@@ -119,8 +119,7 @@ export function M3DialogFooter({
       <Button
         type="button"
         variant="ghost"
-        size="sm"
-        className="rounded-[var(--radius-full)] shadow-none"
+        size="toolbar"
         disabled={confirmBusy}
         onClick={onCancel}
       >
@@ -129,8 +128,8 @@ export function M3DialogFooter({
       <Button
         type="button"
         variant={confirmVariant === "destructive" ? "destructive" : confirmVariant === "tonal" ? "tonal" : "default"}
-        size="sm"
-        className="rounded-[var(--radius-full)] px-6 shadow-none"
+        size="toolbar"
+        className="px-6"
         disabled={confirmDisabled || confirmBusy}
         aria-busy={confirmBusy}
         onClick={onConfirm}
