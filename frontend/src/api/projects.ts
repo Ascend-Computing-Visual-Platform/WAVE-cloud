@@ -1,4 +1,6 @@
-import { api, isMockEnabled, unwrapApi } from "@/api/client";
+import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
+import { isSiblingNameTaken } from "@/lib/siblingNameUtils";
+import { listFolders } from "@/api/folders";
 import { listWorkspaces } from "@/api/workspaces";
 import type { ApiEnvelope } from "@/types/api";
 import type { ProjectSummary } from "@/types/workspace";
@@ -50,7 +52,7 @@ async function resolveWorkspaceSlug(workspaceIdOrSlug?: string): Promise<string>
   return workspaceIdOrSlug;
 }
 
-export async function listProjects(workspaceIdOrSlug?: string): Promise<ProjectSummary[]> {
+export async function listProjects(workspaceIdOrSlug?: string, group?: string): Promise<ProjectSummary[]> {
   if (isMockEnabled()) {
     if (mockProjects.size === 0) {
       const sample: ProjectSummary = {
@@ -68,8 +70,11 @@ export async function listProjects(workspaceIdOrSlug?: string): Promise<ProjectS
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);
+  const params = new URLSearchParams();
+  if (group) params.set("group", group);
+  const qs = params.toString();
   const rows = await unwrapApi(
-    api.get<ApiEnvelope<ProjectApiRow[]>>(`/workspaces/${slug}/projects`),
+    api.get<ApiEnvelope<ProjectApiRow[]>>(`/workspaces/${slug}/projects${qs ? `?${qs}` : ""}`),
   );
   const workspaceId = ws?.id ?? workspaceIdOrSlug ?? slug;
   return rows.map((r) => mapProject(r, workspaceId));
@@ -151,8 +156,19 @@ export async function createProject(
   workspaceIdOrSlug?: string,
   projectType = "general",
   visibility: "public" | "private" = "private",
+  folderId?: number,
+  folderSlug?: string,
 ): Promise<ProjectSummary> {
   if (isMockEnabled()) {
+    const siblingFolders = await listFolders(workspaceIdOrSlug, folderSlug);
+    const siblingProjects = [...mockProjects.values()];
+    const siblings = [
+      ...siblingFolders.map((f) => f.name),
+      ...siblingProjects.map((p) => p.name),
+    ];
+    if (isSiblingNameTaken(name, siblings)) {
+      throw new Error("此目录下已存在同名的文件夹或项目");
+    }
     const project: ProjectSummary = {
       id: `proj-${Date.now()}`,
       slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -167,12 +183,19 @@ export async function createProject(
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);
-  const row = await unwrapApi(
-    api.post<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects`, {
-      name,
-      project_type: projectType,
-      visibility,
-    }),
-  );
-  return mapProject(row, ws?.id ?? slug);
+  const body: Record<string, unknown> = {
+    name,
+    project_type: projectType,
+    visibility,
+  };
+  if (folderId) body.folder_id = folderId;
+  if (folderSlug) body.folder_slug = folderSlug;
+  try {
+    const row = await unwrapApi(
+      api.post<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects`, body),
+    );
+    return mapProject(row, ws?.id ?? slug);
+  } catch (e: unknown) {
+    throw new Error(apiErrorMessage(e, "创建项目失败"), { cause: e });
+  }
 }
