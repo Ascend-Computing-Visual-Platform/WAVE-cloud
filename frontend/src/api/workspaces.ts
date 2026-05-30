@@ -322,7 +322,7 @@ export async function purgeTrashItem(
       ),
     );
   } catch (e: unknown) {
-    throw new Error(apiErrorMessage(e, "永久删除失败"));
+    throw new Error(apiErrorMessage(e, "永久删除失败"), { cause: e });
   }
 }
 
@@ -371,6 +371,6 @@ export async function deleteWorkspace(slug: string, confirmName: string): Promis
       }),
     );
   } catch (e: unknown) {
-    throw new Error(apiErrorMessage(e, "删除工作区失败"));
+    throw new Error(apiErrorMessage(e, "删除工作区失败"), { cause: e });
   }
 }

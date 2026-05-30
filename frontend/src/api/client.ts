@@ -75,7 +75,7 @@ export function isMockEnabled(): boolean {
 /** FastAPI `detail` 或 ApiEnvelope `error` 等常见错误体 */
 export function apiErrorMessage(err: unknown, fallback = "请求失败"): string {
   if (axios.isAxiosError(err)) {
-    const data = err.response?.data;
+    const data: unknown = err.response?.data;
     if (data && typeof data === "object") {
       const detail = (data as { detail?: string | { msg?: string }[] }).detail;
       if (typeof detail === "string" && detail) return detail;
