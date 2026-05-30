@@ -50,7 +50,7 @@ export const shellNavRailItemClass = (isActive?: boolean) =>
 
 /** 与 shell-nav-bottom 活动/账户按钮一致的展开态行内图标、标签 */
 export const shellNavItemIconClass = (icon: string) =>
-  cn(shellNavIcon(icon), "fa-fw shrink-0 text-center");
+  cn(shellNavIcon(icon), "fa-fw shrink-0 text-center text-xs md:text-sm");
 
 /** 主导航行内标签（参与标签淡入淡出；勿用于尾部 chevron） */
 export const shellNavItemLabelClass =
