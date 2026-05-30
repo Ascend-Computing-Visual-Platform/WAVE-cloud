@@ -99,11 +99,7 @@ export function BatchDetailView({
   return (
     <div className="m3-batch-detail flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface-container-lowest,var(--background))]">
       <header
-        className={cn(
-          "m3-batch-detail-header flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 md:px-6",
-          pe.outline,
-          "bg-[var(--surface-container-low)]",
-        )}
+        className="m3-batch-detail-header flex shrink-0 items-center justify-between gap-3 bg-[var(--surface-container-low)] px-4 py-3 md:px-6"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           <Button
@@ -200,8 +196,7 @@ export function BatchDetailView({
 
         <aside
           className={cn(
-            "m3-batch-detail-aside flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t p-4 md:w-[min(100%,400px)] md:border-t-0 md:border-l md:p-6",
-            pe.outline,
+            "m3-batch-detail-aside flex w-full shrink-0 flex-col gap-4 overflow-y-auto p-4 md:w-[min(100%,400px)] md:p-6",
             "bg-[var(--surface-container-low)]",
           )}
         >
