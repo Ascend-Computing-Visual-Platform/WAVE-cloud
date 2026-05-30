@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { ProjectSummary } from "@/types/workspace";
 import { RenameProjectDialog } from "../shared/RenameProjectDialog";
+import { ArchiveProjectDialog } from "../shared/ArchiveProjectDialog";
 
 export function ProjectTileMenu({
   project,
@@ -33,6 +34,7 @@ export function ProjectTileMenu({
   const { t: tc } = useTranslation("common");
   const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const visibility = project.visibility ?? "private";
@@ -85,21 +87,11 @@ export function ProjectTileMenu({
     }
   }
 
-  async function handleArchive() {
-    if (!window.confirm(t("archive.confirm", { name: project.name }))) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await archiveProject(project.slug, workspaceSlug);
-      toast.success(t("archive.success"));
-      setMenuOpen(false);
-      onProjectRemoved?.();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("archive.failed"));
-    } finally {
-      setBusy(false);
-    }
+  async function handleArchiveConfirm(_opts: { deleteAssetImages: boolean }) {
+    await archiveProject(project.slug, workspaceSlug);
+    toast.success(t("archive.success"));
+    setMenuOpen(false);
+    onProjectRemoved?.();
   }
 
   function comingSoon(label: string) {
@@ -119,12 +111,12 @@ export function ProjectTileMenu({
                 <button
                   type="button"
                   disabled={busy}
-                  className="project-tile-menu-trigger btn2 ghost circle trigger"
+                  className="project-tile-menu-trigger btn2 ghost circle trigger !shadow-none"
                   aria-label={t("sidebar.openMenu")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <i className="far fa-ellipsis-v fa-fw text-sm" aria-hidden />
+                  <i className="far fa-ellipsis-v fa-fw text-sm text-muted-foreground" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
             </div>
@@ -182,7 +174,7 @@ export function ProjectTileMenu({
             label={t("menu.rename")}
             onClick={() => {
               setMenuOpen(false);
-              setRenameOpen(true);
+              window.setTimeout(() => setRenameOpen(true), 0);
             }}
           />
           <ShellListMenuItem
@@ -219,7 +211,10 @@ export function ProjectTileMenu({
             icon="fa-trash-alt"
             label={t("menu.moveToTrash")}
             danger
-            onClick={() => void handleArchive()}
+            onClick={() => {
+              setMenuOpen(false);
+              window.setTimeout(() => setArchiveOpen(true), 0);
+            }}
           />
         </ShellMenuPanel>
       </DropdownMenu>
@@ -229,6 +224,21 @@ export function ProjectTileMenu({
         onOpenChange={setRenameOpen}
         currentName={project.name}
         onSubmit={(newName) => void handleRename(newName)}
+      />
+
+      <ArchiveProjectDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        projectName={project.name}
+        projectSlug={project.slug}
+        onConfirm={async (opts) => {
+          try {
+            await handleArchiveConfirm(opts);
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : t("archive.failed"));
+            throw e;
+          }
+        }}
       />
     </>
   );

@@ -10,7 +10,6 @@ import {
 } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { ProjectTileMenu } from "./ProjectTileMenu";
-import "./projects-workspace.css";
 
 function projectTypeLabel(typeId: string): string {
   return PROJECT_TYPES.find((t) => t.id === typeId)?.label ?? typeId;
@@ -41,6 +40,20 @@ export function ProjectTile({
     void navigate(href);
   }
 
+  function handleTileActivate(e: React.MouseEvent | React.KeyboardEvent) {
+    const target = e.target as HTMLElement;
+    if (
+      target.closest(
+        ".actions, .project-tile-menu, .headless-menu, [data-slot='dropdown-menu-content']",
+      )
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    openProject();
+  }
+
   return (
     <div
       className={cn("hasContextMenu dataset tile cursor-pointer", isPublic && "public")}
@@ -48,24 +61,26 @@ export function ProjectTile({
       data-url={project.slug}
       id={`dataset_${project.id}`}
       data-id={project.id}
-      tabIndex={0}
+      tabIndex={100}
       role="link"
       aria-label={project.name}
-      onClick={openProject}
+      onClick={handleTileActivate}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openProject();
-        }
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        handleTileActivate(e);
       }}
     >
       <div className="content inline-flex w-full max-w-full flex-row items-start">
         <div
-          className="icon"
+          className="icon items-center justify-center bg-[var(--surface-container-high)]"
           style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
           aria-hidden
         >
-          {!coverUrl ? <i className="far fa-image tile-icon-placeholder text-xl" aria-hidden /> : null}
+          {!coverUrl ? (
+            <i className="far fa-image text-3xl text-muted-foreground/40" aria-hidden />
+          ) : null}
         </div>
 
         <div className="rightInfo ml-3 inline-flex min-w-0 flex-1 flex-col gap-1">
@@ -81,12 +96,12 @@ export function ProjectTile({
               <div className="flex items-center gap-1.5">
                 <i
                   className={cn(
-                    "far tile-visibility-icon text-xs",
+                    "far text-xs text-muted-foreground",
                     isPublic ? "fa-globe" : "fa-lock",
                   )}
                   aria-hidden
                 />
-                <span className="tile-name flex min-w-0 select-none items-center gap-1.5 text-base font-semibold">
+                <span className="flex min-w-0 select-none items-center gap-1.5 text-base font-semibold text-secondary md:text-foreground">
                   <span className="relative flex min-w-0 overflow-hidden">
                     <span className="block truncate">{project.name}</span>
                   </span>
@@ -94,12 +109,12 @@ export function ProjectTile({
               </div>
             </div>
           </div>
-          <div className="tile-edited -mt-1 flex items-center gap-1 font-mono text-xs font-normal">
+          <div className="-mt-1 flex items-center gap-1 font-mono text-xs font-normal text-muted-foreground">
             <span className="truncate">
               {t("workspaceList.editedAgo", { time: formatRelativeTime(project.updated_at) })}
             </span>
           </div>
-          <div className="tile-meta mt-[-2px] flex flex-row items-center gap-1 text-xs font-normal">
+          <div className="mt-[-2px] flex flex-row items-center gap-1 text-xs font-normal text-muted-foreground/80">
             <span className="truncate">
               {isPublic ? t("visibility.public") : t("visibility.private")}
             </span>
@@ -110,7 +125,11 @@ export function ProjectTile({
           </div>
         </div>
 
-        <div className="actions align-end">
+        <div
+          className="actions align-end"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="project-tile-menu">
             <ProjectTileMenu
               project={project}
@@ -119,6 +138,17 @@ export function ProjectTile({
               onProjectUpdated={onProjectUpdated}
               onProjectRemoved={onProjectRemoved}
             />
+          </div>
+          <div className="check" aria-hidden>
+            <label htmlFor={`checkbox_${project.id}`}>
+              <input
+                type="checkbox"
+                id={`checkbox_${project.id}`}
+                data-url={project.slug}
+                tabIndex={-1}
+                onClick={(e) => e.stopPropagation()}
+              />
+            </label>
           </div>
         </div>
       </div>
