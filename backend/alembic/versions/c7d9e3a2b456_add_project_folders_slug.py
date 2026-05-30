@@ -36,6 +36,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("uq_project_folder_workspace_slug", "project_folders", type_="unique")
+    op.drop_constraint(
+        "uq_project_folder_workspace_slug", "project_folders", type_="unique"
+    )
     op.drop_index("ix_project_folders_slug", table_name="project_folders")
     op.drop_column("project_folders", "slug")

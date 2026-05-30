@@ -37,6 +37,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("fk_project_folders_parent_id", "project_folders", type_="foreignkey")
+    op.drop_constraint(
+        "fk_project_folders_parent_id", "project_folders", type_="foreignkey"
+    )
     op.drop_index("ix_project_folders_parent_id", table_name="project_folders")
     op.drop_column("project_folders", "parent_id")
