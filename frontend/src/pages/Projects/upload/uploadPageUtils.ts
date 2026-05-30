@@ -67,3 +67,43 @@ export function uploadOverallProgress(files: UploadFileItem[]): number {
 export function revokeUploadFiles(files: UploadFileItem[]) {
   for (const f of files) URL.revokeObjectURL(f.previewUrl);
 }
+
+/** 用于与数据集中已有图像比对（不区分大小写，取文件名） */
+export function normalizeUploadFileName(name: string): string {
+  const base = name.split(/[/\\]/).pop() ?? name;
+  return base.trim().toLowerCase();
+}
+
+export function buildExistingImageNameSet(existingNames: Iterable<string>): Set<string> {
+  const set = new Set<string>();
+  for (const name of existingNames) {
+    set.add(normalizeUploadFileName(name));
+  }
+  return set;
+}
+
+export function buildUploadDuplicateCheckSet(
+  projectImageNames: Iterable<string>,
+  pendingFileNames: Iterable<string>,
+): Set<string> {
+  return buildExistingImageNameSet([...projectImageNames, ...pendingFileNames]);
+}
+
+export function partitionUploadFilesByDuplicate(
+  files: File[],
+  existingNames: Set<string>,
+): { unique: File[]; duplicates: File[] } {
+  const seen = new Set(existingNames);
+  const unique: File[] = [];
+  const duplicates: File[] = [];
+  for (const file of files) {
+    const key = normalizeUploadFileName(file.name);
+    if (seen.has(key)) {
+      duplicates.push(file);
+    } else {
+      unique.push(file);
+      seen.add(key);
+    }
+  }
+  return { unique, duplicates };
+}

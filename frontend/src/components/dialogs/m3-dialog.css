@@ -1,0 +1,35 @@
+.m3-dialog-warning-banner {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning-banner-border);
+  background: var(--warning-banner-bg);
+  color: var(--warning-banner-fg);
+  font-size: 0.875rem;
+  line-height: 1.625;
+}
+
+.m3-dialog-warning-banner__icon {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+  color: var(--warning-banner-icon);
+}
+
+.m3-dialog-warning-banner__content {
+  min-width: 0;
+}
+
+.m3-dialog-warning-banner__content strong {
+  font-weight: 600;
+  color: var(--warning-banner-strong-fg);
+}
+
+.m3-dialog-warning-banner__content code {
+  border-radius: var(--radius-xs);
+  background: var(--warning-banner-code-bg);
+  padding: 0 0.25rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--warning-banner-code-fg);
+}

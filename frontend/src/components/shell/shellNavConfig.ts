@@ -66,3 +66,29 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
 export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [
   { to: "/universe", labelKey: "explore", icon: "fa-globe" },
 ];
+
+/** 工作区设置（Roboflow Settings 下拉） */
+export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
+  labelKey: "workspaceSettings",
+  icon: "fa-gear",
+  matchPaths: [
+    "/workspace-settings/plan",
+    "/workspace-settings/usage",
+    "/workspace-settings/audit-logs",
+    "/workspace-settings/members",
+    "/workspace-settings/api",
+    "/workspace-settings/datasources",
+    "/workspace-settings/trash",
+    "/workspace-settings/teams",
+    "/workspace-settings/roles",
+  ],
+  items: [
+    { to: "/workspace-settings/plan", labelKey: "wsPlanBilling", icon: "fa-credit-card" },
+    { to: "/workspace-settings/usage", labelKey: "wsCreditUsage", icon: "fa-coins" },
+    { to: "/workspace-settings/audit-logs", labelKey: "wsAuditLogs", icon: "fa-clipboard-list" },
+    { to: "/workspace-settings/members", labelKey: "wsTeamMembers", icon: "fa-users" },
+    { to: "/workspace-settings/api", labelKey: "wsApiKeys", icon: "fa-key" },
+    { to: "/workspace-settings/datasources", labelKey: "wsDatasources", icon: "fa-database" },
+    { to: "/workspace-settings/trash", labelKey: "wsTrash", icon: "fa-trash-alt" },
+  ],
+};

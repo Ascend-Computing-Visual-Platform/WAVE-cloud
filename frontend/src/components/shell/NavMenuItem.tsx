@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu
 import { cn } from "@/lib/utils";
 import { useShellNavStore } from "@/stores/shellNavStore";
 import { ShellListMenuItem } from "./ShellListMenuItem";
-import { ShellMenuPanel } from "./ShellMenuPanel";
+import { ShellMenuDivider, ShellMenuPanel, ShellMenuSectionTitle } from "./ShellMenuPanel";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import {
   shellNavItemIconClass,
@@ -57,11 +57,16 @@ export function NavMenuItem({
   icon,
   items,
   matchPaths,
+  menuTitle,
+  panelVariant = "compact",
 }: {
   label: string;
   icon: string;
   items: NavSubItemWithLabel[];
   matchPaths?: string[];
+  /** 弹出菜单顶栏标题（如「工作区设置」） */
+  menuTitle?: string;
+  panelVariant?: "wide" | "compact" | "account";
 }) {
   const location = useLocation();
   const collapsed = useShellNavStore((s) => s.collapsed);
@@ -103,9 +108,19 @@ export function NavMenuItem({
         </DropdownMenuTrigger>
         <ShellMenuPanel
           anchor="right start"
-          variant="compact"
-          className="!min-w-[200px] !max-w-[250px]"
+          variant={panelVariant}
+          className={
+            panelVariant === "account"
+              ? "!min-w-[250px] !max-w-[250px]"
+              : "!min-w-[200px] !max-w-[250px]"
+          }
         >
+          {menuTitle ? (
+            <>
+              <ShellMenuSectionTitle>{menuTitle}</ShellMenuSectionTitle>
+              <ShellMenuDivider />
+            </>
+          ) : null}
           {items.map((item) => (
             <ShellListMenuItem
               key={item.to}

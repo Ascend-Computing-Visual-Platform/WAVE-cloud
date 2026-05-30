@@ -1,4 +1,4 @@
-﻿import axios, { type AxiosResponse } from "axios";
+import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
 import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
@@ -70,6 +70,27 @@ api.interceptors.response.use(
 
 export function isMockEnabled(): boolean {
   return useMock;
+}
+
+/** FastAPI `detail` 或 ApiEnvelope `error` 等常见错误体 */
+export function apiErrorMessage(err: unknown, fallback = "请求失败"): string {
+  if (axios.isAxiosError(err)) {
+    const data: unknown = err.response?.data;
+    if (data && typeof data === "object") {
+      const detail = (data as { detail?: string | { msg?: string }[] }).detail;
+      if (typeof detail === "string" && detail) return detail;
+      if (Array.isArray(detail) && detail.length > 0) {
+        const first = detail[0];
+        if (first && typeof first === "object" && "msg" in first && first.msg) {
+          return String(first.msg);
+        }
+      }
+      const error = (data as { error?: string }).error;
+      if (typeof error === "string" && error) return error;
+    }
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
 }
 
 export async function unwrapApi<T>(promise: Promise<AxiosResponse<ApiEnvelope<T>>>): Promise<T> {

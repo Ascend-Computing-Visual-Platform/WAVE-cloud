@@ -46,7 +46,7 @@ backend/
 │   ├── logging.py        # structlog 结构化日志初始化
 │   ├── storage_local.py  # 本地 data/files
 │   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
-│   └── services/         # oidc, obs, codearts, jobs
+│   └── services/         # oidc, obs, codearts, jobs, workspaces, projects
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
 ├── Dockerfile            # 开发用（uvicorn）
@@ -95,7 +95,7 @@ backend/
 | GET | `/api/workflows/{url_slug}` | 返回 JSON spec；无记录时默认 inputs/steps/outputs |
 | POST | `/api/workflows/{url_slug}` | Body: `{ spec, name? }` 持久化到 `saved_workflows` |
 
-ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_models.py`）。lifespan 中 `create_all` + `ensure_saved_workflows_schema`；生产建议 W8 起 Alembic。
+ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWorkflow`（见 `db_models.py`）。lifespan 中 `create_all` + `ensure_saved_workflows_schema`；生产建议 W8 起 Alembic（含 `project_folders` 嵌套文件夹迁移）。
 
 ## 完整端点表
 
@@ -148,8 +148,15 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | GET | `/api/workspaces/{slug}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
 | GET | `/api/workspaces/{slug}/members` | Bearer | 成员列表 |
 | POST | `/api/workspaces/{slug}/members` | Bearer | 按用户名邀请成员 |
+| DELETE | `/api/workspaces/{slug}` | Bearer admin | 永久删除工作区及 scoped 资源 |
 | GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站：`type` 为 `workflow`（`deleted_at`）或 `project`（`archived_at`），按删除时间倒序 |
-| POST | `/api/workspaces/{slug}/trash/{type}/{id}/restore` | Bearer | 恢复回收站项；`item_type` 支持 `workflow`、`project` |
+| POST | `/api/workspaces/{slug}/trash/{item_type}/{item_id}/restore` | Bearer | 恢复回收站项；`item_type` 支持 `workflow`、`project` |
+| DELETE | `/api/workspaces/{slug}/trash/{item_type}/{item_id}` | Bearer | 永久删除回收站项（purge） |
+| GET | `/api/workspaces/{slug}/projects/folders` | Bearer | 列出文件夹（`?parent=` 按父 slug 过滤，缺省为根级） |
+| GET | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 文件夹详情 |
+| POST | `/api/workspaces/{slug}/projects/folders` | Bearer | 创建文件夹（支持 `parent_slug` / `parent_id`） |
+| PUT | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 更新文件夹名称/描述/排序 |
+| DELETE | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 删除文件夹（子文件夹提升、项目移出文件夹） |
 | GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
 | GET/POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |

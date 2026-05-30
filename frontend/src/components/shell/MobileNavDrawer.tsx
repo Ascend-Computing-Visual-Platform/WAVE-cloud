@@ -1,10 +1,11 @@
-﻿import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { NavLogo } from "./NavLogo";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ShellNavLinks } from "./ShellNavLinks";
+import { WorkspaceSettingsMobileSection } from "./WorkspaceSettingsMobileSection";
 import { ActivityPanel } from "./ActivityPanel";
 import { CreditsBar } from "./CreditsBar";
 import { ThemeToggle } from "./ThemeToggle";
@@ -52,7 +53,8 @@ export function MobileNavDrawer({
             <NavLogo />
             <WorkspaceSwitcher />
             <nav className="mt-2 flex w-full flex-col gap-1 px-1">
-              <ShellNavLinks />
+              <ShellNavLinks includeWorkspaceSettings={false} />
+              <WorkspaceSettingsMobileSection />
             </nav>
           </div>
           <div className="flex shrink-0 flex-col gap-2">

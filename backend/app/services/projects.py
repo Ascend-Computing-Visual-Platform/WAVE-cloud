@@ -1,0 +1,350 @@
+"""Project folder helpers and template preview parsing."""
+
+from __future__ import annotations
+
+import random
+import string
+import xml.etree.ElementTree as ET
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy import func as sa_func, select
+from sqlalchemy.orm import Session
+
+from app.db_models import Project, ProjectFolder
+from app.schemas.workspace import FolderCreate
+
+DEFAULT_TEMPLATE_XML = """\
+<View>
+  <Image name="image" value="$image"/>
+  <PolygonLabels name="label" toName="image">
+    <Label value="Airbus" background="blue"/>
+    <Label value="Boeing" background="red"/>
+  </PolygonLabels>
+</View>"""
+
+
+def generate_folder_slug(db: Session) -> str:
+    """生成类似 Roboflow 的随机文件夹 ID，如 FEFOciGcmClrSVtv2YOu"""
+    while True:
+        slug = "".join(random.choices(string.ascii_letters + string.digits, k=20))
+        existing = db.execute(
+            select(ProjectFolder).where(ProjectFolder.slug == slug)
+        ).scalar_one_or_none()
+        if not existing:
+            return slug
+
+
+def folder_dict(db: Session, folder: ProjectFolder) -> dict[str, Any]:
+    """构建文件夹响应字典，包含项目数量"""
+    project_count = (
+        db.scalar(
+            select(sa_func.count(Project.id)).where(
+                Project.folder_id == folder.id,
+                Project.archived_at.is_(None),
+            )
+        )
+        or 0
+    )
+    parent_slug: str | None = None
+    if folder.parent_id:
+        parent = db.get(ProjectFolder, folder.parent_id)
+        if parent:
+            parent_slug = parent.slug
+    return {
+        "id": folder.id,
+        "slug": folder.slug,
+        "name": folder.name,
+        "description": folder.description,
+        "position": folder.position,
+        "parent_id": folder.parent_id,
+        "parent_slug": parent_slug,
+        "project_count": project_count,
+        "created_at": folder.created_at.isoformat() if folder.created_at else None,
+        "updated_at": folder.created_at.isoformat() if folder.created_at else None,
+    }
+
+
+def resolve_folder_parent_id(
+    db: Session,
+    workspace_id: int,
+    *,
+    parent_id: int | None = None,
+    parent_slug: str | None = None,
+) -> int | None:
+    if parent_id is not None:
+        folder = db.execute(
+            select(ProjectFolder).where(
+                ProjectFolder.id == parent_id,
+                ProjectFolder.workspace_id == workspace_id,
+            )
+        ).scalar_one_or_none()
+        if not folder:
+            raise HTTPException(status_code=404, detail="父文件夹不存在")
+        return folder.id
+    if parent_slug:
+        folder = db.execute(
+            select(ProjectFolder).where(
+                ProjectFolder.slug == parent_slug,
+                ProjectFolder.workspace_id == workspace_id,
+            )
+        ).scalar_one_or_none()
+        if not folder:
+            raise HTTPException(status_code=404, detail="父文件夹不存在")
+        return folder.id
+    return None
+
+
+def name_taken_at_level(
+    db: Session,
+    workspace_id: int,
+    name: str,
+    *,
+    parent_folder_id: int | None,
+    exclude_folder_id: int | None = None,
+    exclude_project_id: int | None = None,
+) -> bool:
+    normalized = name.strip().casefold()
+    if not normalized:
+        return False
+
+    folder_q = select(ProjectFolder).where(ProjectFolder.workspace_id == workspace_id)
+    if parent_folder_id is None:
+        folder_q = folder_q.where(ProjectFolder.parent_id.is_(None))
+    else:
+        folder_q = folder_q.where(ProjectFolder.parent_id == parent_folder_id)
+    if exclude_folder_id is not None:
+        folder_q = folder_q.where(ProjectFolder.id != exclude_folder_id)
+
+    for folder in db.execute(folder_q).scalars():
+        if folder.name.strip().casefold() == normalized:
+            return True
+
+    project_q = select(Project).where(
+        Project.workspace_id == workspace_id,
+        Project.archived_at.is_(None),
+    )
+    if parent_folder_id is None:
+        project_q = project_q.where(Project.folder_id.is_(None))
+    else:
+        project_q = project_q.where(Project.folder_id == parent_folder_id)
+    if exclude_project_id is not None:
+        project_q = project_q.where(Project.id != exclude_project_id)
+
+    for project in db.execute(project_q).scalars():
+        if project.name.strip().casefold() == normalized:
+            return True
+
+    return False
+
+
+def project_dict(p: Project, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "id": p.id,
+        "slug": p.slug,
+        "name": p.name,
+        "description": p.description,
+        "visibility": p.visibility,
+        "project_type": p.project_type,
+        "folder_id": p.folder_id,
+        "default_branch": p.default_branch,
+        "has_git": p.has_git,
+        "archived_at": p.archived_at.isoformat() if p.archived_at else None,
+        "created_at": p.created_at.isoformat() if p.created_at else None,
+        "updated_at": p.updated_at.isoformat() if p.updated_at else None,
+    }
+    if extra:
+        out.update(extra)
+    return out
+
+
+def list_folders(
+    db: Session,
+    workspace_id: int,
+    *,
+    parent_slug: str | None = None,
+) -> list[dict[str, Any]]:
+    q = select(ProjectFolder).where(ProjectFolder.workspace_id == workspace_id)
+    if parent_slug:
+        parent_folder = db.execute(
+            select(ProjectFolder).where(
+                ProjectFolder.slug == parent_slug,
+                ProjectFolder.workspace_id == workspace_id,
+            )
+        ).scalar_one_or_none()
+        if not parent_folder:
+            return []
+        q = q.where(ProjectFolder.parent_id == parent_folder.id)
+    else:
+        q = q.where(ProjectFolder.parent_id.is_(None))
+    folders = (
+        db.execute(q.order_by(ProjectFolder.position, ProjectFolder.name))
+        .scalars()
+        .all()
+    )
+    return [folder_dict(db, f) for f in folders]
+
+
+def get_folder(
+    db: Session,
+    workspace_id: int,
+    folder_slug: str,
+) -> ProjectFolder:
+    folder = db.execute(
+        select(ProjectFolder).where(
+            ProjectFolder.slug == folder_slug,
+            ProjectFolder.workspace_id == workspace_id,
+        )
+    ).scalar_one_or_none()
+    if not folder:
+        raise HTTPException(status_code=404, detail="文件夹不存在")
+    return folder
+
+
+def create_folder(
+    db: Session,
+    workspace_id: int,
+    user_id: int,
+    body: FolderCreate,
+) -> dict[str, Any]:
+    parent_id = resolve_folder_parent_id(
+        db,
+        workspace_id,
+        parent_id=body.parent_id,
+        parent_slug=body.parent_slug,
+    )
+    if name_taken_at_level(
+        db,
+        workspace_id,
+        body.name,
+        parent_folder_id=parent_id,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="此目录下已存在同名的文件夹或项目",
+        )
+    slug = generate_folder_slug(db)
+    folder = ProjectFolder(
+        workspace_id=workspace_id,
+        parent_id=parent_id,
+        slug=slug,
+        name=body.name.strip(),
+        description=body.description,
+        position=body.position,
+        created_by=user_id,
+    )
+    db.add(folder)
+    db.commit()
+    db.refresh(folder)
+    return folder_dict(db, folder)
+
+
+def update_folder(
+    db: Session,
+    workspace_id: int,
+    folder_slug: str,
+    body: FolderCreate,
+) -> dict[str, Any]:
+    folder = get_folder(db, workspace_id, folder_slug)
+    if body.name is not None:
+        next_name = body.name.strip()
+        if name_taken_at_level(
+            db,
+            workspace_id,
+            next_name,
+            parent_folder_id=folder.parent_id,
+            exclude_folder_id=folder.id,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="此目录下已存在同名的文件夹或项目",
+            )
+        folder.name = next_name
+    if body.description is not None:
+        folder.description = body.description
+    if body.position is not None:
+        folder.position = body.position
+    db.commit()
+    db.refresh(folder)
+    return folder_dict(db, folder)
+
+
+def delete_folder(
+    db: Session,
+    workspace_id: int,
+    folder_slug: str,
+) -> dict[str, Any]:
+    folder = get_folder(db, workspace_id, folder_slug)
+    for p in (
+        db.execute(select(Project).where(Project.folder_id == folder.id))
+        .scalars()
+        .all()
+    ):
+        p.folder_id = None
+    for child in (
+        db.execute(select(ProjectFolder).where(ProjectFolder.parent_id == folder.id))
+        .scalars()
+        .all()
+    ):
+        child.parent_id = folder.parent_id
+    db.delete(folder)
+    db.commit()
+    return {"deleted": True, "slug": folder_slug}
+
+
+def parse_template_xml(xml_text: str) -> dict[str, Any]:
+    """Parse Label Studio template XML and extract preview-relevant data."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise HTTPException(status_code=400, detail=f"XML 解析失败: {exc}") from exc
+
+    title = "标注预览"
+    labels: list[dict[str, str]] = []
+    image_name = "image"
+    image_value = "$image"
+    labels_name = "label"
+
+    for elem in root.iter():
+        tag = elem.tag.split("}")[-1] if "}" in elem.tag else elem.tag
+        if tag == "Header":
+            header_val = elem.get("value", "")
+            if header_val:
+                title = header_val
+        if tag in (
+            "PolygonLabels",
+            "RectangleLabels",
+            "BrushLabels",
+            "EllipseLabels",
+            "KeyPointLabels",
+            "Choices",
+        ):
+            name = elem.get("name", "")
+            if name:
+                labels_name = name
+                if title == "标注预览":
+                    title = f"配置 {name}"
+        if tag in (
+            "Label",
+            "PolygonLabel",
+            "RectangleLabel",
+            "BrushLabel",
+            "EllipseLabel",
+            "KeyPointLabel",
+            "Choice",
+        ):
+            value = elem.get("value", "")
+            bg = elem.get("background", elem.get("color", "#3b82f6"))
+            if value:
+                labels.append({"value": value, "background": bg})
+        if tag == "Image":
+            image_name = elem.get("name", image_name)
+            image_value = elem.get("value", image_value)
+
+    return {
+        "title": title,
+        "labels": labels,
+        "labels_name": labels_name,
+        "image_name": image_name,
+        "image_value": image_value,
+    }
