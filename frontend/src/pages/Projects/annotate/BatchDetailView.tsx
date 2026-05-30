@@ -125,8 +125,8 @@ export function BatchDetailView({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="h-9 gap-2 rounded-[var(--radius-full)] px-4 shadow-none"
+            size="toolbar"
+            className="gap-2"
             onClick={onUploadMore}
           >
             <i className="far fa-cloud-arrow-up text-sm" aria-hidden />
@@ -135,8 +135,8 @@ export function BatchDetailView({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="h-9 gap-2 rounded-[var(--radius-full)] px-4 shadow-none"
+            size="toolbar"
+            className="gap-2"
             onClick={() => setRenameOpen(true)}
           >
             <i className="far fa-pen-to-square text-sm" aria-hidden />

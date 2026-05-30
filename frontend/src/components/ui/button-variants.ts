@@ -23,6 +23,9 @@ export const buttonVariants = cva(
         default: "h-10 gap-2 px-6 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
         xs: "h-8 gap-1 px-3 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-9 gap-1.5 px-4 text-sm has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 [&_svg:not([class*='size-'])]:size-3.5",
+        /** 工具栏 / 页面顶栏（h-9；已含 rounded-full、shadow-none） */
+        toolbar:
+          "h-9 gap-1.5 px-4 text-sm has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 gap-2 px-8 text-base",
         icon: "size-10 rounded-full",
         "icon-xs": "size-8 rounded-full [&_svg:not([class*='size-'])]:size-3",

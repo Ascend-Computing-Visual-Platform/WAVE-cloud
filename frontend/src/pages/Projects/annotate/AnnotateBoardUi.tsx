@@ -1,15 +1,8 @@
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { M3Select } from "@/components/ui/M3Select";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
-import { pe } from "../shared/projectM3Classes";
 import { projectSortLabel } from "../shared/projectI18nUtils";
 import {
   getBatchAnnotationStats,
@@ -34,45 +27,16 @@ export function M3SortSelect({
   const resolvedAriaLabel = ariaLabel ?? t("sort.sortBatchesAria");
 
   return (
-    <Select value={value} onValueChange={(next) => onChange(next as SortOption)}>
-      <SelectTrigger
-        size="sm"
-        aria-label={resolvedAriaLabel}
-        className={cn(
-          "h-9 min-w-[7.5rem] gap-2 rounded-[var(--radius-sm)] border bg-background px-3 shadow-none",
-          pe.outline,
-          "text-sm font-medium text-foreground",
-          "hover:bg-[var(--state-hover)]",
-          "focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20",
-          "[&>svg.lucide-chevron-down]:hidden",
-          className,
-        )}
-      >
-        <SelectValue />
-        <i className="far fa-chevron-down pointer-events-none text-xs text-muted-foreground" aria-hidden />
-      </SelectTrigger>
-      <SelectContent
-        className={cn(
-          "min-w-[var(--radix-select-trigger-width)] rounded-[var(--radius-md)] border bg-card p-1 shadow-md",
-          pe.outline,
-        )}
-        position="popper"
-        sideOffset={4}
-      >
-        {SORT_VALUES.map((opt) => (
-          <SelectItem
-            key={opt}
-            value={opt}
-            className={cn(
-              "cursor-pointer rounded-[var(--radius-sm)] py-2 pl-2 pr-8 text-sm",
-              "focus:bg-[var(--state-hover)] focus:text-foreground",
-            )}
-          >
-            {projectSortLabel(opt)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <M3Select
+      value={value}
+      onValueChange={(next) => onChange(next as SortOption)}
+      aria-label={resolvedAriaLabel}
+      className={className}
+      options={SORT_VALUES.map((opt) => ({
+        value: opt,
+        label: projectSortLabel(opt),
+      }))}
+    />
   );
 }
 

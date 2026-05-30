@@ -213,8 +213,8 @@ function CompactUploadBar({
         <Button
           type="button"
           variant="tonal"
-          size="sm"
-          className="gap-2 rounded-[var(--radius-full)] shadow-none"
+          size="toolbar"
+          className="gap-2"
           onClick={onSelectFiles}
         >
           <i className="far fa-file text-xs" aria-hidden />
@@ -223,8 +223,8 @@ function CompactUploadBar({
         <Button
           type="button"
           variant="tonal"
-          size="sm"
-          className="gap-2 rounded-[var(--radius-full)] shadow-none"
+          size="toolbar"
+          className="gap-2"
           onClick={onSelectFolder}
         >
           <i className="far fa-folder text-xs" aria-hidden />
@@ -233,8 +233,8 @@ function CompactUploadBar({
         {canSave ? (
           <Button
             type="button"
-            size="sm"
-            className="gap-2 rounded-[var(--radius-full)] shadow-none"
+            size="toolbar"
+          className="gap-2"
             onClick={onSave}
           >
             保存并继续
@@ -421,7 +421,8 @@ export function EmptyUploadDropzone({
           <Button
             type="button"
             variant="tonal"
-            className="gap-2 rounded-[var(--radius-full)] shadow-none"
+            size="toolbar"
+          className="gap-2"
             onClick={onSelectFiles}
           >
             <i className="far fa-file text-xs" aria-hidden />
@@ -430,7 +431,8 @@ export function EmptyUploadDropzone({
           <Button
             type="button"
             variant="tonal"
-            className="gap-2 rounded-[var(--radius-full)] shadow-none"
+            size="toolbar"
+          className="gap-2"
             onClick={onSelectFolder}
           >
             <i className="far fa-folder text-xs" aria-hidden />

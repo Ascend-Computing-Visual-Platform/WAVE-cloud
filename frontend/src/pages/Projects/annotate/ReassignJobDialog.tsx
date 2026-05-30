@@ -233,8 +233,8 @@ export function ReassignJobDialog({
         <div className="border-t px-6 py-4">
           <Button
             type="button"
-            size="sm"
-            className="w-full rounded-[var(--radius-full)] shadow-none"
+            size="toolbar"
+            className="w-full"
             disabled={!hasChange}
             onClick={handleReassign}
           >
