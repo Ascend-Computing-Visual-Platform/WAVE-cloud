@@ -36,9 +36,9 @@ export function AnnotateBoardHeader({
         <Button
           type="button"
           variant="secondary"
-          size="sm"
+          size="toolbar"
           disabled
-          className="h-9 gap-2 rounded-[var(--radius-full)] px-4 opacity-70 shadow-none"
+          className="gap-2 opacity-70"
         >
           <i className="far fa-clipboard-check text-sm" aria-hidden />
           <span className="whitespace-nowrap">{t("annotateBoard.enableReviewMode")}</span>

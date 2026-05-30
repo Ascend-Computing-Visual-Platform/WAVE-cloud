@@ -393,7 +393,7 @@ export function ProjectUploadPage() {
                     id="batch-name"
                     value={batchName}
                     onChange={(e) => setBatchName(e.target.value)}
-                    className="rounded-[var(--radius-sm)] border-[var(--outline-variant)]"
+                    variant="outlined"
                   />
                 </div>
                 <div className="flex min-w-[200px] flex-1 flex-col gap-1.5">
@@ -405,7 +405,7 @@ export function ProjectUploadPage() {
                     value={tags}
                     placeholder="搜索或添加图片标签…"
                     onChange={(e) => setTags(e.target.value)}
-                    className="rounded-[var(--radius-sm)] border-[var(--outline-variant)]"
+                    variant="outlined"
                   />
                 </div>
                 <div className="flex items-center gap-2 pb-0.5">
@@ -501,7 +501,8 @@ export function ProjectUploadPage() {
                   <div className="flex gap-2">
                     <Input
                       placeholder="搜索图片…"
-                      className="rounded-[var(--radius-sm)] border-[var(--outline-variant)] bg-card"
+                      variant="outlined"
+                      className="bg-card"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") notifyComingSoon("Universe 搜索");
                       }}
