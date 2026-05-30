@@ -16,37 +16,34 @@ export function AnnotateBoardHeader({
   return (
     <header
       className={cn(
-        "shrink-0 border-b px-4 py-4 md:px-6",
+        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-6",
         pe.outline,
         "bg-card",
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
-            <i className="far fa-object-group" aria-hidden />
-          </div>
-          <h1 className={pe.titleMd}>{t("annotateBoard.title")}</h1>
+      <div className="flex items-center gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
+          <i className="far fa-object-group" aria-hidden />
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled
-            className="h-9 gap-2 rounded-[var(--radius-full)] px-4 opacity-70 shadow-none"
-          >
-            <i className="far fa-clipboard-check text-sm" aria-hidden />
-            <span className="whitespace-nowrap">{t("annotateBoard.enableReviewMode")}</span>
-            <LockChip />
-          </Button>
-        </div>
+        <h1 className={pe.titleMd}>{t("annotateBoard.title")}</h1>
       </div>
 
-      <div className="mt-4 flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">{t("annotateBoard.sortBy")}</span>
-        <M3SortSelect value={sortBy} onChange={onSortChange} />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">{t("annotateBoard.sortBy")}</span>
+          <M3SortSelect value={sortBy} onChange={onSortChange} />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled
+          className="h-9 gap-2 rounded-[var(--radius-full)] px-4 opacity-70 shadow-none"
+        >
+          <i className="far fa-clipboard-check text-sm" aria-hidden />
+          <span className="whitespace-nowrap">{t("annotateBoard.enableReviewMode")}</span>
+          <LockChip />
+        </Button>
       </div>
     </header>
   );
