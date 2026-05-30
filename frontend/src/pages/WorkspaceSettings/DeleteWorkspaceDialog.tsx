@@ -6,7 +6,7 @@ import {
   M3DialogTargetBox,
   M3DialogWarningBanner,
 } from "@/components/dialogs/M3DialogShell";
-import { RoboflowConfirmDialog } from "@/pages/Projects/shared/RoboflowConfirmDialog";
+import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
 
 export function DeleteWorkspaceDialog({
   open,
@@ -47,7 +47,7 @@ export function DeleteWorkspaceDialog({
   }
 
   return (
-    <RoboflowConfirmDialog
+    <M3ConfirmDialog
       open={open}
       onOpenChange={handleOpenChange}
       title={t("deleteWorkspaceConfirmTitle")}
@@ -78,6 +78,6 @@ export function DeleteWorkspaceDialog({
       </div>
 
       <p className="text-sm font-medium text-foreground">{t("deleteWorkspaceIrreversible")}</p>
-    </RoboflowConfirmDialog>
+    </M3ConfirmDialog>
   );
 }

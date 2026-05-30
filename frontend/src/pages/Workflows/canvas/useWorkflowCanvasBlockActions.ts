@@ -17,6 +17,7 @@ import {
   flowMidpoint,
   ghostAnchorPosition,
   removeWorkflowStep,
+  selectSingleWorkflowNode,
   stripGhostFromFlow,
 } from "./workflowCanvasConnection";
 
@@ -103,7 +104,7 @@ export function useWorkflowCanvasBlockActions({
       if (!next) return;
 
       const wiredEdges = applyAssistEdges(next.nodes, next.edges, assistMode);
-      commitFlow(next.nodes, wiredEdges);
+      commitFlow(selectSingleWorkflowNode(next.nodes, newId), wiredEdges);
       window.setTimeout(() => {
         suppressPaneClickRef.current = false;
       }, 0);

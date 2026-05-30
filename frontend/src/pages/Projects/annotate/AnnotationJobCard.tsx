@@ -74,7 +74,7 @@ export function AnnotationJobCard({
               type="button"
               variant="ghost"
               size="xs"
-              className="gap-1 rounded-[var(--radius-full)] text-primary shadow-none hover:bg-primary/10"
+              className="gap-1 text-primary hover:bg-primary/10"
               onClick={(e) => {
                 e.stopPropagation();
                 onStartAnnotating();

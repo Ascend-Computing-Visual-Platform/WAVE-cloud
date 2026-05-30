@@ -262,8 +262,7 @@ export function ProjectsWorkspaceView({
                     </div>
                     <Button
                       variant="secondary"
-                      size="sm"
-                      className="h-9 gap-1.5 rounded-[var(--radius-full)] px-4 shadow-none"
+                      size="toolbar"
                       asChild
                     >
                       <Link to="/workspace-settings/members">

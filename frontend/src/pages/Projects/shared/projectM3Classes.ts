@@ -1,16 +1,8 @@
-/** 项目工作区 M3 表面与排版（与 visionEvents / tokens 对齐） */
+import { m3 } from "@/lib/m3SurfaceClasses";
+
+/** 项目工作区 M3 表面与排版（共享条目见 `m3`） */
 export const pe = {
-  outline: "border-[var(--outline-variant)]",
-  card: "overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
-  surfaceHigh: "bg-[var(--surface-container-high)]",
-  surfaceHighest: "bg-[var(--surface-container-highest)]",
-  titleLg: "text-2xl font-normal tracking-tight text-foreground",
-  titleMd: "text-xl font-medium text-foreground",
-  titleSm: "text-lg font-medium text-foreground",
-  /** 表单字段标签（M3 Title Small） */
-  fieldLabel: "text-sm font-medium text-foreground",
-  label: "text-xs font-medium uppercase tracking-wide text-muted-foreground",
-  body: "text-sm text-muted-foreground leading-relaxed",
+  ...m3,
   iconFrame:
     "flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary",
   segmentedTrack:

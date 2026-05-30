@@ -168,8 +168,8 @@ export function ProjectTemplateTopControls({
       {annotationSubmit ? (
         <Button
           type="button"
-          size="sm"
-          className="gap-2 rounded-[var(--radius-full)] shadow-none"
+          size="toolbar"
+          className="gap-2"
           disabled={!canSave}
           onClick={annotationSubmit.onSubmit}
         >

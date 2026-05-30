@@ -120,8 +120,8 @@ export function DatasetBrowseView({
             <div className="flex flex-row flex-wrap items-center gap-2">
               <Button
                 type="button"
-                size="sm"
-                className="gap-2 rounded-[var(--radius-full)] shadow-none"
+                size="toolbar"
+                className="gap-2"
                 onClick={() => notifyComingSoon(t("datasetPage.trainModel"))}
               >
                 <i className="far fa-bolt" aria-hidden />

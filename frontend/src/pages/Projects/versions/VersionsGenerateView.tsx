@@ -313,8 +313,7 @@ export function VersionsGenerateView({
                   {hasImages ? (
                     <Button
                       type="button"
-                      size="sm"
-                      className="rounded-[var(--radius-full)] shadow-none"
+                      size="toolbar"
                       onClick={() => goToStep("splits")}
                     >
                       {t("versionsPage.continue")}
@@ -323,8 +322,8 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
-                    className="gap-2 rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
+                    className="gap-2"
                     asChild
                   >
                     <Link to={`${base}/upload${ws}`}>
@@ -372,16 +371,14 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     onClick={() => goToStep("images")}
                   >
                     {t("versionsPage.back")}
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     disabled={!hasImages}
                     onClick={() => goToStep("preprocessing")}
                   >
@@ -390,8 +387,8 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
-                    className="gap-2 rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
+                    className="gap-2"
                     onClick={() => notifyComingSoon(t("versionsPage.rebalance"))}
                   >
                     <i className="far fa-balance-scale-right" aria-hidden />
@@ -459,16 +456,14 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     onClick={() => goToStep("splits")}
                   >
                     {t("versionsPage.back")}
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     onClick={() => goToStep("augmentation")}
                   >
                     {t("versionsPage.continue")}
@@ -503,16 +498,14 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     onClick={() => goToStep("preprocessing")}
                   >
                     {t("versionsPage.back")}
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     onClick={() => goToStep("review")}
                   >
                     {t("versionsPage.continue")}
@@ -564,16 +557,14 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     onClick={() => goToStep("augmentation")}
                   >
                     {t("versionsPage.back")}
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
-                    className="rounded-[var(--radius-full)] shadow-none"
+                    size="toolbar"
                     disabled={!hasImages || !versionName.trim()}
                     onClick={handleCreate}
                   >

@@ -6,7 +6,7 @@ import {
   M3DialogHeader,
 } from "@/components/dialogs/M3DialogShell";
 
-export function RoboflowConfirmDialog({
+export function M3ConfirmDialog({
   open,
   onOpenChange,
   title,
