@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { PRODUCT_NAME } from "@/brand";
@@ -13,7 +13,7 @@ import { CreditsBar } from "./CreditsBar";
 import { MobileNavDrawer } from "./MobileNavDrawer";
 import { ShellNavCollapseToggle, ShellNavTooltipProvider } from "./ShellNavRailUi";
 
-export function RoboflowNav() {
+export function ShellNav() {
   const { t } = useTranslation("nav");
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = useShellNavStore((s) => s.collapsed);

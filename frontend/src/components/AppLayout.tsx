@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Outlet, useLocation } from "react-router-dom";
 import { PageTransition } from "@/components/motion/PageTransition";
-import { RoboflowNav } from "@/components/shell/RoboflowNav";
+import { ShellNav } from "@/components/shell/ShellNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
 import { connectSocket, disconnectSocket } from "@/socket/socketClient";
 import {
@@ -64,7 +64,7 @@ export function AppLayout() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
-      {mode !== "workflowEditor" && !copilotPage && <RoboflowNav />}
+      {mode !== "workflowEditor" && !copilotPage && <ShellNav />}
       <main className={mainClassName}>
         <AnimatePresence mode="wait">
           <PageTransition
