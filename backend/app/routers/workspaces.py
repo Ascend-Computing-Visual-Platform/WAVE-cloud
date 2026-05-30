@@ -1,16 +1,20 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.db_models import (
+    Dataset,
     Project,
+    ProjectCollaborator,
     SavedWorkflow,
+    TeamProjectPermission,
+    TrainingJob,
     User,
     Workspace,
     WorkspaceInvite,
@@ -22,12 +26,14 @@ from app.routers._workspace_utils import (
     normalize_slug,
     require_workspace_admin,
     require_workspace_member,
+    require_workspace_owner,
     workspace_counts,
 )
 from app.schemas.workspace import (
     InviteCreate,
     MemberAdd,
     WorkspaceCreate,
+    WorkspaceDelete,
     WorkspaceUpdate,
 )
 from app.schemas.workspace_tier import WorkspaceTierConfigUpdate, WorkspaceTierUpdate
@@ -164,6 +170,25 @@ def update_workspace(
     db.commit()
     db.refresh(ws)
     return {"ok": True, "data": _workspace_dict(ws)}
+
+
+@router.delete("/{slug}")
+def delete_workspace_route(
+    slug: str,
+    body: WorkspaceDelete,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_owner(db, ws, user.id)
+    if workspace_service.count_user_workspaces(db, user.id) <= 1:
+        raise HTTPException(status_code=400, detail="无法删除您唯一的工作区")
+    confirmed = body.confirm_name.strip().casefold()
+    if not confirmed or confirmed != ws.display_name.strip().casefold():
+        raise HTTPException(status_code=400, detail="工作区名称不匹配，请重新输入")
+    workspace_service.delete_workspace(db, ws)
+    db.commit()
+    return {"ok": True, "data": {"deleted": True, "slug": slug}}
 
 
 @router.get("/{slug}/tier")
@@ -373,6 +398,37 @@ def _workspace_project_ids(db: Session, workspace_id: int) -> list[int]:
     return list(rows)
 
 
+def _trash_days_remaining(deleted_at: datetime | None) -> int | None:
+    aware = _as_utc_aware(deleted_at)
+    if not aware:
+        return None
+    expires = aware + timedelta(days=30)
+    return max(0, (expires - datetime.now(UTC)).days)
+
+
+def _user_email(db: Session, user_id: int | None) -> str | None:
+    if user_id is None:
+        return None
+    user = db.get(User, user_id)
+    return user.email if user else None
+
+
+def _purge_archived_project(db: Session, project: Project) -> None:
+    pid = project.id
+    db.execute(
+        update(Dataset).where(Dataset.wave_project_id == pid).values(wave_project_id=None)
+    )
+    db.execute(
+        update(TrainingJob)
+        .where(TrainingJob.wave_project_id == pid)
+        .values(wave_project_id=None)
+    )
+    db.execute(delete(SavedWorkflow).where(SavedWorkflow.project_id == pid))
+    db.execute(delete(TeamProjectPermission).where(TeamProjectPermission.project_id == pid))
+    db.execute(delete(ProjectCollaborator).where(ProjectCollaborator.project_id == pid))
+    db.delete(project)
+
+
 @router.get("/{slug}/trash")
 def list_workspace_trash(
     slug: str,
@@ -409,6 +465,7 @@ def list_workspace_trash(
             "url_slug": r.url_slug,
             "name": r.name,
             "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
+            "days_remaining": _trash_days_remaining(r.deleted_at),
         }
         for r in rows
     ]
@@ -419,6 +476,8 @@ def list_workspace_trash(
             "slug": p.slug,
             "name": p.name,
             "deleted_at": p.archived_at.isoformat() if p.archived_at else None,
+            "deleted_by_email": _user_email(db, p.created_by),
+            "days_remaining": _trash_days_remaining(p.archived_at),
         }
         for p in archived_projects
     )
@@ -472,4 +531,47 @@ def restore_trash_item(
             "ok": True,
             "data": {"restored": True, "type": item_type, "id": item_id},
         }
+    raise HTTPException(status_code=400, detail="不支持的资源类型")
+
+
+@router.delete("/{slug}/trash/{item_type}/{item_id}")
+def purge_trash_item(
+    slug: str,
+    item_type: str,
+    item_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    if item_type == "workflow":
+        row = db.scalar(
+            select(SavedWorkflow).where(
+                SavedWorkflow.id == item_id,
+                SavedWorkflow.owner_id == user.id,
+                SavedWorkflow.deleted_at.isnot(None),
+            )
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="回收站中未找到该项")
+        project_ids = _workspace_project_ids(db, ws.id)
+        scope = row.project_id is None or row.project_id in project_ids
+        if not scope:
+            raise HTTPException(status_code=403, detail="无权删除该项")
+        db.delete(row)
+        db.commit()
+        return {"ok": True, "data": {"purged": True, "type": item_type, "id": item_id}}
+    if item_type == "project":
+        project = db.scalar(
+            select(Project).where(
+                Project.id == int(item_id),
+                Project.workspace_id == ws.id,
+                Project.archived_at.isnot(None),
+            )
+        )
+        if not project:
+            raise HTTPException(status_code=404, detail="回收站中未找到该项目")
+        _purge_archived_project(db, project)
+        db.commit()
+        return {"ok": True, "data": {"purged": True, "type": item_type, "id": item_id}}
     raise HTTPException(status_code=400, detail="不支持的资源类型")
