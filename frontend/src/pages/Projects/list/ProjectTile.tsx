@@ -61,7 +61,7 @@ export function ProjectTile({
       data-url={project.slug}
       id={`dataset_${project.id}`}
       data-id={project.id}
-      tabIndex={100}
+      tabIndex={0}
       role="link"
       aria-label={project.name}
       onClick={handleTileActivate}
@@ -127,8 +127,10 @@ export function ProjectTile({
 
         <div
           className="actions align-end"
+          role="presentation"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <div className="project-tile-menu">
             <ProjectTileMenu
@@ -140,7 +142,7 @@ export function ProjectTile({
             />
           </div>
           <div className="check" aria-hidden>
-            <label htmlFor={`checkbox_${project.id}`}>
+            <label htmlFor={`checkbox_${project.id}`} aria-label={project.name}>
               <input
                 type="checkbox"
                 id={`checkbox_${project.id}`}
