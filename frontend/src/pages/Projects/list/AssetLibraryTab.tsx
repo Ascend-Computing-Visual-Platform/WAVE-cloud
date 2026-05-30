@@ -115,8 +115,8 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
-                className="h-9 shrink-0 rounded-[var(--radius-full)] shadow-none"
+                size="toolbar"
+                className="shrink-0"
                 onClick={() => notifyComingSoon(t("assetLibrary.export"))}
               >
                 <i className="far fa-download" aria-hidden />
@@ -128,7 +128,8 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
           <div className="flex flex-row flex-wrap justify-between gap-2">
             <div className="flex flex-row flex-wrap gap-1.5">
               <Input
-                className={cn("h-9 w-44 rounded-[var(--radius-sm)] text-sm shadow-none", pe.outline)}
+                variant="outlined"
+                className="h-9 w-44 text-sm shadow-none"
                 placeholder={t("assetLibrary.filterFilename")}
                 value={filenameFilter}
                 onChange={(e) => setFilenameFilter(e.target.value)}
