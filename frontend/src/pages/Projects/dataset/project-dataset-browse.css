@@ -13,7 +13,6 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-bottom: 1px solid var(--outline-variant);
   background: var(--background);
   padding-left: 1rem;
   padding-right: 1rem;

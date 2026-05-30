@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { listProjects } from "@/api/projects";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { ProjectSummary } from "@/types/workspace";
@@ -18,7 +18,6 @@ export function ProjectDatasetPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const state = (location.state as LocationState | null) ?? {};
   const workspaceSlug = search.get("workspace") ?? undefined;
 
@@ -52,10 +51,9 @@ export function ProjectDatasetPage() {
     };
   }, [projectSlug, workspaceSlug]);
 
-  function goToUpload() {
-    const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
-    void navigate(`/projects/${projectSlug}/upload${ws}`);
-  }
+  const uploadHref = `/projects/${projectSlug}/upload${
+    workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : ""
+  }`;
 
   if (!projectSlug) {
     return <Navigate to="/projects" replace />;
@@ -89,7 +87,7 @@ export function ProjectDatasetPage() {
       </ShellSecondarySidebar>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <DatasetBrowseView images={dataset.images} onUpload={goToUpload} />
+        <DatasetBrowseView images={dataset.images} uploadHref={uploadHref} />
       </div>
     </div>
   );
