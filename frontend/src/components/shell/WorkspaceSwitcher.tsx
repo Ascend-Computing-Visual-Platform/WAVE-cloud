@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { useWorkspaceSwitcher } from "./useWorkspaceSwitcher";
-import { WorkspaceSwitcherPanel, workspaceMemberLabel } from "./WorkspaceSwitcherPanel";
+import { WorkspaceSwitcherPanel } from "./WorkspaceSwitcherPanel";
+import { workspaceMemberLabel } from "./workspaceMemberLabel";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
