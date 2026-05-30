@@ -127,4 +127,3 @@ export function ProjectListGridSkeleton({ showFolders = true }: { showFolders?: 
   );
 
 }
-

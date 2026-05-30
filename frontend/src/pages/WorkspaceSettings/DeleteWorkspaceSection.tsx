@@ -19,10 +19,7 @@ export function DeleteWorkspaceSection() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (!wsSlug) {
-      setLoaded(true);
-      return;
-    }
+    if (!wsSlug) return;
     let cancelled = false;
     void Promise.all([getWorkspace(wsSlug), listWorkspaces()])
       .then(([ws, list]) => {
@@ -65,7 +62,7 @@ export function DeleteWorkspaceSection() {
     }
   }
 
-  if (!loaded || !wsSlug || myRole !== "owner") {
+  if (!wsSlug || !loaded || myRole !== "owner") {
     return null;
   }
 
