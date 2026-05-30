@@ -5,7 +5,7 @@ import {
   tp,
   type ProjectSortOption,
 } from "../shared/projectI18nUtils";
-import type { AnnotationJobTimelineEvent } from "./annotationTimelineTypes";
+import type { AnnotationJobTimelineEvent } from "./AnnotationJobTimelineView";
 
 export type SortOption = ProjectSortOption;
 
