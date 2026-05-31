@@ -1,4 +1,9 @@
-import { m3 } from "@/lib/m3Classes";
+import { m3 } from "@/lib/m3SurfaceClasses";
+import {
+  m3SegmentedItemActiveClassName,
+  m3SegmentedItemClassName,
+  m3SegmentedTrackClassName,
+} from "@/lib/m3SegmentedClasses";
 
 /** 项目工作区 M3 表面与排版（共享条目见 `m3`） */
 export const pe = {
@@ -11,13 +16,10 @@ export const pe = {
     "flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-full)] px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)]",
   segmentedItemActive:
     "bg-card text-foreground shadow-sm ring-1 ring-[var(--outline-variant)]",
-  /** M3 紧凑分段控件（工具栏 / 子 Tab） */
-  m3SegmentedTrack:
-    "inline-flex max-w-full gap-0.5 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] p-0.5",
-  m3SegmentedItem:
-    "rounded-[var(--radius-full)] px-2.5 py-1 text-xs font-medium tracking-wide text-[var(--menu-list-item-fg)] transition-[background-color,color] duration-200 hover:bg-[var(--state-hover)]",
-  m3SegmentedItemActive:
-    "bg-secondary text-secondary-foreground shadow-none hover:bg-secondary",
+  /** M3 紧凑分段控件（工具栏 / 子 Tab；与 m3SegmentedClasses 同源） */
+  m3SegmentedTrack: m3SegmentedTrackClassName,
+  m3SegmentedItem: m3SegmentedItemClassName,
+  m3SegmentedItemActive: m3SegmentedItemActiveClassName,
   m3SwitchLabel: "text-xs font-medium leading-none text-muted-foreground",
   listItem:
     "relative flex w-full cursor-pointer flex-row items-start gap-3 border-t border-[var(--outline-variant)] px-4 py-4 text-left transition-colors hover:bg-[var(--state-hover)] lg:px-5",

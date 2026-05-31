@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Label } from "@/components/ui/label";
-import { m3 } from "@/lib/m3Classes";
+import { m3 } from "@/lib/m3SurfaceClasses";
 import { cn } from "@/lib/utils";
 import { Input, type InputProps } from "./Input";
 

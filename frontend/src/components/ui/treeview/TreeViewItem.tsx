@@ -24,7 +24,7 @@ export function TreeViewItem<T extends object = object>({
   const selected = selectedId === item.id;
 
   return (
-    <li role="treeitem" aria-expanded={hasChildren ? expanded : undefined} aria-selected={selected}>
+    <li role="treeitem" aria-expanded={hasChildren ? expanded : undefined}>
       <button
         type="button"
         disabled={item.disabled}
