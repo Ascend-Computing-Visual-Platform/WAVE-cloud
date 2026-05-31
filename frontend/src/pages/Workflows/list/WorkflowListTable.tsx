@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import { truncateChars } from "@/lib/utils";
 import type { WorkflowSummary } from "@/api/workflows";
@@ -7,45 +8,44 @@ import { cn } from "@/lib/utils";
 
 const WORKFLOW_NAME_MAX = 64;
 
-const columns: GridColDef<WorkflowSummary>[] = [
-  {
-    field: "name",
-    headerName: "工作流名称",
-    flex: 1,
-    minWidth: 200,
-    renderCell: ({ row }) => {
-      const href = `/workflows/${encodeURIComponent(row.url_slug)}`;
-      const label = truncateChars(row.name, WORKFLOW_NAME_MAX);
-      return (
-        <Link
-          to={href}
-          className={cn(
-            "group/link flex h-full w-full max-w-full flex-row items-center gap-1.5 font-normal no-underline",
-            "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-          )}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <span className="min-w-0 truncate group-hover/link:text-primary group-hover/link:underline">
-            {label}
-          </span>
-          <i
-            className="far fa-arrow-right flex-none text-[10px] text-primary opacity-0 transition-opacity group-hover/link:opacity-100"
-            aria-hidden
-          />
-        </Link>
-      );
-    },
-  },
-  {
-    field: "updated_at",
-    headerName: "最近更新",
-    width: 160,
-    valueFormatter: (value) =>
-      value ? formatRelativeTime(String(value)) : "—",
-  },
-];
-
 export function WorkflowListTable({ workflows }: { workflows: WorkflowSummary[] }) {
+  const navigate = useNavigate();
+
+  const columns = useMemo((): GridColDef<WorkflowSummary>[] => {
+    return [
+      {
+        field: "name",
+        headerName: "工作流名称",
+        flex: 1,
+        minWidth: 200,
+        renderCell: ({ row }) => {
+          const label = truncateChars(row.name, WORKFLOW_NAME_MAX);
+          return (
+            <span
+              className={cn(
+                "group/link flex h-full w-full max-w-full flex-row items-center gap-1.5 font-normal",
+                "text-foreground hover:text-primary",
+              )}
+            >
+              <span className="min-w-0 truncate group-hover/link:underline">{label}</span>
+              <i
+                className="far fa-arrow-right flex-none text-[10px] text-primary opacity-0 transition-opacity group-hover/link:opacity-100"
+                aria-hidden
+              />
+            </span>
+          );
+        },
+      },
+      {
+        field: "updated_at",
+        headerName: "最近更新",
+        width: 160,
+        valueFormatter: (value) =>
+          typeof value === "string" ? formatRelativeTime(value) : "—",
+      },
+    ];
+  }, []);
+
   return (
     <div id="workflowsContainer" className="w-full pb-4">
       <DataGrid
@@ -57,6 +57,9 @@ export function WorkflowListTable({ workflows }: { workflows: WorkflowSummary[] 
         rowHeight={40}
         columnHeaderHeight={44}
         className="mm-table"
+        onRowClick={({ row }) => {
+          void navigate(`/workflows/${encodeURIComponent(row.url_slug)}`);
+        }}
       />
     </div>
   );
