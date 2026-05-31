@@ -1,16 +1,27 @@
-import { Chip } from "@/components/ui/Chip";
+import { Chip } from "@/components/ui/chip";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { UpgradeFeatureCard } from "./UpgradeFeatureCard";
 
-const DEMO_DEVICES = [
-  { status: "running", name: "Device 1", type: "NVIDIA Jetson", container: "Container 1", version: "1.0", updated: "2023-10-01" },
-  { status: "running", name: "Device 2", type: "NVIDIA Jetson", container: "Container 1", version: "1.0", updated: "2023-10-01" },
-  { status: "paused", name: "Device 3", type: "NVIDIA Jetson", container: "Container 2", version: "1.1", updated: "2023-09-15" },
-  { status: "paused", name: "Device 4", type: "NVIDIA Jetson", container: "Container 2", version: "1.1", updated: "2023-09-15" },
-  { status: "stopped", name: "Device 5", type: "NVIDIA Jetson", container: "Container 3", version: "1.2", updated: "2023-08-20" },
-  { status: "stopped", name: "Device 6", type: "NVIDIA Jetson", container: "Container 3", version: "1.2", updated: "2023-08-20" },
-] as const;
+type DeviceRow = {
+  id: string;
+  status: "running" | "paused" | "stopped";
+  name: string;
+  type: string;
+  container: string;
+  version: string;
+  updated: string;
+};
 
-function statusChip(status: (typeof DEMO_DEVICES)[number]["status"]) {
+const DEMO_DEVICES: DeviceRow[] = [
+  { id: "1", status: "running", name: "Device 1", type: "NVIDIA Jetson", container: "Container 1", version: "1.0", updated: "2023-10-01" },
+  { id: "2", status: "running", name: "Device 2", type: "NVIDIA Jetson", container: "Container 1", version: "1.0", updated: "2023-10-01" },
+  { id: "3", status: "paused", name: "Device 3", type: "NVIDIA Jetson", container: "Container 2", version: "1.1", updated: "2023-09-15" },
+  { id: "4", status: "paused", name: "Device 4", type: "NVIDIA Jetson", container: "Container 2", version: "1.1", updated: "2023-09-15" },
+  { id: "5", status: "stopped", name: "Device 5", type: "NVIDIA Jetson", container: "Container 3", version: "1.2", updated: "2023-08-20" },
+  { id: "6", status: "stopped", name: "Device 6", type: "NVIDIA Jetson", container: "Container 3", version: "1.2", updated: "2023-08-20" },
+];
+
+function statusChip(status: DeviceRow["status"]) {
   if (status === "running") {
     return (
       <Chip color="muted" className="gap-1 bg-secondary text-secondary-foreground">
@@ -34,6 +45,20 @@ function statusChip(status: (typeof DEMO_DEVICES)[number]["status"]) {
     </Chip>
   );
 }
+
+const columns: GridColDef<DeviceRow>[] = [
+  {
+    field: "status",
+    headerName: "状态",
+    width: 120,
+    renderCell: ({ row }) => statusChip(row.status),
+  },
+  { field: "name", headerName: "名称", flex: 1, minWidth: 100 },
+  { field: "type", headerName: "类型", width: 140 },
+  { field: "container", headerName: "容器", width: 120 },
+  { field: "version", headerName: "版本", width: 80 },
+  { field: "updated", headerName: "更新时间", width: 120 },
+];
 
 export function DeployEdgePanel() {
   return (
@@ -65,32 +90,7 @@ export function DeployEdgePanel() {
             将模型部署到 NVIDIA Jetson，在边缘运行推理。
           </p>
         </div>
-        <div className="overflow-hidden rounded-lg border border-border">
-          <table className="w-full border-collapse text-sm">
-            <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">状态</th>
-                <th className="px-4 py-3 font-medium">名称</th>
-                <th className="px-4 py-3 font-medium">类型</th>
-                <th className="px-4 py-3 font-medium">容器</th>
-                <th className="px-4 py-3 font-medium">版本</th>
-                <th className="px-4 py-3 font-medium">更新时间</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DEMO_DEVICES.map((d) => (
-                <tr key={d.name} className="border-t border-border">
-                  <td className="px-4 py-3">{statusChip(d.status)}</td>
-                  <td className="px-4 py-3 text-foreground">{d.name}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{d.type}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{d.container}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{d.version}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{d.updated}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataGrid rows={DEMO_DEVICES} columns={columns} autoHeight hideFooter />
       </div>
     </div>
   );

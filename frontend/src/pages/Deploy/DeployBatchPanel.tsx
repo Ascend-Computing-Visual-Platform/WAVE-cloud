@@ -1,13 +1,27 @@
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+
+type BatchJobRow = { id: string; name: string; status: string; notify: string; workflow: string };
+
+const EMPTY_ROWS: BatchJobRow[] = [];
+
+const columns: GridColDef<BatchJobRow>[] = [
+  { field: "name", headerName: "名称", flex: 1, minWidth: 120 },
+  { field: "status", headerName: "状态", width: 100 },
+  { field: "notify", headerName: "通知", width: 120 },
+  { field: "workflow", headerName: "工作流", flex: 1, minWidth: 140 },
+  {
+    field: "id",
+    headerName: "操作",
+    type: "actions",
+    width: 80,
+    align: "center",
+    headerAlign: "center",
+    sortable: false,
+    renderCell: () => <span className="text-muted-foreground">—</span>,
+  },
+];
 
 export function DeployBatchPanel() {
   return (
@@ -28,54 +42,15 @@ export function DeployBatchPanel() {
         </Button>
       </div>
 
-      <Card padding={false} className="overflow-hidden">
-        <table className="w-full border-collapse text-sm">
-          <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">名称</th>
-              <th className="px-4 py-3 font-medium">状态</th>
-              <th className="px-4 py-3 font-medium">通知</th>
-              <th className="px-4 py-3 font-medium">工作流</th>
-              <th className="px-4 py-3 text-center font-medium">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="px-4 py-8 text-center text-muted-foreground" colSpan={5}>
-                暂无批处理任务
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </Card>
-
-      <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-muted-foreground">
-        <span>显示 0 至 0，共 0 个任务</span>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <label htmlFor="batch-page-size">每页</label>
-            <Select defaultValue="25" disabled>
-              <SelectTrigger id="batch-page-size" size="sm" className="h-8 w-20">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="25">25</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-                <SelectItem value="100">100</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="icon-sm" variant="ghost" disabled aria-label="上一页">
-              <i className="far fa-arrow-left" aria-hidden />
-            </Button>
-            <span>第 1 页</span>
-            <Button size="icon-sm" variant="ghost" disabled aria-label="下一页">
-              <i className="far fa-arrow-right" aria-hidden />
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DataGrid
+        rows={EMPTY_ROWS}
+        columns={columns}
+        pagination
+        pageSizeOptions={[25, 50, 100]}
+        initialState={{ pagination: { paginationModel: { pageSize: 25, page: 0 } } }}
+        localeText={{ noRowsLabel: "暂无批处理任务" }}
+        autoHeight
+      />
     </div>
   );
 }
