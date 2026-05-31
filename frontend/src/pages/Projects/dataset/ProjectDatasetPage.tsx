@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { listProjects } from "@/api/projects";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectSummary } from "@/types/workspace";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
