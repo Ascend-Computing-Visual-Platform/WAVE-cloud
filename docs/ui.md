@@ -92,9 +92,9 @@
 
 | 模式 | 实现 | 示例 |
 |------|------|------|
-| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`LineTabs`](../frontend/src/components/ui/LineTabs.tsx) `variant="underline"`；Vision Events 经 [`VisionEventsTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx) |
+| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`LineTabs`](../frontend/src/components/ui/line-tabs/LineTabs.tsx) `variant="underline"`；Vision Events 经 [`VisionEventsTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx) |
 | 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | `LineTabs` `variant="segmented"`（工作流 / API / 边缘接入） |
-| 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/EmptyState.tsx) |
+| 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/empty-state/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/empty-state/EmptyState.tsx) |
 
 排版与表面 class 常量：[`visionEventsUiClasses.ts`](../frontend/src/pages/VisionEvents/visionEventsUiClasses.ts)（`ve` 对象；`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
 
@@ -126,7 +126,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ## 3. 按钮（M3 × shadcn）
 
-[`button-variants.ts`](../frontend/src/components/ui/button-variants.ts)：`rounded-full`，`shadow-none`。
+[`button-variants.ts`](../frontend/src/components/ui/button/button-variants.ts)：`rounded-full`，`shadow-none`。
 
 | `variant` | M3 形态 |
 |-----------|---------|
@@ -151,13 +151,39 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | 按钮 | `@/components/ui/button`（`size="toolbar"` 用于工具栏） |
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
 | 共享 M3 表面/排版 | `@/lib/m3SurfaceClasses`（`m3`）；域模块 `pe` / `ve` spread 后扩展 |
-| M3 Select | `@/components/ui/M3Select` + `@/lib/m3SelectClasses` |
+| M3 Select | `@/components/ui/select`（`M3Select`）+ `@/lib/m3SelectClasses` |
 | 表单输入 | `Input` `variant="outlined"`（[`m3InputClasses`](../frontend/src/lib/m3InputClasses.ts)）；`Textarea`；裸 `Select` 或 `M3Select` |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
 | 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
 | 页面 Tab | `LineTabs`（underline / segmented） |
 | 插图空状态 | `EmptyStateHero` |
 | 通知 | `sonner` |
+
+### 4.1 MUI X 风格（无 `@mui` 依赖）
+
+MD3 未覆盖的**数据密集组件**采用与 [@mui/x](https://mui.com/x/) 对齐的 **API 命名与组合方式**，实现仍为 Radix + Tailwind + 项目令牌（见 [`m3DataGridClasses.ts`](../frontend/src/lib/m3DataGridClasses.ts)）。
+
+| 能力 | 导入路径 | 对齐的 MUI X 概念 |
+|------|----------|-------------------|
+| 数据表格 | `@/components/ui/datagrid` | `DataGrid`、`GridColDef`、`renderCell`、`pagination` |
+| 树形列表 | `@/components/ui/treeview` | `SimpleTreeView` / `TreeViewBaseItem` |
+| 虚拟滚动 | `@/components/ui/virtualizer` | 固定行高列表/网格窗口化 |
+| 图表 | `@/components/ui/charts` | `LineChart` / `BarChart` / `PieChart` + `dataset` / `series` |
+| 日期 | `@/components/ui/datepicker` | `DatePicker` / `DateRangePicker` |
+
+**DataGrid 示例**（列定义与官方相同思路，样式走 M3 surface）：
+
+```tsx
+const columns: GridColDef<Row>[] = [
+  { field: "name", headerName: "名称", flex: 1 },
+  { field: "updated_at", headerName: "更新", width: 160, valueFormatter: (v) => formatTime(String(v)) },
+  { field: "id", type: "actions", width: 48, renderCell: ({ row }) => <RowMenu row={row} /> },
+];
+
+<DataGrid rows={rows} columns={columns} getRowId={(r) => r.id} onRowClick={({ row }) => open(row)} />
+```
+
+仍使用 `table.tsx` 仅作 DataGrid 内部实现；页面列表应优先 `DataGrid`，避免手写 `<table>`。
 
 添加 shadcn 组件：
 

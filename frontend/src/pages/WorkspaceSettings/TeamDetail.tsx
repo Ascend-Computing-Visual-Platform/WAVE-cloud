@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, startTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, startTransition } from "react";
 import { Link, useParams } from "react-router-dom";
 import { listProjects } from "@/api/projects";
 import {
@@ -9,6 +9,9 @@ import {
   type TeamMemberRow,
 } from "@/api/teams";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { Button } from "@/components/ui/button";
+import { M3Select } from "@/components/ui/select";
 import type { ProjectItem, TeamItem, TeamProjectPerm } from "@/types/workspace";
 
 const PERM_OPTIONS = [
@@ -69,6 +72,26 @@ export function TeamDetailPage() {
 
   const permBySlug = Object.fromEntries(perms.map((x) => [x.project_slug, x.permission]));
 
+  const permColumns = useMemo((): GridColDef<TeamProjectPerm>[] => {
+    return [
+      { field: "project_name", headerName: "项目", flex: 1, minWidth: 160 },
+      {
+        field: "permission",
+        headerName: "权限",
+        width: 200,
+        sortable: false,
+        renderCell: ({ row }) => (
+          <M3Select
+            value={row.permission}
+            onValueChange={(v) => void onPermChange(row.project_slug, v)}
+            options={PERM_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            triggerClassName="h-9 min-w-[8rem]"
+          />
+        ),
+      },
+    ];
+  }, [wsSlug, teamSlug]);
+
   if (!wsSlug) {
     return (
       <div className={settingsPageClass}>
@@ -95,57 +118,37 @@ export function TeamDetailPage() {
         ))}
       </ul>
       <h2 className="mt-8 text-sm font-semibold text-foreground">项目权限</h2>
-      <table className="mt-2 w-full text-sm">
-        <thead className="text-muted-foreground">
-          <tr>
-            <th className="py-2 text-left">项目</th>
-            <th>权限</th>
-          </tr>
-        </thead>
-        <tbody>
-          {perms.map((row) => (
-            <tr key={row.project_slug} className="border-t border-border">
-              <td className="py-2 text-foreground">{row.project_name}</td>
-              <td>
-                <select
-                  className="rounded-md border border-border bg-card px-2 py-1 text-foreground"
-                  value={row.permission}
-                  onChange={(e) => void onPermChange(row.project_slug, e.target.value)}
-                >
-                  {PERM_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mt-4 flex gap-2">
-        <select
-          className="rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground"
-          value={addProjectSlug}
-          onChange={(e) => setAddProjectSlug(e.target.value)}
-        >
-          <option value="">+ 添加项目访问权</option>
-          {allProjects
-            .filter((p) => !permBySlug[p.slug])
-            .map((p) => (
-              <option key={p.slug} value={p.slug}>
-                {p.name}
-              </option>
-            ))}
-        </select>
-        <button
+      <div className="mt-2">
+        <DataGrid
+          rows={perms}
+          columns={permColumns}
+          getRowId={(row) => row.project_slug}
+          autoHeight
+          hideFooter
+        />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <M3Select
+          value={addProjectSlug || "_placeholder"}
+          onValueChange={(v) => setAddProjectSlug(v === "_placeholder" ? "" : v)}
+          aria-label="添加项目访问权"
+          triggerClassName="min-w-[12rem]"
+          options={[
+            { value: "_placeholder", label: "+ 添加项目访问权" },
+            ...allProjects
+              .filter((p) => !permBySlug[p.slug])
+              .map((p) => ({ value: p.slug, label: p.name })),
+          ]}
+        />
+        <Button
           type="button"
-          className="rounded-md border border-border px-3 py-1 text-sm text-foreground hover:bg-[var(--state-hover)]"
+          variant="outline"
+          size="sm"
           disabled={!addProjectSlug}
           onClick={() => void onPermChange(addProjectSlug, "read").then(() => setAddProjectSlug(""))}
         >
           添加
-        </button>
+        </Button>
       </div>
     </div>
   );

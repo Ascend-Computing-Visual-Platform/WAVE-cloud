@@ -119,13 +119,15 @@ export function PlanTierSection({
             {PREPAID_PACKS.map((p, i) => {
               const active = selectedPack === i;
               return (
-                <button
+                <Button
                   key={p.credits}
                   type="button"
+                  variant={active ? "secondary" : "outline"}
+                  size="sm"
                   aria-pressed={active}
                   className={cn(
-                    "flex min-w-[4.5rem] flex-1 flex-col items-center rounded-full border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground transition-[background-color,color] duration-200 hover:bg-[var(--state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active && "border-primary bg-primary/10 text-foreground",
+                    "h-auto min-w-[4.5rem] flex-1 flex-col rounded-full px-3 py-2.5 font-normal",
+                    active && "border-primary bg-primary/10",
                   )}
                   onClick={() => onSelectPack(i)}
                 >
@@ -136,7 +138,7 @@ export function PlanTierSection({
                     ) : null}
                     <span className="font-medium text-foreground">${p.price}</span>
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -161,14 +163,16 @@ export function PlanTierSection({
             <p className="font-medium text-foreground">{t("workspaceLimitedUsage")}</p>
             <p className="mt-1">
               {t("usageBlockedDesc")}{" "}
-              <button
+              <Button
                 type="button"
-                className="font-medium text-primary underline-offset-2 hover:underline"
+                variant="link"
+                size="sm"
+                className="inline h-auto p-0 font-medium"
                 onClick={() => notifyComingSoon(tc("upgrade"))}
               >
                 {t("upgradeNow")}
                 <i className="far fa-arrow-right ml-0.5 text-xs" aria-hidden />
-              </button>
+              </Button>
             </p>
           </div>
         </div>

@@ -2,15 +2,9 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/Chip";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { M3Select } from "@/components/ui/select";
 import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
 import { cn } from "@/lib/utils";
 import {
@@ -68,18 +62,12 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
       </div>
       <div className={cn("mt-4 flex items-center gap-2", !model.variants && "justify-stretch")}>
         {model.variants ? (
-          <Select value={variant} onValueChange={setVariant}>
-            <SelectTrigger size="sm" className="h-9 flex-1 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {model.variants.map((v) => (
-                <SelectItem key={v} value={v}>
-                  {v}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <M3Select
+            value={variant}
+            onValueChange={setVariant}
+            triggerClassName="h-9 flex-1 text-xs"
+            options={model.variants.map((v) => ({ value: v, label: v }))}
+          />
         ) : null}
         <Button
           type="button"
@@ -133,21 +121,19 @@ export function OpenSourceModelsSection({
           placeholder="搜索模型…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-9 max-w-xs text-sm"
+          size="sm"
+          className="max-w-xs"
         />
-        <Select value={task} onValueChange={(v) => setTask(v as ModelTask | "all")}>
-          <SelectTrigger size="sm" className="h-9 min-w-[140px] gap-2 text-sm">
-            <span className="text-muted-foreground">任务</span>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MODEL_TASKS.map((t) => (
-              <SelectItem key={t} value={t}>
-                {TASK_LABELS[t]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <M3Select
+          value={task}
+          onValueChange={(v) => setTask(v as ModelTask | "all")}
+          prefix={<span className="text-muted-foreground">任务</span>}
+          triggerClassName="min-w-[140px]"
+          options={MODEL_TASKS.map((taskKey) => ({
+            value: taskKey,
+            label: TASK_LABELS[taskKey],
+          }))}
+        />
       </div>
 
       {filtered.length === 0 ? (

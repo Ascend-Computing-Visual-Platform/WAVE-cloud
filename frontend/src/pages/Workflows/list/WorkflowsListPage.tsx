@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SearchInput } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
 import { WorkflowListCard } from "./WorkflowListCard";
 import { WorkflowListTable, WorkflowListTableSkeleton } from "./WorkflowListTable";
@@ -83,20 +83,13 @@ export function WorkflowsListPage() {
         </div>
 
         <div className="z-30 flex flex-wrap items-center gap-2">
-          <label htmlFor="workflows-search" className="relative flex items-center">
-            <i
-              className="far fa-search pointer-events-none absolute left-3 text-sm text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              id="workflows-search"
-              className="h-10 w-full rounded-full pl-9 sm:w-80"
-              placeholder="按名称、ID 或 URL 搜索"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
+          <SearchInput
+            id="workflows-search"
+            containerClassName="sm:w-80"
+            placeholder="按名称、ID 或 URL 搜索"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
           <Button
             type="button"
             variant="outline"

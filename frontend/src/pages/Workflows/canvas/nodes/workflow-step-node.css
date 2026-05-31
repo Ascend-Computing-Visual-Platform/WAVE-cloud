@@ -173,7 +173,7 @@
 .workflow-step-node .workflow-form-fields input:not([type]):not([class*="__input"]) {
   height: 32px;
   min-height: 32px;
-  border-radius: 6px;
+  border-radius: var(--radius-full);
   font-size: 12px !important;
 }
 

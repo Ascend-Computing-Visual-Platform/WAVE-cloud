@@ -1,12 +1,12 @@
 import { cn } from "@/lib/utils";
+import { m3ButtonControlShellClassName } from "@/lib/m3ButtonClasses";
 
 /** M3 outlined select trigger (Font Awesome chevron; hide default Lucide icon). */
 export const m3SelectTriggerClassName = cn(
-  "h-9 min-w-[7.5rem] gap-2 rounded-[var(--radius-sm)] border bg-background px-3 shadow-none",
-  "border-[var(--outline-variant)]",
-  "text-sm font-medium text-foreground",
-  "hover:bg-[var(--state-hover)]",
-  "focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20",
+  m3ButtonControlShellClassName,
+  "h-9 px-3 text-sm",
+  "rounded-[var(--radius-sm)]",
+  "min-w-[7.5rem] justify-between",
   "[&>svg.lucide-chevron-down]:hidden",
 );
 
@@ -17,6 +17,10 @@ export const m3SelectContentClassName = cn(
 export const m3SelectItemClassName = cn(
   "cursor-pointer rounded-[var(--radius-sm)] py-2 pl-2 pr-8 text-sm",
   "focus:bg-[var(--state-hover)] focus:text-foreground",
+);
+
+export const m3SelectTriggerCompactClassName = cn(
+  "h-7 min-w-0 gap-1 px-2 text-xs",
 );
 
 export const m3SelectChevronClassName =

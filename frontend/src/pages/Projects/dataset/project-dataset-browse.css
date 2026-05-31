@@ -41,9 +41,9 @@
   height: 2.25rem;
   width: 100%;
   align-items: center;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-full);
   border: 1px solid var(--outline-variant);
-  background: var(--surface-container-high);
+  background: var(--background);
   padding-left: 0.75rem;
   padding-right: 5.5rem;
   font-family: ui-monospace, monospace;

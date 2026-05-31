@@ -54,7 +54,7 @@ export function DeleteWorkspaceSection() {
         setActiveWorkspaceId(remaining[0].slug);
         void navigate("/workspace-settings/trash");
       } else {
-        void navigate("/workspaces");
+        void navigate("/home");
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("deleteWorkspaceFailed"));

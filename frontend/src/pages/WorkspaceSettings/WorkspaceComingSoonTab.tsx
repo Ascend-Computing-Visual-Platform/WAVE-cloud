@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export function WorkspaceComingSoonTab({
   title,

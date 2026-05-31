@@ -10,7 +10,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-} from "@/components/ui/ResizablePanels";
+} from "@/components/ui/layout";
 import { ProjectTemplateCodeEditor } from "./ProjectTemplateCodeEditor";
 import "./project-template-data-panel.css";
 

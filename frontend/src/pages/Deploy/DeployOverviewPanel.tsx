@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, startTransition } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, startTransition } from "react";
+import { Link, useNavigate, type NavigateFunction } from "react-router-dom";
 import { toast } from "sonner";
 import { createDeployKey, listDeployKeys } from "@/api/deploy";
 import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { cn } from "@/lib/utils";
 import type { DeployTab } from "./deployConfig";
 
@@ -44,12 +45,73 @@ function formatEditedAt(iso: string | null): string {
   return `约 ${days} 天前`;
 }
 
+function buildDeployWorkflowColumns(
+  navigate: NavigateFunction,
+): GridColDef<WorkflowSummary>[] {
+  return [
+    {
+      field: "name",
+      headerName: "名称",
+      flex: 1,
+      minWidth: 200,
+      renderCell: ({ row }) => (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="group flex h-auto min-w-0 items-center justify-start gap-3 p-0 font-normal"
+          onClick={(e) => {
+            e.stopPropagation();
+            void navigate(`/workflows/${row.url_slug}`);
+          }}
+        >
+          <i className="far fa-network-wired shrink-0 text-muted-foreground" aria-hidden />
+          <span className="truncate font-medium text-foreground group-hover:underline">
+            {row.name}
+          </span>
+        </Button>
+      ),
+    },
+    {
+      field: "updated_at",
+      headerName: "编辑时间",
+      width: 128,
+      valueFormatter: (v) => formatEditedAt(v as string | null),
+    },
+    {
+      field: "id",
+      headerName: "",
+      type: "actions",
+      width: 80,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <Button
+          size="icon-sm"
+          variant="tonal"
+          aria-label="部署"
+          onClick={(e) => {
+            e.stopPropagation();
+            void navigate(`/workflows/${row.url_slug}`);
+          }}
+        >
+          <i className="far fa-rocket" aria-hidden />
+        </Button>
+      ),
+    },
+  ];
+}
+
 export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: DeployTab) => void }) {
   const navigate = useNavigate();
   const [listTab, setListTab] = useState<"deployed" | "pending">("pending");
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
   const [keyCount, setKeyCount] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  const workflowColumns = useMemo(
+    () => buildDeployWorkflowColumns(navigate),
+    [navigate],
+  );
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -123,10 +185,11 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {DEPLOY_TYPE_CARDS.map((item) => (
-          <button
+          <Button
             key={item.title}
             type="button"
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-[var(--state-hover)]"
+            variant="outline"
+            className="h-auto w-full items-center justify-start gap-3 rounded-xl p-3 text-left hover:border-primary/40"
             onClick={() => onNavigateTab(item.tab)}
           >
             <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted/50 text-muted-foreground">
@@ -137,19 +200,21 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               <p className="text-xs text-muted-foreground">{item.description}</p>
             </div>
             <i className="far fa-arrow-right shrink-0 text-sm text-muted-foreground" aria-hidden />
-          </button>
+          </Button>
         ))}
       </div>
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex border-b border-border" role="tablist">
-            <button
+            <Button
               type="button"
               role="tab"
+              variant="ghost"
+              size="sm"
               aria-selected={listTab === "deployed"}
               className={cn(
-                "flex items-center gap-2 border-b-2 px-4 py-2 text-sm transition-colors",
+                "h-auto gap-2 rounded-none border-b-2 px-4 py-2",
                 listTab === "deployed"
                   ? "border-primary font-medium text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -158,13 +223,15 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             >
               <i className="far fa-rocket" aria-hidden />
               已部署
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               role="tab"
+              variant="ghost"
+              size="sm"
               aria-selected={listTab === "pending"}
               className={cn(
-                "flex items-center gap-2 border-b-2 px-4 py-2 text-sm transition-colors",
+                "h-auto gap-2 rounded-none border-b-2 px-4 py-2",
                 listTab === "pending"
                   ? "border-primary font-medium text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -173,7 +240,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             >
               <i className="far fa-pause" aria-hidden />
               尚未部署
-            </button>
+            </Button>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" className="gap-2" asChild>
@@ -198,50 +265,13 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
           ) : workflows.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">暂无工作流，请先创建工作流</p>
           ) : (
-            <Card padding={false} className="overflow-hidden">
-              <table className="w-full border-collapse text-sm">
-                <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">名称</th>
-                    <th className="w-32 px-4 py-3 font-medium">编辑时间</th>
-                    <th className="w-20 px-4 py-3" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {workflows.map((row) => (
-                    <tr key={row.id} className="border-t border-border hover:bg-[var(--state-hover)]">
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          className="group flex min-w-0 items-center gap-3 text-left"
-                          onClick={() => { void navigate(`/workflows/${row.url_slug}`); }}
-                        >
-                          <i className="far fa-network-wired shrink-0 text-muted-foreground" aria-hidden />
-                          <span className="truncate font-medium text-foreground group-hover:underline">
-                            {row.name}
-                          </span>
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {formatEditedAt(row.updated_at)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1">
-                          <Button
-                            size="icon-sm"
-                            variant="tonal"
-                            aria-label="部署"
-                            onClick={() => { void navigate(`/workflows/${row.url_slug}`); }}
-                          >
-                            <i className="far fa-rocket" aria-hidden />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
+            <DataGrid
+              rows={workflows}
+              columns={workflowColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              hideFooter
+            />
           )
         ) : (
           <p className="py-12 text-center text-sm text-muted-foreground">

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
 import { pe } from "./projectM3Classes";
@@ -192,13 +193,13 @@ export function ProjectSidebar({
           </div>
         )}
 
-        <span className={cn(pe.filterChip, "w-fit gap-1.5 px-2.5 py-1 text-xs")}>
+        <Chip color="muted" className="w-fit gap-1.5 px-2.5 py-1 text-xs">
           <i
             className={cn("far", visibility === "public" ? "fa-globe" : "fa-lock")}
             aria-hidden
           />
           {typeDef.label}
-        </span>
+        </Chip>
 
         <ProjectSidebarTitleRow
           projectName={projectName}

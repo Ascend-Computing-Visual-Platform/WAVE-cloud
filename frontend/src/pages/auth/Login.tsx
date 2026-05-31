@@ -11,6 +11,10 @@ import {
   wechatAuthorize,
 } from "@/api/auth";
 import { PRODUCT_NAME } from "@/brand";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { LineTabs } from "@/components/ui/line-tabs";
 
 interface OAuthProvider {
   id: string;
@@ -47,7 +51,7 @@ const OAUTH_PROVIDERS: OAuthProvider[] = [
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/workspaces";
+  const from = (location.state as { from?: string } | null)?.from ?? "/home";
 
   const [tab, setTab] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -120,22 +124,16 @@ export function LoginPage() {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:divide-x md:divide-gray-200">
           {/* 左侧栏：原生登录 / 注册表单 */}
           <section className="flex flex-col justify-between md:pr-8">
-              <div className="mb-4 flex border-b border-border">
-                <button
-                  type="button"
-                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "login" ? "border-b-2 border-primary text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                  onClick={() => setTab("login")}
-                >
-                  快捷登录
-                </button>
-                <button
-                  type="button"
-                  className={`flex-1 pb-2 text-sm font-medium transition-colors ${tab === "register" ? "border-b-2 border-primary text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                  onClick={() => setTab("register")}
-                >
-                  创建账户
-                </button>
-              </div>
+              <LineTabs
+                variant="underline"
+                className="mb-4 w-full border-b border-border"
+                tabs={[
+                  { id: "login" as const, label: "快捷登录" },
+                  { id: "register" as const, label: "创建账户" },
+                ]}
+                active={tab}
+                onChange={setTab}
+              />
 
               {/* 输入表单 */}
               <div className="space-y-3.5">
@@ -143,12 +141,12 @@ export function LoginPage() {
                   <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-username">
                     用户名
                   </label>
-                  <input
+                  <Input
                     id="login-username"
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    size="sm"
                     placeholder="请输入账户名"
                   />
                 </div>
@@ -158,12 +156,12 @@ export function LoginPage() {
                     <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-display-name">
                       个性昵称 (可选)
                     </label>
-                    <input
+                    <Input
                       id="login-display-name"
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                      size="sm"
                       placeholder="对外显示的通用昵称"
                     />
                   </div>
@@ -173,12 +171,12 @@ export function LoginPage() {
                   <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-password">
                     安全密码
                   </label>
-                  <input
+                  <Input
                     id="login-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    size="sm"
                     placeholder="请输入密码"
                   />
                 </div>
@@ -191,14 +189,14 @@ export function LoginPage() {
                 </div>
               ) : null}
 
-              <button
+              <Button
                 type="button"
                 disabled={loading || username.length < 3 || password.length < 6}
-                className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-primary-foreground shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)] active:bg-[var(--primary-interactive-active)] disabled:cursor-not-allowed disabled:opacity-30"
+                className="w-full"
                 onClick={() => void onSubmit()}
               >
                 {loading ? "正在处理体系数据…" : `${title}系统`}
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -218,31 +216,33 @@ export function LoginPage() {
                 第三方 OAuth
               </p>
               {OAUTH_PROVIDERS.map((p) => (
-                <button
+                <Button
                   key={p.id}
                   type="button"
+                  variant="outline"
                   disabled={oauthBusy !== null}
-                  className="group flex w-full items-center justify-center gap-3 rounded-lg border border-white/10 bg-background/[0.02] px-4 py-2.5 text-sm text-zinc-300 backdrop-blur-md transition-all hover:border-white/20 hover:bg-background/[0.08] hover:text-white disabled:opacity-30"
+                  className="group w-full justify-center gap-3"
                   onClick={() => void onOAuthLogin(p)}
                 >
-                  <span className={`transition-transform group-hover:scale-110 ${p.brandColor}`}>
+                  <span className={cn("transition-transform group-hover:scale-110", p.brandColor)}>
                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d={p.icon} />
                     </svg>
                   </span>
                   <span>{oauthBusy === p.id ? "正在安全重定向…" : `${p.label} 授权登录`}</span>
-                </button>
+                </Button>
               ))}
 
               <div className="pt-2">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   disabled={oauthBusy !== null}
-                  className="w-full rounded-lg border border-dashed border-emerald-500/30 bg-emerald-950/10 px-4 py-2 text-xs font-medium text-emerald-400/90 hover:bg-emerald-500/10 hover:text-emerald-300 transition-all disabled:opacity-30"
+                  className="w-full border-dashed"
                   onClick={() => void onHuaweiDemo()}
                 >
                   {oauthBusy === "huawei-iam-demo" ? "环境部署中…" : "启动 IAM 演示虚拟沙箱"}
-                </button>
+                </Button>
               </div>
             </div>
           </section>

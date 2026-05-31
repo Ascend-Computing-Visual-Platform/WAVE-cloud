@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useWorkflowRun, WORKFLOW_RUN_MEDIA_TABS } from "./useWorkflowRun";
 import { WorkflowRunOutput } from "./WorkflowRunOutput";
@@ -162,7 +163,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                                   className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300 dark:text-muted-foreground"
                                   aria-hidden
                                 />
-                                <input
+                                <Input
                                   type="text"
                                   placeholder={t("pasteImageUrl")}
                                   value={url}
@@ -170,7 +171,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter") handleUrlSubmit();
                                   }}
-                                  className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-7 pr-8 text-sm text-gray-700 placeholder-gray-400 transition-colors focus:border-purple-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-400 md:py-1.5 md:text-xs dark:border-border dark:bg-muted dark:text-foreground dark:focus:border-primary dark:focus:ring-primary"
+                                  className="h-9 py-2 pl-7 pr-8 text-sm md:text-xs"
                                 />
                               </div>
                             </div>

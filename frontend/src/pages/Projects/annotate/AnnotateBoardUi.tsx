@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { M3Select } from "@/components/ui/M3Select";
+import { M3Select } from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
@@ -15,11 +15,13 @@ const SORT_VALUES: SortOption[] = ["newest", "oldest", "name"];
 export function M3SortSelect({
   value,
   onChange,
+  prefix,
   "aria-label": ariaLabel,
   className,
 }: {
   value: SortOption;
   onChange: (value: SortOption) => void;
+  prefix?: React.ReactNode;
   "aria-label"?: string;
   className?: string;
 }) {
@@ -31,6 +33,7 @@ export function M3SortSelect({
       value={value}
       onValueChange={(next) => onChange(next as SortOption)}
       aria-label={resolvedAriaLabel}
+      prefix={prefix}
       className={className}
       options={SORT_VALUES.map((opt) => ({
         value: opt,

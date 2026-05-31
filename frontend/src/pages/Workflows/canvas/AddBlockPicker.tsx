@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
 import {
   getWorkflowBlockSections,
   type WorkflowBlockItem,
@@ -100,13 +101,13 @@ export function AddBlockPicker({
           </button>
         </div>
         <div className="nodrag pt-2">
-          <input
+          <Input
             id="add-block-searchbar"
             type="text"
             placeholder={t("searchBlocks")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="nodrag w-full rounded border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring"
+            className="nodrag h-9 text-sm"
           />
         </div>
         <div className="nodrag mt-2 flex gap-1">

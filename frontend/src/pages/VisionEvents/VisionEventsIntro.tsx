@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { VISION_FEATURES } from "./visionEventsConfig";
 
@@ -46,11 +47,13 @@ export function VisionFeatureList({
     <div className="flex flex-col gap-4 lg:gap-5">
       <div className="flex justify-center gap-2 xl:hidden">
         {VISION_FEATURES.map((f) => (
-          <button
+          <Button
             key={f.id}
             type="button"
+            variant="ghost"
+            size="icon-xs"
             aria-label={f.title}
-            className="h-1 w-8 overflow-hidden rounded-full bg-muted"
+            className="h-1 w-8 overflow-hidden rounded-full bg-muted p-0"
             onClick={() => onSelect(f.id)}
           >
             <span
@@ -59,16 +62,18 @@ export function VisionFeatureList({
                 activeId === f.id ? "w-full scale-x-100" : "w-0 scale-x-0",
               )}
             />
-          </button>
+          </Button>
         ))}
       </div>
       {VISION_FEATURES.map((feature) => {
         const active = feature.id === activeId;
         return (
-          <button
+          <Button
             key={feature.id}
             type="button"
-            className="flex flex-col gap-1 text-left xl:cursor-default"
+            variant="ghost"
+            size="sm"
+            className="h-auto flex-col gap-1 p-0 text-left xl:cursor-default"
             onClick={() => onSelect(feature.id)}
           >
             <h3
@@ -89,7 +94,7 @@ export function VisionFeatureList({
             >
               <p className="overflow-hidden text-sm text-muted-foreground">{feature.description}</p>
             </div>
-          </button>
+          </Button>
         );
       })}
     </div>
