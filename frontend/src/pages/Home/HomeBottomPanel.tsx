@@ -93,13 +93,11 @@ export function HomeBottomPanel({
         {tab === "examples" && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {EXAMPLE_SOLUTIONS.map((ex) => (
-              <button
+              <Button
                 key={ex.id}
                 type="button"
-                className={cn(
-                  "group flex min-h-0 w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border border-border bg-card p-2 text-left transition-all duration-200",
-                  "hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                )}
+                variant="outline"
+                className="group flex h-auto min-h-0 w-full flex-col gap-1 overflow-hidden rounded-xl p-2 text-left"
                 onClick={() => onExampleSelect(ex.prompt)}
               >
                 <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-muted">
@@ -113,7 +111,7 @@ export function HomeBottomPanel({
                   <p className="truncate text-sm font-medium text-foreground">{ex.title}</p>
                   <p className="text-xs text-muted-foreground">{ex.description}</p>
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
         )}

@@ -18,7 +18,7 @@ function buildColumns(
       field: "created_at",
       headerName: "创建时间",
       width: 180,
-      valueFormatter: (v) => (v != null ? new Date(v as string).toLocaleString() : "—"),
+      valueFormatter: (v) => (v ? new Date(String(v)).toLocaleString() : "—"),
     },
     {
       field: "id",
