@@ -13,7 +13,7 @@ export const m3ButtonInteractiveClassName = cn(
 /**
  * Material Design 3 按钮变体。
  * - `outlined` + `rounded`：工具栏筛选 / 次要操作（与 M3Select 触发器同壳层）
- * - `filled` / `tonal` + `pill`：主操作 /  tonal 容器按钮
+ * - `filled` / `tonal` + `pill`：主操作 / tonal 容器按钮
  * - `text`：低强调文字按钮
  */
 export const m3ButtonVariants = cva(
