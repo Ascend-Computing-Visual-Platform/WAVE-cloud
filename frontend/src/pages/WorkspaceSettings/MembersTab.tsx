@@ -1,13 +1,17 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { M3Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { InviteRoleMenu } from "./InviteRoleMenu";
 import { displayMemberRole, inviteRoleLabel, settingsPageClass } from "./membersConstants";
+import type { WorkspaceMember } from "@/api/workspaces";
 import { useWorkspaceMembers } from "./useWorkspaceMembers";
 
 export function WorkspaceMembersTab() {
@@ -37,6 +41,49 @@ export function WorkspaceMembersTab() {
 
   const inviteRoleLabelText = inviteRoleLabel(inviteRole);
   const linkRoleLabelText = inviteRoleLabel(linkRole);
+
+  const memberColumns = useMemo((): GridColDef<WorkspaceMember>[] => {
+    return [
+      {
+        field: "display_name",
+        headerName: tc("name"),
+        flex: 1,
+        minWidth: 200,
+        renderCell: ({ row }) => (
+          <>
+            <span className="mr-2 font-medium text-primary">
+              {row.display_name || row.username}
+            </span>
+            <span className="text-muted-foreground">{row.email ?? row.username}</span>
+          </>
+        ),
+      },
+      {
+        field: "role",
+        headerName: tc("role"),
+        width: 140,
+        valueFormatter: (value) => displayMemberRole(String(value)),
+      },
+      {
+        field: "id",
+        headerName: "",
+        type: "actions",
+        width: 48,
+        sortable: false,
+        renderCell: () => (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("memberActions")}
+            onClick={() => notifyComingSoon(t("memberActions"))}
+          >
+            <i className="fas fa-ellipsis-v" aria-hidden />
+          </Button>
+        ),
+      },
+    ];
+  }, [t, tc]);
 
   if (!wsSlug) {
     return (
@@ -145,23 +192,25 @@ export function WorkspaceMembersTab() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold text-foreground">{t("teamMembersWithAccess")}</h3>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className="h-9 rounded-full border border-border bg-background px-4 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+                <M3Select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as "name" | "role")}
-                >
-                  <option value="name">{t("sortByName")}</option>
-                  <option value="role">{t("sortByRole")}</option>
-                </select>
-                <select
-                  className="h-9 rounded-full border border-border bg-background px-4 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                >
-                  <option value="">{t("allRoles")}</option>
-                  <option value={t("roleAdmin")}>{t("roleAdmin")}</option>
-                  <option value={t("roleMember")}>{t("roleMember")}</option>
-                </select>
+                  onValueChange={(v) => setSortBy(v as "name" | "role")}
+                  aria-label={t("sortByName")}
+                  options={[
+                    { value: "name", label: t("sortByName") },
+                    { value: "role", label: t("sortByRole") },
+                  ]}
+                />
+                <M3Select
+                  value={roleFilter || "_all"}
+                  onValueChange={(v) => setRoleFilter(v === "_all" ? "" : v)}
+                  aria-label={t("allRoles")}
+                  options={[
+                    { value: "_all", label: t("allRoles") },
+                    { value: t("roleAdmin"), label: t("roleAdmin") },
+                    { value: t("roleMember"), label: t("roleMember") },
+                  ]}
+                />
               </div>
             </div>
 
@@ -170,40 +219,13 @@ export function WorkspaceMembersTab() {
             ) : sortedMembers.length === 0 ? (
               <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-border bg-muted/40">
-                    <tr>
-                      <th className="px-4 py-2 font-medium text-foreground">{tc("name")}</th>
-                      <th className="px-4 py-2 font-medium text-foreground">{tc("role")}</th>
-                      <th className="w-10 px-2 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortedMembers.map((m) => (
-                      <tr key={m.id} className="border-b border-border last:border-0">
-                        <td className="px-4 py-3">
-                          <span className="mr-2 font-medium text-primary">
-                            {m.display_name || m.username}
-                          </span>
-                          <span className="text-muted-foreground">{m.email ?? m.username}</span>
-                        </td>
-                        <td className="px-4 py-3 text-foreground">{displayMemberRole(m.role)}</td>
-                        <td className="px-2 py-3">
-                          <button
-                            type="button"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                            aria-label={t("memberActions")}
-                            onClick={() => notifyComingSoon(t("memberActions"))}
-                          >
-                            <i className="fas fa-ellipsis-v" aria-hidden />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataGrid
+                rows={sortedMembers}
+                columns={memberColumns}
+                getRowId={(row) => row.id}
+                autoHeight
+                hideFooter
+              />
             )}
           </section>
         </CardContent>
