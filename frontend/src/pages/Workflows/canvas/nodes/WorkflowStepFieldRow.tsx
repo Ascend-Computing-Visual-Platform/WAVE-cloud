@@ -2,7 +2,7 @@ import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
-import { M3Select } from "@/components/ui/M3Select";
+import { M3Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { workflowRegistry } from "../../registry";
