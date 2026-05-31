@@ -6,7 +6,7 @@ import { M3OutlinedButton } from "@/components/ui/m3-button";
 import { M3PlaceholderSelect } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import { m3ToolbarInputClassName } from "@/lib/m3Classes";
+import { m3ToolbarInputClassName } from "@/lib/m3InputClasses";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { ProjectSummary } from "@/types/workspace";

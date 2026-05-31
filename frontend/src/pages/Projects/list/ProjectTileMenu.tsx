@@ -186,8 +186,8 @@ export function ProjectTileMenu({
           <ShellMenuAction onSelect={() => void handleToggleVisibility()}>
             <button
               type="button"
-              role="menuitem"
               disabled={busy}
+              tabIndex={-1}
               className={shellListItemClass({ className: "gap-2 px-3 py-1.5 font-normal" })}
             >
               <i
