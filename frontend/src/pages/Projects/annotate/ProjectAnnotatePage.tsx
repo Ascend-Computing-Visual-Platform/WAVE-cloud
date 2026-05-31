@@ -3,7 +3,7 @@ import { Navigate, useLocation, useParams, useSearchParams } from "react-router-
 import { useTranslation } from "react-i18next";
 import { listProjects } from "@/api/projects";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
