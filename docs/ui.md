@@ -151,7 +151,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | 按钮 | `@/components/ui/button`（`size="toolbar"` 用于工具栏） |
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
 | 共享 M3 表面/排版 | `@/lib/m3SurfaceClasses`（`m3`）；域模块 `pe` / `ve` spread 后扩展 |
-| M3 Select | `@/components/ui/select` + `@/lib/m3Classes` |
+| M3 Select | `@/components/ui/select`（`M3Select`）+ `@/lib/m3SelectClasses` |
 | 表单输入 | `Input` `variant="outlined"`（[`m3InputClasses`](../frontend/src/lib/m3InputClasses.ts)）；`Textarea`；裸 `Select` 或 `M3Select` |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
 | 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
@@ -161,7 +161,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ### 4.1 MUI X 风格（无 `@mui` 依赖）
 
-MD3 未覆盖的**数据密集组件**采用与 [@mui/x](https://mui.com/x/) 对齐的 **API 命名与组合方式**，实现仍为 Radix + Tailwind + 项目令牌（见 [`m3Classes.ts`](../frontend/src/lib/m3Classes.ts)）。
+MD3 未覆盖的**数据密集组件**采用与 [@mui/x](https://mui.com/x/) 对齐的 **API 命名与组合方式**，实现仍为 Radix + Tailwind + 项目令牌（见 [`m3DataGridClasses.ts`](../frontend/src/lib/m3DataGridClasses.ts)）。
 
 | 能力 | 导入路径 | 对齐的 MUI X 概念 |
 |------|----------|-------------------|
