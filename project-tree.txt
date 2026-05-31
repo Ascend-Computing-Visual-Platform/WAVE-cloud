@@ -317,7 +317,7 @@ WAVE-cloud
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── m3-button
 │   │   │   │   │   ├── M3Button.tsx
-│   │   │   │   │   ├── m3ButtonVariants.ts
+│   │   │   │   │   ├── m3-button-variants.ts
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── popover
 │   │   │   │   │   ├── Popover.tsx
@@ -389,7 +389,13 @@ WAVE-cloud
 │   │   │       └── workflows.json
 │   │   ├── lib
 │   │   │   ├── formatRelativeTime.ts
-│   │   │   ├── m3Classes.ts
+│   │   │   ├── m3ButtonClasses.ts
+│   │   │   ├── m3DataGridClasses.ts
+│   │   │   ├── m3InputClasses.ts
+│   │   │   ├── m3SegmentedClasses.ts
+│   │   │   ├── m3SelectClasses.ts
+│   │   │   ├── m3SurfaceClasses.ts
+│   │   │   ├── m3ToolbarClasses.ts
 │   │   │   ├── motion.ts
 │   │   │   ├── motionClasses.ts
 │   │   │   ├── persistedState.ts
@@ -594,8 +600,6 @@ WAVE-cloud
 │   │   │   │   ├── useWorkflowEditorLoad.ts
 │   │   │   │   ├── WorkflowEditorPage.tsx
 │   │   │   │   └── WorkflowMainColumn.tsx
-│   │   │   ├── Workspaces
-│   │   │   │   └── index.tsx
 │   │   │   └── WorkspaceSettings
 │   │   │       ├── AccountLoginTab.tsx
 │   │   │       ├── BillingSettingsSection.tsx
@@ -640,6 +644,12 @@ WAVE-cloud
 │   │   ├── connectionStore.test.ts
 │   │   ├── deployConfig.test.ts
 │   │   ├── formatRelativeTime.test.ts
+│   │   ├── m3ButtonVariants.test.ts
+│   │   ├── m3DataGridClasses.test.ts
+│   │   ├── m3InputClasses.test.ts
+│   │   ├── m3SegmentedClasses.test.ts
+│   │   ├── m3SelectClasses.test.ts
+│   │   ├── m3SurfaceClasses.test.ts
 │   │   ├── membersConstants.test.ts
 │   │   ├── persistedState.test.ts
 │   │   ├── planBillingConstants.test.ts
