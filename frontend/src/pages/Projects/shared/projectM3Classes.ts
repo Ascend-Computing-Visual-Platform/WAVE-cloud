@@ -1,4 +1,4 @@
-import { m3 } from "@/lib/m3SurfaceClasses";
+import { m3 } from "@/lib/m3Classes";
 
 /** 项目工作区 M3 表面与排版（共享条目见 `m3`） */
 export const pe = {
