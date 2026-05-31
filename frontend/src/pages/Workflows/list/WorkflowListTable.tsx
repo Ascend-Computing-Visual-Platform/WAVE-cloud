@@ -23,8 +23,7 @@ const columns: GridColDef<WorkflowSummary>[] = [
             "group/link flex h-full w-full max-w-full flex-row items-center gap-1.5 font-normal no-underline",
             "hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           )}
-          role="link"
-          aria-label={label}
+          onClick={(e) => e.stopPropagation()}
         >
           <span className="min-w-0 truncate group-hover/link:text-primary group-hover/link:underline">
             {label}
@@ -42,7 +41,7 @@ const columns: GridColDef<WorkflowSummary>[] = [
     headerName: "最近更新",
     width: 160,
     valueFormatter: (value) =>
-      value != null ? formatRelativeTime(value as string) : "—",
+      value ? formatRelativeTime(String(value)) : "—",
   },
 ];
 
