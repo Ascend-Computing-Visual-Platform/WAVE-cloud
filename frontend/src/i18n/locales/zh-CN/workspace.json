@@ -1,6 +1,7 @@
 {
   "settingsTitle": "{{name}} 设置",
   "backToWorkspaces": "返回工作区",
+  "backToHome": "返回 Agent",
   "noWorkspaceSelected": "未选择工作区",
   "noWorkspaceSelectedDesc": "请先在侧栏选择或创建工作区",
   "defaultWorkspaceName": "工作区",
