@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { openProductFeedback } from "@/lib/uiFeedback";
 import { PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/stores/chatStore";
 import { useWorkflowStore } from "@/stores/workflowStore";
@@ -202,50 +202,55 @@ export function WorkflowEditorPage() {
               }}
             />
           </Link>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-lg"
             aria-label={t("newChat")}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={handleNewChat}
           >
             <i className="far fa-plus text-base" />
-          </button>
+          </Button>
           <div className="flex min-w-0 flex-1 items-center rounded-[var(--radius-lg)] bg-muted p-1">
-            <button
+            <Button
               type="button"
+              variant={mobileTab === "chat" ? "secondary" : "ghost"}
+              size="sm"
               className={cn(
-                "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
-                mobileTab === "chat"
-                  ? "workflow-segment-active"
-                  : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                "h-10 min-w-0 flex-1 rounded-[var(--radius-md)] px-3",
+                mobileTab !== "chat" && "text-muted-foreground",
               )}
               onClick={() => setMobileTab("chat")}
             >
               <i className="far fa-message shrink-0 text-xs" />
               {t("chat")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={mobileTab === "assets" ? "secondary" : "ghost"}
+              size="sm"
               className={cn(
-                "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
-                mobileTab === "assets"
-                  ? "workflow-segment-active"
-                  : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                "h-10 min-w-0 flex-1 rounded-[var(--radius-md)] px-3",
+                mobileTab !== "assets" && "text-muted-foreground",
               )}
               onClick={() => setMobileTab("assets")}
             >
               <i className="far fa-table-cells shrink-0 text-xs" />
               {t("assets")}
-            </button>
+            </Button>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-lg"
               aria-label={t("chatHistory")}
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left text-base" />
-            </button>
+            </Button>
             <Button
               type="button"
               variant="ghost"
