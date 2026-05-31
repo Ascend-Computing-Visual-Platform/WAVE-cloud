@@ -1,15 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input, InputAffix, InputSlot } from "@/components/ui/input";
+import { M3OutlinedButton } from "@/components/ui/m3-button";
+import { M3PlaceholderSelect, M3Select } from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { m3ToolbarInputClassName } from "@/lib/m3Classes";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
@@ -141,10 +139,11 @@ export function DatasetBrowseView({
                 <div className="flex items-center">
                   <div className="flex h-9 w-full items-stretch gap-2">
                     <div className="h-full min-w-0 flex-1">
-                      <div className="m3-dataset-search-input-wrap">
-                        <input
+                      <InputSlot className="h-full">
+                        <Input
                           type="search"
-                          className="m3-dataset-search-input"
+                          size="sm"
+                          className="h-full pr-24 font-mono text-xs"
                           placeholder={t("datasetPage.searchPlaceholder")}
                           value={searchQuery}
                           onChange={(e) => {
@@ -152,17 +151,21 @@ export function DatasetBrowseView({
                             setPage(1);
                           }}
                         />
-                        <div className="m3-dataset-search-actions">
+                        <InputAffix side="end" className="flex h-full items-center gap-1">
                           {searchQuery ? (
-                            <button
+                            <Button
                               type="button"
-                              className="far fa-times flex h-full w-5 items-center justify-center text-sm text-muted-foreground transition hover:text-foreground"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-8"
                               aria-label={t("datasetPage.clearSearch")}
                               onClick={() => {
                                 setSearchQuery("");
                                 setPage(1);
                               }}
-                            />
+                            >
+                              <i className="far fa-times" aria-hidden />
+                            </Button>
                           ) : (
                             <span className="w-5" aria-hidden />
                           )}
@@ -175,8 +178,8 @@ export function DatasetBrowseView({
                             <i className="far fa-search" aria-hidden />
                             {t("datasetPage.search")}
                           </Button>
-                        </div>
-                      </div>
+                        </InputAffix>
+                      </InputSlot>
                     </div>
                     <div className="flex h-full shrink-0">
                       <Button
@@ -194,10 +197,10 @@ export function DatasetBrowseView({
                   </div>
                 </div>
 
-                <div className="flex flex-row flex-wrap justify-between gap-2">
-                  <div className="flex flex-row flex-wrap gap-1">
+                <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-row flex-wrap items-center gap-1.5">
                     <Input
-                      className="h-9 w-44 text-sm shadow-none"
+                      className={cn(m3ToolbarInputClassName, "w-44")}
                       placeholder={t("datasetPage.filterFilename")}
                       value={filenameFilter}
                       onChange={(e) => {
@@ -205,55 +208,37 @@ export function DatasetBrowseView({
                         setPage(1);
                       }}
                     />
-                    <button
-                      type="button"
-                      className="m3-dataset-filter-btn"
-                      onClick={() => notifyComingSoon(t("datasetPage.filterSplit"))}
-                    >
-                      {t("datasetPage.filterSplit")}
-                      <i className="far fa-chevron-down text-xs opacity-75" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      className="m3-dataset-filter-btn"
-                      onClick={() => notifyComingSoon(t("datasetPage.filterClasses"))}
-                    >
-                      {t("datasetPage.filterClasses")}
-                      <i className="far fa-chevron-down text-xs opacity-75" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      className="m3-dataset-filter-btn"
-                      onClick={() => notifyComingSoon(t("datasetPage.filterTags"))}
-                    >
-                      {t("datasetPage.filterTags")}
-                      <i className="far fa-chevron-down text-xs opacity-75" aria-hidden />
-                    </button>
-                    <Select
+                    {[
+                      { id: "split", label: t("datasetPage.filterSplit") },
+                      { id: "classes", label: t("datasetPage.filterClasses") },
+                      { id: "tags", label: t("datasetPage.filterTags") },
+                    ].map(({ id, label }) => (
+                      <M3PlaceholderSelect
+                        key={id}
+                        value={id}
+                        label={label}
+                        aria-label={label}
+                        onOpenChange={(open) => {
+                          if (open) notifyComingSoon(label);
+                        }}
+                      />
+                    ))}
+                    <M3Select
                       value={sortBy}
                       onValueChange={(v) => setSortBy(v as DatasetSortOption)}
-                    >
-                      <SelectTrigger className="m3-dataset-filter-btn h-9 min-w-[7rem] shadow-none">
+                      aria-label={t("datasetPage.sortBy")}
+                      prefix={
                         <span className="text-muted-foreground">{t("datasetPage.sortBy")}</span>
-                        <SelectValue />
-                        <i className="far fa-chevron-down ml-1 text-xs opacity-75" aria-hidden />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SORT_VALUES.map((opt) => (
-                          <SelectItem key={opt} value={opt}>
-                            {projectSortLabel(opt)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <button
-                      type="button"
-                      className="m3-dataset-filter-btn"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <i className="far fa-image" aria-hidden />
+                      }
+                      options={SORT_VALUES.map((opt) => ({
+                        value: opt,
+                        label: projectSortLabel(opt),
+                      }))}
+                    />
+                    <M3OutlinedButton onClick={() => fileInputRef.current?.click()}>
+                      <i className="far fa-image text-xs text-muted-foreground" aria-hidden />
                       {t("datasetPage.searchByImage")}
-                    </button>
+                    </M3OutlinedButton>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -278,37 +263,26 @@ export function DatasetBrowseView({
                         {t("datasetPage.showAnnotations")}
                       </label>
                     </div>
-                    <div className="flex text-xs">
-                      <button
-                        type="button"
-                        className={cn(
-                          "m3-dataset-view-toggle-btn rounded-l-md",
-                          viewMode === "list"
-                            ? "m3-dataset-view-toggle-btn--active"
-                            : "m3-dataset-view-toggle-btn--idle",
-                        )}
-                        aria-label={t("datasetPage.listView")}
-                        onClick={() => {
-                          setViewMode("list");
-                          notifyComingSoon(t("datasetPage.listView"));
-                        }}
-                      >
-                        <i className="far fa-list-ul" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        className={cn(
-                          "m3-dataset-view-toggle-btn rounded-r-md",
-                          viewMode === "grid"
-                            ? "m3-dataset-view-toggle-btn--active"
-                            : "m3-dataset-view-toggle-btn--idle",
-                        )}
-                        aria-label={t("datasetPage.gridView")}
-                        onClick={() => setViewMode("grid")}
-                      >
-                        <i className="far fa-th" aria-hidden />
-                      </button>
-                    </div>
+                    <SegmentedControl
+                      size="icon"
+                      value={viewMode}
+                      onChange={(mode) => {
+                        setViewMode(mode);
+                        if (mode === "list") notifyComingSoon(t("datasetPage.listView"));
+                      }}
+                      items={[
+                        {
+                          value: "list",
+                          ariaLabel: t("datasetPage.listView"),
+                          icon: <i className="far fa-list-ul" aria-hidden />,
+                        },
+                        {
+                          value: "grid",
+                          ariaLabel: t("datasetPage.gridView"),
+                          icon: <i className="far fa-th" aria-hidden />,
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
@@ -352,10 +326,10 @@ export function DatasetBrowseView({
                     key={img.id}
                     className="flex items-center gap-3 rounded-md border border-[var(--outline-variant)] p-2"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={selectedIds.has(img.id)}
-                      onChange={() => toggleSelect(img.id)}
+                      onCheckedChange={() => toggleSelect(img.id)}
+                      aria-label={img.name}
                     />
                     <button
                       type="button"
@@ -420,24 +394,20 @@ export function DatasetBrowseView({
                     <span className="flex items-center text-xs text-muted-foreground">
                       {t("datasetPage.imagesPerPage")}
                     </span>
-                    <Select
+                    <M3Select
                       value={String(pageSize)}
                       onValueChange={(v) => {
                         setPageSize(Number(v));
                         setPage(1);
                       }}
-                    >
-                      <SelectTrigger className="h-7 gap-1 px-2 text-xs shadow-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PAGE_SIZE_OPTIONS.map((n) => (
-                          <SelectItem key={n} value={String(n)}>
-                            {n}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      compact
+                      aria-label={t("datasetPage.imagesPerPage")}
+                      triggerClassName="shadow-none"
+                      options={PAGE_SIZE_OPTIONS.map((n) => ({
+                        value: String(n),
+                        label: String(n),
+                      }))}
+                    />
                   </div>
                   <div className="flex flex-row items-center pl-4">
                     <Button
