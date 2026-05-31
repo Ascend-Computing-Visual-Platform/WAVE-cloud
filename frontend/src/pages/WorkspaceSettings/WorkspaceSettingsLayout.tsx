@@ -4,9 +4,9 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import type { WorkspaceSummary } from "@/types/workspace";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 
 const settingsNavHeadingClass =
   "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
@@ -34,7 +34,6 @@ export function WorkspaceSettingsLayout() {
     { labelKey: "teamMembers", path: "members" },
     { labelKey: "apiKeys", path: "api" },
     { labelKey: "thirdPartyKeys", path: "datasources" },
-    { labelKey: "projectSettings", key: "project-settings" },
     { labelKey: "auditLogs", path: "audit-logs" },
     { labelKey: "trash", path: "trash" },
   ] as const;
@@ -84,14 +83,16 @@ export function WorkspaceSettingsLayout() {
               workspaces.map((ws) => {
                 const selected = !isAccountPage && activeSlug === ws.slug;
                 return (
-                  <button
+                  <Button
                     key={ws.id}
                     type="button"
-                    className={settingsNavClass(selected)}
+                    variant={selected ? "secondary" : "ghost"}
+                    size="sm"
+                    className="h-auto w-full justify-start rounded-full px-4 py-2 font-normal shadow-none"
                     onClick={() => openWorkspace(ws.slug)}
                   >
                     <span className="block truncate">{ws.name}</span>
-                  </button>
+                  </Button>
                 );
               })
             )}
@@ -101,7 +102,7 @@ export function WorkspaceSettingsLayout() {
             <div className="flex flex-col gap-1 border-t border-border pt-4">
               {workspaceSubLinks.map((item) => {
                 const label = t(item.labelKey);
-                return "path" in item ? (
+                return (
                   <NavLink
                     key={item.labelKey}
                     to={`/workspace-settings/${item.path}`}
@@ -109,15 +110,6 @@ export function WorkspaceSettingsLayout() {
                   >
                     {label}
                   </NavLink>
-                ) : (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={cn(settingsNavClass(false), "pl-6")}
-                    onClick={() => notifyComingSoon(label)}
-                  >
-                    {label}
-                  </button>
                 );
               })}
             </div>
