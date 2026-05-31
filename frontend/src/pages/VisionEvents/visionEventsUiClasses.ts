@@ -1,4 +1,4 @@
-import { m3 } from "@/lib/m3Classes";
+import { m3 } from "@/lib/m3SurfaceClasses";
 
 /** 视觉事件模块 M3 表面与排版（布局类 + 共享 `m3`） */
 export const ve = {
