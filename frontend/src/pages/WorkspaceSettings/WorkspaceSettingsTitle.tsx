@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader } from "@/components/ui/layout";
 
 export function WorkspaceSettingsTitle({
   workspaceName,
@@ -14,8 +14,8 @@ export function WorkspaceSettingsTitle({
   return (
     <PageHeader
       title={t("settingsTitle", { name: workspaceName })}
-      backTo="/workspaces"
-      backLabel={t("backToWorkspaces")}
+      backTo="/home"
+      backLabel={t("backToHome")}
       titleSize="xl"
       actions={actions}
     />

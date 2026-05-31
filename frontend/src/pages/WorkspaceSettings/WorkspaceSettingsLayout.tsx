@@ -100,18 +100,15 @@ export function WorkspaceSettingsLayout() {
 
           {activeSlug && !isAccountPage ? (
             <div className="flex flex-col gap-1 border-t border-border pt-4">
-              {workspaceSubLinks.map((item) => {
-                const label = t(item.labelKey);
-                return (
-                  <NavLink
-                    key={item.labelKey}
-                    to={`/workspace-settings/${item.path}`}
-                    className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
-                  >
-                    {label}
-                  </NavLink>
-                );
-              })}
+              {workspaceSubLinks.map((item) => (
+                <NavLink
+                  key={item.labelKey}
+                  to={`/workspace-settings/${item.path}`}
+                  className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
+                >
+                  {t(item.labelKey)}
+                </NavLink>
+              ))}
             </div>
           ) : null}
         </nav>
