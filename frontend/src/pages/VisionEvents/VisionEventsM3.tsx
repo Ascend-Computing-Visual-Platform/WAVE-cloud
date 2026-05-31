@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { LineTabs, type LineTabItem } from "@/components/ui/LineTabs";
+import { LineTabs, type LineTabItem } from "@/components/ui/line-tabs";
 import { cn } from "@/lib/utils";
 import { ve } from "./visionEventsUiClasses";
 
