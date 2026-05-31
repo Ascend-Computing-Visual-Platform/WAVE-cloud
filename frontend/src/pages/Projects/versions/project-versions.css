@@ -399,9 +399,9 @@
   height: 2.25rem;
   width: 100%;
   max-width: 32rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   border: 1px solid var(--outline-variant);
-  background: var(--surface-container-high);
+  background: var(--background);
   padding: 0 0.75rem;
   font-size: 0.875rem;
   transition: border-color 0.15s;
