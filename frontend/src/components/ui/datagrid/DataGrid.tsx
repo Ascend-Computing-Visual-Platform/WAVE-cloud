@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { m3Grid } from "@/lib/m3Classes";
+import { m3Grid } from "@/lib/m3DataGridClasses";
 import { DataGridPagination } from "./DataGridPagination";
 import { DataGridToolbar } from "./DataGridToolbar";
 import {
