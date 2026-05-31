@@ -96,6 +96,7 @@ export function shellListItemClass(options?: {
     "focus-visible:bg-[var(--menu-list-item-hover-bg)] focus-visible:text-[var(--menu-list-item-hover-fg)]",
     "focus-visible:[&_i]:text-[var(--menu-list-item-hover-fg)]",
     "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+    "group-data-[highlighted]/dropdown-menu-item:bg-[var(--menu-list-item-hover-bg)] group-data-[highlighted]/dropdown-menu-item:text-[var(--menu-list-item-hover-fg)] group-data-[highlighted]/dropdown-menu-item:[&_i]:text-[var(--menu-list-item-hover-fg)]",
     "active:bg-[var(--menu-list-item-pressed-bg)]",
     active &&
       "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] hover:bg-[var(--menu-list-item-active-bg)] hover:text-[var(--menu-list-item-active-fg)] focus-visible:bg-[var(--menu-list-item-active-bg)] [&_i]:text-[var(--menu-list-item-active-fg)]",
