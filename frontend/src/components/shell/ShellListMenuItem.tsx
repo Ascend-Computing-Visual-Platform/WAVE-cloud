@@ -70,12 +70,11 @@ export function ShellListMenuItem({
       onSelect={() => {
         if (!disabled && onClick) onClick();
       }}
-      asChild
     >
       <button
         type="button"
-        role="menuitem"
         disabled={disabled}
+        tabIndex={-1}
         className={shellListItemClass({ active, disabled, danger, className })}
         onPointerDown={(e) => e.stopPropagation()}
       >
