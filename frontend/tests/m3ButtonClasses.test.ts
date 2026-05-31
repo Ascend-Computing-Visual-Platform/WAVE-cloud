@@ -4,11 +4,9 @@ import {
   m3ButtonInteractiveClassName,
   m3ButtonOutlinedClassName,
   m3ButtonVariants,
-  m3OutlinedButtonClassName,
-  m3ToolbarControlClassName,
-} from "@/components/ui/m3-button/m3-button-variants";
+} from "@/lib/m3ButtonClasses";
 
-describe("m3-button-variants", () => {
+describe("m3ButtonClasses", () => {
   it("is a function (CVA result)", () => {
     expect(typeof m3ButtonVariants).toBe("function");
   });
@@ -32,9 +30,7 @@ describe("m3-button-variants", () => {
     expect(m3ButtonInteractiveClassName).toContain("disabled:pointer-events-none");
   });
 
-  it("shell and deprecated aliases stay aligned", () => {
+  it("control shell matches outlined preset", () => {
     expect(m3ButtonControlShellClassName).toBe(m3ButtonOutlinedClassName);
-    expect(m3OutlinedButtonClassName).toBe(m3ButtonOutlinedClassName);
-    expect(m3ToolbarControlClassName).toBe(m3ButtonControlShellClassName);
   });
 });

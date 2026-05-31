@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input, InputAffix, InputSlot } from "@/components/ui/input";
-import { M3OutlinedButton } from "@/components/ui/m3-button";
+import { M3Button } from "@/components/ui/m3-button";
 import { M3PlaceholderSelect } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
@@ -156,12 +156,13 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                   }}
                 />
               ))}
-              <M3OutlinedButton
+              <M3Button
+                variant="outlined"
                 onClick={() => notifyComingSoon(t("assetLibrary.searchByImage"))}
               >
                 <i className="far fa-image text-xs text-muted-foreground" aria-hidden />
                 {t("assetLibrary.searchByImage")}
-              </M3OutlinedButton>
+              </M3Button>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div className="mr-2 flex flex-row-reverse items-center gap-2">

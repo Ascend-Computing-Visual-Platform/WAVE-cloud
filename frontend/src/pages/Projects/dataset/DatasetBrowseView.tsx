@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, InputAffix, InputSlot } from "@/components/ui/input";
-import { M3OutlinedButton } from "@/components/ui/m3-button";
+import { M3Button } from "@/components/ui/m3-button";
 import { M3PlaceholderSelect, M3Select } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
@@ -235,10 +235,10 @@ export function DatasetBrowseView({
                         label: projectSortLabel(opt),
                       }))}
                     />
-                    <M3OutlinedButton onClick={() => fileInputRef.current?.click()}>
+                    <M3Button variant="outlined" onClick={() => fileInputRef.current?.click()}>
                       <i className="far fa-image text-xs text-muted-foreground" aria-hidden />
                       {t("datasetPage.searchByImage")}
-                    </M3OutlinedButton>
+                    </M3Button>
                     <input
                       ref={fileInputRef}
                       type="file"
