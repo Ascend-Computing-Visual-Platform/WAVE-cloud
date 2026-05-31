@@ -29,10 +29,11 @@ export function AnnotateBoardHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">{t("annotateBoard.sortBy")}</span>
-          <M3SortSelect value={sortBy} onChange={onSortChange} />
-        </div>
+        <M3SortSelect
+          value={sortBy}
+          onChange={onSortChange}
+          prefix={<span className="text-muted-foreground">{t("annotateBoard.sortBy")}</span>}
+        />
         <Button
           type="button"
           variant="secondary"
