@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { m3ButtonControlShellClassName } from "@/components/ui/m3-button/m3-button-variants";
+import { m3ButtonControlShellClassName } from "@/lib/m3ButtonClasses";
 
 /** M3 outlined select trigger (Font Awesome chevron; hide default Lucide icon). */
 export const m3SelectTriggerClassName = cn(

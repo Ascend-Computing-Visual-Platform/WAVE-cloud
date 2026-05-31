@@ -41,8 +41,22 @@
 | Hooks | `use` + `PascalCase.ts` | `useResolvedTheme.ts` |
 | 非组件逻辑 | `camelCase.ts` | `workflowCanvasConnection.ts` |
 | 样式 | `kebab-case.css` | `workflow-json-panel.css`、`project-template-editor.css` |
+| M3 样式常量 / CVA | `m3` + 域 + `Classes.ts`（camelCase） | `m3ButtonClasses.ts`、`m3SelectClasses.ts` |
 
 > **shadcn/ui 组件说明**：`components/ui/` 目录中 shadcn/ui 生成的基础组件保持 lowercase 命名（如 `button.tsx`、`card.tsx`），项目自建的 UI 组件使用 PascalCase（如 `EmptyState.tsx`、`PageHeader.tsx`）。这是双轨制设计，无需统一。
+
+### M3 样式常量命名
+
+跨页 M3 样式放 [`frontend/src/lib/`](../frontend/src/lib/)，文件名 `{m3}{Domain}Classes.ts`（camelCase）。
+
+| 导出类型 | 命名 | 示例 |
+|----------|------|------|
+| CVA 变体函数 | `m3` + 组件 + `Variants` | `m3ButtonVariants` |
+| 预置 className 字符串 | `m3` + 组件 + 语义 + `ClassName` | `m3ButtonOutlinedClassName`、`m3SelectTriggerClassName` |
+| 分组对象（多键表面/排版） | 短前缀对象 | `m3`、`m3Grid`；域模块 spread 后扩展为 `pe`、`ve` |
+| React 组件 | `M3` + PascalCase | `M3Button`、`M3Select` |
+
+域模块样式文件同样 camelCase（如 `projectM3Classes.ts`、`visionEventsUiClasses.ts`）。**禁止** kebab-case 的 `m3-*-variants.ts` 等与 lib 约定冲突的文件名。
 
 ## 设计系统
 

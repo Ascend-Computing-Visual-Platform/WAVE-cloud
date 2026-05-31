@@ -317,7 +317,6 @@ WAVE-cloud
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── m3-button
 │   │   │   │   │   ├── M3Button.tsx
-│   │   │   │   │   ├── m3-button-variants.ts
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── popover
 │   │   │   │   │   ├── Popover.tsx
@@ -644,7 +643,7 @@ WAVE-cloud
 │   │   ├── connectionStore.test.ts
 │   │   ├── deployConfig.test.ts
 │   │   ├── formatRelativeTime.test.ts
-│   │   ├── m3ButtonVariants.test.ts
+│   │   ├── m3ButtonClasses.test.ts
 │   │   ├── m3DataGridClasses.test.ts
 │   │   ├── m3InputClasses.test.ts
 │   │   ├── m3SegmentedClasses.test.ts
