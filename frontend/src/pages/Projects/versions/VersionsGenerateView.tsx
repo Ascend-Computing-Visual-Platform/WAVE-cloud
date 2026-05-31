@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { InputField } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
@@ -238,20 +239,15 @@ export function VersionsGenerateView({
                 <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
                   {t("versionsPage.createNewVersionDesc")}
                 </p>
-                <div className="mt-8 flex max-w-lg flex-col gap-2">
-                  <label htmlFor="versionName" className="text-sm font-medium text-foreground">
-                    {t("versionsPage.versionNameLabel")}
-                  </label>
-                  <input
-                    id="versionName"
-                    type="text"
-                    className="m3-versions-input"
-                    value={versionName}
-                    maxLength={50}
-                    placeholder={defaultVersionName()}
-                    onChange={(e) => setVersionName(e.target.value)}
-                  />
-                </div>
+                <InputField
+                  id="versionName"
+                  label={t("versionsPage.versionNameLabel")}
+                  value={versionName}
+                  maxLength={50}
+                  placeholder={defaultVersionName()}
+                  fieldClassName="mt-8 max-w-lg"
+                  onChange={(e) => setVersionName(e.target.value)}
+                />
               </div>
 
               <WizardSection

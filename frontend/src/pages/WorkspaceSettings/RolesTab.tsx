@@ -5,9 +5,9 @@ import { createCustomRole, listCustomRoles, type CustomRoleItem } from "@/api/ro
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 import {
   buildTaskDataJsonFromImage,
@@ -54,35 +55,38 @@ function useTopTabs() {
   );
 }
 
-function M3SegmentedButton<T extends string>({
+function TemplateTopTabs({
   active,
   onSelect,
   items,
   className,
 }: {
-  active: T;
-  onSelect: (id: T) => void;
-  items: readonly { id: T; label: string; badge?: string }[];
+  active: TopTab;
+  onSelect: (id: TopTab) => void;
+  items: readonly { id: TopTab; label: string; badge?: string }[];
   className?: string;
 }) {
   return (
-    <div className={cn(pe.m3SegmentedTrack, className)} role="tablist">
-      {items.map((item) => {
-        const selected = active === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            className={cn(pe.m3SegmentedItem, selected && pe.m3SegmentedItemActive)}
-            onClick={() => onSelect(item.id)}
-          >
+    <SegmentedControl
+      role="tablist"
+      value={active}
+      onChange={onSelect}
+      className={className}
+      items={items.map((item) => ({
+        value: item.id,
+        label: (
+          <>
             {item.label}
-          </button>
-        );
-      })}
-    </div>
+            {item.badge ? (
+              <span className="ml-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                {item.badge}
+              </span>
+            ) : null}
+          </>
+        ),
+        ariaLabel: item.label,
+      }))}
+    />
   );
 }
 
@@ -160,7 +164,7 @@ export function ProjectTemplateTopControls({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <M3SegmentedButton<TopTab>
+      <TemplateTopTabs
         active={topTab}
         onSelect={onTopTabChange}
         items={topTabs}

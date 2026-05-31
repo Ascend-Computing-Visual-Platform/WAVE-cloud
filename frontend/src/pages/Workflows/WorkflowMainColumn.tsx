@@ -55,27 +55,31 @@ export function WorkflowMainColumn({
         `}</style>
 
         {onToggleChat && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             data-ai-assistant-btn="true"
-            className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="mr-2 rounded-lg"
             aria-label={chatOpen ? t("collapseSidebar") : t("expandSidebar")}
             onClick={onToggleChat}
           >
             <i className="fas fa-table-columns text-sm" />
-          </button>
+          </Button>
         )}
 
         <div className="artifact-bar-scroll hidden min-w-[260px] flex-1 items-center gap-1 overflow-x-auto md:flex">
           <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors bg-muted text-foreground">
-            <button
+            <Button
               type="button"
-              className="flex items-center gap-1.5 bg-transparent px-3 py-1.5 text-inherit"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 bg-transparent px-3 py-1.5 font-medium"
               onClick={handleTitleClick}
             >
               <i className="fas fa-diagram-project fa-fw text-xs text-muted-foreground" />
               {workflowTitle}
-            </button>
+            </Button>
           </div>
           {dirty ? (
             <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
@@ -86,48 +90,50 @@ export function WorkflowMainColumn({
 
         <div className="flex flex-1 shrink-0 items-center gap-2 md:ml-auto md:flex-none md:pl-4">
           <div className="hidden h-9 items-center overflow-hidden rounded-lg border border-border md:flex">
-            <button
+            <Button
               type="button"
-              className={`flex h-full items-center gap-1.5 border-r border-border px-3 text-xs font-medium transition-colors last:border-r-0 ${
-                mode === "preview"
-                  ? "bg-muted text-foreground"
-                  : "bg-background text-foreground hover:bg-muted/50"
-              }`}
+              variant={mode === "preview" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-full rounded-none border-r border-border px-3 text-xs last:border-r-0"
               onClick={() => setMode("preview")}
             >
               <i className="far fa-play text-[10px] text-foreground" />
               Preview
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={`flex h-full items-center gap-1.5 px-3 text-xs font-medium transition-colors last:border-r-0 ${
-                mode === "editor"
-                  ? "bg-muted text-foreground"
-                  : "bg-background text-foreground hover:bg-muted/50"
-              }`}
+              variant={mode === "editor" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-full rounded-none px-3 text-xs last:border-r-0"
               onClick={() => setMode("editor")}
             >
               <i className="far fa-pencil text-[10px] text-foreground" />
               Editor
-            </button>
+            </Button>
           </div>
 
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-xs"
             title={t("runFromAnywhere")}
-            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground md:flex"
+            className="hidden rounded-lg md:flex"
             onClick={handleRunFromAnywhere}
           >
             <i className="far fa-mobile text-sm" />
-          </button>
+          </Button>
 
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-xs"
             title={tc("share")}
-            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground md:flex"
+            className="hidden rounded-lg md:flex"
             aria-label={tc("share")}
             onClick={handleShare}
           >
             <i className="far fa-share-nodes text-sm" />
-          </button>
+          </Button>
 
           <Button
             type="button"

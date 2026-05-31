@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { listWorkspaces } from "@/api/workspaces";
 import { createFolder } from "@/api/folders";
 import { Button } from "@/components/ui/button";
-import { LineTabs } from "@/components/ui/LineTabs";
+import { LineTabs } from "@/components/ui/line-tabs";
 import { cn } from "@/lib/utils";
 import { getSessionUsername } from "@/lib/sessionUser";
 import type { ProjectSummary } from "@/types/workspace";

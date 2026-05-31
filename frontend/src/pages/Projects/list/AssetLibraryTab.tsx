@@ -1,8 +1,12 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, InputAffix, InputSlot } from "@/components/ui/input";
+import { M3Button } from "@/components/ui/m3-button";
+import { M3PlaceholderSelect } from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
+import { m3ToolbarInputClassName } from "@/lib/m3InputClasses";
 import { cn } from "@/lib/utils";
 import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { ProjectSummary } from "@/types/workspace";
@@ -47,6 +51,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
   const [showAnnotations, setShowAnnotations] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<WorkspaceImage | null>(null);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -81,36 +86,40 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
           <div className="flex items-center">
             <div className="flex h-9 w-full items-stretch gap-2">
               <div className="relative h-full min-w-0 flex-1">
-                <Input
-                  type="search"
-                  className={cn(
-                    "h-full rounded-[var(--radius-md)] pr-24 text-sm shadow-none",
-                    pe.outline,
-                  )}
-                  placeholder={t("assetLibrary.searchPlaceholder")}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  aria-label={t("assetLibrary.searchPlaceholder")}
-                />
-                <div className="absolute right-0 top-0 flex h-full items-center">
-                  {searchQuery ? (
-                    <button
-                      type="button"
-                      className="far fa-times flex h-full w-8 items-center justify-center text-sm text-muted-foreground hover:text-foreground"
-                      aria-label={t("assetLibrary.clearSearch")}
-                      onClick={() => setSearchQuery("")}
-                    />
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="secondary"
+                <InputSlot className="h-full">
+                  <Input
+                    type="search"
                     size="sm"
-                    className="h-full rounded-l-none shadow-none"
-                  >
-                    <i className="far fa-search" aria-hidden />
-                    {t("assetLibrary.search")}
-                  </Button>
-                </div>
+                    className="h-full pr-24"
+                    placeholder={t("assetLibrary.searchPlaceholder")}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label={t("assetLibrary.searchPlaceholder")}
+                  />
+                  <InputAffix side="end" className="flex h-full items-center">
+                    {searchQuery ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="size-8"
+                        aria-label={t("assetLibrary.clearSearch")}
+                        onClick={() => setSearchQuery("")}
+                      >
+                        <i className="far fa-times" aria-hidden />
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-full rounded-l-none shadow-none"
+                    >
+                      <i className="far fa-search" aria-hidden />
+                      {t("assetLibrary.search")}
+                    </Button>
+                  </InputAffix>
+                </InputSlot>
               </div>
               <Button
                 type="button"
@@ -125,43 +134,35 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
             </div>
           </div>
 
-          <div className="flex flex-row flex-wrap justify-between gap-2">
-            <div className="flex flex-row flex-wrap gap-1.5">
+          <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-row flex-wrap items-center gap-1.5">
               <Input
-                variant="outlined"
-                className="h-9 w-44 text-sm shadow-none"
+                className={cn(m3ToolbarInputClassName, "w-44")}
                 placeholder={t("assetLibrary.filterFilename")}
                 value={filenameFilter}
                 onChange={(e) => setFilenameFilter(e.target.value)}
               />
               {[
-                t("assetLibrary.filterSplit"),
-                t("assetLibrary.filterProjects"),
-              ].map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  className={cn(
-                    pe.filterChip,
-                    "h-9 gap-1 px-3 text-xs hover:bg-[var(--state-hover)]",
-                  )}
-                  onClick={() => notifyComingSoon(label)}
-                >
-                  {label}
-                  <i className="far fa-chevron-down text-[10px] opacity-70" aria-hidden />
-                </button>
+                { id: "split", label: t("assetLibrary.filterSplit") },
+                { id: "projects", label: t("assetLibrary.filterProjects") },
+              ].map(({ id, label }) => (
+                <M3PlaceholderSelect
+                  key={id}
+                  value={id}
+                  label={label}
+                  aria-label={label}
+                  onOpenChange={(open) => {
+                    if (open) notifyComingSoon(label);
+                  }}
+                />
               ))}
-              <button
-                type="button"
-                className={cn(
-                  pe.filterChip,
-                  "h-9 gap-1.5 px-3 text-xs hover:bg-[var(--state-hover)]",
-                )}
+              <M3Button
+                variant="outlined"
                 onClick={() => notifyComingSoon(t("assetLibrary.searchByImage"))}
               >
-                <i className="far fa-image text-xs" aria-hidden />
+                <i className="far fa-image text-xs text-muted-foreground" aria-hidden />
                 {t("assetLibrary.searchByImage")}
-              </button>
+              </M3Button>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div className="mr-2 flex flex-row-reverse items-center gap-2">
@@ -175,23 +176,26 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                   {t("assetLibrary.showAnnotations")}
                 </label>
               </div>
-              <div className={cn(pe.m3SegmentedTrack, "p-0.5")}>
-                <button
-                  type="button"
-                  className={cn(pe.m3SegmentedItem, "size-8 px-0")}
-                  aria-label={t("assetLibrary.listView")}
-                  onClick={() => notifyComingSoon(t("assetLibrary.listView"))}
-                >
-                  <i className="far fa-list-ul text-xs" aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  className={cn(pe.m3SegmentedItem, pe.m3SegmentedItemActive, "size-8 px-0")}
-                  aria-label={t("assetLibrary.gridView")}
-                >
-                  <i className="far fa-th text-xs" aria-hidden />
-                </button>
-              </div>
+              <SegmentedControl
+                size="icon"
+                value={viewMode}
+                onChange={(mode) => {
+                  setViewMode(mode);
+                  if (mode === "list") notifyComingSoon(t("assetLibrary.listView"));
+                }}
+                items={[
+                  {
+                    value: "list",
+                    ariaLabel: t("assetLibrary.listView"),
+                    icon: <i className="far fa-list-ul text-xs" aria-hidden />,
+                  },
+                  {
+                    value: "grid",
+                    ariaLabel: t("assetLibrary.gridView"),
+                    icon: <i className="far fa-th text-xs" aria-hidden />,
+                  },
+                ]}
+              />
             </div>
           </div>
         </div>

@@ -4,10 +4,10 @@ import { getDataset, listDatasetImages } from "@/api/datasets";
 import type { DatasetDetail } from "@/api/datasets";
 import type { DatasetImageItem } from "@/types/api";
 import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { PageContainer } from "@/components/ui/PageContainer";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageContainer } from "@/components/ui/layout";
+import { PageHeader } from "@/components/ui/layout";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function UniverseDetailPage() {
   const { id } = useParams();

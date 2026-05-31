@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { pe } from "../shared/projectM3Classes";
 
 export function WorkspaceFolderToolbar({
   searchQuery,
@@ -37,41 +37,23 @@ export function WorkspaceFolderToolbar({
       >
         {showFilters ? (
           <div className="flex min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-40 lg:w-56">
-              <i
-                className="far fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                className={cn(
-                  "h-9 w-full rounded-[var(--radius-full)] pl-9 text-sm shadow-none",
-                  pe.outline,
-                )}
-                placeholder={t("workspaceList.searchProjects")}
-                value={searchQuery}
-                onChange={(e) => onSearchQueryChange(e.target.value)}
-                aria-label={t("workspaceList.searchProjects")}
-              />
-            </div>
-            <button
-              type="button"
-              className={cn(
-                pe.filterChip,
-                "h-9 gap-1.5 px-3 text-xs transition-colors hover:bg-[var(--state-hover)]",
-              )}
-              onClick={() =>
-                onSortByChange(sortBy === "dateEdited" ? "name" : "dateEdited")
-              }
-            >
-              <span className="text-muted-foreground">{t("workspaceList.sortLabel")}</span>
-              <span className="font-medium text-foreground">
-                {sortBy === "dateEdited"
-                  ? t("workspaceList.sortDateEdited")
-                  : t("workspaceList.sortName")}
-              </span>
-              <i className="far fa-chevron-down text-[10px] opacity-70" aria-hidden />
-            </button>
+            <SearchInput
+              containerClassName="w-full sm:w-40 lg:w-56"
+              placeholder={t("workspaceList.searchProjects")}
+              value={searchQuery}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
+              aria-label={t("workspaceList.searchProjects")}
+            />
+            <M3Select
+              value={sortBy}
+              onValueChange={(v) => onSortByChange(v as "dateEdited" | "name")}
+              aria-label={t("workspaceList.sortLabel")}
+              prefix={<span className="text-muted-foreground">{t("workspaceList.sortLabel")}</span>}
+              options={[
+                { value: "dateEdited", label: t("workspaceList.sortDateEdited") },
+                { value: "name", label: t("workspaceList.sortName") },
+              ]}
+            />
             <Button
               type="button"
               variant="ghost"

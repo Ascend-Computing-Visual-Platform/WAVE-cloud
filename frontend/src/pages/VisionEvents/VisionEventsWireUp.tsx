@@ -159,21 +159,18 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
             {VISION_EVENT_TYPES.map((t) => {
               const selected = eventType === t.id;
               return (
-                <button
+                <Button
                   key={t.id}
                   type="button"
                   role="radio"
+                  variant={selected ? "default" : "secondary"}
+                  size="xs"
                   aria-checked={selected}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors",
-                    selected
-                      ? "bg-primary text-primary-foreground shadow-none"
-                      : "bg-[var(--surface-container-highest)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-                  )}
+                  className="h-auto rounded-full px-2 py-0.5 text-[10px]"
                   onClick={() => setEventType(t.id)}
                 >
                   {t.label}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -200,13 +197,15 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <Button
           type="button"
-          className={ve.link}
+          variant="link"
+          size="sm"
+          className={cn("h-auto p-0", ve.link)}
           onClick={() => notifyComingSoon("工作区 API Key")}
         >
           复制 API Key
-        </button>
+        </Button>
         <a
           href={VISION_EVENTS_DOCS.createEventApi}
           target="_blank"
@@ -242,13 +241,15 @@ function VisionEventsEdgeTab({ useCaseName }: { useCaseName: string }) {
         。事件会自动同步到云端。
       </p>
       <VisionEventsGuideSteps steps={steps} />
-      <button
+      <Button
         type="button"
-        className={cn("self-start", ve.link)}
+        variant="link"
+        size="sm"
+        className={cn("h-auto self-start p-0", ve.link)}
         onClick={() => notifyComingSoon("边缘设备")}
       >
         打开边缘设备
-      </button>
+      </Button>
     </VisionEventsWireUpPanel>
   );
 }

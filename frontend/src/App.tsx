@@ -10,9 +10,9 @@ const CopilotPage = lazy(async () => {
   const m = await import("@/pages/Copilot/index");
   return { default: m.CopilotPage };
 });
-const WorkspacesPage = lazy(async () => {
-  const m = await import("@/pages/Workspaces/index");
-  return { default: m.WorkspacesPage };
+const HomePage = lazy(async () => {
+  const m = await import("@/pages/Home/index");
+  return { default: m.HomePage };
 });
 const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
@@ -106,10 +106,6 @@ const VisionEventsPage = lazy(async () => {
   const m = await import("@/pages/VisionEvents/index");
   return { default: m.VisionEventsPage };
 });
-const HomePage = lazy(async () => {
-  const m = await import("@/pages/Home/index");
-  return { default: m.HomePage };
-});
 
 function RouteFallback() {
   return (
@@ -137,7 +133,7 @@ export default function App() {
             >
               <Route index element={<Navigate to="/home" replace />} />
               <Route path="home" element={<HomePage />} />
-              <Route path="workspaces" element={<WorkspacesPage />} />
+              <Route path="workspaces" element={<Navigate to="/home" replace />} />
               <Route path="projects" element={<ProjectsHomePage />} />
               <Route path="projects/create" element={<CreateProjectPage />} />
               <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />

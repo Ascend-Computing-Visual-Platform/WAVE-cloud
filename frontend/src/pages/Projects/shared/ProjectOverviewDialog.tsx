@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { getProject } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
 import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";

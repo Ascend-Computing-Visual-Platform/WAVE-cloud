@@ -242,39 +242,132 @@ WAVE-cloud
 │   │   │   │   ├── WorkspaceSwitcher.tsx
 │   │   │   │   └── WorkspaceSwitcherPanel.tsx
 │   │   │   ├── ui
-│   │   │   │   ├── alert-dialog.tsx
-│   │   │   │   ├── alert.tsx
-│   │   │   │   ├── avatar.tsx
-│   │   │   │   ├── badge.tsx
-│   │   │   │   ├── button-variants.ts
-│   │   │   │   ├── button.tsx
-│   │   │   │   ├── card.tsx
-│   │   │   │   ├── checkbox.tsx
-│   │   │   │   ├── Chip.tsx
-│   │   │   │   ├── dialog.tsx
-│   │   │   │   ├── dropdown-menu.tsx
-│   │   │   │   ├── EmptyState.tsx
-│   │   │   │   ├── EmptyStateHero.tsx
-│   │   │   │   ├── input-variants.ts
-│   │   │   │   ├── input.tsx
-│   │   │   │   ├── label.tsx
-│   │   │   │   ├── LineTabs.tsx
-│   │   │   │   ├── M3Select.tsx
-│   │   │   │   ├── PageContainer.tsx
-│   │   │   │   ├── PageHeader.tsx
-│   │   │   │   ├── popover.tsx
-│   │   │   │   ├── radio-group.tsx
-│   │   │   │   ├── ResizablePanels.tsx
-│   │   │   │   ├── scroll-area.tsx
-│   │   │   │   ├── select.tsx
-│   │   │   │   ├── separator.tsx
-│   │   │   │   ├── sheet.tsx
-│   │   │   │   ├── Skeleton.tsx
-│   │   │   │   ├── switch.tsx
-│   │   │   │   ├── table.tsx
-│   │   │   │   ├── tabs.tsx
-│   │   │   │   ├── textarea.tsx
-│   │   │   │   └── tooltip.tsx
+│   │   │   │   ├── alert-dialog
+│   │   │   │   │   ├── AlertDialog.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── alert
+│   │   │   │   │   ├── Alert.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── avatar
+│   │   │   │   │   ├── Avatar.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── badge
+│   │   │   │   │   ├── Badge.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── button
+│   │   │   │   │   ├── Button.tsx
+│   │   │   │   │   ├── button-variants.ts
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── card
+│   │   │   │   │   ├── Card.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── charts
+│   │   │   │   │   ├── BarChart.tsx
+│   │   │   │   │   ├── LineChart.tsx
+│   │   │   │   │   ├── PieChart.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   ├── checkbox
+│   │   │   │   │   ├── Checkbox.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── chip
+│   │   │   │   │   ├── Chip.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── datagrid
+│   │   │   │   │   ├── DataGrid.tsx
+│   │   │   │   │   ├── DataGridPagination.tsx
+│   │   │   │   │   ├── DataGridToolbar.tsx
+│   │   │   │   │   ├── gridUtils.ts
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   ├── datepicker
+│   │   │   │   │   ├── Calendar.tsx
+│   │   │   │   │   ├── DatePicker.tsx
+│   │   │   │   │   ├── DateRangePicker.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   ├── dialog
+│   │   │   │   │   ├── Dialog.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── dropdown-menu
+│   │   │   │   │   ├── DropdownMenu.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── empty-state
+│   │   │   │   │   ├── EmptyState.tsx
+│   │   │   │   │   ├── EmptyStateHero.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── index.ts
+│   │   │   │   ├── input
+│   │   │   │   │   ├── Input.tsx
+│   │   │   │   │   ├── InputField.tsx
+│   │   │   │   │   ├── InputSlot.tsx
+│   │   │   │   │   ├── SearchInput.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── input-variants.ts
+│   │   │   │   ├── label
+│   │   │   │   │   ├── Label.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── layout
+│   │   │   │   │   ├── PageContainer.tsx
+│   │   │   │   │   ├── PageHeader.tsx
+│   │   │   │   │   ├── ResizablePanels.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── line-tabs
+│   │   │   │   │   ├── LineTabs.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── m3-button
+│   │   │   │   │   ├── M3Button.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── popover
+│   │   │   │   │   ├── Popover.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── radio-group
+│   │   │   │   │   ├── RadioGroup.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── scroll-area
+│   │   │   │   │   ├── ScrollArea.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── segmented-control
+│   │   │   │   │   ├── SegmentedControl.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── select
+│   │   │   │   │   ├── M3Select.tsx
+│   │   │   │   │   ├── Select.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── separator
+│   │   │   │   │   ├── Separator.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── sheet
+│   │   │   │   │   ├── Sheet.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── skeleton
+│   │   │   │   │   ├── Skeleton.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── switch
+│   │   │   │   │   ├── Switch.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── table
+│   │   │   │   │   ├── Table.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── tabs
+│   │   │   │   │   ├── Tabs.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── textarea
+│   │   │   │   │   ├── Textarea.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── tooltip
+│   │   │   │   │   ├── Tooltip.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── treeview
+│   │   │   │   │   ├── TreeView.tsx
+│   │   │   │   │   ├── TreeViewItem.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   └── virtualizer
+│   │   │   │       ├── VirtualGrid.tsx
+│   │   │   │       ├── VirtualList.tsx
+│   │   │   │       ├── index.ts
+│   │   │   │       └── types.ts
 │   │   │   ├── wizard
 │   │   │   ├── AppLayout.tsx
 │   │   │   ├── ConnectionBadge.tsx
@@ -295,9 +388,13 @@ WAVE-cloud
 │   │   │       └── workflows.json
 │   │   ├── lib
 │   │   │   ├── formatRelativeTime.ts
+│   │   │   ├── m3ButtonClasses.ts
+│   │   │   ├── m3DataGridClasses.ts
 │   │   │   ├── m3InputClasses.ts
+│   │   │   ├── m3SegmentedClasses.ts
 │   │   │   ├── m3SelectClasses.ts
 │   │   │   ├── m3SurfaceClasses.ts
+│   │   │   ├── m3ToolbarClasses.ts
 │   │   │   ├── motion.ts
 │   │   │   ├── motionClasses.ts
 │   │   │   ├── persistedState.ts
@@ -502,8 +599,6 @@ WAVE-cloud
 │   │   │   │   ├── useWorkflowEditorLoad.ts
 │   │   │   │   ├── WorkflowEditorPage.tsx
 │   │   │   │   └── WorkflowMainColumn.tsx
-│   │   │   ├── Workspaces
-│   │   │   │   └── index.tsx
 │   │   │   └── WorkspaceSettings
 │   │   │       ├── AccountLoginTab.tsx
 │   │   │       ├── BillingSettingsSection.tsx
@@ -548,6 +643,12 @@ WAVE-cloud
 │   │   ├── connectionStore.test.ts
 │   │   ├── deployConfig.test.ts
 │   │   ├── formatRelativeTime.test.ts
+│   │   ├── m3ButtonClasses.test.ts
+│   │   ├── m3DataGridClasses.test.ts
+│   │   ├── m3InputClasses.test.ts
+│   │   ├── m3SegmentedClasses.test.ts
+│   │   ├── m3SelectClasses.test.ts
+│   │   ├── m3SurfaceClasses.test.ts
 │   │   ├── membersConstants.test.ts
 │   │   ├── persistedState.test.ts
 │   │   ├── planBillingConstants.test.ts
