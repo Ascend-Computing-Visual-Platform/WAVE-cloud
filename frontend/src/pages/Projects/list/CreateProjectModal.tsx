@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Chip } from "@/components/ui/Chip";
-import { Input } from "@/components/ui/input";
+import { Chip } from "@/components/ui/chip";
+import { FieldLabel, InputField } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { M3Select } from "@/components/ui/M3Select";
+import { M3Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 import { pe } from "../shared/projectM3Classes";
@@ -27,17 +27,6 @@ type CreateProjectModalProps = {
     projectType: ProjectTypeId;
   }) => void;
 };
-
-function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
-  if (htmlFor) {
-    return (
-      <Label htmlFor={htmlFor} className={cn(pe.fieldLabel, "mb-1.5 block")}>
-        {children}
-      </Label>
-    );
-  }
-  return <div className={cn(pe.fieldLabel, "mb-1.5")}>{children}</div>;
-}
 
 function SegmentedControl<T extends string>({
   value,
@@ -92,10 +81,10 @@ export function CreateProjectModal({
   const [showMore, setShowMore] = useState(false);
 
   const visibleTypes = useMemo(
-    () => PROJECT_TYPES.filter((t) => showMore || !t.hidden),
+    () => PROJECT_TYPES.filter((type) => showMore || !type.hidden),
     [showMore],
   );
-  const activeType = PROJECT_TYPES.find((t) => t.id === selectedType) ?? PROJECT_TYPES[0];
+  const activeType = PROJECT_TYPES.find((type) => type.id === selectedType) ?? PROJECT_TYPES[0];
 
   const duplicateName = useMemo(
     () => isSiblingNameTaken(name, siblingNames),
@@ -103,7 +92,7 @@ export function CreateProjectModal({
   );
 
   const createLabel =
-    visibility === "public" ? "创建公开项目" : "创建私有项目";
+    visibility === "public" ? t("create.createPublic") : t("create.createPrivate");
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
@@ -119,7 +108,7 @@ export function CreateProjectModal({
           variant="ghost"
           size="icon-sm"
           className="rounded-full"
-          aria-label="返回项目列表"
+          aria-label={t("create.backToList")}
           onClick={onCancel}
         >
           <i className="far fa-arrow-left" aria-hidden />
@@ -129,7 +118,7 @@ export function CreateProjectModal({
         </div>
         <div className="min-w-0 flex-1">
           <h1 id="create-project-title" className={pe.titleMd}>
-            创建项目
+            {t("create.title")}
           </h1>
           <p className="truncate text-sm text-muted-foreground">{workspaceName}</p>
         </div>
@@ -138,7 +127,7 @@ export function CreateProjectModal({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-2">
-            <h2 className={pe.titleLg}>开始创建你的项目</h2>
+            <h2 className={pe.titleLg}>{t("create.heading")}</h2>
             <div className="flex flex-row flex-wrap items-center gap-2">
               <Chip
                 color="muted"
@@ -148,10 +137,12 @@ export function CreateProjectModal({
                   className={visibility === "public" ? "far fa-globe" : "far fa-lock"}
                   aria-hidden
                 />
-                {visibility === "public" ? "公开" : "私有"}
+                {visibility === "public"
+                  ? t("create.visibilityOptions.public")
+                  : t("create.visibilityOptions.private")}
               </Chip>
               <span className="text-sm font-medium text-foreground">
-                {name || "未命名"}
+                {name || t("create.unnamed")}
               </span>
             </div>
           </div>
@@ -159,32 +150,37 @@ export function CreateProjectModal({
           <div className={cn(pe.card, "p-5 sm:p-6")}>
             <div className="flex flex-col gap-6 md:flex-row md:gap-8">
               <div className="flex flex-1 flex-col gap-5">
+                <InputField
+                  id="datasetName"
+                  label={t("create.fields.name")}
+                  value={name}
+                  maxLength={32}
+                  placeholder={t("create.fields.namePlaceholder")}
+                  fieldClassName="gap-0"
+                  labelClassName="mb-1.5"
+                  className={
+                    duplicateName && name.trim()
+                      ? "border-red-500 focus-visible:ring-red-500"
+                      : undefined
+                  }
+                  error={duplicateName && name.trim() ? t("folder.duplicateName") : undefined}
+                  onChange={(e) => setName(e.target.value)}
+                />
                 <div>
-                  <FieldLabel htmlFor="datasetName">项目名称</FieldLabel>
-                  <Input
-                    id="datasetName"
-                    value={name}
-                    maxLength={32}
-                    placeholder="例如：犬种识别、车型检测"
-                    variant="outlined"
-                    className={
-                      duplicateName && name.trim()
-                        ? "border-red-500 focus-visible:ring-red-500"
-                        : undefined
-                    }
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                  {duplicateName && name.trim() ? (
-                    <p className="mt-1.5 text-sm text-red-600">{t("folder.duplicateName")}</p>
-                  ) : null}
-                </div>
-                <div>
-                  <FieldLabel>可见性</FieldLabel>
+                  <FieldLabel>{t("create.fields.visibility")}</FieldLabel>
                   <SegmentedControl<"public" | "private">
                     value={visibility}
                     options={[
-                      { value: "private", label: "私有", icon: "far fa-lock" },
-                      { value: "public", label: "公开", icon: "far fa-globe" },
+                      {
+                        value: "private",
+                        label: t("create.visibilityOptions.private"),
+                        icon: "far fa-lock",
+                      },
+                      {
+                        value: "public",
+                        label: t("create.visibilityOptions.public"),
+                        icon: "far fa-globe",
+                      },
                     ]}
                     onChange={setVisibility}
                   />
@@ -193,7 +189,7 @@ export function CreateProjectModal({
 
               <div className="flex flex-1 flex-col gap-5">
                 <div>
-                  <FieldLabel>许可证</FieldLabel>
+                  <FieldLabel>{t("create.fields.license")}</FieldLabel>
                   <M3Select
                     value={license}
                     onValueChange={setLicense}
@@ -206,18 +202,26 @@ export function CreateProjectModal({
                   />
                 </div>
                 <div>
-                  <FieldLabel>标注工具</FieldLabel>
+                  <FieldLabel>{t("create.fields.annotationTool")}</FieldLabel>
                   <SegmentedControl<"traditional" | "rapid">
                     value={tool}
                     options={[
-                      { value: "traditional", label: "传统", icon: "far fa-scroll" },
-                      { value: "rapid", label: "快速", icon: "far fa-bolt" },
+                      {
+                        value: "traditional",
+                        label: t("create.annotationToolOptions.traditional"),
+                        icon: "far fa-scroll",
+                      },
+                      {
+                        value: "rapid",
+                        label: t("create.annotationToolOptions.rapid"),
+                        icon: "far fa-bolt",
+                      },
                     ]}
                     onChange={setTool}
                   />
                 </div>
                 <div>
-                  <FieldLabel>标注组</FieldLabel>
+                  <FieldLabel>{t("create.fields.annotationGroup")}</FieldLabel>
                   <div className="flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] px-1">
                     <Checkbox
                       id="share-annotations"
@@ -228,7 +232,7 @@ export function CreateProjectModal({
                       htmlFor="share-annotations"
                       className="text-sm font-normal text-muted-foreground"
                     >
-                      在项目之间共享标注
+                      {t("create.fields.shareAnnotations")}
                     </Label>
                   </div>
                 </div>
@@ -237,7 +241,7 @@ export function CreateProjectModal({
           </div>
 
           <div>
-            <FieldLabel>项目类型</FieldLabel>
+            <FieldLabel>{t("create.fields.projectType")}</FieldLabel>
             <div className="flex w-full flex-col gap-4 lg:flex-row lg:gap-6">
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <div className={pe.card}>
@@ -254,7 +258,7 @@ export function CreateProjectModal({
                           <i className="far fa-sparkles text-sm" aria-hidden />
                         </div>
                         <p className="text-sm font-medium text-foreground">
-                          不确定选哪种类型？问问 WAVE 助手
+                          {t("create.typeHelp")}
                         </p>
                       </div>
                       <Button
@@ -267,7 +271,7 @@ export function CreateProjectModal({
                         }}
                       >
                         <i className="far fa-sparkles" aria-hidden />
-                        打开 Copilot
+                        {t("create.openCopilot")}
                       </Button>
                     </div>
                   </div>
@@ -292,16 +296,10 @@ export function CreateProjectModal({
                             <div className="flex flex-wrap items-center gap-2">
                               <div className="flex flex-wrap justify-start gap-1">
                                 {type.chips.map((chip) => (
-                                  <span
-                                    key={chip.label}
-                                    className={cn(
-                                      pe.filterChip,
-                                      selected && pe.filterChipActive,
-                                    )}
-                                  >
+                                  <Chip key={chip.label} color="muted" className="gap-1 text-[11px]">
                                     <i className={chip.icon} aria-hidden />
                                     {chip.label}
-                                  </span>
+                                  </Chip>
                                 ))}
                               </div>
                               {selected && (
@@ -319,14 +317,14 @@ export function CreateProjectModal({
                   })}
                 </div>
 
-                {!showMore && PROJECT_TYPES.some((t) => t.hidden) && (
+                {!showMore && PROJECT_TYPES.some((type) => type.hidden) && (
                   <Button
                     type="button"
                     variant="outline"
                     className="w-full gap-2 rounded-[var(--radius-full)]"
                     onClick={() => setShowMore(true)}
                   >
-                    显示更多
+                    {t("create.showMore")}
                     <i className="far fa-arrow-down" aria-hidden />
                   </Button>
                 )}
@@ -370,7 +368,7 @@ export function CreateProjectModal({
           onClick={onCancel}
           disabled={busy}
         >
-          取消
+          {t("create.cancel")}
         </Button>
         <Button
           type="button"
@@ -384,7 +382,7 @@ export function CreateProjectModal({
             })
           }
         >
-          {busy ? "创建中…" : createLabel}
+          {busy ? t("create.creating") : createLabel}
         </Button>
       </footer>
     </div>
