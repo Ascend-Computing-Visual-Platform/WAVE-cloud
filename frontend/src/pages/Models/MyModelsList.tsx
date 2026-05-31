@@ -1,6 +1,45 @@
 import type { ModelFileItem } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+
+function buildColumns(
+  onDownload: (id: string) => void,
+): GridColDef<ModelFileItem>[] {
+  return [
+    { field: "filename", headerName: "文件名", flex: 1, minWidth: 160 },
+    {
+      field: "size_bytes",
+      headerName: "大小",
+      width: 120,
+      valueFormatter: (v) => `${(Number(v) / (1024 * 1024)).toFixed(2)} MB`,
+    },
+    {
+      field: "created_at",
+      headerName: "创建时间",
+      width: 180,
+      valueFormatter: (v) => (v != null ? new Date(v as string).toLocaleString() : "—"),
+    },
+    {
+      field: "id",
+      headerName: "操作",
+      type: "actions",
+      width: 100,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto p-0 font-medium"
+          onClick={() => onDownload(row.id)}
+        >
+          下载
+        </Button>
+      ),
+    },
+  ];
+}
 
 export function MyModelsList({
   items,
@@ -31,48 +70,15 @@ export function MyModelsList({
           {uploading ? "上传中…" : "上传权重"}
         </Button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">文件名</th>
-              <th className="px-4 py-3 font-medium">大小</th>
-              <th className="px-4 py-3 font-medium">创建时间</th>
-              <th className="px-4 py-3 font-medium">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td className="px-4 py-6 text-muted-foreground" colSpan={4}>
-                  加载中…
-                </td>
-              </tr>
-            ) : null}
-            {!loading &&
-              items.map((m) => (
-                <tr key={m.id} className="border-t border-border">
-                  <td className="px-4 py-3 text-foreground">{m.filename}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {(m.size_bytes / (1024 * 1024)).toFixed(2)} MB
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {m.created_at ? new Date(m.created_at).toLocaleString() : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      className="text-sm font-medium text-primary hover:underline"
-                      onClick={() => onDownload(m.id)}
-                    >
-                      下载
-                    </button>
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
+      <DataGrid
+        rows={items}
+        columns={buildColumns(onDownload)}
+        loading={loading}
+        getRowId={(row) => row.id}
+        autoHeight
+        hideFooter
+        localeText={{ noRowsLabel: loading ? "加载中…" : "暂无权重文件" }}
+      />
     </Card>
   );
 }
