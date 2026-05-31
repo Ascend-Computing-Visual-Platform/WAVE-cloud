@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getWorkspace } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState } from "@/components/ui/empty-state";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";
