@@ -3,7 +3,7 @@ import { type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { buttonVariants } from "@/components/ui/button-variants"
+import { buttonVariants } from "./button-variants"
 
 function Button({
   className,
