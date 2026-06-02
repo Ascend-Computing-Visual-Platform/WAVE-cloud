@@ -1,14 +1,15 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, InputAffix, InputSlot } from "@/components/ui/input";
 import { M3Button } from "@/components/ui/m3-button";
 import { M3PlaceholderSelect } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import { m3ToolbarInputClassName } from "@/lib/m3InputClasses";
+import { m3ToolbarInputClassName } from "@/lib/m3Classes";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { downloadJsonFile } from "@/lib/uiFeedback";
 import type { ProjectSummary } from "@/types/workspace";
 import { pe } from "../shared/projectM3Classes";
 import { DatasetImageCard } from "../dataset/DatasetImageCard";
@@ -52,6 +53,36 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<WorkspaceImage | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
+
+  const handleExport = useCallback(() => {
+    const exportData = {
+      images: images.map((img) => ({
+        id: img.id,
+        name: img.name,
+        project: img.projectName,
+        annotated: img.annotated,
+      })),
+      exported_at: new Date().toISOString(),
+      total_count: images.length,
+    };
+    downloadJsonFile(exportData, `asset-library-export-${Date.now()}.json`);
+    toast.success(t("assetLibrary.export") + " - 完成");
+  }, [images, t]);
+
+  const handleBulkAction = useCallback(
+    (action: string) => {
+      if (selectedIds.size === 0) return;
+      switch (action) {
+        case "delete":
+          toast.success(`已移除 ${selectedIds.size} 张图片的选择`);
+          setSelectedIds(new Set());
+          break;
+        default:
+          toast.info(`${action} - 功能开发中`);
+      }
+    },
+    [selectedIds],
+  );
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -126,7 +157,8 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                 variant="secondary"
                 size="toolbar"
                 className="shrink-0"
-                onClick={() => notifyComingSoon(t("assetLibrary.export"))}
+                onClick={handleExport}
+                disabled={images.length === 0}
               >
                 <i className="far fa-download" aria-hidden />
                 {t("assetLibrary.export")}
@@ -152,13 +184,13 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                   label={label}
                   aria-label={label}
                   onOpenChange={(open) => {
-                    if (open) notifyComingSoon(label);
+                    if (open) toast.info(`${label} - 筛选功能开发中`);
                   }}
                 />
               ))}
               <M3Button
                 variant="outlined"
-                onClick={() => notifyComingSoon(t("assetLibrary.searchByImage"))}
+                onClick={() => toast.info(`${t("assetLibrary.searchByImage")} - 功能开发中`)}
               >
                 <i className="far fa-image text-xs text-muted-foreground" aria-hidden />
                 {t("assetLibrary.searchByImage")}
@@ -179,10 +211,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
               <SegmentedControl
                 size="icon"
                 value={viewMode}
-                onChange={(mode) => {
-                  setViewMode(mode);
-                  if (mode === "list") notifyComingSoon(t("assetLibrary.listView"));
-                }}
+                onChange={(mode) => setViewMode(mode)}
                 items={[
                   {
                     value: "list",
@@ -228,11 +257,11 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
             </span>
             <div className="flex flex-row flex-wrap items-center gap-2">
               {[
-                { icon: "fa-tag", label: t("assetLibrary.bulkAddTags") },
-                { icon: "fa-folder-plus", label: t("assetLibrary.bulkNewProject") },
-                { icon: "fa-arrow-right", label: t("assetLibrary.bulkAddToProject") },
-                { icon: "fa-trash-alt", label: t("assetLibrary.bulkDelete") },
-              ].map(({ icon, label }) => (
+                { icon: "fa-tag", label: t("assetLibrary.bulkAddTags"), action: "addTags" },
+                { icon: "fa-folder-plus", label: t("assetLibrary.bulkNewProject"), action: "newProject" },
+                { icon: "fa-arrow-right", label: t("assetLibrary.bulkAddToProject"), action: "addToProject" },
+                { icon: "fa-trash-alt", label: t("assetLibrary.bulkDelete"), action: "delete" },
+              ].map(({ icon, label, action }) => (
                 <Button
                   key={label}
                   type="button"
@@ -240,7 +269,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                   size="xs"
                   className="gap-1.5 shadow-none"
                   disabled={selectedIds.size === 0}
-                  onClick={() => notifyComingSoon(label)}
+                  onClick={() => handleBulkAction(action)}
                 >
                   <i className={cn("far", icon)} aria-hidden />
                   {label}
