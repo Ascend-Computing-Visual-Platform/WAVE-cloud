@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { LineTabs } from "@/components/ui/line-tabs";
 import { cn } from "@/lib/utils";
 import { getSessionUsername } from "@/lib/sessionUser";
+import type { FolderSummary } from "@/api/folders";
 import type { ProjectSummary } from "@/types/workspace";
 import { pe } from "../shared/projectM3Classes";
 import { getProjectDataset, subscribeProjectDataset } from "../shared/projectDatasetStore";
@@ -24,6 +25,7 @@ import { ProjectTile } from "./ProjectTile";
 import { FolderCard } from "./FolderCard";
 import { CreateFolderDialog } from "./CreateFolderDialog";
 import { WorkspaceFolderBreadcrumb } from "./WorkspaceFolderBreadcrumb";
+import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { WorkspaceFolderToolbar } from "./WorkspaceFolderToolbar";
 import { useWorkspaceFolderNav } from "./useWorkspaceFolderNav";
 import type { ProjectTypeOption } from "./ProjectTypeCard";
@@ -88,6 +90,7 @@ export function ProjectsWorkspaceView({
   onQuickCreate,
   onProjectUpdated,
   onProjectRemoved,
+  onFolderDeleted,
 }: {
   workspaceId?: string;
   projects: ProjectSummary[];
@@ -96,6 +99,7 @@ export function ProjectsWorkspaceView({
   onQuickCreate: (option: ProjectTypeOption) => void;
   onProjectUpdated?: (projectId: string, patch: Partial<ProjectSummary>) => void;
   onProjectRemoved?: (projectId: string) => void;
+  onFolderDeleted?: () => void;
 }) {
   const { t } = useTranslation("projects");
   const workspaceName = useWorkspaceName(workspaceId);
@@ -108,16 +112,18 @@ export function ProjectsWorkspaceView({
   const [sortAsc, setSortAsc] = useState(false);
   const [onboardingGraduated, setOnboardingGraduated] = useState(false);
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
-  const assetImageCount = useWorkspaceImageCount(projects);
 
   const {
     currentGroupId,
     folders,
     foldersLoading,
     currentFolder,
+    folderPath,
+    parentFolderSlug,
     handleFolderRemoved,
     updateFolder,
     appendFolder,
+    refreshFolders,
   } = useWorkspaceFolderNav(workspaceId);
 
   useEffect(() => {
@@ -147,40 +153,64 @@ export function ProjectsWorkspaceView({
   async function handleCreateFolder(name: string) {
     const newFolder = await createFolder(name, workspaceId, currentGroupId);
     appendFolder(newFolder);
+    refreshFolders();
     toast.success(t("folder.createSuccess", { name }));
+  }
+
+  function handleFolderDeleted(folder: FolderSummary) {
+    handleFolderRemoved(folder);
+    onFolderDeleted?.();
   }
 
   const displayFolders = folders;
   const showOnboarding = !workspaceSeen && projects.length === 0 && !currentGroupId && folders.length === 0;
   const isRootWorkspaceEmpty =
     !currentGroupId && projects.length === 0 && displayFolders.length === 0;
-  const workspaceHref = workspaceId ? `/projects?workspace=${workspaceId}` : "/projects";
+  const workspaceHref = buildProjectsListHref({ workspace: workspaceId });
+  const parentFolderHref = parentFolderSlug
+    ? buildProjectsListHref({ workspace: workspaceId, group: parentFolderSlug })
+    : workspaceHref;
+  const parentFolderName =
+    folderPath.length >= 2 ? folderPath[folderPath.length - 2]?.name : null;
+  const folderBackLabel = parentFolderName
+    ? t("folder.backToParent", { name: parentFolderName })
+    : t("folder.backToAllProjects");
+
+  const scopedProjects = useMemo(() => {
+    if (!currentGroupId) {
+      return projects.filter((p) => p.folder_id == null);
+    }
+    // 文件夹内列表已由 API ?group= 过滤；勿再用可能滞后的 currentFolder.id 二次过滤
+    return projects;
+  }, [projects, currentGroupId]);
+
+  const assetImageCount = useWorkspaceImageCount(scopedProjects);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matched = q
-      ? projects.filter(
+      ? scopedProjects.filter(
           (p) =>
             p.name.toLowerCase().includes(q) ||
             p.slug.toLowerCase().includes(q) ||
             p.type.toLowerCase().includes(q),
         )
-      : projects;
+      : scopedProjects;
     return sortProjects(matched, sortBy, sortAsc);
-  }, [projects, searchQuery, sortBy, sortAsc]);
+  }, [scopedProjects, searchQuery, sortBy, sortAsc]);
 
   const hasFolders = displayFolders.length > 0;
   const hasProjects = filteredProjects.length > 0;
   const siblingNames = useMemo(
-    () => [...displayFolders.map((f) => f.name), ...projects.map((p) => p.name)],
-    [displayFolders, projects],
+    () => [...displayFolders.map((f) => f.name), ...scopedProjects.map((p) => p.name)],
+    [displayFolders, scopedProjects],
   );
   const showFolderProjectsEmpty =
     Boolean(currentGroupId) && !hasProjects && !searchQuery.trim();
   const showNoSearchResults =
     Boolean(searchQuery.trim()) && !hasFolders && !hasProjects && !isRootWorkspaceEmpty;
   const pageTitle = currentGroupId
-    ? (currentFolder?.name ?? t("listTitle"))
+    ? (currentFolder?.name ?? folderPath.at(-1)?.name ?? t("listTitle"))
     : workspaceName
       ? t("workspaceList.workspaceTitle", { name: workspaceName })
       : t("listTitle");
@@ -190,7 +220,7 @@ export function ProjectsWorkspaceView({
       id: "projects" as const,
       label: t("workspaceList.tabProjects"),
       icon: "fa-folder",
-      count: projects.length,
+      count: scopedProjects.length,
     },
     {
       id: "asset-library" as const,
@@ -231,13 +261,17 @@ export function ProjectsWorkspaceView({
                         <WorkspaceFolderBreadcrumb
                           workspaceName={workspaceName ?? t("listTitle")}
                           workspaceId={workspaceId}
-                          folderName={currentFolder?.name}
+                          folderPath={folderPath}
                         />
                         <div className="flex min-w-0 items-center gap-2">
                           <Link
-                            to={workspaceHref}
+                            to={parentFolderHref}
                             className="m3-workspace-back-btn"
-                            aria-label={t("folder.backToAllProjects")}
+                            aria-label={
+                              parentFolderName
+                                ? t("folder.backToParent", { name: parentFolderName })
+                                : t("folder.backToAllProjects")
+                            }
                           >
                             <i className="far fa-arrow-left text-xs" aria-hidden />
                           </Link>
@@ -293,8 +327,8 @@ export function ProjectsWorkspaceView({
                 />
 
                 <div className="flex flex-1 overflow-y-auto px-3 pb-0 md:px-6">
-                  {loading || foldersLoading ? (
-                    <ProjectListGridSkeleton showFolders={!currentGroupId} />
+                  {loading ? (
+                    <ProjectListGridSkeleton showFolders={!currentGroupId && foldersLoading} />
                   ) : isRootWorkspaceEmpty ? (
                     <div className="listlist grid w-full grid-cols-2 gap-4 overflow-hidden pb-4 xl:grid-cols-3">
                       <div className="col-span-3">
@@ -305,13 +339,6 @@ export function ProjectsWorkspaceView({
                     <p className={cn(pe.body, "w-full py-16 text-center")}>
                       {t("workspaceList.noSearchResults")}
                     </p>
-                  ) : showFolderProjectsEmpty && !hasFolders ? (
-                    <div className="flex w-full flex-1 flex-col items-center justify-center py-8 md:min-h-[420px] md:py-12">
-                      <FolderProjectsEmptyPanel
-                        onNewProject={handleNewProject}
-                        workspaceHref={workspaceHref}
-                      />
-                    </div>
                   ) : (
                     <div className="listlist grid w-full grid-cols-2 gap-4 pb-4 xl:grid-cols-3">
                       <div className="col-span-3 inline-flex w-full flex-1 flex-col gap-6">
@@ -325,18 +352,12 @@ export function ProjectsWorkspaceView({
                                     folder={folder}
                                     workspaceSlug={workspaceId}
                                     onFolderUpdated={(patch) => updateFolder(folder.id, patch)}
-                                    onFolderRemoved={() => handleFolderRemoved(folder)}
+                                    onFolderRemoved={() => handleFolderDeleted(folder)}
                                   />
                                 ))}
                               </div>
                             </div>
                           </div>
-                        ) : null}
-                        {showFolderProjectsEmpty ? (
-                          <FolderProjectsEmptyPanel
-                            onNewProject={handleNewProject}
-                            workspaceHref={workspaceHref}
-                          />
                         ) : null}
                         {hasProjects ? (
                           <div id="projectList">
@@ -347,12 +368,21 @@ export function ProjectsWorkspaceView({
                                     key={p.id}
                                     project={p}
                                     workspaceSlug={workspaceId}
+                                    folderGroupSlug={currentGroupId}
                                     onProjectUpdated={(patch) => onProjectUpdated?.(p.id, patch)}
                                     onProjectRemoved={() => onProjectRemoved?.(p.id)}
                                   />
                                 ))}
                               </div>
                             </div>
+                          </div>
+                        ) : showFolderProjectsEmpty ? (
+                          <div className="flex w-full flex-1 flex-col items-center justify-center py-8 md:min-h-[420px] md:py-12">
+                            <FolderProjectsEmptyPanel
+                              onNewProject={handleNewProject}
+                              workspaceHref={parentFolderHref}
+                              backLabel={folderBackLabel}
+                            />
                           </div>
                         ) : null}
                       </div>
