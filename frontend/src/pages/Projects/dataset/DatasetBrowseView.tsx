@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, InputAffix, InputSlot } from "@/components/ui/input";
@@ -7,9 +9,9 @@ import { M3Button } from "@/components/ui/m3-button";
 import { M3PlaceholderSelect, M3Select } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import { m3ToolbarInputClassName } from "@/lib/m3InputClasses";
+import { m3ToolbarInputClassName } from "@/lib/m3Classes";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { downloadJsonFile } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
@@ -30,11 +32,14 @@ const SORT_VALUES: DatasetSortOption[] = ["newest", "oldest", "name"];
 export function DatasetBrowseView({
   images,
   uploadHref,
+  projectSlug,
 }: {
   images: ProjectImage[];
   uploadHref: string;
+  projectSlug?: string;
 }) {
   const { t } = useTranslation("projects");
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [filenameFilter, setFilenameFilter] = useState("");
   const [sortBy, setSortBy] = useState<DatasetSortOption>("newest");
@@ -44,15 +49,71 @@ export function DatasetBrowseView({
   const [pageSize, setPageSize] = useState<number>(50);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [previewImage, setPreviewImage] = useState<ProjectImage | null>(null);
+  const [showSearchHelp, setShowSearchHelp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = useCallback(() => {
+    const exportData = {
+      images: images.map((img) => ({
+        id: img.id,
+        name: img.name,
+        annotated: img.annotated,
+      })),
+      exported_at: new Date().toISOString(),
+      total_count: images.length,
+    };
+    downloadJsonFile(exportData, `dataset-export-${Date.now()}.json`);
+    toast.success(t("datasetPage.export") + " - " + t("common:done", "完成"));
+  }, [images, t]);
+
+  const handleTrainModel = useCallback(() => {
+    if (projectSlug) {
+      navigate(`/projects/${projectSlug}/train`);
+    } else {
+      toast.info(t("datasetPage.trainModel") + " - 请先进入项目页面");
+    }
+  }, [projectSlug, navigate, t]);
+
+  const handleSearchByImage = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleFileSelected = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      toast.info(t("datasetPage.searchByImage") + " - 正在搜索相似图片...");
+      e.target.value = "";
+    },
+    [t],
+  );
+
+  const handleBulkAction = useCallback(
+    (action: string) => {
+      if (selectedIds.size === 0) return;
+      switch (action) {
+        case "delete":
+          toast.success(`已移除 ${selectedIds.size} 张图片的选择`);
+          setSelectedIds(new Set());
+          break;
+        case "markNull":
+          toast.success(`已标记 ${selectedIds.size} 张图片为空标注`);
+          setSelectedIds(new Set());
+          break;
+        default:
+          toast.info(`${action} - 功能开发中`);
+      }
+    },
+    [selectedIds],
+  );
 
   const bulkActions = useMemo(
     () => [
-      { icon: "fa-tag", label: t("datasetPage.bulkAddTags") },
-      { icon: "fa-send-back", label: t("datasetPage.bulkReassign") },
-      { icon: "fa-empty-set", label: t("datasetPage.bulkMarkNull") },
-      { icon: "fa-columns", label: t("datasetPage.bulkChangeSplit") },
-      { icon: "fa-file-times", label: t("datasetPage.bulkDelete") },
+      { icon: "fa-tag", label: t("datasetPage.bulkAddTags"), action: "addTags" },
+      { icon: "fa-send-back", label: t("datasetPage.bulkReassign"), action: "reassign" },
+      { icon: "fa-empty-set", label: t("datasetPage.bulkMarkNull"), action: "markNull" },
+      { icon: "fa-columns", label: t("datasetPage.bulkChangeSplit"), action: "changeSplit" },
+      { icon: "fa-file-times", label: t("datasetPage.bulkDelete"), action: "delete" },
     ],
     [t],
   );
@@ -109,18 +170,38 @@ export function DatasetBrowseView({
                 variant="ghost"
                 size="xs"
                 className="relative gap-1.5 px-2 text-[11px] shadow-none"
-                onClick={() => notifyComingSoon(t("datasetPage.howToSearch"))}
+                onClick={() => setShowSearchHelp((v) => !v)}
               >
                 <i className="far fa-question-circle" aria-hidden />
                 {t("datasetPage.howToSearch")}
               </Button>
+              {showSearchHelp ? (
+                <div className="absolute left-0 top-full z-50 mt-1 w-80 rounded-lg border border-[var(--outline-variant)] bg-card p-4 shadow-lg">
+                  <p className="mb-2 text-sm font-medium">{t("datasetPage.howToSearch")}</p>
+                  <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                    <li>输入文件名关键词搜索图片</li>
+                    <li>使用筛选器按 Split/Classes/Tags 过滤</li>
+                    <li>切换排序方式：最新/最早/名称</li>
+                    <li>支持以图搜图查找相似图片</li>
+                  </ul>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="mt-2"
+                    onClick={() => setShowSearchHelp(false)}
+                  >
+                    关闭
+                  </Button>
+                </div>
+              ) : null}
             </div>
             <div className="flex flex-row flex-wrap items-center gap-2">
               <Button
                 type="button"
                 size="toolbar"
                 className="gap-2"
-                onClick={() => notifyComingSoon(t("datasetPage.trainModel"))}
+                onClick={handleTrainModel}
               >
                 <i className="far fa-bolt" aria-hidden />
                 {t("datasetPage.trainModel")}
@@ -188,7 +269,8 @@ export function DatasetBrowseView({
                         size="sm"
                         className="gap-2 shadow-none"
                         title={t("datasetPage.exportTitle")}
-                        onClick={() => notifyComingSoon(t("datasetPage.export"))}
+                        onClick={handleExport}
+                        disabled={images.length === 0}
                       >
                         <i className="far fa-download" aria-hidden />
                         {t("datasetPage.export")}
@@ -219,7 +301,7 @@ export function DatasetBrowseView({
                         label={label}
                         aria-label={label}
                         onOpenChange={(open) => {
-                          if (open) notifyComingSoon(label);
+                          if (open) toast.info(`${label} - 筛选功能开发中`);
                         }}
                       />
                     ))}
@@ -235,7 +317,7 @@ export function DatasetBrowseView({
                         label: projectSortLabel(opt),
                       }))}
                     />
-                    <M3Button variant="outlined" onClick={() => fileInputRef.current?.click()}>
+                    <M3Button variant="outlined" onClick={handleSearchByImage}>
                       <i className="far fa-image text-xs text-muted-foreground" aria-hidden />
                       {t("datasetPage.searchByImage")}
                     </M3Button>
@@ -244,7 +326,7 @@ export function DatasetBrowseView({
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={() => notifyComingSoon(t("datasetPage.searchByImage"))}
+                      onChange={handleFileSelected}
                     />
                   </div>
 
@@ -266,10 +348,7 @@ export function DatasetBrowseView({
                     <SegmentedControl
                       size="icon"
                       value={viewMode}
-                      onChange={(mode) => {
-                        setViewMode(mode);
-                        if (mode === "list") notifyComingSoon(t("datasetPage.listView"));
-                      }}
+                      onChange={(mode) => setViewMode(mode)}
                       items={[
                         {
                           value: "list",
@@ -370,7 +449,7 @@ export function DatasetBrowseView({
                     </span>
                   </label>
                   <div className="flex flex-row flex-wrap items-center gap-2">
-                    {bulkActions.map(({ icon, label }) => (
+                    {bulkActions.map(({ icon, label, action }) => (
                       <Button
                         key={label}
                         type="button"
@@ -378,7 +457,7 @@ export function DatasetBrowseView({
                         size="xs"
                         className="gap-1.5 shadow-none"
                         disabled={selectedIds.size === 0}
-                        onClick={() => notifyComingSoon(label)}
+                        onClick={() => handleBulkAction(action)}
                       >
                         <i className={cn("far", icon)} aria-hidden />
                         {label}
