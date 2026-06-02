@@ -10,7 +10,7 @@ import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
 import { ShellMenuDivider, ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
 import { rowMenuPanelClass } from "@/components/shell/rowMenuPanelClass";
 import { cn } from "@/lib/utils";
-import { DeleteFolderDialog } from "./DeleteFolderDialog";
+import { DeleteFolderDialog, type FolderDeleteProjectAction } from "./DeleteFolderDialog";
 
 export function FolderTileMenu({
   folder,
@@ -45,9 +45,9 @@ export function FolderTileMenu({
     }
   }
 
-  async function handleDeleteConfirm() {
+  async function handleDeleteConfirm(projectAction: FolderDeleteProjectAction) {
     try {
-      await deleteFolder(folder.slug, workspaceSlug);
+      await deleteFolder(folder.slug, workspaceSlug, projectAction);
       toast.success(t("folder.deleteSuccess", { name: folder.name }));
       setMenuOpen(false);
       onFolderRemoved?.();
@@ -105,6 +105,7 @@ export function FolderTileMenu({
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         folderName={folder.name}
+        projectCount={folder.project_count}
         onConfirm={handleDeleteConfirm}
       />
     </>

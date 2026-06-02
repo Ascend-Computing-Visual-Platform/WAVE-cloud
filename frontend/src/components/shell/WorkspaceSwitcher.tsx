@@ -1,4 +1,5 @@
-﻿import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+﻿import { forwardRef, type ButtonHTMLAttributes } from "react";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShellMenuPanel } from "./ShellMenuPanel";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,50 +21,51 @@ import { cn } from "@/lib/utils";
 const triggerClassName =
   "shell-workspace-switcher group mx-1.5 flex h-auto min-h-12 w-[calc(100%-0.75rem)] items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]";
 
-function WorkspaceSwitcherTriggerButton({
-  active,
-  menuOpen,
-  onClick,
-  chevronClassName,
-  asDropdownTrigger = false,
-}: {
+type WorkspaceSwitcherTriggerButtonProps = {
   active: ReturnType<typeof useWorkspaceSwitcher>["active"];
   menuOpen?: boolean;
-  onClick?: () => void;
   chevronClassName?: string;
   asDropdownTrigger?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(triggerClassName, menuOpen && !asDropdownTrigger && "bg-[var(--state-hover)]")}
-      aria-label={active?.name ?? "切换工作区"}
-      aria-expanded={menuOpen}
-      aria-haspopup="menu"
-      onClick={onClick}
-    >
-      <i
-        className="shell-workspace-switcher-icon far fa-arrows-up-down shrink-0 text-sm text-muted-foreground"
-        aria-hidden
-      />
-      <span className="shell-nav-link-text shell-workspace-switcher-body flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
-        <span className="truncate text-sm font-medium text-foreground">
-          {active?.name ?? "工作区"}
+} & ButtonHTMLAttributes<HTMLButtonElement>;
+
+const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSwitcherTriggerButtonProps>(
+  function WorkspaceSwitcherTriggerButton(
+    { active, menuOpen, chevronClassName, asDropdownTrigger = false, className, ...rest },
+    ref,
+  ) {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        className={cn(triggerClassName, menuOpen && !asDropdownTrigger && "bg-[var(--state-hover)]", className)}
+        aria-label={active?.name ?? "切换工作区"}
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+        {...rest}
+      >
+        <i
+          className="shell-workspace-switcher-icon far fa-arrows-up-down shrink-0 text-sm text-muted-foreground"
+          aria-hidden
+        />
+        <span className="shell-nav-link-text shell-workspace-switcher-body flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
+          <span className="truncate text-sm font-medium text-foreground">
+            {active?.name ?? "工作区"}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {active?.plan ?? "Free"} · {workspaceMemberLabel(active?.member_count ?? 1)}
+          </span>
         </span>
-        <span className="text-xs text-muted-foreground">
-          {active?.plan ?? "Free"} · {workspaceMemberLabel(active?.member_count ?? 1)}
-        </span>
-      </span>
-      <i
-        className={cn(
-          "shell-nav-trailing far fa-chevron-down shrink-0 text-xs text-muted-foreground",
-          chevronClassName,
-        )}
-        aria-hidden
-      />
-    </button>
-  );
-}
+        <i
+          className={cn(
+            "shell-nav-trailing far fa-chevron-down shrink-0 text-xs text-muted-foreground",
+            chevronClassName,
+          )}
+          aria-hidden
+        />
+      </button>
+    );
+  },
+);
 
 export function WorkspaceSwitcher() {
   const isMobile = useIsMobile();
@@ -154,8 +156,8 @@ export function WorkspaceSwitcher() {
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <ShellNavTooltip label={active?.name ?? "切换工作区"}>
+      <ShellNavTooltip label={active?.name ?? "切换工作区"}>
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <WorkspaceSwitcherTriggerButton
               active={active}
@@ -163,12 +165,11 @@ export function WorkspaceSwitcher() {
               asDropdownTrigger
             />
           </DropdownMenuTrigger>
-        </ShellNavTooltip>
-
-        <ShellMenuPanel anchor="right start">
-          <WorkspaceSwitcherPanel {...panelProps} />
-        </ShellMenuPanel>
-      </DropdownMenu>
+          <ShellMenuPanel anchor="right start">
+            <WorkspaceSwitcherPanel {...panelProps} />
+          </ShellMenuPanel>
+        </DropdownMenu>
+      </ShellNavTooltip>
 
       {createDialog}
     </>

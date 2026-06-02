@@ -4,7 +4,7 @@ import {
   m3ButtonInteractiveClassName,
   m3ButtonOutlinedClassName,
   m3ButtonVariants,
-} from "@/lib/m3ButtonClasses";
+} from "@/lib/m3Classes";
 
 describe("m3ButtonClasses", () => {
   it("is a function (CVA result)", () => {

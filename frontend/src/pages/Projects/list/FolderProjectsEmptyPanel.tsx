@@ -7,9 +7,11 @@ import { pe } from "../shared/projectM3Classes";
 export function FolderProjectsEmptyPanel({
   onNewProject,
   workspaceHref,
+  backLabel,
 }: {
   onNewProject: () => void;
   workspaceHref: string;
+  backLabel?: string;
 }) {
   const { t } = useTranslation("projects");
 
@@ -46,7 +48,7 @@ export function FolderProjectsEmptyPanel({
           >
             <Link to={workspaceHref}>
               <i className="far fa-arrow-left text-xs" aria-hidden />
-              {t("folder.backToAllProjects")}
+              {backLabel ?? t("folder.backToAllProjects")}
             </Link>
           </Button>
           <Button

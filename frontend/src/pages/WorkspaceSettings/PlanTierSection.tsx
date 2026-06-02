@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   PLAN_FEATURE_KEYS,
   PREPAID_PACKS,
@@ -94,7 +93,7 @@ export function PlanTierSection({
             variant="tonal"
             size="sm"
             className="shrink-0"
-            onClick={() => notifyComingSoon(t("purchasePlan"))}
+            onClick={() => toast.info(`${t("purchasePlan")} - 功能开发中`)}
           >
             {t("purchasePlan")}
           </Button>
@@ -148,7 +147,7 @@ export function PlanTierSection({
             variant="default"
             size="sm"
             className="w-full sm:w-auto"
-            onClick={() => notifyComingSoon(t("buyFor", { price: pack.price }))}
+            onClick={() => toast.info(`${t("buyFor", { price: pack.price })} - 功能开发中`)}
           >
             {t("buyFor", { price: pack.price })}
           </Button>
@@ -168,7 +167,7 @@ export function PlanTierSection({
                 variant="link"
                 size="sm"
                 className="inline h-auto p-0 font-medium"
-                onClick={() => notifyComingSoon(tc("upgrade"))}
+                onClick={() => toast.info(`${tc("upgrade")} - 功能开发中`)}
               >
                 {t("upgradeNow")}
                 <i className="far fa-arrow-right ml-0.5 text-xs" aria-hidden />

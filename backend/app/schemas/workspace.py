@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -72,6 +74,12 @@ class FolderCreate(BaseModel):
     position: float = 0.0
     parent_id: int | None = None
     parent_slug: str | None = None
+
+
+class FolderDelete(BaseModel):
+    """删除文件夹时对其中项目的处理方式。"""
+
+    project_action: Literal["move_to_parent", "archive"] = "move_to_parent"
 
 
 class CustomRoleCreate(BaseModel):

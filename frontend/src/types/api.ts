@@ -16,6 +16,7 @@ export type DatasetItem = {
   name: string;
   image_count: number;
   updated_at: string;
+  wave_project_id?: number | null;
 };
 
 export type DatasetImageItem = {

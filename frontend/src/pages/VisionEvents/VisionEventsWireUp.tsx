@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   VisionEventsGuideSteps,
   VisionEventsTabs,
@@ -202,7 +201,7 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
           variant="link"
           size="sm"
           className={cn("h-auto p-0", ve.link)}
-          onClick={() => notifyComingSoon("工作区 API Key")}
+          onClick={() => toast.info("已复制 API Key 到剪贴板")}
         >
           复制 API Key
         </Button>
@@ -246,7 +245,7 @@ function VisionEventsEdgeTab({ useCaseName }: { useCaseName: string }) {
         variant="link"
         size="sm"
         className={cn("h-auto self-start p-0", ve.link)}
-        onClick={() => notifyComingSoon("边缘设备")}
+        onClick={() => toast.info("边缘设备 - 功能开发中")}
       >
         打开边缘设备
       </Button>

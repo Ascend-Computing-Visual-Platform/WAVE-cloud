@@ -24,6 +24,26 @@ export type FolderSummary = ProjectFolderItem & {
   updated_at: string;
 };
 
+export type FolderPathCrumb = { name: string; slug: string };
+
+/** 从根到当前文件夹的层级路径（用于面包屑与上一级返回）。 */
+export async function resolveFolderPath(
+  folderSlug: string,
+  workspaceIdOrSlug?: string,
+): Promise<FolderPathCrumb[]> {
+  const chain: FolderPathCrumb[] = [];
+  const seen = new Set<string>();
+  let slug: string | undefined = folderSlug;
+  while (slug) {
+    if (seen.has(slug)) break;
+    seen.add(slug);
+    const folder = await getFolder(slug, workspaceIdOrSlug);
+    chain.unshift({ name: folder.name, slug: folder.slug });
+    slug = folder.parent_slug ?? undefined;
+  }
+  return chain;
+}
+
 const mockFolders = new Map<string, FolderSummary>();
 
 function mapFolder(row: FolderApiRow): FolderSummary {
@@ -168,13 +188,53 @@ export async function renameFolder(
   }
 }
 
+export type FolderDeleteProjectAction = "move_to_parent" | "archive";
+
 export async function deleteFolder(
   folderSlug: string,
   workspaceIdOrSlug?: string,
+  projectAction: FolderDeleteProjectAction = "move_to_parent",
 ): Promise<void> {
   if (isMockEnabled()) {
     const existing = [...mockFolders.values()].find((f) => f.slug === folderSlug);
-    if (existing) mockFolders.delete(existing.id);
+    if (!existing) return;
+    const { applyMockFolderDelete } = await import("@/api/projects");
+    const parentFolder = existing.parent_slug
+      ? [...mockFolders.values()].find((f) => f.slug === existing.parent_slug)
+      : undefined;
+    if (projectAction === "archive") {
+      const subtreeSlugs: string[] = [];
+      const queue = [folderSlug];
+      const seen = new Set<string>();
+      while (queue.length > 0) {
+        const slug = queue.shift()!;
+        if (seen.has(slug)) continue;
+        seen.add(slug);
+        subtreeSlugs.push(slug);
+        for (const f of mockFolders.values()) {
+          if (f.parent_slug === slug) queue.push(f.slug);
+        }
+      }
+      for (const slug of [...subtreeSlugs].reverse()) {
+        const folder = [...mockFolders.values()].find((f) => f.slug === slug);
+        if (!folder) continue;
+        applyMockFolderDelete(folder.id, null, "archive");
+        mockFolders.delete(folder.id);
+      }
+    } else {
+      applyMockFolderDelete(
+        existing.id,
+        parentFolder?.id ?? null,
+        projectAction,
+      );
+      for (const child of [...mockFolders.values()].filter(
+        (f) => f.parent_slug === folderSlug,
+      )) {
+        child.parent_slug = existing.parent_slug;
+        mockFolders.set(child.id, child);
+      }
+      mockFolders.delete(existing.id);
+    }
     return;
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
@@ -182,6 +242,7 @@ export async function deleteFolder(
     await unwrapApi(
       api.delete<ApiEnvelope<{ deleted: boolean }>>(
         `/workspaces/${slug}/projects/folders/${folderSlug}`,
+        { data: { project_action: projectAction } },
       ),
     );
   } catch (e) {

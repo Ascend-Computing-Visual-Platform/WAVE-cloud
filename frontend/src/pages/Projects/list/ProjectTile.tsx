@@ -1,6 +1,11 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { formatProjectDisplayLabel } from "../shared/projectI18nUtils";
+import {
+  buildProjectSegmentHref,
+  projectRouteQueryFromSearch,
+} from "../shared/projectRouteQuery";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import type { ProjectSummary } from "@/types/workspace";
 import { PROJECT_TYPES } from "../shared/projectTypes";
@@ -18,26 +23,31 @@ function projectTypeLabel(typeId: string): string {
 export function ProjectTile({
   project,
   workspaceSlug,
+  folderGroupSlug,
   onProjectUpdated,
   onProjectRemoved,
 }: {
   project: ProjectSummary;
   workspaceSlug?: string;
+  folderGroupSlug?: string;
   onProjectUpdated?: (patch: Partial<ProjectSummary>) => void;
   onProjectRemoved?: () => void;
 }) {
   const { t } = useTranslation("projects");
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const routeQuery = projectRouteQueryFromSearch(search);
+  if (!routeQuery.workspace && workspaceSlug) routeQuery.workspace = workspaceSlug;
+  if (!routeQuery.group && folderGroupSlug) routeQuery.group = folderGroupSlug;
   useProjectDataset(project.slug);
   const coverUrl = resolveProjectCoverDisplayUrl(project.slug, project.cover_url);
   const imageCount = getProjectImageCount(project.slug);
   const visibility = project.visibility ?? "private";
   const isPublic = visibility === "public";
   const typeLabel = projectTypeLabel(project.type);
-  const href = `/projects/${encodeURIComponent(project.slug)}/upload`;
 
   function openProject() {
-    void navigate(href);
+    void navigate(buildProjectSegmentHref(project.slug, "upload", routeQuery));
   }
 
   function handleTileActivate(e: React.MouseEvent | React.KeyboardEvent) {
@@ -63,7 +73,7 @@ export function ProjectTile({
       data-id={project.id}
       tabIndex={0}
       role="link"
-      aria-label={project.name}
+      aria-label={formatProjectDisplayLabel(project.name)}
       onClick={handleTileActivate}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
@@ -103,7 +113,9 @@ export function ProjectTile({
                 />
                 <span className="flex min-w-0 select-none items-center gap-1.5 text-base font-semibold text-secondary md:text-foreground">
                   <span className="relative flex min-w-0 overflow-hidden">
-                    <span className="block truncate">{project.name}</span>
+                    <span className="block truncate">
+                      {formatProjectDisplayLabel(project.name)}
+                    </span>
                   </span>
                 </span>
               </div>
@@ -142,7 +154,10 @@ export function ProjectTile({
             />
           </div>
           <div className="check" aria-hidden>
-            <label htmlFor={`checkbox_${project.id}`} aria-label={project.name}>
+            <label
+              htmlFor={`checkbox_${project.id}`}
+              aria-label={formatProjectDisplayLabel(project.name)}
+            >
               <input
                 type="checkbox"
                 id={`checkbox_${project.id}`}

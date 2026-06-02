@@ -1,9 +1,9 @@
-import { m3 } from "@/lib/m3SurfaceClasses";
 import {
+  m3,
   m3SegmentedItemActiveClassName,
   m3SegmentedItemClassName,
   m3SegmentedTrackClassName,
-} from "@/lib/m3SegmentedClasses";
+} from "@/lib/m3Classes";
 
 /** 项目工作区 M3 表面与排版（共享条目见 `m3`） */
 export const pe = {

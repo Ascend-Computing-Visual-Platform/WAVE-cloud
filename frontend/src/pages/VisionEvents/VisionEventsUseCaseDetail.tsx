@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { VisionEventsWireUpTabs } from "./VisionEventsWireUp";
 import { VisionEventsSearchTab } from "./VisionEventsSearchTab";
@@ -56,7 +56,7 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
           variant="secondary"
           size="sm"
           className="gap-2 rounded-full"
-          onClick={() => notifyComingSoon("添加训练图片")}
+          onClick={() => toast.info("添加训练图片 - 功能开发中")}
         >
           <i className="far fa-bullseye-arrow text-xs" aria-hidden />
           添加训练图片

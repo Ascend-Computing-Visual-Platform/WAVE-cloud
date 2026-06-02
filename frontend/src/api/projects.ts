@@ -1,6 +1,6 @@
 import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
 import { isSiblingNameTaken } from "@/lib/siblingNameUtils";
-import { listFolders } from "@/api/folders";
+import { getFolder, listFolders } from "@/api/folders";
 import { listWorkspaces } from "@/api/workspaces";
 import type { ApiEnvelope } from "@/types/api";
 import type { ProjectSummary } from "@/types/workspace";
@@ -12,11 +12,31 @@ type ProjectApiRow = {
   project_type?: string;
   visibility?: string;
   description?: string | null;
+  folder_id?: number | null;
   updated_at?: string;
   created_at?: string;
 };
 
 const mockProjects = new Map<string, ProjectSummary>();
+
+/** Mock：删除文件夹时处理其中项目（仅开发 mock 模式）。 */
+export function applyMockFolderDelete(
+  folderId: string,
+  parentFolderId: string | null,
+  projectAction: "move_to_parent" | "archive",
+): void {
+  for (const [key, p] of mockProjects) {
+    if (String(p.folder_id ?? "") !== folderId) continue;
+    if (projectAction === "archive") {
+      mockProjects.delete(key);
+    } else {
+      const next = { ...p };
+      if (parentFolderId) next.folder_id = Number(parentFolderId);
+      else delete next.folder_id;
+      mockProjects.set(key, next);
+    }
+  }
+}
 
 function normalizeVisibility(value?: string | null): "public" | "private" {
   return value === "public" ? "public" : "private";
@@ -31,6 +51,7 @@ function mapProject(row: ProjectApiRow, workspaceId: string): ProjectSummary {
     type: row.project_type ?? "general",
     visibility: normalizeVisibility(row.visibility),
     description: row.description ?? null,
+    folder_id: row.folder_id,
     updated_at: row.updated_at ?? new Date().toISOString(),
     created_at: row.created_at,
   };
@@ -66,7 +87,16 @@ export async function listProjects(workspaceIdOrSlug?: string, group?: string): 
       };
       mockProjects.set(sample.slug, sample);
     }
-    return [...mockProjects.values()];
+    const allProjects = [...mockProjects.values()];
+    if (group) {
+      try {
+        const folder = await getFolder(group, workspaceIdOrSlug);
+        return allProjects.filter((p) => p.folder_id != null && String(p.folder_id) === folder.id);
+      } catch {
+        return [];
+      }
+    }
+    return allProjects.filter((p) => p.folder_id == null);
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);
@@ -77,7 +107,11 @@ export async function listProjects(workspaceIdOrSlug?: string, group?: string): 
     api.get<ApiEnvelope<ProjectApiRow[]>>(`/workspaces/${slug}/projects${qs ? `?${qs}` : ""}`),
   );
   const workspaceId = ws?.id ?? workspaceIdOrSlug ?? slug;
-  return rows.map((r) => mapProject(r, workspaceId));
+  const mapped = rows.map((r) => mapProject(r, workspaceId));
+  if (!group) {
+    return mapped.filter((p) => p.folder_id == null);
+  }
+  return mapped;
 }
 
 export async function getProject(
@@ -85,8 +119,9 @@ export async function getProject(
   workspaceIdOrSlug?: string,
 ): Promise<ProjectSummary> {
   if (isMockEnabled()) {
-    const list = await listProjects(workspaceIdOrSlug);
-    const found = list.find((p) => p.slug === projectSlug);
+    const found =
+      mockProjects.get(projectSlug) ??
+      [...mockProjects.values()].find((p) => p.slug === projectSlug);
     if (!found) throw new Error("项目不存在");
     return found;
   }
@@ -111,8 +146,9 @@ export async function updateProject(
   workspaceIdOrSlug?: string,
 ): Promise<ProjectSummary> {
   if (isMockEnabled()) {
-    const list = await listProjects(workspaceIdOrSlug);
-    const found = list.find((p) => p.slug === projectSlug);
+    const found =
+      mockProjects.get(projectSlug) ??
+      [...mockProjects.values()].find((p) => p.slug === projectSlug);
     if (!found) throw new Error("项目不存在");
     const next: ProjectSummary = {
       ...found,
@@ -169,6 +205,15 @@ export async function createProject(
     if (isSiblingNameTaken(name, siblings)) {
       throw new Error("此目录下已存在同名的文件夹或项目");
     }
+    let resolvedFolderId = folderId;
+    if (resolvedFolderId == null && folderSlug) {
+      try {
+        const folder = await getFolder(folderSlug, workspaceIdOrSlug);
+        resolvedFolderId = Number(folder.id);
+      } catch {
+        resolvedFolderId = undefined;
+      }
+    }
     const project: ProjectSummary = {
       id: `proj-${Date.now()}`,
       slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -176,6 +221,7 @@ export async function createProject(
       name,
       type: projectType,
       visibility,
+      folder_id: resolvedFolderId,
       updated_at: new Date().toISOString(),
     };
     mockProjects.set(project.slug, project);

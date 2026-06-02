@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
 import { ShellMenuDivider } from "@/components/shell/ShellMenuPanel";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { AnnotateJobCardShell } from "./AnnotateJobCardShell";
 import {
   AnnotateJobOverflowMenu,
@@ -70,7 +70,7 @@ export function DatasetJobCard({
               danger
               onClick={() =>
                 closeAnnotateJobMenuThen(setMenuOpen, () =>
-                  notifyComingSoon(t("annotateBoard.removeJob")),
+                  toast.info(`${t("annotateBoard.removeJob")} - 功能开发中`),
                 )
               }
             />

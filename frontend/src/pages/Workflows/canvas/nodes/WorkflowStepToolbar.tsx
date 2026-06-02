@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 
 function ToolbarIcon({ icon, label }: { icon: string; label: string }) {
   return (
@@ -8,19 +8,19 @@ function ToolbarIcon({ icon, label }: { icon: string; label: string }) {
       type="button"
       className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
       aria-label={label}
-      onClick={() => notifyComingSoon(label)}
+      onClick={() => toast.info(`${label} - 功能开发中`)}
     >
       <i className={cn("far text-xs", icon)} aria-hidden />
     </button>
   );
 }
 
-function ToolbarBtn({ icon, label }: { icon: string; label: string }) {
+function ToolbarBtn({ icon, label, onClick }: { icon: string; label: string; onClick?: () => void }) {
   return (
     <button
       type="button"
       className="flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-      onClick={() => notifyComingSoon(label)}
+      onClick={onClick ?? (() => toast.info(`${label} - 功能开发中`))}
     >
       <i className={cn("far text-xs", icon)} aria-hidden />
       {label}

@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { listProjects } from "@/api/projects";
+import { useState } from "react";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import type { ProjectSummary } from "@/types/workspace";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
 import type { ProjectTypeId } from "../shared/projectTypes";
 import { useProjectDataset } from "../shared/useProjectDataset";
+import { buildProjectsListHref } from "../shared/projectRouteQuery";
+import { useResolveProject } from "../shared/useResolveProject";
 import { VersionsGenerateView } from "./VersionsGenerateView";
 
 type LocationState = {
@@ -16,43 +17,22 @@ type LocationState = {
 
 export function ProjectVersionsPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const [search] = useSearchParams();
   const location = useLocation();
   const state = (location.state as LocationState | null) ?? {};
-  const workspaceSlug = search.get("workspace") ?? undefined;
-
-  const [project, setProject] = useState<ProjectSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
+  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
+  const resolvedProject = project ? { ...project, ...metaPatch } : null;
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
   const dataset = useProjectDataset(projectSlug);
 
   function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setProject((current) => (current ? { ...current, ...patch } : current));
+    setMetaPatch((prev) => ({ ...prev, ...patch }));
   }
 
-  useEffect(() => {
-    if (!projectSlug) return;
-    let cancelled = false;
-    void listProjects(workspaceSlug)
-      .then((list) => {
-        if (cancelled) return;
-        setProject(list.find((p) => p.slug === projectSlug) ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setProject(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectSlug, workspaceSlug]);
-
   if (!projectSlug) {
-    return <Navigate to="/projects" replace />;
+    return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
   }
 
   if (loading) {
@@ -63,21 +43,22 @@ export function ProjectVersionsPage() {
     );
   }
 
-  if (!project) {
-    return <Navigate to="/projects" replace />;
+  if (!resolvedProject) {
+    return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
       <ShellSecondarySidebar>
         <ProjectSidebar
-          projectName={project.name}
-          projectId={project.id}
+          projectName={resolvedProject.name}
+          projectId={resolvedProject.id}
           projectType={projectType}
           visibility={visibility}
           active="versions"
           workspaceSlug={workspaceSlug}
-          updatedAt={project.updated_at}
+          folderGroupSlug={routeQuery.group}
+          updatedAt={resolvedProject.updated_at}
           onMetaChange={handleProjectMetaChange}
         />
       </ShellSecondarySidebar>
@@ -86,6 +67,7 @@ export function ProjectVersionsPage() {
         <VersionsGenerateView
           projectSlug={projectSlug}
           workspaceSlug={workspaceSlug}
+          folderGroupSlug={routeQuery.group}
           dataset={dataset}
         />
       </div>
