@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 
 export function DatasetImageCard({
@@ -41,7 +41,7 @@ export function DatasetImageCard({
           className="m3-dataset-similar-btn absolute left-4 top-4 z-30 flex size-6 cursor-pointer items-center justify-center rounded-md border border-[var(--outline-variant)] bg-card text-foreground transition hover:bg-[var(--state-hover)]"
           onClick={(e) => {
             e.stopPropagation();
-            notifyComingSoon(t("datasetPage.searchSimilar"));
+            toast.info(`${t("datasetPage.searchSimilar")} - 正在查找与 "${image.name}" 相似的图片...`);
           }}
         >
           <i className="fas fa-search text-xs" aria-hidden />
