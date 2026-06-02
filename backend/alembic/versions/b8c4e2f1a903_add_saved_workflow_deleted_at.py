@@ -1,7 +1,7 @@
 """add saved_workflows deleted_at for soft delete
 
 Revision ID: b8c4e2f1a903
-Revises: 1d15a9e22d31
+Revises: fde362645340
 Create Date: 2026-05-25 10:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b8c4e2f1a903"
-down_revision: Union[str, None] = "1d15a9e22d31"
+down_revision: Union[str, None] = "fde362645340"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
