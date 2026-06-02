@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 
 function slugifySegment(value: string): string {
   return value
@@ -133,7 +132,7 @@ function WorkflowConfigureForm({
                 variant="ghost"
                 size="sm"
                 className="inline-flex items-center"
-                onClick={() => notifyComingSoon("移动工作流位置")}
+                onClick={() => toast.info("移动工作流位置 - 功能开发中")}
               >
                 <i className="far fa-folder mr-1" aria-hidden />
                 Move
@@ -144,7 +143,7 @@ function WorkflowConfigureForm({
           <button
             type="button"
             className="mt-2 self-start bg-transparent text-sm font-medium text-primary transition-colors hover:underline"
-            onClick={() => notifyComingSoon("旧版编辑器")}
+            onClick={() => toast.info("旧版编辑器 - 功能开发中")}
           >
             Use legacy editor
           </button>
