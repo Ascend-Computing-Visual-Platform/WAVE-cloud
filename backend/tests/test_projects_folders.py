@@ -105,9 +105,7 @@ def test_create_project_folder_slug_sets_folder_id(
     assert row.folder_id == folder_id
 
 
-def test_delete_folder_move_projects_to_parent(
-    client: TestClient, db: Session
-) -> None:
+def test_delete_folder_move_projects_to_parent(client: TestClient, db: Session) -> None:
     auth = _register(client, "folderuser3")
     ws_slug = _workspace(client, auth["access_token"], "ws-del-move")
     h = _headers(auth["access_token"])
@@ -146,9 +144,7 @@ def test_delete_folder_move_projects_to_parent(
     assert {p["name"] for p in parent_list} == {"子内项目"}
 
 
-def test_delete_folder_archive_projects(
-    client: TestClient, db: Session
-) -> None:
+def test_delete_folder_archive_projects(client: TestClient, db: Session) -> None:
     auth = _register(client, "folderuser4")
     ws_slug = _workspace(client, auth["access_token"], "ws-del-arch")
     h = _headers(auth["access_token"])
