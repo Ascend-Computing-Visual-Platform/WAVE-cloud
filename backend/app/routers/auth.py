@@ -5,13 +5,21 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, Depends, Form
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
-from app.db_models import OAuthAccount, User
+from app.db_models import (
+    CopilotSession,
+    Dataset,
+    ModelFile,
+    OAuthAccount,
+    TrainingJob,
+    User,
+    WorkspaceMember,
+)
 from app.dependencies import get_current_user
 from app.services.default_workspace import ensure_default_workspace
 from app.services.oidc import (
@@ -125,6 +133,39 @@ def _user_dict(u: User) -> dict:
 @router.get("/me")
 def get_me(user: User = Depends(get_current_user)) -> dict:
     return {"ok": True, "data": _user_dict(user)}
+
+
+@router.delete("/me")
+def delete_me(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """删除当前用户及其所有关联数据。"""
+    user_id = user.id
+
+    # 删除用户的 OAuth 关联账户
+    db.execute(delete(OAuthAccount).where(OAuthAccount.user_id == user_id))
+
+    # 删除用户的 Copilot 会话（包含 messages 和 pending_actions，通过 cascade 自动删除）
+    db.execute(delete(CopilotSession).where(CopilotSession.owner_id == user_id))
+
+    # 删除用户的训练任务
+    db.execute(delete(TrainingJob).where(TrainingJob.owner_id == user_id))
+
+    # 删除用户的数据集（包含 images 和 tasks，通过 cascade 自动删除）
+    db.execute(delete(Dataset).where(Dataset.owner_id == user_id))
+
+    # 删除用户的模型文件记录
+    db.execute(delete(ModelFile).where(ModelFile.owner_id == user_id))
+
+    # 删除用户的工作区成员关系
+    db.execute(delete(WorkspaceMember).where(WorkspaceMember.user_id == user_id))
+
+    # 删除用户本身
+    db.delete(user)
+    db.commit()
+
+    return {"ok": True, "data": {"deleted": True}}
 
 
 @router.post("/login")
