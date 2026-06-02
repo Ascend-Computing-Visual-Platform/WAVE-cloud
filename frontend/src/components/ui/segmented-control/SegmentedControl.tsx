@@ -4,7 +4,7 @@ import {
   m3SegmentedItemActiveClassName,
   m3SegmentedItemClassName,
   m3SegmentedTrackClassName,
-} from "@/lib/m3SegmentedClasses";
+} from "@/lib/m3Classes";
 import { cn } from "@/lib/utils";
 
 export type SegmentedControlItem<T extends string> = {
