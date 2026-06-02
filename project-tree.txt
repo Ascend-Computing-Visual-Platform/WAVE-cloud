@@ -49,6 +49,7 @@ WAVE-cloud
 │   │   │   ├── detect.py
 │   │   │   ├── editor.py
 │   │   │   ├── jobs.py
+│   │   │   ├── logs.py
 │   │   │   ├── media.py
 │   │   │   ├── models.py
 │   │   │   ├── projects.py
@@ -90,6 +91,7 @@ WAVE-cloud
 │   │   ├── db_models.py
 │   │   ├── dependencies.py
 │   │   ├── logging.py
+│   │   ├── slug_utils.py
 │   │   ├── main.py
 │   │   ├── realtime.py
 │   │   └── storage_local.py
@@ -115,6 +117,8 @@ WAVE-cloud
 │   │   ├── test_obs_url.py
 │   │   ├── test_oidc_service.py
 │   │   ├── test_permissions.py
+│   │   ├── test_projects_folders.py
+│   │   ├── test_slug_utils.py
 │   │   ├── test_realtime_api.py
 │   │   ├── test_storage_local.py
 │   │   ├── test_tier_schema_migrate.py
@@ -204,6 +208,8 @@ WAVE-cloud
 │   │   │   │   ├── ApprovalCard.tsx
 │   │   │   │   └── PlanCard.tsx
 │   │   │   ├── dialogs
+│   │   │   │   ├── ChangeEmailDialog.tsx
+│   │   │   │   ├── DeleteAccountDialog.tsx
 │   │   │   │   ├── DiscardUnsavedChangesDialog.tsx
 │   │   │   │   ├── M3DialogShell.tsx
 │   │   │   │   ├── NewConversationDialog.tsx
@@ -388,13 +394,8 @@ WAVE-cloud
 │   │   │       └── workflows.json
 │   │   ├── lib
 │   │   │   ├── formatRelativeTime.ts
-│   │   │   ├── m3ButtonClasses.ts
-│   │   │   ├── m3DataGridClasses.ts
-│   │   │   ├── m3InputClasses.ts
-│   │   │   ├── m3SegmentedClasses.ts
-│   │   │   ├── m3SelectClasses.ts
-│   │   │   ├── m3SurfaceClasses.ts
-│   │   │   ├── m3ToolbarClasses.ts
+│   │   │   ├── logger.ts
+│   │   │   ├── m3Classes.ts
 │   │   │   ├── motion.ts
 │   │   │   ├── motionClasses.ts
 │   │   │   ├── persistedState.ts
@@ -468,6 +469,9 @@ WAVE-cloud
 │   │   │   │   │   ├── DatasetImageCard.tsx
 │   │   │   │   │   ├── datasetBrowseUtils.ts
 │   │   │   │   │   └── ProjectDatasetPage.tsx
+│   │   │   │   ├── analytics
+│   │   │   │   │   ├── DatasetAnalyticsView.tsx
+│   │   │   │   │   └── index.ts
 │   │   │   │   ├── list
 │   │   │   │   │   ├── AssetLibraryTab.tsx
 │   │   │   │   │   ├── CreateFolderDialog.tsx
@@ -495,6 +499,7 @@ WAVE-cloud
 │   │   │   │   │   ├── projectDatasetStore.ts
 │   │   │   │   │   ├── projectI18nUtils.ts
 │   │   │   │   │   ├── projectM3Classes.ts
+│   │   │   │   │   ├── projectRouteQuery.ts
 │   │   │   │   │   ├── ProjectNoImagesEmptyPanel.tsx
 │   │   │   │   │   ├── ProjectOverviewDialog.tsx
 │   │   │   │   │   ├── projectTypes.ts
@@ -503,7 +508,9 @@ WAVE-cloud
 │   │   │   │   │   ├── RenameEntityDialog.tsx
 │   │   │   │   │   ├── RenameProjectDialog.tsx
 │   │   │   │   │   ├── M3ConfirmDialog.tsx
-│   │   │   │   │   └── useProjectDataset.ts
+│   │   │   │   │   ├── useFolderBackContext.ts
+│   │   │   │   │   ├── useProjectDataset.ts
+│   │   │   │   │   └── useResolveProject.ts
 │   │   │   │   ├── settings
 │   │   │   │   │   └── ProjectSettingsPlaceholderTabs.tsx
 │   │   │   │   ├── upload
