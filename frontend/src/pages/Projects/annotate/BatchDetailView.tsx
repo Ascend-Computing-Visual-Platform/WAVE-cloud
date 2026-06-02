@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "./BatchImagePreviewLightbox";
 import { BatchTeamAssignmentPanel } from "./BatchTeamAssignmentPanel";
 import { RenameJobDialog } from "./RenameJobDialog";
@@ -225,7 +224,7 @@ export function BatchDetailView({
                   selected={labelMode === "auto"}
                   onClick={() => {
                     setLabelMode("auto");
-                    notifyComingSoon(t("annotateBoard.autoLabelTitle"));
+                    toast.info(`${t("annotateBoard.autoLabelTitle")} - 功能开发中`);
                   }}
                   trailing={
                     <span className="m3-label-option-trailing-icon" aria-hidden>
@@ -266,7 +265,7 @@ export function BatchDetailView({
                   selected={labelMode === "outsource"}
                   onClick={() => {
                     setLabelMode("outsource");
-                    notifyComingSoon(t("annotateBoard.outsourceTitle"));
+                    toast.info(`${t("annotateBoard.outsourceTitle")} - 功能开发中`);
                   }}
                   trailing={
                     <span className="m3-label-option-trailing-icon m3-label-option-trailing-icon--muted" aria-hidden>
