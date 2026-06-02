@@ -8,7 +8,7 @@ export async function listModels(): Promise<ModelFileItem[]> {
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<ModelFileItem[]>>("/models/"));
+  return unwrapApi(api.get<ApiEnvelope<ModelFileItem[]>>("/models"));
 }
 
 export async function uploadModelFile(file: File): Promise<ModelFileItem> {
