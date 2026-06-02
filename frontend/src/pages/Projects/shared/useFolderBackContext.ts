@@ -11,8 +11,10 @@ export function useFolderBackContext(
 
   useEffect(() => {
     if (!folderGroupSlug) {
+      /* eslint-disable react-hooks/set-state-in-effect -- 无 group 时重置面包屑 */
       setFolderPath([]);
       setFolderName(null);
+      /* eslint-enable react-hooks/set-state-in-effect */
       return;
     }
     let cancelled = false;
