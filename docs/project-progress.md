@@ -99,7 +99,7 @@ pie title 四层能力加权完成度（估算）
 | 实时推送 (Socket.io) | 🟢 | `app/realtime.py` + `asgi_app`；`job:metrics` / `job:log` |
 | Agent 上报入口 | 🟢 | `POST /api/jobs/{id}/metrics|logs` + `JOB_AGENT_SECRET` |
 | 大模型 / CodeArts AI 编排 | 🟡 | **Copilot**（LangGraph）已入库；见 [copilot.md](copilot.md)；CodeArts AI 生成/审查未接 |
-| 工作区 / 项目 API | 🟡 | 工作区 CRUD（含 `DELETE /api/workspaces/{slug}`）、嵌套项目文件夹、回收站 restore/purge；`services/projects.py` 封装 folder 与模板预览逻辑 |
+| 工作区 / 项目 API | 🟡 | 工作区 CRUD、嵌套文件夹（`?group=` 列表、删除时 `archive` 归档子树并删子文件夹）、根级列表过滤；`slug_utils` 随机后缀；`services/projects.py` 封装 folder 与模板预览 |
 | 工作流保存 / 规则 Chat | 🟡 | `GET/POST /api/workflows/{slug}`、`POST /api/workflows/chat`（关键词改 steps，非 LLM） |
 
 **启动要求**：生产与联调须 `uvicorn app.main:asgi_app`（见 [development-and-ci.md](development-and-ci.md)）。
