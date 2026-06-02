@@ -15,6 +15,7 @@ export type ProjectSummary = {
   visibility?: "public" | "private";
   description?: string | null;
   cover_url?: string | null;
+  folder_id?: number | null;
   updated_at: string;
   created_at?: string;
 };
