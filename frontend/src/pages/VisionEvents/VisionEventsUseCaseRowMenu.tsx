@@ -1,5 +1,5 @@
+import { toast } from "sonner";
 import { RowOverflowMenu } from "@/components/shell/RowOverflowMenu";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
 
 export function VisionEventsUseCaseRowMenu({
@@ -9,6 +9,7 @@ export function VisionEventsUseCaseRowMenu({
   onUnarchive,
   onDelete,
   onConfigure,
+  onRename,
 }: {
   useCase: VisionUseCase;
   archived?: boolean;
@@ -16,12 +17,20 @@ export function VisionEventsUseCaseRowMenu({
   onUnarchive: () => void;
   onDelete: () => void;
   onConfigure: () => void;
+  onRename?: () => void;
 }) {
   return (
     <RowOverflowMenu
       ariaLabel={`${useCase.name} 菜单`}
       items={[
-        { icon: "fa-pen", label: "重命名", onClick: () => notifyComingSoon("重命名用例") },
+        {
+          icon: "fa-pen",
+          label: "重命名",
+          onClick: () => {
+            onRename?.();
+            toast.info("重命名用例 - 功能开发中");
+          },
+        },
         { icon: "fa-gear", label: "配置接入", onClick: onConfigure },
         archived
           ? { icon: "fa-box-open", label: "取消归档", onClick: onUnarchive }
