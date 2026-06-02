@@ -1,0 +1,8 @@
+version: '3.8'
+services:
+  backend:
+    restart: always
+  frontend:
+    restart: always
+  model-service:
+    restart: always
