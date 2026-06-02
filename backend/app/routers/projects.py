@@ -23,7 +23,12 @@ from app.routers._workspace_utils import (
     require_workspace_member,
     unique_slug_in_workspace,
 )
-from app.schemas.workspace import FolderCreate, ProjectCreate, ProjectUpdate
+from app.schemas.workspace import (
+    FolderCreate,
+    FolderDelete,
+    ProjectCreate,
+    ProjectUpdate,
+)
 from app.services import obs as obs_service
 from app.services import projects as project_service
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
@@ -119,6 +124,9 @@ def list_projects(
             q = q.where(Project.folder_id == folder.id)
         else:
             return {"ok": True, "data": []}
+    else:
+        # 只返回根级项目（不属于任何文件夹的项目）
+        q = q.where(Project.folder_id.is_(None))
     projects = db.execute(q.order_by(Project.updated_at.desc())).scalars().all()
     out = []
     for p in projects:
@@ -191,6 +199,7 @@ def update_folder(
 def delete_folder(
     workspace_slug: str,
     folder_slug: str,
+    body: FolderDelete,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
@@ -198,7 +207,12 @@ def delete_folder(
     require_workspace_member(db, ws, user.id)
     return {
         "ok": True,
-        "data": project_service.delete_folder(db, ws.id, folder_slug),
+        "data": project_service.delete_folder(
+            db,
+            ws.id,
+            folder_slug,
+            project_action=body.project_action,
+        ),
     }
 
 
