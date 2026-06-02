@@ -13,7 +13,7 @@ import {
   m3SelectItemClassName,
   m3SelectTriggerClassName,
   m3SelectTriggerCompactClassName,
-} from "@/lib/m3SelectClasses";
+} from "@/lib/m3Classes";
 import { cn } from "@/lib/utils";
 
 export type M3SelectOption = { value: string; label: ReactNode };

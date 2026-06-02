@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-import random
-import string
 import xml.etree.ElementTree as ET
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Literal
 
 from fastapi import HTTPException
-from sqlalchemy import func as sa_func, select
+from sqlalchemy import delete, func as sa_func, select
 from sqlalchemy.orm import Session
 
-from app.db_models import Project, ProjectFolder
+from app.db_models import FolderPermission, Project, ProjectFolder
 from app.schemas.workspace import FolderCreate
+from app.slug_utils import unique_folder_slug
 
 DEFAULT_TEMPLATE_XML = """\
 <View>
@@ -26,13 +26,7 @@ DEFAULT_TEMPLATE_XML = """\
 
 def generate_folder_slug(db: Session) -> str:
     """生成类似 Roboflow 的随机文件夹 ID，如 FEFOciGcmClrSVtv2YOu"""
-    while True:
-        slug = "".join(random.choices(string.ascii_letters + string.digits, k=20))
-        existing = db.execute(
-            select(ProjectFolder).where(ProjectFolder.slug == slug)
-        ).scalar_one_or_none()
-        if not existing:
-            return slug
+    return unique_folder_slug(db, ProjectFolder)
 
 
 def folder_dict(db: Session, folder: ProjectFolder) -> dict[str, Any]:
@@ -269,27 +263,98 @@ def update_folder(
     return folder_dict(db, folder)
 
 
+def _folder_tree_postorder(db: Session, root_id: int) -> list[int]:
+    """子树内文件夹 id，深度优先，子节点在前、根节点在后。"""
+    order: list[int] = []
+
+    def walk(folder_id: int) -> None:
+        for child_id in db.execute(
+            select(ProjectFolder.id).where(ProjectFolder.parent_id == folder_id)
+        ).scalars():
+            walk(child_id)
+        order.append(folder_id)
+
+    walk(root_id)
+    return order
+
+
+def _purge_folder_permissions(db: Session, folder_ids: list[int]) -> None:
+    if not folder_ids:
+        return
+    db.execute(
+        delete(FolderPermission).where(FolderPermission.folder_id.in_(folder_ids))
+    )
+
+
 def delete_folder(
     db: Session,
     workspace_id: int,
     folder_slug: str,
+    *,
+    project_action: Literal["move_to_parent", "archive"] = "move_to_parent",
 ) -> dict[str, Any]:
     folder = get_folder(db, workspace_id, folder_slug)
-    for p in (
-        db.execute(select(Project).where(Project.folder_id == folder.id))
-        .scalars()
-        .all()
-    ):
-        p.folder_id = None
-    for child in (
-        db.execute(select(ProjectFolder).where(ProjectFolder.parent_id == folder.id))
-        .scalars()
-        .all()
-    ):
-        child.parent_id = folder.parent_id
-    db.delete(folder)
+    projects_moved = 0
+    projects_archived = 0
+    folders_deleted = 0
+    now = datetime.now(timezone.utc)
+
+    if project_action == "archive":
+        tree_ids = _folder_tree_postorder(db, folder.id)
+        for p in (
+            db.execute(
+                select(Project).where(
+                    Project.folder_id.in_(tree_ids),
+                    Project.archived_at.is_(None),
+                )
+            )
+            .scalars()
+            .all()
+        ):
+            p.archived_at = now
+            p.folder_id = None
+            projects_archived += 1
+        _purge_folder_permissions(db, tree_ids)
+        for folder_id in tree_ids:
+            row = db.get(ProjectFolder, folder_id)
+            if row:
+                db.delete(row)
+                folders_deleted += 1
+    else:
+        projects = (
+            db.execute(
+                select(Project).where(
+                    Project.folder_id == folder.id,
+                    Project.archived_at.is_(None),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for p in projects:
+            p.folder_id = folder.parent_id
+            projects_moved += 1
+        for child in (
+            db.execute(
+                select(ProjectFolder).where(ProjectFolder.parent_id == folder.id)
+            )
+            .scalars()
+            .all()
+        ):
+            child.parent_id = folder.parent_id
+        _purge_folder_permissions(db, [folder.id])
+        db.delete(folder)
+        folders_deleted = 1
+
     db.commit()
-    return {"deleted": True, "slug": folder_slug}
+    return {
+        "deleted": True,
+        "slug": folder_slug,
+        "project_action": project_action,
+        "projects_moved": projects_moved,
+        "projects_archived": projects_archived,
+        "folders_deleted": folders_deleted,
+    }
 
 
 def parse_template_xml(xml_text: str) -> dict[str, Any]:

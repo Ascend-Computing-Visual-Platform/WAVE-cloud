@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { InviteRoleMenu } from "./InviteRoleMenu";
@@ -76,7 +76,7 @@ export function WorkspaceMembersTab() {
             variant="ghost"
             size="icon-sm"
             aria-label={t("memberActions")}
-            onClick={() => notifyComingSoon(t("memberActions"))}
+            onClick={() => toast.info(`${t("memberActions")} - 功能开发中`)}
           >
             <i className="fas fa-ellipsis-v" aria-hidden />
           </Button>
@@ -180,7 +180,7 @@ export function WorkspaceMembersTab() {
                 type="button"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => notifyComingSoon(tc("upgrade"))}
+                onClick={() => toast.info(`${tc("upgrade")} - 功能开发中`)}
               >
                 <i className="far fa-arrow-up text-xs" aria-hidden />
                 {tc("upgrade")}

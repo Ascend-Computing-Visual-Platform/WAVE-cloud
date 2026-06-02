@@ -44,13 +44,17 @@ export async function listDatasets(): Promise<DatasetItem[]> {
   return unwrapApi(api.get<ApiEnvelope<DatasetItem[]>>("/datasets/"));
 }
 
-export async function createDataset(name: string, label_config?: { labels: string[] }): Promise<DatasetItem> {
+export async function createDataset(
+  name: string,
+  label_config?: { labels: string[] },
+  wave_project_id?: number,
+): Promise<DatasetItem> {
   if (isMockEnabled()) {
     const res = await mockCreateDataset(name, label_config);
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.post<ApiEnvelope<DatasetItem>>("/datasets/", { name, label_config }));
+  return unwrapApi(api.post<ApiEnvelope<DatasetItem>>("/datasets/", { name, label_config, wave_project_id }));
 }
 
 export async function listDatasetImages(datasetId: string): Promise<DatasetImageItem[]> {
@@ -122,4 +126,20 @@ export async function exportDatasetAnnotations(datasetId: string, format: "json"
     return res.data;
   }
   return unwrapApi(api.get<ApiEnvelope<unknown>>(`/datasets/${datasetId}/export`, { params: { format } }));
+}
+
+/** 通过项目 ID 查找关联的数据集 */
+export async function findDatasetByProjectId(projectId: number | string): Promise<DatasetItem | null> {
+  const datasets = await listDatasets();
+  return datasets.find((d) => String(d.wave_project_id) === String(projectId)) ?? null;
+}
+
+/** 获取或创建与项目关联的数据集 */
+export async function ensureDatasetForProject(
+  projectId: number | string,
+  projectName: string,
+): Promise<DatasetItem> {
+  const existing = await findDatasetByProjectId(projectId);
+  if (existing) return existing;
+  return createDataset(projectName, undefined, Number(projectId));
 }

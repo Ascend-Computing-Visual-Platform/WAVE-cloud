@@ -3,7 +3,7 @@ import {
   m3SegmentedItemActiveClassName,
   m3SegmentedItemClassName,
   m3SegmentedTrackClassName,
-} from "@/lib/m3SegmentedClasses";
+} from "@/lib/m3Classes";
 
 describe("m3SegmentedClasses", () => {
   it("m3SegmentedTrackClassName contains inline-flex and rounded track", () => {

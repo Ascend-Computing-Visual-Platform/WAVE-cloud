@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { archiveProject, updateProject } from "@/api/projects";
@@ -23,6 +23,11 @@ import { pe } from "./projectM3Classes";
 import { ProjectOverviewDialog } from "./ProjectOverviewDialog";
 import { RenameProjectDialog } from "./RenameProjectDialog";
 import { ArchiveProjectDialog } from "./ArchiveProjectDialog";
+import { formatProjectDisplayLabel } from "./projectI18nUtils";
+import {
+  buildProjectsListHref,
+  projectRouteQueryFromSearch,
+} from "./projectRouteQuery";
 
 export function ProjectSidebarTitleRow({
   projectName,
@@ -46,11 +51,13 @@ export function ProjectSidebarTitleRow({
   const { t } = useTranslation("projects");
   const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const displayLabel = formatProjectDisplayLabel(projectName);
 
   async function copyText(text: string, label: string) {
     try {
@@ -103,9 +110,12 @@ export function ProjectSidebarTitleRow({
     await archiveProject(projectSlug, workspaceSlug);
     toast.success(t("archive.success"));
     setMenuOpen(false);
-    const ws = workspaceSlug ?? getActiveWorkspaceId();
-    const qs = ws ? `?workspace=${encodeURIComponent(ws)}` : "";
-    void navigate(`/projects${qs}`);
+    const routeQuery = projectRouteQueryFromSearch(search);
+    if (!routeQuery.workspace) {
+      const ws = workspaceSlug ?? getActiveWorkspaceId();
+      if (ws) routeQuery.workspace = ws;
+    }
+    void navigate(buildProjectsListHref(routeQuery));
   }
 
   return (
@@ -114,15 +124,15 @@ export function ProjectSidebarTitleRow({
         role="button"
         tabIndex={0}
         className={pe.sidebarProjectTitle}
-        title={projectName}
-        onClick={() => void copyText(projectName, t("copy.projectName"))}
+        title={displayLabel}
+        onClick={() => void copyText(displayLabel, t("copy.projectName"))}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
-            void copyText(projectName, t("copy.projectName"));
+            void copyText(displayLabel, t("copy.projectName"));
           }
         }}
       >
-        {projectName}
+        {displayLabel}
       </span>
 
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>

@@ -12,7 +12,6 @@ import { ShellMenuAction, ShellMenuDivider, ShellMenuPanel } from "@/components/
 import { rowMenuPanelClass } from "@/components/shell/rowMenuPanelClass";
 import { shellListItemClass, shellMenuIcon, shellMenuIconClass } from "@/components/shell/shellNavLinkClass";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { ProjectSummary } from "@/types/workspace";
 import { RenameProjectDialog } from "../shared/RenameProjectDialog";
 import { ArchiveProjectDialog } from "../shared/ArchiveProjectDialog";
@@ -96,7 +95,7 @@ export function ProjectTileMenu({
   }
 
   function comingSoon(label: string) {
-    notifyComingSoon(label);
+    toast.info(`${label} - 功能开发中`);
     setMenuOpen(false);
   }
 

@@ -2,42 +2,15 @@
 
 from __future__ import annotations
 
-import re
-
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db_models import Project, Team, Workspace, WorkspaceMember
 from app.services.permission_resolver import get_workspace_member, is_workspace_admin
+from app.slug_utils import normalize_slug, unique_slug_in_workspace
 
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
-
-
-def normalize_slug(name: str) -> str:
-    s = name.strip().lower()
-    s = _SLUG_RE.sub("-", s).strip("-")
-    return s[:120] or "item"
-
-
-def unique_slug_in_workspace(
-    db: Session,
-    model,
-    workspace_id: int,
-    base: str,
-    slug_field: str = "slug",
-) -> str:
-    slug = base
-    n = 0
-    while True:
-        q = select(model).where(
-            model.workspace_id == workspace_id,
-            getattr(model, slug_field) == slug,
-        )
-        if db.execute(q).scalar_one_or_none() is None:
-            return slug
-        n += 1
-        slug = f"{base}-{n}"
+__all__ = ["normalize_slug", "unique_slug_in_workspace", "get_workspace_by_slug"]
 
 
 def get_workspace_by_slug(db: Session, slug: str) -> Workspace:

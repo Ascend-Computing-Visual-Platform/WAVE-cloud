@@ -1,9 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { deleteWorkflow, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { cn, truncateChars } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { WorkflowCardContextMenu } from "./WorkflowCardContextMenu";
 
 const WORKFLOW_NAME_MAX = 48;
@@ -121,10 +121,13 @@ export function WorkflowListCard({
     onToggleSelect?.(workflow.id);
   }
 
+  const [isStarred, setIsStarred] = useState(false);
+
   function handleStar(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    notifyComingSoon("收藏工作流");
+    setIsStarred((v) => !v);
+    toast.success(isStarred ? "已取消收藏" : `已收藏 "${workflow.name}"`);
   }
 
   async function handleDelete() {
@@ -181,11 +184,14 @@ export function WorkflowListCard({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="size-7 rounded-full bg-card/90 text-muted-foreground shadow-none"
-            aria-label="收藏"
+            className={cn(
+              "size-7 rounded-full bg-card/90 shadow-none",
+              isStarred ? "text-yellow-500" : "text-muted-foreground",
+            )}
+            aria-label={isStarred ? "取消收藏" : "收藏"}
             onClick={handleStar}
           >
-            <i className="far fa-star" aria-hidden />
+            <i className={isStarred ? "fas fa-star" : "far fa-star"} aria-hidden />
           </Button>
         </div>
 

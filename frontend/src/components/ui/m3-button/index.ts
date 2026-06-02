@@ -4,5 +4,5 @@ export {
   m3ButtonOutlinedClassName,
   m3ButtonVariants,
   type M3ButtonVariantProps,
-} from "@/lib/m3ButtonClasses";
+} from "@/lib/m3Classes";
 export { M3Button, type M3ButtonProps } from "./M3Button";

@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { projectSortLabel } from "../shared/projectI18nUtils";
 import {
   getBatchAnnotationStats,
@@ -124,7 +124,7 @@ export function ColumnHelpButton({ label }: { label: string }) {
         size="icon-xs"
         className="size-5 rounded-full text-muted-foreground shadow-none"
         aria-label={t("annotateBoard.columnHelp", { label })}
-        onClick={() => notifyComingSoon(t("annotateBoard.columnHelp", { label }))}
+        onClick={() => toast.info(`${t("annotateBoard.columnHelp", { label })} - 功能开发中`)}
       >
         <i className="far fa-question-circle text-xs" aria-hidden />
       </Button>

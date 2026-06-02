@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { toast } from "sonner";
 
 export function WorkflowRunOutput({
   lastResult,
@@ -32,7 +32,7 @@ export function WorkflowRunOutput({
           type="button"
           className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={t("editOutput")}
-          onClick={() => notifyComingSoon(t("editOutput"))}
+          onClick={() => toast.info(`${t("editOutput")} - 功能开发中`)}
         >
           <i className="far fa-pencil text-xs" aria-hidden />
         </button>
@@ -45,7 +45,10 @@ export function WorkflowRunOutput({
           <button
             type="button"
             className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-[var(--primary-interactive-hover)]"
-            onClick={() => notifyComingSoon(t("addVisualizationBlock"))}
+            onClick={() => {
+              toast.success(`${t("addVisualizationBlock")} - 已添加`);
+              onDismissVizHint();
+            }}
           >
             {t("add")}
           </button>

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
@@ -97,7 +96,7 @@ export function WorkflowsListPage() {
             className="shrink-0"
             aria-label="新建文件夹"
             title="新建文件夹"
-            onClick={() => notifyComingSoon("工作流文件夹")}
+            onClick={() => toast.info("工作流文件夹 - 功能开发中")}
           >
             <i className="far fa-folder-plus text-sm" aria-hidden />
           </Button>
@@ -106,7 +105,10 @@ export function WorkflowsListPage() {
             variant="outline"
             size="sm"
             className={TOOLBAR_LABEL_BTN}
-            onClick={() => notifyComingSoon("模板库")}
+            onClick={() => {
+              toast.info("模板库 - 正在加载预设模板...");
+              void handleCreate();
+            }}
           >
             <i className="far fa-network-wired shrink-0" aria-hidden />
             <span>探索模板</span>

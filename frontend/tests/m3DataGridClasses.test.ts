@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { m3Grid } from "@/lib/m3DataGridClasses";
+import { m3Grid } from "@/lib/m3Classes";
 
 describe("m3DataGridClasses", () => {
   it("exports m3Grid object with expected keys", () => {
