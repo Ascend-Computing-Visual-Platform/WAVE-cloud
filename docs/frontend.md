@@ -41,7 +41,7 @@
 | Hooks | `use` + `PascalCase.ts` | `useResolvedTheme.ts` |
 | 非组件逻辑 | `camelCase.ts` | `workflowCanvasConnection.ts` |
 | 样式 | `kebab-case.css` | `workflow-json-panel.css`、`project-template-editor.css` |
-| M3 样式常量 / CVA | `m3` + 域 + `Classes.ts`（camelCase） | `m3ButtonClasses.ts`、`m3SelectClasses.ts` |
+| M3 样式常量 / CVA | `m3` + 域（camelCase） | 统一入口 [`m3Classes.ts`](../frontend/src/lib/m3Classes.ts)（原 `m3ButtonClasses` 等已合并） |
 
 > **shadcn/ui 组件说明**：`components/ui/` 目录中 shadcn/ui 生成的基础组件保持 lowercase 命名（如 `button.tsx`、`card.tsx`），项目自建的 UI 组件使用 PascalCase（如 `EmptyState.tsx`、`PageHeader.tsx`）。这是双轨制设计，无需统一。
 
@@ -62,7 +62,7 @@
 
 - 令牌：[`frontend/src/styles/tokens.css`](../frontend/src/styles/tokens.css) — 品牌色、导航与表面 token
 - 组件：[`frontend/src/components/ui/`](../frontend/src/components/ui/) — `Button`、`Card`、`Chip`、`Skeleton`、`PageHeader`、`LineTabs`、`EmptyStateHero`、`M3Select` 等
-- **M3 复用约定**：跨页样式常量放 [`frontend/src/lib/`](../frontend/src/lib/)（`m3SurfaceClasses`、`m3DataGridClasses`、`m3SelectClasses`、`m3InputClasses`、`m3SegmentedClasses`、`m3ToolbarClasses`、`m3ButtonClasses`）；Radix 重复组装（≥2 处）抽 [`components/ui/select/M3Select.tsx`](../frontend/src/components/ui/select/M3Select.tsx)
+- **M3 复用约定**：跨页样式常量统一从 [`m3Classes.ts`](../frontend/src/lib/m3Classes.ts) 导入（`m3Button`、`m3Select`、`m3DataGrid` 等命名空间）；Radix 重复组装（≥2 处）抽 [`components/ui/select/M3Select.tsx`](../frontend/src/components/ui/select/M3Select.tsx)
 - Shell 样式常量：[`shellNavLinkClass.ts`](../frontend/src/components/shell/shellNavLinkClass.ts) — `shellNavLinkClass`、`shellNavItemLabelClass`、`shellNavTrailingIconClass`、`shellListItemClass`、`workspaceSwitcherItemClass`
 - 壳层导航状态：[`shellNavStore.ts`](../frontend/src/stores/shellNavStore.ts) — 展开 200px / 坍缩 52px、用户偏好 `localStorage`、双栏路由自动坍缩
 - 全局 CSS：[`index.css`](../frontend/src/index.css) — Tailwind、`workflow-*` 表面类、Font Awesome 修复；不再使用 `.btn2` / `.settings*` 遗留类
