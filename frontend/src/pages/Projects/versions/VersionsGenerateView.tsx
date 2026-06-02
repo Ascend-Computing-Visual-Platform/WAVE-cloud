@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { InputField } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
 import { pe } from "../shared/projectM3Classes";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
@@ -158,14 +158,19 @@ function WizardSection({
 export function VersionsGenerateView({
   projectSlug,
   workspaceSlug,
+  folderGroupSlug,
   dataset,
 }: {
   projectSlug: string;
   workspaceSlug?: string;
+  folderGroupSlug?: string;
   dataset: ProjectDataset;
 }) {
   const { t } = useTranslation("projects");
-  const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
+  const params = new URLSearchParams();
+  if (workspaceSlug) params.set("workspace", workspaceSlug);
+  if (folderGroupSlug) params.set("group", folderGroupSlug);
+  const ws = params.toString() ? `?${params.toString()}` : "";
   const base = `/projects/${projectSlug}`;
 
   const imageCount = dataset.images.length;
@@ -188,7 +193,7 @@ export function VersionsGenerateView({
   }
 
   function handleCreate() {
-    notifyComingSoon(t("versionsPage.createVersion"));
+    toast.info(`${t("versionsPage.createVersion")} - 功能开发中`);
   }
 
   if (!hasImages) {
@@ -385,7 +390,7 @@ export function VersionsGenerateView({
                     variant="secondary"
                     size="toolbar"
                     className="gap-2"
-                    onClick={() => notifyComingSoon(t("versionsPage.rebalance"))}
+                    onClick={() => toast.info(`${t("versionsPage.rebalance")} - 功能开发中`)}
                   >
                     <i className="far fa-balance-scale-right" aria-hidden />
                     {t("versionsPage.rebalance")}
@@ -421,7 +426,7 @@ export function VersionsGenerateView({
                     <button
                       type="button"
                       className="edit-link"
-                      onClick={() => notifyComingSoon(t("versionsPage.autoOrient"))}
+                      onClick={() => toast.info(`${t("versionsPage.autoOrient")} - 功能开发中`)}
                     >
                       {t("versionsPage.edit")}
                     </button>
@@ -434,7 +439,7 @@ export function VersionsGenerateView({
                     <button
                       type="button"
                       className="edit-link"
-                      onClick={() => notifyComingSoon(t("versionsPage.resize"))}
+                      onClick={() => toast.info(`${t("versionsPage.resize")} - 功能开发中`)}
                     >
                       {t("versionsPage.edit")}
                     </button>
@@ -442,7 +447,7 @@ export function VersionsGenerateView({
                   <button
                     type="button"
                     className="m3-version-add-row"
-                    onClick={() => notifyComingSoon(t("versionsPage.addPreprocessing"))}
+                    onClick={() => toast.info(`${t("versionsPage.addPreprocessing")} - 功能开发中`)}
                   >
                     <i className="fas fa-plus-circle" aria-hidden />
                     {t("versionsPage.addPreprocessing")}
@@ -484,7 +489,7 @@ export function VersionsGenerateView({
                   <button
                     type="button"
                     className="m3-version-add-row"
-                    onClick={() => notifyComingSoon(t("versionsPage.addAugmentation"))}
+                    onClick={() => toast.info(`${t("versionsPage.addAugmentation")} - 功能开发中`)}
                   >
                     <i className="fa-regular fa-plus" aria-hidden />
                     {t("versionsPage.addAugmentation")}
@@ -528,7 +533,7 @@ export function VersionsGenerateView({
                   <button
                     type="button"
                     className="mt-1 text-sm font-medium text-primary hover:underline"
-                    onClick={() => notifyComingSoon(t("versionsPage.sizeCalculation"))}
+                    onClick={() => toast.info(`${t("versionsPage.sizeCalculation")} - 功能开发中`)}
                   >
                     {t("versionsPage.seeCalculation")}
                   </button>
