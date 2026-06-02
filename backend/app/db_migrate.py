@@ -9,6 +9,7 @@ from app.database import Base
 from app.db_models import (
     Project,
     SavedWorkflow,
+    SystemLog,
     Workspace,
     WorkspaceMember,
     WorkspaceTierConfig,
@@ -277,3 +278,11 @@ def ensure_tier_schema(engine: Engine) -> None:
             )
         )
     logger.info("workspace_tier_config_backfill_done")
+
+
+def ensure_system_logs_schema(engine: Engine) -> None:
+    """Create system_logs table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("system_logs"):
+        return
+    Base.metadata.create_all(bind=engine, tables=[SystemLog.__table__])
+    logger.info("system_logs_table_created")
