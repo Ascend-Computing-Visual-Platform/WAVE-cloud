@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Node, type NodeProps } from "@xyflow/react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 
@@ -131,7 +131,7 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
           variant="ghost"
           size="xs"
           className="gap-1.5"
-          onClick={() => notifyComingSoon(t("templateLibrary"))}
+          onClick={() => toast.info(`${t("templateLibrary")} - 功能开发中`)}
         >
           <i className="far fa-layer-group text-[10px]" />
           {t("loadTemplate")}

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motionEnterFromLeft } from "@/lib/motionClasses";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { WORKFLOW_NODE_HELP_BTN } from "../workflowNodeChrome";
 import { setWorkflowInputRefDragData } from "../workflowInputRefDrag";
 
@@ -90,7 +90,7 @@ export function WorkflowStepOutputsSidePanel({
           type="button"
           className={WORKFLOW_NODE_HELP_BTN}
           aria-label={t("outputsHelp")}
-          onClick={() => notifyComingSoon(t("outputsHelp"))}
+          onClick={() => toast.info(`${t("outputsHelp")} - 功能开发中`)}
         >
           <i className="far fa-question-circle text-xs" aria-hidden />
         </button>
