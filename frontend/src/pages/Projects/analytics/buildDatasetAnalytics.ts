@@ -5,9 +5,12 @@ function median(sorted: number[]): number {
   if (sorted.length === 0) return 0;
   const mid = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 0) {
-    return (sorted[mid - 1]! + sorted[mid]!) / 2;
+    const lo = sorted[mid - 1];
+    const hi = sorted[mid];
+    if (lo === undefined || hi === undefined) return 0;
+    return (lo + hi) / 2;
   }
-  return sorted[mid]!;
+  return sorted[mid] ?? 0;
 }
 
 function megapixels(w: number, h: number): number {
@@ -114,8 +117,9 @@ export function buildDatasetAnalytics(dataset: ProjectDataset): DatasetAnalytics
 
   const ratioBuckets = new Map<string, number>();
   for (let i = 0; i < widthList.length; i++) {
-    const w = widthList[i]!;
-    const h = heightList[i]!;
+    const w = widthList[i];
+    const h = heightList[i];
+    if (w === undefined || h === undefined) continue;
     const label = aspectRatioLabel(w / (h || 1));
     ratioBuckets.set(label, (ratioBuckets.get(label) ?? 0) + 1);
   }

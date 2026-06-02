@@ -246,6 +246,7 @@ def test_duplicate_project_slug_uses_random_suffix(
     assert second.status_code == 200
     slug1 = first.json()["data"]["slug"]
     slug2 = second.json()["data"]["slug"]
-    assert slug1 == "my-project"
+    slug_pattern = re.compile(r"^my-project-[a-z0-9]{12}$")
+    assert slug_pattern.fullmatch(slug1)
+    assert slug_pattern.fullmatch(slug2)
     assert slug2 != slug1
-    assert re.fullmatch(r"my-project-[a-z0-9]{12}", slug2)
