@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { toast } from "sonner";
 import { useWorkflowRun } from "./useWorkflowRun";
 import { WorkflowRunMediaInput } from "./WorkflowRunMediaInput";
 import { WorkflowRunOutput } from "./WorkflowRunOutput";
@@ -42,7 +42,7 @@ export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelCo
               type="button"
               className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Edit input"
-              onClick={() => notifyComingSoon("编辑输入")}
+              onClick={() => toast.info("编辑输入 - 功能开发中")}
             >
               <i className="far fa-pencil text-xs" aria-hidden />
             </button>
