@@ -3,7 +3,7 @@ import {
   m3InputClassName,
   m3OutlinedInputClassName,
   m3ToolbarInputClassName,
-} from "@/lib/m3InputClasses";
+} from "@/lib/m3Classes";
 
 describe("m3InputClasses", () => {
   it("m3InputClassName is a non-empty string", () => {
