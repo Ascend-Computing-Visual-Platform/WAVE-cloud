@@ -1,5 +1,6 @@
 import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
+import { logger } from "@/lib/logger";
 import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
@@ -56,12 +57,27 @@ api.interceptors.response.use(
   (err: unknown) => {
     if (axios.isAxiosError(err)) {
       const status = err.response?.status;
+      const url = err.config?.url ?? "";
       if (status === 401) {
         localStorage.removeItem("access_token");
         window.location.assign("/login");
       } else if (status === 402) {
         const payload = extractTierRequiredPayload(status, err.response?.data);
         if (payload) notifyTierRequired(payload);
+      } else if (status && status >= 500) {
+        logger.error("api_server_error", {
+          url,
+          status,
+          method: err.config?.method?.toUpperCase(),
+        }, err);
+      } else if (status && status >= 400) {
+        logger.warn("api_client_error", {
+          url,
+          status,
+          method: err.config?.method?.toUpperCase(),
+        });
+      } else if (!status) {
+        logger.error("api_network_error", { url }, err);
       }
     }
     return Promise.reject(err instanceof Error ? err : new Error(String(err)));
