@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { m3 } from "@/lib/m3SurfaceClasses";
+import { m3 } from "@/lib/m3Classes";
 
 describe("m3SurfaceClasses", () => {
   it("exports m3 object with expected keys", () => {
