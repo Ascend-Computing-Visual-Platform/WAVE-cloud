@@ -29,6 +29,10 @@ def _default_data_dir() -> str:
     return str(_BACKEND_ROOT / "data" / "files")
 
 
+def _default_log_dir() -> str:
+    return str(_BACKEND_ROOT / "data" / "logs")
+
+
 def _default_cors_origins() -> list[str]:
     return ["*"]
 
@@ -56,6 +60,14 @@ class Settings(BaseSettings):
 
     # 日志级别：DEBUG / INFO / WARNING / ERROR
     log_level: str = "INFO"
+
+    # 日志持久化配置
+    log_dir: str = Field(default_factory=_default_log_dir)  # 日志文件目录
+    log_file_enabled: bool = True  # 是否启用文件日志
+    log_file_max_bytes: int = 10 * 1024 * 1024  # 单个日志文件最大 10MB
+    log_file_backup_count: int = 10  # 保留 10 个历史日志文件
+    log_db_enabled: bool = True  # 是否启用数据库日志（ERROR/WARNING 级别写入数据库）
+    log_db_retention_days: int = 90  # 数据库日志保留天数
 
     # Huawei OBS (optional — unset => local file storage under data/files)
     hw_ak: str | None = None
