@@ -35,6 +35,10 @@ class ApproveBody(BaseModel):
     comment: str | None = None
 
 
+class SessionRename(BaseModel):
+    goal_text: str
+
+
 def _get_owned_session(db: Session, user: User, session_id: str) -> CopilotSession:
     sess = db.get(CopilotSession, session_id)
     if not sess or sess.owner_id != user.id:
@@ -176,3 +180,31 @@ async def approve_action(
             "session": sess_service.session_to_dict(sess),
         },
     }
+
+
+@router.patch("/sessions/{session_id}")
+def rename_session(
+    session_id: str,
+    body: SessionRename,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _check_enabled()
+    sess = _get_owned_session(db, user, session_id)
+    sess.goal_text = body.goal_text.strip() if body.goal_text else None
+    db.commit()
+    db.refresh(sess)
+    return {"ok": True, "data": sess_service.session_summary_dict(sess)}
+
+
+@router.delete("/sessions/{session_id}")
+def delete_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _check_enabled()
+    sess = _get_owned_session(db, user, session_id)
+    db.delete(sess)
+    db.commit()
+    return {"ok": True, "data": {"deleted": True}}
