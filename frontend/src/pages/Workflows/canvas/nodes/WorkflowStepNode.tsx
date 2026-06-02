@@ -1,8 +1,8 @@
 import { Handle, Position, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motionEnterFromBottom } from "@/lib/motionClasses";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 import { useWorkflowCanvasActions } from "../useWorkflowCanvasActions";
@@ -187,7 +187,7 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
               <button
                 type="button"
                 className="flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                onClick={() => notifyComingSoon("更多属性")}
+                onClick={() => toast.info("更多属性 - 功能开发中")}
               >
                 <i className="far fa-chevron-left text-sm" aria-hidden />
                 Show Additional Properties

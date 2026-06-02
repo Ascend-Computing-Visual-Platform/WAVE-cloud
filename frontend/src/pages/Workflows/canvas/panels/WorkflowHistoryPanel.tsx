@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import {
@@ -9,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   deleteWorkflowVersion,
   formatDraftSavedDetail,
@@ -68,7 +68,7 @@ export function WorkflowHistoryPanel({
           <button
             type="button"
             className="ml-2 cursor-pointer"
-            onClick={() => notifyComingSoon(t("upgradePlan"))}
+            onClick={() => toast.info(`${t("upgradePlan")} - 功能开发中`)}
           >
             <Chip
               color="muted"
@@ -160,7 +160,7 @@ export function WorkflowHistoryPanel({
                   type="button"
                   size="sm"
                   className="gap-1.5"
-                  onClick={() => notifyComingSoon(t("upgradePlan"))}
+                  onClick={() => toast.info(`${t("upgradePlan")} - 功能开发中`)}
                 >
                   <i className="far fa-arrow-up text-xs" aria-hidden />
                   {tc("upgrade")}
