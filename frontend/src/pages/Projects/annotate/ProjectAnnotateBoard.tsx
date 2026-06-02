@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  buildProjectSegmentHref,
+  type ProjectRouteQuery,
+} from "../shared/projectRouteQuery";
 import { AnnotationJobDetailView } from "./AnnotationJobDetailView";
 import { AnnotateBoard } from "./AnnotateBoard";
 import { BatchDetailView } from "./BatchDetailView";
@@ -10,11 +14,11 @@ type AnnotateView = "board" | "batch";
 
 export function ProjectAnnotateBoard({
   projectSlug,
-  workspaceSlug,
+  routeQuery = {},
   onLabelMyself,
 }: {
   projectSlug: string;
-  workspaceSlug?: string;
+  routeQuery?: ProjectRouteQuery;
   onLabelMyself: (batchId: string) => void;
 }) {
   const navigate = useNavigate();
@@ -22,14 +26,12 @@ export function ProjectAnnotateBoard({
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [jobDetailBatchId, setJobDetailBatchId] = useState<string | null>(null);
 
-  const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
-
   function goUpload() {
-    void navigate(`/projects/${projectSlug}/upload${ws}`);
+    void navigate(buildProjectSegmentHref(projectSlug, "upload", routeQuery));
   }
 
   function goDataset() {
-    void navigate(`/projects/${projectSlug}/dataset${ws}`);
+    void navigate(buildProjectSegmentHref(projectSlug, "dataset", routeQuery));
   }
 
   function handleLabelMyself(batchId: string) {

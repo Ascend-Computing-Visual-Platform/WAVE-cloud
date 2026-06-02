@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,7 +10,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { getLabelerName } from "./annotateBoardUtils";
@@ -222,7 +222,7 @@ export function ReassignJobDialog({
                 variant="secondary"
                 size="sm"
                 className="gap-2 shadow-none"
-                onClick={() => notifyComingSoon(t("annotateBoard.reassignDialog.inviteComingSoon"))}
+                onClick={() => toast.info(`${t("annotateBoard.reassignDialog.inviteLabeler")} - 功能开发中`)}
               >
                 <i className="far fa-user-plus" aria-hidden />
                 {t("annotateBoard.reassignDialog.inviteLabeler")}
