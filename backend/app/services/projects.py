@@ -312,6 +312,7 @@ def delete_folder(
             .all()
         ):
             p.archived_at = now
+            p.folder_id = None
             projects_archived += 1
         _purge_folder_permissions(db, tree_ids)
         for folder_id in tree_ids:
