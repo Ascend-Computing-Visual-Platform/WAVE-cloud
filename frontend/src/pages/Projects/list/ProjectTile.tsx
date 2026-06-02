@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { formatProjectDisplayLabel } from "../shared/projectI18nUtils";
 import {
   buildProjectSegmentHref,
   projectRouteQueryFromSearch,
@@ -72,7 +73,7 @@ export function ProjectTile({
       data-id={project.id}
       tabIndex={0}
       role="link"
-      aria-label={project.name}
+      aria-label={formatProjectDisplayLabel(project.name)}
       onClick={handleTileActivate}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
@@ -112,7 +113,9 @@ export function ProjectTile({
                 />
                 <span className="flex min-w-0 select-none items-center gap-1.5 text-base font-semibold text-secondary md:text-foreground">
                   <span className="relative flex min-w-0 overflow-hidden">
-                    <span className="block truncate">{project.name}</span>
+                    <span className="block truncate">
+                      {formatProjectDisplayLabel(project.name)}
+                    </span>
                   </span>
                 </span>
               </div>
@@ -151,7 +154,10 @@ export function ProjectTile({
             />
           </div>
           <div className="check" aria-hidden>
-            <label htmlFor={`checkbox_${project.id}`} aria-label={project.name}>
+            <label
+              htmlFor={`checkbox_${project.id}`}
+              aria-label={formatProjectDisplayLabel(project.name)}
+            >
               <input
                 type="checkbox"
                 id={`checkbox_${project.id}`}

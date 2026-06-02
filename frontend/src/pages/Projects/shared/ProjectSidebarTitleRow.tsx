@@ -23,6 +23,7 @@ import { pe } from "./projectM3Classes";
 import { ProjectOverviewDialog } from "./ProjectOverviewDialog";
 import { RenameProjectDialog } from "./RenameProjectDialog";
 import { ArchiveProjectDialog } from "./ArchiveProjectDialog";
+import { formatProjectDisplayLabel } from "./projectI18nUtils";
 import {
   buildProjectsListHref,
   projectRouteQueryFromSearch,
@@ -56,6 +57,7 @@ export function ProjectSidebarTitleRow({
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const displayLabel = formatProjectDisplayLabel(projectName);
 
   async function copyText(text: string, label: string) {
     try {
@@ -122,15 +124,15 @@ export function ProjectSidebarTitleRow({
         role="button"
         tabIndex={0}
         className={pe.sidebarProjectTitle}
-        title={projectName}
-        onClick={() => void copyText(projectName, t("copy.projectName"))}
+        title={displayLabel}
+        onClick={() => void copyText(displayLabel, t("copy.projectName"))}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
-            void copyText(projectName, t("copy.projectName"));
+            void copyText(displayLabel, t("copy.projectName"));
           }
         }}
       >
-        {projectName}
+        {displayLabel}
       </span>
 
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>

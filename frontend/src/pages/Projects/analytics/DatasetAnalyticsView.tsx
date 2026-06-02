@@ -1,13 +1,26 @@
 import { type ChangeEvent, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import type { ProjectDataset } from "../shared/projectDatasetStore";
 import { pe } from "../shared/projectM3Classes";
+import type { HeatmapChartRow } from "@/components/ui/charts";
+import { BarChart, HeatmapChart, ScatterChart } from "@/components/ui/charts";
+import type {
+  AnnotationHeatmapResult,
+  DimensionScatterPoint,
+} from "./annotationAnalyticsGeometry";
+import {
+  buildAnnotationHeatmap,
+  buildDimensionScatter,
+  heatmapToChartRows,
+  scatterToChartRows,
+} from "./annotationAnalyticsGeometry";
+import { Checkbox } from "@/components/ui/checkbox";
 import { M3Button } from "@/components/ui/m3-button/M3Button";
 import { SegmentedControl } from "@/components/ui/segmented-control/SegmentedControl";
 import { M3Select } from "@/components/ui/select/M3Select";
 import { SearchInput } from "@/components/ui/input/SearchInput";
 import { ScrollArea } from "@/components/ui/scroll-area/ScrollArea";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
-import { BarChart } from "@/components/ui/charts/BarChart";
 
 /* ─── 数据类型 ─── */
 export interface DatasetAnalyticsData {
@@ -49,8 +62,16 @@ export interface DatasetAnalyticsData {
 
 interface DatasetAnalyticsViewProps {
   data: DatasetAnalyticsData | null;
+  dataset?: ProjectDataset;
   loading?: boolean;
   onRegenerate?: () => void;
+}
+
+function parseHeatmapGridSize(value: string): { cols: number; rows: number } {
+  const [a, b] = value.split("x").map((n) => parseInt(n, 10));
+  const cols = Number.isFinite(a) && a > 0 ? a : 50;
+  const rows = Number.isFinite(b) && b > 0 ? b : cols;
+  return { cols, rows };
 }
 
 /* ─── 统计卡片组件 ─── */
@@ -205,84 +226,17 @@ function SizeStatItem({
   );
 }
 
-/* ─── 直方图组件 ─── */
-function AnnotationHistogram({
-  data,
-}: {
-  data: DatasetAnalyticsData["annotationHistogram"];
-}) {
-  const maxFrequency = Math.max(...data.map((d) => d.frequency), 1);
-
-  return (
-    <div className="flex items-end gap-1" style={{ height: 200 }}>
-      {data.map((item) => (
-        <div
-          key={item.annotationCount}
-          className="group relative flex flex-1 flex-col items-center"
-        >
-          <div
-            className={cn(
-              "w-full rounded-t-sm transition-colors",
-              item.frequency > 0
-                ? "bg-primary/20 group-hover:bg-primary/30"
-                : "bg-gray-100"
-            )}
-            style={{
-              height: `${(item.frequency / maxFrequency) * 100}%`,
-              minHeight: item.frequency > 0 ? 4 : 0,
-            }}
-          />
-          <span className="mt-1 font-mono text-[10px] text-muted-foreground">
-            {item.annotationCount}
-          </span>
-          {item.frequency > 0 && (
-            <div className="pointer-events-none absolute -top-6 rounded bg-foreground px-1.5 py-0.5 text-xs text-background opacity-0 transition-opacity group-hover:opacity-100">
-              {item.frequency}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ─── 散点图占位组件 ─── */
-function ScatterPlotPlaceholder() {
-  return (
-    <div className="flex h-125 w-full items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
-      <div className="flex flex-col items-center gap-3">
-        <i className="far fa-chart-scatter text-4xl text-muted-foreground/40" />
-        <p className="max-w-xs text-center text-sm text-muted-foreground">
-          散点图将显示图片尺寸分布
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/* ─── 热力图占位组件 ─── */
-function HeatmapPlaceholder() {
-  return (
-    <div className="flex h-125 w-full items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
-      <div className="flex flex-col items-center gap-3">
-        <i className="far fa-fire text-4xl text-muted-foreground/40" />
-        <p className="max-w-xs text-center text-sm text-muted-foreground">
-          热力图将显示标注分布密度
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /* ─── 主组件 ─── */
 export function DatasetAnalyticsView({
   data,
+  dataset,
   loading = false,
   onRegenerate,
 }: DatasetAnalyticsViewProps) {
   const [classSplit, setClassSplit] = useState<"all" | "train" | "valid" | "test">("all");
   const [classSearch, setClassSearch] = useState("");
   const [selectedSizeClass, setSelectedSizeClass] = useState<string | null>(null);
+  const [heatmapGridSize, setHeatmapGridSize] = useState("50x50");
 
   const handleClassSearchChange = useMemo(() => (e: ChangeEvent<HTMLInputElement>) => {
     setClassSearch(e.target.value);
@@ -298,6 +252,32 @@ export function DatasetAnalyticsView({
   const totalAnnotations = useMemo(() => {
     if (!data) return 0;
     return data.classes.reduce((sum, cls) => sum + cls.count, 0);
+  }, [data]);
+
+  const heatmapData = useMemo((): AnnotationHeatmapResult | null => {
+    if (!dataset) return null;
+    const { cols, rows } = parseHeatmapGridSize(heatmapGridSize);
+    return buildAnnotationHeatmap(dataset, selectedSizeClass, cols, rows);
+  }, [dataset, selectedSizeClass, heatmapGridSize]);
+
+  const heatmapChartRows = useMemo((): HeatmapChartRow[] => {
+    if (!heatmapData) return [];
+    return heatmapToChartRows(heatmapData);
+  }, [heatmapData]);
+
+  const scatterPoints = useMemo((): DimensionScatterPoint[] => {
+    if (!dataset) return [];
+    return buildDimensionScatter(dataset, selectedSizeClass);
+  }, [dataset, selectedSizeClass]);
+
+  const scatterChartRows = useMemo(() => scatterToChartRows(scatterPoints), [scatterPoints]);
+
+  const histogramChartRows = useMemo(() => {
+    if (!data) return [];
+    return data.annotationHistogram.map((item) => ({
+      bucket: String(item.annotationCount),
+      frequency: item.frequency,
+    }));
   }, [data]);
 
   const splitItems = useMemo(
@@ -527,7 +507,7 @@ export function DatasetAnalyticsView({
 
           <div className="flex flex-col gap-6 p-4 lg:flex-row">
             <div className="flex flex-1 flex-col gap-4">
-              <ScatterPlotPlaceholder />
+              <ScatterChart dataset={scatterChartRows} height={320} />
               <div className="rounded-lg border border-gray-200 p-3">
                 <h3 className="mb-2 text-sm font-semibold text-foreground">Sizes</h3>
                 <div className="flex flex-col gap-1">
@@ -594,21 +574,38 @@ export function DatasetAnalyticsView({
 
           <div className="flex flex-col gap-6 p-4 lg:flex-row">
             <div className="flex flex-1 flex-col gap-4">
-              <HeatmapPlaceholder />
+              <HeatmapChart dataset={heatmapChartRows} height={320} />
+              {!dataset ? (
+                <p className="text-center text-xs text-muted-foreground">
+                  未加载数据集，无法计算热力图
+                </p>
+              ) : heatmapChartRows.length === 0 ? (
+                <p className="text-center text-xs text-muted-foreground">
+                  当前筛选下暂无标注，请完成标注后刷新
+                </p>
+              ) : null}
               <div className="rounded-lg border border-gray-200 p-3">
                 <div className="mb-2 text-center text-sm font-semibold">
                   Legend (# of Annotations Per Grid)
                 </div>
                 <div className="relative flex h-4 justify-between">
-                  {["Min (0)", "Q1 (0)", "Median (0)", "Q3 (1)", "Max (5)"].map((label, i) => (
-                    <span
-                      key={label}
-                      className="absolute text-xs text-muted-foreground"
-                      style={{ left: `${i * 25}%` }}
-                    >
-                      {label}
-                    </span>
-                  ))}
+                  {heatmapData
+                    ? [
+                        `Min (${heatmapData.legend.min})`,
+                        `Q1 (${Math.round(heatmapData.legend.q1)})`,
+                        `Median (${Math.round(heatmapData.legend.median)})`,
+                        `Q3 (${Math.round(heatmapData.legend.q3)})`,
+                        `Max (${heatmapData.legend.max})`,
+                      ].map((label, i) => (
+                        <span
+                          key={label}
+                          className="absolute text-xs text-muted-foreground"
+                          style={{ left: `${i * 25}%` }}
+                        >
+                          {label}
+                        </span>
+                      ))
+                    : null}
                 </div>
                 <div
                   className="mt-6 h-5 rounded-sm"
@@ -620,18 +617,18 @@ export function DatasetAnalyticsView({
               </div>
               <div className="flex items-center gap-4">
                 <M3Select
-                  value="50x50"
-                  onValueChange={() => {}}
+                  value={heatmapGridSize}
+                  onValueChange={setHeatmapGridSize}
                   options={[
                     { value: "25x25", label: "25 x 25" },
                     { value: "50x50", label: "50 x 50" },
                     { value: "100x100", label: "100 x 100" },
                   ]}
                 />
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input type="checkbox" className="rounded" />
-                  Show Boxes
-                </label>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Checkbox id="analytics-show-boxes" disabled />
+                  <label htmlFor="analytics-show-boxes">Show Boxes</label>
+                </div>
               </div>
             </div>
             <div className="flex min-h-100 flex-1 items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
@@ -675,7 +672,12 @@ export function DatasetAnalyticsView({
                 <span className="text-sm font-medium text-foreground">Frequency</span>
                 <span className="text-xs text-muted-foreground">Annotation Count</span>
               </div>
-              <AnnotationHistogram data={data.annotationHistogram} />
+              <BarChart
+                dataset={histogramChartRows}
+                xAxisKey="bucket"
+                series={[{ dataKey: "frequency", label: "Frequency" }]}
+                height={200}
+              />
             </div>
             <div className="flex min-h-75 flex-1 items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
               <div className="flex flex-col items-center gap-3">
