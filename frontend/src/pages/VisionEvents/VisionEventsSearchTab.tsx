@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { EmptyStateHero } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { VisionEventsChipFilter } from "./VisionEventsM3";
 import { ve } from "./visionEventsUiClasses";
@@ -26,8 +25,8 @@ export function VisionEventsSearchTab({
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <VisionEventsChipFilter
-            label="????"
-            onClick={() => notifyComingSoon("????")}
+            label="筛选"
+            onClick={() => {}}
           />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -36,8 +35,8 @@ export function VisionEventsSearchTab({
             variant="tonal"
             size="icon-sm"
             className="rounded-full text-muted-foreground"
-            title="????"
-            onClick={() => notifyComingSoon("????")}
+            title="刷新"
+            onClick={() => {}}
           >
             <i className="far fa-arrows-rotate text-xs" aria-hidden />
           </Button>
@@ -52,7 +51,7 @@ export function VisionEventsSearchTab({
           )}
         >
           <div className={cn("shrink-0 border-b px-4 py-2", ve.outline)}>
-            <span className={ve.label}>? {eventCount} ???</span>
+            <span className={ve.label}>共 {eventCount} 条事件</span>
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
             {hasEvents ? (
@@ -63,15 +62,15 @@ export function VisionEventsSearchTab({
                     "hover:bg-[var(--state-hover)]",
                   )}
                 >
-                  ????? API ??
+                  通过 API 发送的事件
                 </li>
               </ul>
             ) : (
               <EmptyStateHero
                 icon="far fa-inbox"
-                title="????"
+                title="暂无事件"
                 titleClassName={ve.titleSm}
-                description="??????????????????????"
+                description="通过 API 发送事件后将在此处显示"
                 descriptionClassName={ve.body}
                 className="flex-1"
                 action={
@@ -83,7 +82,7 @@ export function VisionEventsSearchTab({
                     onClick={onSendEvents}
                   >
                     <i className="far fa-plus text-[10px]" aria-hidden />
-                    ????
+                    发送事件
                   </Button>
                 }
               />
@@ -94,7 +93,7 @@ export function VisionEventsSearchTab({
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-background">
           <EmptyStateHero
             icon="far fa-hand-pointer"
-            title="???????????"
+            title="选择事件查看详情"
             titleClassName={ve.body}
             className="py-12"
           />
