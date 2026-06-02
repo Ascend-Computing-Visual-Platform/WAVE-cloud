@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { M3DialogFrame, M3DialogHeader, M3DialogBody, M3DialogFooter } from "./M3DialogShell";
 
 export function ChangeEmailDialog({
@@ -10,6 +10,7 @@ export function ChangeEmailDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation("workspace");
+  const navigate = useNavigate();
 
   return (
     <M3DialogFrame open={open} onOpenChange={onOpenChange}>
@@ -36,13 +37,16 @@ export function ChangeEmailDialog({
               </span>
               <span>
                 {t("changeEmailStep2Prefix")}
-                <Link
-                  to="/settings/users"
+                <button
+                  type="button"
                   className="font-medium text-primary underline underline-offset-3 hover:text-primary/80"
-                  onClick={() => onOpenChange(false)}
+                  onClick={() => {
+                    onOpenChange(false);
+                    void navigate("/settings/users");
+                  }}
                 >
                   {t("changeEmailStep2Link")}
-                </Link>
+                </button>
                 {t("changeEmailStep2Suffix")}
               </span>
             </li>

@@ -105,8 +105,8 @@ export function SessionListRow({
           ariaLabel="更多操作"
           panelClassName="!min-w-[12rem]"
           items={[
-            { icon: "fa-pen", label: "重命名", onClick: handleRename },
-            { icon: "fa-trash", label: "删除", danger: true, onClick: handleDelete },
+            { icon: "fa-pen", label: "重命名", onClick: () => void handleRename() },
+            { icon: "fa-trash", label: "删除", danger: true, onClick: () => void handleDelete() },
           ]}
         />
       </div>

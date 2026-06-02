@@ -72,11 +72,11 @@ function _enqueue(payload: FrontendLogPayload): void {
   if (_reportQueue.length >= MAX_QUEUE_SIZE) {
     if (_flushTimer) clearTimeout(_flushTimer);
     _flushTimer = null;
-    _flushQueue();
+    void _flushQueue();
   } else if (!_flushTimer) {
     _flushTimer = setTimeout(() => {
       _flushTimer = null;
-      _flushQueue();
+      void _flushQueue();
     }, FLUSH_INTERVAL);
   }
 }
@@ -99,12 +99,17 @@ function _report(
   if (error?.stack) {
     payload.stack = error.stack;
   }
-  if (context?.component_stack) {
-    payload.component_stack = String(context.component_stack);
-    delete context.component_stack;
-  }
-  if (context && Object.keys(context).length > 0) {
-    payload.extra = context as Record<string, unknown>;
+  if (context) {
+    const { component_stack: componentStack, ...rest } = context;
+    if (componentStack != null) {
+      payload.component_stack =
+        typeof componentStack === "string"
+          ? componentStack
+          : JSON.stringify(componentStack);
+    }
+    if (Object.keys(rest).length > 0) {
+      payload.extra = rest;
+    }
   }
 
   _enqueue(payload);
@@ -157,9 +162,13 @@ export const logger = {
     });
 
     window.addEventListener("unhandledrejection", (event) => {
-      const reason = event.reason;
+      const reason: unknown = event.reason;
       const message =
-        reason instanceof Error ? reason.message : String(reason ?? "unknown");
+        reason instanceof Error
+          ? reason.message
+          : typeof reason === "string"
+            ? reason
+            : "unknown";
       _report("ERROR", "unhandled_promise_rejection", message, {}, undefined);
     });
   },
