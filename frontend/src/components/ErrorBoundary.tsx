@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { logger } from "@/lib/logger";
 
 export class ErrorBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },
@@ -13,6 +14,7 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(error, info);
+    logger.reportReactError(error, info.componentStack ?? "");
   }
 
   render() {
