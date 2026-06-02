@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { workflowRegistry } from "../../registry";
 import { readWorkflowInputRefFromDragEvent } from "../workflowInputRefDrag";
 import type { StepField } from "../workflowStepSchemas";
@@ -127,7 +126,7 @@ export function WorkflowStepFieldRow({
                   ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
                   : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted",
               )}
-              onClick={() => notifyComingSoon(t("selectModel"))}
+              onClick={() => toast.info(`${t("selectModel")} - 功能开发中`)}
             >
               <span className="min-w-0 flex-1 truncate">{value || t("noModelSelected")}</span>
               {value ? (
