@@ -15,8 +15,10 @@ export function useResolveProject(projectSlug: string | undefined) {
 
   useEffect(() => {
     if (!projectSlug) {
+      /* eslint-disable react-hooks/set-state-in-effect -- slug 清空时复位 */
       setProject(null);
       setLoading(false);
+      /* eslint-enable react-hooks/set-state-in-effect */
       return;
     }
     let cancelled = false;

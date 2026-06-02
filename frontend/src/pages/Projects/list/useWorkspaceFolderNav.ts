@@ -44,12 +44,17 @@ export function useWorkspaceFolderNav(workspaceId?: string) {
 
   useEffect(() => {
     if (!currentGroupId) {
+      // 离开文件夹视图时清空缓存，避免面包屑残留
+      /* eslint-disable react-hooks/set-state-in-effect -- URL ?group= 驱动 */
       setLoadedFolder(null);
       setFolderPath([]);
+      /* eslint-enable react-hooks/set-state-in-effect */
       return;
     }
+    /* eslint-disable react-hooks/set-state-in-effect -- 切换文件夹时先清空再拉取 */
     setLoadedFolder(null);
     setFolderPath([]);
+    /* eslint-enable react-hooks/set-state-in-effect */
     const id = ++folderDetailFetchIdRef.current;
     let cancelled = false;
     void (async () => {
