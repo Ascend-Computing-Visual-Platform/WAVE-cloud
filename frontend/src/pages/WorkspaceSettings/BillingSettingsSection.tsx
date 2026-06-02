@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   sectionClass,
   sectionTitleClass,
@@ -30,7 +30,7 @@ export function BillingSettingsSection() {
             variant="outline"
             size="sm"
             className="shrink-0"
-            onClick={() => notifyComingSoon(t("billingPortal"))}
+            onClick={() => toast.info(`${t("billingPortal")} - 功能开发中`)}
           >
             {t("goToPortal")}
           </Button>
@@ -52,7 +52,7 @@ export function BillingSettingsSection() {
             variant="outline"
             size="sm"
             className="shrink-0"
-            onClick={() => notifyComingSoon(t("requestAccess"))}
+            onClick={() => toast.info(`${t("requestAccess")} - 功能开发中`)}
           >
             {t("requestAccess")}
           </Button>

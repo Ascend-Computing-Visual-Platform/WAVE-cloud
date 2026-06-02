@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
+import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -34,6 +35,8 @@ export function AccountLoginTab() {
   const [avatarUrl, setAvatarUrl] = useState(localStorage.getItem("avatar_url"));
   const [email, setEmail] = useState(localStorage.getItem("user_email"));
   const provider = authProviderLabel();
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,7 +129,7 @@ export function AccountLoginTab() {
                 variant="outline"
                 size="sm"
                 className="gap-2"
-                onClick={() => notifyComingSoon(t("changeEmail"))}
+                onClick={() => setChangeEmailOpen(true)}
               >
                 <i className="far fa-envelope" aria-hidden />
                 {t("changeEmail")}
@@ -136,7 +139,7 @@ export function AccountLoginTab() {
                 variant="outline"
                 size="sm"
                 className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => notifyComingSoon(t("deleteAccount"))}
+                onClick={() => setDeleteAccountOpen(true)}
               >
                 <i className="far fa-user-slash" aria-hidden />
                 {t("deleteAccount")}
@@ -162,6 +165,9 @@ export function AccountLoginTab() {
           </section>
         </CardContent>
       </Card>
+
+      <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
+      <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
     </div>
   );
 }
