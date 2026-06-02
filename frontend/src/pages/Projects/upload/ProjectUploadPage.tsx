@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { listProjects } from "@/api/projects";
+import {
+  buildProjectSegmentHref,
+  buildProjectsListHref,
+} from "../shared/projectRouteQuery";
+import { useResolveProject } from "../shared/useResolveProject";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { ProjectSummary } from "@/types/workspace";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
@@ -80,11 +83,8 @@ const PROCESS_MS = 900;
 export function ProjectUploadPage() {
   const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const [search] = useSearchParams();
   const location = useLocation();
   const state = (location.state as LocationState | null) ?? {};
-  const workspaceSlug = search.get("workspace") ?? undefined;
-
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const processTimersRef = useRef<number[]>([]);
@@ -95,8 +95,7 @@ export function ProjectUploadPage() {
   const uploadHandledRef = useRef(false);
   const navigate = useNavigate();
 
-  const [project, setProject] = useState<ProjectSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
   const [batchName, setBatchName] = useState(createDefaultBatchName);
   const [tags, setTags] = useState("");
   const [instantBatch, setInstantBatch] = useState(false);
@@ -108,8 +107,11 @@ export function ProjectUploadPage() {
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
 
+  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
+  const resolvedProject = project ? { ...project, ...metaPatch } : null;
+
   function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setProject((current) => (current ? { ...current, ...patch } : current));
+    setMetaPatch((prev) => ({ ...prev, ...patch }));
   }
   const hasFiles = pendingFiles.length > 0;
 
@@ -122,25 +124,6 @@ export function ProjectUploadPage() {
   useEffect(() => {
     pendingFilesRef.current = pendingFiles;
   }, [pendingFiles]);
-
-  useEffect(() => {
-    if (!projectSlug) return;
-    let cancelled = false;
-    void listProjects(workspaceSlug)
-      .then((list) => {
-        if (cancelled) return;
-        setProject(list.find((p) => p.slug === projectSlug) ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setProject(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectSlug, workspaceSlug]);
 
   useEffect(() => {
     const processTimers = processTimersRef;
@@ -256,12 +239,11 @@ export function ProjectUploadPage() {
       setBatchName(createDefaultBatchName());
       uploadDoneToastRef.current = false;
 
-      const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
-      void navigate(`/projects/${projectSlug}/annotate${ws}`, {
+      void navigate(buildProjectSegmentHref(projectSlug, "annotate", routeQuery), {
         state: { visibility, projectType },
       });
     },
-    [projectSlug, batchName, workspaceSlug, navigate, visibility, projectType, t],
+    [projectSlug, batchName, routeQuery, navigate, visibility, projectType, t],
   );
 
   useEffect(() => {
@@ -338,7 +320,7 @@ export function ProjectUploadPage() {
   }, [pendingFiles, projectSlug, t]);
 
   if (!projectSlug) {
-    return <Navigate to="/projects" replace />;
+    return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
   }
 
   if (loading) {
@@ -349,21 +331,22 @@ export function ProjectUploadPage() {
     );
   }
 
-  if (!project) {
-    return <Navigate to="/projects" replace />;
+  if (!resolvedProject) {
+    return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
       <ShellSecondarySidebar>
         <ProjectSidebar
-          projectName={project.name}
-          projectId={project.id}
+          projectName={resolvedProject.name}
+          projectId={resolvedProject.id}
           projectType={projectType}
           visibility={visibility}
           active="upload"
           workspaceSlug={workspaceSlug}
-          updatedAt={project.updated_at}
+          folderGroupSlug={routeQuery.group}
+          updatedAt={resolvedProject.updated_at}
           onMetaChange={handleProjectMetaChange}
         />
       </ShellSecondarySidebar>
@@ -504,7 +487,7 @@ export function ProjectUploadPage() {
                       variant="outlined"
                       className="bg-card"
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") notifyComingSoon("Universe 搜索");
+                        if (e.key === "Enter") toast.info("Universe 搜索 - 功能开发中");
                       }}
                     />
                     <Button
@@ -513,7 +496,7 @@ export function ProjectUploadPage() {
                       size="icon-sm"
                       className="shrink-0 rounded-full"
                       aria-label="搜索"
-                      onClick={() => notifyComingSoon("Universe 搜索")}
+                      onClick={() => toast.info("Universe 搜索 - 功能开发中")}
                     >
                       <i className="far fa-arrow-right" aria-hidden />
                     </Button>
@@ -528,7 +511,7 @@ export function ProjectUploadPage() {
                     type="button"
                     variant="outline"
                     className="w-fit gap-2 rounded-[var(--radius-full)]"
-                    onClick={() => notifyComingSoon("批量上传文档")}
+                    onClick={() => toast.info("批量上传文档 - 功能开发中")}
                   >
                     <i className="far fa-code text-xs" aria-hidden />
                     了解更多

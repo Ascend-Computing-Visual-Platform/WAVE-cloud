@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listWorkspaces } from "@/api/workspaces";
@@ -10,6 +10,12 @@ import { pe } from "./projectM3Classes";
 import { ProjectSidebarTitleRow } from "./ProjectSidebarTitleRow";
 import { useProjectDataset } from "./useProjectDataset";
 import { resolveProjectCoverDisplayUrl } from "./projectDatasetStore";
+import {
+  buildProjectSegmentHref,
+  buildProjectsListHref,
+  projectRouteQueryFromSearch,
+} from "./projectRouteQuery";
+import { useFolderBackContext } from "./useFolderBackContext";
 
 export type ProjectNavId =
   | "upload"
@@ -51,28 +57,24 @@ function NavSection({
   items,
   active,
   projectSlug,
-  workspaceSlug,
+  routeQuery,
   datasetImageCount,
 }: {
   title: string;
   items: NavItem[];
   active: ProjectNavId;
   projectSlug: string;
-  workspaceSlug?: string;
+  routeQuery: { workspace?: string; group?: string };
   datasetImageCount: number;
 }) {
   const { t } = useTranslation("projects");
-  const ws = workspaceSlug ? `?workspace=${encodeURIComponent(workspaceSlug)}` : "";
 
   return (
     <div className="flex flex-col gap-0.5">
       <span className={pe.sidebarSectionLabel}>{title}</span>
       {items.map((item) => {
         const selected = active === item.id;
-        const path =
-          item.id === "upload"
-            ? `/projects/${projectSlug}/upload${ws}`
-            : `/projects/${projectSlug}/${item.href}${ws}`;
+        const path = buildProjectSegmentHref(projectSlug, item.href, routeQuery);
         return (
           <Link
             key={item.id}
@@ -145,6 +147,7 @@ export function ProjectSidebar({
   visibility,
   active,
   workspaceSlug,
+  folderGroupSlug,
   updatedAt,
   onMetaChange,
 }: {
@@ -154,20 +157,29 @@ export function ProjectSidebar({
   visibility: "public" | "private";
   active: ProjectNavId;
   workspaceSlug?: string;
+  folderGroupSlug?: string;
   updatedAt?: string;
   onMetaChange?: (patch: { name?: string; visibility?: "public" | "private" }) => void;
 }) {
   const { t } = useTranslation("projects");
   const { projectSlug = "" } = useParams<{ projectSlug: string }>();
+  const [search] = useSearchParams();
   const dataset = useProjectDataset(projectSlug);
   const coverUrl = resolveProjectCoverDisplayUrl(projectSlug);
   const typeDef = PROJECT_TYPES.find((t) => t.id === projectType) ?? PROJECT_TYPES[0];
   const resolvedWorkspaceSlug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
   const workspaceDisplayName = useWorkspaceDisplayName(resolvedWorkspaceSlug);
-  const backHref = resolvedWorkspaceSlug
-    ? `/projects?workspace=${encodeURIComponent(resolvedWorkspaceSlug)}`
-    : "/projects";
-  const backLabel = workspaceDisplayName ?? t("backToProjects");
+  const routeQuery = projectRouteQueryFromSearch(search);
+  if (!routeQuery.workspace && resolvedWorkspaceSlug) routeQuery.workspace = resolvedWorkspaceSlug;
+  const activeFolderSlug = routeQuery.group ?? folderGroupSlug;
+  if (!routeQuery.group && folderGroupSlug) routeQuery.group = folderGroupSlug;
+  const folderBack = useFolderBackContext(activeFolderSlug, resolvedWorkspaceSlug);
+  const backHref = activeFolderSlug
+    ? folderBack.listHref
+    : buildProjectsListHref({ workspace: resolvedWorkspaceSlug });
+  const backLabel = activeFolderSlug
+    ? (folderBack.folderName ?? t("folder.currentFolder"))
+    : (workspaceDisplayName ?? t("backToProjects"));
   const resolvedProjectId = projectId ?? projectSlug;
 
   return (
@@ -219,7 +231,7 @@ export function ProjectSidebar({
           items={DATA_NAV}
           active={active}
           projectSlug={projectSlug}
-          workspaceSlug={workspaceSlug}
+          routeQuery={routeQuery}
           datasetImageCount={dataset.images.length}
         />
         <NavSection
@@ -227,7 +239,7 @@ export function ProjectSidebar({
           items={MODEL_NAV}
           active={active}
           projectSlug={projectSlug}
-          workspaceSlug={workspaceSlug}
+          routeQuery={routeQuery}
           datasetImageCount={dataset.images.length}
         />
         <NavSection
@@ -235,7 +247,7 @@ export function ProjectSidebar({
           items={DEPLOY_NAV}
           active={active}
           projectSlug={projectSlug}
-          workspaceSlug={workspaceSlug}
+          routeQuery={routeQuery}
           datasetImageCount={dataset.images.length}
         />
       </nav>
