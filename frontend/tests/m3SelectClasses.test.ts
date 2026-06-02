@@ -5,7 +5,7 @@ import {
   m3SelectItemClassName,
   m3SelectTriggerClassName,
   m3SelectTriggerCompactClassName,
-} from "@/lib/m3SelectClasses";
+} from "@/lib/m3Classes";
 
 describe("m3SelectClasses", () => {
   it("m3SelectTriggerClassName contains layout and chevron hide", () => {
