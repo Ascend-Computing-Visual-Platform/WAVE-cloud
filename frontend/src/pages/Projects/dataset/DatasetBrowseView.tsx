@@ -68,7 +68,7 @@ export function DatasetBrowseView({
 
   const handleTrainModel = useCallback(() => {
     if (projectSlug) {
-      navigate(`/projects/${projectSlug}/train`);
+      void navigate(`/projects/${projectSlug}/train`);
     } else {
       toast.info(t("datasetPage.trainModel") + " - 请先进入项目页面");
     }
