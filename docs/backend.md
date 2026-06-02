@@ -43,7 +43,8 @@ backend/
 │   ├── db_models.py      # ORM
 │   ├── dependencies.py   # Bearer → User、Agent 令牌校验
 │   ├── auth_utils.py
-│   ├── logging.py        # structlog 结构化日志初始化
+│   ├── logging.py        # structlog 结构化日志初始化（文件滚动 + DB 批量写入）
+│   ├── slug_utils.py     # slug 规范化与工作区内唯一随机后缀
 │   ├── storage_local.py  # 本地 data/files
 │   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
 │   └── services/         # oidc, obs, codearts, jobs, workspaces, projects
@@ -156,7 +157,9 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 文件夹详情 |
 | POST | `/api/workspaces/{slug}/projects/folders` | Bearer | 创建文件夹（支持 `parent_slug` / `parent_id`） |
 | PUT | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 更新文件夹名称/描述/排序 |
-| DELETE | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 删除文件夹（子文件夹提升、项目移出文件夹） |
+| DELETE | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 删除文件夹；body `project_action`: `move_to_parent`（项目与子文件夹上移）或 `archive`（归档子树内全部项目并删除子文件夹） |
+| GET | `/api/workspaces/{slug}/projects` | Bearer | 项目列表；无 `group` 时仅根级（`folder_id IS NULL`）；`?group={folder_slug}` 为文件夹内项目 |
+| POST | `/api/logs/report` | 无 / Bearer | 前端错误上报；查询见 `GET /api/logs/`（需登录） |
 | GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
 | GET/POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
@@ -374,6 +377,8 @@ logger.info("user_login", user_id=123, provider="local")
 ```
 
 **请求日志中间件**自动记录每个请求的方法、路径、状态码和耗时（ms）。轮询端点（如 `GET /api/jobs`）的日志被过滤。
+
+**持久化**：`data/logs/` 下 `app.log` / `error.log` / `access.log`（按大小滚动）；WARNING+ 异步写入 `system_logs` 表（`ensure_system_logs_schema`）。项目/团队 slug 冲突时使用 `{base}-{12位随机}`，不再使用 `-1`、`-2` 序号后缀。
 
 ## 生产部署
 
