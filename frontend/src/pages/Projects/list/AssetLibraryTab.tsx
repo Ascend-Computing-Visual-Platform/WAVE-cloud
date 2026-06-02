@@ -14,6 +14,7 @@ import type { ProjectSummary } from "@/types/workspace";
 import { pe } from "../shared/projectM3Classes";
 import { DatasetImageCard } from "../dataset/DatasetImageCard";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
+import { formatProjectDisplayLabel } from "../shared/projectI18nUtils";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 import { getProjectDataset, subscribeProjectDataset } from "../shared/projectDatasetStore";
 
@@ -24,7 +25,11 @@ function buildWorkspaceImages(projects: ProjectSummary[]): WorkspaceImage[] {
   for (const p of projects) {
     const dataset = getProjectDataset(p.slug);
     for (const img of dataset.images) {
-      out.push({ ...img, projectSlug: p.slug, projectName: p.name });
+      out.push({
+        ...img,
+        projectSlug: p.slug,
+        projectName: formatProjectDisplayLabel(p.name),
+      });
     }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "en"));

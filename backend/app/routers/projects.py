@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -19,10 +18,9 @@ from app.dependencies import (
 )
 from app.routers._workspace_utils import (
     get_workspace_by_slug,
-    normalize_slug,
     require_workspace_member,
-    unique_slug_in_workspace,
 )
+from app.slug_utils import unique_project_slug
 from app.schemas.workspace import (
     FolderCreate,
     FolderDelete,
@@ -31,9 +29,10 @@ from app.schemas.workspace import (
 )
 from app.services import obs as obs_service
 from app.services import projects as project_service
+from app.logging import get_logger
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 router = APIRouter()
 
@@ -47,9 +46,7 @@ def create_project(
 ) -> dict:
     ws = get_workspace_by_slug(db, workspace_slug)
     require_workspace_member(db, ws, user.id)
-    slug = unique_slug_in_workspace(
-        db, Project, ws.id, normalize_slug(body.slug or body.name)
-    )
+    slug = unique_project_slug(db, Project, ws.id, body.slug or body.name)
     folder_id = body.folder_id
     if body.folder_slug and not folder_id:
         folder = db.execute(
@@ -377,14 +374,10 @@ def log_preview_event(
     user: Annotated[User, Depends(get_current_user)],
     project: Annotated[Project, Depends(require_project_read)],
 ) -> dict:
+    ts = body.timestamp or datetime.now(timezone.utc).isoformat()
     logger.info(
-        "preview_event",
-        project_id=project.id,
-        project_slug=project.slug,
-        user_id=user.id,
-        event=body.event,
-        detail=body.detail,
-        timestamp=body.timestamp or datetime.now(timezone.utc).isoformat(),
+        "preview_event project_id=%s project_slug=%s user_id=%s event=%s detail=%s timestamp=%s"
+        % (project.id, project.slug, user.id, body.event, body.detail, ts)
     )
     return {"ok": True, "data": {"logged": True}}
 

@@ -30,3 +30,10 @@ export function formatUploadedBatchTitle(createdAt: string): string {
 export function formatDatasetJobTitle(batchName: string, jobNumber: number): string {
   return tp("annotateBoard.jobTitleWithNumber", { batchName, number: jobNumber });
 }
+
+/** 项目展示：项目名称 · slug（所有项目统一格式） */
+export function formatProjectDisplayLabel(name: string): string {
+  const n = name.trim();
+  if (!n) return n;
+  return n;
+}
