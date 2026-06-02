@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { listProjects } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -18,6 +17,8 @@ import {
 import { useUnsavedAnnotationGuard } from "./useUnsavedAnnotationGuard";
 import { pe } from "../shared/projectM3Classes";
 import type { ProjectTypeId } from "../shared/projectTypes";
+import { buildProjectsListHref } from "../shared/projectRouteQuery";
+import { useResolveProject } from "../shared/useResolveProject";
 
 type LocationState = {
   visibility?: "public" | "private";
@@ -27,13 +28,11 @@ type LocationState = {
 export function ProjectAnnotatePage() {
   const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const [search] = useSearchParams();
   const location = useLocation();
   const state = (location.state as LocationState | null) ?? {};
-  const workspaceSlug = search.get("workspace") ?? undefined;
-
-  const [project, setProject] = useState<ProjectSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
+  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
+  const resolvedProject = project ? { ...project, ...metaPatch } : null;
   const [topTab, setTopTab] = useState<TopTab>("builder");
   const [showBuilder, setShowBuilder] = useState(false);
   const [labelBatchId, setLabelBatchId] = useState<string | undefined>();
@@ -46,30 +45,11 @@ export function ProjectAnnotatePage() {
   const visibility = state.visibility ?? project?.visibility ?? "private";
 
   function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setProject((current) => (current ? { ...current, ...patch } : current));
+    setMetaPatch((prev) => ({ ...prev, ...patch }));
   }
 
-  useEffect(() => {
-    if (!projectSlug) return;
-    let cancelled = false;
-    void listProjects(workspaceSlug)
-      .then((list) => {
-        if (cancelled) return;
-        setProject(list.find((p) => p.slug === projectSlug) ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setProject(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectSlug, workspaceSlug]);
-
   if (!projectSlug) {
-    return <Navigate to="/projects" replace />;
+    return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
   }
 
   if (loading) {
@@ -80,8 +60,8 @@ export function ProjectAnnotatePage() {
     );
   }
 
-  if (!project) {
-    return <Navigate to="/projects" replace />;
+  if (!resolvedProject) {
+    return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
   }
 
   function openLabelBuilder(batchId: string) {
@@ -99,7 +79,7 @@ export function ProjectAnnotatePage() {
   return (
     <div
       id="projectContainer"
-      data-project={project.id}
+      data-project={resolvedProject.id}
       className={cn(
         "flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row",
         !showBuilder && "uploadContent",
@@ -107,13 +87,14 @@ export function ProjectAnnotatePage() {
     >
       <ShellSecondarySidebar>
         <ProjectSidebar
-          projectName={project.name}
-          projectId={project.id}
+          projectName={resolvedProject.name}
+          projectId={resolvedProject.id}
           projectType={projectType}
           visibility={visibility}
           active="annotate"
           workspaceSlug={workspaceSlug}
-          updatedAt={project.updated_at}
+          folderGroupSlug={routeQuery.group}
+          updatedAt={resolvedProject.updated_at}
           onMetaChange={handleProjectMetaChange}
         />
       </ShellSecondarySidebar>
@@ -162,7 +143,7 @@ export function ProjectAnnotatePage() {
           ) : (
             <ProjectAnnotateBoard
               projectSlug={projectSlug}
-              workspaceSlug={workspaceSlug}
+              routeQuery={routeQuery}
               onLabelMyself={openLabelBuilder}
             />
           )}
