@@ -48,7 +48,9 @@ def unique_slug_in_workspace(
     if not taken(base):
         return base
     reserve = 1 + SLUG_SUFFIX_LEN
-    stem = base[: max_slug_len - reserve] if len(base) + reserve > max_slug_len else base
+    stem = (
+        base[: max_slug_len - reserve] if len(base) + reserve > max_slug_len else base
+    )
     while True:
         slug = f"{stem}-{random_slug_suffix()}"
         if not taken(slug):
@@ -58,9 +60,7 @@ def unique_slug_in_workspace(
 def unique_folder_slug(db: Session, folder_model) -> str:
     """生成全局唯一的文件夹 slug（ProjectFolder.slug 表级唯一）。"""
     while True:
-        slug = "".join(
-            random.choices(FOLDER_SLUG_ALPHABET, k=FOLDER_SLUG_LEN)
-        )
+        slug = "".join(random.choices(FOLDER_SLUG_ALPHABET, k=FOLDER_SLUG_LEN))
         existing = db.execute(
             select(folder_model).where(folder_model.slug == slug)
         ).scalar_one_or_none()

@@ -24,6 +24,7 @@ logger = get_logger("app.routers.logs")
 # 响应模型
 # ---------------------------------------------------------------------------
 
+
 class LogEntry(BaseModel):
     id: int
     level: str
@@ -57,6 +58,7 @@ class LogStatsResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # 前端日志上报
 # ---------------------------------------------------------------------------
+
 
 class FrontendLogPayload(BaseModel):
     level: Literal["ERROR", "WARNING", "INFO"] = "ERROR"
@@ -109,12 +111,17 @@ def report_frontend_log(
 # 日志查询（需登录）
 # ---------------------------------------------------------------------------
 
+
 @router.get("/")
 def list_logs(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    level: Annotated[str | None, Query(description="按级别过滤: WARNING|ERROR|CRITICAL")] = None,
-    source: Annotated[str | None, Query(description="按来源过滤: backend|frontend")] = None,
+    level: Annotated[
+        str | None, Query(description="按级别过滤: WARNING|ERROR|CRITICAL")
+    ] = None,
+    source: Annotated[
+        str | None, Query(description="按来源过滤: backend|frontend")
+    ] = None,
     logger_name: Annotated[str | None, Query(description="按 logger 名称过滤")] = None,
     q: Annotated[str | None, Query(description="全文搜索（event/message）")] = None,
     start_time: Annotated[str | None, Query(description="起始时间 ISO8601")] = None,
@@ -135,10 +142,7 @@ def list_logs(
     if logger_name:
         filters.append(SystemLog.logger_name.contains(logger_name))
     if q:
-        q_pattern = f"%{q}%"
-        filters.append(
-            (SystemLog.event.contains(q)) | (SystemLog.message.contains(q))
-        )
+        filters.append((SystemLog.event.contains(q)) | (SystemLog.message.contains(q)))
     if start_time:
         try:
             st = datetime.fromisoformat(start_time)
@@ -209,21 +213,15 @@ def log_stats(
     yesterday = now - timedelta(hours=24)
 
     # 按级别分组
-    level_rows = (
-        db.execute(
-            select(SystemLog.level, func.count(SystemLog.id)).group_by(SystemLog.level)
-        )
-        .all()
-    )
+    level_rows = db.execute(
+        select(SystemLog.level, func.count(SystemLog.id)).group_by(SystemLog.level)
+    ).all()
     by_level = {row[0]: row[1] for row in level_rows}
 
     # 按来源分组
-    source_rows = (
-        db.execute(
-            select(SystemLog.source, func.count(SystemLog.id)).group_by(SystemLog.source)
-        )
-        .all()
-    )
+    source_rows = db.execute(
+        select(SystemLog.source, func.count(SystemLog.id)).group_by(SystemLog.source)
+    ).all()
     by_source = {row[0]: row[1] for row in source_rows}
 
     # 最近 24h 错误数
