@@ -1,6 +1,10 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import {
+  buildProjectSegmentHref,
+  projectRouteQueryFromSearch,
+} from "../shared/projectRouteQuery";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import type { ProjectSummary } from "@/types/workspace";
 import { PROJECT_TYPES } from "../shared/projectTypes";
@@ -18,26 +22,31 @@ function projectTypeLabel(typeId: string): string {
 export function ProjectTile({
   project,
   workspaceSlug,
+  folderGroupSlug,
   onProjectUpdated,
   onProjectRemoved,
 }: {
   project: ProjectSummary;
   workspaceSlug?: string;
+  folderGroupSlug?: string;
   onProjectUpdated?: (patch: Partial<ProjectSummary>) => void;
   onProjectRemoved?: () => void;
 }) {
   const { t } = useTranslation("projects");
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const routeQuery = projectRouteQueryFromSearch(search);
+  if (!routeQuery.workspace && workspaceSlug) routeQuery.workspace = workspaceSlug;
+  if (!routeQuery.group && folderGroupSlug) routeQuery.group = folderGroupSlug;
   useProjectDataset(project.slug);
   const coverUrl = resolveProjectCoverDisplayUrl(project.slug, project.cover_url);
   const imageCount = getProjectImageCount(project.slug);
   const visibility = project.visibility ?? "private";
   const isPublic = visibility === "public";
   const typeLabel = projectTypeLabel(project.type);
-  const href = `/projects/${encodeURIComponent(project.slug)}/upload`;
 
   function openProject() {
-    void navigate(href);
+    void navigate(buildProjectSegmentHref(project.slug, "upload", routeQuery));
   }
 
   function handleTileActivate(e: React.MouseEvent | React.KeyboardEvent) {
