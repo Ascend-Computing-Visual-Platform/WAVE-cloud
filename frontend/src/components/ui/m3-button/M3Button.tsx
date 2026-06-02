@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import type { VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
-import { m3ButtonVariants } from "@/lib/m3ButtonClasses";
+import { m3ButtonVariants } from "@/lib/m3Classes";
 
 export type M3ButtonProps = ComponentProps<"button"> &
   VariantProps<typeof m3ButtonVariants>;
