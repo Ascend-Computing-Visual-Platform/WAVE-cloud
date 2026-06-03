@@ -217,6 +217,53 @@ export function getFirstProjectTemplateXmlError(text: string): string | null {
   return issue?.message ?? null;
 }
 
+/**
+ * 尝试用最小改动修复模板 XML 语法错误
+ * 返回修复后的 XML，若无法修复则返回 null
+ */
+export function tryRepairProjectTemplateXml(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  let repaired = trimmed;
+
+  // 确保有 <View> 根元素开头
+  if (!repaired.startsWith("<View")) {
+    repaired = "<View>\n" + repaired;
+  }
+
+  // 确以 </View> 结尾
+  if (!repaired.endsWith("</View>")) {
+    repaired = repaired + "\n</View>";
+  }
+
+  // 检查修复后是否还有错误
+  if (!getFirstProjectTemplateXmlError(repaired)) {
+    return repaired;
+  }
+
+  // 尝试闭合未闭合的标签
+  const selfClosingTags = ["Image", "Header", "Text", "HyperText", "Audio", "Video", "TimeSeries", "Table", "Paragraphs"];
+  for (const tag of selfClosingTags) {
+    const openRegex = new RegExp(`<${tag}(\\s[^>]*)?>`, "g");
+    const closeTag = `</${tag}>`;
+    let match;
+    while ((match = openRegex.exec(repaired)) !== null) {
+      if (!match[0].endsWith("/>") && !repaired.includes(closeTag)) {
+        // 将未闭合的自闭合标签改为自闭合形式
+        repaired = repaired.replace(match[0], match[0].replace(/>$/, "/>"));
+      }
+    }
+  }
+
+  // 再次检查
+  if (!getFirstProjectTemplateXmlError(repaired)) {
+    return repaired;
+  }
+
+  return null;
+}
+
 export interface ParsedProjectTemplate {
   title: string;
   labels: Array<{ value: string; background: string }>;

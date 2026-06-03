@@ -7,11 +7,7 @@ import { xml } from "@codemirror/lang-xml";
 import { keymap, EditorView } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { projectTemplateXmlCompletions } from "@/lib/projectTemplateXmlCompletions";
-import { getFirstProjectTemplateXmlError } from "@/lib/projectTemplateXml";
-import {
-  AUTO_FORMAT_DELAY_MS,
-  formatTemplateEditorValue,
-} from "@/lib/formatTemplateEditorValue";
+import { getFirstProjectTemplateXmlError, tryRepairProjectTemplateXml } from "@/lib/projectTemplateXml";
 import { projectTemplateXmlEditorLinter } from "@/lib/projectTemplateXmlLinter";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { getVscodeEditorExtensions } from "@/lib/vscodeEditorTheme";
@@ -112,7 +108,6 @@ export function ProjectTemplateCodeEditor({
   borderless = false,
   inlineCopilot = false,
   restoreOnBlurIfEmpty,
-  autoFormat = true,
   inlineCopilotSubmit,
   inlineCopilotBusy,
   inlineCopilotError,
@@ -133,7 +128,7 @@ export function ProjectTemplateCodeEditor({
   inlineCopilot?: boolean;
   /** 失焦且内容为空时恢复为此模板 */
   restoreOnBlurIfEmpty?: string;
-  /** 编辑停止且无语法错误时自动标准排版 */
+  /** @deprecated 自动格式化已移除以避免覆盖用户手动编辑 */
   autoFormat?: boolean;
   /** 行内 Copilot 提交（写入 Agent 会话） */
   inlineCopilotSubmit?: (prompt: string) => Promise<void>;
@@ -145,12 +140,6 @@ export function ProjectTemplateCodeEditor({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const pendingFormatRef = useRef(value);
-  const formatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    pendingFormatRef.current = value;
-  }, [value]);
   const [editorHeight, setEditorHeight] = useState(280);
   const [copilotPos, setCopilotPos] = useState<
     | { open: true; top: number; left: number; anchorTop: number; anchorBottom: number }
@@ -189,37 +178,11 @@ export function ProjectTemplateCodeEditor({
     return () => window.cancelAnimationFrame(id);
   }, [layoutKey]);
 
-  useEffect(
-    () => () => {
-      if (formatTimerRef.current) clearTimeout(formatTimerRef.current);
-    },
-    [],
-  );
-
-  const applyAutoFormat = useCallback(
-    (text: string) => {
-      if (!autoFormat || readOnly || !onChange) return;
-      const formatted = formatTemplateEditorValue(text, language);
-      if (formatted && formatted !== text) {
-        onChange(formatted);
-      }
-    },
-    [autoFormat, language, onChange, readOnly],
-  );
-
   const handleChange = useCallback(
     (newValue: string) => {
-      pendingFormatRef.current = newValue;
       onChange?.(newValue);
-      if (!autoFormat || readOnly || !onChange) return;
-
-      if (formatTimerRef.current) clearTimeout(formatTimerRef.current);
-      formatTimerRef.current = setTimeout(() => {
-        formatTimerRef.current = null;
-        applyAutoFormat(pendingFormatRef.current);
-      }, AUTO_FORMAT_DELAY_MS);
     },
-    [applyAutoFormat, autoFormat, onChange, readOnly],
+    [onChange],
   );
 
   const handleOpenCopilot = useCallback(() => {
@@ -239,19 +202,18 @@ export function ProjectTemplateCodeEditor({
           : [];
     const readOnlyExt = readOnly ? EditorView.editable.of(false) : null;
     const blurRestoreExt =
-      !readOnly && (restoreOnBlurIfEmpty || autoFormat)
+      !readOnly && restoreOnBlurIfEmpty
         ? EditorView.domEventHandlers({
             blur(_event, view) {
               const text = view.state.doc.toString();
-              if (!text.trim() && restoreOnBlurIfEmpty) {
+              if (!text.trim()) {
                 onChange?.(restoreOnBlurIfEmpty);
                 return false;
               }
-              if (autoFormat) {
-                const formatted = formatTemplateEditorValue(text, language);
-                if (formatted && formatted !== text) {
-                  onChange?.(formatted);
-                }
+              // 内容有语法错误时尝试最小改动修复
+              if (language === "xml" && showLint && getFirstProjectTemplateXmlError(text)) {
+                const repaired = tryRepairProjectTemplateXml(text);
+                onChange?.(repaired ?? restoreOnBlurIfEmpty);
               }
               return false;
             },
@@ -281,7 +243,7 @@ export function ProjectTemplateCodeEditor({
       ...(blurRestoreExt ? [blurRestoreExt] : []),
       ...getVscodeEditorExtensions(theme),
     ];
-  }, [autoFormat, inlineCopilot, language, onChange, readOnly, restoreOnBlurIfEmpty, showLint, theme]);
+  }, [inlineCopilot, language, onChange, readOnly, restoreOnBlurIfEmpty, showLint, theme]);
 
   return (
     <div
