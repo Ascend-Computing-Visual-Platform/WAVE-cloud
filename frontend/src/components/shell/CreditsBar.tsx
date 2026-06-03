@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { getWorkspaceUsage } from "@/api/workspaces";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavRailItemClass } from "./shellNavLinkClass";
-import { getActiveWorkspaceId } from "./workspaceActiveStorage";
+import {
+  getActiveWorkspaceId,
+  subscribeActiveWorkspaceId,
+} from "./workspaceActiveStorage";
 import { cn } from "@/lib/utils";
 
 export function CreditsBar() {
@@ -13,10 +16,11 @@ export function CreditsBar() {
   const [resetLabel, setResetLabel] = useState("每月 1 日重置");
 
   useEffect(() => {
-    const wsId = getActiveWorkspaceId();
-    if (!wsId) return;
     let cancelled = false;
-    void (async () => {
+
+    async function loadUsage() {
+      const wsId = getActiveWorkspaceId();
+      if (!wsId) return;
       try {
         const u = await getWorkspaceUsage(wsId);
         if (!cancelled) {
@@ -30,9 +34,15 @@ export function CreditsBar() {
           setLimit(15);
         }
       }
-    })();
+    }
+
+    void loadUsage();
+    const unsub = subscribeActiveWorkspaceId(() => {
+      void loadUsage();
+    });
     return () => {
       cancelled = true;
+      unsub();
     };
   }, []);
 
