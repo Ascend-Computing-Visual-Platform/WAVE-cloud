@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func as sa_func, select
+from sqlalchemy import delete, func as sa_func, select, update
 from sqlalchemy.orm import Session
 
 from app.db_models import FolderPermission, Project, ProjectFolder
@@ -315,6 +315,12 @@ def delete_folder(
             p.folder_id = None
             projects_archived += 1
         _purge_folder_permissions(db, tree_ids)
+        db.execute(
+            update(ProjectFolder)
+            .where(ProjectFolder.id.in_(tree_ids))
+            .values(parent_id=None)
+        )
+        db.flush()
         for folder_id in tree_ids:
             row = db.get(ProjectFolder, folder_id)
             if row:
