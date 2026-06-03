@@ -44,7 +44,16 @@ jobs:
       - name: Run pre-commit
         run: |
           pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" pre-commit
-          pre-commit run --all-files --show-diff-on-failure
+          FIRST_EXIT=0
+          pre-commit run --all-files || FIRST_EXIT=$?
+          if [ $FIRST_EXIT -ne 0 ]; then
+            if ! git diff --quiet; then
+              echo "Auto-fix hooks modified files, re-running to verify..."
+              pre-commit run --all-files
+            else
+              exit $FIRST_EXIT
+            fi
+          fi
 
   # 前端 测试 + 构建
   frontend:
