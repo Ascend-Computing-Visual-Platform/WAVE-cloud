@@ -278,12 +278,20 @@ export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
 
+export type TrashItemChild = {
+  id: string;
+  slug: string;
+  name: string;
+};
+
 export type TrashItem = {
-  type: string;
+  type: "project" | "workflow" | "folder";
   id: string;
   slug?: string;
   url_slug?: string;
   name: string;
+  full_path?: string;
+  children?: TrashItemChild[];
   deleted_at: string | null;
   deleted_by_email?: string | null;
   days_remaining?: number | null;

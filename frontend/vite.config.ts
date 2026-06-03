@@ -1,8 +1,40 @@
 /// <reference types="vitest/config" />
 import path from "node:path";
+import type { IncomingMessage } from "node:http";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
+
+/** 307 若指向 Docker 服务名 api:5000，浏览器无法解析；改写为相对路径走 Vite 代理 */
+function rewriteDockerRedirectLocation(proxyRes: IncomingMessage): void {
+  const code = proxyRes.statusCode ?? 0;
+  if (code !== 301 && code !== 302 && code !== 307 && code !== 308) return;
+  const raw: string | string[] | undefined = proxyRes.headers.location;
+  if (!raw) return;
+  const locations: string[] = Array.isArray(raw) ? raw : [raw];
+  const rewritten: string[] = locations.map((loc: string) => {
+    try {
+      const u = new URL(loc);
+      if (u.hostname === "api" || u.hostname === "web") {
+        return `${u.pathname}${u.search}${u.hash}`;
+      }
+    } catch {
+      /* 已是相对路径 */
+    }
+    return loc;
+  });
+  proxyRes.headers.location = rewritten.length === 1 ? rewritten[0] : (rewritten as unknown as string);
+}
+
+function apiDevProxy(target: string): ProxyOptions {
+  return {
+    target,
+    changeOrigin: true,
+    configure: (proxy) => {
+      proxy.on("proxyRes", rewriteDockerRedirectLocation);
+    },
+  };
+}
 
 /** 在 Vite 注入的 Tailwind 样式之后加载 FA，避免 @import 被 CSS 规范丢弃 */
 function fontAwesomeStylesheet(): Plugin {
@@ -51,11 +83,10 @@ export default defineConfig(({ mode }) => {
         allow: [path.resolve(__dirname, "..")],
       },
       proxy: {
-        "/api": { target: apiTarget, changeOrigin: true },
+        "/api": apiDevProxy(apiTarget),
         "/socket.io": {
-          target: apiTarget,
+          ...apiDevProxy(apiTarget),
           ws: true,
-          changeOrigin: true,
           rewriteWsOrigin: true,
         },
       },

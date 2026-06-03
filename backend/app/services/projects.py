@@ -286,6 +286,18 @@ def _purge_folder_permissions(db: Session, folder_ids: list[int]) -> None:
     )
 
 
+def _build_folder_path(db: Session, folder_id: int) -> str:
+    """构建文件夹的完整路径，如 /设计项目/2024/Q1"""
+    parts: list[str] = []
+    current = db.get(ProjectFolder, folder_id)
+    while current:
+        parts.append(current.name)
+        current = (
+            db.get(ProjectFolder, current.parent_id) if current.parent_id else None
+        )
+    return "/" + "/".join(reversed(parts))
+
+
 def delete_folder(
     db: Session,
     workspace_id: int,
@@ -301,6 +313,10 @@ def delete_folder(
 
     if project_action == "archive":
         tree_ids = _folder_tree_postorder(db, folder.id)
+        # 构建文件夹路径映射
+        folder_paths: dict[int, str] = {}
+        for fid in tree_ids:
+            folder_paths[fid] = _build_folder_path(db, fid)
         for p in (
             db.execute(
                 select(Project).where(
@@ -312,6 +328,7 @@ def delete_folder(
             .all()
         ):
             p.archived_at = now
+            p.original_folder_path = folder_paths.get(p.folder_id)
             p.folder_id = None
             projects_archived += 1
         _purge_folder_permissions(db, tree_ids)

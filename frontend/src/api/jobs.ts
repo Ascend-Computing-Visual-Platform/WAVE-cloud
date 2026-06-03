@@ -8,7 +8,7 @@ export async function listJobs(): Promise<JobItem[]> {
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs/"));
+  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs"));
 }
 
 export async function getJob(jobId: string): Promise<JobItem> {
@@ -42,7 +42,7 @@ export async function createJob(body: {
       updated_at: new Date().toISOString(),
     };
   }
-  return unwrapApi(api.post<ApiEnvelope<JobItem>>("/jobs/", body));
+  return unwrapApi(api.post<ApiEnvelope<JobItem>>("/jobs", body));
 }
 
 export async function patchJob(
