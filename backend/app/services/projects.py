@@ -335,6 +335,11 @@ def delete_folder(
         for folder_id in tree_ids:
             row = db.get(ProjectFolder, folder_id)
             if row:
+                row.parent_id = None
+        db.flush()
+        for folder_id in tree_ids:
+            row = db.get(ProjectFolder, folder_id)
+            if row:
                 db.delete(row)
                 folders_deleted += 1
     else:
