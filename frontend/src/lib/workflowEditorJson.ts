@@ -26,6 +26,78 @@ export type WorkflowEditorDocument = WorkflowSpec & {
   };
 };
 
+/** 最小合法工作流 JSON 骨架（失焦且内容为空时恢复） */
+export const MIN_WORKFLOW_JSON = JSON.stringify(
+  {
+    version: "1.0",
+    inputs: [{ type: "WorkflowImage", name: "image" }],
+    steps: [],
+    outputs: [],
+    metadata: {
+      ui: {
+        nodes: {
+          $inputs: { x: 0, y: -250 },
+          $outputs: { x: 0, y: 500 },
+        },
+        edges: [],
+        groups: [],
+      },
+    },
+  },
+  null,
+  2,
+);
+
+/**
+ * 尝试用最小改动修复工作流 JSON 语法错误
+ * 返回修复后的 JSON，若无法修复则返回 null
+ */
+export function tryRepairWorkflowJson(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  let repaired = trimmed;
+
+  // 移除尾随逗号（,] 或 ,} 之前）
+  repaired = repaired.replace(/,(\s*[}\]])/g, "$1");
+
+  // 尝试解析
+  try {
+    const parsed: unknown = JSON.parse(repaired);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return JSON.stringify(parsed, null, 2);
+    }
+    return null;
+  } catch {
+    // 继续尝试修复
+  }
+
+  // 尝试补全缺失的括号
+  const openBrackets = (repaired.match(/\[/g) || []).length;
+  const closeBrackets = (repaired.match(/\]/g) || []).length;
+  const openBraces = (repaired.match(/\{/g) || []).length;
+  const closeBraces = (repaired.match(/\}/g) || []).length;
+
+  let fixed = repaired;
+  for (let i = 0; i < openBrackets - closeBrackets; i++) {
+    fixed += "]";
+  }
+  for (let i = 0; i < openBraces - closeBraces; i++) {
+    fixed += "}";
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(fixed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return JSON.stringify(parsed, null, 2);
+    }
+  } catch {
+    // 无法修复
+  }
+
+  return null;
+}
+
 export function workflowToEditorDocument(
   workflow: WorkflowSpec,
   nodes: Node<RFNodeData>[],
