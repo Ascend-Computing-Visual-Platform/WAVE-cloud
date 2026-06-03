@@ -58,12 +58,12 @@ export function MyModelsList({
   uploading: boolean;
 }) {
   return (
-    <Card padding={false} className="overflow-hidden">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+    <Card padding={false} className="overflow-hidden bg-muted/30">
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
         <p className="text-sm font-medium text-foreground">已上传权重</p>
         <Button
           type="button"
-          variant="outline"
+          variant="default"
           size="sm"
           className="gap-2"
           disabled={uploading}

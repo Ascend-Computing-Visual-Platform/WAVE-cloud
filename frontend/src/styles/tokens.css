@@ -142,6 +142,12 @@
   --color-nav-text: #cac4d0;
   --color-nav-text-active: #e8def8;
 
+  /* Credits / tertiary strip (dark) */
+  --color-credits-bg: #3d3225;
+  --color-credits-bg-hover: #4d4035;
+  --color-credits-border: #ffb74d;
+  --color-credits-divider: #5d4f40;
+
   --color-bg-main: #1d1b20;
   --color-bg-muted: #2b2930;
   --color-border: #49454f;

@@ -154,21 +154,23 @@ export function WorkflowsListPage() {
         </div>
 
         {selectedCount > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
             <span className="text-sm font-medium text-foreground">已选 {selectedCount} 项</span>
-            <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
-              取消选择
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => void handleBatchDelete()}
-            >
-              <i className="far fa-trash text-xs" aria-hidden />
-              删除所选
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
+                取消选择
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => void handleBatchDelete()}
+              >
+                <i className="far fa-trash text-xs" aria-hidden />
+                删除所选
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -179,7 +181,7 @@ export function WorkflowsListPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 pb-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-[217px] w-full rounded-md" />
+              <Skeleton key={i} className="h-54.25 w-full rounded-md" />
             ))}
           </div>
         )
