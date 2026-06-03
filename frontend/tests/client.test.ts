@@ -89,6 +89,6 @@ describe("API collection paths", () => {
 
   it("uses the backend canonical datasets path to avoid auth-dropping redirects", async () => {
     await expect(listDatasets()).resolves.toEqual([]);
-    expect(requestedUrls).toEqual(["/datasets/"]);
+    expect(requestedUrls).toEqual(["/datasets"]);
   });
 });

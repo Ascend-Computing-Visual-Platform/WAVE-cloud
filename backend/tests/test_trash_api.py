@@ -52,7 +52,7 @@ def test_trash_project_restore_and_purge(
 
     # 恢复项目
     restored = client.post(
-        f"/api/workspaces/{ws_slug}/trash/project/restore?item_id={proj_id}",
+        f"/api/workspaces/{ws_slug}/trash/project/{proj_id}/restore",
         headers=auth_headers,
     )
     assert restored.status_code == 200
@@ -74,7 +74,7 @@ def test_trash_project_restore_and_purge(
     purge_id = trash3.json()["data"]["items"][0]["id"]
 
     purged = client.delete(
-        f"/api/workspaces/{ws_slug}/trash/project?item_id={purge_id}",
+        f"/api/workspaces/{ws_slug}/trash/project/{purge_id}",
         headers=auth_headers,
     )
     assert purged.status_code == 200
@@ -90,7 +90,7 @@ def test_trash_restore_nonexistent_returns_404(
 ) -> None:
     ws_slug = _get_ws_slug(client, auth_headers)
     res = client.post(
-        f"/api/workspaces/{ws_slug}/trash/project/restore?item_id=99999",
+        f"/api/workspaces/{ws_slug}/trash/project/99999/restore",
         headers=auth_headers,
     )
     assert res.status_code == 404
@@ -101,7 +101,7 @@ def test_trash_purge_nonexistent_returns_404(
 ) -> None:
     ws_slug = _get_ws_slug(client, auth_headers)
     res = client.delete(
-        f"/api/workspaces/{ws_slug}/trash/project?item_id=99999",
+        f"/api/workspaces/{ws_slug}/trash/project/99999",
         headers=auth_headers,
     )
     assert res.status_code == 404
@@ -112,7 +112,7 @@ def test_trash_unsupported_type_returns_400(
 ) -> None:
     ws_slug = _get_ws_slug(client, auth_headers)
     res = client.post(
-        f"/api/workspaces/{ws_slug}/trash/invalid_type/restore?item_id=1",
+        f"/api/workspaces/{ws_slug}/trash/invalid_type/1/restore",
         headers=auth_headers,
     )
     assert res.status_code == 400

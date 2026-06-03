@@ -267,7 +267,7 @@ export function WorkflowJsonPanel({
   }, []);
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions -- stop React Flow canvas from capturing panel input
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- stop React Flow canvas from capturing panel input
     <div
       ref={panelRef}
       role="dialog"

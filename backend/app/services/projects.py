@@ -292,7 +292,9 @@ def _build_folder_path(db: Session, folder_id: int) -> str:
     current = db.get(ProjectFolder, folder_id)
     while current:
         parts.append(current.name)
-        current = db.get(ProjectFolder, current.parent_id) if current.parent_id else None
+        current = (
+            db.get(ProjectFolder, current.parent_id) if current.parent_id else None
+        )
     return "/" + "/".join(reversed(parts))
 
 
@@ -327,6 +329,7 @@ def delete_folder(
         ):
             p.archived_at = now
             p.original_folder_path = folder_paths.get(p.folder_id)
+            p.folder_id = None
             projects_archived += 1
         _purge_folder_permissions(db, tree_ids)
         for folder_id in tree_ids:
