@@ -196,11 +196,14 @@ CI 会验证 `frontend/dist/index.html` 存在。
 
 触发：`pull_request` / `push` 到 `dev`、`main`。
 
-| Job | 内容 |
-|-----|------|
-| `pre-commit` | `pre-commit run --all-files`（含前端依赖安装） |
-| `frontend` | `npm ci` → `test` → `build` → 上传 `frontend-dist` artifact |
-| `backend-test` | `pip install -r requirements-dev.txt` → `pytest` |
+| Job | 何时运行 | 内容 |
+|-----|----------|------|
+| `changes` | 始终 | `dorny/paths-filter`：判断本次变更是否触及前端/后端 |
+| `pre-commit` | 始终 | `SKIP=ci-integration` + `pre-commit run --all-files`（格式、Black、Flake8、ESLint；不重复跑 test/build） |
+| `frontend` | 变更含 `frontend/**` 或 CI/脚本相关路径 | `npm ci` → `test:coverage` → `build` → 上传 `frontend-dist` |
+| `backend-test` | 变更含 `backend/**` 等后端路径 | `pip install -r requirements-dev.txt` → `pytest --cov` |
+
+仅改 `docs/**`、根目录 `.md` 等文档时：`frontend` / `backend-test` 会 **skipped**，只跑轻量 `pre-commit`。
 
 `concurrency`：同 ref 新推送会取消进行中的 CI。
 
@@ -222,11 +225,13 @@ CI 会验证 `frontend/dist/index.html` 存在。
 
 ```bash
 pip install pre-commit
-pre-commit install   # 可选：安装 git hook
-pre-commit run --all-files
+pre-commit install                      # commit：格式 + lint（快）
+pre-commit install --hook-type pre-push # push：ci-integration（test+build+pytest）
+pre-commit run --all-files              # 与 CI lint job 一致（不含 ci-integration）
+pre-commit run --all-files --hook-stage pre-push   # 本地跑完整集成检查
 ```
 
-配置：`.pre-commit-config.yaml`（与 CI `pre-commit` job 一致）。
+配置：`.pre-commit-config.yaml`。CI 的 `pre-commit` job 设置 `SKIP=ci-integration`，测试由 `frontend` / `backend-test` job 负责，避免重复耗时。
 
 ### 钩子清单
 
@@ -242,7 +247,7 @@ pre-commit run --all-files
 | `black` | psf/black | Python 格式化（`backend\|agent\|model-service`） |
 | `flake8` | PyCQA/flake8 | Python lint（配置：`backend/.flake8`） |
 | `frontend-eslint` | local | `npm --prefix frontend run lint`（含 WCAG 2.x / ARIA 静态检查，见下） |
-| `ci-integration` | local | `bash scripts/ci-integration.sh` |
+| `ci-integration` | local（**仅 pre-push**） | `bash scripts/ci-integration.sh` |
 
 ### 前端无障碍 ESLint（WCAG 2.x / ARIA APG）
 
