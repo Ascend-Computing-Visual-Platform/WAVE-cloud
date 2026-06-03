@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip/Tooltip";
 import { cn } from "@/lib/utils";
 import { pe } from "@/pages/Projects/shared/projectM3Classes";
 import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
@@ -51,6 +52,61 @@ function formatDeletedMeta(
     parts.push(t("trashDaysRemaining", { count: item.days_remaining }));
   }
   return parts.join(" · ");
+}
+
+function getTrashItemIcon(item: TrashItem): string {
+  switch (item.type) {
+    case "folder":
+      return "fa-folder";
+    case "project":
+      return "fa-image";
+    case "workflow":
+      return "fa-diagram-project";
+    default:
+      return "fa-file";
+  }
+}
+
+function FolderContentsTooltip({ item, t }: { item: TrashItem; t: (key: string, opts?: Record<string, unknown>) => string }) {
+  if (item.type !== "folder" || !item.children || item.children.length === 0) {
+    return null;
+  }
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="mt-2 inline-flex cursor-help">
+            <Chip
+              color="muted"
+              className="gap-1 rounded-sm px-2 py-0.5 text-[11px] font-medium"
+            >
+              <i className="far fa-folder-open text-[10px]" aria-hidden />
+              {t("trashFolderContentsCount", { count: item.children.length })}
+            </Chip>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start" className="max-w-xs">
+          <div className="flex flex-col gap-1">
+            <p className="text-xs font-medium">{t("trashFolderContents")}:</p>
+            <ul className="flex flex-col gap-0.5">
+              {item.children.slice(0, 10).map((child) => (
+                <li key={child.id} className="flex items-center gap-1.5 text-xs opacity-90">
+                  <i className="far fa-image text-[10px]" aria-hidden />
+                  <span className="truncate">{child.name}</span>
+                </li>
+              ))}
+              {item.children.length > 10 && (
+                <li className="text-xs opacity-75">
+                  {t("trashFolderContentsMore", { count: item.children.length - 10 })}
+                </li>
+              )}
+            </ul>
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 }
 
 function TrashSectionBlock({
@@ -105,17 +161,17 @@ function TrashSectionBlock({
                 aria-label={item.name}
               />
               <div className="m3-trash-row__thumb" aria-hidden>
-                <i
-                  className={cn(
-                    "far text-base",
-                    item.type === "project" ? "fa-image" : "fa-diagram-project",
-                  )}
-                />
+                <i className={cn("far text-base", getTrashItemIcon(item))} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-foreground">{item.name}</div>
+                {item.type === "folder" && item.full_path && (
+                  <p className="mt-0.5 text-xs text-muted-foreground truncate" title={item.full_path}>
+                    {item.full_path}
+                  </p>
+                )}
                 <p className={cn(pe.body, "mt-0.5 text-xs")}>{formatDeletedMeta(item, t)}</p>
-                {item.type === "project" ? (
+                {item.type === "project" && (
                   <span title={t("trashAssetLibraryHintTitle")} className="mt-2 inline-flex">
                     <Chip
                       color="muted"
@@ -125,7 +181,8 @@ function TrashSectionBlock({
                       {t("trashAssetLibraryHint")}
                     </Chip>
                   </span>
-                ) : null}
+                )}
+                <FolderContentsTooltip item={item} t={t} />
               </div>
             </div>
           );
@@ -186,6 +243,7 @@ export function WorkspaceTrashTab() {
     });
   }, [refresh]);
 
+  const folders = useMemo(() => items.filter((i) => i.type === "folder"), [items]);
   const projects = useMemo(() => items.filter((i) => i.type === "project"), [items]);
   const workflows = useMemo(() => items.filter((i) => i.type === "workflow"), [items]);
   const itemCount = items.length;
@@ -315,6 +373,14 @@ export function WorkspaceTrashTab() {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
+              <TrashSectionBlock
+                title={t("trashSectionFolders")}
+                items={folders}
+                selected={selected}
+                onToggleSection={(checked) => toggleSection(folders, checked)}
+                onToggleItem={toggleItem}
+                t={t}
+              />
               <TrashSectionBlock
                 title={t("trashSectionProjects")}
                 items={projects}
