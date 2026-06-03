@@ -7,8 +7,10 @@ WAVE-cloud
 ├── backend
 │   ├── alembic
 │   │   ├── versions
-│   │   │   ├── 1d15a9e22d31_merge_workspace_team_project_heads.py
-│   │   │   ├── a1b2c3d4e5f6_add_workspace_team_project.py
+│   │   │   ├── a1b2c3d4e5f6_add_project_original_folder_path.py
+│   │   │   ├── a3b2c1d4e5f6_add_system_logs.py
+│   │   │   ├── b2c3d4e5f6a1_add_project_folders_deleted_at.py
+│   │   │   ├── b8c4e2f1a903_add_saved_workflow_deleted_at.py
 │   │   │   ├── c7d9e3a2b456_add_project_folders_slug.py
 │   │   │   ├── d8e0f4b3c567_add_project_folders_parent_id.py
 │   │   │   └── fde362645340_add_workspace_team_project.py
@@ -55,6 +57,7 @@ WAVE-cloud
 │   │   │   ├── projects.py
 │   │   │   ├── teams.py
 │   │   │   ├── train.py
+│   │   │   ├── trash.py
 │   │   │   ├── workflows_api.py
 │   │   │   └── workspaces.py
 │   │   ├── schemas
@@ -122,6 +125,7 @@ WAVE-cloud
 │   │   ├── test_realtime_api.py
 │   │   ├── test_storage_local.py
 │   │   ├── test_tier_schema_migrate.py
+│   │   ├── test_trash_api.py
 │   │   ├── test_workspace_tier.py
 │   │   ├── test_workspace_tier_api.py
 │   │   └── test_workspaces_api.py
@@ -183,9 +187,13 @@ WAVE-cloud
 │   │   │   ├── datasets.ts
 │   │   │   ├── deploy.ts
 │   │   │   ├── editor.ts
+│   │   │   ├── folders.ts
 │   │   │   ├── jobs.ts
+│   │   │   ├── logs.ts
 │   │   │   ├── models.ts
 │   │   │   ├── projects.ts
+│   │   │   ├── projectPreview.ts
+│   │   │   ├── roles.ts
 │   │   │   ├── teams.ts
 │   │   │   ├── train.ts
 │   │   │   ├── workflow.ts
@@ -386,21 +394,34 @@ WAVE-cloud
 │   │   │   ├── mediaQueryBreakpoints.ts
 │   │   │   ├── useCopilotSend.ts
 │   │   │   ├── useMediaQuery.ts
-│   │   │   └── useResolvedTheme.ts
+│   │   │   ├── useResolvedTheme.ts
+│   │   │   └── useTemplateInlineCopilot.ts
 │   │   ├── i18n
 │   │   │   ├── index.ts
 │   │   │   └── locales/zh-CN
 │   │   │       ├── workflow-block-items.json
-│   │   │       └── workflows.json
+│   │   │       ├── workflows.json
+│   │   │       └── workspace.json
 │   │   ├── lib
+│   │   │   ├── authSession.ts
 │   │   │   ├── formatRelativeTime.ts
+│   │   │   ├── formatTemplateEditorValue.ts
+│   │   │   ├── jsonStorage.ts
 │   │   │   ├── logger.ts
 │   │   │   ├── m3Classes.ts
+│   │   │   ├── mediaQueryBreakpoints.ts
 │   │   │   ├── motion.ts
 │   │   │   ├── motionClasses.ts
 │   │   │   ├── persistedState.ts
+│   │   │   ├── previewAnnotations.ts
+│   │   │   ├── projectTemplateXml.ts
+│   │   │   ├── projectTemplateXmlCompletions.ts
+│   │   │   ├── projectTemplateXmlLinter.ts
 │   │   │   ├── sessionUser.ts
+│   │   │   ├── siblingNameUtils.ts
 │   │   │   ├── theme.ts
+│   │   │   ├── templateCopilot.ts
+│   │   │   ├── themeContext.ts
 │   │   │   ├── tierUpgradeStore.ts
 │   │   │   ├── uiFeedback.ts
 │   │   │   ├── utils.ts
@@ -445,8 +466,26 @@ WAVE-cloud
 │   │   │   ├── Projects
 │   │   │   │   ├── annotate
 │   │   │   │   │   ├── template
-│   │   │   │   │   │   └── preview
+│   │   │   │   │   │   ├── preview
+│   │   │   │   │   │   ├── ImageStatusBanner.tsx
+│   │   │   │   │   │   ├── PreviewAnnotationSvg.tsx
+│   │   │   │   │   │   ├── PreviewIcons.tsx
+│   │   │   │   │   │   ├── PreviewLabelList.tsx
+│   │   │   │   │   │   ├── PreviewToolbar.tsx
+│   │   │   │   │   │   ├── previewAnnotationUtils.ts
+│   │   │   │   │   │   ├── usePreviewAnnotation.ts
+│   │   │   │   │   │   └── usePreviewAnnotationInteractions.ts
+│   │   │   │   │   │   ├── ProjectTemplateAskAI.tsx
+│   │   │   │   │   │   ├── ProjectTemplateBuilder.tsx
+│   │   │   │   │   │   ├── ProjectTemplateCodeEditor.tsx
+│   │   │   │   │   │   ├── ProjectTemplateDataPanel.tsx
+│   │   │   │   │   │   ├── ProjectTemplateInlineCopilot.tsx
+│   │   │   │   │   │   └── ProjectTemplatePreview.tsx
 │   │   │   │   │   ├── team
+│   │   │   │   │   │   ├── TeamInviteForm.tsx
+│   │   │   │   │   │   ├── TeamInstructionsForm.tsx
+│   │   │   │   │   │   ├── TeamMemberRow.tsx
+│   │   │   │   │   │   └── useEditorColorMode.ts
 │   │   │   │   │   ├── AnnotateBoard.tsx
 │   │   │   │   │   ├── AnnotateBoardHeader.tsx
 │   │   │   │   │   ├── AnnotateBoardUi.tsx
@@ -454,7 +493,10 @@ WAVE-cloud
 │   │   │   │   │   ├── AnnotationJobCard.tsx
 │   │   │   │   │   ├── AnnotationJobDetailView.tsx
 │   │   │   │   │   ├── annotateBoardUtils.ts
+│   │   │   │   │   ├── annotateJobMenuUtils.ts
 │   │   │   │   │   ├── annotationSessionUtils.ts
+│   │   │   │   │   ├── teamMemberUtils.ts
+│   │   │   │   │   ├── useUnsavedAnnotationGuard.ts
 │   │   │   │   │   ├── BatchDetailView.tsx
 │   │   │   │   │   ├── BatchImagePreviewLightbox.tsx
 │   │   │   │   │   ├── BatchTeamAssignmentPanel.tsx
@@ -470,7 +512,10 @@ WAVE-cloud
 │   │   │   │   │   ├── datasetBrowseUtils.ts
 │   │   │   │   │   └── ProjectDatasetPage.tsx
 │   │   │   │   ├── analytics
+│   │   │   │   │   ├── annotationAnalyticsGeometry.ts
+│   │   │   │   │   ├── buildDatasetAnalytics.ts
 │   │   │   │   │   ├── DatasetAnalyticsView.tsx
+│   │   │   │   │   ├── ProjectAnalyticsPage.tsx
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── list
 │   │   │   │   │   ├── AssetLibraryTab.tsx
@@ -576,6 +621,7 @@ WAVE-cloud
 │   │   │   │   │   ├── workflowBlockCatalog.ts
 │   │   │   │   │   ├── WorkflowCanvas.tsx
 │   │   │   │   │   ├── workflowCanvasConnection.ts
+│   │   │   │   │   ├── workflowCanvasFlowTypes.ts
 │   │   │   │   │   ├── WorkflowCanvasControls.tsx
 │   │   │   │   │   ├── WorkflowCanvasInner.tsx
 │   │   │   │   │   ├── WorkflowCanvasProvider.tsx
@@ -609,6 +655,8 @@ WAVE-cloud
 │   │   │   └── WorkspaceSettings
 │   │   │       ├── AccountLoginTab.tsx
 │   │   │       ├── BillingSettingsSection.tsx
+│   │   │       ├── DeleteWorkspaceDialog.tsx
+│   │   │       ├── DeleteWorkspaceSection.tsx
 │   │   │       ├── index.tsx
 │   │   │       ├── InviteRoleMenu.tsx
 │   │   │       ├── JoinWorkspacePage.tsx
@@ -625,6 +673,7 @@ WAVE-cloud
 │   │   │       ├── useWorkspaceMembers.ts
 │   │   │       ├── WorkspaceComingSoonTab.tsx
 │   │   │       ├── WorkspaceSettingsLayout.tsx
+│   │   │       ├── WorkspaceSettingsSoonTab.tsx
 │   │   │       └── WorkspaceSettingsTitle.tsx
 │   │   ├── socket
 │   │   │   └── socketClient.ts
