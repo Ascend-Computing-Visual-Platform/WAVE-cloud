@@ -7,7 +7,7 @@
 | 文档类型 | 愿景对齐 + 当前进度快照 |
 | 愿景来源 | 架构设计文档（2025 年 5 月） |
 | 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026-05-29（以本仓库 `dev` 实现为准） |
+| 最后对齐 | 2026-06-03（以本仓库 `dev` 实现为准） |
 
 > 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
 
@@ -60,7 +60,7 @@ pie title 四层能力加权完成度（估算）
 | 表现与交互层 | 🟡 进行中 | **~87%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览；WorkflowCanvas 已拆分为 Inner + hooks |
 | 控制与路由层 | 🟡 进行中 | **~65%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
-| 计算执行层 | 🔴 早期 | **~20%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本 |
+| 计算执行层 | 🔴 早期 | **~28%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本；已完成 Atlas 200I DK A2 / Ascend 310B4 模型兼容性 POC |
 | **四条数据流** | 🟡 | **~50%** | 3.1/3.3 联调路径可演示；3.2 算法占位；3.4 仅 migrate 状态 |
 | **三攻坚点** | 🟡 | **~38%** | 三位一体字段可在任务/监控页展示；事务与 STS 未做 |
 
@@ -127,6 +127,7 @@ pie title 四层能力加权完成度（估算）
 | 云端 GPU / ModelArts 拉起 | 🔴 | `migrate` 仅 DB：`mode=cloud`, `status=queued` |
 | Docker 镜像统一 (本地/云) | 🔴 | 未实现 |
 | 演示 / 联调探针 | 🟢 | `backend/scripts/agent_ingest_demo.py` |
+| Ascend 310 边缘推理 POC | 🟡 | Atlas 200I DK A2 上完成 YOLOv5n、AlexNet、ResNet50、YOLO26n 的 `ONNX -> OM -> ACLLite` 验证；见 [ascend-310-poc.md](ascend-310-poc.md) |
 
 ---
 
@@ -176,6 +177,7 @@ flowchart LR
 | Docker 训练 + 日志/指标 | 🔴 | 无容器编排 |
 | 指标/日志 → 网页 | 🟢 | HTTP 上报 → Socket；监控页选任务过滤；`agent_ingest_demo.py` 可演示 |
 | checkpoint 异步上传 OBS | 🔴 | 迁移时仅生成 checkpoint **URI 字段**，无实际上传 |
+| 边缘推理原理验证 | 🟡 | 已在 Ascend 310B4 上验证 4 个视觉模型 OM 推理性能；尚未接入后端任务 API 或桌面 Agent |
 
 **完成度：~42%**
 
