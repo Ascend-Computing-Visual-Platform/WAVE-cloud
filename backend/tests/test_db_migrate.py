@@ -3,7 +3,12 @@ from __future__ import annotations
 from sqlalchemy import text
 
 from app.database import engine
-from app.db_migrate import ensure_workspace_schema, _workspace_columns
+from app.db_migrate import (
+    ensure_project_trash_schema,
+    ensure_workspace_schema,
+    _table_columns,
+    _workspace_columns,
+)
 
 
 def test_rebuilds_legacy_workspace_table() -> None:
@@ -37,3 +42,41 @@ def test_rebuilds_legacy_workspace_table() -> None:
     assert "display_name" in cols
     assert "name" not in cols
     assert "plan" not in cols
+
+
+def test_ensure_project_trash_schema_adds_missing_columns() -> None:
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS projects"))
+        conn.execute(
+            text(
+                """
+                CREATE TABLE projects (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    workspace_id INTEGER NOT NULL,
+                    slug VARCHAR(128) NOT NULL,
+                    name VARCHAR(256) NOT NULL
+                )
+                """
+            )
+        )
+        conn.execute(text("DROP TABLE IF EXISTS project_folders"))
+        conn.execute(
+            text(
+                """
+                CREATE TABLE project_folders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    workspace_id INTEGER NOT NULL,
+                    name VARCHAR(256) NOT NULL
+                )
+                """
+            )
+        )
+
+    assert "original_folder_path" not in _table_columns(engine, "projects")
+    assert "deleted_at" not in _table_columns(engine, "project_folders")
+
+    ensure_project_trash_schema(engine)
+
+    assert "original_folder_path" in _table_columns(engine, "projects")
+    assert "deleted_at" in _table_columns(engine, "project_folders")
+    assert "deleted_by" in _table_columns(engine, "project_folders")

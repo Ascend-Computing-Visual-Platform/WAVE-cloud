@@ -17,6 +17,7 @@ from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
     ensure_project_collaborators_schema,
     ensure_project_preview_schema,
+    ensure_project_trash_schema,
     ensure_saved_workflows_schema,
     ensure_system_logs_schema,
     ensure_tier_schema,
@@ -88,6 +89,7 @@ async def lifespan(_: FastAPI):
     ensure_saved_workflows_schema(engine)
     ensure_project_collaborators_schema(engine)
     ensure_project_preview_schema(engine)
+    ensure_project_trash_schema(engine)
     ensure_tier_schema(engine)
     ensure_system_logs_schema(engine)
     # 配置数据库日志持久化
