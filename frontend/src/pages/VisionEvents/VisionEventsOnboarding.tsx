@@ -38,16 +38,16 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
               </p>
             </div>
 
-            <div className="flex w-full max-w-[362px] flex-col-reverse overflow-hidden rounded-[var(--radius-md)] border border-primary/30 bg-card lg:max-w-none lg:flex-row">
+            <div className="flex w-full max-w-90.5 flex-col-reverse overflow-hidden rounded-md bg-primary/5 lg:max-w-none lg:flex-row">
               <div className="flex flex-col justify-center gap-4 p-6 lg:px-6 lg:py-8 lg:pr-10 xl:justify-between xl:gap-5 xl:py-12 xl:pl-12 xl:pr-16">
                 <VisionFeatureList activeId={activeFeature} onSelect={setActiveFeature} />
               </div>
-              <div className="w-full flex-none border-b border-primary/30 lg:w-[460px] lg:border-b-0 lg:border-l">
+              <div className="w-full flex-none lg:w-115">
                 <VisionEventsPreview />
               </div>
             </div>
 
-            <Button className="gap-2" onClick={onSetupClick}>
+            <Button variant="default" size="default" className="gap-2" onClick={onSetupClick}>
               <i className="far fa-plus text-xs" aria-hidden />
               设置视觉事件
             </Button>

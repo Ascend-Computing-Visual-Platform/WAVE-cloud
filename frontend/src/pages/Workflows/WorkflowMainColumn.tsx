@@ -47,7 +47,7 @@ export function WorkflowMainColumn({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
-      <div className="flex shrink-0 flex-wrap items-center justify-center gap-y-2 border-b border-border bg-background px-4 py-3 md:min-h-12 md:justify-start md:py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-y-2 bg-background px-4 py-3 md:min-h-12 md:justify-start md:py-1.5">
         <style>{`
           .artifact-bar-scroll::-webkit-scrollbar { height: 2px; }
           .artifact-bar-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -68,7 +68,7 @@ export function WorkflowMainColumn({
           </Button>
         )}
 
-        <div className="artifact-bar-scroll hidden min-w-[260px] flex-1 items-center gap-1 overflow-x-auto md:flex">
+        <div className="artifact-bar-scroll hidden min-w-65 flex-1 items-center gap-1 overflow-x-auto md:flex">
           <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors bg-muted text-foreground">
             <Button
               type="button"
@@ -89,12 +89,12 @@ export function WorkflowMainColumn({
         </div>
 
         <div className="flex flex-1 shrink-0 items-center gap-2 md:ml-auto md:flex-none md:pl-4">
-          <div className="hidden h-9 items-center overflow-hidden rounded-lg border border-border md:flex">
+          <div className="hidden h-9 items-center overflow-hidden rounded-full bg-muted/30 p-0.5 md:flex">
             <Button
               type="button"
-              variant={mode === "preview" ? "secondary" : "ghost"}
+              variant={mode === "preview" ? "tonal" : "ghost"}
               size="sm"
-              className="h-full rounded-none border-r border-border px-3 text-xs last:border-r-0"
+              className="h-full rounded-full px-3 text-xs"
               onClick={() => setMode("preview")}
             >
               <i className="far fa-play text-[10px] text-foreground" />
@@ -102,9 +102,9 @@ export function WorkflowMainColumn({
             </Button>
             <Button
               type="button"
-              variant={mode === "editor" ? "secondary" : "ghost"}
+              variant={mode === "editor" ? "tonal" : "ghost"}
               size="sm"
-              className="h-full rounded-none px-3 text-xs last:border-r-0"
+              className="h-full rounded-full px-3 text-xs"
               onClick={() => setMode("editor")}
             >
               <i className="far fa-pencil text-[10px] text-foreground" />
@@ -114,7 +114,7 @@ export function WorkflowMainColumn({
 
           <Button
             type="button"
-            variant="outline"
+            variant="tonal"
             size="icon-xs"
             title={t("runFromAnywhere")}
             className="hidden rounded-lg md:flex"
@@ -125,7 +125,7 @@ export function WorkflowMainColumn({
 
           <Button
             type="button"
-            variant="outline"
+            variant="tonal"
             size="icon-xs"
             title={tc("share")}
             className="hidden rounded-lg md:flex"
@@ -137,6 +137,7 @@ export function WorkflowMainColumn({
 
           <Button
             type="button"
+            variant="default"
             size="sm"
             className="gap-1.5"
             onClick={handleDeploy}

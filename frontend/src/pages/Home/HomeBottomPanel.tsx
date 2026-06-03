@@ -51,7 +51,7 @@ export function HomeBottomPanel({
   return (
     <div
       className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-[var(--radius-xl)] border border-b-0 border-border/80 bg-card p-4",
+        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-xl bg-muted/30 p-4",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -92,28 +92,35 @@ export function HomeBottomPanel({
       <div className="flex min-h-48 flex-col sm:min-h-64">
         {tab === "examples" && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {EXAMPLE_SOLUTIONS.map((ex) => (
-              <Button
-                key={ex.id}
-                type="button"
-                variant="outline"
-                className="group flex h-auto min-h-0 w-full flex-col gap-1 overflow-hidden rounded-xl p-2 text-left"
-                onClick={() => onExampleSelect(ex.prompt)}
-              >
-                <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-muted">
-                  <img
-                    src={ex.poster}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                  />
-                </div>
-                <div className="flex flex-col gap-0.5 px-2 py-1">
-                  <p className="truncate text-sm font-medium text-foreground">{ex.title}</p>
-                  <p className="text-xs text-muted-foreground">{ex.description}</p>
-                </div>
-              </Button>
-            ))}
-          </div>
+  {EXAMPLE_SOLUTIONS.map((ex) => (
+    <Button
+      key={ex.id}
+      type="button"
+      variant="ghost"
+      // 关键改动 1：加上 min-w-0，防止 Button 被 Flex 子元素无限撑宽
+      className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-primary/10 p-2 text-left transition-colors hover:bg-primary/20"
+      onClick={() => onExampleSelect(ex.prompt)}
+    >
+      <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-primary/10 w-full">
+        <img
+          src={ex.poster}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+        />
+      </div>
+
+      {/* 关键改动 2：加上 min-w-0 或 w-full，让文字容器有明确边界，这样 truncate 才会生效 */}
+      <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
+        <p className="truncate text-sm font-medium text-foreground">
+          {ex.title}
+        </p>
+        <p className="line-clamp-2 text-xs text-muted-foreground">
+          {ex.description}
+        </p>
+      </div>
+    </Button>
+  ))}
+</div>
         )}
 
         {tab === "conversations" && (
@@ -122,7 +129,7 @@ export function HomeBottomPanel({
               <p className="py-8 text-center text-sm text-muted-foreground">加载对话记录…</p>
             )}
             {sessionsError && (
-              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
                   <>
                     Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
