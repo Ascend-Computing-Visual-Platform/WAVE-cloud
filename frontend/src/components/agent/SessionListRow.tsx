@@ -70,7 +70,7 @@ export function SessionListRow({
       tabIndex={0}
       className={cn(
         "group flex w-full min-w-0 cursor-pointer gap-1 rounded-xl p-2 text-left transition-colors",
-        isCard && "border border-border bg-card transition-all hover:bg-[var(--state-hover)]",
+        isCard && "bg-muted/50 transition-all hover:bg-[var(--state-hover)]",
         !isCard && "hover:bg-[var(--state-hover)]",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         selected && "bg-secondary ring-1 ring-primary/25",

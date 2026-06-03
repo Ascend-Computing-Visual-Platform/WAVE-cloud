@@ -4,13 +4,13 @@ import { VISION_FEATURES } from "./visionEventsConfig";
 
 export function VisionEventsPreview() {
   return (
-    <div className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-primary/30 bg-card p-4 lg:min-h-[360px]">
+    <div className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-primary/10 p-4 lg:min-h-[360px]">
       <div className="absolute inset-0 opacity-60" aria-hidden>
-        <div className="absolute left-4 top-8 w-24 rounded-md border border-border bg-muted/80 p-2 shadow-none lg:w-32">
+        <div className="absolute left-4 top-8 w-24 rounded-md bg-muted/80 p-2 shadow-none lg:w-32">
           <p className="text-[10px] font-medium text-muted-foreground">按位置</p>
           <div className="mt-1 h-8 rounded bg-primary/10" />
         </div>
-        <div className="absolute left-28 top-6 w-32 rounded-md border border-border bg-muted/80 p-2 shadow-none lg:left-36 lg:w-44">
+        <div className="absolute left-28 top-6 w-32 rounded-md bg-muted/80 p-2 shadow-none lg:left-36 lg:w-44">
           <p className="text-[10px] font-medium text-muted-foreground">按结果</p>
           <div className="mt-1 flex gap-1">
             <span className="h-2 flex-1 rounded-full bg-primary/30" />
@@ -22,7 +22,7 @@ export function VisionEventsPreview() {
         {["产线 QC · 通过", "仓库入口 · 检测到人", "停车场 · 车辆停留"].map((label) => (
           <div
             key={label}
-            className="flex items-center gap-3 rounded-md border border-border bg-background/90 px-3 py-2"
+            className="flex items-center gap-3 rounded-md bg-background/90 px-3 py-2"
           >
             <div className="size-8 shrink-0 rounded bg-muted" aria-hidden />
             <div className="min-w-0 flex-1">
@@ -43,60 +43,71 @@ export function VisionFeatureList({
   activeId: string;
   onSelect: (id: string) => void;
 }) {
+  const activeIndex = VISION_FEATURES.findIndex((f) => f.id === activeId);
+  const activeFeature = VISION_FEATURES[activeIndex];
+
+  const handlePrev = () => {
+    const prevIndex = (activeIndex - 1 + VISION_FEATURES.length) % VISION_FEATURES.length;
+    onSelect(VISION_FEATURES[prevIndex].id);
+  };
+
+  const handleNext = () => {
+    const nextIndex = (activeIndex + 1) % VISION_FEATURES.length;
+    onSelect(VISION_FEATURES[nextIndex].id);
+  };
+
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
-      <div className="flex justify-center gap-2 xl:hidden">
-        {VISION_FEATURES.map((f) => (
-          <Button
-            key={f.id}
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={f.title}
-            className="h-1 w-8 overflow-hidden rounded-full bg-muted p-0"
-            onClick={() => onSelect(f.id)}
-          >
-            <span
+    <div className="flex flex-col gap-6">
+      {/* 翻页控制 */}
+      <div className="flex items-center justify-between gap-4">
+        <Button
+          type="button"
+          variant="tonal"
+          size="icon-sm"
+          aria-label="上一个"
+          onClick={handlePrev}
+          className="shrink-0"
+        >
+          <i className="far fa-chevron-left" aria-hidden />
+        </Button>
+
+        {/* 页码指示器 */}
+        <div className="flex justify-center gap-2">
+          {VISION_FEATURES.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-label={f.title}
               className={cn(
-                "block h-full origin-left rounded-full bg-primary transition-transform duration-500",
-                activeId === f.id ? "w-full scale-x-100" : "w-0 scale-x-0",
+                "h-2 w-8 overflow-hidden rounded-full transition-all duration-300",
+                activeId === f.id ? "bg-primary" : "bg-muted",
               )}
+              onClick={() => onSelect(f.id)}
             />
-          </Button>
-        ))}
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          variant="tonal"
+          size="icon-sm"
+          aria-label="下一个"
+          onClick={handleNext}
+          className="shrink-0"
+        >
+          <i className="far fa-chevron-right" aria-hidden />
+        </Button>
       </div>
-      {VISION_FEATURES.map((feature) => {
-        const active = feature.id === activeId;
-        return (
-          <Button
-            key={feature.id}
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-auto flex-col gap-1 p-0 text-left xl:cursor-default"
-            onClick={() => onSelect(feature.id)}
-          >
-            <h3
-              className={cn(
-                "text-lg font-medium transition-colors lg:text-xl",
-                active ? "text-foreground" : "text-muted-foreground xl:text-foreground",
-              )}
-            >
-              {feature.title}
-            </h3>
-            <div
-              className={cn(
-                "grid transition-all duration-500 ease-out",
-                active
-                  ? "grid-rows-[1fr] opacity-100"
-                  : "grid-rows-[0fr] opacity-0 xl:grid-rows-[1fr] xl:opacity-100",
-              )}
-            >
-              <p className="overflow-hidden text-sm text-muted-foreground">{feature.description}</p>
-            </div>
-          </Button>
-        );
-      })}
+
+      {/* 当前特性内容 */}
+      <div className="flex flex-col gap-3">
+        <h3 className="text-xl font-medium text-foreground">
+          {activeFeature.title}
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {activeFeature.description}
+        </p>
+      </div>
     </div>
   );
 }
