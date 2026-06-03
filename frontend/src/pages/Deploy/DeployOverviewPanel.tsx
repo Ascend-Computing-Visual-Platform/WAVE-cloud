@@ -6,7 +6,6 @@ import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
-import { cn } from "@/lib/utils";
 import type { DeployTab } from "./deployConfig";
 
 const DEPLOY_TYPE_CARDS: Array<{
@@ -154,27 +153,27 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
           </div>
           <div className="flex flex-col items-center gap-3 pb-6 pt-14">
             <div className="flex items-center gap-2">
-              <div className="flex h-12 min-w-12 items-center justify-center rounded-md border border-primary/20 bg-card px-3 text-4xl font-bold text-primary">
+              <div className="flex h-12 min-w-12 items-center justify-center rounded-md bg-primary/10 px-3 text-4xl font-bold text-primary">
                 0
               </div>
-              <div className="flex h-12 min-w-12 items-center justify-center rounded-md border border-primary/20 bg-card px-3 text-primary">
+              <div className="flex h-12 min-w-12 items-center justify-center rounded-md bg-primary/10 px-3 text-primary">
                 <i className="fas fa-bolt text-3xl" aria-hidden />
               </div>
             </div>
             <span className="text-base text-muted-foreground">成功运行次数</span>
           </div>
-          <div className="flex h-28 items-center justify-center border-t border-border bg-muted/20 p-4">
+          <div className="flex h-28 items-center justify-center bg-muted/30 p-4">
             <span className="text-xs text-muted-foreground">暂无数据</span>
           </div>
         </div>
       </Card>
 
-      <Card className="deploy-help-banner relative overflow-hidden border-primary/10 bg-card">
+      <Card className="deploy-help-banner relative overflow-hidden bg-primary/5">
         <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
           <span className="text-sm font-medium text-muted-foreground">
             不确定该选哪种部署方式？
           </span>
-          <Button variant="outline" size="sm" className="gap-2" asChild>
+          <Button variant="default" size="sm" className="gap-2" asChild>
             <Link to="/home">
               <i className="far fa-sparkles text-xs" aria-hidden />
               询问 WAVE Agent
@@ -188,11 +187,11 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
           <Button
             key={item.title}
             type="button"
-            variant="outline"
-            className="h-auto w-full items-center justify-start gap-3 rounded-xl p-3 text-left hover:border-primary/40"
+            variant="ghost"
+            className="h-auto w-full items-center justify-start gap-3 rounded-xl p-3 text-left"
             onClick={() => onNavigateTab(item.tab)}
           >
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted/50 text-muted-foreground">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <i className={`far ${item.icon}`} aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
@@ -206,19 +205,14 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex border-b border-border" role="tablist">
+          <div className="flex bg-muted/30 rounded-full p-0.5" role="tablist">
             <Button
               type="button"
               role="tab"
-              variant="ghost"
+              variant={listTab === "deployed" ? "tonal" : "ghost"}
               size="sm"
               aria-selected={listTab === "deployed"}
-              className={cn(
-                "h-auto gap-2 rounded-none border-b-2 px-4 py-2",
-                listTab === "deployed"
-                  ? "border-primary font-medium text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
+              className="gap-2 rounded-full px-4"
               onClick={() => setListTab("deployed")}
             >
               <i className="far fa-rocket" aria-hidden />
@@ -227,15 +221,10 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             <Button
               type="button"
               role="tab"
-              variant="ghost"
+              variant={listTab === "pending" ? "tonal" : "ghost"}
               size="sm"
               aria-selected={listTab === "pending"}
-              className={cn(
-                "h-auto gap-2 rounded-none border-b-2 px-4 py-2",
-                listTab === "pending"
-                  ? "border-primary font-medium text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
+              className="gap-2 rounded-full px-4"
               onClick={() => setListTab("pending")}
             >
               <i className="far fa-pause" aria-hidden />
@@ -243,17 +232,17 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             </Button>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-2" asChild>
+            <Button variant="tonal" size="sm" className="gap-2" asChild>
               <a href="https://docs.roboflow.com" target="_blank" rel="noopener noreferrer">
                 <i className="far fa-book text-xs" aria-hidden />
                 文档
               </a>
             </Button>
-            <Button variant="outline" size="sm" className="gap-2" onClick={() => void onCreateKey()}>
+            <Button variant="tonal" size="sm" className="gap-2" onClick={() => void onCreateKey()}>
               API Key{keyCount > 0 ? ` (${keyCount})` : ""}
               <i className="far fa-copy text-xs" aria-hidden />
             </Button>
-            <Button size="icon-sm" variant="outline" aria-label="新建部署" onClick={() => { void navigate("/workflows"); }}>
+            <Button size="icon-sm" variant="tonal" aria-label="新建部署" onClick={() => { void navigate("/workflows"); }}>
               <i className="far fa-plus" aria-hidden />
             </Button>
           </div>

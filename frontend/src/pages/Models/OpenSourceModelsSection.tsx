@@ -27,11 +27,11 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
   const iconClass = model.iconBrand ? `fa-brands ${model.icon}` : `far ${model.icon}`;
 
   return (
-    <article className="group/card flex flex-col justify-between rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-[var(--state-hover)]">
+    <article className="group/card flex flex-col justify-between rounded-lg bg-primary/5 p-4 transition-colors hover:bg-primary/10">
       <div>
         <div className="flex items-center gap-3.5">
           <div
-            className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-border bg-muted/50 transition-colors group-hover/card:border-primary/50"
+            className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-primary/10 transition-colors group-hover/card:bg-primary/20"
             aria-hidden
           >
             <div
@@ -71,9 +71,9 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
         ) : null}
         <Button
           type="button"
-          variant="outline"
+          variant="default"
           size="sm"
-          className={cn("gap-1.5 border-primary text-primary hover:bg-secondary", model.variants ? "shrink-0" : "w-full")}
+          className={cn("gap-1.5", model.variants ? "shrink-0" : "w-full")}
           onClick={onUseModel}
         >
           <i className="far fa-bolt text-xs" aria-hidden />
