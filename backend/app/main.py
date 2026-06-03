@@ -47,6 +47,7 @@ from app.routers import (
     models,
     projects,
     train,
+    trash,
     workflows_api,
     teams,
     workspaces,
@@ -229,6 +230,7 @@ api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
 api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
+api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
 api.include_router(logs.router, prefix="/logs", tags=["logs"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
