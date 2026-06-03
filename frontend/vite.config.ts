@@ -9,10 +9,10 @@ import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 function rewriteDockerRedirectLocation(proxyRes: IncomingMessage): void {
   const code = proxyRes.statusCode ?? 0;
   if (code !== 301 && code !== 302 && code !== 307 && code !== 308) return;
-  const raw = proxyRes.headers.location;
+  const raw: string | string[] | undefined = proxyRes.headers.location;
   if (!raw) return;
-  const locations = Array.isArray(raw) ? raw : [raw];
-  const rewritten = locations.map((loc) => {
+  const locations: string[] = Array.isArray(raw) ? raw : [raw];
+  const rewritten: string[] = locations.map((loc: string) => {
     try {
       const u = new URL(loc);
       if (u.hostname === "api" || u.hostname === "web") {
@@ -23,7 +23,7 @@ function rewriteDockerRedirectLocation(proxyRes: IncomingMessage): void {
     }
     return loc;
   });
-  proxyRes.headers.location = rewritten.length === 1 ? rewritten[0] : rewritten;
+  proxyRes.headers.location = rewritten.length === 1 ? rewritten[0] : (rewritten as unknown as string);
 }
 
 function apiDevProxy(target: string): ProxyOptions {

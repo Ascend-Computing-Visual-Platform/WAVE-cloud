@@ -311,10 +311,9 @@ export async function restoreTrashItem(
   itemType: string,
   itemId: string,
 ): Promise<void> {
-  const params = new URLSearchParams({ item_id: itemId });
   await unwrapApi(
     api.post<ApiEnvelope<{ restored: boolean }>>(
-      `/workspaces/${slug}/trash/${itemType}/restore?${params}`,
+      `/workspaces/${slug}/trash/${itemType}/${itemId}/restore`,
     ),
   );
 }
@@ -324,11 +323,10 @@ export async function purgeTrashItem(
   itemType: string,
   itemId: string,
 ): Promise<void> {
-  const params = new URLSearchParams({ item_id: itemId });
   try {
     await unwrapApi(
       api.delete<ApiEnvelope<{ purged: boolean }>>(
-        `/workspaces/${slug}/trash/${itemType}?${params}`,
+        `/workspaces/${slug}/trash/${itemType}/${itemId}`,
       ),
     );
   } catch (e: unknown) {

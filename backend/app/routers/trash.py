@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -174,12 +174,12 @@ def list_workspace_trash(
                 "id": folder_path,
                 "name": folder_name,
                 "full_path": folder_path,
-                "deleted_at": latest_deleted_at.isoformat()
-                if latest_deleted_at
-                else None,
-                "deleted_by_email": _user_email(db, projects[0].created_by)
-                if projects
-                else None,
+                "deleted_at": (
+                    latest_deleted_at.isoformat() if latest_deleted_at else None
+                ),
+                "deleted_by_email": (
+                    _user_email(db, projects[0].created_by) if projects else None
+                ),
                 "days_remaining": _trash_days_remaining(latest_deleted_at),
                 "children": [
                     {"id": str(p.id), "slug": p.slug, "name": p.name} for p in projects
@@ -203,11 +203,11 @@ def list_workspace_trash(
     return {"ok": True, "data": {"items": items, "count": len(items)}}
 
 
-@router.post("/{slug}/trash/{item_type}/restore")
+@router.post("/{slug}/trash/{item_type}/{item_id}/restore")
 def restore_trash_item(
     slug: str,
     item_type: str,
-    item_id: Annotated[str, Query(alias="item_id")],
+    item_id: str,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
@@ -274,11 +274,11 @@ def restore_trash_item(
     raise HTTPException(status_code=400, detail="不支持的资源类型")
 
 
-@router.delete("/{slug}/trash/{item_type}")
+@router.delete("/{slug}/trash/{item_type}/{item_id}")
 def purge_trash_item(
     slug: str,
     item_type: str,
-    item_id: Annotated[str, Query(alias="item_id")],
+    item_id: str,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
