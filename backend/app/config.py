@@ -111,6 +111,14 @@ class Settings(BaseSettings):
     )
     codearts_token: str | None = None
 
+    # Huawei cloud training/deploy integrations (optional; Backend B)
+    modelarts_project_id: str | None = None
+    modelarts_endpoint: str | None = None
+    swr_endpoint: str | None = None
+    swr_namespace: str | None = None
+    functiongraph_endpoint: str | None = None
+    functiongraph_urn: str | None = None
+
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
 

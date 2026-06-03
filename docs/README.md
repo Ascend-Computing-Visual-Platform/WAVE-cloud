@@ -31,6 +31,7 @@
 | [frontend.md](frontend.md) | 路由、API 客户端、Mock、页面映射 |
 | [ui.md](ui.md) | M3 设计规范、滚动条、CodeMirror 嵌入注意点 |
 | [integrations.md](integrations.md) | OIDC、OBS、CodeArts、媒体 token |
+| [backend-b-cloud.md](backend-b-cloud.md) | 后端 B 华为云接入交付、OBS 开通、ModelArts/SWR/FunctionGraph 边界 |
 | [configuration.md](configuration.md) | 环境变量分层、Settings 字段、Compose |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI、前端无障碍 ESLint |
 | [mimo-proxy.md](mimo-proxy.md) | MiMo Cursor 代理（独立工具） |
@@ -69,6 +70,7 @@
 | 改 CI 流水线 | [development-and-ci.md](development-and-ci.md) | `.github/workflows/ci.yml`, `scripts/ci-local.*` |
 | 切换数据库 | [configuration.md](configuration.md) | `DATABASE_URL`, `backend/app/config.py` |
 | 配置 OBS 存储 | [integrations.md](integrations.md) | `HW_AK`, `HW_SK`, `OBS_URL` |
+| 后端 B 云服务交付 | [backend-b-cloud.md](backend-b-cloud.md) | OBS、ModelArts、SWR、FunctionGraph |
 
 ## 仓库关键路径（速查）
 
