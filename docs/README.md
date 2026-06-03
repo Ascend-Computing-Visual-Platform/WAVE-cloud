@@ -14,11 +14,12 @@
 |------|------|------|
 | 1 | [project-progress.md](project-progress.md) | **愿景 vs 当前进度**（四层、四流、攻坚点） |
 | 2 | [daily-schedule.md](daily-schedule.md) | **逐日排期**（W1–W16、里程碑 α–δ） |
-| 3 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
-| 4 | [copilot.md](copilot.md)（若做 AI 编排 / 审批） | Copilot 与 Training Agent 区分、LangGraph 流 |
-| 5 | 按任务选读下方「常见任务」对应专题 | — |
-| 6 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
-| 7 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
+| 3 | [members.md](members.md) | **成员对照、角色分工、贡献统计口径** |
+| 4 | [architecture-overview.md](architecture-overview.md) | 系统边界、数据流、占位功能清单 |
+| 5 | [copilot.md](copilot.md)（若做 AI 编排 / 审批） | Copilot 与 Training Agent 区分、LangGraph 流 |
+| 6 | 按任务选读下方「常见任务」对应专题 | — |
+| 7 | [configuration.md](configuration.md) | 改环境变量 / Docker 时 |
+| 8 | [development-and-ci.md](development-and-ci.md) | 跑测试 / CI 时 |
 
 ## 文档地图
 
@@ -26,6 +27,7 @@
 |------|------|
 | [project-progress.md](project-progress.md) | 端云一体化愿景与实现进度对照 |
 | [daily-schedule.md](daily-schedule.md) | ACVP 逐日构建排期（2026-05-18 – 2026-09-06） |
+| [members.md](members.md) | 8 人成员对照表、真实姓名、项目角色、核心职责、贡献统计建议 |
 | [architecture-overview.md](architecture-overview.md) | 系统上下文、技术栈、已实现 vs stub |
 | [backend.md](backend.md) | FastAPI 模块、路由表、响应约定、扩展指南 |
 | [frontend.md](frontend.md) | 路由、API 客户端、Mock、页面映射 |
@@ -44,6 +46,7 @@
 
 | 任务 | 先读 | 主要代码路径 |
 |------|------|----------------|
+| 查成员真实姓名 / 角色分工 / 贡献统计口径 | [members.md](members.md) | `docs/members.md` |
 | 改登录 / 华为 IAM | [integrations.md](integrations.md) | `backend/app/routers/auth.py`, `backend/app/services/oidc.py` |
 | 改数据集 / 标注 API | [backend.md](backend.md), [integrations.md](integrations.md) | `backend/app/routers/datasets.py` |
 | 改图片上传 / 存储 | [integrations.md](integrations.md) | `backend/app/services/obs.py`, `backend/app/storage_local.py` |
