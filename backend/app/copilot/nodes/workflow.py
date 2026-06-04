@@ -23,9 +23,9 @@ def _parse_workflow_intent(text: str) -> dict[str, Any]:
         k in t for k in ("创建", "新建", "建立", "create", "make", "build")
     ) and any(k in t for k in ("工作流", "workflow", "流程", "pipeline"))
 
-    wants_list = any(
-        k in t for k in ("列出", "查看", "显示", "list", "show", "get")
-    ) and any(k in t for k in ("工作流", "workflow", "流程"))
+    wants_list = any(k in t for k in ("列出", "查看", "显示", "list", "show", "get")) and any(
+        k in t for k in ("工作流", "workflow", "流程")
+    )
 
     wants_run = any(
         k in t for k in ("运行", "执行", "跑", "run", "execute", "start")
@@ -47,7 +47,13 @@ def _parse_workflow_intent(text: str) -> dict[str, Any]:
                             break
                     break
             if not name:
-                name = rest.split("。")[0].split("，")[0].split(",")[0].split(".")[0].strip()[:50]
+                name = (
+                    rest.split("。")[0]
+                    .split("，")[0]
+                    .split(",")[0]
+                    .split(".")[0]
+                    .strip()[:50]
+                )
             break
 
     return {
@@ -77,12 +83,14 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
             msg_text = f"你有 {len(workflows)} 个工作流：\n" + "\n".join(names)
         else:
             msg_text = "你还没有创建任何工作流。"
-        events.append({
-            "type": "tool",
-            "tool": "list_workflows",
-            "message": msg_text,
-            "workflows": workflows,
-        })
+        events.append(
+            {
+                "type": "tool",
+                "tool": "list_workflows",
+                "message": msg_text,
+                "workflows": workflows,
+            }
+        )
         workflow_info["action"] = "listed"
         workflow_info["count"] = len(workflows)
 
@@ -96,12 +104,14 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         spec = _generate_workflow_spec_with_llm(msg)
 
         result = create_workflow(ctx.db, ctx.user, name, spec)
-        events.append({
-            "type": "tool",
-            "tool": "create_workflow",
-            "message": f"已创建工作流「{result['name']}」(url_slug={result['url_slug']})",
-            "workflow": result,
-        })
+        events.append(
+            {
+                "type": "tool",
+                "tool": "create_workflow",
+                "message": f"已创建工作流「{result['name']}」(url_slug={result['url_slug']})",
+                "workflow": result,
+            }
+        )
         workflow_info["action"] = "created"
         workflow_info["url_slug"] = result["url_slug"]
         workflow_info["name"] = result["name"]
@@ -115,26 +125,32 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         if workflows:
             target = workflows[0]
             result = run_workflow_by_slug(ctx.db, ctx.user, target["url_slug"])
-            events.append({
-                "type": "tool",
-                "tool": "run_workflow",
-                "message": f"已执行工作流「{target['name']}」，状态: {result.get('status', 'unknown')}",
-                "run_result": result,
-            })
+            events.append(
+                {
+                    "type": "tool",
+                    "tool": "run_workflow",
+                    "message": f"已执行工作流「{target['name']}」，状态: {result.get('status', 'unknown')}",
+                    "run_result": result,
+                }
+            )
             workflow_info["action"] = "run"
             workflow_info["run_result"] = result
         else:
-            events.append({
-                "type": "tool",
-                "tool": "run_workflow",
-                "message": "没有找到可执行的工作流，请先创建一个。",
-            })
+            events.append(
+                {
+                    "type": "tool",
+                    "tool": "run_workflow",
+                    "message": "没有找到可执行的工作流，请先创建一个。",
+                }
+            )
 
     else:
-        events.append({
-            "type": "plan",
-            "message": "未识别到工作流相关操作。",
-        })
+        events.append(
+            {
+                "type": "plan",
+                "message": "未识别到工作流相关操作。",
+            }
+        )
 
     cfg["workflow"] = workflow_info
     idx = int(state.get("step_index") or 0) + 1
