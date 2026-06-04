@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 
 export function WorkflowRunOutput({
@@ -18,9 +19,11 @@ export function WorkflowRunOutput({
 
   if (compact) {
     return lastResult ? (
-      <pre className="max-h-32 overflow-auto rounded-[var(--radius-md)] bg-muted/90 p-3 text-left text-xs text-foreground">
-        {JSON.stringify(lastResult, null, 2)}
-      </pre>
+      <ScrollAreaFill className="max-h-32 rounded-md bg-muted/90">
+        <pre className="p-3 text-left text-xs text-foreground">
+          {JSON.stringify(lastResult, null, 2)}
+        </pre>
+      </ScrollAreaFill>
     ) : null;
   }
 
@@ -44,7 +47,7 @@ export function WorkflowRunOutput({
           <span className="flex-1 text-sm text-foreground">{t("tryVisualizationBlock")}</span>
           <button
             type="button"
-            className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-[var(--primary-interactive-hover)]"
+            className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
             onClick={() => {
               toast.success(`${t("addVisualizationBlock")} - 已添加`);
               onDismissVizHint();
@@ -63,20 +66,22 @@ export function WorkflowRunOutput({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      <ScrollAreaFill className="min-h-0 flex-1">
+        <div className="p-4">
         {lastResult ? (
           <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
             {JSON.stringify(lastResult, null, 2)}
           </pre>
         ) : (
-          <div className="flex h-full min-h-[120px] items-center justify-center text-sm text-muted-foreground">
+          <div className="flex h-full min-h-30 items-center justify-center text-sm text-muted-foreground">
             <button type="button" className="hover:text-primary hover:underline" onClick={onTestRun}>
               {t("testWorkflow")}
             </button>{" "}
             {t("toSeeOutputHere")}
           </div>
         )}
-      </div>
+        </div>
+      </ScrollAreaFill>
     </div>
   );
 }

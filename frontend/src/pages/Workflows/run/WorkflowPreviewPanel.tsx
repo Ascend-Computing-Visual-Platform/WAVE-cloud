@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
+import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useWorkflowRun, WORKFLOW_RUN_MEDIA_TABS } from "./useWorkflowRun";
 import { WorkflowRunOutput } from "./WorkflowRunOutput";
@@ -65,7 +66,8 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-                  <div className="flex w-full min-w-0 shrink-0 items-center gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1 [-webkit-overflow-scrolling:touch] dark:bg-muted">
+                  <ScrollAreaX className="flex w-full min-w-0 shrink-0 rounded-lg bg-gray-100 p-1 dark:bg-muted">
+                    <div className="flex items-center gap-1">
                     {WORKFLOW_RUN_MEDIA_TABS.map((tabItem) => {
                       const active = tab === tabItem.id;
                       return (
@@ -88,7 +90,8 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                         </button>
                       );
                     })}
-                  </div>
+                    </div>
+                  </ScrollAreaX>
 
                   <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                     {tab === "file" ? (
@@ -197,7 +200,8 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                 </div>
               </div>
 
-              <div className="workflow-preview-scroll flex w-full min-w-0 shrink-0 flex-col gap-2 overflow-y-auto overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3 [-webkit-overflow-scrolling:touch] [scrollbar-gutter:stable] [scrollbar-width:thin]">
+              <ScrollAreaFill className="workflow-preview-scroll flex w-full min-w-0 shrink-0 flex-col gap-2 overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3">
+                <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   disabled={running || !canRun}
@@ -218,7 +222,8 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                   onTestRun={() => void handleRun()}
                   compact
                 />
-              </div>
+                </div>
+              </ScrollAreaFill>
             </div>
           </div>
         </div>

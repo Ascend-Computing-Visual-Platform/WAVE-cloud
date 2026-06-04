@@ -1,5 +1,6 @@
 import { workflowRegistry } from "../../registry";
 import type { BlockDefinition, StepSchema } from "../../registry/types";
+import { valueRefField } from "../shared/schemas";
 
 const MODEL_EVALUATION_BLOCKS: BlockDefinition[] = [
   {
@@ -42,12 +43,10 @@ const MODEL_EVALUATION_SCHEMAS: Record<string, StepSchema> = {
         label: "Model",
         required: true,
       },
-      {
-        kind: "text",
-        name: "test_dataset_ref",
-        label: "Test Dataset",
+      valueRefField("test_dataset_ref", "Test Dataset", {
         required: true,
-      },
+        icon: "far fa-database",
+      }),
     ],
     outputs: [
       { name: "mAP", label: "mAP", icon: "far fa-bullseye" },
@@ -67,12 +66,10 @@ const MODEL_EVALUATION_SCHEMAS: Record<string, StepSchema> = {
         label: "Model",
         required: true,
       },
-      {
-        kind: "text",
-        name: "test_dataset_ref",
-        label: "Test Dataset",
+      valueRefField("test_dataset_ref", "Test Dataset", {
         required: true,
-      },
+        icon: "far fa-database",
+      }),
     ],
     outputs: [{ name: "matrix", label: "matrix", icon: "far fa-table" }],
     defaultInputs: { model_id: "", test_dataset_ref: "" },
@@ -112,15 +109,13 @@ const MODEL_EVALUATION_SCHEMAS: Record<string, StepSchema> = {
         name: "model_ids",
         label: "Models",
         required: true,
-        hint: "Comma-separated model IDs to compare.",
+        hintKey: "blocks.fieldHints.modelIdsCompare",
         placeholder: "model_a, model_b",
       },
-      {
-        kind: "text",
-        name: "test_dataset_ref",
-        label: "Test Dataset",
+      valueRefField("test_dataset_ref", "Test Dataset", {
         required: true,
-      },
+        icon: "far fa-database",
+      }),
     ],
     outputs: [{ name: "comparison_report", label: "comparison_report", icon: "far fa-chart-bar" }],
     defaultInputs: { model_ids: "", test_dataset_ref: "" },

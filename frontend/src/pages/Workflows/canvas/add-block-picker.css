@@ -192,6 +192,14 @@
   background: var(--state-hover);
 }
 
+.add-block-picker-view-all-footer {
+  background: var(--card);
+}
+
+.add-block-picker-view-all-footer:hover {
+  background: var(--muted);
+}
+
 .add-block-picker .blockInfo {
   min-width: 0;
 }

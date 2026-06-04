@@ -29,6 +29,9 @@ export interface BlockDefinition {
   tags?: BlockItemTag[];
   custom?: boolean;
   category: BlockCategory;
+  /** 仓库内源码路径（用于工具栏「代码」跳转 GitHub） */
+  sourcePath?: string;
+  sourceLine?: number;
 }
 
 export type StepField =
@@ -37,21 +40,30 @@ export type StepField =
       name: string;
       label: string;
       required?: boolean;
-      hint?: string;
+      hintKey?: string;
       icon?: string;
+    }
+  | {
+      kind: "value_ref";
+      name: string;
+      label: string;
+      required?: boolean;
+      hintKey?: string;
+      icon?: string;
+      placeholder?: string;
     }
   | {
       kind: "model";
       name: string;
       label: string;
       required?: boolean;
-      hint?: string;
+      hintKey?: string;
     }
   | {
       kind: "select";
       name: string;
       label: string;
-      hint?: string;
+      hintKey?: string;
       options: { value: string; label: string }[];
     }
   | {
@@ -59,7 +71,7 @@ export type StepField =
       name: string;
       label: string;
       required?: boolean;
-      hint?: string;
+      hintKey?: string;
       placeholder?: string;
     }
   | {
@@ -67,7 +79,7 @@ export type StepField =
       name: string;
       label: string;
       required?: boolean;
-      hint?: string;
+      hintKey?: string;
       min?: number;
       max?: number;
       step?: number;
@@ -77,7 +89,7 @@ export type StepField =
       name: string;
       label: string;
       required?: boolean;
-      hint?: string;
+      hintKey?: string;
       componentKey: string;
     };
 
@@ -101,8 +113,11 @@ export interface StepSchema {
   category: string;
   icon: string;
   fields: StepField[];
+  /** Extra fields shown after expanding "Additional Properties". */
+  advancedFields?: StepField[];
   outputs: StepOutput[];
   defaultInputs: Record<string, unknown>;
+  descriptionKey?: string;
   customNodeComponent?: ComponentType<WorkflowStepNodeProps>;
 }
 

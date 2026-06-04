@@ -1,6 +1,6 @@
 import { workflowRegistry } from "../../registry";
-import type { BlockDefinition, StepSchema } from "../../registry/types";
-import { visualizationSchema } from "../shared/schemas";
+import type { BlockDefinition } from "../../registry/types";
+import { LEGACY_VISUALIZATION_SCHEMAS } from "./visualization/schemas";
 
 const VISUALIZATION_BLOCKS: BlockDefinition[] = [
   { type: "roboflow_core/bounding_box_visualization@v1", key: "boundingBoxVisualization", icon: "far fa-object-group", category: "visualization", tags: ["popular"] },
@@ -31,20 +31,7 @@ const VISUALIZATION_BLOCKS: BlockDefinition[] = [
   { type: "roboflow_core/grid_visualization@v1", key: "gridVisualization", icon: "far fa-grid", category: "visualization" },
 ];
 
-const VISUALIZATION_SCHEMAS: Record<string, StepSchema> = {
-  "roboflow_core/bounding_box_visualization@v1": visualizationSchema(
-    "bounding_box_visualization",
-    "Bounding Box Visualization",
-    "far fa-object-group",
-  ),
-  "roboflow_core/label_visualization@v1": visualizationSchema(
-    "label_visualization",
-    "Label Visualization",
-    "far fa-tag",
-  ),
-};
-
 export function registerLegacyVisualizationBlocks(): void {
   workflowRegistry.registerBlocks(VISUALIZATION_BLOCKS);
-  workflowRegistry.registerSchemas(VISUALIZATION_SCHEMAS);
+  workflowRegistry.registerSchemas(LEGACY_VISUALIZATION_SCHEMAS);
 }
