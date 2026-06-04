@@ -1,8 +1,10 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { EmptyStateHero } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { VisionEventsChipFilter } from "./VisionEventsM3";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ve } from "./visionEventsUiClasses";
 
 export function VisionEventsSearchTab({
@@ -12,6 +14,7 @@ export function VisionEventsSearchTab({
   useCase: VisionUseCase;
   onSendEvents: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const eventCount = useCase.eventCount;
   const hasEvents = eventCount > 0;
 
@@ -35,7 +38,7 @@ export function VisionEventsSearchTab({
             variant="tonal"
             size="icon-sm"
             className="rounded-full text-muted-foreground"
-            title="刷新"
+            title={t("tips.refresh")}
             onClick={() => {}}
           >
             <i className="far fa-arrows-rotate text-xs" aria-hidden />
@@ -55,7 +58,8 @@ export function VisionEventsSearchTab({
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
             {hasEvents ? (
-              <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+              <ScrollAreaFill className="min-h-0 flex-1">
+                <ul className="p-2">
                 <li
                   className={cn(
                     "rounded-[var(--radius-sm)] px-3 py-2 text-sm text-muted-foreground",
@@ -65,10 +69,11 @@ export function VisionEventsSearchTab({
                   通过 API 发送的事件
                 </li>
               </ul>
+              </ScrollAreaFill>
             ) : (
               <EmptyStateHero
                 icon="far fa-inbox"
-                title="暂无事件"
+                title={t("tips.noEventsYet")}
                 titleClassName={ve.titleSm}
                 description="通过 API 发送事件后将在此处显示"
                 descriptionClassName={ve.body}
@@ -93,7 +98,7 @@ export function VisionEventsSearchTab({
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-background">
           <EmptyStateHero
             icon="far fa-hand-pointer"
-            title="选择事件查看详情"
+            title={t("tips.selectEventForDetail")}
             titleClassName={ve.body}
             className="py-12"
           />

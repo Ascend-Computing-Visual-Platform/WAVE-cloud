@@ -1,10 +1,12 @@
+import { useTranslation } from "react-i18next";
 import { UpgradeFeatureCard } from "./UpgradeFeatureCard";
 
 export function DeployDedicatedPanel() {
+  const { t } = useTranslation("workflows");
   return (
     <UpgradeFeatureCard
       icon="fa-server"
-      title="升级以解锁专属部署"
+      title={t("tips.upgradeDedicatedDeploy")}
       description="在专用云基础设施上运行你的模型："
       features={[
         "为高吞吐量工作负载提供全托管云机器",

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { runInference } from "@/api/deploy";
 import { validateWorkflow } from "@/api/workflow";
 import { workflowSpecToValidateBody } from "@/lib/workflowRunBody";
-import { getWorkflowSnapshot } from "@/stores/workflowStore";
+import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
 
 export const WORKFLOW_RUN_MEDIA_TABS = [
   { id: "file" as const, label: "File", icon: "fa-file" },
@@ -30,11 +30,13 @@ export function useWorkflowRun() {
     const file = e.target.files?.[0];
     if (!file) return;
     setSelectedFile(file);
+    const nextPreview = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
     if (file.type.startsWith("image/")) {
-      setPreviewUrl(URL.createObjectURL(file));
+      setPreviewUrl(nextPreview);
     } else {
       setPreviewUrl(null);
     }
+    useWorkflowStore.getState().setRunMedia(file, nextPreview);
   };
 
   const handleDropzoneClick = () => {
@@ -46,7 +48,9 @@ export function useWorkflowRun() {
       toast.error("请输入图片 URL");
       return;
     }
-    setPreviewUrl(url.trim());
+    const trimmed = url.trim();
+    setPreviewUrl(trimmed);
+    useWorkflowStore.getState().setRunMedia(null, trimmed);
     toast.success("已加载 URL 图片");
   };
 

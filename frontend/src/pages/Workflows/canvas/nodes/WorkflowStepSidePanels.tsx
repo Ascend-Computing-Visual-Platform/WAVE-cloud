@@ -1,21 +1,31 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motionEnterFromLeft } from "@/lib/motionClasses";
-import { WORKFLOW_NODE_HELP_BTN } from "../workflowNodeChrome";
+import { InfoIcon } from "@/components/ui/info-icon";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { WorkflowPortChip } from "@/components/ui/workflow-port-chip";
+import type { WorkflowPortRefItem, StepOutputPortItem } from "../workflowPortRefs";
 import { setWorkflowInputRefDragData } from "../workflowInputRefDrag";
-
-const INPUT_REFS = [
-  { ref: "$inputs.image", label: "image", icon: "far fa-image" },
-] as const;
 
 const sidePanelClass =
   "nodrag pointer-events-auto w-[280px] overflow-hidden rounded-lg border border-border bg-card shadow-none";
 
-export function WorkflowStepInputsSidePanel({ animate = true }: { animate?: boolean }) {
+export function WorkflowStepInputsSidePanel({
+  refs,
+  animate = true,
+}: {
+  refs: WorkflowPortRefItem[];
+  animate?: boolean;
+}) {
   const { t } = useTranslation("workflows");
   const [inputsCollapsed, setInputsCollapsed] = useState(false);
+
+  const grouped = useMemo(() => {
+    const workflow = refs.filter((r) => r.kind === "workflow_input");
+    const upstream = refs.filter((r) => r.kind === "upstream_output");
+    return { workflow, upstream };
+  }, [refs]);
 
   return (
     <div
@@ -26,13 +36,17 @@ export function WorkflowStepInputsSidePanel({ animate = true }: { animate?: bool
       )}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 p-4 pb-3">
-        <div className="text-sm font-semibold text-foreground">{t("inputCount", { count: 1 })}</div>
+        <div className="text-sm font-semibold text-foreground">
+          {t("inputCount", { count: refs.length })}
+        </div>
         <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <i className="far fa-arrows-up-down-left-right" aria-hidden />
           <span>{t("dragToConnect")}</span>
+          <InfoIcon content={t("inputsHelp")} />
         </div>
       </div>
-      <div className="max-h-[400px] min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2">
+      <ScrollAreaFill className="max-h-[400px] min-h-0 flex-1">
+        <div className="px-4 pb-4 pt-2">
         <button
           type="button"
           data-walkthrough="inputs-section-$inputs"
@@ -51,21 +65,42 @@ export function WorkflowStepInputsSidePanel({ animate = true }: { animate?: bool
           />
         </button>
         {!inputsCollapsed ? (
-          <div className="ml-5 mt-1 flex flex-wrap gap-1">
-            {INPUT_REFS.map((item) => (
-              <div
-                key={item.ref}
-                draggable
-                data-input-ref={item.ref}
-                className="input-ref-chip max-w-full cursor-grab active:cursor-grabbing"
-                onDragStart={(event) => setWorkflowInputRefDragData(event.nativeEvent, item.ref)}
-              >
-                <i className={cn(item.icon, "text-[10px]")} aria-hidden />
-                <span className="min-w-0 truncate">{item.label}</span>
-              </div>
-            ))}
+          <div className="ml-5 mt-2 flex flex-col gap-3">
+            {grouped.workflow.length > 0 ? (
+              <RefGroup title={t("workflowInputs")} items={grouped.workflow} />
+            ) : null}
+            {grouped.upstream.length > 0 ? (
+              <RefGroup title={t("upstreamOutputs")} items={grouped.upstream} />
+            ) : null}
+            {refs.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground">{t("noInputRefs")}</p>
+            ) : null}
           </div>
         ) : null}
+        </div>
+      </ScrollAreaFill>
+    </div>
+  );
+}
+
+function RefGroup({ title, items }: { title: string; items: WorkflowPortRefItem[] }) {
+  return (
+    <div>
+      <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        {title}
+      </p>
+      <div className="flex flex-wrap gap-1">
+        {items.map((item) => (
+          <WorkflowPortChip
+            key={item.ref}
+            label={item.label}
+            icon={item.icon}
+            variant="input"
+            draggable
+            dataRef={item.ref}
+            onDragStart={(e) => setWorkflowInputRefDragData(e.nativeEvent, item.ref)}
+          />
+        ))}
       </div>
     </div>
   );
@@ -75,34 +110,35 @@ export function WorkflowStepOutputsSidePanel({
   outputs,
   animate = true,
 }: {
-  outputs: { name: string; label: string; icon: string }[];
+  outputs: StepOutputPortItem[];
   animate?: boolean;
 }) {
   const { t } = useTranslation("workflows");
 
   return (
-    <div className={cn(sidePanelClass, "p-4", animate && motionEnterFromLeft)}>
+    <div className={cn(sidePanelClass, "nowheel nopan p-4", animate && motionEnterFromLeft)}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="text-sm font-semibold text-foreground">
           {t("outputsCount", { count: outputs.length })}
         </div>
-        <button
-          type="button"
-          className={WORKFLOW_NODE_HELP_BTN}
-          aria-label={t("outputsHelp")}
-          onClick={() => toast.info(`${t("outputsHelp")} - 功能开发中`)}
-        >
-          <i className="far fa-question-circle text-xs" aria-hidden />
-        </button>
+        <InfoIcon content={t("outputsHelp")} />
       </div>
       <div className="flex flex-wrap gap-2">
         {outputs.map((o) => (
-          <div key={o.name} className="output-chip cursor-not-allowed">
-            <i className={o.icon} aria-hidden />
-            <span className="min-w-0 truncate">{o.label}</span>
-          </div>
+          <WorkflowPortChip
+            key={o.ref}
+            label={o.label}
+            icon={o.icon}
+            variant="output"
+            activation={o.activation}
+            dataRef={o.ref}
+          />
         ))}
+        {outputs.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">{t("noOutputs")}</p>
+        ) : null}
       </div>
+
     </div>
   );
 }

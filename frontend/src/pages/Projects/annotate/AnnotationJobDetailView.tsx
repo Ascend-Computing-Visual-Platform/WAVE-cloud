@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
   AnnotationJobTimelineSection,
@@ -138,11 +139,12 @@ export function AnnotationJobDetailView({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-        <aside
+        <ScrollAreaFill
           className={cn(
-            "m3-job-detail-sidebar z-20 flex w-full shrink-0 flex-col gap-4 overflow-y-auto p-6 md:w-80 md:border-r md:shadow-sm",
+            "m3-job-detail-sidebar z-20 flex w-full shrink-0 flex-col md:w-80 md:border-r md:shadow-sm",
           )}
         >
+          <aside className="flex flex-col gap-4 p-6">
           <div>
             <h3 className={pe.fieldLabel}>{t("annotateBoard.jobDetail.progress")}</h3>
             <AnnotationJobProgressBar projectSlug={projectSlug} batchId={batchId} className="pt-2" />
@@ -176,7 +178,8 @@ export function AnnotationJobDetailView({
             title={t("annotateBoard.jobDetail.timeline")}
             events={timelineEvents}
           />
-        </aside>
+          </aside>
+        </ScrollAreaFill>
 
         <div className="relative flex min-h-0 flex-1 flex-col bg-card md:bg-transparent">
           <div className="flex h-full min-h-0 flex-col">
@@ -200,8 +203,8 @@ export function AnnotationJobDetailView({
               />
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-8">
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <ScrollAreaFill className="min-h-0 flex-1">
+              <ul className="grid grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-3 md:px-8 lg:grid-cols-4 xl:grid-cols-6">
                 {filteredImages.map((img) => (
                   <li key={img.id} className="group relative list-none">
                     <div className={cn(pe.card, "overflow-hidden p-2 shadow-none transition-colors hover:bg-[var(--state-hover)]")}>
@@ -246,7 +249,7 @@ export function AnnotationJobDetailView({
                   })}
                 </p>
               ) : null}
-            </div>
+            </ScrollAreaFill>
           </div>
         </div>
       </div>

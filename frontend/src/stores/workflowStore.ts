@@ -1,6 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 import { create } from "zustand";
 import { flowToSpec, specToFlow } from "@/lib/workflowAdapter";
+import { syncOutputsWithUpstreamGraph } from "@/pages/Workflows/canvas/workflowOutputGraph";
 import {
   captureWorkflowSnapshot,
   isWorkflowSnapshotDirty,
@@ -9,6 +10,8 @@ import {
 import type { RFNodeData } from "@/types/workflow";
 import type { WorkflowSpec } from "@/types/workspace";
 
+type WorkflowOutputField = WorkflowSpec["outputs"][number];
+
 type State = {
   workflow: WorkflowSpec;
   nodes: Node<RFNodeData>[];
@@ -16,7 +19,11 @@ type State = {
   sidebarOpen: boolean;
   pendingPrompt: string;
   savedSnapshot: string | null;
+  runSelectedFile: File | null;
+  runPreviewUrl: string | null;
   setWorkflow: (wf: WorkflowSpec) => void;
+  /** 仅更新 outputs，不重建画布节点/连线（避免 Output 编辑时重置拓扑或 ghost 状态）。 */
+  patchWorkflowOutputs: (outputs: WorkflowOutputField[]) => void;
   syncFromFlow: (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
   /** 拖拽过程中仅更新节点坐标，跳过 spec 转换与历史记录。 */
   setFlowNodes: (nodes: Node<RFNodeData>[]) => void;
@@ -26,6 +33,7 @@ type State = {
   setPendingPrompt: (text: string) => void;
   takePendingPrompt: () => string;
   sendFromCanvas: (text: string) => void;
+  setRunMedia: (file: File | null, previewUrl: string | null) => void;
 };
 
 export const useWorkflowStore = create<State>((set, get) => ({
@@ -40,6 +48,8 @@ export const useWorkflowStore = create<State>((set, get) => ({
   sidebarOpen: false,
   pendingPrompt: "",
   savedSnapshot: null,
+  runSelectedFile: null,
+  runPreviewUrl: null,
   setWorkflow: (wf) => {
     const { nodes, edges } = specToFlow(wf);
     set({
@@ -49,9 +59,19 @@ export const useWorkflowStore = create<State>((set, get) => ({
       savedSnapshot: captureWorkflowSnapshot(wf, nodes, edges),
     });
   },
+  patchWorkflowOutputs: (outputs) => {
+    const { workflow, nodes, edges } = get();
+    const wf = { ...workflow, outputs };
+    set({
+      workflow: wf,
+      savedSnapshot: captureWorkflowSnapshot(wf, nodes, edges),
+    });
+  },
   syncFromFlow: (nodes, edges) => {
-    const workflow = flowToSpec(nodes);
-    set({ nodes, edges, workflow });
+    const { workflow } = get();
+    const outputs = syncOutputsWithUpstreamGraph(nodes, edges, workflow.outputs ?? []);
+    const nextWorkflow = flowToSpec(nodes, workflow.inputs ?? [], outputs);
+    set({ nodes, edges, workflow: nextWorkflow });
   },
   setFlowNodes: (nodes) => set({ nodes }),
   markWorkflowSaved: () => {
@@ -72,6 +92,7 @@ export const useWorkflowStore = create<State>((set, get) => ({
     return text;
   },
   sendFromCanvas: (text) => set({ pendingPrompt: text, sidebarOpen: true }),
+  setRunMedia: (file, previewUrl) => set({ runSelectedFile: file, runPreviewUrl: previewUrl }),
 }));
 
 export function useWorkflowDirty(): boolean {
@@ -83,6 +104,7 @@ export function useWorkflowDirty(): boolean {
 }
 
 export function getWorkflowSnapshot() {
-  const { workflow, nodes } = useWorkflowStore.getState();
-  return flowToSpec(nodes) ?? workflow;
+  const { workflow, nodes, edges } = useWorkflowStore.getState();
+  const outputs = syncOutputsWithUpstreamGraph(nodes, edges, workflow.outputs ?? []);
+  return flowToSpec(nodes, workflow.inputs ?? [], outputs) ?? workflow;
 }

@@ -96,3 +96,46 @@ export function saveWorkflowJsonPanelLayout(layout: WorkflowJsonPanelLayout) {
     /* ignore */
   }
 }
+
+/* —— 只读 JSON 检视悬浮窗（步骤 JSON / 测试结果等） —— */
+
+const JSON_INSPECTOR_LAYOUT_KEY = "wave-workflow-json-inspector-layout";
+
+export const WORKFLOW_JSON_INSPECTOR_DEFAULT: WorkflowJsonPanelLayout = {
+  x: 24,
+  y: 96,
+  width: 440,
+  height: 360,
+};
+
+export function loadWorkflowJsonInspectorLayout(): WorkflowJsonPanelLayout {
+  try {
+    const raw = localStorage.getItem(JSON_INSPECTOR_LAYOUT_KEY);
+    if (!raw) return { ...WORKFLOW_JSON_INSPECTOR_DEFAULT };
+    const parsed = JSON.parse(raw) as Partial<WorkflowJsonPanelLayout>;
+    if (
+      typeof parsed.x === "number" &&
+      typeof parsed.y === "number" &&
+      typeof parsed.width === "number" &&
+      typeof parsed.height === "number"
+    ) {
+      return {
+        x: parsed.x,
+        y: parsed.y,
+        width: parsed.width,
+        height: parsed.height,
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { ...WORKFLOW_JSON_INSPECTOR_DEFAULT };
+}
+
+export function saveWorkflowJsonInspectorLayout(layout: WorkflowJsonPanelLayout) {
+  try {
+    localStorage.setItem(JSON_INSPECTOR_LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    /* ignore */
+  }
+}

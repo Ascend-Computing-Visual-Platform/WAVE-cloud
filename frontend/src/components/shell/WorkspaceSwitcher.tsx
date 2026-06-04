@@ -144,7 +144,7 @@ export function WorkspaceSwitcher() {
             >
               <WorkspaceSwitcherPanel
                 {...panelProps}
-                listClassName="max-h-[min(16rem,50vh)] overflow-y-auto"
+                listClassName="max-h-[min(16rem,50vh)]"
               />
             </div>
           ) : null}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,6 +12,9 @@ import type { BlockItemTag } from "../registry";
 import "./add-block-picker.css";
 
 type Tab = "all" | "custom";
+
+/** categories：分类列表；section：单分类；all：查看全部块（平铺列表） */
+type PickerView = "categories" | "section" | "all";
 
 type SectionView = WorkflowBlockSection & { items: WorkflowBlockItem[] };
 
@@ -44,6 +48,7 @@ export function AddBlockPicker({
   const { t: tc } = useTranslation("common");
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("all");
+  const [pickerView, setPickerView] = useState<PickerView>("categories");
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
 
   const sections = useMemo(() => getWorkflowBlockSections(), [i18n.language]);
@@ -68,19 +73,26 @@ export function AddBlockPicker({
     return filterSectionItems(activeSection, tab, query);
   }, [activeSection, tab, query]);
 
-  const showFooter = !activeSectionId;
+  const showCategoryFooter = pickerView === "categories";
+  const showBackRow = pickerView === "section" || pickerView === "all";
+
+  function goBackToCategories() {
+    setPickerView("categories");
+    setActiveSectionId(null);
+    setQuery("");
+  }
 
   return (
     <div
       className={cn(
-        "add-block-picker flex h-[500px] w-96 flex-col overflow-hidden rounded-xl bg-card shadow-none",
+        "add-block-picker relative flex h-[500px] w-96 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl",
         className,
       )}
     >
       <div className="sticky top-0 z-10 shrink-0 bg-card p-4">
         <div className="ghost-node-drag-handle flex cursor-grab flex-row items-center justify-between gap-1 active:cursor-grabbing">
           <div className="flex flex-1 flex-row items-center justify-start gap-2">
-            {activeSection ? (
+            {pickerView === "section" && activeSection ? (
               <>
                 <div className={cn("blockIcon", activeSection.colorClass)}>
                   <i className={activeSection.icon} aria-hidden />
@@ -138,15 +150,12 @@ export function AddBlockPicker({
         </div>
       </div>
 
-      {activeSection ? (
+      {showBackRow ? (
         <div className="add-block-picker-back nodrag shrink-0 px-4 py-2">
           <button
             type="button"
-            className="flex w-full cursor-pointer rounded-lg px-2 py-1.5 text-sm text-foreground transition-colors duration-200"
-            onClick={() => {
-              setActiveSectionId(null);
-              setQuery("");
-            }}
+            className="flex w-full cursor-pointer rounded-lg bg-card px-2 py-1.5 text-sm text-foreground transition-colors duration-200 hover:bg-muted"
+            onClick={goBackToCategories}
           >
             <span className="flex items-center gap-1.5">
               <i className="far fa-fw fa-chevron-left" aria-hidden />
@@ -156,12 +165,9 @@ export function AddBlockPicker({
         </div>
       ) : null}
 
-      <div
-        className={cn(
-          "add-block-picker-scroll nodrag nowheel flex h-auto min-h-0 flex-1 flex-col gap-1 overflow-y-auto bg-card px-2 py-1",
-        )}
-      >
-        {activeSection ? (
+      <ScrollAreaFill className="nodrag nowheel flex h-auto min-h-0 flex-1 bg-card">
+        <div className="flex flex-col gap-1 px-2 py-1">
+        {pickerView === "section" && activeSection ? (
           <div className="flex flex-col gap-4 pb-2">
             <div className="space-y-1">
               {activeItems.map((item) => (
@@ -177,8 +183,28 @@ export function AddBlockPicker({
               ) : null}
             </div>
           </div>
+        ) : pickerView === "all" ? (
+          <div className="flex flex-col gap-4 pb-2">
+            {listSections
+              .filter((section) => section.items.length > 0)
+              .map((section) => (
+                <div key={section.id} className="space-y-1">
+                  {section.items.map((item) => (
+                    <BlockListItem
+                      key={item.type}
+                      item={item}
+                      colorClass={section.colorClass}
+                      onSelect={() => onSelect(item)}
+                    />
+                  ))}
+                </div>
+              ))}
+            {listSections.every((s) => s.items.length === 0) ? (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+            ) : null}
+          </div>
         ) : (
-          <div className="pb-12">
+          <div>
             {listSections.map((section) => (
               <BlockSectionRow
                 key={section.id}
@@ -186,6 +212,7 @@ export function AddBlockPicker({
                 onOpen={() => {
                   if (section.items.length > 0) {
                     setActiveSectionId(section.id);
+                    setPickerView("section");
                     setQuery("");
                   }
                 }}
@@ -196,20 +223,20 @@ export function AddBlockPicker({
             ) : null}
           </div>
         )}
-      </div>
+        </div>
+      </ScrollAreaFill>
 
-      {showFooter ? (
-        <div
-          role="button"
-          tabIndex={0}
-          className="nodrag absolute bottom-0 left-0 right-0 flex cursor-pointer justify-center bg-card p-3 transition-colors duration-200 hover:bg-[var(--state-hover)]"
-          onClick={onClose}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") onClose();
+      {showCategoryFooter ? (
+        <button
+          type="button"
+          className="add-block-picker-view-all-footer nodrag shrink-0 border-t border-border px-3 py-3 text-center transition-colors duration-200"
+          onClick={() => {
+            setPickerView("all");
+            setActiveSectionId(null);
           }}
         >
           <span className="text-sm font-medium text-muted-foreground">{t("viewAllBlocks")}</span>
-        </div>
+        </button>
       ) : null}
     </div>
   );

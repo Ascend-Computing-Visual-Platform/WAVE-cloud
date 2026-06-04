@@ -6,6 +6,7 @@ import { listWorkspaces } from "@/api/workspaces";
 import { createFolder } from "@/api/folders";
 import { Button } from "@/components/ui/button";
 import { LineTabs } from "@/components/ui/line-tabs";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { getSessionUsername } from "@/lib/sessionUser";
 import type { FolderSummary } from "@/api/folders";
@@ -326,7 +327,8 @@ export function ProjectsWorkspaceView({
                   showFilters={!isRootWorkspaceEmpty || Boolean(currentGroupId)}
                 />
 
-                <div className="flex flex-1 overflow-y-auto px-3 pb-0 md:px-6">
+                <ScrollAreaFill className="flex flex-1">
+                  <div className="px-3 pb-0 md:px-6">
                   {loading ? (
                     <ProjectListGridSkeleton showFolders={!currentGroupId && foldersLoading} />
                   ) : isRootWorkspaceEmpty ? (
@@ -388,7 +390,8 @@ export function ProjectsWorkspaceView({
                       </div>
                     </div>
                   )}
-                </div>
+                  </div>
+                </ScrollAreaFill>
               </>
             ) : (
               <AssetLibraryTab projects={projects} />

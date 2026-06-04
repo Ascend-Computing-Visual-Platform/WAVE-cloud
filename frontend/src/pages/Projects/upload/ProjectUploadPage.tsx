@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
@@ -459,17 +460,18 @@ export function ProjectUploadPage() {
             </div>
 
             {!hasFiles ? (
-              <aside
+              <ScrollAreaFill
                 className={cn(
-                  "flex shrink-0 flex-col gap-4 overflow-y-auto border-t p-4 md:p-6 lg:w-[min(100%,320px)] lg:border-t-0 lg:border-l",
+                  "flex shrink-0 flex-col border-t lg:w-[min(100%,320px)] lg:border-t-0 lg:border-l",
                   pe.outline,
                   pe.surfaceHigh,
                 )}
               >
+                <aside className="flex flex-col gap-4 p-4 md:p-6">
                 <p className="text-base font-medium text-foreground">还没有数据？</p>
                 <UploadAsideCard
                   icon="fa-mobile"
-                  title="从手机上传"
+                  title={t("tips.uploadFromPhone")}
                   description="扫描二维码，将手机中的图片与视频直接上传到本项目。"
                 >
                   <div className="flex size-[90px] items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-card">
@@ -478,7 +480,7 @@ export function ProjectUploadPage() {
                 </UploadAsideCard>
                 <UploadAsideCard
                   icon="fa-planet-ringed"
-                  title="在 Universe 中搜索"
+                  title={t("tips.searchInUniverse")}
                   description="在全球最大的计算机视觉数据平台中搜索 60 万+ 数据集。"
                 >
                   <div className="flex gap-2">
@@ -504,7 +506,7 @@ export function ProjectUploadPage() {
                 </UploadAsideCard>
                 <UploadAsideCard
                   icon="fa-code"
-                  title="批量上传"
+                  title={t("tips.batchUpload")}
                   description="使用 Python SDK、REST API 或 CLI 一次上传 1000+ 张图片。"
                 >
                   <Button
@@ -517,7 +519,8 @@ export function ProjectUploadPage() {
                     了解更多
                   </Button>
                 </UploadAsideCard>
-              </aside>
+                </aside>
+              </ScrollAreaFill>
             ) : null}
           </div>
         </div>

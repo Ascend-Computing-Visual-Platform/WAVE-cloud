@@ -1,9 +1,6 @@
 import { workflowRegistry } from "../../registry";
-import type { BlockDefinition, StepSchema } from "../../registry/types";
-import {
-  MODEL_OUTPUTS,
-  modelInferenceSchema,
-} from "../shared/schemas";
+import type { BlockDefinition } from "../../registry/types";
+import { LEGACY_MODEL_SCHEMAS } from "./model/schemas";
 
 const MODEL_BLOCKS: BlockDefinition[] = [
   { type: "roboflow_core/object_detection@v1", key: "objectDetection", category: "model", tags: ["popular"] },
@@ -42,16 +39,7 @@ const MODEL_BLOCKS: BlockDefinition[] = [
   { type: "roboflow_core/llama_3_2_vision@v1", key: "llama32Vision", icon: "far fa-brands fa-meta", category: "model" },
 ];
 
-const MODEL_SCHEMAS: Record<string, StepSchema> = {
-  "roboflow_core/object_detection@v1": modelInferenceSchema("model", "Object Detection Model"),
-  "roboflow_core/instance_segmentation@v1": modelInferenceSchema("instance_segmentation", "Instance Segmentation Model", [
-    ...MODEL_OUTPUTS,
-    { name: "masks", label: "masks", icon: "far fa-object-intersect" },
-  ]),
-  "roboflow_core/classification@v1": modelInferenceSchema("classifier", "Classification Model"),
-};
-
 export function registerLegacyModelBlocks(): void {
   workflowRegistry.registerBlocks(MODEL_BLOCKS);
-  workflowRegistry.registerSchemas(MODEL_SCHEMAS);
+  workflowRegistry.registerSchemas(LEGACY_MODEL_SCHEMAS);
 }

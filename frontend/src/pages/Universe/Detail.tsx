@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { getDataset, listDatasetImages } from "@/api/datasets";
 import type { DatasetDetail } from "@/api/datasets";
@@ -10,6 +11,7 @@ import { PageHeader } from "@/components/ui/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function UniverseDetailPage() {
+  const { t } = useTranslation("projects");
   const { id } = useParams();
   const [dataset, setDataset] = useState<DatasetDetail | null>(null);
   const [images, setImages] = useState<DatasetImageItem[]>([]);
@@ -25,7 +27,7 @@ export function UniverseDetailPage() {
       setImages(imgs);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "加载失败");
+      setError(e instanceof Error ? e.message : t("universe.loadFailed"));
       setDataset(null);
       setImages([]);
     } finally {
@@ -43,7 +45,10 @@ export function UniverseDetailPage() {
   if (!id) {
     return (
       <PageContainer>
-        <EmptyState title="无效的数据集" description="缺少数据集 ID" />
+        <EmptyState
+          title={t("universe.invalidDataset")}
+          description={t("universe.missingDatasetId")}
+        />
       </PageContainer>
     );
   }
@@ -56,7 +61,7 @@ export function UniverseDetailPage() {
       {loading ? (
         <Skeleton className="mt-4 h-32 w-full" />
       ) : error ? (
-        <EmptyState title="加载失败" description={error} />
+        <EmptyState title={t("universe.loadFailed")} description={error} />
       ) : dataset ? (
         <>
           <PageHeader

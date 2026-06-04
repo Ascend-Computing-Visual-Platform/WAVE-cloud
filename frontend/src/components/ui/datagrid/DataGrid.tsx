@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { m3Grid } from "@/lib/m3Classes";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { DataGridPagination } from "./DataGridPagination";
 import { DataGridToolbar } from "./DataGridToolbar";
 import {
@@ -82,7 +83,7 @@ export function DataGrid<R extends GridValidRowModel>({
         </DataGridToolbar>
       ) : null}
 
-      <div className={cn(m3Grid.main, autoHeight ? "max-h-none" : "max-h-[min(70vh,640px)]")}>
+      <ScrollAreaFill className={cn(m3Grid.main, autoHeight ? "max-h-none" : "max-h-[min(70vh,640px)]")}>
         <table className="w-full min-w-max border-collapse text-sm">
           <thead className={m3Grid.columnHeaders}>
             <tr style={{ height: columnHeaderHeight }}>
@@ -168,7 +169,7 @@ export function DataGrid<R extends GridValidRowModel>({
             <DefaultNoRowsOverlay label={localeText.noRowsLabel} />
           ))
         ) : null}
-      </div>
+      </ScrollAreaFill>
 
       {showFooter ? (
         <div className={m3Grid.footer}>

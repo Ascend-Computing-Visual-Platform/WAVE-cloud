@@ -285,10 +285,6 @@
       "label": "Python 块",
       "description": "使用 Python 编写自定义逻辑。"
     },
-    "imageUpload": {
-      "label": "图片上传",
-      "description": "从本地或云存储导入图片。"
-    },
     "datasetImport": {
       "label": "数据集导入",
       "description": "从 WAVE 项目导入已标注或未标注数据集。"

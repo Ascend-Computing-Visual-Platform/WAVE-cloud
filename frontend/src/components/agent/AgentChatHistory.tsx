@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { listCopilotSessions } from "@/api/copilot";
 import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { HistorySessionRow } from "./HistorySessionRow";
 
@@ -18,6 +20,7 @@ export function AgentChatHistory({
   onClose: () => void;
   onSelect: (id: string) => void;
 }) {
+  const { t } = useTranslation("agent");
   const [sessions, setSessions] = useState<CopilotSessionSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
@@ -68,7 +71,7 @@ export function AgentChatHistory({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
-          对话历史
+          {t("chatHistoryTitle")}
         </h2>
         <div className="flex shrink-0 items-center gap-0.5">
           <Button
@@ -76,8 +79,10 @@ export function AgentChatHistory({
             variant="outline"
             size="icon-sm"
             className="size-8 rounded-lg border-border bg-card text-muted-foreground shadow-none"
-            aria-label={sortOrder === "newest" ? "当前：最新优先" : "当前：最早优先"}
-            title={sortOrder === "newest" ? "最新优先" : "最早优先"}
+            aria-label={
+              sortOrder === "newest" ? t("tips.sortNewestAria") : t("tips.sortOldestAria")
+            }
+            title={sortOrder === "newest" ? t("tips.sortNewestFirst") : t("tips.sortOldestFirst")}
             onClick={() =>
               setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))
             }
@@ -104,7 +109,8 @@ export function AgentChatHistory({
           </Button>
         </div>
       </header>
-      <div className="flex-1 overflow-y-auto p-3">
+      <ScrollAreaFill className="flex-1">
+        <div className="p-3">
         {loading && (
           <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
         )}
@@ -123,7 +129,8 @@ export function AgentChatHistory({
             ))}
           </div>
         )}
-      </div>
+        </div>
+      </ScrollAreaFill>
     </aside>
   );
 

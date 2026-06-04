@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { listDatasets } from "@/api/datasets";
 import type { DatasetItem } from "@/types/api";
@@ -10,6 +11,7 @@ import { PageHeader } from "@/components/ui/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function UniversePage() {
+  const { t } = useTranslation("projects");
   const [items, setItems] = useState<DatasetItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -33,8 +35,8 @@ export function UniversePage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Universe"
-        description="?????????????? API ???"
+        title={t("universe.title")}
+        description={t("universe.comingSoonDesc")}
       />
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -42,7 +44,10 @@ export function UniversePage() {
           <Skeleton className="h-36 w-full" />
         </div>
       ) : items.length === 0 ? (
-        <EmptyState title="?????" description="???????????" />
+        <EmptyState
+          title={t("universe.comingSoonTitle")}
+          description={t("universe.comingSoonDesc")}
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (

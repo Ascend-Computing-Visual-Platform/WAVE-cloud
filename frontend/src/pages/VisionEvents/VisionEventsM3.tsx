@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LineTabs, type LineTabItem } from "@/components/ui/line-tabs";
 import { cn } from "@/lib/utils";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ve } from "./visionEventsUiClasses";
 
 export function VisionEventsPageIcon() {
@@ -36,14 +37,14 @@ export function VisionEventsPageShell({
 }) {
   return (
     <div className={ve.page}>
-      <div className={ve.scroll}>
+      <ScrollAreaFill className={ve.scroll}>
         <div className={ve.inner}>
           <div className={ve.column}>
             {header}
             {children}
           </div>
         </div>
-      </div>
+      </ScrollAreaFill>
     </div>
   );
 }
