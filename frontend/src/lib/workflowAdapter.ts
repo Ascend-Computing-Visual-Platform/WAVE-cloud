@@ -101,7 +101,15 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
   return { nodes, edges };
 }
 
-export function flowToSpec(nodes: Node<RFNodeData>[] /* edges */): WorkflowSpec {
+const DEFAULT_WORKFLOW_INPUTS: WorkflowSpec["inputs"] = [
+  { type: "WorkflowImage", name: "image" },
+];
+
+export function flowToSpec(
+  nodes: Node<RFNodeData>[],
+  existingInputs: WorkflowSpec["inputs"] = DEFAULT_WORKFLOW_INPUTS,
+  existingOutputs: WorkflowSpec["outputs"] = [],
+): WorkflowSpec {
   const stepNodes = nodes.filter(
     (n) => isWorkflowStepNode(n) && n.id !== INPUT_ID && n.id !== OUTPUT_ID,
   );
@@ -113,9 +121,11 @@ export function flowToSpec(nodes: Node<RFNodeData>[] /* edges */): WorkflowSpec 
   }));
   return {
     version: "1.0",
-    inputs: [{ type: "WorkflowImage", name: "image" }],
+    /** Inputs 仅由 Inputs 节点 UI 维护；画布 sync 时保留已有列表。 */
+    inputs: existingInputs.length > 0 ? existingInputs : DEFAULT_WORKFLOW_INPUTS,
     steps,
-    outputs: [],
+    /** Outputs 仅由 Outputs 节点 UI 维护；画布 sync 时保留已有列表。 */
+    outputs: existingOutputs,
   };
 }
 

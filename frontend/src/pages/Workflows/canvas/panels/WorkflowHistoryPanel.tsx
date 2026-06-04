@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
   deleteWorkflowVersion,
@@ -113,7 +114,8 @@ export function WorkflowHistoryPanel({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {tab === "versions" ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4" role="tabpanel">
+          <ScrollAreaFill className="flex min-h-0 flex-1 flex-col" role="tabpanel">
+            <div className="flex flex-col p-4">
             {visibleVersions.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noSavedVersions")}</p>
             ) : (
@@ -167,7 +169,8 @@ export function WorkflowHistoryPanel({
                 </Button>
               </div>
             </div>
-          </div>
+            </div>
+          </ScrollAreaFill>
         ) : null}
       </div>
     </div>

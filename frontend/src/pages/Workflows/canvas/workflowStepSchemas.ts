@@ -8,6 +8,7 @@ import {
   type StepField,
   type StepOutput,
 } from "../registry";
+import { isPortBindableField } from "./workflowBindableFields";
 
 export type { StepDefinition, StepField, StepOutput };
 
@@ -40,12 +41,21 @@ export function createStepNodeData(block: { type: string; label: string }): {
   outputs: Record<string, unknown>;
 } {
   const def = getStepDefinition(block.type, block.label);
+  const inputs: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(def.defaultInputs)) {
+    const field = def.fields.find((f) => f.name === key);
+    if (field && isPortBindableField(field)) {
+      inputs[key] = "";
+    } else {
+      inputs[key] = value;
+    }
+  }
   return {
     label: def.stepName,
     blockType: block.type,
     stepName: def.stepName,
     category: def.category,
-    inputs: { ...def.defaultInputs },
+    inputs,
     outputs: Object.fromEntries(def.outputs.map((o) => [o.name, o.name])),
   };
 }
