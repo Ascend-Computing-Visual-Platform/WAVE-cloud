@@ -1,4 +1,5 @@
 import { type ChangeEvent, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
 import { pe } from "../shared/projectM3Classes";
@@ -19,8 +20,10 @@ import { M3Button } from "@/components/ui/m3-button/M3Button";
 import { SegmentedControl } from "@/components/ui/segmented-control/SegmentedControl";
 import { M3Select } from "@/components/ui/select/M3Select";
 import { SearchInput } from "@/components/ui/input/SearchInput";
-import { ScrollArea } from "@/components/ui/scroll-area/ScrollArea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
+import { SectionHeader } from "@/components/ui/section-header";
+import { StatCard } from "@/components/ui/stat-card";
 
 /* ─── 数据类型 ─── */
 export interface DatasetAnalyticsData {
@@ -72,45 +75,6 @@ function parseHeatmapGridSize(value: string): { cols: number; rows: number } {
   const cols = Number.isFinite(a) && a > 0 ? a : 50;
   const rows = Number.isFinite(b) && b > 0 ? b : cols;
   return { cols, rows };
-}
-
-/* ─── 统计卡片组件 ─── */
-function StatCard({
-  title,
-  value,
-  metadata,
-  icon,
-}: {
-  title: string;
-  value: string | number;
-  metadata?: Array<{ icon: string; text: string; warning?: boolean }>;
-  icon: string;
-}) {
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-card p-4">
-      <div className="flex items-center gap-2">
-        <i className={cn(icon, "text-sm text-primary")} />
-        <span className="text-xs font-medium text-muted-foreground">{title}</span>
-      </div>
-      <div className="text-2xl font-semibold text-foreground">{value}</div>
-      {metadata && metadata.length > 0 && (
-        <div className="flex flex-col gap-1">
-          {metadata.map((item, i) => (
-            <div key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <i
-                className={cn(
-                  "fa-fw far",
-                  item.icon,
-                  item.warning && "text-warning"
-                )}
-              />
-              <span>{item.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /* ─── 类别分布柱状图 ─── */
@@ -233,6 +197,7 @@ export function DatasetAnalyticsView({
   loading = false,
   onRegenerate,
 }: DatasetAnalyticsViewProps) {
+  const { t } = useTranslation("projects");
   const [classSplit, setClassSplit] = useState<"all" | "train" | "valid" | "test">("all");
   const [classSearch, setClassSearch] = useState("");
   const [selectedSizeClass, setSelectedSizeClass] = useState<string | null>(null);
@@ -374,7 +339,7 @@ export function DatasetAnalyticsView({
         {/* ─── 统计卡片 ─── */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            title="Number of Images"
+            title={t("tips.chartImages")}
             value={data.imageCount}
             icon="far fa-image"
             metadata={[
@@ -383,7 +348,7 @@ export function DatasetAnalyticsView({
             ]}
           />
           <StatCard
-            title="Number of Annotations"
+            title={t("tips.chartAnnotations")}
             value={data.annotationCount}
             icon="far fa-vector-square"
             metadata={[
@@ -392,7 +357,7 @@ export function DatasetAnalyticsView({
             ]}
           />
           <StatCard
-            title="Average Image Size"
+            title={t("tips.chartAvgImageSize")}
             value={`${data.avgImageSizeMP.toFixed(2)} mp`}
             icon="far fa-expand"
             metadata={[
@@ -401,7 +366,7 @@ export function DatasetAnalyticsView({
             ]}
           />
           <StatCard
-            title="Median Image Ratio"
+            title={t("tips.chartMedianRatio")}
             value={`${data.medianWidth}x${data.medianHeight}`}
             icon="far fa-compress"
             metadata={[
@@ -416,17 +381,10 @@ export function DatasetAnalyticsView({
         {/* ─── 类别分布 ─── */}
         <div className="rounded-lg border border-gray-200 bg-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                Classes
-                <span className="inline-flex size-5 items-center justify-center rounded-full text-xs text-muted-foreground hover:text-foreground">
-                  <i className="far fa-info-circle" />
-                </span>
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Overview of the number of annotations for each class in your dataset.
-              </p>
-            </div>
+            <SectionHeader
+              title={t("tips.chartClasses")}
+              info="Overview of the number of annotations for each class in your dataset."
+            />
             <div className="flex gap-2">
               <M3Button variant="outlined" size="sm">
                 <i className="far fa-balance-scale-right" />
@@ -477,24 +435,22 @@ export function DatasetAnalyticsView({
         {/* ─── 尺寸洞察 ─── */}
         <div className="rounded-lg border border-gray-200 bg-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                Dimension Insights
-                <span className="inline-flex size-5 items-center justify-center rounded-full text-xs text-muted-foreground hover:text-foreground">
-                  <i className="far fa-info-circle" />
-                </span>
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Overview of the sizes and aspect ratios of the images in your dataset.
-                <br />
-                <br />
-                The dashed lines represent the <span className="font-bold">median width</span> (
-                <span className="font-mono">{data.medianWidth}</span> px) and{" "}
-                <span className="font-bold">median height</span> (
-                <span className="font-mono">{data.medianHeight}</span> px) of images in your
-                dataset.
-              </p>
-            </div>
+            <SectionHeader
+              title={t("tips.chartDimensionInsights")}
+              info="Overview of image sizes and aspect ratios. Dashed lines on the scatter plot show median width and height."
+              description={
+                <>
+                  Overview of the sizes and aspect ratios of the images in your dataset.
+                  <br />
+                  <br />
+                  The dashed lines represent the <span className="font-bold">median width</span> (
+                  <span className="font-mono">{data.medianWidth}</span> px) and{" "}
+                  <span className="font-bold">median height</span> (
+                  <span className="font-mono">{data.medianHeight}</span> px) of images in your
+                  dataset.
+                </>
+              }
+            />
             <M3Select
               value={selectedSizeClass ?? "all"}
               onValueChange={(v) => setSelectedSizeClass(v === "all" ? null : v)}
@@ -550,18 +506,10 @@ export function DatasetAnalyticsView({
         {/* ─── 标注热力图 ─── */}
         <div className="rounded-lg border border-gray-200 bg-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                Annotation Heat Map
-                <span className="inline-flex size-5 items-center justify-center rounded-full text-xs text-muted-foreground hover:text-foreground">
-                  <i className="far fa-info-circle" />
-                </span>
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Shows you where most of your annotations are. Color gradients signify the number
-                of annotations per grid cell.
-              </p>
-            </div>
+            <SectionHeader
+              title={t("tips.chartHeatMap")}
+              info="Shows where most annotations are located. Color gradients indicate annotation density per grid cell."
+            />
             <M3Select
               value={selectedSizeClass ?? "all"}
               onValueChange={(v) => setSelectedSizeClass(v === "all" ? null : v)}
@@ -645,17 +593,10 @@ export function DatasetAnalyticsView({
         {/* ─── 对象数量直方图 ─── */}
         <div className="rounded-lg border border-gray-200 bg-card">
           <div className="flex items-center justify-between border-b border-gray-200 p-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                Histogram of Object Count by Image
-                <span className="inline-flex size-5 items-center justify-center rounded-full text-xs text-muted-foreground hover:text-foreground">
-                  <i className="far fa-info-circle" />
-                </span>
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Overview of how many classes are annotated in each image in your dataset.
-              </p>
-            </div>
+            <SectionHeader
+              title={t("tips.chartObjectCountHistogram")}
+              info="Overview of how many objects are annotated in each image in your dataset."
+            />
             <M3Select
               value={selectedSizeClass ?? "all"}
               onValueChange={(v) => setSelectedSizeClass(v === "all" ? null : v)}

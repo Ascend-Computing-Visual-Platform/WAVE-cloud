@@ -50,6 +50,7 @@ from app.routers import (
     train,
     trash,
     workflows_api,
+    workflow_runs,
     teams,
     workspaces,
 )
@@ -236,6 +237,7 @@ api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
 api.include_router(logs.router, prefix="/logs", tags=["logs"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
+api.include_router(workflow_runs.router, prefix="/workflows", tags=["workflow-runs"])
 api.include_router(
     projects.router, prefix="/workspaces/{workspace_slug}/projects", tags=["projects"]
 )

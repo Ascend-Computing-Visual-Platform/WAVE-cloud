@@ -1,18 +1,24 @@
 import { useCallback, useRef, type MutableRefObject } from "react";
 import type { Edge, Node } from "@xyflow/react";
 import { toast } from "sonner";
-import { OUTPUT_ID, workflowStepNodeId } from "@/lib/workflowAdapter";
+import { workflowStepNodeId } from "@/lib/workflowAdapter";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 import type { WorkflowBlockItem } from "./workflowBlockCatalog";
 import type { BuilderAssistMode } from "./builderAssist";
 import type { WorkflowCanvasActions } from "./canvasContext";
+
+type BlockCanvasActions = Pick<
+  WorkflowCanvasActions,
+  "addBlockFromPicker" | "dismissGhost" | "deleteWorkflowStep" | "insertBlockOnEdge"
+>;
 import { createStepNodeData } from "./workflowStepSchemas";
 import {
   GHOST_EDGE_ID,
   GHOST_NODE_ID,
   addWorkflowBlockAt,
   addWorkflowBlockSplitEdge,
+  createGhostEdgesForEdgeSplit,
   createGhostNodeForEdgeSplit,
   flowMidpoint,
   ghostAnchorPosition,
@@ -20,6 +26,7 @@ import {
   selectSingleWorkflowNode,
   stripGhostFromFlow,
 } from "./workflowCanvasConnection";
+import { clearRefsToStep } from "./workflowPortBinding";
 
 type CommitFlow = (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
 
@@ -30,16 +37,12 @@ type ApplyAssistEdges = (
 ) => Edge[];
 
 export function useWorkflowCanvasBlockActions({
-  nodes,
-  edges,
   locked,
   assistMode,
   commitFlow,
   applyAssistEdges,
   suppressPaneClickRef,
 }: {
-  nodes: Node<RFNodeData>[];
-  edges: Edge[];
   locked: boolean;
   assistMode: BuilderAssistMode;
   commitFlow: CommitFlow;
@@ -59,7 +62,8 @@ export function useWorkflowCanvasBlockActions({
     (stepId: string) => {
       suppressPaneClickRef.current = false;
       const { nodes: n, edges: e } = useWorkflowStore.getState();
-      const next = removeWorkflowStep(n, e, stepId);
+      const cleared = clearRefsToStep(stepId, n);
+      const next = removeWorkflowStep(cleared, e, stepId);
       commitFlow(next.nodes, next.edges);
       toast.success("已删除块");
     },
@@ -81,29 +85,35 @@ export function useWorkflowCanvasBlockActions({
         ? ghostAnchorPosition(anchor)
         : (ghost?.position ?? { x: 0, y: 0 });
 
-      const splitEdgeId = ghost?.data.splitEdgeId;
       const pendingTarget = ghost?.data.pendingTarget;
+      const isEdgeSplit = Boolean(ghost?.data.splitEdgeId && pending && pendingTarget);
 
       const next =
-        splitEdgeId && pendingTarget
+        isEdgeSplit && pending && pendingTarget
           ? addWorkflowBlockSplitEdge(n, e, {
-              edgeId: splitEdgeId,
-              type: block.type,
-              label: block.label,
-              position,
-              newId,
-            })
+            endpoints: {
+              source: pending.nodeId,
+              target: pendingTarget.nodeId,
+              sourceHandle: pending.handleId,
+              targetHandle: pendingTarget.handleId,
+            },
+            type: block.type,
+            label: block.label,
+            position,
+            newId,
+          })
           : addWorkflowBlockAt(n, e, {
               type: block.type,
               label: block.label,
               position,
               connectFrom: pending.nodeId,
               newId,
-              outputId: OUTPUT_ID,
             });
       if (!next) return;
 
-      const wiredEdges = applyAssistEdges(next.nodes, next.edges, assistMode);
+      const wiredEdges = isEdgeSplit
+        ? applyAssistEdges(next.nodes, next.edges, assistMode)
+        : next.edges;
       commitFlow(selectSingleWorkflowNode(next.nodes, newId), wiredEdges);
       window.setTimeout(() => {
         suppressPaneClickRef.current = false;
@@ -118,24 +128,33 @@ export function useWorkflowCanvasBlockActions({
   const insertBlockOnEdge = useCallback(
     (edgeId: string) => {
       if (locked) return;
-      const edge = edges.find((e) => e.id === edgeId);
+      const { nodes: n, edges: e } = useWorkflowStore.getState();
+      const edge = e.find((ed) => ed.id === edgeId);
       if (!edge || edge.id === GHOST_EDGE_ID) return;
-      const sourceNode = nodes.find((n) => n.id === edge.source);
-      const targetNode = nodes.find((n) => n.id === edge.target);
+      const sourceNode = n.find((node) => node.id === edge.source);
+      const targetNode = n.find((node) => node.id === edge.target);
       if (!sourceNode || !targetNode) return;
 
-      const stripped = stripGhostFromFlow(nodes, edges);
+      suppressPaneClickRef.current = true;
+      const stripped = stripGhostFromFlow(n, e);
       const mid = flowMidpoint(sourceNode.position, targetNode.position);
-      const withoutEdge = stripped.edges.filter((e) => e.id !== edgeId);
+      const withoutEdge = stripped.edges.filter((ed) => ed.id !== edgeId);
+      const ghost = createGhostNodeForEdgeSplit(mid, edge);
       commitFlow(
-        [...stripped.nodes, createGhostNodeForEdgeSplit(mid, edge)],
-        withoutEdge,
+        selectSingleWorkflowNode(
+          [...stripped.nodes, ghost],
+          GHOST_NODE_ID,
+        ),
+        [...withoutEdge, ...createGhostEdgesForEdgeSplit(edge)],
       );
+      window.setTimeout(() => {
+        suppressPaneClickRef.current = false;
+      }, 0);
     },
-    [locked, nodes, edges, commitFlow],
+    [locked, commitFlow, suppressPaneClickRef],
   );
 
-  const canvasActions: WorkflowCanvasActions = {
+  const canvasActions: BlockCanvasActions = {
     addBlockFromPicker,
     dismissGhost,
     deleteWorkflowStep,

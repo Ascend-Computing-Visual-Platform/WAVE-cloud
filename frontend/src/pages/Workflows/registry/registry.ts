@@ -8,6 +8,19 @@ import type {
   WorkflowBlockItem,
   WorkflowBlockSection,
 } from "./types";
+import {
+  resolveBlockSourceLine,
+  resolveBlockSourcePath,
+} from "../canvas/workflowBlockSourcePaths";
+
+function withResolvedSourcePath(block: BlockDefinition): BlockDefinition {
+  const sourcePath = resolveBlockSourcePath(block);
+  const sourceLine = block.sourceLine ?? resolveBlockSourceLine(block.type);
+  if (sourcePath === block.sourcePath && sourceLine === block.sourceLine) {
+    return block;
+  }
+  return { ...block, sourcePath, sourceLine };
+}
 
 function fallbackSchema(_blockType: string, label: string): StepSchema {
   const stepName =
@@ -43,12 +56,12 @@ class WorkflowRegistry {
   }
 
   registerBlock(block: BlockDefinition): void {
-    this.blocks.set(block.type, block);
+    this.blocks.set(block.type, withResolvedSourcePath(block));
   }
 
   registerBlocks(blocks: BlockDefinition[]): void {
     for (const block of blocks) {
-      this.registerBlock(block);
+      this.registerBlock(withResolvedSourcePath(block));
     }
   }
 

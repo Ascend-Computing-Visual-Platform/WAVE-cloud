@@ -4,6 +4,7 @@ import { listModels, presignModelDownload, uploadModelFile } from "@/api/models"
 import type { ModelFileItem } from "@/types/api";
 import { MyModelsEmptyState } from "./MyModelsEmptyState";
 import { MyModelsList } from "./MyModelsList";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
 
 export function ModelsPage() {
@@ -69,7 +70,7 @@ export function ModelsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/20">
+      <ScrollAreaFill className="min-h-0 flex-1 bg-muted/20">
         <div className="px-4 pb-8 pt-4 md:px-8 md:pt-8">
           <div className="mb-6">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">模型</h1>
@@ -113,7 +114,7 @@ export function ModelsPage() {
             <OpenSourceModelsSection />
           </div>
         </div>
-      </div>
+      </ScrollAreaFill>
     </div>
   );
 }

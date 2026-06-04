@@ -1,5 +1,6 @@
 import { workflowRegistry } from "../../registry";
 import type { BlockDefinition, StepSchema } from "../../registry/types";
+import { valueRefField } from "../shared/schemas";
 
 const DEPLOYMENT_BLOCKS: BlockDefinition[] = [
   {
@@ -100,13 +101,11 @@ const DEPLOYMENT_SCHEMAS: Record<string, StepSchema> = {
     category: "Edge Deploy",
     icon: "far fa-microchip",
     fields: [
-      {
-        kind: "text",
-        name: "artifact_ref",
-        label: "Exported Model",
+      valueRefField("artifact_ref", "Exported Model", {
         required: true,
-        hint: "Reference to exported model artifact.",
-      },
+        hintKey: "blocks.fieldHints.exportedModelArtifact",
+        icon: "far fa-file-arrow-down",
+      }),
       {
         kind: "select",
         name: "target",
@@ -127,12 +126,10 @@ const DEPLOYMENT_SCHEMAS: Record<string, StepSchema> = {
     category: "Performance Optimize",
     icon: "far fa-gauge-high",
     fields: [
-      {
-        kind: "text",
-        name: "artifact_ref",
-        label: "Model Artifact",
+      valueRefField("artifact_ref", "Model Artifact", {
         required: true,
-      },
+        icon: "far fa-file-arrow-down",
+      }),
       {
         kind: "select",
         name: "optimization",

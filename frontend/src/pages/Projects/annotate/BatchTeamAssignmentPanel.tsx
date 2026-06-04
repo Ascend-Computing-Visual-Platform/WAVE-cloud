@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
   assignBatchToAnnotating,
@@ -249,7 +250,7 @@ export function BatchTeamAssignmentPanel({
                 className="h-9 pl-9 shadow-none"
               />
             </div>
-            <div className="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto">
+            <ScrollAreaFill className="mt-2 min-h-0 flex-1 space-y-2">
               {filteredMembers.map((member) => (
                 <TeamMemberRow
                   key={member.id}
@@ -262,7 +263,7 @@ export function BatchTeamAssignmentPanel({
               {filteredMembers.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted-foreground">{t("teamPanel.noMembersFound")}</p>
               ) : null}
-            </div>
+            </ScrollAreaFill>
           </div>
         </div>
       </div>

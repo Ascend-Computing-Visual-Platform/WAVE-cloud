@@ -1,5 +1,6 @@
 import { workflowRegistry } from "../../registry";
 import type { BlockDefinition, StepSchema } from "../../registry/types";
+import { valueRefField } from "../shared/schemas";
 
 const MODEL_TRAINING_BLOCKS: BlockDefinition[] = [
   {
@@ -36,13 +37,11 @@ const MODEL_TRAINING_SCHEMAS: Record<string, StepSchema> = {
     category: "Training Config",
     icon: "far fa-sliders",
     fields: [
-      {
-        kind: "text",
-        name: "dataset_ref",
-        label: "Dataset",
+      valueRefField("dataset_ref", "Dataset", {
         required: true,
-        hint: "Reference to annotated dataset from upstream step.",
-      },
+        hintKey: "blocks.fieldHints.datasetRefTraining",
+        icon: "far fa-database",
+      }),
       {
         kind: "select",
         name: "architecture",
@@ -86,12 +85,10 @@ const MODEL_TRAINING_SCHEMAS: Record<string, StepSchema> = {
     category: "Data Augmentation",
     icon: "far fa-shuffle",
     fields: [
-      {
-        kind: "text",
-        name: "dataset_ref",
-        label: "Dataset",
+      valueRefField("dataset_ref", "Dataset", {
         required: true,
-      },
+        icon: "far fa-database",
+      }),
       {
         kind: "select",
         name: "preset",
@@ -111,12 +108,10 @@ const MODEL_TRAINING_SCHEMAS: Record<string, StepSchema> = {
     category: "Hyperparameter Tuning",
     icon: "far fa-microchip",
     fields: [
-      {
-        kind: "text",
-        name: "training_job_ref",
-        label: "Training Job",
+      valueRefField("training_job_ref", "Training Job", {
         required: true,
-      },
+        icon: "far fa-graduation-cap",
+      }),
       {
         kind: "number",
         name: "trials",
@@ -133,12 +128,10 @@ const MODEL_TRAINING_SCHEMAS: Record<string, StepSchema> = {
     category: "Training Monitor",
     icon: "far fa-chart-area",
     fields: [
-      {
-        kind: "text",
-        name: "training_job_ref",
-        label: "Training Job",
+      valueRefField("training_job_ref", "Training Job", {
         required: true,
-      },
+        icon: "far fa-graduation-cap",
+      }),
     ],
     outputs: [
       { name: "metrics", label: "metrics", icon: "far fa-chart-line" },

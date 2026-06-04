@@ -23,6 +23,18 @@ services:
       - .env
     volumes:
       - backend_data:/app/backend/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   web:
     build:
@@ -43,7 +55,8 @@ services:
       VITE_DEV_PROXY_TARGET: http://api:5000
       VITE_USE_MOCK: "false"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   backend_data:

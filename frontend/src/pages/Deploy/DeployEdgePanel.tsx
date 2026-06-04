@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Chip } from "@/components/ui/chip";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { UpgradeFeatureCard } from "./UpgradeFeatureCard";
@@ -61,13 +62,14 @@ const columns: GridColDef<DeviceRow>[] = [
 ];
 
 export function DeployEdgePanel() {
+  const { t } = useTranslation("workflows");
   return (
     <div className="relative flex flex-col gap-4">
       <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center pt-8">
         <div className="pointer-events-auto w-full max-w-lg px-4">
           <UpgradeFeatureCard
             icon="fa-microchip"
-            title="升级以解锁边缘设备"
+            title={t("tips.upgradeEdgeDevices")}
             description="集中托管并控制边缘设备的模型版本与部署："
             features={[
               "简化部署并提升可观测性",

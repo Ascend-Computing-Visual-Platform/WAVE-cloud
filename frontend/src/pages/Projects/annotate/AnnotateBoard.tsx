@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { AnnotateBoardHeader } from "./AnnotateBoardHeader";
 import { AnnotationJobCard } from "./AnnotationJobCard";
@@ -90,7 +91,7 @@ export function AnnotateBoard({
               <span>{t("annotateBoard.viewUnassignedImages")}</span>
             </Button>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto whitespace-normal">
+          <ScrollAreaFill className="flex min-h-0 flex-1 flex-col gap-3 whitespace-normal">
             {unassignedBatches.map((batch) => (
               <UnassignedBatchCard
                 key={batch.id}
@@ -99,7 +100,7 @@ export function AnnotateBoard({
                 onOpen={() => onOpenUnassignedBatch(batch.id)}
               />
             ))}
-          </div>
+          </ScrollAreaFill>
           <ColumnHelpButton label={t("annotateBoard.columnUnassigned")} />
         </section>
 
@@ -110,7 +111,7 @@ export function AnnotateBoard({
               {t("annotateBoard.job", { count: annotatingBatches.length })}
             </span>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <ScrollAreaFill className="min-h-0 flex-1">
             <div className="flex flex-col gap-3">
               {annotatingBatches.map((batch) => (
                 <AnnotationJobCard
@@ -122,7 +123,7 @@ export function AnnotateBoard({
                 />
               ))}
             </div>
-          </div>
+          </ScrollAreaFill>
           <ColumnHelpButton label={t("annotateBoard.columnAnnotating")} />
         </section>
 
@@ -152,7 +153,7 @@ export function AnnotateBoard({
               {t("annotateBoard.datasetEmptyHint")}
             </p>
           ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <ScrollAreaFill className="min-h-0 flex-1">
               <div className="flex flex-col gap-4">
                 {datasetJobs.map((job) => (
                   <DatasetJobCard
@@ -164,7 +165,7 @@ export function AnnotateBoard({
                   />
                 ))}
               </div>
-            </div>
+            </ScrollAreaFill>
           )}
           <ColumnHelpButton label={t("annotateBoard.columnDataset")} />
         </section>

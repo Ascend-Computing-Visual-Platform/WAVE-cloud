@@ -1,5 +1,26 @@
 {
   "templateAskPlaceholder": "描述你的标注模板，例如：带 5 星评级的图像分类",
+  "universe": {
+    "title": "Universe",
+    "comingSoonTitle": "即将推出",
+    "comingSoonDesc": "公开数据集浏览功能正在建设中。",
+    "invalidDataset": "无效的数据集",
+    "missingDatasetId": "缺少数据集 ID",
+    "loadFailed": "加载失败"
+  },
+  "tips": {
+    "uploadFromPhone": "从手机上传",
+    "searchInUniverse": "在 Universe 中搜索",
+    "batchUpload": "批量上传",
+    "chartImages": "图像数量",
+    "chartAnnotations": "标注数量",
+    "chartAvgImageSize": "平均图像尺寸",
+    "chartMedianRatio": "图像宽高比中位数",
+    "chartClasses": "类别",
+    "chartDimensionInsights": "尺寸洞察",
+    "chartHeatMap": "标注热力图",
+    "chartObjectCountHistogram": "每张图像目标数量直方图"
+  },
   "createProject": "创建项目",
   "upload": "上传",
   "annotate": "标注",

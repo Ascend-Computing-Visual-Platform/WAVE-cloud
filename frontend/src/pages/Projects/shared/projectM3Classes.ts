@@ -45,7 +45,7 @@ export const pe = {
   sidebarProjectTitle:
     "min-w-0 flex-1 cursor-copy select-none truncate text-sm font-medium leading-5 text-foreground",
   sidebarNav:
-    "project-sidebar-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-2.5 md:p-3 [scrollbar-gutter:stable]",
+    "project-sidebar-scroll flex min-h-0 flex-1 flex-col gap-4 [scrollbar-gutter:stable]",
   sidebarSectionLabel: "px-3 py-0.5 text-xs font-medium text-muted-foreground",
   sidebarNavItem:
     "relative flex min-h-9 items-center gap-2 rounded-[var(--radius-full)] px-3 py-1.5 text-[13px] font-medium transition-colors",

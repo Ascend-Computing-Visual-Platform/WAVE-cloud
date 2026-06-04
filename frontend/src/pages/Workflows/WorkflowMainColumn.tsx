@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaX } from "@/components/ui/scroll-area";
 import { copyWorkflowShareUrl } from "@/lib/uiFeedback";
 import { useWorkflowDirty } from "@/stores/workflowStore";
 import { WorkflowCanvas } from "./canvas/WorkflowCanvas";
@@ -68,7 +69,8 @@ export function WorkflowMainColumn({
           </Button>
         )}
 
-        <div className="artifact-bar-scroll hidden min-w-65 flex-1 items-center gap-1 overflow-x-auto md:flex">
+        <ScrollAreaX className="artifact-bar-scroll hidden min-w-65 flex-1 md:flex">
+          <div className="flex items-center gap-1">
           <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors bg-muted text-foreground">
             <Button
               type="button"
@@ -86,7 +88,8 @@ export function WorkflowMainColumn({
               {t("unsaved")}
             </span>
           ) : null}
-        </div>
+          </div>
+        </ScrollAreaX>
 
         <div className="flex flex-1 shrink-0 items-center gap-2 md:ml-auto md:flex-none md:pl-4">
           <div className="hidden h-9 items-center overflow-hidden rounded-full bg-muted/30 p-0.5 md:flex">

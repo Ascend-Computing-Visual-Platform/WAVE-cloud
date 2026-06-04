@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { VISION_FEATURES, VISION_EVENTS_DOCS } from "./visionEventsConfig";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { VisionEventsPreview, VisionFeatureList } from "./VisionEventsIntro";
 
 export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => void }) {
@@ -20,7 +21,7 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
       <div className="home-page-gradient pointer-events-none absolute inset-0 z-0 opacity-90" aria-hidden />
-      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto">
+      <ScrollAreaFill className="relative z-10 min-h-0 flex-1">
         <div className="flex min-h-full items-center justify-center p-4 md:p-6 lg:w-full lg:p-8">
           <div className="flex w-full max-w-6xl flex-col items-center gap-6 lg:gap-8">
             <div className="flex flex-col items-center gap-2 text-center">
@@ -53,7 +54,7 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
             </Button>
           </div>
         </div>
-      </div>
+      </ScrollAreaFill>
     </div>
   );
 }

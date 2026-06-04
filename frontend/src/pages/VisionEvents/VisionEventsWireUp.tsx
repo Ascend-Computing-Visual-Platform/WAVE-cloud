@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,7 @@ function workflowGuideSteps(useCaseName: string) {
 }
 
 function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
+  const { t } = useTranslation("workflows");
   const [eventType, setEventType] = useState<VisionApiEventTypeId>("quality_check");
   const curl = useMemo(
     () => buildVisionEventCurlSnippet(useCaseName, eventType),
@@ -146,7 +148,7 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
             事件类型
             <i
               className="far fa-circle-info cursor-help text-[10px] text-muted-foreground/80 hover:text-foreground"
-              title="不同事件类型对应不同的 eventData 字段"
+              title={t("tips.eventDataFieldsVary")}
               aria-hidden
             />
           </span>

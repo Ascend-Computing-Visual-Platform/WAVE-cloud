@@ -5,6 +5,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 const PANEL_MARGIN = 8;
@@ -93,6 +94,7 @@ export function ProjectTemplateInlineCopilot({
   /** 在 Agent 全屏对话中查看同一会话 */
   agentHistoryHref?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const [prompt, setPrompt] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -246,7 +248,7 @@ export function ProjectTemplateInlineCopilot({
           <i className="far fa-grip-dots-vertical text-[10px] text-muted-foreground" aria-hidden />
           <i className="far fa-sparkles text-[10px] text-muted-foreground" aria-hidden />
           <span>WAVE Copilot</span>
-          <span className="tpl-inline-copilot__hint">Ctrl+K · 拖动标题栏</span>
+          <span className="tpl-inline-copilot__hint">{t("tips.templateCopilotShortcut")}</span>
         </div>
         {error ? (
           <p className="tpl-inline-copilot__error" role="alert">

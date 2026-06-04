@@ -31,6 +31,7 @@
   "code": "代码",
   "test": "测试",
   "json": "JSON",
+  "readOnly": "只读",
   "feedback": "反馈",
   "notHelpful": "没有帮助",
   "thanksFeedback": "感谢反馈",
@@ -41,5 +42,10 @@
   "themeSystem": "系统",
   "comingSoonDescription": "当前版本可先使用编辑器、保存与部署页进行联调。",
   "linkCopied": "链接已复制到剪贴板",
-  "linkCopyFailed": "复制失败，请手动复制地址栏链接"
+  "linkCopyFailed": "复制失败，请手动复制地址栏链接",
+  "tips": {
+    "viewCreditsUsage": "查看额度使用",
+    "activity": "活动",
+    "yourWorkspaces": "你的工作区"
+  }
 }

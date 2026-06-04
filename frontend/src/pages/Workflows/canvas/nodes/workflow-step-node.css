@@ -239,3 +239,20 @@
   color: var(--step-output-fg, var(--color-purboflow-700));
   box-shadow: none;
 }
+
+.workflow-step-node .output-chip[data-draggable="true"],
+.workflow-step-node .input-ref-chip[data-draggable="true"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.workflow-step-node .output-chip[data-draggable="true"]:active,
+.workflow-step-node .input-ref-chip[data-draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.workflow-step-node .output-chip[data-activation="inactive"] {
+  opacity: 0.45;
+  filter: grayscale(0.35);
+  border-style: dashed;
+}

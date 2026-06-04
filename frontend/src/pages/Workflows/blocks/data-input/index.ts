@@ -1,14 +1,8 @@
 import { workflowRegistry } from "../../registry";
 import type { BlockDefinition, StepSchema } from "../../registry/types";
+import { valueRefField } from "../shared/schemas";
 
 const DATA_INPUT_BLOCKS: BlockDefinition[] = [
-  {
-    type: "wave/image_upload@v1",
-    key: "imageUpload",
-    icon: "far fa-cloud-upload",
-    category: "data_input",
-    tags: ["popular"],
-  },
   {
     type: "wave/dataset_import@v1",
     key: "datasetImport",
@@ -31,48 +25,16 @@ const DATA_INPUT_BLOCKS: BlockDefinition[] = [
 ];
 
 const DATA_INPUT_SCHEMAS: Record<string, StepSchema> = {
-  "wave/image_upload@v1": {
-    stepName: "image_upload",
-    category: "Image Upload",
-    icon: "far fa-cloud-upload",
-    fields: [
-      {
-        kind: "text",
-        name: "source_path",
-        label: "Source Path",
-        required: true,
-        hint: "Local folder or cloud storage path for images.",
-        placeholder: "/data/images",
-      },
-      {
-        kind: "select",
-        name: "format",
-        label: "Accepted Formats",
-        options: [
-          { value: "all", label: "All Images" },
-          { value: "jpg_png", label: "JPG / PNG" },
-          { value: "webp", label: "WebP Only" },
-        ],
-      },
-    ],
-    outputs: [
-      { name: "images", label: "images", icon: "far fa-images" },
-      { name: "count", label: "count", icon: "far fa-hashtag" },
-    ],
-    defaultInputs: { source_path: "", format: "all" },
-  },
   "wave/dataset_import@v1": {
     stepName: "dataset_import",
     category: "Dataset Import",
     icon: "far fa-database",
     fields: [
-      {
-        kind: "text",
-        name: "project_id",
-        label: "Project",
+      valueRefField("project_id", "Project", {
         required: true,
-        hint: "WAVE project slug or ID.",
-      },
+        hintKey: "blocks.fieldHints.waveProjectSlug",
+        icon: "far fa-database",
+      }),
       {
         kind: "select",
         name: "split",
@@ -96,14 +58,12 @@ const DATA_INPUT_SCHEMAS: Record<string, StepSchema> = {
     category: "Video Stream",
     icon: "far fa-video",
     fields: [
-      {
-        kind: "text",
-        name: "stream_url",
-        label: "Stream URL",
+      valueRefField("stream_url", "Stream URL", {
         required: true,
-        hint: "RTSP, HTTP, or WebRTC stream address.",
+        hintKey: "blocks.fieldHints.streamAddress",
         placeholder: "rtsp://...",
-      },
+        icon: "far fa-video",
+      }),
       {
         kind: "number",
         name: "fps",
@@ -121,13 +81,11 @@ const DATA_INPUT_SCHEMAS: Record<string, StepSchema> = {
     category: "API Data Source",
     icon: "far fa-plug",
     fields: [
-      {
-        kind: "text",
-        name: "endpoint",
-        label: "API Endpoint",
+      valueRefField("endpoint", "API Endpoint", {
         required: true,
         placeholder: "https://api.example.com/images",
-      },
+        icon: "far fa-plug",
+      }),
       {
         kind: "select",
         name: "method",

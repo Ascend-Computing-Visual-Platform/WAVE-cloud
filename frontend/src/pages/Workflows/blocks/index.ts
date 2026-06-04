@@ -1,3 +1,4 @@
+import { validateWorkflowBlockSources } from "../canvas/workflowBlockSource";
 import { WORKFLOW_CATEGORY_CONFIGS, workflowRegistry } from "../registry";
 import { registerAnnotationBlocks } from "./annotation";
 import { registerCustomBlocks } from "./custom";
@@ -29,6 +30,17 @@ export function initializeWorkflowBlocks(): void {
   registerFlowControlBlocks();
   registerTransformationBlocks();
   registerCustomBlocks();
+
+  if (import.meta.env.DEV) {
+    const missing = validateWorkflowBlockSources();
+    if (missing.length > 0) {
+      console.warn(
+        "[workflow] blocks missing sourcePath:",
+        missing.slice(0, 8),
+        missing.length > 8 ? `…+${missing.length - 8}` : "",
+      );
+    }
+  }
 }
 
 /** Force re-init (tests / hot reload). */

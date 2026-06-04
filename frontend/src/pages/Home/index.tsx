@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { isCopilotAvailable } from "@/api/copilotHealth";
 import { useCopilotSend } from "@/hooks/useCopilotSend";
 import { getSessionUsername } from "@/lib/sessionUser";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { HomeHero } from "./HomeHero";
 import { HomeBottomPanel } from "./HomeBottomPanel";
 
@@ -49,7 +50,8 @@ export function HomePage() {
   return (
     <div className="relative z-0 flex h-full min-h-0 w-full flex-col overflow-hidden">
       <div className="home-page-gradient pointer-events-none absolute inset-0 z-0" aria-hidden />
-      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4">
+      <ScrollAreaFill className="relative flex min-h-0 flex-1 flex-col items-center justify-center">
+        <div className="flex w-full flex-col items-center justify-center px-4">
         <HomeHero
           username={username}
           input={input}
@@ -59,7 +61,8 @@ export function HomePage() {
           copilotDisabled={copilotDisabled}
           copilotError={copilotError}
         />
-      </div>
+        </div>
+      </ScrollAreaFill>
       <div className="relative mx-auto flex w-full max-w-5xl shrink-0 justify-center px-4">
         <HomeBottomPanel onExampleSelect={(prompt) => void handleSend(prompt)} />
       </div>
