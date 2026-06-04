@@ -5,6 +5,7 @@ import { DeployDedicatedPanel } from "./DeployDedicatedPanel";
 import { DeployEdgePanel } from "./DeployEdgePanel";
 import { DeployOverviewPanel } from "./DeployOverviewPanel";
 import { DeploySegmentNav } from "./DeploySegmentNav";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { parseDeployTab, type DeployTab } from "./deployConfig";
 
 export function DeployPage() {
@@ -23,7 +24,7 @@ export function DeployPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+      <ScrollAreaFill className="min-h-0 flex-1 bg-background">
         <div className="px-4 pb-8 pt-4 md:px-10 md:pt-6">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-xl font-medium text-foreground">部署</h1>
@@ -37,7 +38,7 @@ export function DeployPage() {
           {tab === "batch" ? <DeployBatchPanel /> : null}
           {tab === "edge" ? <DeployEdgePanel /> : null}
         </div>
-      </div>
+      </ScrollAreaFill>
     </div>
   );
 }

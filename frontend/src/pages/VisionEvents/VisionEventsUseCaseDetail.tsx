@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
   VisionEventsTabs,
 } from "./VisionEventsM3";
 import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ve } from "./visionEventsUiClasses";
 
 type DetailTab = "overview" | "search";
@@ -22,6 +24,7 @@ const PAGE_TABS: Array<{ id: DetailTab; label: string; icon: string }> = [
 ];
 
 export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase }) {
+  const { t } = useTranslation("workflows");
   const navigate = useNavigate();
   const [tab, setTab] = useState<DetailTab>("overview");
   const waitingForEvents = useCase.eventCount === 0;
@@ -34,7 +37,7 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
             href={VISION_EVENTS_DOCS.createEventApi}
             target="_blank"
             rel="noopener noreferrer"
-            title="Vision Events API 参考"
+            title={t("tips.visionApiReference")}
           >
             <i className="far fa-code text-xs" aria-hidden />
             API 参考
@@ -45,7 +48,7 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
             href={VISION_EVENTS_DOCS.queryEvents}
             target="_blank"
             rel="noopener noreferrer"
-            title="查询事件文档"
+            title={t("tips.queryEventsDocs")}
           >
             <i className="far fa-book text-xs" aria-hidden />
             文档
@@ -83,13 +86,8 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
         />
       </div>
 
-      <div
-        className={cn(
-          "min-h-0 flex-1 bg-background",
-          tab === "overview" ? ve.scroll : "flex flex-col overflow-hidden",
-        )}
-      >
-        {tab === "overview" ? (
+      {tab === "overview" ? (
+        <ScrollAreaFill className={cn("min-h-0 flex-1 bg-background", ve.scroll)}>
           <div className="flex w-full justify-center p-4 md:p-6">
             <div className={ve.narrow}>
               {waitingForEvents ? (
@@ -143,13 +141,15 @@ export function VisionEventsUseCaseDetail({ useCase }: { useCase: VisionUseCase 
               )}
             </div>
           </div>
-        ) : (
+        </ScrollAreaFill>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
           <VisionEventsSearchTab
             useCase={useCase}
             onSendEvents={() => setTab("overview")}
           />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
