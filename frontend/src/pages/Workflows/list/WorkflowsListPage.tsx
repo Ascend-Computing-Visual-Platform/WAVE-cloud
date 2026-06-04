@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { getSessionUsername } from "@/lib/sessionUser";
@@ -8,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
 import { WorkflowListCard } from "./WorkflowListCard";
 import { WorkflowListTable, WorkflowListTableSkeleton } from "./WorkflowListTable";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { useWorkflowsList } from "./useWorkflowsList";
 
 type ViewMode = "grid" | "list";
@@ -16,6 +18,7 @@ const TOOLBAR_LABEL_BTN =
   "min-w-[7.25rem] justify-center gap-1.5 px-4 [&>span]:max-w-[5.5rem] [&>span]:truncate";
 
 export function WorkflowsListPage() {
+  const { t } = useTranslation("workflows");
   const [view, setView] = useState<ViewMode>("grid");
   const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
@@ -38,23 +41,22 @@ export function WorkflowsListPage() {
   const staggerEnabled = !loading && filtered.length > 0;
 
   return (
-    <div className="flex h-full w-full flex-col gap-2 overflow-y-auto bg-background px-6 md:px-8">
+    <ScrollAreaFill className="flex h-full w-full flex-col gap-2 bg-background">
+      <div className="flex flex-col gap-2 px-6 md:px-8">
       <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4 pt-5 md:pt-8">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <h1 className="!m-0 text-xl font-medium text-foreground">工作流</h1>
+            <h1 className="!m-0 text-xl font-medium text-foreground">{t("listPage.title")}</h1>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground"
-              aria-label="工作流帮助"
-              title="工作流帮助"
-              onClick={() =>
-                toast.info("工作流：用自然语言生成步骤，在 Preview 试运行，在 Editor 编辑并保存。")
-              }
+              aria-label={t("tips.workflowListHelp")}
+              title={t("tips.workflowListHelp")}
+              onClick={() => toast.info(t("tips.listHelpToast"))}
             >
-              <i className="far fa-question-circle" aria-hidden />
+              <i className="far fa-info-circle" aria-hidden />
             </Button>
           </div>
           <div className="flex flex-1 flex-row flex-wrap items-center justify-end gap-2">
@@ -74,7 +76,7 @@ export function WorkflowsListPage() {
               <Link to="/workspace-settings/members">
                 <i className="far fa-user-plus text-[10px]" aria-hidden />
                 <span className="hidden max-w-[4.5rem] truncate text-xs font-medium sm:inline">
-                  邀请成员
+                  {t("listPage.inviteMembers")}
                 </span>
               </Link>
             </Button>
@@ -85,7 +87,7 @@ export function WorkflowsListPage() {
           <SearchInput
             id="workflows-search"
             containerClassName="sm:w-80"
-            placeholder="按名称、ID 或 URL 搜索"
+            placeholder={t("listPage.searchPlaceholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -94,9 +96,9 @@ export function WorkflowsListPage() {
             variant="outline"
             size="icon"
             className="shrink-0"
-            aria-label="新建文件夹"
-            title="新建文件夹"
-            onClick={() => toast.info("工作流文件夹 - 功能开发中")}
+            aria-label={t("tips.newFolder")}
+            title={t("tips.newFolder")}
+            onClick={() => toast.info(t("tips.newFolderToast"))}
           >
             <i className="far fa-folder-plus text-sm" aria-hidden />
           </Button>
@@ -216,6 +218,7 @@ export function WorkflowsListPage() {
       ) : (
         <WorkflowListTable workflows={filtered} />
       )}
-    </div>
+      </div>
+    </ScrollAreaFill>
   );
 }
