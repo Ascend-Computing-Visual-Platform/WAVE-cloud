@@ -22,7 +22,7 @@ const CUSTOM_SCHEMAS: Record<string, StepSchema> = {
         name: "script",
         label: "Python Script",
         required: true,
-        hint: "Custom Python code executed in sandbox.",
+        hintKey: "blocks.fieldHints.customPythonSandbox",
         placeholder: "# your code here",
       },
     ],

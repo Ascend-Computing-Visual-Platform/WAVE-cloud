@@ -104,7 +104,7 @@ workflowRegistry.registerSchema("wave/special@v1", {
 
 推荐区块串联顺序：
 
-1. **数据输入** — `wave/image_upload@v1` 或 `wave/dataset_import@v1`
+1. **数据输入** — `wave/dataset_import@v1` 等
 2. **标注** — `wave/bounding_box_annotation@v1` / `wave/auto_annotation@v1`
 3. **训练** — `wave/training_config@v1` + `wave/data_augmentation@v1`
 4. **评估** — `wave/accuracy_evaluation@v1` + `wave/confusion_matrix@v1`
@@ -125,3 +125,7 @@ workflowRegistry.registerSchema("wave/special@v1", {
 | `buildBlockSections(translate)` | 生成带 i18n 的分类列表 |
 
 模块加载时 `blocks/index.ts` 会自动调用 `initializeWorkflowBlocks()`，无需在页面中手动初始化。
+
+## GitHub 源码索引
+
+画布步骤工具栏「代码」打开该块 schema 的 blob 链接。路径由 `canvas/workflowBlockSourcePaths.ts` 维护，注册时 `registry.ts` 自动写入 `sourcePath`。详见仓库根目录 [docs/workflows-block-source-index.md](../../../../docs/workflows-block-source-index.md)。

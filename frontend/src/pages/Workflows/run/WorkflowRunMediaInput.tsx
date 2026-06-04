@@ -2,6 +2,7 @@ import type { ChangeEvent, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
   WORKFLOW_RUN_MEDIA_TABS,
@@ -42,12 +43,17 @@ export function WorkflowRunMediaInput({
       : "flex flex-1 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-all";
 
   return (
-    <div
+    <ScrollAreaFill
       className={cn(
-        "min-h-0 flex-1 overflow-y-auto",
-        variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
+        "min-h-0 flex-1",
+        variant === "sidebar" ? "" : "flex w-full min-w-0 flex-1 flex-col",
       )}
     >
+      <div
+        className={cn(
+          variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
+        )}
+      >
       <div
         className={cn(
           "flex flex-col gap-2",
@@ -57,14 +63,15 @@ export function WorkflowRunMediaInput({
         {variant === "sidebar" ? (
           <div className="text-xs font-medium text-muted-foreground">{t("media")}</div>
         ) : null}
-        <div
+        <ScrollAreaX
           className={cn(
-            "flex w-full shrink-0 gap-1 overflow-x-auto p-1",
+            "flex w-full shrink-0 gap-1 p-1",
             variant === "preview"
               ? "rounded-[var(--radius-md)] bg-muted"
               : "rounded-lg bg-muted",
           )}
         >
+          <div className="flex gap-1">
           {WORKFLOW_RUN_MEDIA_TABS.map((tabItem) => (
             <button
               key={tabItem.id}
@@ -86,7 +93,8 @@ export function WorkflowRunMediaInput({
               <span>{t(`mediaTabs.${tabItem.id}`)}</span>
             </button>
           ))}
-        </div>
+          </div>
+        </ScrollAreaX>
 
         {tab === "file" ? (
           <div
@@ -139,7 +147,15 @@ export function WorkflowRunMediaInput({
           </p>
         )}
       </div>
-    </div>
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,video/*"
+        className="hidden"
+        onChange={onFileSelect}
+      />
+    </ScrollAreaFill>
   );
 }
 

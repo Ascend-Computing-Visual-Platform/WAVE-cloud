@@ -43,7 +43,7 @@ const IMAGE_INPUT_FIELD = {
   name: "images",
   label: "Images",
   required: true,
-  hint: "Images to annotate.",
+  hintKey: "blocks.fieldHints.imagesToAnnotate",
   icon: "far fa-images",
 };
 
@@ -64,7 +64,7 @@ const ANNOTATION_SCHEMAS: Record<string, StepSchema> = {
         name: "label_classes",
         label: "Label Classes",
         required: true,
-        hint: "Comma-separated class names.",
+        hintKey: "blocks.fieldHints.classNamesComma",
         placeholder: "person, car, dog",
       },
       {
@@ -125,7 +125,7 @@ const ANNOTATION_SCHEMAS: Record<string, StepSchema> = {
         kind: "text",
         name: "skeleton_template",
         label: "Skeleton Template",
-        hint: "JSON skeleton definition for keypoints.",
+        hintKey: "blocks.fieldHints.keypointsJsonSkeleton",
       },
     ],
     outputs: ANNOTATION_OUTPUT,
@@ -142,7 +142,7 @@ const ANNOTATION_SCHEMAS: Record<string, StepSchema> = {
         name: "model_id",
         label: "Pre-label Model",
         required: true,
-        hint: "Model used to generate draft annotations.",
+        hintKey: "blocks.fieldHints.draftAnnotationModel",
       },
       {
         kind: "number",
