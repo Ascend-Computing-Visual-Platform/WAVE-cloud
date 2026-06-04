@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   Popover,
@@ -16,6 +17,7 @@ const ACTIVITY_TITLE_MAX = 36;
 const ACTIVITY_STATUS_MAX = 10;
 
 export function ActivityPanel({ compact }: { compact?: boolean }) {
+  const { t } = useTranslation("common");
   const collapsed = useShellNavStore((s) => s.collapsed);
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            aria-label="活动"
+            aria-label={t("tips.activity")}
           >
             <i className="far fa-bell text-sm" aria-hidden />
           </Button>
@@ -64,15 +66,15 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   return (
     <div className={cn("w-full", !collapsed && "px-1.5")}>
       <Popover>
-        <ShellNavTooltip label="活动">
+        <ShellNavTooltip label={t("tips.activity")}>
           <PopoverTrigger asChild>
             <button
               type="button"
               className={shellNavLinkClass(false, undefined, collapsed)}
-              aria-label="活动"
+              aria-label={t("tips.activity")}
             >
               <i className={shellNavItemIconClass("fa-bell")} aria-hidden />
-              <span className={shellNavItemLabelClass}>活动</span>
+              <span className={shellNavItemLabelClass}>{t("tips.activity")}</span>
             </button>
           </PopoverTrigger>
         </ShellNavTooltip>

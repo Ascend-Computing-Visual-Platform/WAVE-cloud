@@ -5,6 +5,7 @@ import { PlanCard } from "@/components/copilot/PlanCard";
 import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
 import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { AgentUserBubble } from "./AgentUserBubble";
 
 function messageText(content: CopilotMessageItem["content"]): string {
@@ -54,7 +55,7 @@ export function AgentChatMessages({
   }, [session?.messages, streamLog, busy, pending]);
 
   return (
-    <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+    <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-28">
         <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
           {!messages.length && !busy && (
@@ -147,7 +148,7 @@ export function AgentChatMessages({
           <div ref={bottomRef} />
         </div>
       </div>
-    </div>
+    </ScrollAreaFill>
   );
 }
 
@@ -167,7 +168,7 @@ export function AgentSimpleChatMessages({
   }, [messages, busy]);
 
   return (
-    <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+    <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-28">
         <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
           {!messages.length && !busy && (
@@ -191,6 +192,6 @@ export function AgentSimpleChatMessages({
           <div ref={bottomRef} />
         </div>
       </div>
-    </div>
+    </ScrollAreaFill>
   );
 }
