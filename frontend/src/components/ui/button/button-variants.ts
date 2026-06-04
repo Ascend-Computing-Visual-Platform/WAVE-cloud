@@ -17,7 +17,7 @@ export const buttonVariants = cva(
           "text-primary hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]",
         destructive:
           "bg-destructive text-destructive-foreground shadow-none hover:bg-[var(--destructive-interactive-hover)] active:bg-[var(--destructive-interactive-active)]",
-        link: "rounded-none text-primary underline-offset-4 hover:underline",
+        link: "!rounded-none text-primary underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 gap-2 px-6 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",

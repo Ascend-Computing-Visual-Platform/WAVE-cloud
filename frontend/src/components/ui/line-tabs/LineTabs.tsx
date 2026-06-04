@@ -55,7 +55,7 @@ export function LineTabs<const T extends string>({
                   )
                 : isSegmented
                   ? cn(
-                      "flex flex-1 justify-center rounded-[var(--radius-sm)] px-3 py-2",
+                      "flex flex-1 justify-center rounded-full px-3 py-2",
                       selected
                         ? "bg-card text-primary shadow-none"
                         : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
