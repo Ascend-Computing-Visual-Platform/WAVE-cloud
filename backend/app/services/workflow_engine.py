@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -182,10 +181,18 @@ def _handle_keypoint_annotation(step_def: dict, inputs: dict) -> dict:
 @register_step_handler("wave/auto_annotation@v1")
 def _handle_auto_annotation(step_def: dict, inputs: dict) -> dict:
     """自动标注步骤。"""
-    threshold = inputs.get("confidence_threshold", 0.5)
+    threshold = float(inputs.get("confidence_threshold", 0.5))
     return {
         "annotations": [
-            {"type": "auto_bbox", "class": "object", "confidence": 0.87, "x": 20, "y": 30, "w": 80, "h": 60}
+            {
+                "type": "auto_bbox",
+                "class": "object",
+                "confidence": max(threshold, 0.87),
+                "x": 20,
+                "y": 30,
+                "w": 80,
+                "h": 60,
+            }
         ],
         "dataset": {"annotated_count": 1},
         "review_queue": [{"id": "review_1", "status": "pending"}],
@@ -442,7 +449,6 @@ def _collect_referenced_outputs(steps: list[dict[str, Any]]) -> dict[str, set[st
     referenced: dict[str, set[str]] = {}
 
     for step in steps:
-        step_name = step.get("name", "")
         inputs = step.get("inputs") or {}
         for val in inputs.values():
             if isinstance(val, str) and val.startswith("$steps."):

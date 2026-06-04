@@ -12,9 +12,7 @@ import json
 from typing import Any
 
 from app.copilot.state import CopilotGraphState
-from app.copilot.tools.registry import needs_approval
 from app.copilot.context import get_run_context
-from app.config import get_settings
 
 
 def _parse_workflow_intent(text: str) -> dict[str, Any]:
