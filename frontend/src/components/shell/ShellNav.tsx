@@ -11,6 +11,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import { AccountMenu } from "./AccountMenu";
 import { CreditsBar } from "./CreditsBar";
 import { MobileNavDrawer } from "./MobileNavDrawer";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ShellNavCollapseToggle, ShellNavTooltipProvider } from "./ShellNavRailUi";
 
 export function ShellNav() {
@@ -58,11 +59,13 @@ export function ShellNav() {
               </div>
             </div>
 
-            <nav className="shell-nav-scroll mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto">
-              <div className="shell-nav-rail-group flex flex-col px-1.5">
-                <ShellNavLinks />
-              </div>
-            </nav>
+            <ScrollAreaFill className="shell-nav-scroll mt-1 flex min-h-0 flex-1 flex-col">
+              <nav className="flex flex-col">
+                <div className="shell-nav-rail-group flex flex-col px-1.5">
+                  <ShellNavLinks />
+                </div>
+              </nav>
+            </ScrollAreaFill>
           </div>
 
           <div className="shell-nav-bottom flex shrink-0 flex-col md:gap-2 md:pb-2">
