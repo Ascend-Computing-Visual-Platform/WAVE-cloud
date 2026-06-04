@@ -26,11 +26,12 @@ const OUTPUT_ID = "$outputs";
 const EMPTY_ID = "$emptyPrompt";
 
 function makeStepNode(id: string, data?: Partial<RFNodeData>): Node<RFNodeData> {
+  const nodeData: RFNodeData = { label: id, blockType: "Detect", ...data };
   return {
     id: id.startsWith("$") ? id : `$steps.${id}`,
     type: "workflowStep",
     position: { x: 0, y: 0 },
-    data: { label: id, blockType: "Detect", ...data } as RFNodeData,
+    data: nodeData,
   };
 }
 
@@ -169,7 +170,13 @@ describe("workflowCanvasConnection", () => {
 
   describe("addWorkflowBlockAt", () => {
     it("adds a new step node and connects from source", () => {
-      const nodes = [makeStepNode("s1"), { id: EMPTY_ID, type: "emptyPrompt", position: { x: 0, y: 0 }, data: { label: "", blockType: "prompt" } as RFNodeData }];
+      const emptyPrompt: Node<RFNodeData> = {
+        id: EMPTY_ID,
+        type: "emptyPrompt",
+        position: { x: 0, y: 0 },
+        data: { label: "", blockType: "prompt" },
+      };
+      const nodes = [makeStepNode("s1"), emptyPrompt];
       const edges: Edge[] = [];
       const result = addWorkflowBlockAt(nodes, edges, {
         type: "Detect",
@@ -179,9 +186,10 @@ describe("workflowCanvasConnection", () => {
         newId: "$steps.s2",
       });
       expect(result).not.toBeNull();
-      expect(result!.nodes.some((n) => n.id === "$steps.s2")).toBe(true);
-      expect(result!.edges.some((e) => e.source === "$steps.s1" && e.target === "$steps.s2")).toBe(true);
-      expect(result!.nodes.some((n) => n.id === EMPTY_ID)).toBe(false);
+      if (!result) return;
+      expect(result.nodes.some((n) => n.id === "$steps.s2")).toBe(true);
+      expect(result.edges.some((e) => e.source === "$steps.s1" && e.target === "$steps.s2")).toBe(true);
+      expect(result.nodes.some((n) => n.id === EMPTY_ID)).toBe(false);
     });
   });
 

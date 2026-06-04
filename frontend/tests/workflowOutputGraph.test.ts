@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Edge, Node } from "@xyflow/react";
 import type { RFNodeData } from "@/types/workflow";
-import type { WorkflowSpec } from "@/types/workspace";
 import {
-  buildWorkflowOutputsFromGraph,
-  getOutputNodeExposedPorts,
-  getUpstreamStepsForOutputNode,
   hasOutputNodeUpstreamConnection,
+  getUpstreamStepsForOutputNode,
   isPassthroughOutputField,
   mergePassthroughAndManualOutputs,
   syncOutputsWithUpstreamGraph,
@@ -16,20 +13,12 @@ const OUTPUT_ID = "$outputs";
 
 function makeStepNode(id: string, blockType = "Detect", label?: string): Node<RFNodeData> {
   const nodeId = id.startsWith("$") ? id : `$steps.${id}`;
+  const nodeData: RFNodeData = { label: label ?? id, blockType };
   return {
     id: nodeId,
     type: "workflowStep",
     position: { x: 0, y: 0 },
-    data: { label: label ?? id, blockType } as RFNodeData,
-  };
-}
-
-function makeInputNode(): Node<RFNodeData> {
-  return {
-    id: "$inputs",
-    type: "workflowInput",
-    position: { x: 0, y: 0 },
-    data: { label: "", blockType: "input" } as RFNodeData,
+    data: nodeData,
   };
 }
 
@@ -38,7 +27,7 @@ function makeOutputNode(): Node<RFNodeData> {
     id: OUTPUT_ID,
     type: "workflowOutput",
     position: { x: 0, y: 0 },
-    data: { label: "", blockType: "output" } as RFNodeData,
+    data: { label: "", blockType: "output" },
   };
 }
 
@@ -82,19 +71,19 @@ describe("workflowOutputGraph", () => {
 
   describe("isPassthroughOutputField", () => {
     it("returns true when selector is in auto set", () => {
-      const field = { type: "JsonField" as const, name: "out", selector: "$steps.s1.predictions" };
+      const field = { type: "JsonField", name: "out", selector: "$steps.s1.predictions" };
       const autoSelectors = new Set(["$steps.s1.predictions"]);
       expect(isPassthroughOutputField(field, autoSelectors)).toBe(true);
     });
 
     it("returns false when selector is not in auto set", () => {
-      const field = { type: "JsonField" as const, name: "out", selector: "$steps.s1.other" };
+      const field = { type: "JsonField", name: "out", selector: "$steps.s1.other" };
       const autoSelectors = new Set(["$steps.s1.predictions"]);
       expect(isPassthroughOutputField(field, autoSelectors)).toBe(false);
     });
 
     it("returns false when selector is empty", () => {
-      const field = { type: "JsonField" as const, name: "out" };
+      const field = { type: "JsonField", name: "out" };
       const autoSelectors = new Set(["$steps.s1.predictions"]);
       expect(isPassthroughOutputField(field, autoSelectors)).toBe(false);
     });
@@ -102,10 +91,10 @@ describe("workflowOutputGraph", () => {
 
   describe("mergePassthroughAndManualOutputs", () => {
     it("merges auto and manual outputs, excluding duplicates", () => {
-      const auto = [{ type: "JsonField" as const, name: "auto", selector: "$steps.s1.pred" }];
+      const auto = [{ type: "JsonField", name: "auto", selector: "$steps.s1.pred" }];
       const current = [
-        { type: "JsonField" as const, name: "auto", selector: "$steps.s1.pred" },
-        { type: "JsonField" as const, name: "manual", selector: "$inputs.image" },
+        { type: "JsonField", name: "auto", selector: "$steps.s1.pred" },
+        { type: "JsonField", name: "manual", selector: "$inputs.image" },
       ];
       const result = mergePassthroughAndManualOutputs(auto, current);
       expect(result).toHaveLength(2);
@@ -114,7 +103,7 @@ describe("workflowOutputGraph", () => {
     });
 
     it("returns only auto when no manual", () => {
-      const auto = [{ type: "JsonField" as const, name: "auto", selector: "$steps.s1.pred" }];
+      const auto = [{ type: "JsonField", name: "auto", selector: "$steps.s1.pred" }];
       const result = mergePassthroughAndManualOutputs(auto, []);
       expect(result).toHaveLength(1);
     });
@@ -129,7 +118,7 @@ describe("workflowOutputGraph", () => {
     });
 
     it("preserves existing manual outputs", () => {
-      const manual = [{ type: "JsonField" as const, name: "custom", selector: "$inputs.image" }];
+      const manual = [{ type: "JsonField", name: "custom", selector: "$inputs.image" }];
       const result = syncOutputsWithUpstreamGraph([], [], manual);
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe("custom");
