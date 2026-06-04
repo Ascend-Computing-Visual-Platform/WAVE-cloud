@@ -48,7 +48,9 @@ class WorkflowRunResult:
 # Step handler 类型注册
 # ---------------------------------------------------------------------------
 
-StepHandler = Any  # Callable[[dict, dict], dict] — (step_def, resolved_inputs) -> outputs
+StepHandler = (
+    Any  # Callable[[dict, dict], dict] — (step_def, resolved_inputs) -> outputs
+)
 
 _STEP_HANDLERS: dict[str, StepHandler] = {}
 
@@ -142,7 +144,15 @@ def _handle_bbox_annotation(step_def: dict, inputs: dict) -> dict:
     classes = [c.strip() for c in label_classes.split(",") if c.strip()]
     return {
         "annotations": [
-            {"type": "bbox", "class": c, "x": 10, "y": 10, "w": 50, "h": 50, "confidence": 0.95}
+            {
+                "type": "bbox",
+                "class": c,
+                "x": 10,
+                "y": 10,
+                "w": 50,
+                "h": 50,
+                "confidence": 0.95,
+            }
             for c in classes or ["object"]
         ],
         "dataset": {"annotated_count": len(classes) or 1},
@@ -153,7 +163,9 @@ def _handle_bbox_annotation(step_def: dict, inputs: dict) -> dict:
 def _handle_polygon_annotation(step_def: dict, inputs: dict) -> dict:
     """多边形标注步骤。"""
     return {
-        "annotations": [{"type": "polygon", "points": [[0, 0], [100, 0], [100, 100], [0, 100]]}],
+        "annotations": [
+            {"type": "polygon", "points": [[0, 0], [100, 0], [100, 100], [0, 100]]}
+        ],
         "dataset": {"annotated_count": 1},
     }
 
@@ -173,7 +185,9 @@ def _handle_semseg_annotation(step_def: dict, inputs: dict) -> dict:
 def _handle_keypoint_annotation(step_def: dict, inputs: dict) -> dict:
     """关键点标注步骤。"""
     return {
-        "annotations": [{"type": "keypoint", "points": {"nose": [50, 30], "left_eye": [45, 25]}}],
+        "annotations": [
+            {"type": "keypoint", "points": {"nose": [50, 30], "left_eye": [45, 25]}}
+        ],
         "dataset": {"annotated_count": 1},
     }
 
@@ -366,8 +380,22 @@ def _handle_object_detection(step_def: dict, inputs: dict) -> dict:
     """目标检测步骤。"""
     return {
         "predictions": [
-            {"class": "object", "confidence": 0.92, "x": 120, "y": 80, "width": 200, "height": 160},
-            {"class": "item", "confidence": 0.85, "x": 300, "y": 200, "width": 100, "height": 80},
+            {
+                "class": "object",
+                "confidence": 0.92,
+                "x": 120,
+                "y": 80,
+                "width": 200,
+                "height": 160,
+            },
+            {
+                "class": "item",
+                "confidence": 0.85,
+                "x": 300,
+                "y": 200,
+                "width": 100,
+                "height": 80,
+            },
         ],
         "image": {"width": 640, "height": 480},
     }

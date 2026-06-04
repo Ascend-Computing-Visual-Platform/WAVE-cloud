@@ -142,7 +142,11 @@ async def run_workflow_step(
         raise HTTPException(status_code=404, detail=f"步骤 '{body.step_name}' 不存在")
 
     # 构建包含前序步骤输出的上下文
-    from app.services.workflow_engine import _resolve_inputs, _STEP_HANDLERS, _handle_unknown_step
+    from app.services.workflow_engine import (
+        _resolve_inputs,
+        _STEP_HANDLERS,
+        _handle_unknown_step,
+    )
 
     context: dict[str, Any] = {
         "inputs": body.input_data or {},
