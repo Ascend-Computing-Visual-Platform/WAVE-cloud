@@ -7,6 +7,7 @@ import type { WorkspaceSummary } from "@/types/workspace";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const settingsNavHeadingClass =
   "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
@@ -63,7 +64,8 @@ export function WorkspaceSettingsLayout() {
       className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] bg-background"
     >
       <ShellSecondarySidebar>
-      <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border bg-card p-4">
+      <ScrollAreaFill className="flex min-h-0 flex-col border-r border-border bg-card">
+        <aside className="p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <h2 className={settingsNavHeadingClass}>{t("userAccount")}</h2>
@@ -112,12 +114,15 @@ export function WorkspaceSettingsLayout() {
             </div>
           ) : null}
         </nav>
-      </aside>
+        </aside>
+      </ScrollAreaFill>
       </ShellSecondarySidebar>
 
-      <main className="min-h-0 min-w-0 overflow-y-auto">
-        <Outlet />
-      </main>
+      <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
+        <main>
+          <Outlet />
+        </main>
+      </ScrollAreaFill>
     </div>
   );
 }
