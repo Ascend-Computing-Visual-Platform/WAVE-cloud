@@ -1,0 +1,60 @@
+.workflow-output-node {
+  --output-chip-image-bg: color-mix(in srgb, #dbeafe 80%, var(--card));
+  --output-chip-image-fg: #1d4ed8;
+  --output-chip-image-border: #93c5fd;
+  --output-chip-model-bg: var(--color-purboflow-100);
+  --output-chip-model-fg: var(--color-purboflow-700);
+  --output-chip-model-border: var(--color-purboflow-300);
+}
+
+.workflow-output-node .output-field-drop-zone {
+  min-height: 2.25rem;
+  border-radius: 0.5rem;
+  border: 2px dashed transparent;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.workflow-output-node .output-field-drop-zone.drop-zone-active {
+  border-color: var(--color-primary, var(--color-purboflow-400));
+  background: color-mix(in srgb, var(--color-purboflow-100) 40%, transparent);
+}
+
+.workflow-output-node .output-bound-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.375rem;
+  border: 1px solid;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.workflow-output-node .output-bound-chip.tone-image {
+  border-color: var(--output-chip-image-border);
+  background: var(--output-chip-image-bg);
+  color: var(--output-chip-image-fg);
+}
+
+.workflow-output-node .output-bound-chip.tone-model {
+  border-color: var(--output-chip-model-border);
+  background: var(--output-chip-model-bg);
+  color: var(--output-chip-model-fg);
+}
+
+.workflow-output-node .output-bound-chip.tone-neutral {
+  border-color: var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.workflow-output-node .output-field-row.dragging {
+  opacity: 0.55;
+}
+
+.workflow-output-node .output-field-row.drag-over {
+  outline: 2px dashed var(--color-purboflow-400);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
