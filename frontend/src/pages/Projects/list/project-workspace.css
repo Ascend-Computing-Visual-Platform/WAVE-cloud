@@ -126,7 +126,7 @@
 }
 
 .m3-projects-workspace-scroll,
-.m3-projects-workspace > .flex.flex-1.overflow-y-auto {
+.m3-projects-workspace > [data-slot="scroll-area"].flex-1 {
   min-height: 0;
   overscroll-behavior: contain;
 }

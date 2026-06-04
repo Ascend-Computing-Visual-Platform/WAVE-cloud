@@ -124,9 +124,10 @@ export function ColumnHelpButton({ label }: { label: string }) {
         size="icon-xs"
         className="size-5 rounded-full text-muted-foreground shadow-none"
         aria-label={t("annotateBoard.columnHelp", { label })}
+        title={t("annotateBoard.columnHelp", { label })}
         onClick={() => toast.info(`${t("annotateBoard.columnHelp", { label })} - 功能开发中`)}
       >
-        <i className="far fa-question-circle text-xs" aria-hidden />
+        <i className="far fa-info-circle text-xs" aria-hidden />
       </Button>
     </div>
   );

@@ -8,6 +8,7 @@ import { Chip } from "@/components/ui/chip";
 import { FieldLabel, InputField } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { M3Select } from "@/components/ui/select";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 import { pe } from "../shared/projectM3Classes";
@@ -124,7 +125,7 @@ export function CreateProjectModal({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScrollAreaFill className="min-h-0 flex-1">
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-2">
             <h2 className={pe.titleLg}>{t("create.heading")}</h2>
@@ -352,7 +353,7 @@ export function CreateProjectModal({
             </div>
           </div>
         </div>
-      </div>
+      </ScrollAreaFill>
 
       <footer
         className={cn(

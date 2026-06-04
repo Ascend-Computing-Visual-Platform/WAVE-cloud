@@ -9,6 +9,7 @@ import {
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
@@ -196,7 +197,7 @@ export function ReassignJobDialog({
             />
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+          <ScrollAreaFill className="flex min-h-0 flex-1 flex-col">
             <h2 className="mb-2 text-sm font-semibold text-foreground">
               {t("annotateBoard.reassignDialog.labelers")}
             </h2>
@@ -228,7 +229,7 @@ export function ReassignJobDialog({
                 {t("annotateBoard.reassignDialog.inviteLabeler")}
               </Button>
             </div>
-          </div>
+          </ScrollAreaFill>
         </div>
 
         <div className="border-t px-6 py-4">
