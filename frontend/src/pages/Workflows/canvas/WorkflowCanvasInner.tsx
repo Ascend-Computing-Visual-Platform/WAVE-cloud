@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Background,
   MiniMap,
@@ -38,6 +39,7 @@ import {
 import { WorkflowConnectionLine } from "./edges/WorkflowConnectionLine";
 import { WorkflowHistoryPanel } from "./panels/WorkflowHistoryPanel";
 import { WorkflowJsonPanel } from "./panels/WorkflowJsonPanel";
+import { WorkflowJsonInspectorPanel } from "./panels/WorkflowJsonInspectorPanel";
 import { countWorkflowStepIssues, createStepNodeData } from "./workflowStepSchemas";
 import { WorkflowRunSidebar } from "../run/WorkflowRunSidebar";
 import { WorkflowCanvasProvider } from "./WorkflowCanvasProvider";
@@ -63,6 +65,7 @@ export function WorkflowCanvasInner({
   workflowUrl: string;
   onOpenConfigure?: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const resolvedTheme = useResolvedTheme();
   const nodes = useWorkflowStore((s) => s.nodes);
   const edges = useWorkflowStore((s) => s.edges);
@@ -84,6 +87,10 @@ export function WorkflowCanvasInner({
   const [showMinimap, setShowMinimap] = useState(true);
   const [assistMode, setAssistMode] = useState<BuilderAssistMode>(loadBuilderAssistMode);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [jsonInspector, setJsonInspector] = useState<{
+    title: string;
+    value: string;
+  } | null>(null);
 
   const { past, future, commitFlow, undo, redo, clearHistory } =
     useWorkflowCanvasHistory(nodes, edges, syncFromFlow);
@@ -131,15 +138,25 @@ export function WorkflowCanvasInner({
     [commitFlow],
   );
 
-  const { canvasActions, dismissGhost, nodeIdSeqRef } = useWorkflowCanvasBlockActions({
-    nodes,
-    edges,
-    locked,
-    assistMode,
-    commitFlow,
-    applyAssistEdges,
-    suppressPaneClickRef,
-  });
+  const { canvasActions: blockCanvasActions, dismissGhost, nodeIdSeqRef } =
+    useWorkflowCanvasBlockActions({
+      locked,
+      assistMode,
+      commitFlow,
+      applyAssistEdges,
+      suppressPaneClickRef,
+    });
+
+  const canvasActions = useMemo(
+    () => ({
+      ...blockCanvasActions,
+      openJsonInspector: (value: string, title: string) => {
+        setJsonInspector({ value, title });
+      },
+      closeJsonInspector: () => setJsonInspector(null),
+    }),
+    [blockCanvasActions],
+  );
 
   const {
     onConnectStart,
@@ -160,9 +177,10 @@ export function WorkflowCanvasInner({
   });
 
   const addBlock = (type: string, label: string) => {
+    const { nodes: currentNodes, edges: currentEdges } = useWorkflowStore.getState();
     nodeIdSeqRef.current += 1;
     const id = `step-${nodeIdSeqRef.current}`;
-    const nextNodes = nodes.filter((n) => n.id !== EMPTY_ID);
+    const nextNodes = currentNodes.filter((n) => n.id !== EMPTY_ID);
     const block = { type, label };
     nextNodes.push({
       id,
@@ -170,7 +188,7 @@ export function WorkflowCanvasInner({
       position: { x: -80 + nextNodes.length * 40, y: 100 },
       data: createStepNodeData(block),
     });
-    const nextEdges = [...edges];
+    const nextEdges = [...currentEdges];
     const lastStep = nextNodes.filter((n) => isWorkflowStepNode(n)).pop();
     if (lastStep) {
       nextEdges.push({ id: `e-in-${id}`, source: INPUT_ID, target: id });
@@ -307,7 +325,7 @@ export function WorkflowCanvasInner({
                     <button
                       type="button"
                       className="ml-1.5 text-destructive"
-                      title="复制推理端点"
+                      title={t("tips.copyInferenceEndpoint")}
                       onClick={handleCopyApiHint}
                     >
                       <i className="far fa-exclamation-triangle text-sm" aria-hidden />
@@ -406,6 +424,13 @@ export function WorkflowCanvasInner({
             setWorkflow={setWorkflow}
             syncFromFlow={syncFromFlow}
             onClose={() => setShowJson(false)}
+          />
+        ) : null}
+        {jsonInspector ? (
+          <WorkflowJsonInspectorPanel
+            title={jsonInspector.title}
+            value={jsonInspector.value}
+            onClose={() => setJsonInspector(null)}
           />
         ) : null}
       </div>
