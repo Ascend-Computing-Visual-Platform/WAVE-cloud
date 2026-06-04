@@ -10,6 +10,7 @@ import { M3PlaceholderSelect, M3Select } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { m3ToolbarInputClassName } from "@/lib/m3Classes";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { downloadJsonFile } from "@/lib/uiFeedback";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
@@ -170,9 +171,10 @@ export function DatasetBrowseView({
                 variant="ghost"
                 size="xs"
                 className="relative gap-1.5 px-2 text-[11px] shadow-none"
+                title={t("datasetPage.howToSearch")}
                 onClick={() => setShowSearchHelp((v) => !v)}
               >
-                <i className="far fa-question-circle" aria-hidden />
+                <i className="far fa-info-circle" aria-hidden />
                 {t("datasetPage.howToSearch")}
               </Button>
               {showSearchHelp ? (
@@ -368,9 +370,9 @@ export function DatasetBrowseView({
             </div>
           </div>
 
-          <div
+          <ScrollAreaFill
             id="imageGridContainer"
-            className="relative mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-auto"
+            className="relative mx-auto min-h-0 w-full max-w-5xl flex-1"
           >
             {images.length === 0 ? (
               <ProjectNoImagesEmptyPanel
@@ -422,7 +424,7 @@ export function DatasetBrowseView({
                 ))}
               </ul>
             )}
-          </div>
+          </ScrollAreaFill>
 
           {images.length > 0 ? (
             <>

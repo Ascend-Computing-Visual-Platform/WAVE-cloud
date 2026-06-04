@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { BatchImagePreviewLightbox } from "./BatchImagePreviewLightbox";
 import { BatchTeamAssignmentPanel } from "./BatchTeamAssignmentPanel";
@@ -145,7 +146,8 @@ export function BatchDetailView({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-        <section className="m3-batch-detail-gallery min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+        <ScrollAreaFill className="m3-batch-detail-gallery min-h-0 flex-1">
+          <section className="p-4 md:p-6">
           <div className="grid max-w-full grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
             {images.map((img) => (
               <article
@@ -191,14 +193,16 @@ export function BatchDetailView({
           {images.length === 0 ? (
             <p className={cn(pe.body, "py-12 text-center")}>{t("annotateBoard.noImagesInBatch")}</p>
           ) : null}
-        </section>
+          </section>
+        </ScrollAreaFill>
 
-        <aside
+        <ScrollAreaFill
           className={cn(
-            "m3-batch-detail-aside flex w-full shrink-0 flex-col gap-4 overflow-y-auto p-4 md:w-[min(100%,400px)] md:p-6",
+            "m3-batch-detail-aside flex w-full shrink-0 flex-col md:w-[min(100%,400px)]",
             "bg-[var(--surface-container-low)]",
           )}
         >
+          <aside className="flex flex-col gap-4 p-4 md:p-6">
           {labelMode === "team" ? (
             <BatchTeamAssignmentPanel
               projectSlug={projectSlug}
@@ -277,7 +281,8 @@ export function BatchDetailView({
               </div>
             </>
           )}
-        </aside>
+          </aside>
+        </ScrollAreaFill>
       </div>
 
       {previewImage ? (

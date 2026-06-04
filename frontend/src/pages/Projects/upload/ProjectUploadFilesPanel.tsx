@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { pe } from "../shared/projectM3Classes";
 import {
@@ -323,7 +324,8 @@ export function ProjectUploadFilesPanel({
           </div>
         ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <ScrollAreaFill className="min-h-0 flex-1">
+          <div className="p-4">
           {visible.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">此分类下暂无图像</p>
           ) : (
@@ -340,7 +342,8 @@ export function ProjectUploadFilesPanel({
               ))}
             </div>
           )}
-        </div>
+          </div>
+        </ScrollAreaFill>
       </div>
     </div>
   );
@@ -372,6 +375,14 @@ export function EmptyUploadDropzone({
   onSelectFolder: () => void;
 }) {
   return (
+    <ScrollAreaFill
+      className={cn(
+        "min-h-[320px] flex-1 rounded-[var(--radius-lg)] border-2 border-dashed transition-colors",
+        dragOver
+          ? "border-primary bg-primary/5"
+          : "border-[var(--outline-variant)] bg-[var(--surface-container-high)]",
+      )}
+    >
     <div
       role="button"
       tabIndex={0}
@@ -382,12 +393,7 @@ export function EmptyUploadDropzone({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") onSelectFiles();
       }}
-      className={cn(
-        "flex min-h-[320px] flex-1 flex-col items-center justify-center gap-6 overflow-y-auto rounded-[var(--radius-lg)] border-2 border-dashed p-8 text-center transition-colors",
-        dragOver
-          ? "border-primary bg-primary/5"
-          : "border-[var(--outline-variant)] bg-[var(--surface-container-high)]",
-      )}
+      className="flex min-h-[320px] flex-col items-center justify-center gap-6 p-8 text-center"
     >
       <input
         ref={fileInputRef}
@@ -467,5 +473,6 @@ export function EmptyUploadDropzone({
         </p>
       </div>
     </div>
+    </ScrollAreaFill>
   );
 }

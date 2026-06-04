@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Chip } from "@/components/ui/chip";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
 import { pe } from "./projectM3Classes";
@@ -225,7 +226,8 @@ export function ProjectSidebar({
         />
       </header>
 
-      <nav className={pe.sidebarNav}>
+      <ScrollAreaFill className={cn(pe.sidebarNav, "p-2.5 md:p-3")}>
+        <nav className="flex flex-col gap-4">
         <NavSection
           title={t("sidebar.sections.data")}
           items={DATA_NAV}
@@ -250,7 +252,8 @@ export function ProjectSidebar({
           routeQuery={routeQuery}
           datasetImageCount={dataset.images.length}
         />
-      </nav>
+        </nav>
+      </ScrollAreaFill>
     </aside>
   );
 }
