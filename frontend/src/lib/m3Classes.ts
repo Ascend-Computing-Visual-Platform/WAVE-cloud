@@ -30,10 +30,9 @@ export const m3ButtonInteractiveClassName = cn(
 );
 
 /**
- * Material Design 3 按钮变体。
- * - `outlined` + `rounded`：工具栏筛选 / 次要操作（与 M3Select 触发器同壳层）
- * - `filled` / `tonal` + `pill`：主操作 / tonal 容器按钮
- * - `text`：低强调文字按钮
+ * Material Design 3 按钮 class（`m3ButtonVariants`）。
+ * - 可点击按钮请用 `@/components/ui/button`（药丸）；`M3Button` 为其兼容封装。
+ * - `m3ButtonOutlinedClassName` / `m3SelectTriggerClassName`：与 `Button` 一致的药丸壳层。
  */
 export const m3ButtonVariants = cva(
   cn(
@@ -69,16 +68,15 @@ export const m3ButtonVariants = cva(
         "icon-sm": "size-8 px-0 [&_svg:not([class*='size-'])]:size-3.5",
       },
       shape: {
-        /** 工具栏 / 筛选行（与 Select、Input 对齐） */
-        rounded: "rounded-[var(--radius-sm)]",
-        /** 标准 M3 药丸按钮 */
+        /** @deprecated 与 `pill` 相同，保留兼容 */
+        rounded: "rounded-full",
         pill: "rounded-full",
       },
     },
     defaultVariants: {
       variant: "outlined",
       size: "default",
-      shape: "rounded",
+      shape: "pill",
     },
   },
 );
@@ -89,7 +87,7 @@ export type M3ButtonVariantProps = VariantProps<typeof m3ButtonVariants>;
 export const m3ButtonOutlinedClassName = m3ButtonVariants({
   variant: "outlined",
   size: "default",
-  shape: "rounded",
+  shape: "pill",
 });
 
 /**
@@ -105,7 +103,7 @@ export {
 
 /** 工具栏控件壳层样式（输入框等） */
 export const m3ToolbarInputClassName = [
-  "h-9 min-w-0 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-background px-3 text-sm shadow-none transition-colors outline-none",
+  "h-9 min-w-0 rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm shadow-none transition-colors outline-none",
   "placeholder:text-muted-foreground",
   "focus-visible:border-2 focus-visible:border-primary",
   "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-38",
@@ -129,8 +127,7 @@ export const m3SegmentedItemActiveClassName = cn(
 /** M3 outlined select trigger (Font Awesome chevron; hide default Lucide icon). */
 export const m3SelectTriggerClassName = cn(
   m3ButtonControlShellClassName,
-  "h-9 px-3 text-sm",
-  "rounded-[var(--radius-sm)]",
+  "h-9 rounded-full px-3 text-sm",
   "min-w-[7.5rem] justify-between",
   "[&>svg.lucide-chevron-down]:hidden",
 );
@@ -154,7 +151,7 @@ export const m3SelectChevronClassName =
 /** M3 表面上的 DataGrid 样式（对齐 docs/ui.md，无 elevation） */
 export const m3Grid = {
   root: "flex w-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
-  main: "relative w-full min-h-0 flex-1 overflow-auto",
+  main: "relative w-full min-h-0 flex-1",
   columnHeaders:
     "sticky top-0 z-10 border-b border-[var(--outline-variant)] bg-[var(--surface-container-high)]",
   columnHeader:
