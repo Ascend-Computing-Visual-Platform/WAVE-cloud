@@ -317,7 +317,34 @@ def _detach_projects_from_folders(
             p.original_folder_path = folder_paths.get(p.folder_id)
         p.folder_id = None
         count += 1
+    if count:
+        db.flush()
     return count
+
+
+def _break_folder_parent_links(db: Session, folder_ids: list[int]) -> None:
+    """Detach self-references so folder rows can be hard-deleted under SQLite FK."""
+    if not folder_ids:
+        return
+    db.execute(
+        update(ProjectFolder)
+        .where(ProjectFolder.parent_id.in_(folder_ids))
+        .values(parent_id=None)
+    )
+    db.execute(
+        update(ProjectFolder)
+        .where(ProjectFolder.id.in_(folder_ids))
+        .values(parent_id=None)
+    )
+    db.flush()
+
+
+def _delete_folder_rows(db: Session, folder_ids: list[int]) -> int:
+    if not folder_ids:
+        return 0
+    db.execute(delete(ProjectFolder).where(ProjectFolder.id.in_(folder_ids)))
+    db.flush()
+    return len(folder_ids)
 
 
 def delete_folder(
@@ -353,29 +380,16 @@ def delete_folder(
             p.original_folder_path = folder_paths.get(p.folder_id)
             p.folder_id = None
             projects_archived += 1
+        if projects_archived:
+            db.flush()
         _detach_projects_from_folders(db, tree_ids, folder_paths=folder_paths)
         _purge_folder_permissions(db, tree_ids)
-        db.execute(
-            update(ProjectFolder)
-            .where(ProjectFolder.id.in_(tree_ids))
-            .values(parent_id=None)
-        )
         db.flush()
-        for folder_id in tree_ids:
-            row = db.get(ProjectFolder, folder_id)
-            if row:
-                row.parent_id = None
-        db.flush()
-        for folder_id in tree_ids:
-            row = db.get(ProjectFolder, folder_id)
-            if row:
-                db.delete(row)
-                folders_deleted += 1
+        _break_folder_parent_links(db, tree_ids)
+        folders_deleted = _delete_folder_rows(db, tree_ids)
     else:
         projects = (
-            db.execute(
-                select(Project).where(Project.folder_id == folder.id)
-            )
+            db.execute(select(Project).where(Project.folder_id == folder.id))
             .scalars()
             .all()
         )
@@ -387,6 +401,8 @@ def delete_folder(
                 if p.original_folder_path is None:
                     p.original_folder_path = _build_folder_path(db, folder.id)
                 p.folder_id = None
+        if projects_moved or projects:
+            db.flush()
         for child in (
             db.execute(
                 select(ProjectFolder).where(ProjectFolder.parent_id == folder.id)
@@ -396,8 +412,9 @@ def delete_folder(
         ):
             child.parent_id = folder.parent_id
         _purge_folder_permissions(db, [folder.id])
-        db.delete(folder)
-        folders_deleted = 1
+        db.flush()
+        _break_folder_parent_links(db, [folder.id])
+        folders_deleted = _delete_folder_rows(db, [folder.id])
 
     db.commit()
     return {
