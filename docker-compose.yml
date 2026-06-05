@@ -1,6 +1,9 @@
 # 开发编排：先复制 .env.example 为根目录 .env（compose 会加载 api 的 env_file）
+# 推荐：scripts/docker-dev.ps1（禁用 Compose 交互菜单，Ctrl+C 一次即可退出）
 services:
   api:
+    init: true
+    stop_grace_period: 8s
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -21,8 +24,9 @@ services:
       - "5000:5000"
     env_file:
       - .env
+    # 开发：数据目录绑定到仓库 backend/data（SQLite、上传图片 files/datasets/ 可直接在 IDE 查看）
     volumes:
-      - backend_data:/app/backend/data
+      - ./backend/data:/app/backend/data
     healthcheck:
       test:
         [
@@ -31,12 +35,15 @@ services:
           "-c",
           "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)",
         ]
-      interval: 5s
+      # 开发环境 API 通常数秒内就绪；过长 start_period 会拖慢 web 启动
+      interval: 15s
       timeout: 5s
-      retries: 12
-      start_period: 40s
+      retries: 5
+      start_period: 10s
 
   web:
+    init: true
+    stop_grace_period: 8s
     build:
       context: .
       dockerfile: frontend/Dockerfile
@@ -54,9 +61,7 @@ services:
       # 仅 Vite 开发服务器代理目标（容器内服务名）
       VITE_DEV_PROXY_TARGET: http://api:5000
       VITE_USE_MOCK: "false"
+    # 开发：API 容器启动后即可起 Vite；代理会在 API 就绪后自动连通
     depends_on:
       api:
-        condition: service_healthy
-
-volumes:
-  backend_data:
+        condition: service_started

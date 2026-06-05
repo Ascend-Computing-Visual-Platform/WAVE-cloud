@@ -117,19 +117,15 @@ export function AnnotationJobProgressBar({
 export function ColumnHelpButton({ label }: { label: string }) {
   const { t } = useTranslation("projects");
   return (
-    <div className="absolute right-2 top-2">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className="size-5 rounded-full text-muted-foreground shadow-none"
-        aria-label={t("annotateBoard.columnHelp", { label })}
-        title={t("annotateBoard.columnHelp", { label })}
-        onClick={() => toast.info(`${t("annotateBoard.columnHelp", { label })} - 功能开发中`)}
-      >
-        <i className="far fa-info-circle text-xs" aria-hidden />
-      </Button>
-    </div>
+    <button
+      type="button"
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground shadow-none transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
+      aria-label={t("annotateBoard.columnHelp", { label })}
+      title={t("annotateBoard.columnHelp", { label })}
+      onClick={() => toast.info(`${t("annotateBoard.columnHelp", { label })} - 功能开发中`)}
+    >
+      <i className="far fa-info-circle text-xs" aria-hidden />
+    </button>
   );
 }
 

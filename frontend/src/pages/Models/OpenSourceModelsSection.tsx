@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
-import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
+import { StaggerItem, StaggerList } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 import {
   MODEL_TASKS,

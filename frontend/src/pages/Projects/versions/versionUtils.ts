@@ -1,4 +1,8 @@
-import type { ProjectDataset } from "../shared/projectDatasetStore";
+import {
+  forEachAnnotationLabel,
+  projectAnnotationHasShapes,
+  type ProjectDataset,
+} from "../shared/projectDatasetStore";
 
 export type VersionWizardStep =
   | "images"
@@ -19,12 +23,8 @@ export function defaultVersionName(date = new Date()): string {
 
 export function countDatasetClasses(dataset: ProjectDataset): number {
   const labels = new Set<string>();
-  for (const results of Object.values(dataset.annotationsByImageId)) {
-    for (const result of results) {
-      for (const label of result.value.polygonlabels ?? []) {
-        if (label.trim()) labels.add(label.trim());
-      }
-    }
+  for (const entry of Object.values(dataset.annotationsByImageId)) {
+    forEachAnnotationLabel(entry, (label) => labels.add(label));
   }
   return labels.size;
 }
@@ -33,7 +33,7 @@ export function countAnnotatedImages(dataset: ProjectDataset): number {
   return dataset.images.filter(
     (img) =>
       img.annotated ||
-      (dataset.annotationsByImageId[img.id]?.length ?? 0) > 0,
+      projectAnnotationHasShapes(dataset.annotationsByImageId[img.id]),
   ).length;
 }
 

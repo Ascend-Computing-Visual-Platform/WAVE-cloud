@@ -49,21 +49,24 @@ export function AnnotateBoard({
     sortBy,
   );
   const datasetJobs = sortDatasetJobs(getDatasetJobs(projectSlug));
-  const annotatedImageCount = dataset.images.filter((img) => img.annotated).length;
+  const datasetImageCount = dataset.serverImageTotal ?? dataset.images.length;
 
   return (
     <div className="m3-annotate-board flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <AnnotateBoardHeader sortBy={sortBy} onSortChange={setSortBy} />
 
       <div className="m3-annotate-columns flex-1">
-        <section className="m3-annotate-column relative whitespace-normal">
-          <div className="flex flex-col items-center justify-center gap-1 pt-1">
-            <div className="flex flex-row items-baseline gap-1">
-              <h2 className={pe.titleSm}>{t("annotateBoard.columnUnassigned")}</h2>
+        <section className="m3-annotate-column whitespace-normal">
+          <div className="flex w-full min-w-0 items-start justify-between gap-2 pt-1">
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+              <div className="flex flex-row items-baseline gap-1">
+                <h2 className={pe.titleSm}>{t("annotateBoard.columnUnassigned")}</h2>
+              </div>
+              <span className="font-mono text-xs text-muted-foreground">
+                {t("annotateBoard.batch", { count: unassignedBatches.length })}
+              </span>
             </div>
-            <span className="font-mono text-xs text-muted-foreground">
-              {t("annotateBoard.batch", { count: unassignedBatches.length })}
-            </span>
+            <ColumnHelpButton label={t("annotateBoard.columnUnassigned")} />
           </div>
           <div className="m3-annotate-column-actions">
             <Button
@@ -91,7 +94,7 @@ export function AnnotateBoard({
               <span>{t("annotateBoard.viewUnassignedImages")}</span>
             </Button>
           </div>
-          <ScrollAreaFill className="flex min-h-0 flex-1 flex-col gap-3 whitespace-normal">
+          <ScrollAreaFill className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 whitespace-normal">
             {unassignedBatches.map((batch) => (
               <UnassignedBatchCard
                 key={batch.id}
@@ -101,18 +104,20 @@ export function AnnotateBoard({
               />
             ))}
           </ScrollAreaFill>
-          <ColumnHelpButton label={t("annotateBoard.columnUnassigned")} />
         </section>
 
-        <section className="m3-annotate-column relative">
-          <div className="flex flex-col items-center justify-center gap-0 py-1">
-            <h2 className={pe.titleSm}>{t("annotateBoard.columnAnnotating")}</h2>
-            <span className={cn(pe.sidebarBadge, "font-mono text-xs")}>
-              {t("annotateBoard.job", { count: annotatingBatches.length })}
-            </span>
+        <section className="m3-annotate-column">
+          <div className="flex w-full min-w-0 items-start justify-between gap-2 py-1">
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-0">
+              <h2 className={pe.titleSm}>{t("annotateBoard.columnAnnotating")}</h2>
+              <span className={cn(pe.sidebarBadge, "font-mono text-xs")}>
+                {t("annotateBoard.job", { count: annotatingBatches.length })}
+              </span>
+            </div>
+            <ColumnHelpButton label={t("annotateBoard.columnAnnotating")} />
           </div>
-          <ScrollAreaFill className="min-h-0 flex-1">
-            <div className="flex flex-col gap-3">
+          <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
+            <div className="flex min-w-0 w-full max-w-full flex-col gap-3">
               {annotatingBatches.map((batch) => (
                 <AnnotationJobCard
                   key={batch.id}
@@ -124,28 +129,30 @@ export function AnnotateBoard({
               ))}
             </div>
           </ScrollAreaFill>
-          <ColumnHelpButton label={t("annotateBoard.columnAnnotating")} />
         </section>
 
-        <section className="m3-annotate-column relative">
-          <div className="flex flex-col items-center justify-center gap-0 py-1">
-            <div className="flex flex-row items-baseline gap-1">
-              <h2 className={pe.titleSm}>{t("annotateBoard.columnDataset")}</h2>
+        <section className="m3-annotate-column">
+          <div className="flex w-full min-w-0 items-start justify-between gap-2 py-1">
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-0">
+              <div className="flex flex-row items-baseline gap-1">
+                <h2 className={pe.titleSm}>{t("annotateBoard.columnDataset")}</h2>
+              </div>
+              <span className="font-mono text-xs text-muted-foreground">
+                {t("annotateBoard.job", { count: datasetJobs.length })}
+              </span>
             </div>
-            <span className="font-mono text-xs text-muted-foreground">
-              {t("annotateBoard.job", { count: datasetJobs.length })}
-            </span>
+            <ColumnHelpButton label={t("annotateBoard.columnDataset")} />
           </div>
-          {annotatedImageCount > 0 ? (
+          {datasetImageCount > 0 ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="justify-start gap-2 text-primary hover:bg-primary/10"
+              className="min-w-0 w-full justify-start gap-2 text-primary hover:bg-primary/10"
               onClick={onSeeAllDataset}
             >
               <i className="far fa-images text-xs" aria-hidden />
-              {t("annotateBoard.seeAllImages", { count: annotatedImageCount })}
+              {t("annotateBoard.seeAllImages", { count: datasetImageCount })}
             </Button>
           ) : null}
           {datasetJobs.length === 0 ? (
@@ -153,8 +160,8 @@ export function AnnotateBoard({
               {t("annotateBoard.datasetEmptyHint")}
             </p>
           ) : (
-            <ScrollAreaFill className="min-h-0 flex-1">
-              <div className="flex flex-col gap-4">
+            <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
+              <div className="flex min-w-0 w-full max-w-full flex-col gap-4">
                 {datasetJobs.map((job) => (
                   <DatasetJobCard
                     key={job.id}
@@ -167,7 +174,6 @@ export function AnnotateBoard({
               </div>
             </ScrollAreaFill>
           )}
-          <ColumnHelpButton label={t("annotateBoard.columnDataset")} />
         </section>
       </div>
     </div>

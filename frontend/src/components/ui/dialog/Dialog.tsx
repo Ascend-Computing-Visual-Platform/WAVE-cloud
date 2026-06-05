@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { motionOverlayBackdrop, motionDialogContent } from "@/lib/motionClasses"
+import { motionOverlayBackdrop, motionDialogContent } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
@@ -74,15 +74,13 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className="absolute top-2 right-2"
-              size="icon-sm"
+            <button
+              type="button"
+              className="absolute top-2 right-2 z-10 flex size-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-primary transition-colors hover:bg-[var(--state-hover)]"
             >
-              <XIcon
-              />
+              <XIcon className="size-4" />
               <span className="sr-only">{t("close")}</span>
-            </Button>
+            </button>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

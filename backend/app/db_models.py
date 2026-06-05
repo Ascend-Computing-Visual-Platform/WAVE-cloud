@@ -112,6 +112,14 @@ class DatasetImage(Base):
         String(1024)
     )  # OBS key or local relative path
     content_type: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # 标签：JSON 数组，如 ["cat", "dog"]
+    tags_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 元数据：JSON 对象，如 {"width": 800, "height": 600, "source": "camera1"}
+    meta_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 数据集划分：train / val / test / unlabeled
+    split: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    # 标记为空图（无标注对象）
+    is_empty: Mapped[bool] = mapped_column(default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -455,6 +463,43 @@ class Project(Base):
     )
 
 
+class ProjectVersion(Base):
+    """项目数据集版本 — 对 Roboflow Generate 的版本快照。"""
+
+    __tablename__ = "project_versions"
+    __table_args__ = (
+        UniqueConstraint("project_id", "version_num", name="uq_project_version_num"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    version_num: Mapped[int] = mapped_column(Integer)  # v1, v2, …
+    name: Mapped[str] = mapped_column(String(256))
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(32), default="ready"
+    )  # creating|ready|failed
+    image_count: Mapped[int] = mapped_column(Integer, default=0)
+    class_count: Mapped[int] = mapped_column(Integer, default=0)
+    train_count: Mapped[int] = mapped_column(Integer, default=0)
+    valid_count: Mapped[int] = mapped_column(Integer, default=0)
+    test_count: Mapped[int] = mapped_column(Integer, default=0)
+    resize_strategy: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )  # e.g. "stretch_512x512"
+    preprocessing_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    augmentation_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    image_ids_json: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # JSON array of image IDs included
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class ProjectCollaborator(Base):
     __tablename__ = "project_collaborators"
     __table_args__ = (
@@ -586,4 +631,21 @@ class SystemLog(Base):
     )  # backend|frontend
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class UserPreference(Base):
+    """用户偏好设置 — 键值对存储用户级别的配置。"""
+
+    __tablename__ = "user_preferences"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_user_preference_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    key: Mapped[str] = mapped_column(String(128), index=True)
+    value_json: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

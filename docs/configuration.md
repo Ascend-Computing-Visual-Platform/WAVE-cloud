@@ -111,7 +111,7 @@ flowchart LR
 **api 服务**：
 
 - `env_file: .env`
-- 卷 `backend_data:/app/backend/data`（持久化 SQLite 与本地文件）
+- 开发 Compose 绑定 `./backend/data:/app/backend/data`（SQLite 与 `files/datasets/` 在仓库 `backend/data/`）
 
 **web 服务**：
 

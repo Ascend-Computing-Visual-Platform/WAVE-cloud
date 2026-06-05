@@ -1,9 +1,29 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   buildUploadDuplicateCheckSet,
+  chunkUploadItems,
+  estimateImportRemainingMs,
+  estimateUploadRemainingMs,
+  formatRemainingDuration,
+  markAllUploadComplete,
+  markInitialUploadBatch,
   normalizeUploadFileName,
   partitionUploadFilesByDuplicate,
+  setUploadSimulationModeForTests,
+  startNextUploadBatch,
+  type UploadFileItem,
 } from "@/pages/Projects/upload/uploadPageUtils";
+
+function mockUploadItem(status: UploadFileItem["status"], progress = 0): UploadFileItem {
+  return {
+    id: crypto.randomUUID(),
+    file: new File(["x"], "a.jpg", { type: "image/jpeg" }),
+    previewUrl: "blob:mock",
+    annotated: false,
+    status,
+    progress,
+  };
+}
 
 describe("normalizeUploadFileName", () => {
   it("uses basename and lowercases", () => {
@@ -31,5 +51,87 @@ describe("partitionUploadFilesByDuplicate", () => {
     const { unique, duplicates } = partitionUploadFilesByDuplicate(files, existing);
     expect(unique).toHaveLength(1);
     expect(duplicates).toHaveLength(0);
+  });
+});
+
+describe("chunkUploadItems", () => {
+  it("splits items into fixed-size batches", () => {
+    expect(chunkUploadItems([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunkUploadItems([], 3)).toEqual([]);
+  });
+});
+
+describe("remaining time estimates", () => {
+  afterEach(() => {
+    setUploadSimulationModeForTests("auto");
+  });
+
+  it("estimates import queue in instant simulation mode", () => {
+    setUploadSimulationModeForTests("instant");
+    expect(estimateImportRemainingMs(0, 0)).toBe(0);
+    expect(estimateImportRemainingMs(25, 3)).toBeGreaterThan(0);
+  });
+
+  it("estimates backend upload from pending file count", () => {
+    setUploadSimulationModeForTests("instant");
+    const pending = Array.from({ length: 100 }, () => mockUploadItem("ready"));
+    expect(estimateUploadRemainingMs(pending)).toBeGreaterThan(20_000);
+    expect(estimateUploadRemainingMs([mockUploadItem("complete")])).toBe(0);
+  });
+
+  it("estimates import queue from batch size and process duration", () => {
+    setUploadSimulationModeForTests("simulated");
+    expect(estimateImportRemainingMs(0, 0)).toBe(0);
+    expect(estimateImportRemainingMs(10, 0)).toBeGreaterThan(0);
+    expect(estimateImportRemainingMs(25, 3)).toBeGreaterThan(estimateImportRemainingMs(10, 0));
+  });
+
+  it("estimates upload queue from in-flight and waiting files", () => {
+    setUploadSimulationModeForTests("simulated");
+    const uploading = [
+      mockUploadItem("uploading", 40),
+      mockUploadItem("uploading", 60),
+    ];
+    const waiting = [mockUploadItem("ready"), mockUploadItem("ready"), mockUploadItem("ready")];
+    const estimate = estimateUploadRemainingMs([...uploading, ...waiting]);
+    expect(estimate).toBeGreaterThanOrEqual(800);
+    expect(estimateUploadRemainingMs([mockUploadItem("complete")])).toBe(0);
+  });
+
+  it("formats remaining duration for display", () => {
+    expect(formatRemainingDuration(400)).toBe("即将完成");
+    expect(formatRemainingDuration(5000)).toBe("约 5 秒");
+    expect(formatRemainingDuration(125000)).toBe("约 3 分钟");
+  });
+});
+
+describe("upload batch helpers", () => {
+  it("starts only the first batch as uploading", () => {
+    const files = [
+      mockUploadItem("ready"),
+      mockUploadItem("ready"),
+      mockUploadItem("ready"),
+    ];
+    const next = markInitialUploadBatch(files, 2);
+    expect(next.filter((f) => f.status === "uploading")).toHaveLength(2);
+    expect(next.filter((f) => f.status === "ready")).toHaveLength(1);
+  });
+
+  it("starts next batch when current batch finished", () => {
+    const files = [
+      mockUploadItem("complete"),
+      mockUploadItem("complete"),
+      mockUploadItem("ready"),
+      mockUploadItem("ready"),
+    ];
+    const next = startNextUploadBatch(files, 2);
+    expect(next.filter((f) => f.status === "uploading")).toHaveLength(2);
+    expect(next.filter((f) => f.status === "ready")).toHaveLength(0);
+  });
+
+  it("marks all files complete for instant upload", () => {
+    const files = [mockUploadItem("ready"), mockUploadItem("uploading", 30)];
+    const next = markAllUploadComplete(files);
+    expect(next.every((f) => f.status === "complete" && f.progress === 100)).toBe(true);
   });
 });

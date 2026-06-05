@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MotionFade } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
 export function EmptyStateHero({
@@ -19,7 +20,7 @@ export function EmptyStateHero({
   descriptionClassName?: string;
 }) {
   return (
-    <div
+    <MotionFade
       className={cn(
         "flex flex-col items-center justify-center gap-3 px-4 py-8 text-center",
         className,
@@ -33,6 +34,6 @@ export function EmptyStateHero({
         <p className={cn("max-w-[280px]", descriptionClassName)}>{description}</p>
       ) : null}
       {action}
-    </div>
+    </MotionFade>
   );
 }

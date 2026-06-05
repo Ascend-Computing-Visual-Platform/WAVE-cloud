@@ -3,15 +3,20 @@ import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import type { ProjectImage } from "../shared/projectDatasetStore";
+import { DatasetAnnotationThumb } from "../dataset/DatasetAnnotationThumb";
 
 export function BatchImagePreviewLightbox({
   image,
   onClose,
   onDelete,
+  showAnnotations = false,
+  annotationData,
 }: {
   image: ProjectImage;
   onClose: () => void;
   onDelete?: () => void;
+  showAnnotations?: boolean;
+  annotationData?: unknown;
 }) {
   const { t } = useTranslation("projects");
 
@@ -46,11 +51,14 @@ export function BatchImagePreviewLightbox({
 
       <div className="pointer-events-auto relative z-10 flex h-full w-full items-center justify-center p-6 md:p-12">
         <div className="relative h-full max-w-[min(90vw,100%)] bg-[var(--surface-container-high)]">
-          <img
-            data-testid="SOURCE_IMAGE"
+          <DatasetAnnotationThumb
             src={image.previewUrl}
             alt={image.name}
-            className="h-full w-full object-contain"
+            annotationData={annotationData}
+            showAnnotations={showAnnotations}
+            fit="contain"
+            className="h-full w-full"
+            imgClassName="h-full w-full"
           />
 
           <button

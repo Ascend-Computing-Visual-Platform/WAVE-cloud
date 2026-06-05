@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MotionRippleLayer } from "@/components/ui/motion/MotionRippleLayer";
+import { MotionStateLayer } from "@/components/ui/motion/MotionStateLayer";
+import { useMotionPressable } from "@/components/ui/motion/useMotionPressable";
+import {
+  motionPressScaleClass,
+  motionRippleContainerClass,
+  motionSurfaceStateLayerClass,
+} from "@/components/ui/motion/motion-presets";
 import { cn } from "@/lib/utils";
 import { isPathPrefixActive } from "./isPathPrefixActive";
 import { ShellListMenuItem } from "./ShellListMenuItem";
@@ -75,6 +83,16 @@ export function ShellNavMenuItem({
     matchPaths,
     items,
   );
+  const {
+    enabled: rippleEnabled,
+    ripples,
+    onPointerDown,
+    onPointerUp,
+    onPointerLeave,
+    onPointerCancel,
+    pressProps,
+    color: rippleColor,
+  } = useMotionPressable({ color: "var(--foreground)" });
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -88,11 +106,21 @@ export function ShellNavMenuItem({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className={cn(shellNavLinkClass(active || open, "group"))}
+            className={cn(
+              shellNavLinkClass(active || open, "group"),
+              motionRippleContainerClass,
+              motionPressScaleClass,
+            )}
             aria-haspopup="menu"
             aria-expanded={open}
             aria-label={label}
+            {...pressProps}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerLeave={onPointerLeave}
+            onPointerCancel={onPointerCancel}
           >
+            <MotionStateLayer className={motionSurfaceStateLayerClass} />
             <i className={shellNavItemIconClass(icon)} aria-hidden />
             <span className={shellNavItemLabelClass}>{label}</span>
             <i
@@ -102,6 +130,9 @@ export function ShellNavMenuItem({
               )}
               aria-hidden
             />
+            {rippleEnabled ? (
+              <MotionRippleLayer ripples={ripples} color={rippleColor} />
+            ) : null}
           </button>
         </DropdownMenuTrigger>
         <ShellMenuPanel anchor="right start" variant={panelVariant}>

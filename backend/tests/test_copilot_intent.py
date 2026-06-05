@@ -34,7 +34,7 @@ def test_pipeline_vs_workflow_without_action() -> None:
 
 
 def test_parse_workflow_intent_create() -> None:
-    intent = parse_workflow_intent('创建一个名为「检测流」的工作流')
+    intent = parse_workflow_intent("创建一个名为「检测流」的工作流")
     assert intent["wants_create"] is True
     assert intent["wants_list"] is False
 
@@ -64,4 +64,7 @@ def test_resolve_step_route_finish_when_done() -> None:
 
 
 def test_resolve_step_route_next_dataset() -> None:
-    assert _resolve_step_route({"steps": ["dataset", "train"], "step_index": 0}) == "dataset"
+    assert (
+        _resolve_step_route({"steps": ["dataset", "train"], "step_index": 0})
+        == "dataset"
+    )

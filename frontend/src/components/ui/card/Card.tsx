@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { MotionPressable, MotionStateLayer } from "@/components/ui/motion";
+import { motionSurfaceStateLayerClass } from "@/components/ui/motion/motion-presets";
 import { cn } from "@/lib/utils";
 
 /** M3 elevated surface card (legacy API: optional `padding` prop). */
@@ -6,20 +8,41 @@ export function Card({
   children,
   className = "",
   padding = true,
+  interactive = false,
+  onClick,
+  ...pressableProps
 }: {
   children: ReactNode;
   className?: string;
   padding?: boolean;
-}) {
+  interactive?: boolean;
+  onClick?: ComponentProps<"div">["onClick"];
+} & Omit<ComponentProps<"div">, "children" | "className" | "onClick">) {
+  const cardClassName = cn(
+    "flex flex-col gap-4 rounded-lg border border-border bg-card text-card-foreground shadow-none",
+    padding ? "p-6" : "",
+    interactive && "group/motion cursor-pointer",
+    className,
+  );
+
+  if (interactive) {
+    return (
+      <MotionPressable
+        data-slot="card"
+        className={cardClassName}
+        onClick={onClick}
+        role={onClick ? "button" : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        {...pressableProps}
+      >
+        <MotionStateLayer className={motionSurfaceStateLayerClass} />
+        {children}
+      </MotionPressable>
+    );
+  }
+
   return (
-    <div
-      data-slot="card"
-      className={cn(
-        "flex flex-col gap-4 rounded-lg border border-border bg-card text-card-foreground shadow-none",
-        padding ? "p-6" : "",
-        className,
-      )}
-    >
+    <div data-slot="card" className={cardClassName}>
       {children}
     </div>
   );

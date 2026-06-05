@@ -35,6 +35,18 @@ docker compose up --build
 docker compose up --build -d
 ```
 
+前台开发（推荐，Ctrl+C 一次即可退出，无底部交互菜单）：
+
+```bash
+# Windows PowerShell
+./scripts/docker-dev.ps1 --build
+
+# Linux / macOS
+./scripts/docker-dev.sh --build
+```
+
+若直接 `docker compose up`，新版 Compose 会在停止后显示 `v/o/w/d` 菜单并占用终端，需再按一次 Ctrl+C 或输入 `d` 分离。
+
 **访问**：
 
 | 场景 | 前端（Vite） | 后端 API |
@@ -42,7 +54,7 @@ docker compose up --build -d
 | 本机开发访问 | [http://127.0.0.1:5173](http://127.0.0.1:5173) | [http://127.0.0.1:5000](http://127.0.0.1:5000) |
 | 远程访问服务器 | `http://<server-ip>:5173` | `http://<server-ip>:5000` |
 
-停止并移除容器（保留 `backend_data` 卷中的 SQLite 等数据）：
+停止并移除容器（开发数据在 `backend/data/`，由绑定挂载保留）：
 
 ```bash
 docker compose down

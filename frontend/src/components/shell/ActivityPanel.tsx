@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { MotionSlide } from "@/components/ui/motion";
 import { listActivity, type ActivityItem } from "@/api/activity";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
@@ -55,7 +56,9 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
-          <ActivityList items={items} loading={loading} />
+          <MotionSlide direction="bottom" duration="short">
+            <ActivityList items={items} loading={loading} />
+          </MotionSlide>
         </PopoverContent>
       </Popover>
     );
@@ -77,7 +80,9 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </PopoverTrigger>
         </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
-          <ActivityList items={items} loading={loading} />
+          <MotionSlide direction="left" duration="short">
+            <ActivityList items={items} loading={loading} />
+          </MotionSlide>
         </PopoverContent>
       </Popover>
     </div>

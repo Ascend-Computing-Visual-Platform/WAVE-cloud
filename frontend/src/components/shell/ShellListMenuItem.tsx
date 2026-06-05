@@ -40,7 +40,12 @@ export function ShellListMenuItem({
         to={to}
         role="menuitem"
         className={({ isActive }) =>
-          shellListItemClass({ active: active ?? isActive, disabled, danger, className })
+          shellListItemClass({
+            active: active ?? isActive,
+            disabled,
+            danger,
+            className,
+          })
         }
       >
         {iconEl}

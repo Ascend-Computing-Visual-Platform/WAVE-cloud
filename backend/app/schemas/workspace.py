@@ -92,3 +92,19 @@ class CustomRoleUpdate(BaseModel):
     name: str | None = None
     description: str | None = None
     permissions: dict[str, Any] | None = None
+
+
+class VersionCreate(BaseModel):
+    name: str
+    notes: str | None = None
+    image_ids: list[str] = []
+    train_ratio: float = 0.8
+    valid_ratio: float = 0.1
+    test_ratio: float = 0.1
+    # 按帧数拆分 (可选, 优先于 ratio)
+    train_frames: int | None = None
+    valid_frames: int | None = None
+    test_frames: int | None = None
+    resize_strategy: str = "stretch_512x512"
+    preprocessing: list[dict[str, Any]] | None = None
+    augmentation: list[dict[str, Any]] | None = None
