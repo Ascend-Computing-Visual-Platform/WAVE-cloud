@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from app.config import get_settings
@@ -81,17 +83,15 @@ def test_extract_json_from_llm_content() -> None:
     assert extract_json_from_llm_content(plain) == '{"ok": true}'
 
 
-@pytest.mark.asyncio
-async def test_test_llm_connection_without_config() -> None:
+def test_test_llm_connection_without_config() -> None:
     from app.copilot.llm import test_llm_connection
 
-    result = await test_llm_connection()
+    result = asyncio.run(test_llm_connection())
     assert result["ok"] is False
     assert "未配置" in result["error"]
 
 
-@pytest.mark.asyncio
-async def test_test_llm_connection_success(
+def test_test_llm_connection_success(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.copilot.llm import test_llm_connection
@@ -107,7 +107,7 @@ async def test_test_llm_connection_success(
         _fake_prompt,
     )
 
-    result = await test_llm_connection()
+    result = asyncio.run(test_llm_connection())
     assert result["ok"] is True
     assert result["reply"] == "ok"
     assert result["config"]["base_url"] == "https://example.com/v1"
