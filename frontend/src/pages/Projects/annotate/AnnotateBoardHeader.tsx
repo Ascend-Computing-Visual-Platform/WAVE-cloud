@@ -14,13 +14,7 @@ export function AnnotateBoardHeader({
 }) {
   const { t } = useTranslation("projects");
   return (
-    <header
-      className={cn(
-        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-6",
-        pe.outline,
-        "bg-card",
-      )}
-    >
+    <header className={cn(pe.pageHeader, "justify-between")}>
       <div className="flex items-center gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
           <i className="far fa-object-group" aria-hidden />
