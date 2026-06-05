@@ -1,22 +1,43 @@
 import { cva } from "class-variance-authority"
 
+/** 各 variant 的 M3 state layer（叠在底色上，不改变按钮自身 background） */
+export const buttonStateLayerClass = {
+  default:
+    "group-hover/motion:bg-primary-foreground/8 group-data-[pressed=true]/motion:bg-primary-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+  outline:
+    "group-hover/motion:bg-[var(--state-hover)] group-data-[pressed=true]/motion:bg-[var(--state-pressed)] group-data-[pressed=true]/motion:opacity-100",
+  secondary:
+    "group-hover/motion:bg-secondary-foreground/8 group-data-[pressed=true]/motion:bg-secondary-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+  tonal:
+    "group-hover/motion:bg-secondary-foreground/8 group-data-[pressed=true]/motion:bg-secondary-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+  ghost:
+    "group-hover/motion:bg-[var(--state-hover)] group-data-[pressed=true]/motion:bg-[var(--state-pressed)] group-data-[pressed=true]/motion:opacity-100",
+  destructive:
+    "group-hover/motion:bg-destructive-foreground/8 group-data-[pressed=true]/motion:bg-destructive-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+  link: "",
+} as const
+
+export const buttonRippleColorClass = {
+  default: "currentColor",
+  outline: "var(--foreground)",
+  secondary: "currentColor",
+  tonal: "currentColor",
+  ghost: "var(--foreground)",
+  destructive: "currentColor",
+  link: "currentColor",
+} as const
+
 export const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium tracking-wide whitespace-nowrap transition-[background-color,color] duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/motion isolate inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium tracking-wide whitespace-nowrap transition-[color,transform,opacity,box-shadow] duration-200 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground shadow-none hover:bg-[var(--primary-interactive-hover)] active:bg-[var(--primary-interactive-active)]",
-        outline:
-          "border-border bg-transparent text-primary hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]",
-        secondary:
-          "bg-secondary text-secondary-foreground shadow-none hover:bg-[var(--secondary-interactive-hover)] active:bg-[var(--secondary-interactive-active)]",
-        tonal:
-          "bg-secondary text-secondary-foreground shadow-none hover:bg-[var(--secondary-interactive-hover)] active:bg-[var(--secondary-interactive-active)]",
-        ghost:
-          "text-primary hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]",
-        destructive:
-          "bg-destructive text-destructive-foreground shadow-none hover:bg-[var(--destructive-interactive-hover)] active:bg-[var(--destructive-interactive-active)]",
+        default: "bg-primary text-primary-foreground shadow-none",
+        outline: "border-border bg-transparent text-primary",
+        secondary: "bg-secondary text-secondary-foreground shadow-none",
+        tonal: "bg-secondary text-secondary-foreground shadow-none",
+        ghost: "text-primary",
+        destructive: "bg-destructive text-destructive-foreground shadow-none",
         link: "!rounded-none text-primary underline-offset-4 hover:underline",
       },
       size: {
