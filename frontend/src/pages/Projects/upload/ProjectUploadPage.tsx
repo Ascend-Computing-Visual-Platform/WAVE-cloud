@@ -12,10 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
-import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
 import {
   EmptyUploadDropzone,
@@ -338,8 +336,7 @@ export function ProjectUploadPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ShellSecondarySidebar>
-        <ProjectSidebar
+      <ProjectSidebar
           projectName={resolvedProject.name}
           projectId={resolvedProject.id}
           projectType={projectType}
@@ -350,7 +347,6 @@ export function ProjectUploadPage() {
           updatedAt={resolvedProject.updated_at}
           onMetaChange={handleProjectMetaChange}
         />
-      </ShellSecondarySidebar>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header
@@ -460,14 +456,13 @@ export function ProjectUploadPage() {
             </div>
 
             {!hasFiles ? (
-              <ScrollAreaFill
+              <aside
                 className={cn(
-                  "flex shrink-0 flex-col border-t lg:w-[min(100%,320px)] lg:border-t-0 lg:border-l",
+                  "flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t p-4 md:p-6 lg:w-[min(100%,320px)] lg:border-t-0 lg:border-l",
                   pe.outline,
                   pe.surfaceHigh,
                 )}
               >
-                <aside className="flex flex-col gap-4 p-4 md:p-6">
                 <p className="text-base font-medium text-foreground">还没有数据？</p>
                 <UploadAsideCard
                   icon="fa-mobile"
@@ -519,8 +514,7 @@ export function ProjectUploadPage() {
                     了解更多
                   </Button>
                 </UploadAsideCard>
-                </aside>
-              </ScrollAreaFill>
+              </aside>
             ) : null}
           </div>
         </div>
