@@ -4,7 +4,7 @@ import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { motionOverlayBackdrop, motionDialogContent } from "@/lib/motionClasses"
+import { motionOverlayBackdrop, motionDialogContent } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 
 function AlertDialog({
