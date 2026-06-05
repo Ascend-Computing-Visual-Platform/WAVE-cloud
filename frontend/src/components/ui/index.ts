@@ -38,6 +38,7 @@ export * from "./json-viewer";
 export * from "./label";
 export * from "./layout";
 export * from "./menu";
+export * from "./motion";
 export * from "./line-tabs";
 export * from "./m3-button";
 export * from "./popover";
