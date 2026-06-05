@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 # Pillow 在运行时按需导入, 允许在未安装时优雅降级
 try:
-    from PIL import Image, ImageOps, ImageFilter
+    from PIL import Image, ImageOps
+
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
@@ -82,6 +83,7 @@ def validate_preprocessing_steps(steps: list[dict[str, Any]]) -> list[str]:
 # 预处理执行
 # ---------------------------------------------------------------------------
 
+
 def apply_preprocessing_to_image(
     img_bytes: bytes,
     steps: list[dict[str, Any]],
@@ -116,7 +118,9 @@ def apply_preprocessing_to_image(
 
     buf = io.BytesIO()
     fmt = img.format or "PNG"
-    save_fmt = "PNG" if fmt.upper() not in ("JPEG", "JPG", "PNG", "WEBP") else fmt.upper()
+    save_fmt = (
+        "PNG" if fmt.upper() not in ("JPEG", "JPG", "PNG", "WEBP") else fmt.upper()
+    )
     if save_fmt == "JPEG" and img.mode == "RGBA":
         img = img.convert("RGB")
     img.save(buf, format=save_fmt)
@@ -151,6 +155,7 @@ def _apply_contrast(img: Image.Image, step: dict[str, Any]) -> Image.Image:
 # 随机采样
 # ---------------------------------------------------------------------------
 
+
 def apply_random_sample(
     image_ids: list[str],
     ratio: float = 0.5,
@@ -165,6 +170,7 @@ def apply_random_sample(
 # ---------------------------------------------------------------------------
 # 数据集拆分
 # ---------------------------------------------------------------------------
+
 
 def split_dataset(
     image_ids: list[str],
@@ -194,7 +200,6 @@ def split_dataset(
     total = len(ids)
     train_n = int(total * train_ratio)
     valid_n = int(total * valid_ratio)
-    test_n = total - train_n - valid_n
 
     return {
         "train": ids[:train_n],
@@ -245,8 +250,6 @@ def split_dataset_by_frame_count(
     else:
         train_n = min(train_frames, total)
         valid_n = min(valid_frames, total - train_n)
-
-    test_n = total - train_n - valid_n
 
     return {
         "train": ids[:train_n],
