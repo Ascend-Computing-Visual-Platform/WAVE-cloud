@@ -1,4 +1,4 @@
-﻿/* M3 Navigation Drawer / Rail shell */
+/* M3 Navigation Drawer / Rail shell */
 .shell-nav {
   --shell-nav-width-expanded: 12.5rem;
   --shell-nav-width-collapsed: 3.25rem;
@@ -263,7 +263,7 @@
 .shell-nav-collapse-icon {
   display: block;
   transform: rotate(0deg);
-  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--motion-duration-short) var(--motion-easing-standard);
   will-change: transform;
 }
 

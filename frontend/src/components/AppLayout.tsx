@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Outlet, useLocation } from "react-router-dom";
-import { PageTransition } from "@/components/motion/PageTransition";
+import { PageTransition } from "@/components/ui/motion";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ShellNav } from "@/components/shell/ShellNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
@@ -66,6 +66,17 @@ export function AppLayout() {
     }
     setAutoCollapsed(pathnameHasSecondarySidebar(location.pathname));
   }, [location.pathname, showShellNav, setAutoCollapsed]);
+
+  useEffect(() => {
+    document.documentElement.classList.add("motion-route-enter");
+    const frame = requestAnimationFrame(() => {
+      document.documentElement.classList.remove("motion-route-enter");
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      document.documentElement.classList.remove("motion-route-enter");
+    };
+  }, [location.pathname, location.search, location.hash]);
 
   const mainClassName =
     fullscreen || projectsPage
