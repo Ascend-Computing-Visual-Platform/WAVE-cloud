@@ -4,7 +4,7 @@ import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { motionOverlayContent } from "@/lib/motionClasses"
+import { motionOverlayContent } from "@/components/ui/motion"
 
 function TooltipProvider({
   delayDuration = 0,
