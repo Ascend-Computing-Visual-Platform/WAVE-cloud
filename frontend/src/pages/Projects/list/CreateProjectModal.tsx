@@ -97,13 +97,7 @@ export function CreateProjectModal({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <header
-        className={cn(
-          "flex shrink-0 items-center gap-3 border-b px-4 py-4 md:px-6",
-          pe.outline,
-          "bg-card",
-        )}
-      >
+      <header className={pe.pageHeader}>
         <Button
           type="button"
           variant="ghost"
