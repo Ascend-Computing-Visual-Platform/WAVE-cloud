@@ -21,7 +21,9 @@ def test_validate_preprocessing_steps_rejects_unknown_type() -> None:
 
 
 def test_validate_preprocessing_steps_rejects_invalid_resize_size() -> None:
-    errors = validate_preprocessing_steps([{"type": "resize", "width": 8, "height": 512}])
+    errors = validate_preprocessing_steps(
+        [{"type": "resize", "width": 8, "height": 512}]
+    )
     assert any("尺寸" in e for e in errors)
 
 
