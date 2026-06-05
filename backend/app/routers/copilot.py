@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.copilot.llm import llm_status, test_llm_connection
 from app.copilot.runner import run_approval_resume, run_message_turn, stream_sse_events
 from app.database import get_db
 from app.db_models import CopilotSession, User
@@ -39,6 +40,11 @@ class SessionRename(BaseModel):
     goal_text: str
 
 
+class LlmTestBody(BaseModel):
+    provider: str | None = None
+    model: str | None = None
+
+
 def _get_owned_session(db: Session, user: User, session_id: str) -> CopilotSession:
     sess = db.get(CopilotSession, session_id)
     if not sess or sess.owner_id != user.id:
@@ -49,6 +55,24 @@ def _get_owned_session(db: Session, user: User, session_id: str) -> CopilotSessi
 def _check_enabled() -> None:
     if not get_settings().copilot_enabled:
         raise HTTPException(status_code=503, detail="Copilot 未启用")
+
+
+@router.get("/llm/status")
+def get_llm_status(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _check_enabled()
+    return {"ok": True, "data": llm_status()}
+
+
+@router.post("/llm/test")
+async def post_llm_test(
+    body: LlmTestBody,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _check_enabled()
+    result = await test_llm_connection(provider=body.provider, model=body.model)
+    return {"ok": result.get("ok", False), "data": result}
 
 
 @router.get("/sessions")
