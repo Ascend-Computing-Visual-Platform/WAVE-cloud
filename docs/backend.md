@@ -127,11 +127,14 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
 | POST | `/api/jobs/` | Bearer | 创建训练任务 |
 | GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
+| GET | `/api/jobs/{job_id}/checkpoints` | Bearer | 列出该任务 checkpoint 对象（OBS 前缀或本地 fallback） |
 | PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
 | POST | `/api/jobs/{job_id}/start` | Bearer | 控制面：标记本地任务 `running`（不启训练进程） |
 | POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
 | POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
 | POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |
+| GET | `/api/deploy/cloud/status` | Bearer | 后端 B 华为云 OBS / STS / ModelArts / SWR / FunctionGraph 就绪状态 |
+| POST | `/api/deploy/cloud/sts` | Bearer | STS 临时凭证契约；当前安全返回 `501`，不下发 AK/SK |
 | POST | `/api/model/dsl/translate` | **无** | DSL → stub PyTorch |
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |

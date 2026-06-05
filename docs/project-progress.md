@@ -176,7 +176,7 @@ flowchart LR
 | Agent 拉 CodeArts / 缓存 OBS | 🔴 | 未实现 |
 | Docker 训练 + 日志/指标 | 🔴 | 无容器编排 |
 | 指标/日志 → 网页 | 🟢 | HTTP 上报 → Socket；监控页选任务过滤；`agent_ingest_demo.py` 可演示 |
-| checkpoint 异步上传 OBS | 🔴 | 迁移时仅生成 checkpoint **URI 字段**，无实际上传 |
+| checkpoint 异步上传 OBS | 🟡 | 迁移时生成 checkpoint **URI 字段**；第三周新增 `/api/jobs/{id}/checkpoints` 对 OBS 前缀 / 本地 fallback 列表查询，实际训练上传仍待 Agent |
 | 边缘推理原理验证 | 🟡 | 已在 Ascend 310B4 上验证 4 个视觉模型 OM 推理性能；尚未接入后端任务 API 或桌面 Agent |
 
 **完成度：~42%**
@@ -200,9 +200,9 @@ flowchart LR
 
 | 要求 | 状态 | 现状 |
 |------|------|------|
-| 后端统一签发、禁止 Agent 硬编码 AK/SK | 🟡 | 应用 **JWT** + **媒体短期 token**；Agent 使用 **`JOB_AGENT_SECRET`**（非 OBS 临时密钥） |
-| 短期 Token ≤1h、可刷新 | 🟡 | JWT 可配置 `jwt_expire_minutes`；**无 OBS 路径级 STS 下发给 Agent** |
-| 最小权限 OBS 路径 | 🔴 | 未实现细粒度 STS |
+| 后端统一签发、禁止 Agent 硬编码 AK/SK | 🟡 | 应用 **JWT** + **媒体短期 token**；第三周新增 `/api/deploy/cloud/sts` 契约接口，当前安全 `501`，不下发 AK/SK |
+| 短期 Token ≤1h、可刷新 | 🟡 | STS 契约限制 `ttl_seconds` 到 60~3600；真实 IAM STS adapter 未接入 |
+| 最小权限 OBS 路径 | 🟡 | STS 契约限定 `wave/jobs/{job_id}/checkpoints/`，真实策略签发待实现 |
 
 ### 5.2 网络状态机 (4.2)
 
@@ -219,7 +219,7 @@ flowchart LR
 |------|------|------|
 | DB 元数据 | 🟢 | `TrainingJob.git_commit`, `db_meta_version`, `obs_checkpoint_key` |
 | CodeArts Commit | 🟡 | 字段预留；**无自动写 Repo 与对齐事务** |
-| OBS 权重 | 🟡 | `obs_checkpoint_key` 在 migrate 时生成 URI；**无实际上传与校验** |
+| OBS 权重 | 🟡 | `obs_checkpoint_key` 在 migrate 时生成 URI；第三周新增 checkpoint 列表查询；**无实际上传与校验** |
 | 写时复制 / 失败回滚 | 🔴 | 未实现 |
 
 ---
