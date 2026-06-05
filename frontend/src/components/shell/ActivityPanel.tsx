@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { listActivity, type ActivityItem } from "@/api/activity";
-import { useShellNavStore } from "@/stores/shellNavStore";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
 import { cn, truncateChars } from "@/lib/utils";
@@ -18,7 +17,6 @@ const ACTIVITY_STATUS_MAX = 10;
 
 export function ActivityPanel({ compact }: { compact?: boolean }) {
   const { t } = useTranslation("common");
-  const collapsed = useShellNavStore((s) => s.collapsed);
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -64,13 +62,13 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   }
 
   return (
-    <div className={cn("w-full", !collapsed && "px-1.5")}>
+    <div className="shell-nav-activity-wrap w-full">
       <Popover>
         <ShellNavTooltip label={t("tips.activity")}>
           <PopoverTrigger asChild>
             <button
               type="button"
-              className={shellNavLinkClass(false, undefined, collapsed)}
+              className={shellNavLinkClass(false)}
               aria-label={t("tips.activity")}
             >
               <i className={shellNavItemIconClass("fa-bell")} aria-hidden />
