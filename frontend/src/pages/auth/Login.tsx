@@ -14,6 +14,7 @@ import { PRODUCT_NAME } from "@/brand";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MotionFade } from "@/components/ui/motion";
 import { LineTabs } from "@/components/ui/line-tabs";
 
 interface OAuthProvider {
@@ -152,7 +153,7 @@ export function LoginPage() {
                 </div>
 
                 {tab === "register" && (
-                  <div className="animate-fade-in">
+                  <MotionFade>
                     <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-display-name">
                       个性昵称 (可选)
                     </label>
@@ -164,7 +165,7 @@ export function LoginPage() {
                       size="sm"
                       placeholder="对外显示的通用昵称"
                     />
-                  </div>
+                  </MotionFade>
                 )}
 
                 <div>
@@ -184,9 +185,9 @@ export function LoginPage() {
 
             <div className="mt-4">
               {error ? (
-                <div className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm animate-fade-in">
+                <MotionFade className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm">
                   {error}
-                </div>
+                </MotionFade>
               ) : null}
 
               <Button
