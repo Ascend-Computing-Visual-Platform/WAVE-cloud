@@ -7,7 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.db_models import Project, User
-from app.dependencies import get_current_user, require_project_read, require_project_write
+from app.dependencies import (
+    get_current_user,
+    require_project_read,
+    require_project_write,
+)
 from app.schemas.workspace import VersionCreate
 from app.services import versions as version_service
 from app.services.preprocessing import (
@@ -53,7 +57,11 @@ def create_version(
             )
 
     # 数据集拆分: 优先使用帧数拆分，否则使用比例拆分
-    if body.train_frames is not None or body.valid_frames is not None or body.test_frames is not None:
+    if (
+        body.train_frames is not None
+        or body.valid_frames is not None
+        or body.test_frames is not None
+    ):
         split = split_dataset_by_frame_count(
             body.image_ids,
             train_frames=body.train_frames or 0,
