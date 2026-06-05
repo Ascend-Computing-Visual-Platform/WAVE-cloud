@@ -99,13 +99,7 @@ export function ProjectAnnotatePage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {showBuilder ? (
             <>
-              <header
-                className={cn(
-                  "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-6",
-                  pe.outline,
-                  "bg-card",
-                )}
-              >
+              <header className={cn(pe.pageHeader, "justify-between")}>
                 <div className="flex items-center gap-3">
                   <Button
                     type="button"
