@@ -8,67 +8,18 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
-from app.copilot.state import CopilotGraphState
 from app.copilot.context import get_run_context
-
-
-def _parse_workflow_intent(text: str) -> dict[str, Any]:
-    """解析用户消息中的工作流意图。"""
-    t = text.lower()
-
-    wants_create = any(
-        k in t for k in ("创建", "新建", "建立", "create", "make", "build")
-    ) and any(k in t for k in ("工作流", "workflow", "流程", "pipeline"))
-
-    wants_list = any(k in t for k in ("列出", "查看", "显示", "list", "show", "get")) and any(
-        k in t for k in ("工作流", "workflow", "流程")
-    )
-
-    wants_run = any(
-        k in t for k in ("运行", "执行", "跑", "run", "execute", "start")
-    ) and any(k in t for k in ("工作流", "workflow", "流程"))
-
-    # 提取工作流名称
-    name = None
-    for prefix in ("叫", "名为", "名称", "name", "called", "named"):
-        if prefix in t:
-            idx = t.index(prefix) + len(prefix)
-            rest = text[idx:].strip()
-            # 取引号内容或到句尾
-            for quote in ('"', "'", '"', "'", "「"):
-                if quote in rest:
-                    after_q = rest.split(quote, 1)[1]
-                    for close_q in ('"', "'", '"', "'", "」"):
-                        if close_q in after_q:
-                            name = after_q.split(close_q)[0].strip()
-                            break
-                    break
-            if not name:
-                name = (
-                    rest.split("。")[0]
-                    .split("，")[0]
-                    .split(",")[0]
-                    .split(".")[0]
-                    .strip()[:50]
-                )
-            break
-
-    return {
-        "wants_create": wants_create,
-        "wants_list": wants_list,
-        "wants_run": wants_run,
-        "name": name or "My Workflow",
-    }
+from app.copilot.intent_keywords import parse_workflow_intent
+from app.copilot.state import CopilotGraphState
 
 
 def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
     """处理工作流相关意图：创建、查询、执行工作流。"""
     ctx = get_run_context()
     msg = (state.get("user_message") or state.get("goal") or "").strip()
-    intent = _parse_workflow_intent(msg)
+    intent = parse_workflow_intent(msg)
     events: list[dict[str, Any]] = []
     cfg = dict(state.get("pipeline_config") or {})
     workflow_info = cfg.get("workflow") or {}
@@ -164,15 +115,9 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
 
 def _generate_workflow_spec_with_llm(description: str) -> dict[str, Any] | None:
     """尝试使用 LLM 根据描述生成工作流定义。"""
-    try:
-        from app.copilot.llm import get_chat_model
-        from langchain_core.messages import HumanMessage
+    from app.copilot.llm import invoke_llm_json
 
-        llm = get_chat_model()
-        if llm is None:
-            return None
-
-        prompt = f"""根据以下描述生成一个工作流定义（JSON格式）：
+    prompt = f"""根据以下描述生成一个工作流定义（JSON格式）：
 
 描述：{description}
 
@@ -194,15 +139,10 @@ def _generate_workflow_spec_with_llm(description: str) -> dict[str, Any] | None:
 
 只返回 JSON，不要包含其他内容。"""
 
-        response = llm.invoke([HumanMessage(content=prompt)])
-        content = response.content.strip()
-
-        if "```json" in content:
-            content = content.split("```json")[1].split("```")[0].strip()
-        elif "```" in content:
-            content = content.split("```")[1].split("```")[0].strip()
-
-        spec = json.loads(content)
+    try:
+        spec = invoke_llm_json(prompt)
+        if spec is None:
+            return None
         if "version" not in spec:
             spec["version"] = "1.0"
         if "inputs" not in spec:
