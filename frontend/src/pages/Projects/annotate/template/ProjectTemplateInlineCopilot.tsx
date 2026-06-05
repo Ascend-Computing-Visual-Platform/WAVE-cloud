@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { TEMPLATE_INLINE_SUGGESTIONS } from "@/lib/templateCopilot";
 
 const PANEL_MARGIN = 8;
 const PANEL_DEFAULT_WIDTH = 320;
@@ -255,6 +256,19 @@ export function ProjectTemplateInlineCopilot({
             {error}
           </p>
         ) : null}
+        <div className="tpl-inline-copilot__suggestions" aria-label="Copilot 建议">
+          {TEMPLATE_INLINE_SUGGESTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="tpl-inline-copilot__chip"
+              disabled={busy}
+              onClick={() => void onSubmit(item.prompt)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <textarea
           ref={inputRef}
           rows={2}
