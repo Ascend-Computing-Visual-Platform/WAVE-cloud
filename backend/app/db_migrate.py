@@ -344,3 +344,59 @@ def ensure_system_logs_schema(engine: Engine) -> None:
         return
     Base.metadata.create_all(bind=engine, tables=[SystemLog.__table__])
     logger.info("system_logs_table_created")
+
+
+def ensure_project_versions_schema(engine: Engine) -> None:
+    """Create project_versions table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("project_versions"):
+        return
+    from app.db_models import ProjectVersion
+
+    Base.metadata.create_all(bind=engine, tables=[ProjectVersion.__table__])
+    logger.info("project_versions_table_created")
+
+
+# Columns added to dataset_images after the initial schema
+_DATASET_IMAGE_MISSING_COLUMNS = {
+    "tags_json": "TEXT",
+    "meta_json": "TEXT",
+    "split": "VARCHAR(32)",
+    "is_empty": "BOOLEAN DEFAULT 0",
+}
+
+
+def ensure_dataset_images_schema(engine: Engine) -> None:
+    """Add tags/metadata/split/is_empty columns to dataset_images table."""
+    cols = _table_columns(engine, "dataset_images")
+    if not cols:
+        return
+
+    missing = {
+        col: dtype
+        for col, dtype in _DATASET_IMAGE_MISSING_COLUMNS.items()
+        if col not in cols
+    }
+    if not missing:
+        return
+
+    with engine.begin() as conn:
+        for col, dtype in missing.items():
+            logger.warning(
+                "adding_column",
+                table="dataset_images",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(text(f"ALTER TABLE dataset_images ADD COLUMN {col} {dtype}"))
+
+    logger.info("dataset_images_schema_updated", added_columns=list(missing.keys()))
+
+
+def ensure_user_preferences_schema(engine: Engine) -> None:
+    """Create user_preferences table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("user_preferences"):
+        return
+    from app.db_models import UserPreference
+
+    Base.metadata.create_all(bind=engine, tables=[UserPreference.__table__])
+    logger.info("user_preferences_table_created")
