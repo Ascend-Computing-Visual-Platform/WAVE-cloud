@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { NavLogo } from "./NavLogo";
+import { ShellNavLogo } from "./ShellNavLogo";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ShellNavLinks } from "./ShellNavLinks";
 import { WorkspaceSettingsMobileSection } from "./WorkspaceSettingsMobileSection";
@@ -53,7 +53,7 @@ export function MobileNavDrawer({
                 <i className="far fa-times" />
               </button>
             </div>
-            <NavLogo inDrawer />
+            <ShellNavLogo inDrawer />
             <WorkspaceSwitcher />
             <nav className="mt-2 flex w-full flex-col gap-1 px-1">
               <ShellNavLinks includeWorkspaceSettings={false} />
