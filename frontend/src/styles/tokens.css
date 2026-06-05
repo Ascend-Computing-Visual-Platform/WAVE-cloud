@@ -109,6 +109,13 @@
   --sidebar-border: #e7e0ec;
   --sidebar-ring: #6706ce;
 
+  /* Motion (M3) */
+  --motion-duration-short: 200ms;
+  --motion-duration-medium: 300ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ripple-opacity: 0.12;
+
   /* State layers */
   --state-hover: color-mix(in srgb, var(--primary) 8%, transparent);
   --state-focus: color-mix(in srgb, var(--primary) 12%, transparent);
@@ -187,6 +194,12 @@
   --sidebar-accent-foreground: #e8def8;
   --sidebar-border: #49454f;
   --sidebar-ring: #d0bcff;
+
+  --motion-duration-short: 200ms;
+  --motion-duration-medium: 300ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ripple-opacity: 0.12;
 
   --state-hover: color-mix(in srgb, var(--primary) 10%, transparent);
   --state-focus: color-mix(in srgb, var(--primary) 14%, transparent);

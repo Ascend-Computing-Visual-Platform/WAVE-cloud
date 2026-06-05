@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 @import "tw-animate-css";
 @import "./styles/tokens.css";
 @import "./styles/shell-nav.css";
@@ -173,6 +173,35 @@ i.fa-solid,
   }
   .motion-enter-from-right {
     @apply animate-in fade-in-0 slide-in-from-right-10 duration-300;
+  }
+
+  .motion-pressable-transform {
+    transition-duration: var(--motion-duration-short);
+    transition-timing-function: var(--motion-easing-standard);
+  }
+}
+
+@keyframes motion-ripple-expand {
+  from {
+    transform: scale(0);
+    opacity: var(--motion-ripple-opacity);
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .motion-ripple {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: motion-ripple-expand var(--motion-duration-medium) var(--motion-easing-standard);
+  }
+
+  html.motion-route-enter [data-slot="motion-state-layer"] {
+    transition-duration: 0ms;
   }
 }
 
