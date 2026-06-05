@@ -31,6 +31,24 @@
   background: var(--background);
 }
 
+/* Radix ScrollArea 默认 display:table 会按内容撑宽，导致卡片 truncate 失效 */
+.m3-annotate-column [data-slot="scroll-area"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.m3-annotate-column [data-slot="scroll-area-viewport"] {
+  overflow-x: hidden;
+}
+
+.m3-annotate-column [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 0 !important;
+}
+
 .m3-annotate-column-actions {
   display: flex;
   width: 100%;
@@ -171,6 +189,10 @@
 }
 
 .m3-dataset-job-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   border-radius: var(--radius-md);
   border: 1px solid var(--outline-variant);
   background: var(--card);
@@ -186,6 +208,10 @@
 }
 
 .m3-unassigned-batch-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   border-radius: var(--radius-md);
   border: 1px solid var(--outline-variant);
   background: var(--card);
