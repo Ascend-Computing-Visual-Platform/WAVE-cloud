@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import { createContext, useContext } from "react";
 import {
   Tooltip,
   TooltipContent,
@@ -7,7 +8,25 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useShellNavStore } from "@/stores/shellNavStore";
-import { shellNavRailItemClass, shellNavRailSlotClass } from "./shellNavLinkClass";
+import { shellNavRailSlotClass } from "./shellNavLinkClass";
+
+const ShellNavCollapsedContext = createContext(false);
+
+export function ShellNavCollapsedProvider({
+  collapsed,
+  children,
+}: {
+  collapsed: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <ShellNavCollapsedContext.Provider value={collapsed}>{children}</ShellNavCollapsedContext.Provider>
+  );
+}
+
+function useShellNavCollapsed() {
+  return useContext(ShellNavCollapsedContext);
+}
 
 const shellNavTooltipContentClass =
   "rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 py-1.5 text-xs font-medium text-foreground shadow-md";
@@ -20,6 +39,7 @@ export function ShellNavTooltipProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** 始终保留 slot 包裹层，避免收起/展开时整棵导航树 remount */
 export function ShellNavTooltip({
   label,
   children,
@@ -27,35 +47,39 @@ export function ShellNavTooltip({
   label: string;
   children: ReactElement;
 }) {
-  const collapsed = useShellNavStore((s) => s.collapsed);
-  if (!collapsed) return children;
+  const collapsed = useShellNavCollapsed();
 
   return (
-    <Tooltip>
+    <Tooltip delayDuration={collapsed ? 300 : 999999}>
       <TooltipTrigger asChild>
         <div className={shellNavRailSlotClass}>{children}</div>
       </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={8} hideArrow className={shellNavTooltipContentClass}>
-        {label}
-      </TooltipContent>
+      {collapsed ? (
+        <TooltipContent
+          side="right"
+          sideOffset={8}
+          hideArrow
+          className={shellNavTooltipContentClass}
+        >
+          {label}
+        </TooltipContent>
+      ) : null}
     </Tooltip>
   );
 }
 
 export function ShellNavCollapseToggle({ className }: { className?: string }) {
-  const collapsed = useShellNavStore((s) => s.collapsed);
+  const collapsed = useShellNavCollapsed();
   const toggleCollapsed = useShellNavStore((s) => s.toggleCollapsed);
   const label = collapsed ? "展开导航" : "收起导航";
 
   return (
-    <Tooltip>
+    <Tooltip delayDuration={300}>
       <TooltipTrigger asChild>
         <button
           type="button"
           className={cn(
-            collapsed
-              ? shellNavRailItemClass(false)
-              : "flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground",
+            "shell-nav-collapse-toggle flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sidebar)]",
             className,
           )}
@@ -63,10 +87,7 @@ export function ShellNavCollapseToggle({ className }: { className?: string }) {
           aria-label={label}
           aria-expanded={!collapsed}
         >
-          <i
-            className={cn("far text-sm", collapsed ? "fa-chevron-right" : "fa-chevron-left")}
-            aria-hidden
-          />
+          <i className="shell-nav-collapse-icon far fa-chevron-left text-sm" aria-hidden />
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={8} hideArrow className={shellNavTooltipContentClass}>
