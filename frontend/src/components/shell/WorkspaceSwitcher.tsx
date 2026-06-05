@@ -15,11 +15,20 @@ import { ShellNavTooltip } from "./ShellNavRailUi";
 import { useWorkspaceSwitcher } from "./useWorkspaceSwitcher";
 import { WorkspaceSwitcherPanel } from "./WorkspaceSwitcherPanel";
 import { workspaceMemberLabel } from "./workspaceMemberLabel";
+import { MotionSlide } from "@/components/ui/motion";
+import { MotionRippleLayer } from "@/components/ui/motion/MotionRippleLayer";
+import { MotionStateLayer } from "@/components/ui/motion/MotionStateLayer";
+import { useMotionPressable } from "@/components/ui/motion/useMotionPressable";
+import {
+  motionPressScaleClass,
+  motionRippleContainerClass,
+  motionSurfaceStateLayerClass,
+} from "@/components/ui/motion/motion-presets";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
 const triggerClassName =
-  "shell-workspace-switcher group flex h-auto min-h-12 w-full min-w-0 max-w-full items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]";
+  "shell-workspace-switcher group/motion isolate flex h-auto min-h-12 w-full min-w-0 max-w-full items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:text-foreground";
 
 type WorkspaceSwitcherTriggerButtonProps = {
   active: ReturnType<typeof useWorkspaceSwitcher>["active"];
@@ -30,19 +39,45 @@ type WorkspaceSwitcherTriggerButtonProps = {
 
 const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSwitcherTriggerButtonProps>(
   function WorkspaceSwitcherTriggerButton(
-    { active, menuOpen, chevronClassName, asDropdownTrigger = false, className, ...rest },
+    { active, menuOpen, chevronClassName, asDropdownTrigger = false, className, onPointerDown, ...rest },
     ref,
   ) {
+    const {
+      enabled: rippleEnabled,
+      ripples,
+      onPointerDown: rippleOnPointerDown,
+      onPointerUp: rippleOnPointerUp,
+      onPointerLeave: rippleOnPointerLeave,
+      onPointerCancel: rippleOnPointerCancel,
+      pressProps,
+      color: rippleColor,
+    } = useMotionPressable({ color: "var(--foreground)" });
+
     return (
       <button
         ref={ref}
         type="button"
-        className={cn(triggerClassName, menuOpen && !asDropdownTrigger && "bg-[var(--state-hover)]", className)}
+        className={cn(
+          triggerClassName,
+          motionRippleContainerClass,
+          motionPressScaleClass,
+          menuOpen && !asDropdownTrigger && "text-foreground",
+          className,
+        )}
         aria-label={active?.name ?? "切换工作区"}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
+        {...pressProps}
+        onPointerDown={(event) => {
+          rippleOnPointerDown(event);
+          onPointerDown?.(event);
+        }}
+        onPointerUp={rippleOnPointerUp}
+        onPointerLeave={rippleOnPointerLeave}
+        onPointerCancel={rippleOnPointerCancel}
         {...rest}
       >
+        <MotionStateLayer className={motionSurfaceStateLayerClass} />
         <i
           className="shell-workspace-switcher-icon far fa-arrows-up-down shrink-0 text-sm text-muted-foreground"
           aria-hidden
@@ -62,6 +97,9 @@ const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSw
           )}
           aria-hidden
         />
+        {rippleEnabled ? (
+          <MotionRippleLayer ripples={ripples} color={rippleColor} />
+        ) : null}
       </button>
     );
   },
@@ -135,18 +173,23 @@ export function WorkspaceSwitcher() {
             active={active}
             menuOpen={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
-            chevronClassName={cn("transition-transform duration-200", menuOpen && "rotate-180")}
+            chevronClassName={cn(
+              "motion-pressable-transform transition-transform",
+              menuOpen && "rotate-180",
+            )}
           />
           {menuOpen ? (
-            <div
-              className="menu-container menu-container--shell menu-container--wide mx-1.5 mt-1 w-[calc(100%-0.75rem)] animate-in fade-in-0 slide-in-from-top-1 duration-200"
-              role="menu"
-            >
-              <WorkspaceSwitcherPanel
-                {...panelProps}
-                listClassName="max-h-[min(16rem,50vh)]"
-              />
-            </div>
+            <MotionSlide direction="top" duration="short">
+              <div
+                className="menu-container menu-container--shell menu-container--wide mx-1.5 mt-1 w-[calc(100%-0.75rem)]"
+                role="menu"
+              >
+                <WorkspaceSwitcherPanel
+                  {...panelProps}
+                  listClassName="max-h-[min(16rem,50vh)]"
+                />
+              </div>
+            </MotionSlide>
           ) : null}
         </div>
         {createDialog}
@@ -166,7 +209,9 @@ export function WorkspaceSwitcher() {
             />
           </DropdownMenuTrigger>
           <ShellMenuPanel anchor="right start">
-            <WorkspaceSwitcherPanel {...panelProps} />
+            <MotionSlide direction="left" duration="short">
+              <WorkspaceSwitcherPanel {...panelProps} />
+            </MotionSlide>
           </ShellMenuPanel>
         </DropdownMenu>
       </ShellNavTooltip>
