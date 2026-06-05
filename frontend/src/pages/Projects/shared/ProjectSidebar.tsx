@@ -11,6 +11,7 @@ import { pe } from "./projectM3Classes";
 import { ProjectSidebarTitleRow } from "./ProjectSidebarTitleRow";
 import { useProjectDataset } from "./useProjectDataset";
 import { resolveProjectCoverDisplayUrl } from "./projectDatasetStore";
+import { useHydrateProjectDataset } from "./useHydrateProjectDataset";
 import {
   buildProjectSegmentHref,
   buildProjectsListHref,
@@ -165,7 +166,9 @@ export function ProjectSidebar({
   const { t } = useTranslation("projects");
   const { projectSlug = "" } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
+  useHydrateProjectDataset(projectSlug, projectId ? { id: projectId, name: projectName } : null);
   const dataset = useProjectDataset(projectSlug);
+  const datasetImageCount = dataset.serverImageTotal ?? dataset.images.length;
   const coverUrl = resolveProjectCoverDisplayUrl(projectSlug);
   const typeDef = PROJECT_TYPES.find((t) => t.id === projectType) ?? PROJECT_TYPES[0];
   const resolvedWorkspaceSlug = workspaceSlug ?? getActiveWorkspaceId() ?? undefined;
@@ -234,7 +237,7 @@ export function ProjectSidebar({
           active={active}
           projectSlug={projectSlug}
           routeQuery={routeQuery}
-          datasetImageCount={dataset.images.length}
+          datasetImageCount={datasetImageCount}
         />
         <NavSection
           title={t("sidebar.sections.model")}
@@ -242,7 +245,7 @@ export function ProjectSidebar({
           active={active}
           projectSlug={projectSlug}
           routeQuery={routeQuery}
-          datasetImageCount={dataset.images.length}
+          datasetImageCount={datasetImageCount}
         />
         <NavSection
           title={t("sidebar.sections.deploy")}
@@ -250,7 +253,7 @@ export function ProjectSidebar({
           active={active}
           projectSlug={projectSlug}
           routeQuery={routeQuery}
-          datasetImageCount={dataset.images.length}
+          datasetImageCount={datasetImageCount}
         />
         </nav>
       </ScrollAreaFill>
