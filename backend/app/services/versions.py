@@ -89,7 +89,9 @@ def version_dict(v: ProjectVersion) -> dict[str, Any]:
         "valid_count": v.valid_count,
         "test_count": v.test_count,
         "resize_strategy": v.resize_strategy,
-        "preprocessing": json.loads(v.preprocessing_json) if v.preprocessing_json else [],
+        "preprocessing": (
+            json.loads(v.preprocessing_json) if v.preprocessing_json else []
+        ),
         "augmentation": json.loads(v.augmentation_json) if v.augmentation_json else [],
         "created_by": v.created_by,
         "created_at": v.created_at.isoformat() if v.created_at else None,
