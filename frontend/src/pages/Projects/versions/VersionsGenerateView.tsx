@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { InputField } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { listProjectVersions, createProjectVersion } from "@/api/versions";
+import type { ProjectVersionItem } from "@/types/api";
+import { apiErrorMessage } from "@/api/client";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
-import { pe } from "../shared/projectM3Classes";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
 import {
   countDatasetClasses,
@@ -14,146 +15,31 @@ import {
   defaultVersionName,
   type VersionWizardStep,
 } from "./versionUtils";
+import type { PreprocessingStep } from "./preprocessingTypes";
+import {
+  getPreprocessingConfig,
+  newStepId,
+  preprocessingSummary,
+  stepsToApiPayload,
+} from "./preprocessingTypes";
+import { PreprocessingDialog } from "./PreprocessingDialog";
+import type { AugmentationStep } from "./augmentationTypes";
+import { augStepsToApiPayload, augSummaryText, getAugmentationConfig } from "./augmentationTypes";
+import { AugmentationDialog } from "./AugmentationDialog";
+import { RebalanceDialog } from "./RebalanceDialog";
+import { SplitDisplay } from "./SplitDisplay";
+import { UsesCreditsChip } from "./UsesCreditsChip";
+import { VersionWizardSection } from "./VersionWizardSection";
+import { VersionsPageHeader } from "./VersionsPageHeader";
 import "./project-versions.css";
 
-function VersionsPageHeader({ iconClassName }: { iconClassName: string }) {
-  const { t } = useTranslation("projects");
-  return (
-    <header className="m3-versions-header">
-      <div className="flex items-center gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
-          <i className={iconClassName} aria-hidden />
-        </div>
-        <h1 className={pe.titleMd}>{t("versionsPage.title")}</h1>
-      </div>
-    </header>
-  );
-}
-
-function SplitDisplay({
-  trainCount,
-  validCount,
-  testCount,
-}: {
-  trainCount: number;
-  validCount: number;
-  testCount: number;
-}) {
-  const total = trainCount + validCount + testCount || 1;
-  const trainPct = Math.round((trainCount / total) * 100);
-  const validPct = Math.round((validCount / total) * 100);
-  const testPct = Math.round((testCount / total) * 100);
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 items-center justify-between gap-3 px-2 text-sm md:gap-4 md:px-6">
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="flex h-6 w-16 items-center gap-1.5 overflow-hidden rounded-md border-2 border-primary bg-primary/10 px-1.5 text-xs text-primary">
-            <span className="fa fa-running" aria-hidden />
-            <span className="font-bold">Train</span>
-          </div>
-          <span className="text-muted-foreground">
-            {trainCount} ({trainPct}%)
-          </span>
-        </div>
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="flex h-6 w-16 items-center gap-1.5 overflow-hidden rounded-md border-2 border-sky-600 bg-sky-100 px-1.5 text-xs text-sky-700 dark:border-sky-500 dark:bg-sky-950/40 dark:text-sky-300">
-            <span className="fa fa-shield-check" aria-hidden />
-            <span className="font-bold">Valid</span>
-          </div>
-          <span className="text-muted-foreground">
-            {validCount} ({validPct}%)
-          </span>
-        </div>
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="flex h-6 w-16 items-center gap-1.5 overflow-hidden rounded-md border-2 border-amber-600 bg-amber-100 px-1.5 text-xs text-yellow-700 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-300">
-            <span className="fa fa-vial" aria-hidden />
-            <span className="font-bold">Test</span>
-          </div>
-          <span className="text-muted-foreground">
-            {testCount} ({testPct}%)
-          </span>
-        </div>
-      </div>
-      <div className="m3-version-split-bar">
-        <div
-          className="m3-version-split-segment rounded-l-full bg-primary/25 ring-1 ring-inset ring-primary"
-          style={{ width: `${trainPct}%` }}
-        />
-        <div
-          className="m3-version-split-segment bg-sky-200 ring-1 ring-inset ring-sky-600 dark:bg-sky-900/50"
-          style={{ width: `${validPct}%` }}
-        />
-        <div
-          className="m3-version-split-segment rounded-r-full bg-amber-200 ring-1 ring-inset ring-amber-600 dark:bg-amber-900/50"
-          style={{ width: `${testPct}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function UsesCreditsChip({ showText }: { showText?: boolean }) {
-  const { t } = useTranslation("projects");
-  return (
-    <span className="m3-version-credits-chip">
-      <i className="far fa-coins" aria-hidden />
-      {showText ? t("versionsPage.usesCredits") : null}
-    </span>
-  );
-}
-
-function WizardSection({
-  step,
-  number,
-  title,
-  done,
-  collapsed,
-  expandable,
-  onEdit,
-  children,
-}: {
-  step: VersionWizardStep;
-  number: number;
-  title: React.ReactNode;
-  done?: boolean;
-  collapsed: boolean;
-  expandable?: React.ReactNode;
-  onEdit: () => void;
-  children: React.ReactNode;
-}) {
-  const { t } = useTranslation("projects");
-  return (
-    <section
-      data-section={step}
-      className={cn(
-        "m3-version-section",
-        done && "done",
-        collapsed && "collapsed",
-      )}
-    >
-      <div className="m3-version-section-number">{number}</div>
-      <div className="min-w-0">
-        <div className="m3-version-section-head">
-          <h4>{title}</h4>
-          {expandable ? (
-            <div className="m3-version-expandable">{expandable}</div>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            className="h-7 shrink-0 px-2 text-xs shadow-none"
-            onClick={onEdit}
-          >
-            {collapsed ? t("versionsPage.edit") : t("versionsPage.collapse")}
-          </Button>
-        </div>
-        <div className="m3-version-section-body">{children}</div>
-      </div>
-    </section>
-  );
-}
+const STEP_ORDER: VersionWizardStep[] = [
+  "images",
+  "splits",
+  "preprocessing",
+  "augmentation",
+  "review",
+];
 
 export function VersionsGenerateView({
   projectSlug,
@@ -173,7 +59,7 @@ export function VersionsGenerateView({
   const ws = params.toString() ? `?${params.toString()}` : "";
   const base = `/projects/${projectSlug}`;
 
-  const imageCount = dataset.images.length;
+  const imageCount = dataset.serverImageTotal ?? dataset.images.length;
   const classCount = useMemo(() => countDatasetClasses(dataset), [dataset]);
   const unannotatedCount = useMemo(() => countUnannotatedImages(dataset), [dataset]);
   const hasImages = imageCount > 0;
@@ -183,17 +69,103 @@ export function VersionsGenerateView({
   const [expandedStep, setExpandedStep] = useState<VersionWizardStep>(() =>
     hasImages ? "splits" : "images",
   );
+  const [versions, setVersions] = useState<ProjectVersionItem[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(() => !!workspaceSlug);
+  const [creating, setCreating] = useState(false);
+  const [rebalanceOpen, setRebalanceOpen] = useState(false);
+  const [trainPct, setTrainPct] = useState(80);
+  const [validPct, setValidPct] = useState(10);
+  const [preprocessingOpen, setPreprocessingOpen] = useState(false);
+  const [preprocessingSteps, setPreprocessingSteps] = useState<PreprocessingStep[]>(() => [
+    { id: newStepId(), type: "auto-orient", params: {} },
+    { id: newStepId(), type: "resize", params: { width: 512, height: 512, strategy: "stretch" } },
+  ]);
+  const [augmentationOpen, setAugmentationOpen] = useState(false);
+  const [augmentationSteps, setAugmentationSteps] = useState<AugmentationStep[]>([]);
+  const [confirmedSteps, setConfirmedSteps] = useState<Set<VersionWizardStep>>(
+    () => new Set(hasImages ? ["images"] : []),
+  );
 
-  const trainCount = hasImages ? imageCount : 0;
-  const validCount = 0;
-  const testCount = 0;
+  const trainCount = hasImages ? Math.round((trainPct / 100) * imageCount) : 0;
+  const validCount = hasImages ? Math.round((validPct / 100) * imageCount) : 0;
+  const testCount = hasImages ? imageCount - trainCount - validCount : 0;
+  const effectiveWs = workspaceSlug ?? "";
+
+  useEffect(() => {
+    if (!effectiveWs) return;
+    let cancelled = false;
+    void listProjectVersions(effectiveWs, projectSlug)
+      .then((data) => {
+        if (!cancelled) setVersions(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setVersionsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveWs, projectSlug]);
 
   function goToStep(step: VersionWizardStep) {
+    const targetIdx = STEP_ORDER.indexOf(step);
+    const currentIdx = STEP_ORDER.indexOf(expandedStep);
+    if (targetIdx < currentIdx) {
+      setConfirmedSteps((prev) => {
+        const next = new Set(prev);
+        for (let i = targetIdx; i < STEP_ORDER.length; i++) {
+          next.delete(STEP_ORDER[i]);
+        }
+        return next;
+      });
+    }
     setExpandedStep(step);
   }
 
-  function handleCreate() {
-    toast.info(`${t("versionsPage.createVersion")} - 功能开发中`);
+  function confirmAndGoNext() {
+    setConfirmedSteps((prev) => new Set(prev).add(expandedStep));
+    const idx = STEP_ORDER.indexOf(expandedStep);
+    if (idx < STEP_ORDER.length - 1) {
+      setExpandedStep(STEP_ORDER[idx + 1]);
+    }
+  }
+
+  async function handleCreate() {
+    if (!effectiveWs) {
+      toast.error("无法确定工作空间");
+      return;
+    }
+    setCreating(true);
+    try {
+      const imageIds = dataset.images.map((img) => img.id);
+      const resizeStep = preprocessingSteps.find((s) => s.type === "resize");
+      const resizeW = (resizeStep?.params.width as number) ?? 512;
+      const resizeH = (resizeStep?.params.height as number) ?? 512;
+      const resizeStrategy = resizeStep
+        ? `stretch_${resizeW}x${resizeH}`
+        : "stretch_512x512";
+      const created = await createProjectVersion(effectiveWs, projectSlug, {
+        name: versionName.trim() || defaultVersionName(),
+        notes: versionNotes.trim() || undefined,
+        image_ids: imageIds,
+        train_ratio: trainPct / 100,
+        valid_ratio: validPct / 100,
+        test_ratio: (100 - trainPct - validPct) / 100,
+        resize_strategy: resizeStrategy,
+        preprocessing: stepsToApiPayload(preprocessingSteps),
+        augmentation:
+          augmentationSteps.length > 0 ? augStepsToApiPayload(augmentationSteps) : undefined,
+      });
+      setVersions((prev) => [created, ...prev]);
+      setVersionName(defaultVersionName());
+      setVersionNotes("");
+      setExpandedStep("images");
+      toast.success(t("versionsPage.versionCreated"));
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "创建版本失败"));
+    } finally {
+      setCreating(false);
+    }
   }
 
   if (!hasImages) {
@@ -201,7 +173,7 @@ export function VersionsGenerateView({
       <div className="m3-versions-page">
         <div className="m3-versions-scroll">
           <VersionsPageHeader iconClassName="fal fa-layer-plus" />
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pb-10 pt-2 sm:px-6">
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-10 pt-2 sm:px-6">
             <ProjectNoImagesEmptyPanel uploadHref={`${base}/upload${ws}`} />
           </div>
         </div>
@@ -218,9 +190,38 @@ export function VersionsGenerateView({
           <aside className="m3-version-selector" aria-label={t("versionsPage.versionList")}>
             <div className="m3-version-list">
               <div className="m3-version-list-header">{t("versionsPage.title")}</div>
-              <div className="m3-version-list-empty">
-                <p className="m-0">{t("versionsPage.noVersionsYet")}</p>
-              </div>
+              {versionsLoading ? (
+                <div className="m3-version-list-empty">
+                  <p className="m-0 text-muted-foreground">...</p>
+                </div>
+              ) : versions.length === 0 ? (
+                <div className="m3-version-list-empty">
+                  <p className="m-0">{t("versionsPage.noVersionsYet")}</p>
+                </div>
+              ) : (
+                <div className="m3-version-list-items">
+                  {versions.map((ver) => (
+                    <div key={ver.id} className="m3-version-card">
+                      <div className="m3-version-card-top">
+                        <span className="m3-version-card-name">{ver.name}</span>
+                      </div>
+                      <div className="m3-version-card-chips">
+                        <span className="m3-version-chip m3-version-chip-id">v{ver.version_num}</span>
+                        <span className="m3-version-chip">
+                          <i className="far fa-images" aria-hidden />
+                          {ver.image_count}
+                        </span>
+                        {ver.resize_strategy ? (
+                          <span className="m3-version-chip">
+                            <i className="far fa-expand" aria-hidden />
+                            {ver.resize_strategy.replace("stretch_", "").replace("x", "\u00d7")}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </aside>
 
@@ -230,9 +231,7 @@ export function VersionsGenerateView({
                 <i className="far fa-bolt text-sm" aria-hidden />
                 <span>{t("versionsPage.trainAlertTitle")}</span>
               </div>
-              <div className="m3-version-train-alert-body">
-                {t("versionsPage.trainAlertBody")}
-              </div>
+              <div className="m3-version-train-alert-body">{t("versionsPage.trainAlertBody")}</div>
             </div>
 
             <div className="m3-version-wizard">
@@ -255,11 +254,11 @@ export function VersionsGenerateView({
                 />
               </div>
 
-              <WizardSection
+              <VersionWizardSection
                 step="images"
                 number={1}
                 title={t("versionsPage.sourceImages")}
-                done={hasImages}
+                done={confirmedSteps.has("images")}
                 collapsed={expandedStep !== "images"}
                 onEdit={() => goToStep("images")}
                 expandable={
@@ -284,81 +283,57 @@ export function VersionsGenerateView({
                 }
               >
                 <p className="m3-version-section-desc">{t("versionsPage.sourceImagesDesc")}</p>
-                {hasImages ? (
-                  <>
-                    <div className="m3-version-spread">
-                      <div>
-                        {t("versionsPage.imageCount", { count: imageCount })}
-                      </div>
-                      <Link to={`${base}/dataset${ws}`}>{t("versionsPage.viewAllImages")}</Link>
-                    </div>
-                    <div className="m3-version-image-strip">
-                      <div className="m3-version-image-strip-inner">
-                        {dataset.images.slice(0, 12).map((img) => (
-                          <span key={img.id} className="m3-version-image-thumb">
-                            <img src={img.previewUrl} alt={img.name} title={img.name} />
-                          </span>
-                        ))}
-                      </div>
-                      {dataset.images.length > 4 ? (
-                        <div className="m3-version-image-fade" aria-hidden />
-                      ) : null}
-                    </div>
-                  </>
-                ) : (
-                  <p className="mb-4 text-sm text-muted-foreground">
-                    {t("versionsPage.noImagesHint")}
-                  </p>
-                )}
-                <div className="m3-version-actions">
-                  {hasImages ? (
-                    <Button
-                      type="button"
-                      size="toolbar"
-                      onClick={() => goToStep("splits")}
-                    >
-                      {t("versionsPage.continue")}
-                    </Button>
+                <div className="m3-version-spread">
+                  <div>{t("versionsPage.imageCount", { count: imageCount })}</div>
+                  <Link to={`${base}/dataset${ws}`}>{t("versionsPage.viewAllImages")}</Link>
+                </div>
+                <div className="m3-version-image-strip">
+                  <div className="m3-version-image-strip-inner">
+                    {dataset.images.slice(0, 12).map((img) => (
+                      <span key={img.id} className="m3-version-image-thumb">
+                        <img src={img.previewUrl} alt={img.name} title={img.name} />
+                      </span>
+                    ))}
+                  </div>
+                  {dataset.images.length > 4 ? (
+                    <div className="m3-version-image-fade" aria-hidden />
                   ) : null}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="toolbar"
-                    className="gap-2"
-                    asChild
-                  >
+                </div>
+                <div className="m3-version-actions">
+                  <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
+                    {t("versionsPage.continue")}
+                  </Button>
+                  <Button type="button" variant="secondary" size="toolbar" className="gap-2" asChild>
                     <Link to={`${base}/upload${ws}`}>
                       <i className="far fa-plus" aria-hidden />
                       {t("versionsPage.addMoreImages")}
                     </Link>
                   </Button>
                 </div>
-              </WizardSection>
+              </VersionWizardSection>
 
-              <WizardSection
+              <VersionWizardSection
                 step="splits"
                 number={2}
                 title={t("versionsPage.trainTestSplit")}
-                done={hasImages}
+                done={confirmedSteps.has("splits")}
                 collapsed={expandedStep !== "splits"}
                 onEdit={() => goToStep("splits")}
                 expandable={
-                  hasImages ? (
-                    <>
-                      <div>
-                        <div>{t("versionsPage.trainingSet")}:</div>
-                        <div>{t("versionsPage.imageCount", { count: trainCount })}</div>
-                      </div>
-                      <div>
-                        <div>{t("versionsPage.validationSet")}:</div>
-                        <div>{t("versionsPage.imageCount", { count: validCount })}</div>
-                      </div>
-                      <div>
-                        <div>{t("versionsPage.testingSet")}:</div>
-                        <div>{t("versionsPage.imageCount", { count: testCount })}</div>
-                      </div>
-                    </>
-                  ) : undefined
+                  <>
+                    <div>
+                      <div>{t("versionsPage.trainingSet")}:</div>
+                      <div>{t("versionsPage.imageCount", { count: trainCount })}</div>
+                    </div>
+                    <div>
+                      <div>{t("versionsPage.validationSet")}:</div>
+                      <div>{t("versionsPage.imageCount", { count: validCount })}</div>
+                    </div>
+                    <div>
+                      <div>{t("versionsPage.testingSet")}:</div>
+                      <div>{t("versionsPage.imageCount", { count: testCount })}</div>
+                    </div>
+                  </>
                 }
               >
                 <div className="m3-version-split-panel">
@@ -369,127 +344,136 @@ export function VersionsGenerateView({
                   />
                 </div>
                 <div className="m3-version-actions">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="toolbar"
-                    onClick={() => goToStep("images")}
-                  >
+                  <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("images")}>
                     {t("versionsPage.back")}
                   </Button>
-                  <Button
-                    type="button"
-                    size="toolbar"
-                    disabled={!hasImages}
-                    onClick={() => goToStep("preprocessing")}
-                  >
+                  <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
                     {t("versionsPage.continue")}
                   </Button>
                   <Button
                     type="button"
                     variant="secondary"
                     size="toolbar"
-                    className="gap-2"
-                    onClick={() => toast.info(`${t("versionsPage.rebalance")} - 功能开发中`)}
+                    className="ml-auto gap-2"
+                    onClick={() => setRebalanceOpen(true)}
                   >
                     <i className="far fa-balance-scale-right" aria-hidden />
                     {t("versionsPage.rebalance")}
                   </Button>
                 </div>
-              </WizardSection>
+              </VersionWizardSection>
 
-              <WizardSection
+              <VersionWizardSection
                 step="preprocessing"
                 number={3}
                 title={t("versionsPage.preprocessing")}
+                done={confirmedSteps.has("preprocessing")}
                 collapsed={expandedStep !== "preprocessing"}
                 onEdit={() => goToStep("preprocessing")}
                 expandable={
                   <>
-                    <div>
-                      <div>{t("versionsPage.autoOrient")}:</div>
-                      <div>{t("versionsPage.applied")}</div>
-                    </div>
-                    <div>
-                      <div>{t("versionsPage.resize")}:</div>
-                      <div>{t("versionsPage.resizeStretch512")}</div>
-                    </div>
+                    {preprocessingSteps.map((step) => {
+                      const config = getPreprocessingConfig(step.type);
+                      return (
+                        <div key={step.id}>
+                          <div>{config?.label ?? step.type}:</div>
+                          <div>{preprocessingSummary(step)}</div>
+                        </div>
+                      );
+                    })}
                   </>
                 }
               >
                 <p className="m3-version-section-desc">{t("versionsPage.preprocessingDesc")}</p>
                 <div className="m3-version-setting-list">
-                  <div className="m3-version-setting-row">
-                    <div className="content">
-                      <h4>{t("versionsPage.autoOrient")}</h4>
-                    </div>
-                    <button
-                      type="button"
-                      className="edit-link"
-                      onClick={() => toast.info(`${t("versionsPage.autoOrient")} - 功能开发中`)}
-                    >
-                      {t("versionsPage.edit")}
-                    </button>
-                  </div>
-                  <div className="m3-version-setting-row">
-                    <div className="content">
-                      <h4>{t("versionsPage.resize")}</h4>
-                      <p>{t("versionsPage.resizeStretch512")}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="edit-link"
-                      onClick={() => toast.info(`${t("versionsPage.resize")} - 功能开发中`)}
-                    >
-                      {t("versionsPage.edit")}
-                    </button>
-                  </div>
+                  {preprocessingSteps.map((step) => {
+                    const config = getPreprocessingConfig(step.type);
+                    return (
+                      <div key={step.id} className="m3-version-setting-row">
+                        <div className="content">
+                          <h4>{config?.label ?? step.type}</h4>
+                          <p>{preprocessingSummary(step)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="edit-link"
+                          onClick={() => setPreprocessingOpen(true)}
+                        >
+                          {t("versionsPage.edit")}
+                        </button>
+                      </div>
+                    );
+                  })}
                   <button
                     type="button"
                     className="m3-version-add-row"
-                    onClick={() => toast.info(`${t("versionsPage.addPreprocessing")} - 功能开发中`)}
+                    onClick={() => setPreprocessingOpen(true)}
                   >
                     <i className="fas fa-plus-circle" aria-hidden />
                     {t("versionsPage.addPreprocessing")}
                   </button>
                 </div>
                 <div className="m3-version-actions">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="toolbar"
-                    onClick={() => goToStep("splits")}
-                  >
+                  <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("splits")}>
                     {t("versionsPage.back")}
                   </Button>
-                  <Button
-                    type="button"
-                    size="toolbar"
-                    onClick={() => goToStep("augmentation")}
-                  >
+                  <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
                     {t("versionsPage.continue")}
                   </Button>
                 </div>
-              </WizardSection>
+              </VersionWizardSection>
 
-              <WizardSection
+              <VersionWizardSection
                 step="augmentation"
                 number={4}
                 title={t("versionsPage.augmentation")}
+                done={confirmedSteps.has("augmentation")}
                 collapsed={expandedStep !== "augmentation"}
                 onEdit={() => goToStep("augmentation")}
                 expandable={
-                  <div>
-                    <div>{t("versionsPage.turnedOff")}</div>
-                  </div>
+                  augmentationSteps.length === 0 ? (
+                    <div>
+                      <div>{t("versionsPage.turnedOff")}</div>
+                    </div>
+                  ) : (
+                    <>
+                      {augmentationSteps.map((step) => {
+                        const config = getAugmentationConfig(step.type);
+                        return (
+                          <div key={step.id}>
+                            <div>{config?.label ?? step.type}:</div>
+                            <div>{augSummaryText(step)}</div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )
                 }
               >
                 <p className="m3-version-section-desc">{t("versionsPage.augmentationDesc")}</p>
                 <div className="m3-version-setting-list">
+                  {augmentationSteps.map((step) => {
+                    const config = getAugmentationConfig(step.type);
+                    return (
+                      <div key={step.id} className="m3-version-setting-row">
+                        <div className="content">
+                          <h4>{config?.label ?? step.type}</h4>
+                          <p>{augSummaryText(step)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="edit-link"
+                          onClick={() => setAugmentationOpen(true)}
+                        >
+                          {t("versionsPage.edit")}
+                        </button>
+                      </div>
+                    );
+                  })}
                   <button
                     type="button"
                     className="m3-version-add-row"
-                    onClick={() => toast.info(`${t("versionsPage.addAugmentation")} - 功能开发中`)}
+                    onClick={() => setAugmentationOpen(true)}
                   >
                     <i className="fa-regular fa-plus" aria-hidden />
                     {t("versionsPage.addAugmentation")}
@@ -504,17 +488,13 @@ export function VersionsGenerateView({
                   >
                     {t("versionsPage.back")}
                   </Button>
-                  <Button
-                    type="button"
-                    size="toolbar"
-                    onClick={() => goToStep("review")}
-                  >
+                  <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
                     {t("versionsPage.continue")}
                   </Button>
                 </div>
-              </WizardSection>
+              </VersionWizardSection>
 
-              <WizardSection
+              <VersionWizardSection
                 step="review"
                 number={5}
                 title={
@@ -523,26 +503,16 @@ export function VersionsGenerateView({
                     <UsesCreditsChip />
                   </>
                 }
+                done={confirmedSteps.has("review")}
                 collapsed={expandedStep !== "review"}
                 onEdit={() => goToStep("review")}
               >
                 <p className="m3-version-section-desc">{t("versionsPage.reviewDesc")}</p>
                 <p className="my-3 text-sm text-foreground">
                   <strong>{t("versionsPage.maxVersionSize")}:</strong> {imageCount}
-                  <br />
-                  <button
-                    type="button"
-                    className="mt-1 text-sm font-medium text-primary hover:underline"
-                    onClick={() => toast.info(`${t("versionsPage.sizeCalculation")} - 功能开发中`)}
-                  >
-                    {t("versionsPage.seeCalculation")}
-                  </button>
                 </p>
                 <div className="mb-6 mt-4">
-                  <label
-                    htmlFor="versionNotes"
-                    className="mb-2 block text-sm font-medium text-foreground"
-                  >
+                  <label htmlFor="versionNotes" className="mb-2 block text-sm font-medium text-foreground">
                     {t("versionsPage.versionNotesLabel")}
                   </label>
                   <textarea
@@ -566,17 +536,54 @@ export function VersionsGenerateView({
                   <Button
                     type="button"
                     size="toolbar"
-                    disabled={!hasImages || !versionName.trim()}
-                    onClick={handleCreate}
+                    disabled={!hasImages || !versionName.trim() || creating}
+                    onClick={() => {
+                      void handleCreate();
+                    }}
                   >
-                    {t("versionsPage.create")}
+                    {creating ? t("versionsPage.creating") : t("versionsPage.create")}
                   </Button>
                 </div>
-              </WizardSection>
+              </VersionWizardSection>
             </div>
           </div>
         </div>
       </div>
+
+      <RebalanceDialog
+        key={rebalanceOpen ? "open" : "closed"}
+        open={rebalanceOpen}
+        totalImages={imageCount}
+        initialTrainPct={trainPct}
+        initialValidPct={validPct}
+        onCancel={() => setRebalanceOpen(false)}
+        onSave={(newTrain, newValid) => {
+          setTrainPct(newTrain);
+          setValidPct(newValid);
+          setRebalanceOpen(false);
+          toast.success(`${t("versionsPage.rebalance")} - 已保存`);
+        }}
+      />
+
+      <PreprocessingDialog
+        open={preprocessingOpen}
+        onOpenChange={setPreprocessingOpen}
+        steps={preprocessingSteps}
+        onConfirm={(newSteps) => {
+          setPreprocessingSteps(newSteps);
+          toast.success("预处理步骤已更新");
+        }}
+      />
+
+      <AugmentationDialog
+        open={augmentationOpen}
+        onOpenChange={setAugmentationOpen}
+        steps={augmentationSteps}
+        onConfirm={(newSteps) => {
+          setAugmentationSteps(newSteps);
+          toast.success("数据增强步骤已更新");
+        }}
+      />
     </div>
   );
 }
