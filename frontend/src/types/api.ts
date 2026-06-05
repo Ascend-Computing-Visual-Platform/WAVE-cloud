@@ -23,6 +23,44 @@ export type DatasetImageItem = {
   id: string;
   filename: string;
   created_at?: string | null;
+  annotated?: boolean;
+  tags?: string[];
+  metadata?: Record<string, unknown>;
+  split?: string | null;
+  is_empty?: boolean;
+  classes?: string[];
+  preview_url?: string;
+};
+
+export type DatasetBrowseSplitFacet = {
+  value: string | null;
+  count: number;
+};
+
+export type DatasetBrowseFacets = {
+  splits: DatasetBrowseSplitFacet[];
+  tags: string[];
+  classes: string[];
+  total_images: number;
+};
+
+export type DatasetBrowsePagination = {
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+};
+
+export type DatasetBrowseResult = {
+  facets: DatasetBrowseFacets;
+  images: DatasetImageItem[];
+  pagination: DatasetBrowsePagination;
+};
+
+export type AnnotationStatusItem = {
+  annotated: boolean;
+  source: "database" | "file" | "none";
+  format?: string;
 };
 
 export type AnnotationTaskItem = {
@@ -141,4 +179,22 @@ export type CodeArtsRepoItem = {
 export type WorkflowValidateResponse = {
   valid: boolean;
   errors: string[];
+};
+
+export type ProjectVersionItem = {
+  id: string;
+  version_num: number;
+  name: string;
+  notes?: string | null;
+  status: string;
+  image_count: number;
+  class_count: number;
+  train_count: number;
+  valid_count: number;
+  test_count: number;
+  resize_strategy?: string | null;
+  preprocessing: Record<string, unknown>[];
+  augmentation: Record<string, unknown>[];
+  created_by?: number | null;
+  created_at?: string | null;
 };
