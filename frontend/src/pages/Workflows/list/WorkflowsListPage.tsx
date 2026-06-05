@@ -6,7 +6,7 @@ import { getSessionUsername } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
+import { StaggerItem, StaggerList } from "@/components/ui/motion";
 import { WorkflowListCard } from "./WorkflowListCard";
 import { WorkflowListTable, WorkflowListTableSkeleton } from "./WorkflowListTable";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
