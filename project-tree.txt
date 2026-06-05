@@ -58,10 +58,12 @@ WAVE-cloud
 │   │   │   ├── logs.py
 │   │   │   ├── media.py
 │   │   │   ├── models.py
+│   │   │   ├── preferences.py
 │   │   │   ├── projects.py
 │   │   │   ├── teams.py
 │   │   │   ├── train.py
 │   │   │   ├── trash.py
+│   │   │   ├── versions.py
 │   │   │   ├── workflows_api.py
 │   │   │   └── workspaces.py
 │   │   ├── schemas
@@ -74,6 +76,8 @@ WAVE-cloud
 │   │   │   ├── copilot_session.py
 │   │   │   ├── copilot_tools.py
 │   │   │   ├── default_workspace.py
+│   │   │   ├── annotation_detection.py
+│   │   │   ├── dataset_browse.py
 │   │   │   ├── jobs.py
 │   │   │   ├── oauth_github.py
 │   │   │   ├── oauth_huawei_consumer.py
@@ -82,9 +86,12 @@ WAVE-cloud
 │   │   │   ├── oidc.py
 │   │   │   ├── permission_resolver.py
 │   │   │   ├── pipeline_config.py
+│   │   │   ├── preferences.py
+│   │   │   ├── preprocessing.py
 │   │   │   ├── projects.py
 │   │   │   ├── resource_access.py
 │   │   │   ├── tier_errors.py
+│   │   │   ├── versions.py
 │   │   │   ├── workspace_tier.py
 │   │   │   └── workspaces.py
 │   │   ├── tasks
@@ -317,6 +324,25 @@ WAVE-cloud
 │   │   │   │   │   ├── EmptyState.tsx
 │   │   │   │   │   ├── EmptyStateHero.tsx
 │   │   │   │   │   └── index.ts
+│   │   │   │   ├── motion
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   ├── MotionCollapse.tsx
+│   │   │   │   │   ├── MotionFade.tsx
+│   │   │   │   │   ├── MotionPresence.tsx
+│   │   │   │   │   ├── MotionPressable.tsx
+│   │   │   │   │   ├── MotionProvider.tsx
+│   │   │   │   │   ├── MotionRipple.tsx
+│   │   │   │   │   ├── MotionRippleLayer.tsx
+│   │   │   │   │   ├── MotionSlide.tsx
+│   │   │   │   │   ├── MotionStateLayer.tsx
+│   │   │   │   │   ├── motion-presets.ts
+│   │   │   │   │   ├── PageTransition.tsx
+│   │   │   │   │   ├── StaggerList.tsx
+│   │   │   │   │   ├── types.ts
+│   │   │   │   │   ├── useMotionEnabled.ts
+│   │   │   │   │   ├── useMotionPress.ts
+│   │   │   │   │   ├── useMotionPressable.ts
+│   │   │   │   │   └── useMotionRipple.ts
 │   │   │   │   ├── index.ts
 │   │   │   │   ├── input
 │   │   │   │   │   ├── Input.tsx
@@ -514,9 +540,16 @@ WAVE-cloud
 │   │   │   │   │   ├── RenameJobDialog.tsx
 │   │   │   │   │   └── UnassignedBatchCard.tsx
 │   │   │   │   ├── dataset
+│   │   │   │   │   ├── BulkDeleteDialog.tsx
+│   │   │   │   │   ├── BulkSplitDialog.tsx
+│   │   │   │   │   ├── BulkTagDialog.tsx
+│   │   │   │   │   ├── datasetAnnotationShapes.ts
+│   │   │   │   │   ├── DatasetAnnotationThumb.tsx
 │   │   │   │   │   ├── DatasetBrowseView.tsx
+│   │   │   │   │   ├── DatasetImageAnnotationOverlay.tsx
 │   │   │   │   │   ├── DatasetImageCard.tsx
 │   │   │   │   │   ├── datasetBrowseUtils.ts
+│   │   │   │   │   ├── project-dataset-browse.css
 │   │   │   │   │   └── ProjectDatasetPage.tsx
 │   │   │   │   ├── analytics
 │   │   │   │   │   ├── annotationAnalyticsGeometry.ts
@@ -548,7 +581,9 @@ WAVE-cloud
 │   │   │   │   │   └── WorkspaceFolderToolbar.tsx
 │   │   │   │   ├── shared
 │   │   │   │   │   ├── ArchiveProjectDialog.tsx
+│   │   │   │   │   ├── projectDatasetHydration.ts
 │   │   │   │   │   ├── projectDatasetStore.ts
+│   │   │   │   │   ├── ProjectEmptyState.tsx
 │   │   │   │   │   ├── projectI18nUtils.ts
 │   │   │   │   │   ├── projectM3Classes.ts
 │   │   │   │   │   ├── projectRouteQuery.ts
@@ -561,14 +596,34 @@ WAVE-cloud
 │   │   │   │   │   ├── RenameProjectDialog.tsx
 │   │   │   │   │   ├── M3ConfirmDialog.tsx
 │   │   │   │   │   ├── useFolderBackContext.ts
+│   │   │   │   │   ├── useHydrateProjectDataset.ts
 │   │   │   │   │   ├── useProjectDataset.ts
 │   │   │   │   │   └── useResolveProject.ts
 │   │   │   │   ├── settings
 │   │   │   │   │   └── ProjectSettingsPlaceholderTabs.tsx
 │   │   │   │   ├── upload
+│   │   │   │   │   ├── projectUploadStore.ts
 │   │   │   │   │   ├── ProjectUploadFilesPanel.tsx
 │   │   │   │   │   ├── ProjectUploadPage.tsx
-│   │   │   │   │   └── uploadPageUtils.ts
+│   │   │   │   │   ├── uploadAnnotationImport.ts
+│   │   │   │   │   ├── uploadBackend.ts
+│   │   │   │   │   ├── uploadPageUtils.ts
+│   │   │   │   │   └── useProjectUpload.ts
+│   │   │   │   ├── versions
+│   │   │   │   │   ├── AugmentationDialog.tsx
+│   │   │   │   │   ├── augmentationTypes.ts
+│   │   │   │   │   ├── PreprocessingDialog.tsx
+│   │   │   │   │   ├── preprocessingTypes.ts
+│   │   │   │   │   ├── project-versions.css
+│   │   │   │   │   ├── RebalanceDialog.tsx
+│   │   │   │   │   ├── RebalanceSlider.tsx
+│   │   │   │   │   ├── SplitDisplay.tsx
+│   │   │   │   │   ├── UsesCreditsChip.tsx
+│   │   │   │   │   ├── VersionsGenerateView.tsx
+│   │   │   │   │   ├── VersionsPageHeader.tsx
+│   │   │   │   │   ├── VersionWizardSection.tsx
+│   │   │   │   │   ├── versionSplitUtils.ts
+│   │   │   │   │   └── versionUtils.ts
 │   │   │   │   └── index.tsx
 │   │   │   ├── Universe
 │   │   │   │   ├── Detail.tsx

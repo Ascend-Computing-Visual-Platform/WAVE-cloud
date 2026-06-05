@@ -119,8 +119,8 @@
 
 ### 动效与目录
 
-- 壳层路由淡入：[`components/motion/PageTransition.tsx`](../frontend/src/components/motion/PageTransition.tsx) + [`lib/motion.ts`](../frontend/src/lib/motion.ts)
-- 列表 stagger：[`components/motion/StaggerList.tsx`](../frontend/src/components/motion/StaggerList.tsx)（工作流 / 项目 / 模型 / 工作区等列表页）
+- 壳层路由淡入：[`components/ui/motion/PageTransition.tsx`](../frontend/src/components/ui/motion/PageTransition.tsx) + [`lib/motion.ts`](../frontend/src/lib/motion.ts)
+- 列表 stagger：[`components/ui/motion/StaggerList.tsx`](../frontend/src/components/ui/motion/StaggerList.tsx)（工作流 / 项目 / 模型 / 工作区等列表页）
 - 侧栏选中：展开态 `bg-sidebar-accent` 药丸（`NavLinkItem` / `NavMenuItem`）；标签淡入淡出与宽度动画分步（`labelsVisible` + `index.css` 中 `.shell-nav-item-label`）
 
 重页面使用 `React.lazy` + `Suspense`；工作流路由从 [`pages/Workflows/index.tsx`](../frontend/src/pages/Workflows/index.tsx) 统一导出。
@@ -142,7 +142,9 @@
 | `api/teams.ts` | 团队 CRUD、权限 | Workspace Settings |
 | `api/roles.ts` | 自定义角色 | Workspace Settings |
 | `api/workspaces.ts` | tier、trash、重命名 | Plan、Trash |
-| `api/datasets.ts` | 数据集列表/详情 | Universe |
+| `api/datasets.ts` | 数据集 browse / 批量操作 / 标注查询 | 项目 dataset 页 |
+| `api/versions.ts` | 项目版本 list/create/get | 项目 versions 页 |
+| `api/preferences.ts` | 用户偏好（如 dataset 标注 overlay） | DatasetBrowseView |
 | `api/auth.ts` | `getMe` | Account 设置 |
 
 ## Workflows（Solutions 布局）
@@ -354,8 +356,8 @@ pages/Projects/
     ProjectSidebarTitleRow.tsx
     projectI18nUtils.ts
       preview/              # 预览 SVG、hooks、工具函数
-  dataset/                  # Roboflow 风格数据集浏览
-  versions/                 # 数据集版本生成向导（VersionsGenerateView 较长，可按步骤后续拆文件）
+  dataset/                  # Roboflow 风格数据集浏览（Bulk 对话框、标注 overlay 已拆分）
+  versions/                 # 版本生成向导（RebalanceSlider / SplitDisplay / VersionWizardSection 等子模块）
   settings/                 # 项目设置占位 Tab
 ```
 
@@ -392,7 +394,8 @@ pages/Projects/
 | `AnnotateBoard.tsx` | ~170 | 三列看板（Unassigned / Annotating / Dataset） |
 | `BatchDetailView.tsx` | ~310 | 批次详情、标注方式选择与团队分配入口 |
 | `BatchTeamAssignmentPanel.tsx` | ~280 | 团队分配主面板（子表单在 `annotate/team/`） |
-| `DatasetBrowseView.tsx` | ~480 | 数据集浏览（搜索/筛选/网格/分页） |
+| `DatasetBrowseView.tsx` | ~830 | 数据集浏览（搜索/筛选/网格/分页/批量操作；Bulk 对话框已外提） |
+| `VersionsGenerateView.tsx` | ~480 | 版本向导编排（Rebalance / 预处理 / 增强子组件已外提） |
 | `DatasetImageCard.tsx` | ~100 | 数据集网格单图卡片 |
 | `annotateBoardUtils.ts` | ~100 | 排序、标题格式化、进度统计 |
 | `AnnotateBoardUi.tsx` | ~200 | 进度条、排序 Select、共享 UI 组件 |
