@@ -1,0 +1,119 @@
+"""Shared intent keyword tables for Copilot classification and workflow parsing."""
+
+from __future__ import annotations
+
+from typing import Any
+
+WORKFLOW_KEYWORDS = ("工作流", "workflow", "流程", "pipeline")
+
+WORKFLOW_ACTION_KEYWORDS = (
+    "创建",
+    "新建",
+    "建立",
+    "create",
+    "make",
+    "build",
+    "列出",
+    "查看",
+    "显示",
+    "list",
+    "show",
+    "运行",
+    "执行",
+    "跑",
+    "run",
+    "execute",
+)
+
+CREATE_KEYWORDS = ("创建", "新建", "建立", "create", "make", "build")
+LIST_KEYWORDS = ("列出", "查看", "显示", "list", "show", "get")
+RUN_KEYWORDS = ("运行", "执行", "跑", "run", "execute", "start")
+
+PIPELINE_KEYWORDS = (
+    "训练",
+    "train",
+    "epoch",
+    "数据集",
+    "dataset",
+    "模型",
+    "model",
+    "量化",
+    "蒸馏",
+    "剪枝",
+    "压缩",
+    "部署",
+    "迁移",
+    "云端",
+    "cloud",
+    "deploy",
+    "微调",
+    "fine-tune",
+    "finetune",
+    "标注",
+    "annotation",
+    "任务",
+    "job",
+    "distill",
+    "prune",
+    "quant",
+)
+
+
+def _contains_any(text: str, keywords: tuple[str, ...]) -> bool:
+    return any(k in text for k in keywords)
+
+
+def is_workflow_intent(text: str) -> bool:
+    t = text.lower()
+    return _contains_any(t, WORKFLOW_KEYWORDS) and _contains_any(
+        t, WORKFLOW_ACTION_KEYWORDS
+    )
+
+
+def is_pipeline_intent(text: str) -> bool:
+    return _contains_any(text.lower(), PIPELINE_KEYWORDS)
+
+
+def parse_workflow_intent(text: str) -> dict[str, Any]:
+    """Parse create / list / run workflow intent from user message."""
+    t = text.lower()
+
+    wants_create = _contains_any(t, CREATE_KEYWORDS) and _contains_any(
+        t, WORKFLOW_KEYWORDS
+    )
+    wants_list = _contains_any(t, LIST_KEYWORDS) and _contains_any(
+        t, WORKFLOW_KEYWORDS[:3]
+    )
+    wants_run = _contains_any(t, RUN_KEYWORDS) and _contains_any(
+        t, WORKFLOW_KEYWORDS[:3]
+    )
+
+    name = None
+    for prefix in ("叫", "名为", "名称", "name", "called", "named"):
+        if prefix in t:
+            idx = t.index(prefix) + len(prefix)
+            rest = text[idx:].strip()
+            for quote in ('"', "'", '"', "'", "「"):
+                if quote in rest:
+                    after_q = rest.split(quote, 1)[1]
+                    for close_q in ('"', "'", '"', "'", "」"):
+                        if close_q in after_q:
+                            name = after_q.split(close_q)[0].strip()
+                            break
+                    break
+            if not name:
+                name = (
+                    rest.split("。")[0]
+                    .split("，")[0]
+                    .split(",")[0]
+                    .split(".")[0]
+                    .strip()[:50]
+                )
+            break
+
+    return {
+        "wants_create": wants_create,
+        "wants_list": wants_list,
+        "wants_run": wants_run,
+        "name": name or "My Workflow",
+    }
