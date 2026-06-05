@@ -2,7 +2,7 @@ import * as React from "react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { motionOverlayBackdrop, motionSheetContent } from "@/lib/motionClasses"
+import { motionOverlayBackdrop, motionSheetContent } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
