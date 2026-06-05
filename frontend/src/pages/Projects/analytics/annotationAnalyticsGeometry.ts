@@ -1,5 +1,6 @@
 import type { LabelStudioPolygonResult } from "@/lib/previewAnnotations";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
+import { listPolygonAnnotations } from "../shared/projectDatasetStore";
 
 export type AnnotationHeatmapResult = {
   cells: Array<{ col: number; row: number; count: number }>;
@@ -59,7 +60,7 @@ export function buildAnnotationHeatmap(
   let hasAnnotation = false;
 
   for (const img of dataset.images) {
-    const annotations = dataset.annotationsByImageId[img.id] ?? [];
+    const annotations = listPolygonAnnotations(dataset.annotationsByImageId[img.id]);
     for (const ann of annotations) {
       if (!matchesClassFilter(polygonLabel(ann), classFilter)) continue;
       const center = polygonCentroidPx(ann);
@@ -103,7 +104,7 @@ export function buildDimensionScatter(
   const points: DimensionScatterPoint[] = [];
 
   for (const img of dataset.images) {
-    const annotations = dataset.annotationsByImageId[img.id] ?? [];
+    const annotations = listPolygonAnnotations(dataset.annotationsByImageId[img.id]);
     const filtered = classFilter
       ? annotations.filter((a) => matchesClassFilter(polygonLabel(a), classFilter))
       : annotations;
