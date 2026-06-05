@@ -85,8 +85,9 @@ flowchart LR
 | `CODEARTS_TOKEN` | `codearts_token` | |
 | `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
 | `COPILOT_ENABLED` | `copilot_enabled` | 是否启用 Copilot API，默认 `true` |
+| `COPILOT_LLM_PROVIDER` | `copilot_llm_provider` | Provider 预设：`openai` \| `mimo` \| `mimo_cn` \| `custom`，默认 `custom` |
 | `OPENAI_API_KEY` | `openai_api_key` | Copilot LLM（OpenAI 兼容） |
-| `OPENAI_BASE_URL` | `openai_base_url` | 可选，兼容 DeepSeek / MiMo 等 |
+| `OPENAI_BASE_URL` | `openai_base_url` | `custom` 预设必填；其它预设可覆盖默认端点 |
 | `COPILOT_MODEL` | `copilot_model` | 默认 `gpt-4o-mini` |
 | `COPILOT_MAX_STEPS` | `copilot_max_steps` | 图步数上限 |
 | `COPILOT_REQUIRE_APPROVAL` | `copilot_require_approval` | 敏感工具是否必须审批 |
