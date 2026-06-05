@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { WORKSPACE_SETTINGS_SIDEBAR_LINKS } from "@/components/shell/shellNavConfig";
 import type { WorkspaceSummary } from "@/types/workspace";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const settingsNavHeadingClass =
@@ -28,16 +28,6 @@ export function WorkspaceSettingsLayout() {
   const activeSlug = getActiveWorkspaceId();
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const isAccountPage = location.pathname.includes("/workspace-settings/account");
-
-  const workspaceSubLinks = [
-    { labelKey: "planBilling", path: "plan" },
-    { labelKey: "usage", path: "usage" },
-    { labelKey: "teamMembers", path: "members" },
-    { labelKey: "apiKeys", path: "api" },
-    { labelKey: "thirdPartyKeys", path: "datasources" },
-    { labelKey: "auditLogs", path: "audit-logs" },
-    { labelKey: "trash", path: "trash" },
-  ] as const;
 
   useEffect(() => {
     let cancelled = false;
@@ -61,11 +51,9 @@ export function WorkspaceSettingsLayout() {
   return (
     <div
       id="content"
-      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] bg-background"
+      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] overflow-hidden bg-background"
     >
-      <ShellSecondarySidebar>
-      <ScrollAreaFill className="flex min-h-0 flex-col border-r border-border bg-card">
-        <aside className="p-4">
+      <ScrollAreaFill className="h-full min-h-0 border-r border-border bg-card p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <h2 className={settingsNavHeadingClass}>{t("userAccount")}</h2>
@@ -102,24 +90,22 @@ export function WorkspaceSettingsLayout() {
 
           {activeSlug && !isAccountPage ? (
             <div className="flex flex-col gap-1 border-t border-border pt-4">
-              {workspaceSubLinks.map((item) => (
+              {WORKSPACE_SETTINGS_SIDEBAR_LINKS.map((item) => (
                 <NavLink
-                  key={item.labelKey}
-                  to={`/workspace-settings/${item.path}`}
+                  key={item.path}
+                  to={item.to}
                   className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
                 >
-                  {t(item.labelKey)}
+                  {t(item.workspaceLabelKey)}
                 </NavLink>
               ))}
             </div>
           ) : null}
         </nav>
-        </aside>
       </ScrollAreaFill>
-      </ShellSecondarySidebar>
 
-      <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
-        <main>
+      <ScrollAreaFill className="h-full min-h-0 min-w-0 bg-background">
+        <main className="min-h-full">
           <Outlet />
         </main>
       </ScrollAreaFill>

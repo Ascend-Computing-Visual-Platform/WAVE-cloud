@@ -97,3 +97,59 @@ def test_stream_endpoint(client: TestClient, auth_headers: dict, db: Session) ->
         chunks = list(res.iter_text())
         text = "".join(chunks)
         assert "event:" in text or "data:" in text
+
+
+def test_greeting_does_not_trigger_training_approval(
+    client: TestClient, auth_headers: dict
+) -> None:
+    create = client.post(
+        "/api/copilot/sessions",
+        headers=auth_headers,
+        json={"goal": "你好"},
+    )
+    sid = create.json()["data"]["id"]
+
+    msg = client.post(
+        f"/api/copilot/sessions/{sid}/messages",
+        headers=auth_headers,
+        json={"content": "你好"},
+    )
+    assert msg.status_code == 200
+    data = msg.json()["data"]
+    assert data["status"] == "completed"
+    assert data.get("pending_action") is None
+
+    detail = client.get(f"/api/copilot/sessions/{sid}", headers=auth_headers)
+    messages = detail.json()["data"]["messages"]
+    assistant_msgs = [m for m in messages if m["role"] == "assistant"]
+    assert assistant_msgs
+    assert "create_and_start_job" not in str(assistant_msgs[-1]["content"])
+
+
+def test_llm_status_endpoint(client: TestClient, auth_headers: dict) -> None:
+    res = client.get("/api/copilot/llm/status", headers=auth_headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert "providers" in body["data"]
+    assert "available" in body["data"]
+
+
+def test_llm_test_endpoint_without_config(
+    client: TestClient, auth_headers: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+
+    res = client.post(
+        "/api/copilot/llm/test",
+        headers=auth_headers,
+        json={},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is False
+    assert body["data"]["ok"] is False

@@ -126,6 +126,8 @@ class Settings(BaseSettings):
 
     # Copilot (LangGraph LLM workflow)
     copilot_enabled: bool = True
+    # Provider preset: openai | mimo | mimo_cn | custom（见 copilot/llm_providers.py）
+    copilot_llm_provider: str = "custom"
     openai_api_key: str | None = None
     openai_base_url: str | None = None
     copilot_model: str = "gpt-4o-mini"

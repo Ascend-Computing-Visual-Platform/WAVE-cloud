@@ -9,13 +9,11 @@ import {
   ShellMenuScroll,
   ShellMenuSectionTitle,
 } from "./ShellMenuPanel";
-import { useShellNavStore } from "@/stores/shellNavStore";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   shellListItemClass,
   shellMenuIcon,
   shellMenuIconClass,
-  shellNavRailItemClass,
   shellNavTrailingIconClass,
 } from "./shellNavLinkClass";
 import { ShellNavTooltip } from "./ShellNavRailUi";
@@ -51,7 +49,6 @@ function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
 }
 
 export function AccountMenu() {
-  const collapsed = useShellNavStore((s) => s.collapsed);
   const navigate = useNavigate();
   const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
@@ -68,12 +65,7 @@ export function AccountMenu() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className={cn(
-              "shell-account-trigger mx-1.5 hidden min-w-0 items-center gap-2 rounded-full px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex data-[state=open]:bg-[var(--state-hover)]",
-              collapsed
-                ? cn(shellNavRailItemClass(false), "!mx-auto !size-12 !p-0 justify-center")
-                : "h-auto w-[calc(100%-0.75rem)] justify-between",
-            )}
+            className="shell-account-trigger mx-1.5 hidden min-w-0 items-center gap-2 rounded-full px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex data-[state=open]:bg-[var(--state-hover)]"
             aria-label={username}
           >
             <Avatar size="sm" className="shell-account-avatar-collapsed hidden size-7 shrink-0">

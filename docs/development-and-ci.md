@@ -100,7 +100,7 @@ python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
 3. 联调用例与 API 说明见 [copilot.md](copilot.md)。
 
 ```bash
-python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_tools.py -v
+python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_intent.py backend/tests/test_copilot_llm.py backend/tests/test_copilot_tools.py -v
 ```
 
 ### 前端

@@ -8,6 +8,7 @@ from langgraph.graph import END, StateGraph
 
 from app.copilot import checkpointer as _checkpoint_mod
 from app.copilot.context import get_run_context
+from app.copilot.nodes.chat import chat_agent_node
 from app.copilot.nodes.compression import compression_agent_node
 from app.copilot.nodes.dataset import dataset_agent_node as _dataset_impl
 from app.copilot.nodes.deploy import deploy_agent_node
@@ -18,88 +19,53 @@ from app.copilot.nodes.train import train_agent_node
 from app.copilot.nodes.workflow import workflow_agent_node
 from app.copilot.state import CopilotGraphState
 
+_PIPELINE_STEPS = frozenset(
+    {"dataset", "model_config", "compression", "train", "deploy", "workflow"}
+)
+
+RouteTarget = Literal[
+    "dataset",
+    "model_config",
+    "compression",
+    "train",
+    "deploy",
+    "workflow",
+    "chat",
+    "finish",
+]
+
 
 def _dataset_node(state: CopilotGraphState) -> dict[str, Any]:
     ctx = get_run_context()
     return _dataset_impl(state, db=ctx.db, user=ctx.user)
 
 
-def _workflow_node(state: CopilotGraphState) -> dict[str, Any]:
-    return workflow_agent_node(state)
-
-
-def _detect_intent_type(state: CopilotGraphState) -> str:
-    """在 planner 之后检测意图类型，决定路由到工作流节点还是训练流水线。"""
-    cfg = dict(state.get("pipeline_config") or {})
-    workflow = cfg.get("workflow") or {}
-    msg = (state.get("user_message") or state.get("goal") or "").lower()
-
-    # 如果 planner 已经分配了步骤，走正常流水线
-    steps = state.get("steps") or []
-    if steps:
-        return _route_after_planner(state)
-
-    # 检测工作流相关意图
-    workflow_keywords = ("工作流", "workflow", "流程", "pipeline")
-    action_keywords = (
-        "创建",
-        "新建",
-        "建立",
-        "create",
-        "make",
-        "build",
-        "列出",
-        "查看",
-        "显示",
-        "list",
-        "show",
-        "运行",
-        "执行",
-        "跑",
-        "run",
-        "execute",
-    )
-
-    is_workflow = any(k in msg for k in workflow_keywords) and any(
-        k in msg for k in action_keywords
-    )
-
-    if is_workflow or workflow.get("action"):
-        return "workflow"
-
-    return _route_after_planner(state)
-
-
-def _route_after_planner(state: CopilotGraphState) -> str:
+def _resolve_step_route(
+    state: CopilotGraphState,
+    *,
+    default_when_empty: str = "dataset",
+) -> RouteTarget:
+    """Return the next graph node from steps/step_index, or finish when done."""
     steps = state.get("steps") or []
     if not steps:
-        return "dataset"
-    idx = int(state.get("step_index") or 0)
-    if idx >= len(steps):
-        return "finish"
-    return steps[idx]
-
-
-def _route_next_step(
-    state: CopilotGraphState,
-) -> Literal[
-    "dataset", "model_config", "compression", "train", "deploy", "workflow", "finish"
-]:
-    steps = state.get("steps") or []
+        return default_when_empty  # type: ignore[return-value]
     idx = int(state.get("step_index") or 0)
     if idx >= len(steps):
         return "finish"
     step = steps[idx]
-    if step in (
-        "dataset",
-        "model_config",
-        "compression",
-        "train",
-        "deploy",
-        "workflow",
-    ):
+    if step in _PIPELINE_STEPS:
         return step  # type: ignore[return-value]
     return "finish"
+
+
+def _detect_intent_type(state: CopilotGraphState) -> RouteTarget:
+    """在 planner 之后按 intent_type 路由：对话 / 工作流 / 训练流水线。"""
+    intent_type = state.get("intent_type") or "chat"
+    if intent_type == "chat":
+        return "chat"
+    if intent_type == "workflow":
+        return "workflow"
+    return _resolve_step_route(state)
 
 
 def build_copilot_graph() -> StateGraph:
@@ -111,7 +77,8 @@ def build_copilot_graph() -> StateGraph:
     g.add_node("compression", compression_agent_node)
     g.add_node("train", train_agent_node)
     g.add_node("deploy", deploy_agent_node)
-    g.add_node("workflow", _workflow_node)
+    g.add_node("workflow", workflow_agent_node)
+    g.add_node("chat", chat_agent_node)
 
     g.set_entry_point("intent_parser")
     g.add_edge("intent_parser", "planner")
@@ -119,6 +86,7 @@ def build_copilot_graph() -> StateGraph:
         "planner",
         _detect_intent_type,
         {
+            "chat": "chat",
             "dataset": "dataset",
             "model_config": "model_config",
             "compression": "compression",
@@ -132,7 +100,7 @@ def build_copilot_graph() -> StateGraph:
     for node in ("dataset", "model_config", "compression", "train"):
         g.add_conditional_edges(
             node,
-            _route_next_step,
+            _resolve_step_route,
             {
                 "dataset": "dataset",
                 "model_config": "model_config",
@@ -146,6 +114,7 @@ def build_copilot_graph() -> StateGraph:
 
     g.add_edge("deploy", END)
     g.add_edge("workflow", END)
+    g.add_edge("chat", END)
     return g
 
 

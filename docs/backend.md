@@ -139,9 +139,13 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET | `/api/copilot/sessions` | Bearer | Copilot 会话列表 |
 | POST | `/api/copilot/sessions` | Bearer | 创建会话（可选 `goal`） |
 | GET | `/api/copilot/sessions/{id}` | Bearer | 会话详情（含 `pipeline_config`、待审批） |
+| PATCH | `/api/copilot/sessions/{id}` | Bearer | 重命名会话（`goal_text`） |
+| DELETE | `/api/copilot/sessions/{id}` | Bearer | 删除会话 |
 | POST | `/api/copilot/sessions/{id}/messages` | Bearer | 发送消息，运行 LangGraph 一轮 |
 | POST | `/api/copilot/sessions/{id}/messages/stream` | Bearer | 同上，SSE 流式事件 |
 | POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
+| GET | `/api/copilot/llm/status` | Bearer | LLM 配置与 Provider 列表 |
+| POST | `/api/copilot/llm/test` | Bearer | 探测 LLM 连通性 |
 | GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认）；含 `plan_tier` |
 | GET | `/api/workspaces/{slug}/tier` | Bearer | 档位 + `workspace_tier_config` + `upgrade_url` |
 | PATCH | `/api/workspaces/{slug}/tier` | Bearer admin | 切换 `standard` / `business`（降级冲突 409） |

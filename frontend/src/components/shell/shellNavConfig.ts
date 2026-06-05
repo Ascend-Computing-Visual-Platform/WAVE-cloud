@@ -92,3 +92,24 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
     { to: "/workspace-settings/trash", labelKey: "wsTrash", icon: "fa-trash-alt" },
   ],
 };
+
+/** nav labelKey → workspace namespace labelKey */
+const WORKSPACE_LABEL_KEY_MAP: Record<string, string> = {
+  wsPlanBilling: "planBilling",
+  wsCreditUsage: "usage",
+  wsTeamMembers: "teamMembers",
+  wsApiKeys: "apiKeys",
+  wsDatasources: "thirdPartyKeys",
+  wsAuditLogs: "auditLogs",
+  wsTrash: "trash",
+};
+
+/** 工作区设置侧栏链接 — shell 菜单与 WorkspaceSettingsLayout 共用 */
+export const WORKSPACE_SETTINGS_SIDEBAR_LINKS = WORKSPACE_SETTINGS_NAV.items.map(
+  (item) => ({
+    to: item.to,
+    path: item.to.replace("/workspace-settings/", ""),
+    navLabelKey: item.labelKey,
+    workspaceLabelKey: WORKSPACE_LABEL_KEY_MAP[item.labelKey] ?? item.labelKey,
+  }),
+);
