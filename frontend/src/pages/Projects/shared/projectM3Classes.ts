@@ -10,6 +10,9 @@ export const pe = {
   ...m3,
   iconFrame:
     "flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary",
+  /** 页面顶栏（无底部分割线；列表分割线见 listItem / m3Grid） */
+  pageHeader:
+    "flex shrink-0 flex-wrap items-center gap-3 px-4 py-4 md:px-6 bg-card",
   segmentedTrack:
     "flex gap-0.5 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] p-1",
   segmentedItem:
