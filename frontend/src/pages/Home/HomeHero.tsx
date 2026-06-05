@@ -14,7 +14,7 @@ export function HomeHero({
   username: string;
   input: string;
   onInputChange: (v: string) => void;
-  onSend: () => void;
+  onSend: (text?: string) => void;
   busy?: boolean;
   copilotDisabled?: boolean;
   copilotError?: string | null;
@@ -40,11 +40,14 @@ export function HomeHero({
       <HomeComposer
         value={input}
         onChange={onInputChange}
-        onSend={onSend}
+        onSend={() => onSend()}
         busy={busy}
         disabled={copilotDisabled}
       />
-      <HomeQuickChips />
+      <HomeQuickChips
+        onSuggestionSelect={(prompt) => onSend(prompt)}
+        disabled={copilotDisabled || busy}
+      />
     </div>
   );
 }

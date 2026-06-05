@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectSummary } from "@/types/workspace";
-import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
 import type { ProjectTypeId } from "../shared/projectTypes";
 import { useProjectDataset } from "../shared/useProjectDataset";
@@ -53,8 +52,7 @@ export function ProjectDatasetPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ShellSecondarySidebar>
-        <ProjectSidebar
+      <ProjectSidebar
           projectName={resolvedProject.name}
           projectId={resolvedProject.id}
           projectType={projectType}
@@ -65,7 +63,6 @@ export function ProjectDatasetPage() {
           updatedAt={resolvedProject.updated_at}
           onMetaChange={handleProjectMetaChange}
         />
-      </ShellSecondarySidebar>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <DatasetBrowseView images={dataset.images} uploadHref={uploadHref} projectSlug={projectSlug} />

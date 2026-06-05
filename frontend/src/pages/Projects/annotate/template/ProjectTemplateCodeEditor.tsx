@@ -316,7 +316,7 @@ export function ProjectTemplateCodeEditor({
       </div>
       {inlineCopilot && language === "xml" && !readOnly ? (
         <div className="flex shrink-0 items-center justify-between border-t border-border/30 px-3 py-1.5 text-[10px] text-muted-foreground">
-          <span>输入 &lt; 触发 Label Studio 标签建议</span>
+          <span>输入 &lt; 触发标签建议 · 点击建议或 Ctrl+K 写入 Agent</span>
           <button
             type="button"
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition-colors hover:bg-muted hover:text-foreground"

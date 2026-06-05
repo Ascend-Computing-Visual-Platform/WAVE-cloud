@@ -113,9 +113,10 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ### 2.4 侧栏 Navigation Rail
 
-- 组件：[`ShellNav`](../frontend/src/components/shell/ShellNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)、[`NavMenuItem`](../frontend/src/components/shell/NavMenuItem.tsx)
-- 宽度：展开 **200px**、坍缩 **52px**（[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) + `data-collapsed` / `data-labels-visible`）
-- 坍缩交互：先藏标签（120ms）再改宽度（200ms）；展开相反；用户偏好存 `wave.shellNav.collapsed`
+- 组件：[`ShellNav`](../frontend/src/components/shell/ShellNav.tsx)、[`ShellNavLinks`](../frontend/src/components/shell/ShellNavLinks.tsx)、[`ShellNavLinkItem`](../frontend/src/components/shell/ShellNavLinkItem.tsx)、[`ShellNavMenuItem`](../frontend/src/components/shell/ShellNavMenuItem.tsx)、[`ShellNavSectionLabel`](../frontend/src/components/shell/ShellNavSectionLabel.tsx)
+- 样式：[`styles/shell-nav.css`](../frontend/src/styles/shell-nav.css)（`.shell-nav`、`data-collapsed`、`.menu-container`）
+- 宽度：展开 **200px**、坍缩 **52px**（CSS 变量 + `data-collapsed`，[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) 同步布尔态）
+- 分区标题：`.shell-nav-section-label` 在坍缩时 `display: none`
 - Rail 辅助：[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)（`ShellNavTooltip`、`ShellNavCollapseToggle`）
 - 行内结构：图标 + `shell-nav-item-label`（勿给尾部 chevron 加 `flex-1`，用 `shellNavTrailingIconClass`）
 - 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）

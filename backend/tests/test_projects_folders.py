@@ -225,6 +225,78 @@ def test_delete_folder_archive_removes_nested_folders(
     assert child_list == []
 
 
+def test_delete_folder_archive_with_already_archived_project(
+    client: TestClient, db: Session
+) -> None:
+    auth = _register(client, "folderuser7")
+    ws_slug = _workspace(client, auth["access_token"], "ws-del-arch-pre")
+    h = _headers(auth["access_token"])
+
+    folder = client.post(
+        f"/api/workspaces/{ws_slug}/projects/folders",
+        json={"name": "待删"},
+        headers=h,
+    ).json()["data"]
+    proj = client.post(
+        f"/api/workspaces/{ws_slug}/projects",
+        json={"name": "已归档", "folder_slug": folder["slug"]},
+        headers=h,
+    ).json()["data"]
+
+    row = db.query(Project).filter_by(slug=proj["slug"]).one()
+    row.archived_at = row.created_at
+    db.commit()
+
+    del_res = client.request(
+        "DELETE",
+        f"/api/workspaces/{ws_slug}/projects/folders/{folder['slug']}",
+        json={"project_action": "archive"},
+        headers=h,
+    )
+    assert del_res.status_code == 200
+    assert del_res.json()["data"]["folders_deleted"] == 1
+    assert db.query(ProjectFolder).filter_by(slug=folder["slug"]).count() == 0
+
+    db.refresh(row)
+    assert row.folder_id is None
+    assert row.archived_at is not None
+
+
+def test_delete_folder_move_with_already_archived_project(
+    client: TestClient, db: Session
+) -> None:
+    auth = _register(client, "folderuser8")
+    ws_slug = _workspace(client, auth["access_token"], "ws-del-move-pre")
+    h = _headers(auth["access_token"])
+
+    folder = client.post(
+        f"/api/workspaces/{ws_slug}/projects/folders",
+        json={"name": "待删"},
+        headers=h,
+    ).json()["data"]
+    proj = client.post(
+        f"/api/workspaces/{ws_slug}/projects",
+        json={"name": "已归档", "folder_slug": folder["slug"]},
+        headers=h,
+    ).json()["data"]
+
+    row = db.query(Project).filter_by(slug=proj["slug"]).one()
+    row.archived_at = row.created_at
+    db.commit()
+
+    del_res = client.request(
+        "DELETE",
+        f"/api/workspaces/{ws_slug}/projects/folders/{folder['slug']}",
+        json={"project_action": "move_to_parent"},
+        headers=h,
+    )
+    assert del_res.status_code == 200
+    assert db.query(ProjectFolder).filter_by(slug=folder["slug"]).count() == 0
+
+    db.refresh(row)
+    assert row.folder_id is None
+
+
 def test_duplicate_project_slug_uses_random_suffix(
     client: TestClient, db: Session
 ) -> None:

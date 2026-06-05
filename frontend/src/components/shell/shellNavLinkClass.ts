@@ -60,20 +60,15 @@ export const shellNavItemLabelClass =
 export const shellNavTrailingIconClass =
   "shell-nav-trailing far fa-chevron-right ml-auto shrink-0 text-xs text-muted-foreground";
 
-export const shellNavLinkClass = (
-  isActive: boolean,
-  extra?: string,
-  collapsed?: boolean,
-) =>
-  collapsed
-    ? cn(shellNavRailItemClass(isActive), extra)
-    : cn(
-        "relative flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-medium no-underline transition-colors",
-        shellPillRadiusClass,
-        "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-        isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
-        extra,
-      );
+/** 展开/收起样式由 `.shell-nav[data-collapsed]` CSS 切换，避免每个导航项订阅 store */
+export const shellNavLinkClass = (isActive: boolean, extra?: string) =>
+  cn(
+    "shell-nav-link relative flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-medium no-underline transition-colors",
+    shellPillRadiusClass,
+    "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+    isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
+    extra,
+  );
 
 const shellListItemBase = cn(
   "relative my-0.5 box-border flex w-full min-w-0 max-w-full cursor-pointer items-center gap-3 border-0 px-4 py-2.5 text-left text-sm font-medium no-underline shadow-none transition-[background-color,color] duration-200 outline-none",

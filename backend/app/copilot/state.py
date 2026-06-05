@@ -27,3 +27,4 @@ class CopilotGraphState(TypedDict, total=False):
     error: str | None
     wants_cloud: bool
     wants_compression: bool
+    intent_type: Literal["chat", "pipeline", "workflow"]

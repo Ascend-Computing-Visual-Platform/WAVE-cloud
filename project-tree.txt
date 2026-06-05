@@ -21,13 +21,15 @@ WAVE-cloud
 │   │   ├── copilot
 │   │   │   ├── nodes
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── chat.py
 │   │   │   │   ├── compression.py
 │   │   │   │   ├── dataset.py
 │   │   │   │   ├── deploy.py
 │   │   │   │   ├── intent.py
 │   │   │   │   ├── model_config.py
 │   │   │   │   ├── planner.py
-│   │   │   │   └── train.py
+│   │   │   │   ├── train.py
+│   │   │   │   └── workflow.py
 │   │   │   ├── tools
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── registry.py
@@ -36,7 +38,9 @@ WAVE-cloud
 │   │   │   ├── checkpointer.py
 │   │   │   ├── context.py
 │   │   │   ├── graph.py
+│   │   │   ├── intent_keywords.py
 │   │   │   ├── llm.py
+│   │   │   ├── llm_providers.py
 │   │   │   ├── runner.py
 │   │   │   └── state.py
 │   │   ├── routers
@@ -101,7 +105,8 @@ WAVE-cloud
 │   ├── scripts
 │   │   ├── copilot
 │   │   │   ├── echo_plan.py
-│   │   │   └── manifest.yaml
+│   │   │   ├── manifest.yaml
+│   │   │   └── test_llm.py
 │   │   ├── agent_ingest_demo.py
 │   │   └── migrate_add_oauth.py
 │   ├── tests
@@ -109,6 +114,8 @@ WAVE-cloud
 │   │   ├── test_auth_api.py
 │   │   ├── test_auth_utils.py
 │   │   ├── test_copilot_api.py
+│   │   ├── test_copilot_intent.py
+│   │   ├── test_copilot_llm.py
 │   │   ├── test_copilot_tools.py
 │   │   ├── test_db_migrate.py
 │   │   ├── test_default_workspace.py
@@ -231,20 +238,20 @@ WAVE-cloud
 │   │   │   │   ├── AccountMenu.tsx
 │   │   │   │   ├── ActivityPanel.tsx
 │   │   │   │   ├── CreditsBar.tsx
+│   │   │   │   ├── isPathPrefixActive.ts
 │   │   │   │   ├── MobileNavDrawer.tsx
-│   │   │   │   ├── NavLinkItem.tsx
-│   │   │   │   ├── NavLogo.tsx
-│   │   │   │   ├── NavMenuItem.tsx
-│   │   │   │   ├── NavSectionLabel.tsx
 │   │   │   │   ├── RowOverflowMenu.tsx
 │   │   │   │   ├── ShellNav.tsx
+│   │   │   │   ├── ShellNavLinkItem.tsx
+│   │   │   │   ├── ShellNavLinks.tsx
+│   │   │   │   ├── ShellNavLogo.tsx
+│   │   │   │   ├── ShellNavMenuItem.tsx
 │   │   │   │   ├── ShellNavRailUi.tsx
-│   │   │   │   ├── ShellSecondarySidebar.tsx
+│   │   │   │   ├── ShellNavSectionLabel.tsx
 │   │   │   │   ├── ShellListMenuItem.tsx
 │   │   │   │   ├── ShellMenuPanel.tsx
 │   │   │   │   ├── shellNavConfig.ts
 │   │   │   │   ├── shellNavLinkClass.ts
-│   │   │   │   ├── ShellNavLinks.tsx
 │   │   │   │   ├── ShellUserAvatar.tsx
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   ├── UpgradePromptDialog.tsx
@@ -682,6 +689,7 @@ WAVE-cloud
 │   │   │   ├── connectionStore.ts
 │   │   │   └── workflowStore.ts
 │   │   ├── styles
+│   │   │   ├── shell-nav.css
 │   │   │   └── tokens.css
 │   │   ├── types
 │   │   │   ├── api.ts

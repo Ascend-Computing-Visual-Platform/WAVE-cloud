@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
-import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
 import { ProjectAnnotateBoard } from "./ProjectAnnotateBoard";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
 import {
@@ -85,8 +84,7 @@ export function ProjectAnnotatePage() {
         !showBuilder && "uploadContent",
       )}
     >
-      <ShellSecondarySidebar>
-        <ProjectSidebar
+      <ProjectSidebar
           projectName={resolvedProject.name}
           projectId={resolvedProject.id}
           projectType={projectType}
@@ -97,7 +95,6 @@ export function ProjectAnnotatePage() {
           updatedAt={resolvedProject.updated_at}
           onMetaChange={handleProjectMetaChange}
         />
-      </ShellSecondarySidebar>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {showBuilder ? (
