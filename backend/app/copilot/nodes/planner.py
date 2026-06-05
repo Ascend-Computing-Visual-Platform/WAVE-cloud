@@ -16,6 +16,32 @@ DEFAULT_STEPS = [
 
 
 def planner_node(state: CopilotGraphState) -> dict[str, Any]:
+    intent_type = state.get("intent_type") or "chat"
+
+    if intent_type == "chat":
+        return {
+            "steps": [],
+            "step_index": 0,
+            "plan_summary": "",
+            "events": [],
+        }
+
+    if intent_type == "workflow":
+        steps = ["workflow"]
+        summary = " → ".join(steps)
+        return {
+            "steps": steps,
+            "step_index": 0,
+            "plan_summary": summary,
+            "events": [
+                {
+                    "type": "plan",
+                    "message": f"执行计划：{summary}",
+                    "steps": steps,
+                }
+            ],
+        }
+
     steps = list(DEFAULT_STEPS)
     if not state.get("wants_compression"):
         steps = [s for s in steps if s != "compression"]
