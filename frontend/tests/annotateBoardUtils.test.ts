@@ -33,7 +33,7 @@ describe("getDatasetJobDisplayTitle", () => {
   it("shows batch name with job number for each save", () => {
     const file = new File(["x"], "a.jpg", { type: "image/jpeg" });
     const item = createUploadFileItem(file);
-    const batch = addUploadBatch("proj", "batch", [item]);
+    const batch = addUploadBatch("proj", "batch", [item]).batch!;
     assignBatchToAnnotating("proj", batch.id, "iam_demo");
 
     const job = recordDatasetJobFromSave("proj", batch.id, [{ imageId: item.id, polygonCount: 1 }]);
@@ -49,7 +49,7 @@ describe("buildBatchTimelineEvents", () => {
   it("includes assignment and dataset job acceptance events", () => {
     const f1 = createUploadFileItem(new File(["a"], "a.jpg", { type: "image/jpeg" }));
     const f2 = createUploadFileItem(new File(["b"], "b.jpg", { type: "image/jpeg" }));
-    const batch = addUploadBatch("proj2", "batch", [f1, f2]);
+    const batch = addUploadBatch("proj2", "batch", [f1, f2]).batch!;
     assignBatchToAnnotating("proj2", batch.id, "iam_demo");
     saveImageAnnotations("proj2", f1.id, [{ id: "1" } as never]);
     recordDatasetJobFromSave("proj2", batch.id, [{ imageId: f1.id, polygonCount: 1 }]);
