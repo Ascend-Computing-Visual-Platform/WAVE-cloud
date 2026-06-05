@@ -383,6 +383,9 @@ def huawei_demo(db: Session = Depends(get_db)) -> dict:
         db.add(user)
         db.commit()
         db.refresh(user)
+        ensure_default_workspace(db, user)
+    else:
+        ensure_default_workspace(db, user)
     token = create_access_token(str(user.id), {"username": user.username, "iam": True})
     return {"ok": True, "data": {"access_token": token, "user": _user_dict(user)}}
 
