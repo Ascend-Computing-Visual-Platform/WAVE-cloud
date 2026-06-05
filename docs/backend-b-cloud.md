@@ -113,6 +113,38 @@ sequenceDiagram
 | `feat: add swr image registry metadata` | SWR 镜像 namespace/tag 管理 |
 | `feat: add functiongraph trigger client` | 轻量云端事件触发 |
 
+## 第三周交付：checkpoint 列表与 STS 契约
+
+| 项目 | 落地 |
+|----|------|
+| Feature 分支 | `feature/backend-b-week3-cloud-checkpoints`，基于最新 `dev` |
+| checkpoint 对象列表 | `GET /api/jobs/{job_id}/checkpoints`，按 `wave/jobs/{job_id}/checkpoints/` 汇总 OBS 对象；无 OBS 配置时走本地 fallback |
+| STS 契约 | `POST /api/deploy/cloud/sts`，返回受限前缀、TTL、允许动作；当前明确 `501`，避免把 AK/SK 交给 Agent |
+| 云状态 | `GET /api/deploy/cloud/status` 新增 `sts` readiness，不暴露任何密钥 |
+| 验证 | `pytest backend/tests/test_jobs_api.py backend/tests/test_huawei_cloud.py backend/tests/test_obs_service.py backend/tests/test_storage_local.py` |
+
+接口响应要点：
+
+```json
+{
+  "ok": true,
+  "data": {
+    "job_id": "job-id",
+    "prefix": "wave/jobs/job-id/checkpoints",
+    "storage": "local",
+    "checkpoints": [
+      {
+        "filename": "latest.pth",
+        "storage_key": "wave/jobs/job-id/checkpoints/latest.pth",
+        "uri": "local://wave/jobs/job-id/checkpoints/latest.pth",
+        "size": 10,
+        "is_latest": true
+      }
+    ]
+  }
+}
+```
+
 ## CodeArts 留档模板
 
 | 项 | 内容 |
