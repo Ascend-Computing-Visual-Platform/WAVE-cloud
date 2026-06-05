@@ -24,47 +24,62 @@ logger = logging.getLogger(__name__)
 # 文件扩展名分类
 # ============================================================
 
-IMAGE_EXTENSIONS = frozenset({
-    ".jpg", ".jpeg", ".png", ".bmp", ".webp", ".avif", ".gif", ".tiff", ".tif",
-})
+IMAGE_EXTENSIONS = frozenset(
+    {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".bmp",
+        ".webp",
+        ".avif",
+        ".gif",
+        ".tiff",
+        ".tif",
+    }
+)
 
 # 标注文件扩展名 -> 格式标识
 ANNOTATION_EXTENSION_MAP: dict[str, str] = {
-    ".txt": "yolo",           # YOLO Darknet (所有 v3-v12 变体)
-    ".xml": "voc",            # Pascal VOC
-    ".json": "coco",          # COCO / CreateML / COCO-MMDetection
-    ".jsonl": "jsonl",        # PaliGemma / Florence 2 / OpenAI
-    ".csv": "csv",            # Tensorflow / RetinaNet / Multi-Label
+    ".txt": "yolo",  # YOLO Darknet (所有 v3-v12 变体)
+    ".xml": "voc",  # Pascal VOC
+    ".json": "coco",  # COCO / CreateML / COCO-MMDetection
+    ".jsonl": "jsonl",  # PaliGemma / Florence 2 / OpenAI
+    ".csv": "csv",  # Tensorflow / RetinaNet / Multi-Label
 }
 
 # COCO JSON 文件的特征文件名（单文件包含所有标注）
-COCO_SINGLE_FILE_NAMES = frozenset({
-    "annotations.json",
-    "_annotations.coco.json",
-    "instances.json",
-    "instances_train.json",
-    "instances_val.json",
-    "instances_test.json",
-    "result.json",
-    "coco_annotations.json",
-})
+COCO_SINGLE_FILE_NAMES = frozenset(
+    {
+        "annotations.json",
+        "_annotations.coco.json",
+        "instances.json",
+        "instances_train.json",
+        "instances_val.json",
+        "instances_test.json",
+        "result.json",
+        "coco_annotations.json",
+    }
+)
 
 # 数据集目录中应排除的子目录（非标注相关）
-EXCLUDE_DIRS = frozenset({
-    "__pycache__",
-    ".git",
-    ".svn",
-    "node_modules",
-    ".cache",
-    ".tmp",
-    "temp",
-    "tmp",
-})
+EXCLUDE_DIRS = frozenset(
+    {
+        "__pycache__",
+        ".git",
+        ".svn",
+        "node_modules",
+        ".cache",
+        ".tmp",
+        "temp",
+        "tmp",
+    }
+)
 
 
 # ============================================================
 # 文件名匹配工具
 # ============================================================
+
 
 def _normalize_stem(filename: str) -> str:
     """将文件名转为小写 stem（不含扩展名），用于匹配。
@@ -83,7 +98,11 @@ def _normalize_stem(filename: str) -> str:
             stem = parts[1]
 
     # 去除 UUID 前缀: {12hex}_
-    if len(stem) > 13 and stem[12] == "_" and all(c in "0123456789abcdef" for c in stem[:12]):
+    if (
+        len(stem) > 13
+        and stem[12] == "_"
+        and all(c in "0123456789abcdef" for c in stem[:12])
+    ):
         stem = stem[13:]
 
     return stem
@@ -98,7 +117,12 @@ def _is_annotation_file(path: Path) -> bool:
     # 排除非标注的 JSON/CSV 文件
     name_lower = path.name.lower()
     skip_patterns = {
-        ".json": {"package.json", "package-lock.json", "tsconfig.json", ".eslintrc.json"},
+        ".json": {
+            "package.json",
+            "package-lock.json",
+            "tsconfig.json",
+            ".eslintrc.json",
+        },
         ".csv": {"requirements.csv"},
         ".txt": {"readme.txt", "license.txt", "changelog.txt"},
     }
@@ -117,6 +141,7 @@ def _is_image_file(path: Path) -> bool:
 # ============================================================
 # 目录扫描
 # ============================================================
+
 
 def scan_dataset_directory(dataset_dir: Path) -> dict[str, list[str]]:
     """递归扫描数据集目录，返回 stem -> 标注文件路径列表 的映射。
@@ -266,6 +291,7 @@ def scan_csv_files(dataset_dir: Path) -> dict[str, list[dict]]:
 # 单图检测
 # ============================================================
 
+
 def detect_annotation_for_image(
     storage_key: str,
     annotation_map: dict[str, list[str]] | None = None,
@@ -316,6 +342,7 @@ def detect_annotation_for_image(
 # ============================================================
 # 批量检测
 # ============================================================
+
 
 def detect_annotations_batch(
     storage_keys: list[str],

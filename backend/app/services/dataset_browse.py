@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth_utils import create_media_token
 from app.db_models import AnnotationTask, Dataset, DatasetImage
 from app.services import obs as obs_service
+
 VALID_SPLITS = ("train", "val", "test", "unlabeled")
 VALID_SORTS = ("newest", "oldest", "name")
 
@@ -104,10 +105,7 @@ def build_browse_facets(
         for cls in image_classes.get(img.id, []):
             class_set.add(cls)
 
-    splits = [
-        {"value": value, "count": split_counts[value]}
-        for value in VALID_SPLITS
-    ]
+    splits = [{"value": value, "count": split_counts[value]} for value in VALID_SPLITS]
     if unassigned:
         splits.append({"value": None, "count": unassigned})
 
