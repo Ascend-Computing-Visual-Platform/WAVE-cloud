@@ -6,6 +6,14 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { MotionRippleLayer } from "@/components/ui/motion/MotionRippleLayer";
+import { MotionStateLayer } from "@/components/ui/motion/MotionStateLayer";
+import { useMotionPressable } from "@/components/ui/motion/useMotionPressable";
+import {
+  motionPressScaleClass,
+  motionRippleContainerClass,
+  motionSurfaceStateLayerClass,
+} from "@/components/ui/motion/motion-presets";
 import { cn } from "@/lib/utils";
 import { useShellNavStore } from "@/stores/shellNavStore";
 import { shellNavRailSlotClass } from "./shellNavLinkClass";
@@ -72,6 +80,16 @@ export function ShellNavCollapseToggle({ className }: { className?: string }) {
   const collapsed = useShellNavCollapsed();
   const toggleCollapsed = useShellNavStore((s) => s.toggleCollapsed);
   const label = collapsed ? "展开导航" : "收起导航";
+  const {
+    enabled: rippleEnabled,
+    ripples,
+    onPointerDown,
+    onPointerUp,
+    onPointerLeave,
+    onPointerCancel,
+    pressProps,
+    color: rippleColor,
+  } = useMotionPressable({ color: "var(--foreground)", centered: true });
 
   return (
     <Tooltip delayDuration={300}>
@@ -79,15 +97,26 @@ export function ShellNavCollapseToggle({ className }: { className?: string }) {
         <button
           type="button"
           className={cn(
-            "shell-nav-collapse-toggle flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground",
+            "shell-nav-collapse-toggle group/motion isolate flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground",
+            motionRippleContainerClass,
+            motionPressScaleClass,
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sidebar)]",
             className,
           )}
           onClick={toggleCollapsed}
+          {...pressProps}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerLeave={onPointerLeave}
+          onPointerCancel={onPointerCancel}
           aria-label={label}
           aria-expanded={!collapsed}
         >
+          <MotionStateLayer className={motionSurfaceStateLayerClass} />
           <i className="shell-nav-collapse-icon far fa-chevron-left text-sm" aria-hidden />
+          {rippleEnabled ? (
+            <MotionRippleLayer ripples={ripples} color={rippleColor} />
+          ) : null}
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={8} hideArrow className={shellNavTooltipContentClass}>
