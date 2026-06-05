@@ -56,7 +56,7 @@ export function HomePage() {
           username={username}
           input={input}
           onInputChange={setInput}
-          onSend={() => void handleSend()}
+          onSend={(text) => void handleSend(text)}
           busy={busy}
           copilotDisabled={copilotDisabled}
           copilotError={copilotError}
