@@ -199,7 +199,11 @@ def test_create_dataset_reuses_existing_project_dataset(
     client.post(
         "/api/workspaces/",
         headers=auth_headers,
-        json={"slug": "ds-reuse-ws", "display_name": "Reuse WS", "visibility": "private"},
+        json={
+            "slug": "ds-reuse-ws",
+            "display_name": "Reuse WS",
+            "visibility": "private",
+        },
     )
     project_res = client.post(
         "/api/workspaces/ds-reuse-ws/projects",
