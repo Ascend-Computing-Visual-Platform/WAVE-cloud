@@ -13,7 +13,17 @@ import {
 
 function layoutMode(
   pathname: string,
-): "home" | "workflowEditor" | "workflowsList" | "projects" | "copilot" | "modelsList" | "deployList" | "visionEvents" | "default" {
+):
+  | "home"
+  | "workflowEditor"
+  | "workflowsList"
+  | "projects"
+  | "copilot"
+  | "modelsList"
+  | "deployList"
+  | "visionEvents"
+  | "settings"
+  | "default" {
   if (pathname.startsWith("/home")) return "home";
   if (/^\/workflows\/[^/]+/.test(pathname)) return "workflowEditor";
   if (pathname === "/workflows" || pathname === "/workflows/") return "workflowsList";
@@ -22,6 +32,7 @@ function layoutMode(
   if (pathname.startsWith("/deploy")) return "deployList";
   if (pathname.startsWith("/vision-events")) return "visionEvents";
   if (pathname === "/copilot" || pathname.startsWith("/copilot")) return "copilot";
+  if (pathname.startsWith("/workspace-settings")) return "settings";
   return "default";
 }
 
@@ -37,7 +48,7 @@ export function AppLayout() {
   const copilotPage = mode === "copilot";
   const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage;
 
-  const settingsPage = location.pathname.startsWith("/workspace-settings");
+  const settingsPage = mode === "settings";
   const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
   const showShellNav = mode !== "workflowEditor" && !copilotPage;
 
