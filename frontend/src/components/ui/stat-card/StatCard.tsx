@@ -1,3 +1,4 @@
+import { MotionFade } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
 export function StatCard({
@@ -14,7 +15,7 @@ export function StatCard({
   className?: string;
 }) {
   return (
-    <div
+    <MotionFade
       className={cn(
         "flex flex-col gap-2 rounded-lg border border-gray-200 bg-card p-4",
         className,
@@ -40,6 +41,6 @@ export function StatCard({
           ))}
         </div>
       ) : null}
-    </div>
+    </MotionFade>
   );
 }
