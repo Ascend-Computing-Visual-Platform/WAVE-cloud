@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { useShellNavStore } from "@/stores/shellNavStore";
+import { isPathPrefixActive } from "./isPathPrefixActive";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import {
   shellNavItemIconClass,
@@ -7,7 +7,7 @@ import {
   shellNavLinkClass,
 } from "./shellNavLinkClass";
 
-export function NavLinkItem({
+export function ShellNavLinkItem({
   to,
   label,
   icon,
@@ -20,18 +20,14 @@ export function NavLinkItem({
   icon: string;
   end?: boolean;
   external?: boolean;
-  bottom?: boolean;
   matchPaths?: string[];
 }) {
   const location = useLocation();
-  const collapsed = useShellNavStore((s) => s.collapsed);
-  const prefixActive =
-    matchPaths?.some(
-      (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
-    ) ?? false;
+  const prefixActive = matchPaths
+    ? isPathPrefixActive(location.pathname, matchPaths)
+    : false;
 
-  const linkClass = (active: boolean) =>
-    shellNavLinkClass(active || prefixActive, undefined, collapsed);
+  const linkClass = (active: boolean) => shellNavLinkClass(active || prefixActive);
 
   const inner = () => (
     <>

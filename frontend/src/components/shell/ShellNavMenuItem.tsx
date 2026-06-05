@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { useShellNavStore } from "@/stores/shellNavStore";
+import { isPathPrefixActive } from "./isPathPrefixActive";
 import { ShellListMenuItem } from "./ShellListMenuItem";
 import { ShellMenuDivider, ShellMenuPanel, ShellMenuSectionTitle } from "./ShellMenuPanel";
 import { ShellNavTooltip } from "./ShellNavRailUi";
@@ -46,13 +46,13 @@ function isNavMenuActive(
   matchPaths: string[] | undefined,
   items: NavSubItemConfig[],
 ): boolean {
-  if (matchPaths?.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (matchPaths && isPathPrefixActive(pathname, matchPaths)) {
     return true;
   }
   return items.some((item) => isSubItemActive(item, pathname, search));
 }
 
-export function NavMenuItem({
+export function ShellNavMenuItem({
   label,
   icon,
   items,
@@ -64,12 +64,10 @@ export function NavMenuItem({
   icon: string;
   items: NavSubItemWithLabel[];
   matchPaths?: string[];
-  /** 弹出菜单顶栏标题（如「工作区设置」） */
   menuTitle?: string;
   panelVariant?: "wide" | "compact" | "account";
 }) {
   const location = useLocation();
-  const collapsed = useShellNavStore((s) => s.collapsed);
   const [open, setOpen] = useState(false);
   const active = isNavMenuActive(
     location.pathname,
@@ -90,7 +88,7 @@ export function NavMenuItem({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className={cn(shellNavLinkClass(active || open, "group", collapsed))}
+            className={cn(shellNavLinkClass(active || open, "group"))}
             aria-haspopup="menu"
             aria-expanded={open}
             aria-label={label}
