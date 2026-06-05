@@ -21,6 +21,14 @@ from app.services.permission_resolver import perm_at_least, resolve_project_perm
 from app.services import obs as obs_service
 from app.services.annotation_detection import detect_annotations_batch
 from app.services.dataset_browse import browse_dataset_images
+from app.services.dataset_bulk import (
+    bulk_delete_images as svc_bulk_delete,
+    bulk_mark_empty as svc_bulk_mark_empty,
+    bulk_update_metadata as svc_bulk_update_metadata,
+    bulk_update_split as svc_bulk_update_split,
+    bulk_update_tags as svc_bulk_update_tags,
+    fetch_images_by_ids,
+)
 from app.storage_local import new_storage_key, write_local_file
 
 router = APIRouter()
@@ -539,16 +547,7 @@ def check_annotation_status(
     }
 
     # 查询图片的 storage_key
-    images = (
-        db.execute(
-            select(DatasetImage).where(
-                DatasetImage.dataset_id == d.id,
-                DatasetImage.id.in_(body.image_ids),
-            )
-        )
-        .scalars()
-        .all()
-    )
+    images = fetch_images_by_ids(db, d, body.image_ids)
     image_map = {img.id: img for img in images}
 
     # 批量检测外部标注文件
@@ -657,41 +656,9 @@ def bulk_update_tags(
         db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
     )
     require_dataset_write(db, user, d)
-
-    images = (
-        db.execute(
-            select(DatasetImage).where(
-                DatasetImage.dataset_id == d.id,
-                DatasetImage.id.in_(body.image_ids),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    if not images:
+    updated = svc_bulk_update_tags(db, d, body.image_ids, body.tags, body.mode)
+    if updated == 0:
         raise HTTPException(status_code=404, detail="未找到指定图片")
-
-    updated = 0
-    for img in images:
-        existing_tags: list[str] = []
-        if img.tags_json:
-            try:
-                existing_tags = json.loads(img.tags_json)
-            except json.JSONDecodeError:
-                existing_tags = []
-
-        if body.mode == "replace":
-            new_tags = body.tags
-        elif body.mode == "remove":
-            new_tags = [t for t in existing_tags if t not in body.tags]
-        else:  # add
-            new_tags = list(set(existing_tags + body.tags))
-
-        img.tags_json = json.dumps(new_tags, ensure_ascii=False)
-        updated += 1
-
-    db.commit()
     return {"ok": True, "data": {"updated": updated}}
 
 
@@ -707,36 +674,9 @@ def bulk_update_metadata(
         db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
     )
     require_dataset_write(db, user, d)
-
-    images = (
-        db.execute(
-            select(DatasetImage).where(
-                DatasetImage.dataset_id == d.id,
-                DatasetImage.id.in_(body.image_ids),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    if not images:
+    updated = svc_bulk_update_metadata(db, d, body.image_ids, body.metadata)
+    if updated == 0:
         raise HTTPException(status_code=404, detail="未找到指定图片")
-
-    updated = 0
-    for img in images:
-        existing_meta: dict[str, Any] = {}
-        if img.meta_json:
-            try:
-                existing_meta = json.loads(img.meta_json)
-            except json.JSONDecodeError:
-                existing_meta = {}
-
-        # 合并元数据
-        existing_meta.update(body.metadata)
-        img.meta_json = json.dumps(existing_meta, ensure_ascii=False)
-        updated += 1
-
-    db.commit()
     return {"ok": True, "data": {"updated": updated}}
 
 
@@ -752,35 +692,13 @@ def bulk_update_split(
         db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
     )
     require_dataset_write(db, user, d)
-
-    valid_splits = {"train", "val", "test", "unlabeled"}
-    if body.split not in valid_splits:
-        raise HTTPException(
-            status_code=400,
-            detail=f"无效的划分类型，支持: {', '.join(valid_splits)}",
-        )
-
-    images = (
-        db.execute(
-            select(DatasetImage).where(
-                DatasetImage.dataset_id == d.id,
-                DatasetImage.id.in_(body.image_ids),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    if not images:
+    try:
+        updated, split = svc_bulk_update_split(db, d, body.image_ids, body.split)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if updated == 0:
         raise HTTPException(status_code=404, detail="未找到指定图片")
-
-    updated = 0
-    for img in images:
-        img.split = body.split
-        updated += 1
-
-    db.commit()
-    return {"ok": True, "data": {"updated": updated, "split": body.split}}
+    return {"ok": True, "data": {"updated": updated, "split": split}}
 
 
 @router.post("/{dataset_id}/images/empty")
@@ -795,28 +713,10 @@ def bulk_mark_empty(
         db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
     )
     require_dataset_write(db, user, d)
-
-    images = (
-        db.execute(
-            select(DatasetImage).where(
-                DatasetImage.dataset_id == d.id,
-                DatasetImage.id.in_(body.image_ids),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    if not images:
+    updated, is_empty = svc_bulk_mark_empty(db, d, body.image_ids, body.is_empty)
+    if updated == 0:
         raise HTTPException(status_code=404, detail="未找到指定图片")
-
-    updated = 0
-    for img in images:
-        img.is_empty = body.is_empty
-        updated += 1
-
-    db.commit()
-    return {"ok": True, "data": {"updated": updated, "is_empty": body.is_empty}}
+    return {"ok": True, "data": {"updated": updated, "is_empty": is_empty}}
 
 
 @router.delete("/{dataset_id}/images")
@@ -831,39 +731,5 @@ def bulk_delete_images(
         db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
     )
     require_dataset_write(db, user, d)
-
-    images = (
-        db.execute(
-            select(DatasetImage).where(
-                DatasetImage.dataset_id == d.id,
-                DatasetImage.id.in_(body.image_ids),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    if not images:
-        return {"ok": True, "data": {"deleted": 0}}
-
-    deleted = 0
-    for img in images:
-        # 删除关联的标注任务
-        if img.task:
-            db.delete(img.task)
-
-        # 删除存储文件（本地存储）
-        try:
-            from app.storage_local import local_path_for_key
-
-            file_path = local_path_for_key(img.storage_key)
-            if file_path.exists():
-                file_path.unlink()
-        except (ValueError, OSError):
-            pass  # 忽略文件删除失败
-
-        db.delete(img)
-        deleted += 1
-
-    db.commit()
+    deleted = svc_bulk_delete(db, d, body.image_ids)
     return {"ok": True, "data": {"deleted": deleted}}
