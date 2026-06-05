@@ -1,8 +1,7 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { pe } from "../shared/projectM3Classes";
+import { ProjectEmptyState } from "../shared/ProjectEmptyState";
 
 export function FolderProjectsEmptyPanel({
   onNewProject,
@@ -16,30 +15,13 @@ export function FolderProjectsEmptyPanel({
   const { t } = useTranslation("projects");
 
   return (
-    <div className="emptyWrapper w-full">
-      <div className="emptyStateContent">
-        <div
-          className="emptyStateGlow absolute z-0 size-64 rounded-full md:size-80"
-          aria-hidden
-        />
-        <div
-          className={cn(
-            pe.iconFrame,
-            "emptyStateIcon relative z-10 size-24 rounded-[var(--radius-lg)] text-3xl md:size-28",
-          )}
-          aria-hidden
-        >
-          <i className="far fa-folder-open" />
-        </div>
-      </div>
-      <div className="emptyStateCTAGroup">
-        <div className="emptyStateText">
-          <span className={cn(pe.titleSm, "title block text-foreground")}>
-            {t("folder.emptyFolderTitle")}
-          </span>
-          <span className={cn(pe.body, "description block")}>{t("folder.emptyFolderDescription")}</span>
-        </div>
-        <div className="emptyStateButtons">
+    <ProjectEmptyState
+      variant="folder"
+      iconClassName="far fa-folder-open"
+      title={t("folder.emptyFolderTitle")}
+      description={t("folder.emptyFolderDescription")}
+      actions={
+        <>
           <Button
             variant="secondary"
             size="sm"
@@ -59,8 +41,8 @@ export function FolderProjectsEmptyPanel({
             <i className="far fa-plus text-xs" aria-hidden />
             {t("workspaceList.newProject")}
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

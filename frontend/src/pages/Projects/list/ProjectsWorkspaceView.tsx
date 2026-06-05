@@ -327,7 +327,9 @@ export function ProjectsWorkspaceView({
                   showFilters={!isRootWorkspaceEmpty || Boolean(currentGroupId)}
                 />
 
-                <ScrollAreaFill className="flex flex-1">
+                <ScrollAreaFill
+                  className={cn("flex flex-1", showFolderProjectsEmpty && "project-empty-scroll")}
+                >
                   <div className="px-3 pb-0 md:px-6">
                   {loading ? (
                     <ProjectListGridSkeleton showFolders={!currentGroupId && foldersLoading} />
@@ -341,6 +343,12 @@ export function ProjectsWorkspaceView({
                     <p className={cn(pe.body, "w-full py-16 text-center")}>
                       {t("workspaceList.noSearchResults")}
                     </p>
+                  ) : showFolderProjectsEmpty ? (
+                    <FolderProjectsEmptyPanel
+                      onNewProject={handleNewProject}
+                      workspaceHref={parentFolderHref}
+                      backLabel={folderBackLabel}
+                    />
                   ) : (
                     <div className="listlist grid w-full grid-cols-2 gap-4 pb-4 xl:grid-cols-3">
                       <div className="col-span-3 inline-flex w-full flex-1 flex-col gap-6">
@@ -377,14 +385,6 @@ export function ProjectsWorkspaceView({
                                 ))}
                               </div>
                             </div>
-                          </div>
-                        ) : showFolderProjectsEmpty ? (
-                          <div className="flex w-full flex-1 flex-col items-center justify-center py-8 md:min-h-[420px] md:py-12">
-                            <FolderProjectsEmptyPanel
-                              onNewProject={handleNewProject}
-                              workspaceHref={parentFolderHref}
-                              backLabel={folderBackLabel}
-                            />
                           </div>
                         ) : null}
                       </div>
