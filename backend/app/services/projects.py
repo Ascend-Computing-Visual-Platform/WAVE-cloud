@@ -298,6 +298,28 @@ def _build_folder_path(db: Session, folder_id: int) -> str:
     return "/" + "/".join(reversed(parts))
 
 
+def _detach_projects_from_folders(
+    db: Session,
+    folder_ids: list[int],
+    *,
+    folder_paths: dict[int, str] | None = None,
+) -> int:
+    """Clear project.folder_id for any project still referencing these folders."""
+    if not folder_ids:
+        return 0
+    count = 0
+    for p in (
+        db.execute(select(Project).where(Project.folder_id.in_(folder_ids)))
+        .scalars()
+        .all()
+    ):
+        if folder_paths and p.original_folder_path is None and p.folder_id is not None:
+            p.original_folder_path = folder_paths.get(p.folder_id)
+        p.folder_id = None
+        count += 1
+    return count
+
+
 def delete_folder(
     db: Session,
     workspace_id: int,
@@ -331,6 +353,7 @@ def delete_folder(
             p.original_folder_path = folder_paths.get(p.folder_id)
             p.folder_id = None
             projects_archived += 1
+        _detach_projects_from_folders(db, tree_ids, folder_paths=folder_paths)
         _purge_folder_permissions(db, tree_ids)
         db.execute(
             update(ProjectFolder)
@@ -351,17 +374,19 @@ def delete_folder(
     else:
         projects = (
             db.execute(
-                select(Project).where(
-                    Project.folder_id == folder.id,
-                    Project.archived_at.is_(None),
-                )
+                select(Project).where(Project.folder_id == folder.id)
             )
             .scalars()
             .all()
         )
         for p in projects:
-            p.folder_id = folder.parent_id
-            projects_moved += 1
+            if p.archived_at is None:
+                p.folder_id = folder.parent_id
+                projects_moved += 1
+            else:
+                if p.original_folder_path is None:
+                    p.original_folder_path = _build_folder_path(db, folder.id)
+                p.folder_id = None
         for child in (
             db.execute(
                 select(ProjectFolder).where(ProjectFolder.parent_id == folder.id)
