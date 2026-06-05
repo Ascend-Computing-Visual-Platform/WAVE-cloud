@@ -19,7 +19,7 @@ import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
 const triggerClassName =
-  "shell-workspace-switcher group mx-1.5 flex h-auto min-h-12 w-[calc(100%-0.75rem)] items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]";
+  "shell-workspace-switcher group flex h-auto min-h-12 w-full min-w-0 max-w-full items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[var(--state-hover)]";
 
 type WorkspaceSwitcherTriggerButtonProps = {
   active: ReturnType<typeof useWorkspaceSwitcher>["active"];
