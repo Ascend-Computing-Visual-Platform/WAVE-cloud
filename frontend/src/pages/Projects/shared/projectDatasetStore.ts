@@ -1,5 +1,10 @@
 import type { LabelStudioPolygonResult } from "@/lib/previewAnnotations";
+import type { ImportedBrowseAnnotationPayload } from "../upload/uploadAnnotationImport";
 import type { UploadFileItem } from "../upload/uploadPageUtils";
+
+export type ProjectAnnotationEntry =
+  | LabelStudioPolygonResult[]
+  | ImportedBrowseAnnotationPayload;
 
 export type ProjectImage = {
   id: string;
@@ -49,10 +54,12 @@ export type DatasetJob = {
 
 export type ProjectDataset = {
   images: ProjectImage[];
+  /** 后端 browse 返回的总图片数（可能大于内存中的 images 条数） */
+  serverImageTotal: number | null;
   batches: ProjectBatch[];
   coverUrl: string | null;
-  /** imageId → Label Studio polygon 标注结果 */
-  annotationsByImageId: Record<string, LabelStudioPolygonResult[]>;
+  /** imageId → 标注结果（Label Studio 多边形或导入的矩形框） */
+  annotationsByImageId: Record<string, ProjectAnnotationEntry>;
   /** 每次保存标注产生的 Dataset 任务 */
   datasetJobs: DatasetJob[];
 };
@@ -60,6 +67,7 @@ export type ProjectDataset = {
 /** 稳定空快照，供 useSyncExternalStore 使用（不可每次新建对象） */
 export const EMPTY_PROJECT_DATASET: ProjectDataset = {
   images: [],
+  serverImageTotal: null,
   batches: [],
   coverUrl: null,
   annotationsByImageId: {},
@@ -82,8 +90,37 @@ export function getProjectDataset(projectSlug: string): ProjectDataset {
   return store.get(projectSlug) ?? EMPTY_PROJECT_DATASET;
 }
 
+/** 用后端 browse 结果替换内存中的图片列表（保留批次与标注工作流状态） */
+export function syncProjectImagesFromServer(
+  projectSlug: string,
+  serverImages: ProjectImage[],
+  serverImageTotal?: number | null,
+): void {
+  const current = getProjectDataset(projectSlug);
+  const coverUrl =
+    current.coverUrl && serverImages.some((img) => img.previewUrl === current.coverUrl)
+      ? current.coverUrl
+      : serverImages[0]?.previewUrl ?? null;
+
+  store.set(projectSlug, {
+    ...current,
+    images: serverImages,
+    serverImageTotal: serverImageTotal ?? serverImages.length,
+    coverUrl,
+  });
+  emit();
+}
+
+export function setProjectServerImageTotal(projectSlug: string, total: number): void {
+  const current = getProjectDataset(projectSlug);
+  if (current.serverImageTotal === total) return;
+  store.set(projectSlug, { ...current, serverImageTotal: total });
+  emit();
+}
+
 export function getProjectImageCount(projectSlug: string): number {
-  return getProjectDataset(projectSlug).images.length;
+  const dataset = getProjectDataset(projectSlug);
+  return dataset.serverImageTotal ?? dataset.images.length;
 }
 
 export function getProjectCoverUrl(projectSlug: string): string | null {
@@ -194,43 +231,128 @@ export function recordDatasetJobFromSave(
   return job;
 }
 
-export function addUploadBatch(
+export type ServerUploadedImageInput = {
+  imageId: string;
+  name: string;
+  previewUrl: string;
+  annotated: boolean;
+  annotationPayload?: UploadFileItem["annotationPayload"];
+};
+
+export function addServerUploadBatch(
   projectSlug: string,
   batchName: string,
-  files: UploadFileItem[],
-): ProjectBatch {
+  files: ServerUploadedImageInput[],
+): { batch: ProjectBatch | null; datasetCount: number } {
   const current = getProjectDataset(projectSlug);
-  const newImages: ProjectImage[] = files.map((f) => ({
-    id: f.id,
-    name: f.file.name,
+
+  const allNewImages: ProjectImage[] = files.map((f) => ({
+    id: f.imageId,
+    name: f.name,
     previewUrl: f.previewUrl,
     annotated: f.annotated,
   }));
 
-  const batch: ProjectBatch = {
-    id: crypto.randomUUID(),
-    name: batchName.trim() || `于${new Date().toLocaleString("zh-CN")}创建`,
-    createdAt: new Date().toISOString(),
-    imageIds: newImages.map((img) => img.id),
-    status: "unassigned",
-  };
+  const unannotatedFiles = files.filter((f) => !f.annotated);
+  const datasetCount = files.length - unannotatedFiles.length;
 
-  const coverUrl = current.coverUrl ?? newImages[0]?.previewUrl ?? null;
+  let batch: ProjectBatch | null = null;
+  if (unannotatedFiles.length > 0) {
+    batch = {
+      id: crypto.randomUUID(),
+      name: batchName.trim() || `于${new Date().toLocaleString("zh-CN")}创建`,
+      createdAt: new Date().toISOString(),
+      imageIds: unannotatedFiles.map((f) => f.imageId),
+      status: "unassigned",
+    };
+  }
+
+  const coverUrl = current.coverUrl ?? allNewImages[0]?.previewUrl ?? null;
   const mergedImages = [...current.images];
-  for (const img of newImages) {
-    if (!mergedImages.some((existing) => existing.id === img.id)) {
+  for (const img of allNewImages) {
+    const existingIndex = mergedImages.findIndex(
+      (existing) => existing.name.toLowerCase() === img.name.toLowerCase(),
+    );
+    if (existingIndex >= 0) {
+      mergedImages[existingIndex] = img;
+    } else {
       mergedImages.push(img);
+    }
+  }
+
+  const annotationsByImageId = { ...(current.annotationsByImageId ?? {}) };
+  for (const f of files) {
+    if (f.annotationPayload) {
+      annotationsByImageId[f.imageId] = f.annotationPayload;
     }
   }
 
   store.set(projectSlug, {
     ...current,
     images: mergedImages,
-    batches: [...current.batches, batch],
+    batches: batch ? [...current.batches, batch] : current.batches,
     coverUrl,
+    annotationsByImageId,
   });
   emit();
-  return batch;
+  return { batch, datasetCount };
+}
+
+export function addUploadBatch(
+  projectSlug: string,
+  batchName: string,
+  files: UploadFileItem[],
+): { batch: ProjectBatch | null; datasetCount: number } {
+  const current = getProjectDataset(projectSlug);
+
+  // 所有图片都存储（已标注 + 未标注）
+  const allNewImages: ProjectImage[] = files.map((f) => ({
+    id: f.id,
+    name: f.file.name,
+    previewUrl: f.previewUrl,
+    annotated: f.annotated,
+  }));
+
+  // 只有未标注的图片进入标注批次
+  const unannotatedFiles = files.filter((f) => !f.annotated);
+  const datasetCount = files.length - unannotatedFiles.length;
+
+  // 仅为未标注图片创建批次
+  let batch: ProjectBatch | null = null;
+  if (unannotatedFiles.length > 0) {
+    batch = {
+      id: crypto.randomUUID(),
+      name: batchName.trim() || `于${new Date().toLocaleString("zh-CN")}创建`,
+      createdAt: new Date().toISOString(),
+      imageIds: unannotatedFiles.map((f) => f.id),
+      status: "unassigned",
+    };
+  }
+
+  const coverUrl = current.coverUrl ?? allNewImages[0]?.previewUrl ?? null;
+  const mergedImages = [...current.images];
+  for (const img of allNewImages) {
+    if (!mergedImages.some((existing) => existing.id === img.id)) {
+      mergedImages.push(img);
+    }
+  }
+
+  const annotationsByImageId = { ...(current.annotationsByImageId ?? {}) };
+  for (const f of files) {
+    if (f.annotationPayload) {
+      annotationsByImageId[f.id] = f.annotationPayload;
+    }
+  }
+
+  store.set(projectSlug, {
+    ...current,
+    images: mergedImages,
+    batches: batch ? [...current.batches, batch] : current.batches,
+    coverUrl,
+    annotationsByImageId,
+  });
+  emit();
+  return { batch, datasetCount };
 }
 
 export function updateBatchInstructions(
@@ -366,7 +488,43 @@ export function getImageAnnotations(
   projectSlug: string,
   imageId: string,
 ): LabelStudioPolygonResult[] {
-  return getProjectDataset(projectSlug).annotationsByImageId?.[imageId] ?? [];
+  const entry = getProjectDataset(projectSlug).annotationsByImageId?.[imageId];
+  return listPolygonAnnotations(entry);
+}
+
+/** 将 store 中的标注条目规范为 Label Studio 多边形列表（导入矩形框格式暂不参与分析） */
+export function listPolygonAnnotations(
+  entry: ProjectAnnotationEntry | undefined,
+): LabelStudioPolygonResult[] {
+  if (!entry) return [];
+  return Array.isArray(entry) ? entry : [];
+}
+
+export function projectAnnotationHasShapes(entry: ProjectAnnotationEntry | undefined): boolean {
+  if (!entry) return false;
+  if (Array.isArray(entry)) return entry.length > 0;
+  return entry.result.length > 0;
+}
+
+/** 遍历标注条目中的类别名（兼容 Label Studio 多边形与导入的矩形框） */
+export function forEachAnnotationLabel(
+  entry: ProjectAnnotationEntry | undefined,
+  callback: (label: string) => void,
+): void {
+  if (!entry) return;
+  if (Array.isArray(entry)) {
+    for (const result of entry) {
+      for (const label of result.value.polygonlabels ?? []) {
+        const trimmed = label.trim();
+        if (trimmed) callback(trimmed);
+      }
+    }
+    return;
+  }
+  for (const item of entry.result) {
+    const label = item.value.label?.trim();
+    if (label) callback(label);
+  }
 }
 
 export function saveImageAnnotations(
@@ -433,4 +591,44 @@ export function removeImageFromBatch(
   });
   emit();
   return true;
+}
+
+/** 从项目数据集中批量删除图片（含各批次引用与标注缓存） */
+export function removeImagesFromProject(
+  projectSlug: string,
+  imageIds: string[],
+): number {
+  if (imageIds.length === 0) return 0;
+
+  const current = getProjectDataset(projectSlug);
+  const idSet = new Set(imageIds);
+  const removedImages = current.images.filter((img) => idSet.has(img.id));
+  if (removedImages.length === 0) return 0;
+
+  const removedPreviewUrls = new Set(removedImages.map((img) => img.previewUrl));
+  const newImages = current.images.filter((img) => !idSet.has(img.id));
+  const newBatches = current.batches.map((batch) => ({
+    ...batch,
+    imageIds: batch.imageIds.filter((id) => !idSet.has(id)),
+  }));
+
+  let coverUrl = current.coverUrl;
+  if (coverUrl && removedPreviewUrls.has(coverUrl)) {
+    coverUrl = newImages[0]?.previewUrl ?? null;
+  }
+
+  const annotations = { ...(current.annotationsByImageId ?? {}) };
+  for (const imageId of imageIds) {
+    delete annotations[imageId];
+  }
+
+  store.set(projectSlug, {
+    ...current,
+    images: newImages,
+    batches: newBatches,
+    coverUrl,
+    annotationsByImageId: annotations,
+  });
+  emit();
+  return removedImages.length;
 }
