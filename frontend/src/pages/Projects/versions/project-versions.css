@@ -25,7 +25,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1rem;
-  border-bottom: 1px solid var(--outline-variant);
   background: var(--card);
   padding: 1rem;
 }
@@ -443,4 +442,72 @@
   font-weight: 500;
   color: var(--muted-foreground);
   vertical-align: middle;
+}
+
+/* Version list items */
+.m3-version-list-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.m3-version-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.625rem 0.75rem;
+  border-top: 1px solid var(--outline-variant);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.m3-version-card:first-child {
+  border-top: none;
+}
+
+.m3-version-card:hover {
+  background: var(--state-hover);
+}
+
+.m3-version-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.m3-version-card-name {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m3-version-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.m3-version-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+  padding: 0.1rem 0.4rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.m3-version-chip i {
+  font-size: 0.625rem;
+}
+
+.m3-version-chip-id {
+  background: var(--surface-container-highest);
+  color: var(--foreground);
 }
