@@ -54,6 +54,31 @@
 
 页面级壳层与列表可使用 **framer-motion** 做透明度 / 小幅位移（见 `lib/motion.ts`），仍禁止 `box-shadow` elevation；须尊重系统「减少动态效果」。
 
+### 1.3.1 动画组件（`components/ui/motion/`）
+
+统一从 `@/components/ui/motion` 导入可复用 M3 动效：
+
+| 组件 | 用途 |
+|------|------|
+| `MotionRipple` | 点击水波纹（`Button`、侧栏导航项默认启用） |
+| `MotionPressable` | 可点击容器：Ripple + 按压缩放 |
+| `MotionFade` / `MotionSlide` | 内容入场（替代手写 `animate-in` / 错误类名 `animate-fade-in`） |
+| `MotionCollapse` | 高度展开/收起 |
+| `PageTransition` / `StaggerList` | 路由切换、列表交错入场 |
+| `motionOverlayContent` 等常量 | Dialog / Popover 浮层类名（自 `lib/motionClasses` re-export） |
+
+**Design tokens**（`styles/tokens.css`）：`--motion-duration-short`（200ms）、`--motion-duration-medium`（300ms）、`--motion-easing-standard`、`--motion-ripple-opacity`。
+
+**默认策略**：`Button`（非 `link` / 非 `asChild`）与 Shell 药丸导航项启用 Ripple；`useMotionEnabled()` / `prefers-reduced-motion` 时自动降级为静态渲染。
+
+**页面迁移对照**（Phase 2，按需替换）：
+
+- 列表卡片 → `StaggerList` + `MotionPressable`
+- 手写 `transition-colors` 可点击块 → `Card interactive` 或 `MotionPressable`
+- `motionEnterFromBottom` 类名 → `<MotionSlide direction="bottom">`
+
+请统一从 `@/components/ui/motion` 导入（`PageTransition`、`StaggerList` 等）。
+
 ### 1.4 字体与色
 
 - 字体：**Roboto**（`@fontsource/roboto` 400/500/700）

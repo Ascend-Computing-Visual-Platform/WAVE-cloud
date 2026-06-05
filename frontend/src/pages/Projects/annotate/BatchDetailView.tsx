@@ -164,11 +164,9 @@ export function BatchDetailView({
                       style={{ backgroundImage: `url("${img.previewUrl}")` }}
                     />
                   </button>
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="m3-batch-image-tile-delete absolute right-1 top-1 size-8 rounded-full bg-[var(--error-container,var(--destructive))] text-[var(--on-error-container,white)] opacity-0 shadow-none transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--error-container,var(--destructive))]/90"
+                    className="m3-batch-image-tile-delete absolute right-1 top-1 z-10 flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-[var(--error-container,var(--destructive))] text-[var(--on-error-container,white)] opacity-0 shadow-none transition-opacity hover:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
                     title={t("preview.deleteImage")}
                     aria-label={t("annotateBoard.deleteImage", { name: img.name })}
                     onClick={(e) => {
@@ -177,7 +175,7 @@ export function BatchDetailView({
                     }}
                   >
                     <i className="fas fa-trash text-xs" aria-hidden />
-                  </Button>
+                  </button>
                 </div>
                 <span
                   className="w-full max-w-[9rem] truncate font-mono text-[11px] leading-tight text-muted-foreground"

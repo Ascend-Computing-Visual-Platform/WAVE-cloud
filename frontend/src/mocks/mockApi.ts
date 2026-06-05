@@ -130,8 +130,8 @@ export async function mockListDatasetImages(datasetId: string): Promise<ApiEnvel
   return {
     ok: true,
     data: [
-      { id: "img-001", filename: "demo_001.jpg", created_at: new Date().toISOString() },
-      { id: "img-002", filename: "demo_002.jpg", created_at: new Date().toISOString() },
+      { id: "img-001", filename: "demo_001.jpg", created_at: new Date().toISOString(), annotated: true },
+      { id: "img-002", filename: "demo_002.jpg", created_at: new Date().toISOString(), annotated: false },
     ],
   };
 }

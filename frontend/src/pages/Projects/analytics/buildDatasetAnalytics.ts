@@ -1,4 +1,5 @@
 import type { ProjectDataset } from "../shared/projectDatasetStore";
+import { listPolygonAnnotations } from "../shared/projectDatasetStore";
 import type { DatasetAnalyticsData } from "./DatasetAnalyticsView";
 
 function median(sorted: number[]): number {
@@ -50,7 +51,7 @@ export function buildDatasetAnalytics(dataset: ProjectDataset): DatasetAnalytics
   let nullExamples = 0;
 
   for (const img of images) {
-    const annotations = annotationsByImageId[img.id] ?? [];
+    const annotations = listPolygonAnnotations(annotationsByImageId[img.id]);
     const count = annotations.length;
     annotationCountsPerImage.push(count);
     annotationCount += count;

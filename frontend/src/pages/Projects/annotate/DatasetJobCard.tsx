@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
 import { ShellMenuDivider } from "@/components/shell/ShellMenuPanel";
 import { AnnotateJobCardShell } from "./AnnotateJobCardShell";
@@ -77,38 +76,37 @@ export function DatasetJobCard({
           </AnnotateJobOverflowMenu>
         }
       >
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-row items-center gap-1 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{t("annotateBoard.labeler")}</span>
-            <span>{job.labeler}</span>
+        <div className="flex min-w-0 w-full max-w-full flex-col gap-1">
+          <div className="flex min-w-0 w-full max-w-full flex-row items-center gap-1 text-xs text-muted-foreground">
+            <span className="shrink-0 font-medium text-foreground">{t("annotateBoard.labeler")}</span>
+            <span className="min-w-0 flex-1 truncate">{job.labeler}</span>
           </div>
           {changesSummary ? (
-            <p className="truncate text-xs text-muted-foreground" title={changesSummary}>
+            <p
+              className="min-w-0 w-full max-w-full truncate text-xs text-muted-foreground"
+              title={changesSummary}
+            >
               {changesSummary}
             </p>
           ) : null}
         </div>
-        <div className="relative">
-          <p className="text-xs font-semibold text-foreground">
+        <div className="flex min-w-0 w-full max-w-full items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
             {t("annotateBoard.imageCount", { count: imageCount })}
           </p>
-          <div className="absolute bottom-0 right-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon-xs"
-              className="size-5 rounded-[var(--radius-xs)] bg-[var(--surface-container-high)] shadow-none hover:bg-[var(--surface-container-highest)]"
-              aria-label={t("annotateBoard.jobInfo")}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                onViewJobDetail();
-              }}
-            >
-              <i className="fa-regular fa-info text-[10px]" aria-hidden />
-            </Button>
-          </div>
+          <button
+            type="button"
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-xs)] bg-[var(--surface-container-high)] text-foreground shadow-none transition-colors hover:bg-[var(--surface-container-highest)]"
+            aria-label={t("annotateBoard.jobInfo")}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onViewJobDetail();
+            }}
+          >
+            <i className="fa-regular fa-info text-[10px]" aria-hidden />
+          </button>
         </div>
       </AnnotateJobCardShell>
 

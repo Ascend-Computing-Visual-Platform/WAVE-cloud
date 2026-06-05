@@ -1,18 +1,22 @@
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { ProjectImage } from "../shared/projectDatasetStore";
+import { DatasetAnnotationThumb } from "./DatasetAnnotationThumb";
 
-export function DatasetImageCard({
+export const DatasetImageCard = memo(function DatasetImageCard({
   image,
   selected,
   showAnnotations,
+  annotationData,
   onToggleSelect,
   onPreview,
 }: {
   image: ProjectImage;
   selected: boolean;
   showAnnotations: boolean;
+  annotationData?: unknown;
   onToggleSelect: () => void;
   onPreview: () => void;
 }) {
@@ -78,10 +82,13 @@ export function DatasetImageCard({
             </label>
           </div>
 
-          <img src={image.previewUrl} alt="" />
-          {showAnnotations && image.annotated ? (
-            <div className="m3-dataset-image-overlay" aria-hidden />
-          ) : null}
+          <DatasetAnnotationThumb
+            src={image.previewUrl}
+            annotationData={annotationData}
+            showAnnotations={showAnnotations}
+            fit="contain"
+            className="absolute inset-0 size-full rounded-[var(--radius-sm)]"
+          />
 
           {image.annotated ? (
             <div className="m3-dataset-train-badge">
@@ -100,4 +107,4 @@ export function DatasetImageCard({
       </div>
     </li>
   );
-}
+});

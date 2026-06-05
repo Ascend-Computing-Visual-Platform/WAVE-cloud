@@ -88,13 +88,7 @@ export function AnnotationJobDetailView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <header
-        className={cn(
-          "flex w-full shrink-0 flex-row items-center gap-3 border-b px-4 py-4 md:px-6",
-          pe.outline,
-          "bg-card",
-        )}
-      >
+      <header className={cn(pe.pageHeader, "w-full flex-row flex-nowrap justify-between")}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 className={cn(pe.titleMd, "truncate")}>{title}</h2>

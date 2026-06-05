@@ -14,10 +14,23 @@ import type {
   AnnotationPayload,
   AnnotationTaskItem,
   ApiEnvelope,
+  DatasetBrowseResult,
   DatasetImageItem,
   DatasetItem,
   PresignResponse,
 } from "@/types/api";
+
+export type DatasetBrowseParams = {
+  projectSlug?: string;
+  q?: string;
+  filename?: string;
+  split?: string;
+  tag?: string;
+  class?: string;
+  sort?: "newest" | "oldest" | "name";
+  page?: number;
+  pageSize?: number;
+};
 
 export type DatasetDetail = DatasetItem & {
   label_config?: { labels?: string[] } | null;
@@ -55,6 +68,27 @@ export async function createDataset(
     return res.data;
   }
   return unwrapApi(api.post<ApiEnvelope<DatasetItem>>("/datasets", { name, label_config, wave_project_id }));
+}
+
+/** 数据集浏览 — 筛选维度、过滤后的图片与分页 */
+export async function browseDatasetImages(
+  datasetId: string,
+  params: DatasetBrowseParams = {},
+): Promise<DatasetBrowseResult> {
+  const query: Record<string, string | number> = {};
+  if (params.projectSlug) query.project_slug = params.projectSlug;
+  if (params.q) query.q = params.q;
+  if (params.filename) query.filename = params.filename;
+  if (params.split) query.split = params.split;
+  if (params.tag) query.tag = params.tag;
+  if (params.class) query.class = params.class;
+  if (params.sort) query.sort = params.sort;
+  if (params.page) query.page = params.page;
+  if (params.pageSize) query.page_size = Math.min(params.pageSize, 100);
+
+  return unwrapApi(
+    api.get<ApiEnvelope<DatasetBrowseResult>>(`/datasets/${datasetId}/browse`, { params: query }),
+  );
 }
 
 export async function listDatasetImages(datasetId: string): Promise<DatasetImageItem[]> {
@@ -128,10 +162,118 @@ export async function exportDatasetAnnotations(datasetId: string, format: "json"
   return unwrapApi(api.get<ApiEnvelope<unknown>>(`/datasets/${datasetId}/export`, { params: { format } }));
 }
 
+/** 批量获取图片标注数据 */
+export async function queryDatasetAnnotations(
+  datasetId: string,
+  imageIds: string[],
+  projectSlug?: string,
+): Promise<Record<string, unknown>> {
+  if (imageIds.length === 0) return {};
+  const data = await unwrapApi(
+    api.post<ApiEnvelope<{ annotations: Record<string, unknown> }>>(
+      `/datasets/${datasetId}/images/annotations/query`,
+      { image_ids: imageIds, project_slug: projectSlug },
+    ),
+  );
+  return data.annotations;
+}
+
+/** 批量检查图片的标注状态（数据库 + 外部标注文件） */
+export async function checkAnnotationStatus(
+  datasetId: string,
+  imageIds: string[],
+): Promise<Record<string, { annotated: boolean; source: "database" | "file" | "none"; format?: string }>> {
+  return unwrapApi(
+    api.post<ApiEnvelope<Record<string, { annotated: boolean; source: "database" | "file" | "none"; format?: string }>>>(
+      `/datasets/${datasetId}/annotation-status`,
+      { image_ids: imageIds },
+    ),
+  );
+}
+
+/** 批量添加/替换/移除图片标签 */
+export async function bulkUpdateTags(
+  datasetId: string,
+  imageIds: string[],
+  tags: string[],
+  mode: "add" | "replace" | "remove" = "add",
+  projectSlug?: string,
+): Promise<{ updated: number }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ updated: number }>>(
+      `/datasets/${datasetId}/images/tags`,
+      { image_ids: imageIds, tags, mode, project_slug: projectSlug },
+    ),
+  );
+}
+
+/** 批量更新图片元数据 */
+export async function bulkUpdateMetadata(
+  datasetId: string,
+  imageIds: string[],
+  metadata: Record<string, unknown>,
+  projectSlug?: string,
+): Promise<{ updated: number }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ updated: number }>>(
+      `/datasets/${datasetId}/images/metadata`,
+      { image_ids: imageIds, metadata, project_slug: projectSlug },
+    ),
+  );
+}
+
+/** 批量设置图片的数据集划分 */
+export async function bulkUpdateSplit(
+  datasetId: string,
+  imageIds: string[],
+  split: "train" | "val" | "test" | "unlabeled",
+  projectSlug?: string,
+): Promise<{ updated: number; split: string }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ updated: number; split: string }>>(
+      `/datasets/${datasetId}/images/split`,
+      { image_ids: imageIds, split, project_slug: projectSlug },
+    ),
+  );
+}
+
+/** 批量标记图片为空图 */
+export async function bulkMarkEmpty(
+  datasetId: string,
+  imageIds: string[],
+  isEmpty: boolean = true,
+  projectSlug?: string,
+): Promise<{ updated: number; is_empty: boolean }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ updated: number; is_empty: boolean }>>(
+      `/datasets/${datasetId}/images/empty`,
+      { image_ids: imageIds, is_empty: isEmpty, project_slug: projectSlug },
+    ),
+  );
+}
+
+/** 批量删除图片 */
+export async function bulkDeleteImages(
+  datasetId: string,
+  imageIds: string[],
+  projectSlug?: string,
+): Promise<{ deleted: number }> {
+  return unwrapApi(
+    api.delete<ApiEnvelope<{ deleted: number }>>(
+      `/datasets/${datasetId}/images`,
+      { data: { image_ids: imageIds, project_slug: projectSlug } },
+    ),
+  );
+}
+
 /** 通过项目 ID 查找关联的数据集 */
 export async function findDatasetByProjectId(projectId: number | string): Promise<DatasetItem | null> {
   const datasets = await listDatasets();
-  return datasets.find((d) => String(d.wave_project_id) === String(projectId)) ?? null;
+  const matches = datasets.filter((d) => String(d.wave_project_id) === String(projectId));
+  if (matches.length === 0) return null;
+  return matches.reduce((best, current) =>
+    (current.image_count ?? 0) > (best.image_count ?? 0) ? current : best,
+  );
 }
 
 /** 获取或创建与项目关联的数据集 */

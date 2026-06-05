@@ -18,7 +18,7 @@ export function AnnotateJobCardShell({
 }) {
   return (
     <div
-      className={cn(className, "cursor-pointer")}
+      className={cn(className, "min-w-0 w-full max-w-full cursor-pointer overflow-hidden")}
       aria-label={title}
       onClick={onActivate}
       onKeyDown={(e) => {
@@ -30,12 +30,12 @@ export function AnnotateJobCardShell({
       role="button"
       tabIndex={0}
     >
-      <div className="flex flex-col gap-2 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <span className="block min-w-0 truncate text-sm font-normal leading-normal text-foreground">
+      <div className="flex min-w-0 w-full max-w-full flex-col gap-2 p-3">
+        <div className="flex min-w-0 w-full max-w-full items-start justify-between gap-2">
+          <span className="block min-w-0 flex-1 truncate text-sm font-normal leading-normal text-foreground">
             {title}
           </span>
-          <div className="flex flex-row gap-1">{menu}</div>
+          <div className="flex shrink-0 flex-row gap-1">{menu}</div>
         </div>
         {children}
       </div>

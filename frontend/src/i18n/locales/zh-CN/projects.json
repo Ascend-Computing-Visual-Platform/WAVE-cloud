@@ -438,7 +438,14 @@
     "continue": "继续",
     "back": "返回",
     "edit": "编辑",
-    "collapse": "收起"
+    "collapse": "收起",
+    "creating": "创建中…",
+    "versionCreated": "版本创建成功",
+    "rebalanceTitle": "调整训练/测试划分",
+    "rebalanceWarning": "调整划分将重新平衡数据集中的图像分布，这会影响当前及未来所有版本。",
+    "rebalanceImages": "张图像",
+    "cancel": "取消",
+    "save": "保存"
   },
   "datasetPage": {
     "title": "数据集",

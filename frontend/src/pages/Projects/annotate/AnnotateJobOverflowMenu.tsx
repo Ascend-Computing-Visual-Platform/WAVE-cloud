@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -24,16 +23,14 @@ export function AnnotateJobOverflowMenu({
   return (
     <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
       <DropdownMenuTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="rounded-full shadow-none hover:border-[var(--outline-variant)] hover:bg-[var(--state-hover)]"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-primary shadow-none transition-colors hover:border hover:border-[var(--outline-variant)] hover:bg-[var(--state-hover)]"
           aria-label={menuAriaLabel}
           onClick={(e) => e.stopPropagation()}
         >
           <i className={cn(iconClassName, "text-muted-foreground")} aria-hidden />
-        </Button>
+        </button>
       </DropdownMenuTrigger>
       <ShellMenuPanel
         anchor="bottom end"

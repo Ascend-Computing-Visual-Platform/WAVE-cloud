@@ -409,63 +409,18 @@ div.projectGroup:active {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
 }
 
-/* Folder empty state (Roboflow emptyWrapper) */
-.emptyWrapper {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 0;
-  margin-bottom: 1.5rem;
-  text-align: center;
-}
-
-.emptyWrapper .emptyStateContent {
-  position: relative;
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem 1.5rem;
-}
-
-.emptyWrapper .emptyStateGlow {
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-}
-
-.emptyWrapper .emptyStateIcon {
+/* Project empty state */
+.project-empty-state {
   margin-inline: auto;
 }
-
-.emptyWrapper .emptyStateCTAGroup {
-  display: flex;
+/* Radix ScrollArea 内空状态垂直居中 */
+.project-empty-scroll [data-slot="scroll-area-viewport"] > div {
+  display: flex !important;
+  min-height: 100%;
   width: 100%;
-  max-width: 32rem;
   flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  padding: 0 1rem 1.5rem;
-}
-
-.emptyWrapper .emptyStateText {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.emptyWrapper .emptyStateText .title {
-  font-weight: 500;
-}
-
-.emptyWrapper .emptyStateButtons {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
 }
 
 .groupList {
