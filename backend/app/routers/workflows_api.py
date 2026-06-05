@@ -144,11 +144,7 @@ async def _build_workflow_with_llm(
     current_wf: dict[str, Any],
 ) -> dict[str, Any] | None:
     """使用 LLM 根据用户描述构建工作流步骤。"""
-    from app.copilot.llm import get_chat_model
-
-    llm = get_chat_model()
-    if llm is None:
-        return None
+    from app.copilot.llm import ainvoke_llm_json
 
     available_steps = _get_available_step_types()
     steps_desc = "\n".join(f"- {t}" for t in available_steps)
@@ -173,18 +169,10 @@ async def _build_workflow_with_llm(
 - 只返回 JSON，不要包含其他内容"""
 
     try:
-        from langchain_core.messages import HumanMessage
+        parsed = await ainvoke_llm_json(prompt)
+        if parsed is None:
+            return None
 
-        response = await llm.ainvoke([HumanMessage(content=prompt)])
-        content = response.content.strip()
-
-        # 尝试提取 JSON
-        if "```json" in content:
-            content = content.split("```json")[1].split("```")[0].strip()
-        elif "```" in content:
-            content = content.split("```")[1].split("```")[0].strip()
-
-        parsed = json.loads(content)
         reply = parsed.get("reply", "已更新工作流。")
         new_steps = parsed.get("steps", [])
 
