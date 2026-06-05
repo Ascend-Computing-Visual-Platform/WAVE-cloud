@@ -76,6 +76,9 @@
   display: flex;
   flex-direction: column;
   transition: opacity 0.2s;
+  contain: content;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 180px;
 }
 
 .m3-dataset-image-card-link {
@@ -96,19 +99,11 @@
   position: relative;
   margin-left: auto;
   margin-right: auto;
-  height: 8rem;
-  width: auto;
+  width: 100%;
+  aspect-ratio: 1;
   cursor: pointer;
   border-radius: var(--radius-sm);
-}
-
-.m3-dataset-image-thumb img {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
+  background: var(--surface-container-high);
 }
 
 .m3-dataset-image-overlay {
