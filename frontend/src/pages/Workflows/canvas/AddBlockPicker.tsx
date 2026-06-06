@@ -44,14 +44,14 @@ export function AddBlockPicker({
   onClose: () => void;
   className?: string;
 }) {
-  const { t, i18n } = useTranslation("workflows");
+  const { t } = useTranslation("workflows");
   const { t: tc } = useTranslation("common");
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [pickerView, setPickerView] = useState<PickerView>("categories");
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
 
-  const sections = useMemo(() => getWorkflowBlockSections(), [i18n.language]);
+  const sections = getWorkflowBlockSections();
 
   const listSections = useMemo(() => {
     const q = query.trim().toLowerCase();

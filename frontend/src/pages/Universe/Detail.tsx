@@ -33,7 +33,7 @@ export function UniverseDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
     if (!id) return;
