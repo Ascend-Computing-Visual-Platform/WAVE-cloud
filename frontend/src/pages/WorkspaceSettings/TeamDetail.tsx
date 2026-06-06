@@ -64,11 +64,14 @@ export function TeamDetailPage() {
     };
   }, [wsSlug, teamSlug, refresh]);
 
-  async function onPermChange(projectSlug: string, permission: string) {
-    if (!wsSlug || !teamSlug) return;
-    await setTeamProjectPermission(wsSlug, teamSlug, projectSlug, permission);
-    await refresh();
-  }
+  const onPermChange = useCallback(
+    async (projectSlug: string, permission: string) => {
+      if (!wsSlug || !teamSlug) return;
+      await setTeamProjectPermission(wsSlug, teamSlug, projectSlug, permission);
+      await refresh();
+    },
+    [wsSlug, teamSlug, refresh],
+  );
 
   const permBySlug = Object.fromEntries(perms.map((x) => [x.project_slug, x.permission]));
 
@@ -90,7 +93,7 @@ export function TeamDetailPage() {
         ),
       },
     ];
-  }, [wsSlug, teamSlug]);
+  }, [onPermChange]);
 
   if (!wsSlug) {
     return (

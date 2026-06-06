@@ -157,7 +157,7 @@ export function DatasetBrowseView({
 
   const pageImages = useMemo(
     () => (useRemoteBrowse ? filteredImages : utils.getPageImages(localFilteredImages, localFilteredImages.length)),
-    [useRemoteBrowse, filteredImages, localFilteredImages, utils, pageSize],
+    [useRemoteBrowse, filteredImages, localFilteredImages, utils],
   );
 
   // 加载标注数据

@@ -40,7 +40,7 @@ export function AgentChatMessages({
   const { t } = useTranslation("agent");
   const bottomRef = useRef<HTMLDivElement>(null);
   const pending = session?.pending_action;
-  const messages = session?.messages ?? [];
+  const messages = useMemo(() => session?.messages ?? [], [session?.messages]);
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i]?.role !== "user") return messages[i]?.id;
