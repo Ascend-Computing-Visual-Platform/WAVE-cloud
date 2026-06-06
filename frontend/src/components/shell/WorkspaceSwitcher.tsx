@@ -1,4 +1,4 @@
-﻿import { forwardRef, type ButtonHTMLAttributes } from "react";
+import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShellMenuPanel } from "./ShellMenuPanel";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import {
   motionPressScaleClass,
   motionRippleContainerClass,
   motionSurfaceStateLayerClass,
-} from "@/components/ui/motion/motion-presets";
+} from "@/components/ui/motion/motionPresets";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSw
           menuOpen && !asDropdownTrigger && "text-foreground",
           className,
         )}
-        aria-label={active?.name ?? "切换工作区"}
+        aria-label={active?.name ?? "�л�������"}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         {...pressProps}
@@ -84,10 +84,10 @@ const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSw
         />
         <span className="shell-nav-link-text shell-workspace-switcher-body flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
           <span className="truncate text-sm font-medium text-foreground">
-            {active?.name ?? "工作区"}
+            {active?.name ?? "������"}
           </span>
           <span className="text-xs text-muted-foreground">
-            {active?.plan ?? "Free"} · {workspaceMemberLabel(active?.member_count ?? 1)}
+            {active?.plan ?? "Free"} �� {workspaceMemberLabel(active?.member_count ?? 1)}
           </span>
         </span>
         <i
@@ -139,15 +139,15 @@ export function WorkspaceSwitcher() {
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>新建工作区</DialogTitle>
+          <DialogTitle>�½�������</DialogTitle>
         </DialogHeader>
         <div className="grid gap-2 py-2">
-          <Label htmlFor="ws-name">名称</Label>
+          <Label htmlFor="ws-name">����</Label>
           <Input
             id="ws-name"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="我的工作区"
+            placeholder="�ҵĹ�����"
             onKeyDown={(e) => {
               if (e.key === "Enter") void onCreateWorkspace();
             }}
@@ -155,10 +155,10 @@ export function WorkspaceSwitcher() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setCreateOpen(false)}>
-            取消
+            ȡ��
           </Button>
           <Button disabled={creating || !newName.trim()} onClick={() => void onCreateWorkspace()}>
-            {creating ? "创建中…" : "创建"}
+            {creating ? "�����С�" : "����"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -199,7 +199,7 @@ export function WorkspaceSwitcher() {
 
   return (
     <>
-      <ShellNavTooltip label={active?.name ?? "切换工作区"}>
+      <ShellNavTooltip label={active?.name ?? "�л�������"}>
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <WorkspaceSwitcherTriggerButton

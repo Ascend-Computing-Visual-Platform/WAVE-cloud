@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { getLabelerName } from "./annotateBoardUtils";
+import { getStoredUsername } from "@/lib/sessionUser";
 
 type LabelerOption = {
   id: string;
@@ -24,8 +25,7 @@ type LabelerOption = {
 };
 
 function getAvailableLabelers(youLabel: string, roboflowLabel: string): LabelerOption[] {
-  const username =
-    typeof localStorage !== "undefined" ? localStorage.getItem("username") ?? youLabel : youLabel;
+  const username = getStoredUsername() || youLabel;
   const email =
     typeof localStorage !== "undefined" ? localStorage.getItem("user_email") ?? undefined : undefined;
   const avatarUrl =

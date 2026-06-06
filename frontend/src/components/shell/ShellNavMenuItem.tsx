@@ -8,7 +8,7 @@ import {
   motionPressScaleClass,
   motionRippleContainerClass,
   motionSurfaceStateLayerClass,
-} from "@/components/ui/motion/motion-presets";
+} from "@/components/ui/motion/motionPresets";
 import { cn } from "@/lib/utils";
 import { isPathPrefixActive } from "./isPathPrefixActive";
 import { ShellListMenuItem } from "./ShellListMenuItem";

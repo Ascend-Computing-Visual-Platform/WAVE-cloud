@@ -1,3 +1,4 @@
+import { getStoredUsername } from "@/lib/sessionUser";
 import { getBatchImages, getDatasetJobs, getProjectBatch, type DatasetJob, type ProjectBatch, type ProjectImage } from "../shared/projectDatasetStore";
 import {
   formatDatasetJobTitle,
@@ -131,8 +132,7 @@ export function pct(count: number, total: number): number {
 }
 
 export function getLabelerName(): string {
-  if (typeof localStorage === "undefined") return tp("annotateBoard.you");
-  return localStorage.getItem("username") ?? tp("annotateBoard.you");
+  return getStoredUsername() || tp("annotateBoard.you");
 }
 
 export function resolveTimelineActorAvatar(actorName: string): string | undefined {

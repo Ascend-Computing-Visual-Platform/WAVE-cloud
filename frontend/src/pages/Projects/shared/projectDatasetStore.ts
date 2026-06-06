@@ -1,6 +1,11 @@
 import type { LabelStudioPolygonResult } from "@/lib/previewAnnotations";
 import type { ImportedBrowseAnnotationPayload } from "../upload/uploadAnnotationImport";
 import type { UploadFileItem } from "../upload/uploadPageUtils";
+import {
+  flushPendingWorkflowSaves,
+  loadPersistedAnnotateWorkflow,
+  savePersistedAnnotateWorkflow,
+} from "./projectDatasetPersistence";
 
 export type ProjectAnnotationEntry =
   | LabelStudioPolygonResult[]
@@ -76,9 +81,40 @@ export const EMPTY_PROJECT_DATASET: ProjectDataset = {
 
 const store = new Map<string, ProjectDataset>();
 const listeners = new Set<() => void>();
+const workflowHydrated = new Set<string>();
 
-function emit() {
+function persistAnnotateWorkflow(projectSlug: string): void {
+  const current = store.get(projectSlug);
+  if (!current) return;
+  savePersistedAnnotateWorkflow(projectSlug, {
+    batches: current.batches,
+    datasetJobs: current.datasetJobs ?? [],
+  });
+}
+
+function emit(projectSlug?: string) {
   listeners.forEach((fn) => fn());
+  if (projectSlug) persistAnnotateWorkflow(projectSlug);
+}
+
+/**
+ * Async hydration: load workflow data (batches + datasetJobs) from backend API.
+ * Called once per project slug; subsequent calls are no-ops.
+ */
+export async function hydrateProjectWorkflow(projectSlug: string): Promise<void> {
+  if (!projectSlug || workflowHydrated.has(projectSlug)) return;
+  workflowHydrated.add(projectSlug);
+
+  const persisted = await loadPersistedAnnotateWorkflow(projectSlug);
+  if (!persisted) return;
+
+  const current = store.get(projectSlug) ?? { ...EMPTY_PROJECT_DATASET };
+  store.set(projectSlug, {
+    ...current,
+    batches: persisted.batches,
+    datasetJobs: persisted.datasetJobs,
+  });
+  emit();
 }
 
 export function subscribeProjectDataset(listener: () => void) {
@@ -108,14 +144,14 @@ export function syncProjectImagesFromServer(
     serverImageTotal: serverImageTotal ?? serverImages.length,
     coverUrl,
   });
-  emit();
+  emit(projectSlug);
 }
 
 export function setProjectServerImageTotal(projectSlug: string, total: number): void {
   const current = getProjectDataset(projectSlug);
   if (current.serverImageTotal === total) return;
   store.set(projectSlug, { ...current, serverImageTotal: total });
-  emit();
+  emit(projectSlug);
 }
 
 export function getProjectImageCount(projectSlug: string): number {
@@ -169,7 +205,7 @@ export function syncAnnotatingBatchCompletion(projectSlug: string, batchId?: str
   });
   if (!changed) return;
   store.set(projectSlug, { ...current, batches: newBatches });
-  emit();
+  emit(projectSlug);
 }
 
 export function getProjectBatch(projectSlug: string, batchId: string): ProjectBatch | null {
@@ -226,7 +262,7 @@ export function recordDatasetJobFromSave(
     ...current,
     datasetJobs: [...(current.datasetJobs ?? []), job],
   });
-  emit();
+  emit(projectSlug);
   syncAnnotatingBatchCompletion(projectSlug, batchId);
   return job;
 }
@@ -294,7 +330,7 @@ export function addServerUploadBatch(
     coverUrl,
     annotationsByImageId,
   });
-  emit();
+  emit(projectSlug);
   return { batch, datasetCount };
 }
 
@@ -351,7 +387,7 @@ export function addUploadBatch(
     coverUrl,
     annotationsByImageId,
   });
-  emit();
+  emit(projectSlug);
   return { batch, datasetCount };
 }
 
@@ -369,7 +405,7 @@ export function updateBatchInstructions(
   );
 
   store.set(projectSlug, { ...current, batches: newBatches });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -393,7 +429,7 @@ export function reassignBatchLabeler(
   );
 
   store.set(projectSlug, { ...current, batches: newBatches });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -414,7 +450,7 @@ export function renameBatchDisplayName(
   );
 
   store.set(projectSlug, { ...current, batches: newBatches });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -434,7 +470,7 @@ export function renameDatasetJobDisplayName(
   const newJobs = jobs.map((j, i) => (i === jobIndex ? { ...j, displayName: trimmed } : j));
 
   store.set(projectSlug, { ...current, datasetJobs: newJobs });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -451,7 +487,7 @@ export function deleteProjectBatch(projectSlug: string, batchId: string): boolea
     batches: newBatches,
     datasetJobs: newJobs,
   });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -480,7 +516,7 @@ export function assignBatchToAnnotating(
   );
 
   store.set(projectSlug, { ...current, batches: newBatches });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -546,7 +582,7 @@ export function saveImageAnnotations(
       [imageId]: results,
     },
   });
-  emit();
+  emit(projectSlug);
 
   for (const batch of getProjectDataset(projectSlug).batches) {
     if (batch.status === "annotating" && batch.imageIds.includes(imageId)) {
@@ -589,7 +625,7 @@ export function removeImageFromBatch(
     coverUrl,
     annotationsByImageId: annotations,
   });
-  emit();
+  emit(projectSlug);
   return true;
 }
 
@@ -629,6 +665,13 @@ export function removeImagesFromProject(
     coverUrl,
     annotationsByImageId: annotations,
   });
-  emit();
+  emit(projectSlug);
   return removedImages.length;
+}
+
+// Flush pending workflow saves on page unload
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", () => {
+    flushPendingWorkflowSaves();
+  });
 }

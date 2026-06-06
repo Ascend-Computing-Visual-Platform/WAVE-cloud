@@ -400,6 +400,13 @@ export function normalizeUploadFileName(name: string): string {
   return base.trim().toLowerCase();
 }
 
+/** 上传队列内去重：优先使用文件夹相对路径，避免不同子目录同名文件被误判 */
+export function getUploadFileIdentity(file: File): string {
+  const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath?.trim();
+  const raw = relative || file.name;
+  return raw.replace(/\\/g, "/").trim().toLowerCase();
+}
+
 export function buildExistingImageNameSet(existingNames: Iterable<string>): Set<string> {
   const set = new Set<string>();
   for (const name of existingNames) {
@@ -417,19 +424,31 @@ export function buildUploadDuplicateCheckSet(
 
 export function partitionUploadFilesByDuplicate(
   files: File[],
-  existingNames: Set<string>,
-): { unique: File[]; duplicates: File[] } {
-  const seen = new Set(existingNames);
+  existingBasenames: Set<string>,
+  pendingIdentities: Iterable<string> = [],
+): { unique: File[]; duplicates: File[]; skippedExistingCount: number } {
+  const seenIdentity = new Set(pendingIdentities);
   const unique: File[] = [];
   const duplicates: File[] = [];
+  let skippedExistingCount = 0;
+
   for (const file of files) {
-    const key = normalizeUploadFileName(file.name);
-    if (seen.has(key)) {
+    const identity = getUploadFileIdentity(file);
+    if (seenIdentity.has(identity)) {
       duplicates.push(file);
-    } else {
-      unique.push(file);
-      seen.add(key);
+      continue;
     }
+
+    const basename = normalizeUploadFileName(file.name);
+    if (existingBasenames.has(basename)) {
+      duplicates.push(file);
+      skippedExistingCount += 1;
+      continue;
+    }
+
+    unique.push(file);
+    seenIdentity.add(identity);
   }
-  return { unique, duplicates };
+
+  return { unique, duplicates, skippedExistingCount };
 }

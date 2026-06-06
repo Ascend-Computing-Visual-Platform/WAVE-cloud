@@ -1,15 +1,20 @@
-const KEY_PREFIX = "wave_projects_workspace_seen:";
+import { getApiStoredValueOr, setApiStoredValue, hydrateApiStoredValue } from "@/lib/apiStorage";
 
-function storageKey(workspaceId?: string): string {
+const KEY_PREFIX = "projectOnboarding:";
+
+function prefKey(workspaceId?: string): string {
   return `${KEY_PREFIX}${workspaceId ?? "default"}`;
 }
 
+/** Hydrate onboarding state from backend (call once on workspace load). */
+export function hydrateProjectOnboarding(workspaceId?: string): void {
+  void hydrateApiStoredValue<string>(prefKey(workspaceId));
+}
+
 export function hasSeenProjectsWorkspace(workspaceId?: string): boolean {
-  if (typeof localStorage === "undefined") return false;
-  return localStorage.getItem(storageKey(workspaceId)) === "1";
+  return getApiStoredValueOr<string>(prefKey(workspaceId), "") === "1";
 }
 
 export function markProjectsWorkspaceSeen(workspaceId?: string): void {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(storageKey(workspaceId), "1");
+  setApiStoredValue(prefKey(workspaceId), "1");
 }

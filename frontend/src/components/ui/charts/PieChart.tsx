@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Pie } from "@antv/g2plot";
 import { cn } from "@/lib/utils";
+import { resolveCssColor } from "./resolveCssColor";
 
 export type PieChartProps<T extends Record<string, unknown>> = {
   dataset: readonly T[];
@@ -24,6 +25,7 @@ export function PieChart<T extends Record<string, unknown>>({
     const el = containerRef.current;
     if (!el || dataset.length === 0) return;
 
+    const resolvedColor = resolveCssColor("var(--primary)");
     const plot = new Pie(el, {
       data: [...dataset],
       angleField: angleKey,
@@ -34,7 +36,7 @@ export function PieChart<T extends Record<string, unknown>>({
       legend: { position: "bottom" },
       theme: {
         styleSheet: {
-          brandColor: "var(--primary)",
+          brandColor: resolvedColor,
           backgroundColor: "transparent",
         },
       },

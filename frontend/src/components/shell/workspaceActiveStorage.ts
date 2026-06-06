@@ -1,12 +1,19 @@
-const STORAGE_KEY = "active_workspace_slug";
+import { getApiStoredValueOr, setApiStoredValue, hydrateApiStoredValue } from "@/lib/apiStorage";
+
+const PREF_KEY = "workspace.activeSlug";
 const EVENT_NAME = "workspace-changed";
 
+/** Initialize: hydrate from backend (call once on app start). */
+export function initActiveWorkspace(): void {
+  void hydrateApiStoredValue<string>(PREF_KEY);
+}
+
 export function getActiveWorkspaceId(): string | null {
-  return localStorage.getItem(STORAGE_KEY);
+  return getApiStoredValueOr<string | null>(PREF_KEY, null);
 }
 
 export function setActiveWorkspaceId(slug: string) {
-  localStorage.setItem(STORAGE_KEY, slug);
+  setApiStoredValue(PREF_KEY, slug);
   window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: slug }));
 }
 

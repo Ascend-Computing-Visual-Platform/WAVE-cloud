@@ -1,2 +1,8 @@
-export { ScrollArea, ScrollBar } from "./ScrollArea";
-export { ScrollAreaFill, ScrollAreaX } from "./ScrollAreaFill";
+export {
+  ScrollArea,
+  ScrollBar,
+  scrollAreaViewportHorizontalContentClassName,
+  scrollAreaViewportVerticalContentClassName,
+  type ScrollAreaProps,
+} from "./ScrollArea";
+export { ScrollAreaDialogBody, ScrollAreaFill, ScrollAreaX } from "./ScrollAreaFill";

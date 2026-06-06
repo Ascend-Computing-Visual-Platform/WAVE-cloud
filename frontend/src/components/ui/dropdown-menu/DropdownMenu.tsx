@@ -51,7 +51,7 @@ function DropdownMenuContent({
           motionOverlayContent,
           isShellMenu
             ? "w-auto min-w-0 border-0 bg-transparent p-0"
-            : "w-(--radix-dropdown-menu-trigger-width) min-w-32 rounded-sm border border-border bg-popover p-1",
+            : "min-w-32 rounded-xl border border-(--outline-variant) bg-(--surface-container) p-1 shadow-none",
           className,
         )}
         {...props}

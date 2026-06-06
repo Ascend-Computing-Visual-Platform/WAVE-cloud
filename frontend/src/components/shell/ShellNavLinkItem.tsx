@@ -6,7 +6,7 @@ import {
   motionPressScaleClass,
   motionRippleContainerClass,
   motionSurfaceStateLayerClass,
-} from "@/components/ui/motion/motion-presets";
+} from "@/components/ui/motion/motionPresets";
 import { isPathPrefixActive } from "./isPathPrefixActive";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { cn } from "@/lib/utils";

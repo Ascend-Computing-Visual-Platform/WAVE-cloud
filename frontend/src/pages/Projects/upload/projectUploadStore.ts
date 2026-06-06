@@ -1,12 +1,8 @@
 import { toast } from "sonner";
 import i18n from "i18next";
-import {
-  addServerUploadBatch,
-  getProjectDataset,
-} from "../shared/projectDatasetStore";
+import { addServerUploadBatch } from "../shared/projectDatasetStore";
 import { requestDatasetBrowseRefresh } from "../shared/projectDatasetHydration";
 import {
-  buildUploadDuplicateCheckSet,
   canStartUpload,
   chunkUploadItems,
   createUploadFileItem,
@@ -15,7 +11,6 @@ import {
   hasMatchingAnnotation,
   isBlobPreviewUrl,
   isInstantUploadSimulation,
-  normalizeUploadFileName,
   partitionUploadFilesByDuplicate,
   processFilesWithAnnotations,
   revokeUploadFiles,
@@ -25,6 +20,11 @@ import {
   type UploadFileItem,
   type UploadPhase,
 } from "./uploadPageUtils";
+import {
+  buildUploadExistingBasenames,
+  collectPendingUploadIdentities,
+  fetchExistingDatasetBasenames,
+} from "./uploadDuplicateCheck";
 import {
   buildAnnotationFileIndex,
   loadClassNamesFromFiles,
@@ -402,20 +402,22 @@ export async function addUploadFiles(
   }
 
   const session = getSession(projectSlug);
-  const pendingNames = session.pendingFiles.map((f) => f.file.name);
-  const existingNames = buildUploadDuplicateCheckSet(
-    getProjectDataset(projectSlug).images.map((img) => img.name),
-    pendingNames,
+  const serverBasenames = await fetchExistingDatasetBasenames(projectSlug);
+  const existingBasenames = buildUploadExistingBasenames(serverBasenames, session.pendingFiles);
+  const pendingIdentities = collectPendingUploadIdentities(session.pendingFiles);
+  const { unique, skippedExistingCount } = partitionUploadFilesByDuplicate(
+    picked,
+    existingBasenames,
+    pendingIdentities,
   );
-  const { unique, duplicates } = partitionUploadFilesByDuplicate(picked, existingNames);
 
   if (unique.length === 0) {
     return { ok: false, reason: "all_duplicates" };
   }
 
-  if (duplicates.length > 0) {
+  if (skippedExistingCount > 0) {
     toast.info(
-      i18n.t("projects:uploadPage.partialDuplicatesSkipped", { count: duplicates.length }),
+      i18n.t("projects:uploadPage.partialDuplicatesSkipped", { count: skippedExistingCount }),
     );
   }
 
@@ -439,29 +441,10 @@ export function startProjectUpload(projectSlug: string): "started" | "not_ready"
     return "not_ready";
   }
 
-  const existingNames = buildUploadDuplicateCheckSet(
-    getProjectDataset(projectSlug).images.map((img) => img.name),
-    [],
-  );
-  const filesToUpload = session.pendingFiles.filter(
-    (f) => !existingNames.has(normalizeUploadFileName(f.file.name)),
-  );
-  const skippedFiles = session.pendingFiles.filter((f) =>
-    existingNames.has(normalizeUploadFileName(f.file.name)),
-  );
+  const filesToUpload = session.pendingFiles;
 
   if (filesToUpload.length === 0) {
-    revokeUploadFiles(session.pendingFiles);
-    session.pendingFiles = [];
-    notifySessionChanged(projectSlug);
     return "all_duplicates";
-  }
-
-  if (skippedFiles.length > 0) {
-    revokeUploadFiles(skippedFiles);
-    toast.info(
-      i18n.t("projects:uploadPage.partialDuplicatesSkipped", { count: skippedFiles.length }),
-    );
   }
 
   session.uploadHandled = false;

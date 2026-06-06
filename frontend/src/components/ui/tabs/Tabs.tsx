@@ -2,6 +2,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
+import { motionFadeClass } from "@/components/ui/motion/motionPresets"
 import { cn } from "@/lib/utils"
 
 function Tabs({
@@ -79,7 +80,11 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("flex-1 text-sm outline-none", className)}
+      className={cn(
+        "flex-1 text-sm outline-none",
+        motionFadeClass("short"),
+        className
+      )}
       {...props}
     />
   )

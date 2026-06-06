@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** M3 药丸圆角（与 `button-variants` 的 `rounded-full` / `--radius-full` 一致） */
+/** M3 药丸圆角（与 `buttonVariants` 的 `rounded-full` / `--radius-full` 一致） */
 export const shellPillRadiusClass = "rounded-[var(--menu-list-item-radius)]";
 
 /**
