@@ -92,12 +92,27 @@ def _extract_annotation_details(annotation: dict[str, Any] | None) -> dict[str, 
                 if valid_points > 0:
                     centroids.append((sx / valid_points, sy / valid_points))
             # 矩形质心
-            elif "x" in value and "y" in value and "width" in value and "height" in value:
-                cx = (float(value["x"]) + float(value["width"]) / 2) / 100 * float(orig_w)
-                cy = (float(value["y"]) + float(value["height"]) / 2) / 100 * float(orig_h)
+            elif (
+                "x" in value and "y" in value and "width" in value and "height" in value
+            ):
+                cx = (
+                    (float(value["x"]) + float(value["width"]) / 2)
+                    / 100
+                    * float(orig_w)
+                )
+                cy = (
+                    (float(value["y"]) + float(value["height"]) / 2)
+                    / 100
+                    * float(orig_h)
+                )
                 centroids.append((cx, cy))
 
-    return {"classes": classes, "centroids": centroids, "width": width, "height": height}
+    return {
+        "classes": classes,
+        "centroids": centroids,
+        "width": width,
+        "height": height,
+    }
 
 
 # ============================================================
@@ -128,9 +143,7 @@ def get_dataset_analytics(
         .all()
     )
     tasks = (
-        db.execute(
-            select(AnnotationTask).where(AnnotationTask.dataset_id == d.id)
-        )
+        db.execute(select(AnnotationTask).where(AnnotationTask.dataset_id == d.id))
         .scalars()
         .all()
     )
@@ -181,17 +194,21 @@ def get_dataset_analytics(
             height_list.append(h)
             mp_list.append((w * h) / 1_000_000)
 
-            scatter_points.append({
-                "width": w,
-                "height": h,
-                "imageId": img.id,
-                "imageName": img.filename,
-            })
+            scatter_points.append(
+                {
+                    "width": w,
+                    "height": h,
+                    "imageId": img.id,
+                    "imageName": img.filename,
+                }
+            )
 
         # 类别统计（按 split）
         split = (img.split or "").strip()
         for label in classes:
-            entry = class_map.get(label, {"name": label, "count": 0, "train": 0, "valid": 0, "test": 0})
+            entry = class_map.get(
+                label, {"name": label, "count": 0, "train": 0, "valid": 0, "test": 0}
+            )
             entry["count"] += 1
             if split == "train":
                 entry["train"] += 1
@@ -222,7 +239,11 @@ def get_dataset_analytics(
     median_w = round(_median([float(x) for x in sorted_w]))
     median_h = round(_median([float(x) for x in sorted_h]))
     median_ratio_val = median_w / median_h if median_w > 0 and median_h > 0 else 1
-    median_ratio = "tall" if median_ratio_val < 0.9 else ("wide" if median_ratio_val > 1.1 else "square")
+    median_ratio = (
+        "tall"
+        if median_ratio_val < 0.9
+        else ("wide" if median_ratio_val > 1.1 else "square")
+    )
 
     # 尺寸桶
     size_buckets: dict[str, int] = {}

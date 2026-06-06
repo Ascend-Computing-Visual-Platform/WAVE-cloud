@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import Project, ProjectVersion, User
+from app.db_models import Project, User
 from app.dependencies import (
     get_current_user,
     require_project_read,
@@ -178,7 +178,9 @@ def get_version_images(
     ver = version_service.get_version(db, version_id)
     if not ver or ver.project_id != project.id:
         raise HTTPException(status_code=404, detail="版本不存在")
-    images = version_service.get_version_images(db, version_id, offset=offset, limit=limit)
+    images = version_service.get_version_images(
+        db, version_id, offset=offset, limit=limit
+    )
     return {
         "ok": True,
         "data": {
@@ -207,7 +209,11 @@ def export_version(
         "data": {
             "version": version_service.version_dict(ver, db=db),
             "image_ids": image_ids,
-            "preprocessing": json.loads(ver.preprocessing_json) if ver.preprocessing_json else [],
-            "augmentation": json.loads(ver.augmentation_json) if ver.augmentation_json else [],
+            "preprocessing": (
+                json.loads(ver.preprocessing_json) if ver.preprocessing_json else []
+            ),
+            "augmentation": (
+                json.loads(ver.augmentation_json) if ver.augmentation_json else []
+            ),
         },
     }

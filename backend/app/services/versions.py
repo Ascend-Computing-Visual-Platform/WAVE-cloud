@@ -113,7 +113,9 @@ def create_version(
     return ver
 
 
-def rename_version(db: Session, version_id: str, new_name: str) -> ProjectVersion | None:
+def rename_version(
+    db: Session, version_id: str, new_name: str
+) -> ProjectVersion | None:
     ver = db.get(ProjectVersion, version_id)
     if not ver:
         return None
@@ -143,9 +145,11 @@ def get_version_images(
     page_ids = image_ids[offset : offset + limit]
     if not page_ids:
         return []
-    images = db.execute(
-        select(DatasetImage).where(DatasetImage.id.in_(page_ids))
-    ).scalars().all()
+    images = (
+        db.execute(select(DatasetImage).where(DatasetImage.id.in_(page_ids)))
+        .scalars()
+        .all()
+    )
     img_map = {img.id: img for img in images}
     return [
         _image_dict(img_map.get(iid), include_preview=True)
@@ -154,7 +158,9 @@ def get_version_images(
     ]
 
 
-def _image_dict(img: DatasetImage | None, *, include_preview: bool = False) -> dict[str, Any]:
+def _image_dict(
+    img: DatasetImage | None, *, include_preview: bool = False
+) -> dict[str, Any]:
     if img is None:
         return {}
     result: dict[str, Any] = {
