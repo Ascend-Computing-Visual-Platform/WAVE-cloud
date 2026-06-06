@@ -24,7 +24,7 @@ export function AssetAddToProjectDialog({
   onOpenChange: (open: boolean) => void;
   projects: ProjectSummary[];
   selectedCount: number;
-  onConfirm: (targetSlug: string) => Promise<void>;
+  onConfirm: (targetSlug: string) => void | Promise<void>;
 }) {
   const { t } = useTranslation("projects");
   const [targetSlug, setTargetSlug] = useState(projects[0]?.slug ?? "");
