@@ -22,7 +22,7 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   className?: string;
-  /** `icon`：仅图标（如列表/网格切换）；`default`：文字分�?Tab */
+  /** `icon`：仅图标（如列表/网格切换）；`default`：文字和图标 Tab */
   size?: "default" | "icon";
   role?: "tablist" | "group";
 };
