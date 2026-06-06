@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -12,8 +12,9 @@ import { getSessionUsername } from "@/lib/sessionUser";
 import type { FolderSummary } from "@/api/folders";
 import type { ProjectSummary } from "@/types/workspace";
 import { pe } from "../shared/projectM3Classes";
-import { getProjectDataset, subscribeProjectDataset } from "../shared/projectDatasetStore";
+import { hydrateProjectDatasetFromServer } from "../shared/projectDatasetHydration";
 import { AssetLibraryTab } from "./AssetLibraryTab";
+import { useWorkspaceAssetCount } from "./assetLibraryUtils";
 import {
   hasSeenProjectsWorkspace,
   markProjectsWorkspaceSeen,
@@ -68,19 +69,6 @@ function sortProjects(list: ProjectSummary[], sort: ProjectSort, asc: boolean): 
     return b.updated_at.localeCompare(a.updated_at);
   });
   return asc ? copy.reverse() : copy;
-}
-
-function useWorkspaceImageCount(projects: ProjectSummary[]): number {
-  const slugs = projects.map((p) => p.slug);
-  return useSyncExternalStore(
-    subscribeProjectDataset,
-    () => {
-      let n = 0;
-      for (const slug of slugs) n += getProjectDataset(slug).images.length;
-      return n;
-    },
-    () => 0,
-  );
 }
 
 export function ProjectsWorkspaceView({
@@ -185,7 +173,13 @@ export function ProjectsWorkspaceView({
     return projects;
   }, [projects, currentGroupId]);
 
-  const assetImageCount = useWorkspaceImageCount(scopedProjects);
+  const assetImageCount = useWorkspaceAssetCount(projects);
+
+  useEffect(() => {
+    for (const project of projects) {
+      void hydrateProjectDatasetFromServer(project.slug, project.id, project.name).catch(() => {});
+    }
+  }, [projects]);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -252,7 +246,12 @@ export function ProjectsWorkspaceView({
     <div id="workspaceContainer" className="m3-projects-workspace">
       <div className="m3-workspace-wrapper flex min-h-0 flex-1 flex-col">
         <div className="m3-workspace-bottom flex min-h-0 flex-1 flex-col gap-5">
-          <div className="m3-project-wrapper flex min-h-0 flex-1 flex-col pb-4">
+          <div
+            className={cn(
+              "m3-project-wrapper flex min-h-0 flex-1 flex-col",
+              activeTab === "projects" && "pb-4",
+            )}
+          >
             <header className="m3-projects-workspace-header">
               <div className="flex flex-col gap-3 px-4 pb-0 pt-5 md:px-6 md:pt-6">
                 <div className="m3-workspace-title-row">

@@ -138,8 +138,9 @@ def test_llm_status_endpoint(client: TestClient, auth_headers: dict) -> None:
 def test_llm_test_endpoint_without_config(
     client: TestClient, auth_headers: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
+    monkeypatch.setenv("COPILOT_LLM_PROVIDER", "")
     from app.config import get_settings
 
     get_settings.cache_clear()

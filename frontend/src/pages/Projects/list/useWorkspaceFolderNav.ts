@@ -51,10 +51,8 @@ export function useWorkspaceFolderNav(workspaceId?: string) {
       /* eslint-enable react-hooks/set-state-in-effect */
       return;
     }
-    /* eslint-disable react-hooks/set-state-in-effect -- 切换文件夹时先清空再拉取 */
     setLoadedFolder(null);
     setFolderPath([]);
-    /* eslint-enable react-hooks/set-state-in-effect */
     const id = ++folderDetailFetchIdRef.current;
     let cancelled = false;
     void (async () => {

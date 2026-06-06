@@ -5,6 +5,12 @@ import { listWorkspaces } from "@/api/workspaces";
 import type { ApiEnvelope } from "@/types/api";
 import type { ProjectSummary } from "@/types/workspace";
 
+/** Persisted workflow data stored in Project.workflow_json */
+export type ProjectWorkflowData = {
+  batches: unknown[];
+  datasetJobs: unknown[];
+};
+
 type ProjectApiRow = {
   id: number | string;
   slug: string;
@@ -244,4 +250,36 @@ export async function createProject(
   } catch (e: unknown) {
     throw new Error(apiErrorMessage(e, "创建项目失败"), { cause: e });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Workflow persistence (batches + datasetJobs)
+// ---------------------------------------------------------------------------
+
+/** Fetch persisted workflow data for a project. */
+export async function getProjectWorkflow(
+  projectSlug: string,
+  workspaceIdOrSlug?: string,
+): Promise<ProjectWorkflowData | null> {
+  const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
+  return unwrapApi(
+    api.get<ApiEnvelope<ProjectWorkflowData | null>>(
+      `/workspaces/${slug}/projects/${projectSlug}/workflow`,
+    ),
+  );
+}
+
+/** Persist workflow data for a project. */
+export async function updateProjectWorkflow(
+  projectSlug: string,
+  data: ProjectWorkflowData,
+  workspaceIdOrSlug?: string,
+): Promise<void> {
+  const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
+  await unwrapApi(
+    api.put<ApiEnvelope<ProjectWorkflowData>>(
+      `/workspaces/${slug}/projects/${projectSlug}/workflow`,
+      { data },
+    ),
+  );
 }

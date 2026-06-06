@@ -1,4 +1,4 @@
-﻿export type ApiEnvelope<T> =
+export type ApiEnvelope<T> =
   | { ok: true; data: T; error?: undefined }
   | { ok: false; data?: undefined; error: string };
 
@@ -196,5 +196,28 @@ export type ProjectVersionItem = {
   preprocessing: Record<string, unknown>[];
   augmentation: Record<string, unknown>[];
   created_by?: number | null;
+  created_by_name?: string | null;
   created_at?: string | null;
+};
+
+export type VersionImageItem = {
+  id: string;
+  filename: string;
+  storage_key: string;
+  content_type?: string | null;
+  split?: string | null;
+  preview_url?: string;
+  created_at?: string | null;
+};
+
+export type VersionImagesResult = {
+  images: VersionImageItem[];
+  total: number;
+};
+
+export type VersionExportResult = {
+  version: ProjectVersionItem;
+  image_ids: string[];
+  preprocessing: Record<string, unknown>[];
+  augmentation: Record<string, unknown>[];
 };

@@ -1,20 +1,10 @@
 import { type ChangeEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import type { ProjectDataset } from "../shared/projectDatasetStore";
 import { pe } from "../shared/projectM3Classes";
+import type { DatasetAnalyticsResponse } from "@/api/datasets";
 import type { HeatmapChartRow } from "@/components/ui/charts";
 import { BarChart, HeatmapChart, ScatterChart } from "@/components/ui/charts";
-import type {
-  AnnotationHeatmapResult,
-  DimensionScatterPoint,
-} from "./annotationAnalyticsGeometry";
-import {
-  buildAnnotationHeatmap,
-  buildDimensionScatter,
-  heatmapToChartRows,
-  scatterToChartRows,
-} from "./annotationAnalyticsGeometry";
 import { Checkbox } from "@/components/ui/checkbox";
 import { M3Button } from "@/components/ui/m3-button/M3Button";
 import { SegmentedControl } from "@/components/ui/segmented-control/SegmentedControl";
@@ -26,55 +16,13 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatCard } from "@/components/ui/stat-card";
 
 /* ─── 数据类型 ─── */
-export interface DatasetAnalyticsData {
-  generatedAt: string;
-  imageCount: number;
-  annotationCount: number;
-  avgAnnotationsPerImage: number;
-  classCount: number;
-  missingAnnotations: number;
-  nullExamples: number;
-  avgImageSizeMP: number;
-  minImageSizeMP: number;
-  maxImageSizeMP: number;
-  medianWidth: number;
-  medianHeight: number;
-  medianRatio: "tall" | "wide" | "square";
-  classes: Array<{
-    name: string;
-    count: number;
-    train: number;
-    valid: number;
-    test: number;
-  }>;
-  sizes: Array<{
-    label: string;
-    count: number;
-    percentage: number;
-  }>;
-  aspectRatios: Array<{
-    label: string;
-    count: number;
-    percentage: number;
-  }>;
-  annotationHistogram: Array<{
-    annotationCount: number;
-    frequency: number;
-  }>;
-}
+export type DatasetAnalyticsData = DatasetAnalyticsResponse;
 
 interface DatasetAnalyticsViewProps {
   data: DatasetAnalyticsData | null;
-  dataset?: ProjectDataset;
   loading?: boolean;
+  error?: string | null;
   onRegenerate?: () => void;
-}
-
-function parseHeatmapGridSize(value: string): { cols: number; rows: number } {
-  const [a, b] = value.split("x").map((n) => parseInt(n, 10));
-  const cols = Number.isFinite(a) && a > 0 ? a : 50;
-  const rows = Number.isFinite(b) && b > 0 ? b : cols;
-  return { cols, rows };
 }
 
 /* ─── 类别分布柱状图 ─── */
@@ -132,6 +80,8 @@ function ClassListItem({
   const trainWidth = cls.count > 0 ? (cls.train / cls.count) * 100 : 0;
   const validWidth = cls.count > 0 ? (cls.valid / cls.count) * 100 : 0;
   const testWidth = cls.count > 0 ? (cls.test / cls.count) * 100 : 0;
+  const assignedWidth = trainWidth + validWidth + testWidth;
+  const unassignedWidth = 100 - assignedWidth;
 
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-transparent p-2 transition-colors hover:border-gray-200 hover:bg-gray-50">
@@ -148,6 +98,9 @@ function ClassListItem({
             <div className="bg-primary" style={{ width: `${trainWidth}%` }} />
             <div className="bg-info" style={{ width: `${validWidth}%` }} />
             <div className="bg-warning" style={{ width: `${testWidth}%` }} />
+            {unassignedWidth > 0 && (
+              <div className="bg-gray-300" style={{ width: `${unassignedWidth}%` }} />
+            )}
           </>
         ) : (
           <div
@@ -193,15 +146,14 @@ function SizeStatItem({
 /* ─── 主组件 ─── */
 export function DatasetAnalyticsView({
   data,
-  dataset,
   loading = false,
+  error,
   onRegenerate,
 }: DatasetAnalyticsViewProps) {
   const { t } = useTranslation("projects");
   const [classSplit, setClassSplit] = useState<"all" | "train" | "valid" | "test">("all");
   const [classSearch, setClassSearch] = useState("");
   const [selectedSizeClass, setSelectedSizeClass] = useState<string | null>(null);
-  const [heatmapGridSize, setHeatmapGridSize] = useState("50x50");
 
   const handleClassSearchChange = useMemo(() => (e: ChangeEvent<HTMLInputElement>) => {
     setClassSearch(e.target.value);
@@ -219,23 +171,23 @@ export function DatasetAnalyticsView({
     return data.classes.reduce((sum, cls) => sum + cls.count, 0);
   }, [data]);
 
-  const heatmapData = useMemo((): AnnotationHeatmapResult | null => {
-    if (!dataset) return null;
-    const { cols, rows } = parseHeatmapGridSize(heatmapGridSize);
-    return buildAnnotationHeatmap(dataset, selectedSizeClass, cols, rows);
-  }, [dataset, selectedSizeClass, heatmapGridSize]);
+  // 使用后端提供的热力图数据
+  const heatmapData = data?.heatmap ?? null;
 
   const heatmapChartRows = useMemo((): HeatmapChartRow[] => {
     if (!heatmapData) return [];
-    return heatmapToChartRows(heatmapData);
+    return heatmapData.cells.map((cell) => ({
+      x: String(cell.col),
+      y: String(cell.row),
+      value: cell.count,
+    }));
   }, [heatmapData]);
 
-  const scatterPoints = useMemo((): DimensionScatterPoint[] => {
-    if (!dataset) return [];
-    return buildDimensionScatter(dataset, selectedSizeClass);
-  }, [dataset, selectedSizeClass]);
-
-  const scatterChartRows = useMemo(() => scatterToChartRows(scatterPoints), [scatterPoints]);
+  // 使用后端提供的散点数据
+  const scatterChartRows = useMemo(() => {
+    if (!data?.scatterPoints) return [];
+    return data.scatterPoints.map((p) => ({ width: p.width, height: p.height }));
+  }, [data]);
 
   const histogramChartRows = useMemo(() => {
     if (!data) return [];
@@ -295,6 +247,21 @@ export function DatasetAnalyticsView({
           ))}
         </div>
         <Skeleton className="h-96" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <i className="far fa-exclamation-triangle text-5xl text-warning/60" />
+          <p className="text-muted-foreground">{error}</p>
+          <M3Button variant="filled" onClick={onRegenerate}>
+            <i className="far fa-sync-alt" />
+            重试
+          </M3Button>
+        </div>
       </div>
     );
   }
@@ -523,13 +490,9 @@ export function DatasetAnalyticsView({
           <div className="flex flex-col gap-6 p-4 lg:flex-row">
             <div className="flex flex-1 flex-col gap-4">
               <HeatmapChart dataset={heatmapChartRows} height={320} />
-              {!dataset ? (
+              {heatmapChartRows.length === 0 ? (
                 <p className="text-center text-xs text-muted-foreground">
-                  未加载数据集，无法计算热力图
-                </p>
-              ) : heatmapChartRows.length === 0 ? (
-                <p className="text-center text-xs text-muted-foreground">
-                  当前筛选下暂无标注，请完成标注后刷新
+                  暂无标注数据，请完成标注后刷新
                 </p>
               ) : null}
               <div className="rounded-lg border border-gray-200 p-3">
@@ -540,9 +503,9 @@ export function DatasetAnalyticsView({
                   {heatmapData
                     ? [
                         `Min (${heatmapData.legend.min})`,
-                        `Q1 (${Math.round(heatmapData.legend.q1)})`,
-                        `Median (${Math.round(heatmapData.legend.median)})`,
-                        `Q3 (${Math.round(heatmapData.legend.q3)})`,
+                        `Q1 (${heatmapData.legend.q1})`,
+                        `Median (${heatmapData.legend.median})`,
+                        `Q3 (${heatmapData.legend.q3})`,
                         `Max (${heatmapData.legend.max})`,
                       ].map((label, i) => (
                         <span
@@ -563,20 +526,9 @@ export function DatasetAnalyticsView({
                   }}
                 />
               </div>
-              <div className="flex items-center gap-4">
-                <M3Select
-                  value={heatmapGridSize}
-                  onValueChange={setHeatmapGridSize}
-                  options={[
-                    { value: "25x25", label: "25 x 25" },
-                    { value: "50x50", label: "50 x 50" },
-                    { value: "100x100", label: "100 x 100" },
-                  ]}
-                />
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Checkbox id="analytics-show-boxes" disabled />
-                  <label htmlFor="analytics-show-boxes">Show Boxes</label>
-                </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox id="analytics-show-boxes" disabled />
+                <label htmlFor="analytics-show-boxes">Show Boxes</label>
               </div>
             </div>
             <div className="flex min-h-100 flex-1 items-center justify-center rounded-lg border border-gray-200 bg-gray-50">

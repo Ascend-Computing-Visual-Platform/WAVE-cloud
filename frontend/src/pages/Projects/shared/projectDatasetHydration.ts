@@ -1,6 +1,6 @@
 import { browseDatasetImages, ensureDatasetForProject } from "@/api/datasets";
 import type { DatasetImageItem } from "@/types/api";
-import { syncProjectImagesFromServer, type ProjectImage } from "./projectDatasetStore";
+import { hydrateProjectWorkflow, syncProjectImagesFromServer, type ProjectImage } from "./projectDatasetStore";
 
 const browseRefreshListeners = new Map<string, Set<() => void>>();
 const hydrationInflight = new Map<string, Promise<number>>();
@@ -53,11 +53,18 @@ export async function hydrateProjectDatasetFromServer(
   if (inflight) return inflight;
 
   const task = (async () => {
-    await ensureDatasetForProject(projectId, projectName);
-    const { items, total } = await fetchBrowsePreview(projectSlug);
-    syncProjectImagesFromServer(projectSlug, toProjectImages(items), total);
-    requestDatasetBrowseRefresh(projectSlug);
-    return total;
+    // Hydrate workflow data (batches + jobs) in parallel with image fetch
+    const [, browseResult] = await Promise.all([
+      hydrateProjectWorkflow(projectSlug),
+      (async () => {
+        await ensureDatasetForProject(projectId, projectName);
+        const { items, total } = await fetchBrowsePreview(projectSlug);
+        syncProjectImagesFromServer(projectSlug, toProjectImages(items), total);
+        requestDatasetBrowseRefresh(projectSlug);
+        return total;
+      })(),
+    ]);
+    return browseResult;
   })();
 
   hydrationInflight.set(projectSlug, task);

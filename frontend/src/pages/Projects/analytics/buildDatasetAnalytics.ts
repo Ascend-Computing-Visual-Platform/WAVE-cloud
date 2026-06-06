@@ -161,5 +161,7 @@ export function buildDatasetAnalytics(dataset: ProjectDataset): DatasetAnalytics
     sizes,
     aspectRatios,
     annotationHistogram,
+    heatmap: null,
+    scatterPoints: [],
   };
 }

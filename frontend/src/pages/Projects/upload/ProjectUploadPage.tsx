@@ -86,7 +86,10 @@ export function ProjectUploadPage() {
   const visibility = state.visibility ?? project?.visibility ?? "private";
 
   const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
-  const resolvedProject = project ? { ...project, ...metaPatch } : null;
+  const resolvedProject = useMemo(
+    () => (project ? { ...project, ...metaPatch } : null),
+    [project, metaPatch],
+  );
 
   function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
     setMetaPatch((prev) => ({ ...prev, ...patch }));

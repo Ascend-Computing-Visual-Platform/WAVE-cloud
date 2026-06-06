@@ -385,21 +385,12 @@ div.projectGroup:active {
 
 .m3-asset-library {
   display: flex;
+  height: 100%;
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  background: var(--surface-container-lowest, var(--background));
-}
-
-.m3-asset-library-toolbar {
-  flex-shrink: 0;
-  background: var(--surface-container-low);
-}
-
-.m3-asset-library-scroll {
-  min-height: 0;
-  flex: 1;
-  overflow-y: auto;
+  overflow: hidden;
+  background: var(--background);
 }
 
 .m3-asset-library-bar {

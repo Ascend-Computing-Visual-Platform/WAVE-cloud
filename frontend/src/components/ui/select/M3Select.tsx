@@ -8,7 +8,6 @@ import {
   SelectValue,
 } from "./Select";
 import {
-  m3SelectChevronClassName,
   m3SelectContentClassName,
   m3SelectItemClassName,
   m3SelectTriggerClassName,
@@ -77,7 +76,6 @@ export function M3Select({
       >
         {prefix}
         <SelectValue />
-        <i className={m3SelectChevronClassName} aria-hidden />
       </SelectTrigger>
       <SelectContent
         className={cn(m3SelectContentClassName, contentClassName)}

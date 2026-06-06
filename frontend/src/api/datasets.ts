@@ -266,6 +266,45 @@ export async function bulkDeleteImages(
   );
 }
 
+/** 获取数据集分析统计（从后端实时计算） */
+export type DatasetAnalyticsResponse = {
+  generatedAt: string;
+  imageCount: number;
+  annotationCount: number;
+  avgAnnotationsPerImage: number;
+  classCount: number;
+  missingAnnotations: number;
+  nullExamples: number;
+  avgImageSizeMP: number;
+  minImageSizeMP: number;
+  maxImageSizeMP: number;
+  medianWidth: number;
+  medianHeight: number;
+  medianRatio: "tall" | "wide" | "square";
+  classes: Array<{ name: string; count: number; train: number; valid: number; test: number }>;
+  sizes: Array<{ label: string; count: number; percentage: number }>;
+  aspectRatios: Array<{ label: string; count: number; percentage: number }>;
+  annotationHistogram: Array<{ annotationCount: number; frequency: number }>;
+  heatmap: {
+    cells: Array<{ col: number; row: number; count: number }>;
+    cols: number;
+    rows: number;
+    legend: { min: number; q1: number; median: number; q3: number; max: number };
+  } | null;
+  scatterPoints: Array<{ width: number; height: number; imageId: string; imageName: string }>;
+};
+
+export async function fetchDatasetAnalytics(
+  datasetId: string,
+  projectSlug?: string,
+): Promise<DatasetAnalyticsResponse> {
+  const params: Record<string, string> = {};
+  if (projectSlug) params.project_slug = projectSlug;
+  return unwrapApi(
+    api.get<ApiEnvelope<DatasetAnalyticsResponse>>(`/datasets/${datasetId}/analytics`, { params }),
+  );
+}
+
 /** 通过项目 ID 查找关联的数据集 */
 export async function findDatasetByProjectId(projectId: number | string): Promise<DatasetItem | null> {
   const datasets = await listDatasets();

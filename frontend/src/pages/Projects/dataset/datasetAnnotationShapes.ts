@@ -73,7 +73,8 @@ function boxCoordsLookNormalized(
   return [x1, y1, x2, y2].every(coordLooksNormalized);
 }
 
-function resolveAnnotationDimensions(
+/** 标注 JSON 中记录的坐标参考尺寸（用于解析归一化/百分比坐标） */
+function resolveSourceDimensions(
   data: Record<string, unknown>,
   fallbackSize?: { width: number; height: number },
 ): { width: number; height: number } | null {
@@ -96,6 +97,51 @@ function resolveAnnotationDimensions(
   }
 
   return null;
+}
+
+/** 叠加层 viewBox 应对齐的实际图片像素尺寸 */
+function resolveTargetDimensions(
+  source: { width: number; height: number },
+  fallbackSize?: { width: number; height: number },
+): { width: number; height: number } {
+  if (fallbackSize && fallbackSize.width > 0 && fallbackSize.height > 0) {
+    return { width: fallbackSize.width, height: fallbackSize.height };
+  }
+  return source;
+}
+
+export function scaleAnnotationView(
+  view: ImageAnnotationView,
+  targetWidth: number,
+  targetHeight: number,
+): ImageAnnotationView {
+  if (view.width === targetWidth && view.height === targetHeight) return view;
+  if (!view.width || !view.height) {
+    return { ...view, width: targetWidth, height: targetHeight };
+  }
+
+  const sx = targetWidth / view.width;
+  const sy = targetHeight / view.height;
+
+  return {
+    width: targetWidth,
+    height: targetHeight,
+    shapes: view.shapes.map((shape) => {
+      if (shape.type === "box") {
+        return {
+          ...shape,
+          x1: shape.x1 * sx,
+          y1: shape.y1 * sy,
+          x2: shape.x2 * sx,
+          y2: shape.y2 * sy,
+        };
+      }
+      return {
+        ...shape,
+        points: shape.points.map((p) => ({ x: p.x * sx, y: p.y * sy })),
+      };
+    }),
+  };
 }
 
 function toPixelBox(
@@ -232,11 +278,18 @@ function parseResultItems(
 
 export function parsePolygonResults(
   results: LabelStudioPolygonResult[],
+  fallbackSize?: { width: number; height: number },
 ): ImageAnnotationView | null {
   if (results.length === 0) return null;
-  const width = results[0]?.original_width ?? 0;
-  const height = results[0]?.original_height ?? 0;
-  if (!width || !height) return null;
+  const rawWidth = results[0]?.original_width ?? 0;
+  const rawHeight = results[0]?.original_height ?? 0;
+  const source =
+    rawWidth > 0 && rawHeight > 0
+      ? { width: rawWidth, height: rawHeight }
+      : fallbackSize && fallbackSize.width > 0 && fallbackSize.height > 0
+        ? { width: fallbackSize.width, height: fallbackSize.height }
+        : null;
+  if (!source) return null;
 
   const shapes: AnnotationShape[] = results.map((result, index) => {
     const label = result.value.polygonlabels?.[0] ?? "object";
@@ -246,13 +299,15 @@ export function parsePolygonResults(
       label,
       color: colorForLabel(label),
       points: result.value.points.map(([px, py]) => ({
-        x: (px / 100) * width,
-        y: (py / 100) * height,
+        x: (px / 100) * source.width,
+        y: (py / 100) * source.height,
       })),
     };
   });
 
-  return { width, height, shapes };
+  const view: ImageAnnotationView = { width: source.width, height: source.height, shapes };
+  const target = resolveTargetDimensions(source, fallbackSize);
+  return scaleAnnotationView(view, target.width, target.height);
 }
 
 export function parseAnnotationPayload(
@@ -262,18 +317,20 @@ export function parseAnnotationPayload(
   if (!payload) return null;
 
   if (Array.isArray(payload)) {
-    return parsePolygonResults(payload as LabelStudioPolygonResult[]);
+    return parsePolygonResults(payload as LabelStudioPolygonResult[], fallbackSize);
   }
 
   if (typeof payload !== "object") return null;
   const data = payload as Record<string, unknown>;
-  const dimensions = resolveAnnotationDimensions(data, fallbackSize);
-  if (!dimensions) return null;
-  const { width, height } = dimensions;
+  const source = resolveSourceDimensions(data, fallbackSize);
+  if (!source) return null;
   const result = data.result;
   if (!Array.isArray(result)) return null;
 
-  const shapes = parseResultItems(result, width, height);
+  const shapes = parseResultItems(result, source.width, source.height);
   if (shapes.length === 0) return null;
-  return { width, height, shapes };
+
+  const view: ImageAnnotationView = { width: source.width, height: source.height, shapes };
+  const target = resolveTargetDimensions(source, fallbackSize);
+  return scaleAnnotationView(view, target.width, target.height);
 }

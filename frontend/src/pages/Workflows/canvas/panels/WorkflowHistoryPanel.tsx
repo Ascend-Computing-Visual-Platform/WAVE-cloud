@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   formatDraftSavedDetail,
   formatDraftSavedTitle,
   getWorkflowVersions,
+  hydrateWorkflowVersions,
   WORKFLOW_HISTORY_VISIBLE_LIMIT,
   type WorkflowVersionEntry,
 } from "./workflowVersionHistory";
@@ -37,6 +38,13 @@ export function WorkflowHistoryPanel({
   const { t: tc } = useTranslation("common");
   const [tab, setTab] = useState<TabId>("versions");
   const [versionTick, setVersionTick] = useState(0);
+
+  // Hydrate workflow versions from backend on mount
+  useEffect(() => {
+    void hydrateWorkflowVersions(workflowUrl).then(() => {
+      setVersionTick((n) => n + 1);
+    });
+  }, [workflowUrl]);
 
   const allVersions = useMemo(
     () => getWorkflowVersions(workflowUrl),

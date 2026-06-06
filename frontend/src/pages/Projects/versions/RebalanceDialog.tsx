@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -49,10 +50,10 @@ export function RebalanceDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-          <i className="fas fa-exclamation-triangle mt-0.5 shrink-0" aria-hidden />
-          <span>{t("versionsPage.rebalanceWarning")}</span>
-        </div>
+        <Alert variant="default" className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          <i className="fas fa-exclamation-triangle" aria-hidden />
+          <AlertDescription>{t("versionsPage.rebalanceWarning")}</AlertDescription>
+        </Alert>
 
         <RebalanceSlider
           trainCount={trainCount}

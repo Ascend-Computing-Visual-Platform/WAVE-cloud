@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { MotionPressable, MotionStateLayer } from "@/components/ui/motion";
-import { motionSurfaceStateLayerClass } from "@/components/ui/motion/motion-presets";
+import { motionSurfaceStateLayerClass } from "@/components/ui/motion/motionPresets";
 import { cn } from "@/lib/utils";
 
 /** M3 elevated surface card (legacy API: optional `padding` prop). */

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { motionSlideClass } from "./motion-presets";
+import { motionSlideClass } from "./motionPresets";
 import type { MotionDirection, MotionDuration } from "./types";
 
 export function MotionSlide({
