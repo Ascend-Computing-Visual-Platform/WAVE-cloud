@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Scatter } from "@antv/g2plot";
 import { cn } from "@/lib/utils";
+import { resolveCssColor } from "./resolveCssColor";
 
 export type ScatterChartRow = {
   width: number;
@@ -11,6 +12,7 @@ export type ScatterChartProps = {
   dataset: readonly ScatterChartRow[];
   xField?: string;
   yField?: string;
+  color?: string;
   height?: number;
   className?: string;
 };
@@ -19,6 +21,7 @@ export function ScatterChart({
   dataset,
   xField = "width",
   yField = "height",
+  color = "var(--primary)",
   height = 320,
   className,
 }: ScatterChartProps) {
@@ -29,22 +32,24 @@ export function ScatterChart({
     const el = containerRef.current;
     if (!el || dataset.length === 0) return;
 
+    const resolvedColor = resolveCssColor(color);
     const plot = new Scatter(el, {
       data: [...dataset],
       xField,
       yField,
       height,
+      color: resolvedColor,
       size: 4,
       theme: {
         styleSheet: {
-          brandColor: "var(--primary)",
+          brandColor: resolvedColor,
           backgroundColor: "transparent",
         },
       },
     });
     plot.render();
     return () => plot.destroy();
-  }, [dataset, xField, yField, height, id]);
+  }, [dataset, xField, yField, color, height, id]);
 
   if (dataset.length === 0) {
     return (

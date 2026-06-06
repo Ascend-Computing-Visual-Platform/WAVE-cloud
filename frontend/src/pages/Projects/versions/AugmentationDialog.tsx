@@ -8,16 +8,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaDialogBody } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { M3Select } from "@/components/ui/select";
 import {
   AUGMENTATION_STEPS,
   getAugmentationConfig,
@@ -94,18 +88,17 @@ export function AugmentationDialog({
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleCancel(); }}>
       <DialogContent
-        className="flex max-h-[80vh] min-h-0 flex-col overflow-hidden sm:max-w-2xl"
+        className="flex h-[min(85vh,720px)] max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
         showCloseButton
       >
-        <DialogHeader className="shrink-0">
+        <DialogHeader className="shrink-0 px-6 pt-6 pb-4">
           <DialogTitle className="flex items-center gap-2 text-base">
             <i className="far fa-images text-primary" aria-hidden />
             数据增强选项
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollAreaFill className="min-h-0 flex-1">
-          <div className="pr-3 pb-2">
+        <ScrollAreaDialogBody>
             <p className="text-xs text-muted-foreground">
               数据增强为模型生成更多训练样本，提升模型泛化能力。
             </p>
@@ -200,28 +193,23 @@ export function AugmentationDialog({
                                   />
                                 )}
                                 {param.type === "select" && (
-                                  <Select
+                                  <M3Select
                                     value={String(
                                       editingStep.params[param.key] ?? param.default,
                                     )}
                                     onValueChange={(val) =>
                                       handleParamChange(editingStep.id, param.key, val)
                                     }
-                                  >
-                                    <SelectTrigger size="sm" className="w-full text-xs">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {param.options?.map((opt) => (
-                                        <SelectItem
-                                          key={String(opt.value)}
-                                          value={String(opt.value)}
-                                        >
-                                          {opt.label}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
+                                    options={
+                                      param.options?.map((opt) => ({
+                                        value: String(opt.value),
+                                        label: opt.label,
+                                      })) ?? []
+                                    }
+                                    aria-label={param.label}
+                                    className="w-full"
+                                    compact
+                                  />
                                 )}
                               </div>
                             ))}
@@ -264,10 +252,9 @@ export function AugmentationDialog({
                 />
               ))}
             </div>
-          </div>
-        </ScrollAreaFill>
+        </ScrollAreaDialogBody>
 
-        <DialogFooter className="shrink-0">
+        <DialogFooter className="mx-0 mb-0 shrink-0">
           <Button variant="ghost" size="sm" onClick={handleCancel}>
             取消
           </Button>

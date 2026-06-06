@@ -9,6 +9,10 @@ export const inputClassName = [
   "aria-invalid:border-destructive aria-invalid:focus-visible:border-destructive",
 ].join(" ");
 
+/** 隐藏 number 输入框右侧原生步进箭头 */
+export const inputNumberSpinnerHiddenClassName =
+  "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0";
+
 export const inputVariants = cva(inputClassName, {
   variants: {
     size: {

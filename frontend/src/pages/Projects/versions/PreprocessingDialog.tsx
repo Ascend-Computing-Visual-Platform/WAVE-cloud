@@ -9,16 +9,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ScrollAreaDialogBody } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { M3Select } from "@/components/ui/select";
 import {
   PREPROCESSING_STEPS,
   getPreprocessingConfig,
@@ -98,23 +92,27 @@ export function PreprocessingDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleCancel(); }}>
-      <DialogContent className="sm:max-w-2xl" showCloseButton>
-        <DialogHeader>
+      <DialogContent
+        className="flex h-[min(85vh,720px)] max-h-[min(85vh,720px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        showCloseButton
+      >
+        <DialogHeader className="shrink-0 px-6 pt-6 pb-4">
           <DialogTitle className="flex items-center gap-2 text-base">
             <i className="fas fa-wand-magic-sparkles text-primary" aria-hidden />
             预处理选项
           </DialogTitle>
         </DialogHeader>
 
+        <ScrollAreaDialogBody>
         <p className="text-xs text-muted-foreground">
           预处理可以缩短训练时间并提升推理速度。选择要应用的预处理步骤。
         </p>
 
         <div className="divider my-1 h-px bg-border" />
 
-        {/* 已选步骤列表 (超出高度时可滚动) */}
+        {/* 已选步骤列表 */}
         {localSteps.length > 0 && (
-          <ScrollArea className="max-h-48 rounded-lg border border-border">
+          <div className="rounded-lg border border-border overflow-hidden">
             <div className="flex flex-col gap-0">
             {localSteps.map((step) => {
               const config = getPreprocessingConfig(step.type);
@@ -201,7 +199,7 @@ export function PreprocessingDialog({
                               />
                             )}
                             {param.type === "select" && (
-                              <Select
+                              <M3Select
                                 value={String(
                                   editingStep.params[param.key] ?? param.default,
                                 )}
@@ -212,21 +210,16 @@ export function PreprocessingDialog({
                                     val,
                                   )
                                 }
-                              >
-                                <SelectTrigger size="sm" className="w-full text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {param.options?.map((opt) => (
-                                    <SelectItem
-                                      key={String(opt.value)}
-                                      value={String(opt.value)}
-                                    >
-                                      {opt.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                                options={
+                                  param.options?.map((opt) => ({
+                                    value: String(opt.value),
+                                    label: opt.label,
+                                  })) ?? []
+                                }
+                                aria-label={param.label}
+                                className="w-full"
+                                compact
+                              />
                             )}
                             {param.type === "boolean" && (
                               <label className="flex items-center gap-2 text-xs">
@@ -257,7 +250,7 @@ export function PreprocessingDialog({
               );
             })}
             </div>
-          </ScrollArea>
+          </div>
         )}
 
         <div className="divider my-1 h-px bg-border" />
@@ -309,8 +302,9 @@ export function PreprocessingDialog({
             );
           })}
         </div>
+        </ScrollAreaDialogBody>
 
-        <DialogFooter>
+        <DialogFooter className="mx-0 mb-0 shrink-0">
           <Button variant="ghost" size="sm" onClick={handleCancel}>
             取消
           </Button>

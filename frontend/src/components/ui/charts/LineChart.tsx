@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { Line } from "@antv/g2plot";
 import { cn } from "@/lib/utils";
 import type { ChartCommonProps } from "./types";
+import { resolveCssColor } from "./resolveCssColor";
 
 export function LineChart<T extends Record<string, unknown>>({
   dataset,
@@ -25,17 +26,19 @@ export function LineChart<T extends Record<string, unknown>>({
       })),
     );
 
+    const resolvedColor = resolveCssColor("var(--primary)");
     const plot = new Line(el, {
       data,
       xField: xAxisKey,
       yField: "value",
       seriesField: series.length > 1 ? "category" : undefined,
       height,
+      color: series.length > 1 ? undefined : resolvedColor,
       smooth: true,
       legend: series.length > 1 ? { position: "top" } : false,
       theme: {
         styleSheet: {
-          brandColor: "var(--primary)",
+          brandColor: resolvedColor,
           backgroundColor: "transparent",
         },
       },

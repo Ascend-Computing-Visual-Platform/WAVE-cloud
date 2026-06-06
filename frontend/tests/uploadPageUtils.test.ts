@@ -5,6 +5,7 @@ import {
   estimateImportRemainingMs,
   estimateUploadRemainingMs,
   formatRemainingDuration,
+  getUploadFileIdentity,
   markAllUploadComplete,
   markInitialUploadBatch,
   normalizeUploadFileName,
@@ -32,25 +33,52 @@ describe("normalizeUploadFileName", () => {
   });
 });
 
+describe("getUploadFileIdentity", () => {
+  it("prefers webkitRelativePath for folder uploads", () => {
+    const file = new File(["a"], "photo.jpg", { type: "image/jpeg" });
+    Object.defineProperty(file, "webkitRelativePath", {
+      value: "train/photo.jpg",
+    });
+    expect(getUploadFileIdentity(file)).toBe("train/photo.jpg");
+  });
+});
+
 describe("partitionUploadFilesByDuplicate", () => {
-  it("splits unique and duplicate files by normalized name", () => {
+  it("splits unique and duplicate files by normalized basename against dataset", () => {
     const existing = buildUploadDuplicateCheckSet(["existing.jpg"], ["pending.png"]);
     const files = [
       new File(["a"], "existing.jpg", { type: "image/jpeg" }),
       new File(["b"], "NEW.webp", { type: "image/webp" }),
       new File(["c"], "pending.png", { type: "image/png" }),
     ];
-    const { unique, duplicates } = partitionUploadFilesByDuplicate(files, existing);
+    const { unique, duplicates, skippedExistingCount } = partitionUploadFilesByDuplicate(files, existing);
     expect(unique.map((f) => f.name)).toEqual(["NEW.webp"]);
     expect(duplicates.map((f) => f.name)).toEqual(["existing.jpg", "pending.png"]);
+    expect(skippedExistingCount).toBe(2);
   });
 
   it("treats empty project as having no duplicates", () => {
     const existing = buildUploadDuplicateCheckSet([], []);
     const files = [new File(["a"], "photo.jpg", { type: "image/jpeg" })];
-    const { unique, duplicates } = partitionUploadFilesByDuplicate(files, existing);
+    const { unique, duplicates, skippedExistingCount } = partitionUploadFilesByDuplicate(files, existing);
     expect(unique).toHaveLength(1);
     expect(duplicates).toHaveLength(0);
+    expect(skippedExistingCount).toBe(0);
+  });
+
+  it("allows same basename in different folder paths", () => {
+    const existing = buildUploadDuplicateCheckSet([], []);
+    const train = new File(["a"], "photo.jpg", { type: "image/jpeg" });
+    const test = new File(["b"], "photo.jpg", { type: "image/jpeg" });
+    Object.defineProperty(train, "webkitRelativePath", { value: "train/photo.jpg" });
+    Object.defineProperty(test, "webkitRelativePath", { value: "test/photo.jpg" });
+
+    const { unique, skippedExistingCount } = partitionUploadFilesByDuplicate(
+      [train, test],
+      existing,
+    );
+    expect(unique).toHaveLength(2);
+    expect(skippedExistingCount).toBe(0);
   });
 });
 
