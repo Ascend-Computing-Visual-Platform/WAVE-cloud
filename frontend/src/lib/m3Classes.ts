@@ -99,7 +99,7 @@ export const m3ButtonControlShellClassName = m3ButtonOutlinedClassName;
 export {
   inputClassName as m3InputClassName,
   inputClassName as m3OutlinedInputClassName,
-} from "@/components/ui/input/input-variants";
+} from "@/components/ui/input/inputVariants";
 
 /** 工具栏控件壳层样式（输入框等） */
 export const m3ToolbarInputClassName = [

@@ -3,7 +3,7 @@
  *
  * 导入示例：`import { MotionFade, MotionRipple, PageTransition } from "@/components/ui/motion"`
  */
-export * from "./motion-presets";
+export * from "./motionPresets";
 export * from "./types";
 export { MotionCollapse } from "./MotionCollapse";
 export { MotionFade } from "./MotionFade";

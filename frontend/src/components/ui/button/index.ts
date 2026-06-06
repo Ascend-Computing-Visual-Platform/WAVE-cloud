@@ -1,2 +1,2 @@
 export { Button } from "./Button";
-export { buttonVariants } from "./button-variants";
+export { buttonVariants } from "./buttonVariants";
