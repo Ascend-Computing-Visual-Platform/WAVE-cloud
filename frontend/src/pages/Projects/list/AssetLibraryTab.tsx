@@ -99,16 +99,14 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
   }, []);
 
   // 加载工作区图片
-  useEffect(() => {
-    if (projects.length === 0) {
-      setImages([]);
-      setLoading(false);
-      return;
-    }
+  const loadingRef = useRef(false);
 
+  useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setLoadError(false);
+    // 用 ref 同步 loading 状态，避免 effect 内直接 setState
+    if (!loadingRef.current) {
+      loadingRef.current = true;
+    }
 
     void loadWorkspaceImages(projects, projectFilter, {
       q: searchQuery,
@@ -117,24 +115,28 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
       sort: sortBy,
     })
       .then((result) => {
-        if (!cancelled) setImages(result);
+        if (!cancelled) {
+          setImages(result);
+          setLoading(false);
+          setLoadError(false);
+        }
       })
       .catch(() => {
-        if (!cancelled) setLoadError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setImages([]);
+          setLoading(false);
+          setLoadError(true);
+        }
       });
 
     return () => {
       cancelled = true;
+      loadingRef.current = false;
     };
   }, [projects, projectFilter, searchQuery, filenameFilter, splitFilter, sortBy, browseRevision]);
 
-  // 重置页码
-  useEffect(() => {
-    setPage(1);
-  }, [searchQuery, filenameFilter, splitFilter, projectFilter, sortBy, pageSize]);
+  // 页码重置辅助（在各 filter onChange 中调用）
+  const resetPage = useCallback(() => setPage(1), []);
 
   // 分页计算
   const filteredCount = images.length;
@@ -147,10 +149,16 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
 
   // 加载标注数据
   const pageImageKeys = useMemo(() => pageImages.map(imageKey).join(","), [pageImages]);
+  const prevAnnotationDepsRef = useRef({ showAnnotations, pageImageKeys });
 
   useEffect(() => {
+    const prev = prevAnnotationDepsRef.current;
+    const depsChanged =
+      prev.showAnnotations !== showAnnotations || prev.pageImageKeys !== pageImageKeys;
+    prevAnnotationDepsRef.current = { showAnnotations, pageImageKeys };
+
     if (!showAnnotations || !pageImageKeys) {
-      setRemoteAnnotationByKey({});
+      if (depsChanged) setRemoteAnnotationByKey({});
       return;
     }
 
@@ -290,7 +298,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
           setTagDialogOpen(true);
           break;
         case "newProject":
-          navigate("/projects/create");
+          void navigate("/projects/create");
           toast.info(t("assetLibrary.newProjectHint"));
           break;
         case "addToProject":
@@ -356,11 +364,11 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
   }, [selectedIds, t]);
 
   const handleAddToProject = useCallback(
-    async (targetSlug: string) => {
+    (targetSlug: string) => {
       const target = projects.find((p) => p.slug === targetSlug);
       if (!target) return;
       setAddToProjectOpen(false);
-      navigate(`/projects/${targetSlug}/dataset`);
+      void navigate(`/projects/${targetSlug}/dataset`);
       toast.info(t("assetLibrary.addToProjectNavigate", { name: formatProjectDisplayLabel(target.name) }));
     },
     [projects, navigate, t],
@@ -403,7 +411,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                           className="h-full pr-24 font-mono text-xs"
                           placeholder={t("assetLibrary.searchPlaceholder")}
                           value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
+                          onChange={(e) => { setSearchQuery(e.target.value); resetPage(); }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") setBrowseRevision((n) => n + 1);
                           }}
@@ -461,25 +469,25 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                       className={cn(m3ToolbarInputClassName, "w-44")}
                       placeholder={t("assetLibrary.filterFilename")}
                       value={filenameFilter}
-                      onChange={(e) => setFilenameFilter(e.target.value)}
+                      onChange={(e) => { setFilenameFilter(e.target.value); resetPage(); }}
                     />
                     <M3Select
                       value={splitFilter}
-                      onValueChange={setSplitFilter}
+                      onValueChange={(v) => { setSplitFilter(v); resetPage(); }}
                       aria-label={t("assetLibrary.filterSplit")}
                       prefix={<span className="text-muted-foreground">{t("assetLibrary.filterSplit")}：</span>}
                       options={splitOptions}
                     />
                     <M3Select
                       value={projectFilter}
-                      onValueChange={setProjectFilter}
+                      onValueChange={(v) => { setProjectFilter(v); resetPage(); }}
                       aria-label={t("assetLibrary.filterProjects")}
                       prefix={<span className="text-muted-foreground">{t("assetLibrary.filterProjects")}：</span>}
                       options={projectOptions}
                     />
                     <M3Select
                       value={sortBy}
-                      onValueChange={(v) => setSortBy(v as DatasetSortOption)}
+                      onValueChange={(v) => { setSortBy(v as DatasetSortOption); resetPage(); }}
                       aria-label={t("datasetPage.sortBy")}
                       prefix={<span className="text-muted-foreground">{t("datasetPage.sortBy")}：</span>}
                       options={SORT_VALUES.map((opt) => ({ value: opt, label: sortLabel(opt) }))}
@@ -591,7 +599,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
                   return (
                     <li
                       key={key}
-                      className="flex items-center gap-3 rounded-md border border-[var(--outline-variant)] p-2"
+                      className="flex items-center gap-3 rounded-md border border-(--outline-variant) p-2"
                     >
                       <Checkbox
                         checked={selectedIds.has(key)}
@@ -623,7 +631,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
               <div className="m3-dataset-selection-bar">
                 <div className="flex flex-row flex-wrap items-center gap-3">
                   <label className="flex cursor-pointer select-none items-center">
-                    <span className="relative flex size-6 items-center justify-center overflow-hidden rounded-md border border-[var(--outline-variant)] bg-card shadow-sm">
+                    <span className="relative flex size-6 items-center justify-center overflow-hidden rounded-md border border-(--outline-variant) bg-card shadow-sm">
                       <i
                         className={cn(
                           "far fa-check text-xs",

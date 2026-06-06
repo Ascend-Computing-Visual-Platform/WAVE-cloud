@@ -64,7 +64,7 @@ const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSw
           menuOpen && !asDropdownTrigger && "text-foreground",
           className,
         )}
-        aria-label={active?.name ?? "ÇÐ»»¹¤×÷Çø"}
+        aria-label={active?.name ?? "ï¿½Ð»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         {...pressProps}
@@ -84,10 +84,10 @@ const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSw
         />
         <span className="shell-nav-link-text shell-workspace-switcher-body flex min-w-0 flex-1 flex-col gap-0.5 font-sans">
           <span className="truncate text-sm font-medium text-foreground">
-            {active?.name ?? "¹¤×÷Çø"}
+            {active?.name ?? "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"}
           </span>
           <span className="text-xs text-muted-foreground">
-            {active?.plan ?? "Free"} ¡¤ {workspaceMemberLabel(active?.member_count ?? 1)}
+            {active?.plan ?? "Free"} ï¿½ï¿½ {workspaceMemberLabel(active?.member_count ?? 1)}
           </span>
         </span>
         <i
@@ -139,15 +139,15 @@ export function WorkspaceSwitcher() {
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>ÐÂ½¨¹¤×÷Çø</DialogTitle>
+          <DialogTitle>ï¿½Â½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½</DialogTitle>
         </DialogHeader>
         <div className="grid gap-2 py-2">
-          <Label htmlFor="ws-name">Ãû³Æ</Label>
+          <Label htmlFor="ws-name">ï¿½ï¿½ï¿½ï¿½</Label>
           <Input
             id="ws-name"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="ÎÒµÄ¹¤×÷Çø"
+            placeholder="ï¿½ÒµÄ¹ï¿½ï¿½ï¿½ï¿½ï¿½"
             onKeyDown={(e) => {
               if (e.key === "Enter") void onCreateWorkspace();
             }}
@@ -155,10 +155,10 @@ export function WorkspaceSwitcher() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setCreateOpen(false)}>
-            È¡Ïû
+            È¡ï¿½ï¿½
           </Button>
           <Button disabled={creating || !newName.trim()} onClick={() => void onCreateWorkspace()}>
-            {creating ? "´´½¨ÖÐ¡­" : "´´½¨"}
+            {creating ? "ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½" : "ï¿½ï¿½ï¿½ï¿½"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -199,7 +199,7 @@ export function WorkspaceSwitcher() {
 
   return (
     <>
-      <ShellNavTooltip label={active?.name ?? "ÇÐ»»¹¤×÷Çø"}>
+      <ShellNavTooltip label={active?.name ?? "ï¿½Ð»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"}>
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <WorkspaceSwitcherTriggerButton
