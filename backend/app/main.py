@@ -236,7 +236,9 @@ api = APIRouter(prefix="/api")
 api.include_router(auth.router, prefix="/auth", tags=["auth"])
 api.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
 api.include_router(datasets_bulk.router, prefix="/datasets", tags=["datasets-bulk"])
-api.include_router(datasets_analytics.router, prefix="/datasets", tags=["datasets-analytics"])
+api.include_router(
+    datasets_analytics.router, prefix="/datasets", tags=["datasets-analytics"]
+)
 api.include_router(models.router, prefix="/models", tags=["models"])
 api.include_router(detect.router, tags=["detect"])
 api.include_router(train.router, prefix="/train", tags=["train"])
