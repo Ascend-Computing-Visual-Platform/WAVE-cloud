@@ -67,7 +67,7 @@ export async function deleteProjectVersion(
   projectSlug: string,
   versionId: string,
 ): Promise<void> {
-  return unwrapApi(api.delete<ApiEnvelope<null>>(
+  return unwrapApi(api.delete<ApiEnvelope<void>>(
     `/workspaces/${workspaceSlug}/projects/${projectSlug}/versions/${versionId}`,
   ));
 }
