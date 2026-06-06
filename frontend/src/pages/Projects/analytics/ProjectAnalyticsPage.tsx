@@ -1,13 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useLocation, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectSummary } from "@/types/workspace";
+import { fetchDatasetAnalytics, type DatasetAnalyticsResponse } from "@/api/datasets";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
 import type { ProjectTypeId } from "../shared/projectTypes";
-import { useProjectDataset } from "../shared/useProjectDataset";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
-import { buildDatasetAnalytics } from "./buildDatasetAnalytics";
 import { DatasetAnalyticsView } from "./DatasetAnalyticsView";
 
 type LocationState = {
@@ -16,6 +16,7 @@ type LocationState = {
 };
 
 export function ProjectAnalyticsPage() {
+  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const location = useLocation();
   const state = (location.state as LocationState | null) ?? {};
@@ -25,15 +26,45 @@ export function ProjectAnalyticsPage() {
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
-  const dataset = useProjectDataset(projectSlug);
 
-  const analyticsData = useMemo(() => {
-    if (dataset.images.length === 0) return null;
-    return buildDatasetAnalytics(dataset);
-  }, [dataset]);
+  const [analyticsData, setAnalyticsData] = useState<DatasetAnalyticsResponse | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!projectSlug) return;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+
+    fetchDatasetAnalytics(projectSlug)
+      .then((data) => {
+        if (!cancelled) setAnalyticsData(data);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setAnalyticsError(err.message ?? t("analytics.loadFailed", "加载分析数据失败"));
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [projectSlug, t]);
 
   function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
     setMetaPatch((prev) => ({ ...prev, ...patch }));
+  }
+
+  function handleRegenerate() {
+    if (!projectSlug) return;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    fetchDatasetAnalytics(projectSlug)
+      .then((data) => setAnalyticsData(data))
+      .catch((err: Error) => setAnalyticsError(err.message ?? t("analytics.loadFailed", "加载分析数据失败")))
+      .finally(() => setAnalyticsLoading(false));
   }
 
   if (!projectSlug) {
@@ -67,7 +98,12 @@ export function ProjectAnalyticsPage() {
         />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <DatasetAnalyticsView data={analyticsData} dataset={dataset} />
+        <DatasetAnalyticsView
+          data={analyticsData}
+          loading={analyticsLoading}
+          error={analyticsError}
+          onRegenerate={handleRegenerate}
+        />
       </div>
     </div>
   );
