@@ -2,7 +2,7 @@ import { Slot } from "radix-ui";
 import type { ComponentProps, PointerEventHandler, ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import { MotionRippleLayer } from "./MotionRippleLayer";
-import { motionPressScaleClass, motionRippleContainerClass } from "./motion-presets";
+import { motionPressScaleClass, motionRippleContainerClass } from "./motionPresets";
 import { useMotionPressable } from "./useMotionPressable";
 
 type MotionPressableProps = Omit<

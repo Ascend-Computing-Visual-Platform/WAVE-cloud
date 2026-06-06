@@ -5,7 +5,7 @@ import {
   motionFadeClass,
   motionOverlayBackdrop,
   motionSlideClass,
-} from "@/components/ui/motion/motion-presets";
+} from "@/components/ui/motion/motionPresets";
 import {
   motionDialogContent as libDialogContent,
   motionEnterFromBottom as libEnterFromBottom,

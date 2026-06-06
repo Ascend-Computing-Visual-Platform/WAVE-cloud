@@ -8,13 +8,13 @@ import { useMotionPressable } from "@/components/ui/motion/useMotionPressable"
 import {
   motionPressScaleClass,
   motionRippleContainerClass,
-} from "@/components/ui/motion/motion-presets"
+} from "@/components/ui/motion/motionPresets"
 import { cn } from "@/lib/utils"
 import {
   buttonRippleColorClass,
   buttonStateLayerClass,
   buttonVariants,
-} from "./button-variants"
+} from "./buttonVariants"
 
 function Button({
   className,

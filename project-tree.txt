@@ -51,6 +51,8 @@ WAVE-cloud
 │   │   │   ├── copilot.py
 │   │   │   ├── custom_roles.py
 │   │   │   ├── datasets.py
+│   │   │   ├── datasets_analytics.py
+│   │   │   ├── datasets_bulk.py
 │   │   │   ├── deploy.py
 │   │   │   ├── detect.py
 │   │   │   ├── editor.py
@@ -284,7 +286,7 @@ WAVE-cloud
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── button
 │   │   │   │   │   ├── Button.tsx
-│   │   │   │   │   ├── button-variants.ts
+│   │   │   │   │   ├── buttonVariants.ts
 │   │   │   │   │   └── index.ts
 │   │   │   │   ├── card
 │   │   │   │   │   ├── Card.tsx
@@ -335,7 +337,7 @@ WAVE-cloud
 │   │   │   │   │   ├── MotionRippleLayer.tsx
 │   │   │   │   │   ├── MotionSlide.tsx
 │   │   │   │   │   ├── MotionStateLayer.tsx
-│   │   │   │   │   ├── motion-presets.ts
+│   │   │   │   │   ├── motionPresets.ts
 │   │   │   │   │   ├── PageTransition.tsx
 │   │   │   │   │   ├── StaggerList.tsx
 │   │   │   │   │   ├── types.ts
@@ -350,7 +352,7 @@ WAVE-cloud
 │   │   │   │   │   ├── InputSlot.tsx
 │   │   │   │   │   ├── SearchInput.tsx
 │   │   │   │   │   ├── index.ts
-│   │   │   │   │   └── input-variants.ts
+│   │   │   │   │   └── inputVariants.ts
 │   │   │   │   ├── label
 │   │   │   │   │   ├── Label.tsx
 │   │   │   │   │   └── index.ts
@@ -581,6 +583,7 @@ WAVE-cloud
 │   │   │   │   │   └── WorkspaceFolderToolbar.tsx
 │   │   │   │   ├── shared
 │   │   │   │   │   ├── ArchiveProjectDialog.tsx
+│   │   │   │   │   ├── ImageBrowseLayout.tsx
 │   │   │   │   │   ├── projectDatasetHydration.ts
 │   │   │   │   │   ├── projectDatasetStore.ts
 │   │   │   │   │   ├── ProjectEmptyState.tsx
@@ -597,6 +600,7 @@ WAVE-cloud
 │   │   │   │   │   ├── M3ConfirmDialog.tsx
 │   │   │   │   │   ├── useFolderBackContext.ts
 │   │   │   │   │   ├── useHydrateProjectDataset.ts
+│   │   │   │   │   ├── useImageBrowse.ts
 │   │   │   │   │   ├── useProjectDataset.ts
 │   │   │   │   │   └── useResolveProject.ts
 │   │   │   │   ├── settings
@@ -758,6 +762,7 @@ WAVE-cloud
 │   │   ├── main.tsx
 │   │   └── vite-env.d.ts
 │   ├── tests
+│   │   ├── assetLibraryUtils.test.ts
 │   │   ├── client.test.ts
 │   │   ├── connectionStore.test.ts
 │   │   ├── deployConfig.test.ts

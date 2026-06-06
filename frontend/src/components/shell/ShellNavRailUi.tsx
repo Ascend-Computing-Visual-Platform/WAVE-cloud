@@ -13,7 +13,7 @@ import {
   motionPressScaleClass,
   motionRippleContainerClass,
   motionSurfaceStateLayerClass,
-} from "@/components/ui/motion/motion-presets";
+} from "@/components/ui/motion/motionPresets";
 import { cn } from "@/lib/utils";
 import { useShellNavStore } from "@/stores/shellNavStore";
 import { shellNavRailSlotClass } from "./shellNavLinkClass";

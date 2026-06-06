@@ -1,1 +1,1 @@
-export { RowOverflowMenu } from "./row-overflow-menu";
+export { RowOverflowMenu } from "./RowOverflowMenu";

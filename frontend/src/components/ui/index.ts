@@ -29,7 +29,7 @@ export {
   M3DialogInfoBanner,
   M3DialogWarningBanner,
   M3DialogTargetBox,
-} from "./dialog/m3-dialog-shell";
+} from "./dialog/m3DialogShell";
 export * from "./dropdown-menu";
 export * from "./empty-state";
 export * from "./info-icon";

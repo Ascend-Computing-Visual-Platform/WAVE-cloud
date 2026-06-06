@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 
+import { motionFadeClass } from "@/components/ui/motion/motionPresets"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
@@ -28,7 +29,7 @@ function Alert({
     <div
       data-slot="alert"
       role="alert"
-      className={cn(alertVariants({ variant }), className)}
+      className={cn(alertVariants({ variant }), motionFadeClass("short"), className)}
       {...props}
     />
   )

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { motionFadeClass } from "./motion-presets";
+import { motionFadeClass } from "./motionPresets";
 import type { MotionDuration } from "./types";
 
 export function MotionFade({
