@@ -211,7 +211,7 @@ export function VersionsGenerateView({
 
   function goToStep(step: VersionWizardStep) {
     const targetIdx = STEP_ORDER.indexOf(step);
-    const currentIdx = STEP_ORDER.indexOf(expandedStep);
+    const currentIdx = expandedStep ? STEP_ORDER.indexOf(expandedStep) : -1;
     if (targetIdx < currentIdx) {
       setConfirmedSteps((prev) => {
         const next = new Set(prev);

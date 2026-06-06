@@ -21,8 +21,8 @@ function isValidVersionArray(value: unknown): value is WorkflowVersionEntry[] {
 }
 
 /** Hydrate workflow versions from backend (call once on workflow load). */
-export function hydrateWorkflowVersions(slug: string): void {
-  void hydrateApiStoredValue<WorkflowVersionEntry[]>(prefKey(slug), (v) =>
+export function hydrateWorkflowVersions(slug: string): Promise<WorkflowVersionEntry[] | null> {
+  return hydrateApiStoredValue<WorkflowVersionEntry[]>(prefKey(slug), (v) =>
     isValidVersionArray(v) ? v : null,
   );
 }
