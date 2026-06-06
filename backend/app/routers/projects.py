@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -402,3 +403,45 @@ def preview_health(
             "checked_at": datetime.now(timezone.utc).isoformat(),
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# Project Workflow (annotate batches + dataset jobs)
+# ---------------------------------------------------------------------------
+
+class WorkflowUpdateBody(BaseModel):
+    data: dict[str, Any]
+
+
+@router.get("/{project_slug}/workflow")
+def get_workflow(
+    workspace_slug: str,
+    project_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_read)],
+) -> dict:
+    """Return persisted workflow JSON (batches + datasetJobs)."""
+    data: dict[str, Any] | None = None
+    if project.workflow_json:
+        try:
+            data = json.loads(project.workflow_json)
+        except (json.JSONDecodeError, TypeError):
+            data = None
+    return {"ok": True, "data": data}
+
+
+@router.put("/{project_slug}/workflow")
+def update_workflow(
+    workspace_slug: str,
+    project_slug: str,
+    body: WorkflowUpdateBody,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_write)],
+) -> dict:
+    """Persist workflow JSON (batches + datasetJobs) to the project."""
+    project.workflow_json = json.dumps(body.data, ensure_ascii=False)
+    db.commit()
+    db.refresh(project)
+    return {"ok": True, "data": body.data}

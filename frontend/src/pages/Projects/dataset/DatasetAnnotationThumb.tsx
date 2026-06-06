@@ -26,8 +26,8 @@ export function DatasetAnnotationThumb({
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
 
   const annotation = useMemo<ImageAnnotationView | null>(() => {
-    if (!showAnnotations || !annotationData) return null;
-    return parseAnnotationPayload(annotationData, naturalSize ?? undefined);
+    if (!showAnnotations || !annotationData || !naturalSize) return null;
+    return parseAnnotationPayload(annotationData, naturalSize);
   }, [annotationData, naturalSize, showAnnotations]);
 
   const content = (

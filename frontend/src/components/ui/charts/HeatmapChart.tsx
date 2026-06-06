@@ -14,6 +14,14 @@ export type HeatmapChartProps = {
   className?: string;
 };
 
+const HEATMAP_COLORS = [
+  "#ffffff",
+  "#add8e6",
+  "#3084ce",
+  "#ff7f0e",
+  "#d62728",
+];
+
 export function HeatmapChart({ dataset, height = 320, className }: HeatmapChartProps) {
   const id = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -28,10 +36,10 @@ export function HeatmapChart({ dataset, height = 320, className }: HeatmapChartP
       yField: "y",
       colorField: "value",
       height,
+      color: HEATMAP_COLORS,
       legend: { position: "bottom" },
       theme: {
         styleSheet: {
-          brandColor: "var(--primary)",
           backgroundColor: "transparent",
         },
       },

@@ -98,6 +98,7 @@ class VersionCreate(BaseModel):
     name: str
     notes: str | None = None
     image_ids: list[str] = []
+    use_all_images: bool = False
     train_ratio: float = 0.8
     valid_ratio: float = 0.1
     test_ratio: float = 0.1

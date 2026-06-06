@@ -77,4 +77,32 @@ describe("parseAnnotationPayload", () => {
       y2: 400,
     });
   });
+
+  it("scales pixel boxes when stored dimensions differ from image natural size", () => {
+    const view = parseAnnotationPayload(
+      {
+        width: 640,
+        height: 480,
+        result: [
+          {
+            type: "rectanglelabels",
+            id: "box-1",
+            value: { label: "cat", x1: 64, y1: 48, x2: 320, y2: 240 },
+          },
+        ],
+      },
+      { width: 1920, height: 1440 },
+    );
+
+    expect(view).not.toBeNull();
+    expect(view?.width).toBe(1920);
+    expect(view?.height).toBe(1440);
+    expect(view?.shapes[0]).toMatchObject({
+      type: "box",
+      x1: 192,
+      y1: 144,
+      x2: 960,
+      y2: 720,
+    });
+  });
 });

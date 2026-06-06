@@ -8,6 +8,7 @@ import { useProjectDataset } from "../shared/useProjectDataset";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
 import { VersionsGenerateView } from "./VersionsGenerateView";
+import { useHydrateProjectVersions } from "./useHydrateProjectVersions";
 
 type LocationState = {
   visibility?: "public" | "private";
@@ -25,6 +26,9 @@ export function ProjectVersionsPage() {
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
   const dataset = useProjectDataset(projectSlug);
+
+  // 进入版本页时从数据库加载版本列表
+  useHydrateProjectVersions(projectSlug, workspaceSlug);
 
   function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
     setMetaPatch((prev) => ({ ...prev, ...patch }));

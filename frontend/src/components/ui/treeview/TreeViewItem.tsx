@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MotionCollapse } from "@/components/ui/motion/MotionCollapse";
 import { cn } from "@/lib/utils";
 import type { TreeViewBaseItem } from "./types";
 
@@ -31,8 +32,8 @@ export function TreeViewItem<T extends object = object>({
         className={cn(
           "flex w-full items-center gap-2 rounded-full px-3 py-1.5 text-left text-sm transition-colors",
           selected
-            ? "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)]"
-            : "text-[var(--menu-list-item-fg)] hover:bg-[var(--menu-list-item-hover-bg)] hover:text-[var(--menu-list-item-hover-fg)]",
+            ? "bg-(--menu-list-item-active-bg) text-(--menu-list-item-active-fg)"
+            : "text-(--menu-list-item-fg) hover:bg-(--menu-list-item-hover-bg) hover:text-(--menu-list-item-hover-fg)",
           item.disabled && "pointer-events-none opacity-38",
         )}
         style={{ paddingLeft: `${12 + depth * 16}px` }}
@@ -56,22 +57,24 @@ export function TreeViewItem<T extends object = object>({
           {renderItemLabel ? renderItemLabel(item) : item.label}
         </span>
       </button>
-      {hasChildren && expanded ? (
-        <ul role="group" className="flex flex-col gap-0.5">
-          {item.children!.map((child) => (
-            <TreeViewItem
-              key={child.id}
-              item={child}
-              depth={depth + 1}
-              expandedSet={expandedSet}
-              onToggle={onToggle}
-              selectedId={selectedId}
-              onSelect={onSelect}
-              renderItemLabel={renderItemLabel}
-            />
-          ))}
-        </ul>
-      ) : null}
+      {hasChildren && (
+        <MotionCollapse open={expanded}>
+          <ul role="group" className="flex flex-col gap-0.5">
+            {item.children!.map((child) => (
+              <TreeViewItem
+                key={child.id}
+                item={child}
+                depth={depth + 1}
+                expandedSet={expandedSet}
+                onToggle={onToggle}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                renderItemLabel={renderItemLabel}
+              />
+            ))}
+          </ul>
+        </MotionCollapse>
+      )}
     </li>
   );
 }
