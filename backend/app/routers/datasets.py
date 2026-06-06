@@ -21,14 +21,7 @@ from app.services.permission_resolver import perm_at_least, resolve_project_perm
 from app.services import obs as obs_service
 from app.services.annotation_detection import detect_annotations_batch
 from app.services.dataset_browse import browse_dataset_images
-from app.services.dataset_bulk import (
-    bulk_delete_images as svc_bulk_delete,
-    bulk_mark_empty as svc_bulk_mark_empty,
-    bulk_update_metadata as svc_bulk_update_metadata,
-    bulk_update_split as svc_bulk_update_split,
-    bulk_update_tags as svc_bulk_update_tags,
-    fetch_images_by_ids,
-)
+from app.services.dataset_bulk import fetch_images_by_ids
 from app.storage_local import new_storage_key, write_local_file
 
 router = APIRouter()
@@ -106,34 +99,22 @@ class AnnotationPayload(BaseModel):
     polygons: list[dict[str, Any]] = []
 
 
-class BulkImageAction(BaseModel):
+class AnnotationStatusPayload(BaseModel):
+    image_ids: list[str]
+
+
+class ImageAnnotationsQuery(BaseModel):
     image_ids: list[str]
     project_slug: str | None = None
 
 
-class BulkTagAction(BaseModel):
-    image_ids: list[str]
-    tags: list[str]
-    mode: str = "add"  # add | replace | remove
-    project_slug: str | None = None
+class TaskPatch(BaseModel):
+    status: str | None = None
 
 
-class BulkMetadataAction(BaseModel):
-    image_ids: list[str]
-    metadata: dict[str, Any]
-    project_slug: str | None = None
-
-
-class BulkSplitAction(BaseModel):
-    image_ids: list[str]
-    split: str  # train | val | test | unlabeled
-    project_slug: str | None = None
-
-
-class BulkEmptyAction(BaseModel):
-    image_ids: list[str]
-    is_empty: bool = True
-    project_slug: str | None = None
+# ============================================================
+# 数据集 CRUD 端点
+# ============================================================
 
 
 @router.get("")
@@ -266,6 +247,11 @@ def create_dataset(
     }
 
 
+# ============================================================
+# 数据集浏览端点
+# ============================================================
+
+
 @router.get("/{dataset_id}/browse")
 def browse_dataset(
     dataset_id: str,
@@ -302,6 +288,11 @@ def browse_dataset(
         page_size=page_size,
     )
     return {"ok": True, "data": data}
+
+
+# ============================================================
+# 图片管理端点
+# ============================================================
 
 
 @router.get("/{dataset_id}/images")
@@ -401,6 +392,11 @@ def presign_image(
     }
 
 
+# ============================================================
+# 导出端点
+# ============================================================
+
+
 @router.get("/{dataset_id}/export")
 def export_annotations(
     dataset_id: str,
@@ -441,6 +437,11 @@ def export_annotations(
     return {"ok": True, "data": {"format": "json", "tasks": items}}
 
 
+# ============================================================
+# 标注任务端点
+# ============================================================
+
+
 @router.get("/{dataset_id}/tasks")
 def list_tasks(
     dataset_id: str,
@@ -468,13 +469,62 @@ def list_tasks(
     return {"ok": True, "data": out}
 
 
-class AnnotationStatusPayload(BaseModel):
-    image_ids: list[str]
+@router.patch("/{dataset_id}/tasks/{task_id}")
+def patch_task(
+    dataset_id: str,
+    task_id: str,
+    body: TaskPatch,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    d = _resolve_dataset(db, dataset_id=dataset_id)
+    require_dataset_write(db, user, d)
+    t = db.get(AnnotationTask, task_id)
+    if not t or t.dataset_id != d.id:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    if body.status:
+        t.status = body.status
+    db.commit()
+    return {"ok": True, "data": {"id": t.id, "status": t.status}}
 
 
-class ImageAnnotationsQuery(BaseModel):
-    image_ids: list[str]
-    project_slug: str | None = None
+@router.post("/{dataset_id}/annotations")
+def save_annotations(
+    dataset_id: str,
+    payload: AnnotationPayload,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    d = _resolve_dataset(db, dataset_id=dataset_id)
+    require_dataset_write(db, user, d)
+    img = db.get(DatasetImage, payload.image_id)
+    if not img or img.dataset_id != d.id:
+        raise HTTPException(status_code=404, detail="图片不存在")
+    task = db.execute(
+        select(AnnotationTask).where(AnnotationTask.image_id == payload.image_id)
+    ).scalar_one_or_none()
+    if not task:
+        task = AnnotationTask(
+            dataset_id=d.id, image_id=payload.image_id, status="in_progress"
+        )
+        db.add(task)
+        db.flush()
+    result: list[dict[str, Any]] = [
+        {"type": "rectanglelabels", "value": b} for b in payload.boxes
+    ]
+    for poly in payload.polygons:
+        result.append({"type": "polygonlabels", "value": poly})
+    ls_like = {
+        "version": 1,
+        "image_id": payload.image_id,
+        "width": payload.width,
+        "height": payload.height,
+        "result": result,
+    }
+    task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
+    task.status = "completed"
+    db.commit()
+    return {"ok": True, "data": {"saved": True, "dataset_id": dataset_id}}
 
 
 @router.post("/{dataset_id}/images/annotations/query")
@@ -575,161 +625,3 @@ def check_annotation_status(
         }
 
     return {"ok": True, "data": result}
-
-
-class TaskPatch(BaseModel):
-    status: str | None = None
-
-
-@router.patch("/{dataset_id}/tasks/{task_id}")
-def patch_task(
-    dataset_id: str,
-    task_id: str,
-    body: TaskPatch,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    d = _resolve_dataset(db, dataset_id=dataset_id)
-    require_dataset_write(db, user, d)
-    t = db.get(AnnotationTask, task_id)
-    if not t or t.dataset_id != d.id:
-        raise HTTPException(status_code=404, detail="任务不存在")
-    if body.status:
-        t.status = body.status
-    db.commit()
-    return {"ok": True, "data": {"id": t.id, "status": t.status}}
-
-
-@router.post("/{dataset_id}/annotations")
-def save_annotations(
-    dataset_id: str,
-    payload: AnnotationPayload,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    d = _resolve_dataset(db, dataset_id=dataset_id)
-    require_dataset_write(db, user, d)
-    img = db.get(DatasetImage, payload.image_id)
-    if not img or img.dataset_id != d.id:
-        raise HTTPException(status_code=404, detail="图片不存在")
-    task = db.execute(
-        select(AnnotationTask).where(AnnotationTask.image_id == payload.image_id)
-    ).scalar_one_or_none()
-    if not task:
-        task = AnnotationTask(
-            dataset_id=d.id, image_id=payload.image_id, status="in_progress"
-        )
-        db.add(task)
-        db.flush()
-    result: list[dict[str, Any]] = [
-        {"type": "rectanglelabels", "value": b} for b in payload.boxes
-    ]
-    for poly in payload.polygons:
-        result.append({"type": "polygonlabels", "value": poly})
-    ls_like = {
-        "version": 1,
-        "image_id": payload.image_id,
-        "width": payload.width,
-        "height": payload.height,
-        "result": result,
-    }
-    task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
-    task.status = "completed"
-    db.commit()
-    return {"ok": True, "data": {"saved": True, "dataset_id": dataset_id}}
-
-
-# ============================================================
-# 批量操作端点
-# ============================================================
-
-
-@router.post("/{dataset_id}/images/tags")
-def bulk_update_tags(
-    dataset_id: str,
-    body: BulkTagAction,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    """批量添加/替换/移除图片标签。"""
-    d = _resolve_dataset(
-        db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
-    )
-    require_dataset_write(db, user, d)
-    updated = svc_bulk_update_tags(db, d, body.image_ids, body.tags, body.mode)
-    if updated == 0:
-        raise HTTPException(status_code=404, detail="未找到指定图片")
-    return {"ok": True, "data": {"updated": updated}}
-
-
-@router.post("/{dataset_id}/images/metadata")
-def bulk_update_metadata(
-    dataset_id: str,
-    body: BulkMetadataAction,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    """批量更新图片元数据（合并到现有元数据）。"""
-    d = _resolve_dataset(
-        db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
-    )
-    require_dataset_write(db, user, d)
-    updated = svc_bulk_update_metadata(db, d, body.image_ids, body.metadata)
-    if updated == 0:
-        raise HTTPException(status_code=404, detail="未找到指定图片")
-    return {"ok": True, "data": {"updated": updated}}
-
-
-@router.post("/{dataset_id}/images/split")
-def bulk_update_split(
-    dataset_id: str,
-    body: BulkSplitAction,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    """批量设置图片的数据集划分（train/val/test/unlabeled）。"""
-    d = _resolve_dataset(
-        db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
-    )
-    require_dataset_write(db, user, d)
-    try:
-        updated, split = svc_bulk_update_split(db, d, body.image_ids, body.split)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if updated == 0:
-        raise HTTPException(status_code=404, detail="未找到指定图片")
-    return {"ok": True, "data": {"updated": updated, "split": split}}
-
-
-@router.post("/{dataset_id}/images/empty")
-def bulk_mark_empty(
-    dataset_id: str,
-    body: BulkEmptyAction,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    """批量标记图片为空图（无标注对象）。"""
-    d = _resolve_dataset(
-        db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
-    )
-    require_dataset_write(db, user, d)
-    updated, is_empty = svc_bulk_mark_empty(db, d, body.image_ids, body.is_empty)
-    if updated == 0:
-        raise HTTPException(status_code=404, detail="未找到指定图片")
-    return {"ok": True, "data": {"updated": updated, "is_empty": is_empty}}
-
-
-@router.delete("/{dataset_id}/images")
-def bulk_delete_images(
-    dataset_id: str,
-    body: BulkImageAction,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    """批量删除图片（同时删除关联的标注任务和存储文件）。"""
-    d = _resolve_dataset(
-        db, dataset_id=dataset_id, project_slug=body.project_slug, user=user
-    )
-    require_dataset_write(db, user, d)
-    deleted = svc_bulk_delete(db, d, body.image_ids)
-    return {"ok": True, "data": {"deleted": deleted}}
