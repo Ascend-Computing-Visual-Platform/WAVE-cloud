@@ -139,7 +139,7 @@ export function ImageBrowseLayout({
 
   const allFilteredSelected = filteredCount > 0 && selectedIds.size === filteredCount;
 
-  const toggleSelectAll = useCallback(async () => {
+  const toggleSelectAll = useCallback(() => {
     if (allFilteredSelected) {
       setSelectedIds(new Set());
       return;

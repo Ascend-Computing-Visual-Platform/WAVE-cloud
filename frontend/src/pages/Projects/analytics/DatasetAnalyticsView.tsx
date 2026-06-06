@@ -186,15 +186,8 @@ export function DatasetAnalyticsView({
   // 使用后端提供的散点数据
   const scatterChartRows = useMemo(() => {
     if (!data?.scatterPoints) return [];
-    let points = data.scatterPoints;
-    if (selectedSizeClass) {
-      // 后端暂不支持按类别过滤散点，这里做前端过滤
-      // 散点数据不含类别信息，因此按类别过滤时只显示有标注的图片
-      // 实际使用中通常不按类别过滤尺寸图
-      points = points;
-    }
-    return points.map((p) => ({ width: p.width, height: p.height }));
-  }, [data?.scatterPoints, selectedSizeClass]);
+    return data.scatterPoints.map((p) => ({ width: p.width, height: p.height }));
+  }, [data]);
 
   const histogramChartRows = useMemo(() => {
     if (!data) return [];

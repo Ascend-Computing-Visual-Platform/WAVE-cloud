@@ -34,19 +34,26 @@ export function ProjectAnalyticsPage() {
   useEffect(() => {
     if (!projectSlug) return;
     let cancelled = false;
-    setAnalyticsLoading(true);
-    setAnalyticsError(null);
 
-    fetchDatasetAnalytics(projectSlug)
-      .then((data) => {
+    void (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setAnalyticsLoading(true);
+      setAnalyticsError(null);
+
+      try {
+        const data = await fetchDatasetAnalytics(projectSlug);
         if (!cancelled) setAnalyticsData(data);
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setAnalyticsError(err.message ?? t("analytics.loadFailed", "加载分析数据失败"));
-      })
-      .finally(() => {
+      } catch (err) {
+        if (!cancelled) {
+          setAnalyticsError(
+            err instanceof Error ? err.message : t("analytics.loadFailed", "加载分析数据失败"),
+          );
+        }
+      } finally {
         if (!cancelled) setAnalyticsLoading(false);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;

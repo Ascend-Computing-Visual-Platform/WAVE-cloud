@@ -36,20 +36,23 @@ const LEGACY_PREFIXES = [
   "workflow:",
 ] as const;
 
+function parseStoredJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+}
+
 function tryLegacyMigration(prefKey: string): unknown {
   if (typeof localStorage === "undefined") return undefined;
 
   // Direct key match
   const direct = localStorage.getItem(prefKey);
   if (direct !== null) {
-    try {
-      const parsed = JSON.parse(direct);
-      localStorage.removeItem(prefKey);
-      return parsed;
-    } catch {
-      localStorage.removeItem(prefKey);
-      return direct;
-    }
+    const parsed = parseStoredJson(direct);
+    localStorage.removeItem(prefKey);
+    return parsed;
   }
 
   // Try common legacy key patterns
@@ -57,14 +60,9 @@ function tryLegacyMigration(prefKey: string): unknown {
     const legacyKey = `${prefix}${prefKey}`;
     const raw = localStorage.getItem(legacyKey);
     if (raw !== null) {
-      try {
-        const parsed = JSON.parse(raw);
-        localStorage.removeItem(legacyKey);
-        return parsed;
-      } catch {
-        localStorage.removeItem(legacyKey);
-        return raw;
-      }
+      const parsed = parseStoredJson(raw);
+      localStorage.removeItem(legacyKey);
+      return parsed;
     }
   }
 

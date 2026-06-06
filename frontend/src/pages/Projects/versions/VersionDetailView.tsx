@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -104,25 +104,31 @@ export function VersionDetailView({
   const [deleting, setDeleting] = useState(false);
   const [newName, setNewName] = useState(version.name);
 
-  const loadImages = useCallback(async () => {
+  useEffect(() => {
     if (!workspaceSlug) return;
-    setImagesLoading(true);
-    try {
-      const res = await getVersionImages(workspaceSlug, projectSlug, version.id, 0, 12);
-      setImages(res.images);
-    } catch {
-      // ignore
-    } finally {
-      setImagesLoading(false);
-    }
+    let cancelled = false;
+
+    void (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setImagesLoading(true);
+      try {
+        const res = await getVersionImages(workspaceSlug, projectSlug, version.id, 0, 12);
+        if (!cancelled) setImages(res.images);
+      } catch {
+        // ignore
+      } finally {
+        if (!cancelled) setImagesLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [workspaceSlug, projectSlug, version.id]);
 
   useEffect(() => {
-    void loadImages();
-  }, [loadImages]);
-
-  useEffect(() => {
-    setNewName(version.name);
+    void Promise.resolve().then(() => setNewName(version.name));
   }, [version.name]);
 
   async function handleRename() {

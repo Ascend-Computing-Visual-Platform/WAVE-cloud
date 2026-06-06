@@ -170,10 +170,7 @@ export function useWorkspaceAssetCount(projects: ProjectSummary[]): number {
   );
 
   useEffect(() => {
-    if (projects.length === 0) {
-      setRemoteTotal(0);
-      return;
-    }
+    if (projects.length === 0) return;
 
     let cancelled = false;
     void (async () => {
@@ -200,6 +197,7 @@ export function useWorkspaceAssetCount(projects: ProjectSummary[]): number {
     };
   }, [slugKey, projects]);
 
+  if (projects.length === 0) return 0;
   return remoteTotal ?? storeTotal;
 }
 
