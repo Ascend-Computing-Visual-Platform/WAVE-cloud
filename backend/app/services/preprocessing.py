@@ -15,6 +15,8 @@ import logging
 import random
 from typing import Any
 
+from app.services.preprocessing_registry import PreprocessingMethodRegistry
+
 logger = logging.getLogger(__name__)
 
 # Pillow 在运行时按需导入, 允许在未安装时优雅降级
@@ -24,8 +26,6 @@ try:
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
-
-from app.services.preprocessing_registry import PreprocessingMethodRegistry
 
 # ---------------------------------------------------------------------------
 # 预处理步骤验证（委托注册表，与前端 preprocessingTypes.ts 保持一致）
