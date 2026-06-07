@@ -13,7 +13,10 @@
 | `backend/app/realtime.py` | Socket.IO 服务、房间广播、`job:metrics` / `job:log` |
 | `backend/app/config.py` | `Settings` 与环境变量 |
 | `backend/app/database.py` | Engine、Session、`get_db` |
-| `backend/app/db_models.py` | ORM 模型 |
+| `backend/app/db_models.py` | ORM 模型 facade（实现位于 `app/models/`） |
+| `backend/app/models/` | ORM 按领域拆分（user / project / workspace 等） |
+| `backend/app/services/augmentation_registry.py` | 数据增强步骤注册表 |
+| `backend/app/services/preprocessing_registry.py` | 预处理步骤注册表 |
 | `backend/app/db_migrate.py` | 数据库迁移辅助脚本 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
