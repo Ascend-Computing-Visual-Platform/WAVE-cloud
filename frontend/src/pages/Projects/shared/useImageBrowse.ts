@@ -49,7 +49,7 @@ export interface ImageBrowseActions {
   setDeleteDialogOpen: (value: boolean) => void;
   setBrowseRevision: (value: number | ((prev: number) => number)) => void;
   setRemoteAnnotationByImageId: (value: Record<string, unknown>) => void;
-  toggleSelect: (id: string) => void;
+  toggleSelect: (idOrImg: string | ProjectImage) => void;
   handleExport: (images: ProjectImage[]) => void;
   handleBulkAction: (action: string, markEmpty?: () => Promise<void>) => void;
   handleTagConfirm: (tags: string[], mode: "add" | "replace" | "remove", projectSlugForApi?: string) => Promise<void>;
@@ -69,8 +69,20 @@ export interface ImageBrowseUtils {
   formatPageRange: (page: number, pageSize: number, total: number) => string;
 }
 
-export function useImageBrowse(projectSlug?: string) {
+export interface UseImageBrowseOptions {
+  selectionKeyFn?: (img: ProjectImage) => string;
+}
+
+export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOptions) {
   const { t } = useTranslation("projects");
+  const selectionKeyFn = useMemo(
+    () => options?.selectionKeyFn ?? ((img: ProjectImage) => img.id),
+    [options?.selectionKeyFn],
+  );
+  const getSelectionKey = useCallback(
+    (img: ProjectImage) => selectionKeyFn(img),
+    [selectionKeyFn],
+  );
 
   // 状态声明
   const [searchQuery, setSearchQuery] = useState("");
@@ -113,15 +125,19 @@ export function useImageBrowse(projectSlug?: string) {
     });
   }, []);
 
-  // 切换选择状态
-  const toggleSelect = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  // 切换选择状态（接受 composite key 或图片对象）
+  const toggleSelect = useCallback(
+    (idOrImg: string | ProjectImage) => {
+      const id = typeof idOrImg === "string" ? idOrImg : selectionKeyFn(idOrImg);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
+    [selectionKeyFn],
+  );
 
   // 导出功能
   const handleExport = useCallback(
@@ -329,5 +345,5 @@ export function useImageBrowse(projectSlug?: string) {
     formatPageRange,
   };
 
-  return { state, actions, utils };
+  return { state, actions, utils, getSelectionKey };
 }
