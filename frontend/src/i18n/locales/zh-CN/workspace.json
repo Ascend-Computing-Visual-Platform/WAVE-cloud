@@ -176,5 +176,10 @@
   "deleteWorkspaceSuccess": "工作区「{{name}}」已删除",
   "deleteWorkspaceFailed": "删除工作区失败",
   "deleteWorkspaceIrreversible": "此操作无法撤销。",
-  "comingSoonDesc": "此功能即将推出，敬请期待。"
+  "comingSoonDesc": "此功能即将推出，敬请期待。",
+  "switcher": {
+    "switchWorkspace": "切换工作区",
+    "createTitle": "新建工作区",
+    "namePlaceholder": "我的工作区"
+  }
 }
