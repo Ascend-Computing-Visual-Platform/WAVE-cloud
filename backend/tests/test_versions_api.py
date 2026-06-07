@@ -90,3 +90,22 @@ def test_create_version_rejects_invalid_preprocessing(
         },
     )
     assert res.status_code == 422
+
+
+def test_create_version_rejects_invalid_augmentation(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    ws_slug = _workspace_slug(client, auth_headers)
+    project_slug = _create_project(client, auth_headers, ws_slug)
+
+    res = client.post(
+        f"/api/workspaces/{ws_slug}/projects/{project_slug}/versions",
+        headers=auth_headers,
+        json={
+            "name": "bad-aug",
+            "image_ids": ["img-1"],
+            "augmentation": [{"type": "flip", "direction": "diagonal"}],
+        },
+    )
+    assert res.status_code == 422
