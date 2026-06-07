@@ -15,7 +15,6 @@ import { EmptyStateHero } from "@/components/ui/empty-state";
 import { InputField } from "@/components/ui/input";
 import { PageContainer } from "@/components/ui/layout";
 import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
-import { SectionHeader } from "@/components/ui/section-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -23,7 +22,6 @@ import { createProjectVersion } from "@/api/versions";
 import type { ProjectVersionItem } from "@/types/api";
 import { apiErrorMessage } from "@/api/client";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
-import { pe } from "../shared/projectM3Classes";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
 import {
   countDatasetClasses,
@@ -46,6 +44,8 @@ import { RebalanceDialog } from "./RebalanceDialog";
 import { SplitDisplay } from "./SplitDisplay";
 import { VersionWizardSection, WizardSummaryItem } from "./VersionWizardSection";
 import { VersionDetailView } from "./VersionDetailView";
+import { VersionsPageHeader } from "./VersionsPageHeader";
+import { STEP_ORDER } from "./wizard/versionWizardConstants";
 import { useProjectVersions } from "./useProjectVersions";
 import {
   addVersion as storeAddVersion,
@@ -56,33 +56,6 @@ import {
   saveVersionDraft,
   loadVersionDraft,
 } from "./projectVersionStore";
-
-function VersionsPageHeader({ iconClassName }: { iconClassName: string }) {
-  const { t } = useTranslation("projects");
-  return (
-    <div className={pe.pageHeader}>
-      <SectionHeader
-        title={
-          <span className="flex items-center gap-3">
-            <span className={pe.iconFrame}>
-              <i className={iconClassName} aria-hidden />
-            </span>
-            {t("versionsPage.title")}
-          </span>
-        }
-        titleClassName="text-xl font-semibold"
-      />
-    </div>
-  );
-}
-
-const STEP_ORDER: VersionWizardStep[] = [
-  "images",
-  "splits",
-  "preprocessing",
-  "augmentation",
-  "review",
-];
 
 export function VersionsGenerateView({
   projectSlug,
@@ -161,6 +134,28 @@ export function VersionsGenerateView({
   const [rebalanceOpen, setRebalanceOpen] = useState(false);
   const [preprocessingOpen, setPreprocessingOpen] = useState(false);
   const [augmentationOpen, setAugmentationOpen] = useState(false);
+  const [preprocessingSampleUrl, setPreprocessingSampleUrl] = useState<
+    string | undefined
+  >();
+  const [augmentationSampleUrl, setAugmentationSampleUrl] = useState<
+    string | undefined
+  >();
+
+  function pickSampleImageUrl() {
+    if (dataset.images.length === 0) return undefined;
+    const idx = Math.floor(Math.random() * dataset.images.length);
+    return dataset.images[idx]?.previewUrl;
+  }
+
+  function openPreprocessingDialog() {
+    setPreprocessingSampleUrl(pickSampleImageUrl());
+    setPreprocessingOpen(true);
+  }
+
+  function openAugmentationDialog() {
+    setAugmentationSampleUrl(pickSampleImageUrl());
+    setAugmentationOpen(true);
+  }
 
   const trainCount = hasImages ? Math.round((trainPct / 100) * imageCount) : 0;
   const validCount = hasImages ? Math.round((validPct / 100) * imageCount) : 0;
@@ -527,7 +522,7 @@ export function VersionsGenerateView({
                               <p className="text-sm font-medium">{config?.label ?? step.type}</p>
                               <p className="text-sm text-muted-foreground">{preprocessingSummary(step)}</p>
                             </div>
-                            <Button type="button" variant="link" size="xs" onClick={() => setPreprocessingOpen(true)}>
+                            <Button type="button" variant="link" size="xs" onClick={openPreprocessingDialog}>
                               {t("versionsPage.edit")}
                             </Button>
                           </div>
@@ -538,7 +533,7 @@ export function VersionsGenerateView({
                         variant="secondary"
                         size="toolbar"
                         className="w-full gap-2"
-                        onClick={() => setPreprocessingOpen(true)}
+                        onClick={openPreprocessingDialog}
                       >
                         <i className="far fa-plus" aria-hidden />
                         {t("versionsPage.addPreprocessing")}
@@ -590,7 +585,7 @@ export function VersionsGenerateView({
                               <p className="text-sm font-medium">{config?.label ?? step.type}</p>
                               <p className="text-sm text-muted-foreground">{augSummaryText(step)}</p>
                             </div>
-                            <Button type="button" variant="link" size="xs" onClick={() => setAugmentationOpen(true)}>
+                            <Button type="button" variant="link" size="xs" onClick={openAugmentationDialog}>
                               {t("versionsPage.edit")}
                             </Button>
                           </div>
@@ -601,7 +596,7 @@ export function VersionsGenerateView({
                         variant="secondary"
                         size="toolbar"
                         className="w-full gap-2"
-                        onClick={() => setAugmentationOpen(true)}
+                        onClick={openAugmentationDialog}
                       >
                         <i className="far fa-plus" aria-hidden />
                         {t("versionsPage.addAugmentation")}
@@ -714,9 +709,11 @@ export function VersionsGenerateView({
       />
 
       <PreprocessingDialog
+        key={preprocessingOpen ? "open" : "closed"}
         open={preprocessingOpen}
         onOpenChange={setPreprocessingOpen}
         steps={preprocessingSteps}
+        sampleImageUrl={preprocessingSampleUrl}
         onConfirm={(newSteps) => {
           setPreprocessingSteps(newSteps);
           toast.success("预处理步骤已更新");
@@ -724,9 +721,11 @@ export function VersionsGenerateView({
       />
 
       <AugmentationDialog
+        key={augmentationOpen ? "open" : "closed"}
         open={augmentationOpen}
         onOpenChange={setAugmentationOpen}
         steps={augmentationSteps}
+        sampleImageUrl={augmentationSampleUrl}
         onConfirm={(newSteps) => {
           setAugmentationSteps(newSteps);
           toast.success("数据增强步骤已更新");
