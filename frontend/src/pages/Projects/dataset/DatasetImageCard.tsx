@@ -87,7 +87,7 @@ export const DatasetImageCard = memo(function DatasetImageCard({
             annotationData={annotationData}
             showAnnotations={showAnnotations}
             fit="contain"
-            className="absolute inset-0 size-full rounded-[var(--radius-sm)]"
+            className="absolute inset-0 size-full"
           />
 
           {image.annotated ? (

@@ -49,25 +49,30 @@ export function BatchImagePreviewLightbox({
         onClick={onClose}
       />
 
-      <div className="pointer-events-auto relative z-10 flex h-full w-full items-center justify-center p-6 md:p-12">
-        <div className="relative h-full max-w-[min(90vw,100%)] bg-[var(--surface-container-high)]">
+      <div className="pointer-events-auto relative z-10 p-6 md:p-12">
+        <div className="relative inline-block max-h-[85vh] max-w-[min(90vw,100%)] bg-[var(--surface-container-high)]">
           <DatasetAnnotationThumb
             src={image.previewUrl}
             alt={image.name}
             annotationData={annotationData}
             showAnnotations={showAnnotations}
             fit="contain"
-            className="h-full w-full"
-            imgClassName="h-full w-full"
+            eager
+            intrinsic
+            imgClassName="max-h-[85vh] max-w-[min(90vw,100%)]"
           />
 
           <button
             type="button"
-            className="absolute -right-10 top-0 flex size-8 items-center justify-center rounded-full bg-card shadow-lg transition-colors hover:bg-[var(--state-hover)] md:-right-12"
+            className={cn(
+              "absolute -right-10 top-0 flex size-8 items-center justify-center rounded-full",
+              "bg-card text-foreground shadow-lg transition-colors duration-200",
+              "hover:bg-red-500 hover:text-white md:-right-12",
+            )}
             aria-label={t("preview.close")}
             onClick={onClose}
           >
-            <svg className="size-5 text-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={4} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>

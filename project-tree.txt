@@ -89,7 +89,10 @@ WAVE-cloud
 │   │   │   ├── permission_resolver.py
 │   │   │   ├── pipeline_config.py
 │   │   │   ├── preferences.py
+│   │   │   ├── augmentation.py
+│   │   │   ├── augmentation_registry.py
 │   │   │   ├── preprocessing.py
+│   │   │   ├── preprocessing_registry.py
 │   │   │   ├── projects.py
 │   │   │   ├── resource_access.py
 │   │   │   ├── tier_errors.py
@@ -105,6 +108,18 @@ WAVE-cloud
 │   │   ├── database.py
 │   │   ├── db_migrate.py
 │   │   ├── db_models.py
+│   │   ├── models
+│   │   │   ├── __init__.py
+│   │   │   ├── _base.py
+│   │   │   ├── user.py
+│   │   │   ├── dataset.py
+│   │   │   ├── ml.py
+│   │   │   ├── copilot.py
+│   │   │   ├── workspace.py
+│   │   │   ├── project.py
+│   │   │   ├── team.py
+│   │   │   ├── workflow.py
+│   │   │   └── system.py
 │   │   ├── dependencies.py
 │   │   ├── logging.py
 │   │   ├── slug_utils.py
@@ -434,6 +449,14 @@ WAVE-cloud
 │   │   ├── i18n
 │   │   │   ├── index.ts
 │   │   │   └── locales/zh-CN
+│   │   │       ├── agent.json
+│   │   │       ├── auth.json
+│   │   │       ├── common.json
+│   │   │       ├── deploy.json
+│   │   │       ├── models.json
+│   │   │       ├── nav.json
+│   │   │       ├── projects.json
+│   │   │       ├── visionEvents.json
 │   │   │       ├── workflow-block-items.json
 │   │   │       ├── workflows.json
 │   │   │       └── workspace.json

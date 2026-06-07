@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, startTransition } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { listModels, presignModelDownload, uploadModelFile } from "@/api/models";
 import type { ModelFileItem } from "@/types/api";
@@ -8,6 +9,8 @@ import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
 
 export function ModelsPage() {
+  const { t } = useTranslation("models");
+  const { t: tc } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const uploadRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<ModelFileItem[]>([]);
@@ -27,11 +30,11 @@ export function ModelsPage() {
     try {
       setItems(await listModels());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "加载失败");
+      setError(e instanceof Error ? e.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     startTransition(() => {
@@ -51,7 +54,7 @@ export function ModelsPage() {
       await uploadModelFile(file);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "上传失败");
+      setError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -62,7 +65,7 @@ export function ModelsPage() {
       const { url } = await presignModelDownload(id);
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "获取下载链接失败");
+      setError(e instanceof Error ? e.message : t("downloadLinkFailed"));
     }
   }
 
@@ -73,9 +76,9 @@ export function ModelsPage() {
       <ScrollAreaFill className="min-h-0 flex-1 bg-muted/20">
         <div className="px-4 pb-8 pt-4 md:px-8 md:pt-8">
           <div className="mb-6">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">模型</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              管理工作区内的所有模型：训练、部署与监控。
+              {t("subtitle")}
             </p>
           </div>
 
@@ -99,7 +102,7 @@ export function ModelsPage() {
 
           <div className="flex flex-col gap-8">
             {loading ? (
-              <p className="py-12 text-center text-sm text-muted-foreground">加载中…</p>
+              <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
             ) : hasMyModels ? (
               <MyModelsList
                 items={items}

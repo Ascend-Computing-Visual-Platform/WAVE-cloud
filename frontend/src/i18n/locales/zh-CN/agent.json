@@ -17,5 +17,11 @@
     "sortOldestFirst": "最早优先",
     "sortNewestAria": "当前：最新优先",
     "sortOldestAria": "当前：最早优先"
+  },
+  "newConversation": {
+    "title": "开始新对话？",
+    "description": "这将开启与 Agent 的全新对话。当前工作流不会发生改变。",
+    "keep": "保留当前对话",
+    "confirm": "开始新对话"
   }
 }
