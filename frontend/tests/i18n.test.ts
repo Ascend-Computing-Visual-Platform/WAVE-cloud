@@ -16,4 +16,13 @@ describe("i18n", () => {
     expect(i18n.t("workspace:roleAdmin")).toBe("管理员");
     expect(i18n.t("workspace:roleMember")).toBe("成员");
   });
+
+  it("resolves version step preview keys", () => {
+    expect(i18n.t("projects:versionsPage.stepPreview.original")).toBe("原始");
+    expect(i18n.t("projects:versionsPage.stepPreview.processed")).toBe("处理后");
+  });
+
+  it("loads visionEvents namespace", () => {
+    expect(i18n.t("visionEvents:title")).toBe("视觉事件");
+  });
 });

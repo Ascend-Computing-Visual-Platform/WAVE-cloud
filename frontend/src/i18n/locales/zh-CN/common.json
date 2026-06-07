@@ -47,5 +47,16 @@
     "viewCreditsUsage": "查看额度使用",
     "activity": "活动",
     "yourWorkspaces": "你的工作区"
+  },
+  "requestFailed": "请求失败",
+  "confirm": "确认",
+  "create": "创建",
+  "relativeTime": {
+    "justNow": "刚刚",
+    "minutesAgo": "约 {{count}} 分钟前",
+    "hoursAgo": "约 {{count}} 小时前",
+    "daysAgo": "约 {{count}} 天前",
+    "monthsAgo": "约 {{count}} 个月前",
+    "yearsAgo": "约 {{count}} 年前"
   }
 }

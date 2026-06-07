@@ -74,16 +74,19 @@
 .m3-dataset-image-card {
   position: relative;
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   flex-direction: column;
+  overflow: hidden;
   transition: opacity 0.2s;
-  contain: content;
-  content-visibility: auto;
-  contain-intrinsic-size: 0 180px;
 }
 
 .m3-dataset-image-card-link {
+  position: relative;
   display: block;
+  min-width: 0;
   cursor: pointer;
+  overflow: hidden;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   padding: 0.5rem;
@@ -100,10 +103,26 @@
   margin-left: auto;
   margin-right: auto;
   width: 100%;
+  min-width: 0;
+  min-height: 0;
   aspect-ratio: 1;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
   cursor: pointer;
   border-radius: var(--radius-sm);
   background: var(--surface-container-high);
+}
+
+.m3-dataset-image-thumb img,
+.m3-dataset-image-thumb svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .m3-dataset-image-overlay {
@@ -166,6 +185,32 @@
 
 .m3-dataset-image-card:hover .m3-dataset-similar-btn {
   visibility: visible;
+}
+
+.m3-dataset-results-grid {
+  margin-bottom: 2rem;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .m3-dataset-results-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .m3-dataset-results-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1536px) {
+  .m3-dataset-results-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .m3-dataset-selection-bar {

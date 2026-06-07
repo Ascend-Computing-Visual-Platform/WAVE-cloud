@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip } from "@/components/ui/chip";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
@@ -22,62 +23,60 @@ const DEMO_DEVICES: DeviceRow[] = [
   { id: "6", status: "stopped", name: "Device 6", type: "NVIDIA Jetson", container: "Container 3", version: "1.2", updated: "2023-08-20" },
 ];
 
-function statusChip(status: DeviceRow["status"]) {
-  if (status === "running") {
-    return (
-      <Chip color="muted" className="gap-1 bg-secondary text-secondary-foreground">
-        <i className="fas fa-play text-[10px]" aria-hidden />
-        运行中
-      </Chip>
-    );
-  }
-  if (status === "paused") {
-    return (
-      <Chip color="muted" className="gap-1">
-        <i className="fas fa-pause text-[10px]" aria-hidden />
-        已暂停
-      </Chip>
-    );
-  }
-  return (
-    <Chip color="muted" className="gap-1 text-destructive">
-      <i className="fas fa-stop text-[10px]" aria-hidden />
-      已停止
-    </Chip>
-  );
-}
-
-const columns: GridColDef<DeviceRow>[] = [
-  {
-    field: "status",
-    headerName: "状态",
-    width: 120,
-    renderCell: ({ row }) => statusChip(row.status),
-  },
-  { field: "name", headerName: "名称", flex: 1, minWidth: 100 },
-  { field: "type", headerName: "类型", width: 140 },
-  { field: "container", headerName: "容器", width: 120 },
-  { field: "version", headerName: "版本", width: 80 },
-  { field: "updated", headerName: "更新时间", width: 120 },
-];
-
 export function DeployEdgePanel() {
-  const { t } = useTranslation("workflows");
+  const { t } = useTranslation("deploy");
+  const { t: tw } = useTranslation("workflows");
+
+  function statusChip(status: DeviceRow["status"]) {
+    if (status === "running") {
+      return (
+        <Chip color="muted" className="gap-1 bg-secondary text-secondary-foreground">
+          <i className="fas fa-play text-[10px]" aria-hidden />
+          {t("status.running")}
+        </Chip>
+      );
+    }
+    if (status === "paused") {
+      return (
+        <Chip color="muted" className="gap-1">
+          <i className="fas fa-pause text-[10px]" aria-hidden />
+          {t("status.paused")}
+        </Chip>
+      );
+    }
+    return (
+      <Chip color="muted" className="gap-1 text-destructive">
+        <i className="fas fa-stop text-[10px]" aria-hidden />
+        {t("status.stopped")}
+      </Chip>
+    );
+  }
+
+  const columns: GridColDef<DeviceRow>[] = useMemo(() => [
+    {
+      field: "status",
+      headerName: t("columns.status"),
+      width: 120,
+      renderCell: ({ row }) => statusChip(row.status),
+    },
+    { field: "name", headerName: t("columns.name"), flex: 1, minWidth: 100 },
+    { field: "type", headerName: t("columns.type"), width: 140 },
+    { field: "container", headerName: t("columns.container"), width: 120 },
+    { field: "version", headerName: t("columns.version"), width: 80 },
+    { field: "updated", headerName: t("columns.updatedAt"), width: 120 },
+  ], [t]);
+
   return (
     <div className="relative flex flex-col gap-4">
       <div className="pointer-events-none absolute inset-0 z-10 flex items-start justify-center pt-8">
         <div className="pointer-events-auto w-full max-w-lg px-4">
           <UpgradeFeatureCard
             icon="fa-microchip"
-            title={t("tips.upgradeEdgeDevices")}
-            description="集中托管并控制边缘设备的模型版本与部署："
-            features={[
-              "简化部署并提升可观测性",
-              "规模化提升硬件利用率",
-              "在边缘实时运行推理",
-            ]}
-            notice="请联系销售团队为工作区启用边缘设备功能。"
-            tertiaryAction={{ label: "联系销售" }}
+            title={tw("tips.upgradeEdgeDevices")}
+            description={t("edge.upgradeDescription")}
+            features={[t("edge.feature1"), t("edge.feature2"), t("edge.feature3")]}
+            notice={t("edge.notice")}
+            tertiaryAction={{ label: t("contactSales") }}
           />
         </div>
       </div>
@@ -86,10 +85,10 @@ export function DeployEdgePanel() {
         <div>
           <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
             <i className="far fa-microchip text-muted-foreground" aria-hidden />
-            边缘设备
+            {t("edge.title")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            将模型部署到 NVIDIA Jetson，在边缘运行推理。
+            {t("edge.description")}
           </p>
         </div>
         <DataGrid rows={DEMO_DEVICES} columns={columns} autoHeight hideFooter />

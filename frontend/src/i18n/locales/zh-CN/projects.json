@@ -465,7 +465,28 @@
     "rebalanceWarning": "调整划分将重新平衡数据集中的图像分布，这会影响当前及未来所有版本。",
     "rebalanceImages": "张图像",
     "cancel": "取消",
-    "save": "保存"
+    "save": "保存",
+    "stepPreview": {
+      "original": "原始",
+      "processed": "处理后",
+      "upgradeRequired": "升级后可用",
+      "zoomCaption": "放大查看{{caption}}"
+    },
+    "dialog": {
+      "augmentationTitle": "数据增强选项",
+      "augmentationDesc": "数据增强为模型生成更多训练样本，提升模型泛化能力。",
+      "imageLevelAugmentation": "图像级增强",
+      "bboxLevelAugmentation": "边界框级增强",
+      "preprocessingTitle": "预处理选项",
+      "preprocessingDesc": "预处理可以缩短训练时间并提升推理速度。选择要应用的预处理步骤。",
+      "confirm": "确认",
+      "remove": "移除",
+      "apply": "应用",
+      "update": "更新",
+      "previewOriginal": "{{label}} - 原始",
+      "previewProcessed": "{{label}} - 处理后",
+      "randomSamplePreview": "随机采样 {{percent}}%"
+    }
   },
   "datasetPage": {
     "title": "数据集",

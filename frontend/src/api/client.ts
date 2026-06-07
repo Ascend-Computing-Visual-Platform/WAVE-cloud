@@ -1,5 +1,6 @@
 import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
+import i18n from "@/i18n";
 import { logger } from "@/lib/logger";
 import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
@@ -89,7 +90,10 @@ export function isMockEnabled(): boolean {
 }
 
 /** FastAPI `detail` 或 ApiEnvelope `error` 等常见错误体 */
-export function apiErrorMessage(err: unknown, fallback = "请求失败"): string {
+export function apiErrorMessage(
+  err: unknown,
+  fallback = i18n.t("common:requestFailed"),
+): string {
   if (axios.isAxiosError(err)) {
     const data: unknown = err.response?.data;
     if (data && typeof data === "object") {
@@ -112,7 +116,7 @@ export function apiErrorMessage(err: unknown, fallback = "请求失败"): string
 export async function unwrapApi<T>(promise: Promise<AxiosResponse<ApiEnvelope<T>>>): Promise<T> {
   const { data } = await promise;
   if (!data.ok) {
-    throw new Error(data.error || "请求失败");
+    throw new Error(data.error || i18n.t("common:requestFailed"));
   }
   return data.data;
 }

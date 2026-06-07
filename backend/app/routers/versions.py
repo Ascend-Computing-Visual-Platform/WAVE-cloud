@@ -16,6 +16,7 @@ from app.dependencies import (
 )
 from app.schemas.workspace import VersionCreate
 from app.services import versions as version_service
+from app.services.augmentation import validate_augmentation_steps
 from app.services.preprocessing import (
     validate_preprocessing_steps,
     split_dataset,
@@ -53,13 +54,20 @@ def create_version(
     user: Annotated[User, Depends(get_current_user)],
     project: Annotated[Project, Depends(require_project_write)],
 ) -> dict:
-    # 校验预处理步骤
+    # 校验预处理与增强步骤
     if body.preprocessing:
         errors = validate_preprocessing_steps(body.preprocessing)
         if errors:
             raise HTTPException(
                 status_code=422,
                 detail=f"预处理配置错误: {'; '.join(errors)}",
+            )
+    if body.augmentation:
+        errors = validate_augmentation_steps(body.augmentation)
+        if errors:
+            raise HTTPException(
+                status_code=422,
+                detail=f"数据增强配置错误: {'; '.join(errors)}",
             )
 
     image_ids = (

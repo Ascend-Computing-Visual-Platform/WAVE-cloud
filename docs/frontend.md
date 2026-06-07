@@ -22,8 +22,11 @@
 | `workspace` | `locales/zh-CN/workspace.json` | 工作区设置各 Tab |
 | `workflows` | `locales/zh-CN/workflows.json` + `workflow-block-items.json`（合并至 `blocks`） | 工作流列表 / 编辑器 / 画布 / Block 词条 |
 | `agent` | `locales/zh-CN/agent.json` | Copilot / Home / 消息 UI |
-| `projects` | `locales/zh-CN/projects.json` | 项目与模板编辑器 |
+| `projects` | `locales/zh-CN/projects.json` | 项目、版本向导、数据集浏览 |
 | `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
+| `visionEvents` | `locales/zh-CN/visionEvents.json` | 视觉事件引导与页面 |
+| `deploy` | `locales/zh-CN/deploy.json` | 部署各 Tab |
+| `models` | `locales/zh-CN/models.json` | 模型库页面 |
 
 用法：`useTranslation("workflows")` + `t("editor.chatTitle")`。单测：[`frontend/tests/i18n.test.ts`](../frontend/tests/i18n.test.ts)。
 
@@ -357,7 +360,8 @@ pages/Projects/
     projectI18nUtils.ts
       preview/              # 预览 SVG、hooks、工具函数
   dataset/                  # Roboflow 风格数据集浏览（Bulk 对话框、标注 overlay 已拆分）
-  versions/                 # 版本生成向导（RebalanceSlider / SplitDisplay / VersionWizardSection 等子模块）
+  versions/                 # 版本生成向导（wizard/ 步骤、VersionStepPreviewShared、versionStepPreviewCanvas）
+  shared/projectDataset/    # projectDatasetStore 拆分模块（types / batches / annotations 等）
   settings/                 # 项目设置占位 Tab
 ```
 
@@ -395,12 +399,13 @@ pages/Projects/
 | `BatchDetailView.tsx` | ~310 | 批次详情、标注方式选择与团队分配入口 |
 | `BatchTeamAssignmentPanel.tsx` | ~280 | 团队分配主面板（子表单在 `annotate/team/`） |
 | `DatasetBrowseView.tsx` | ~830 | 数据集浏览（搜索/筛选/网格/分页/批量操作；Bulk 对话框已外提） |
-| `VersionsGenerateView.tsx` | ~480 | 版本向导编排（Rebalance / 预处理 / 增强子组件已外提） |
+| `VersionsGenerateView.tsx` | ~730 | 版本向导编排（VersionsPageHeader、wizard/ 常量已外提） |
+| `AssetLibraryTab.tsx` | ~190 | 资源库 Tab（复用 ImageBrowseLayout + useAssetLibraryBrowse） |
 | `DatasetImageCard.tsx` | ~100 | 数据集网格单图卡片 |
 | `annotateBoardUtils.ts` | ~100 | 排序、标题格式化、进度统计 |
 | `AnnotateBoardUi.tsx` | ~200 | 进度条、排序 Select、共享 UI 组件 |
 | `AnnotationJobDetailView.tsx` | ~295 | 任务详情、Instructions、Reassign |
-| `projectDatasetStore.ts` | ~380 | 内存批次/图片/标注（刷新丢失，待接 API） |
+| `projectDatasetStore.ts` | facade | 内存批次/图片/标注；实现见 `shared/projectDataset/` |
 
 预览标注子模块仍按 [`annotate/template/preview/`](../frontend/src/pages/Projects/annotate/template/preview/) 拆分；`usePreviewAnnotation.ts` / `usePreviewAnnotationInteractions.ts` 较长但职责单一（状态与指针/SVG 交互），**不强制**合并到 300–500 行。
 

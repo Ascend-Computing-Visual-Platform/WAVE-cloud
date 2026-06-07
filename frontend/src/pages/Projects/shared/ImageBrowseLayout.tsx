@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import type { ProjectImage } from "./projectDatasetStore";
 import { DatasetImageCard } from "../dataset/DatasetImageCard";
 import { DatasetAnnotationThumb } from "../dataset/DatasetAnnotationThumb";
+import "../dataset/project-dataset-browse.css";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import { BulkTagDialog } from "../dataset/BulkTagDialog";
 import { BulkSplitDialog } from "../dataset/BulkSplitDialog";
@@ -22,9 +23,7 @@ import { projectSortLabel } from "./projectI18nUtils";
 import type { DatasetSortOption } from "../dataset/datasetBrowseUtils";
 import { formatPageRange } from "../dataset/datasetBrowseUtils";
 import type { ImageBrowseActions, ImageBrowseState } from "./useImageBrowse";
-
-const SORT_VALUES: DatasetSortOption[] = ["newest", "oldest", "name"];
-const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
+import { PAGE_SIZE_OPTIONS, SORT_VALUES } from "./useImageBrowse";
 
 export interface FilterOption {
   value: string;
@@ -73,6 +72,18 @@ export interface ImageBrowseLayoutProps {
 
   // 自定义类名
   className?: string;
+
+  // 选择键（默认 img.id，资产库使用 projectSlug:id）
+  getItemKey?: (img: ProjectImage) => string;
+
+  // 列表视图额外内容（如项目名称）
+  renderListExtra?: (img: ProjectImage) => React.ReactNode;
+
+  // 显式触发搜索（Enter / 搜索按钮）
+  onSearchSubmit?: () => void;
+
+  // 是否显示划分对话框（资产库不需要）
+  showSplitDialog?: boolean;
 }
 
 export function ImageBrowseLayout({
@@ -102,10 +113,19 @@ export function ImageBrowseLayout({
   uploadHref,
   extraFilters,
   className,
+  getItemKey,
+  renderListExtra,
+  onSearchSubmit,
+  showSplitDialog = true,
 }: ImageBrowseLayoutProps) {
   const { t } = useTranslation("projects");
   const [showSearchHelp, setShowSearchHelp] = useState(false);
   const [selectAllLoading, setSelectAllLoading] = useState(false);
+
+  const itemKey = useMemo(
+    () => getItemKey ?? ((img: ProjectImage) => img.id),
+    [getItemKey],
+  );
 
   const {
     searchQuery,
@@ -113,6 +133,7 @@ export function ImageBrowseLayout({
     sortBy,
     showAnnotations,
     viewMode,
+    page,
     pageSize,
     selectedIds,
     previewImage,
@@ -137,7 +158,8 @@ export function ImageBrowseLayout({
     toggleSelect,
   } = actions;
 
-  const allFilteredSelected = filteredCount > 0 && selectedIds.size === filteredCount;
+  const allFilteredSelected =
+    filteredCount > 0 && filteredImages.every((img) => selectedIds.has(itemKey(img)));
 
   const toggleSelectAll = useCallback(() => {
     if (allFilteredSelected) {
@@ -146,17 +168,33 @@ export function ImageBrowseLayout({
     }
     setSelectAllLoading(true);
     try {
-      const ids = filteredImages.map((img) => img.id);
+      const ids = filteredImages.map((img) => itemKey(img));
       setSelectedIds(new Set(ids));
     } catch {
       toast.error("获取图片列表失败，请重试");
     } finally {
       setSelectAllLoading(false);
     }
-  }, [allFilteredSelected, filteredImages, setSelectedIds]);
+  }, [allFilteredSelected, filteredImages, itemKey, setSelectedIds]);
 
   const showEmptyDataset = !loading && !error && totalCount === 0;
   const showNoResults = !loading && !error && totalCount > 0 && filteredCount === 0;
+
+  // 分页/筛选变化时关闭预览，避免大图残留在列表层
+  useEffect(() => {
+    setPreviewImage(null);
+  }, [
+    page,
+    pageSize,
+    searchQuery,
+    filenameFilter,
+    sortBy,
+    viewMode,
+    state.splitFilter,
+    state.classFilter,
+    state.tagFilter,
+    setPreviewImage,
+  ]);
 
   return (
     <div className={cn("m3-dataset-browse", className)}>
@@ -240,6 +278,9 @@ export function ImageBrowseLayout({
                             setSearchQuery(e.target.value);
                             setPage(1);
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") onSearchSubmit?.();
+                          }}
                         />
                         <InputAffix side="end" className="flex h-full items-center gap-1">
                           {searchQuery ? (
@@ -264,6 +305,7 @@ export function ImageBrowseLayout({
                             variant="secondary"
                             size="sm"
                             className="h-full rounded-l-none shadow-none"
+                            onClick={() => onSearchSubmit?.()}
                           >
                             <i className="far fa-search" aria-hidden />
                             {t("datasetPage.search")}
@@ -386,7 +428,7 @@ export function ImageBrowseLayout({
           <ScrollAreaFill
             id="imageGridContainer"
             className={cn(
-              "relative mx-auto min-h-0 w-full max-w-5xl flex-1",
+              "relative mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-x-hidden",
               showEmptyDataset && "project-empty-scroll",
             )}
           >
@@ -420,44 +462,52 @@ export function ImageBrowseLayout({
             ) : viewMode === "grid" ? (
               <ul
                 data-test="searchResultsList"
-                className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6"
-                style={{ willChange: "contents" }}
+                className="m3-dataset-results-grid"
               >
-                {pageImages.map((img) => (
-                  <DatasetImageCard
-                    key={img.id}
-                    image={img}
-                    selected={selectedIds.has(img.id)}
-                    showAnnotations={showAnnotations}
-                    annotationData={annotationByImageId[img.id]}
-                    onToggleSelect={() => toggleSelect(img.id)}
-                    onPreview={() => setPreviewImage(img)}
-                  />
-                ))}
+                {pageImages.map((img) => {
+                  const key = itemKey(img);
+                  return (
+                    <DatasetImageCard
+                      key={key}
+                      image={img}
+                      selected={selectedIds.has(key)}
+                      showAnnotations={showAnnotations}
+                      annotationData={annotationByImageId[key] ?? annotationByImageId[img.id]}
+                      onToggleSelect={() => toggleSelect(key)}
+                      onPreview={() => setPreviewImage(img)}
+                    />
+                  );
+                })}
               </ul>
             ) : (
               <ul className="mb-8 flex flex-col gap-2">
-                {pageImages.map((img) => (
-                  <li
-                    key={img.id}
-                    className="flex items-center gap-3 rounded-md border border-[var(--outline-variant)] p-2"
-                  >
-                    <Checkbox
-                      checked={selectedIds.has(img.id)}
-                      onCheckedChange={() => toggleSelect(img.id)}
-                      aria-label={img.name}
-                    />
-                    <DatasetAnnotationThumb
-                      src={img.previewUrl}
-                      annotationData={annotationByImageId[img.id]}
-                      showAnnotations={showAnnotations}
-                      fit="cover"
-                      className="size-12 shrink-0 rounded"
-                      onClick={() => setPreviewImage(img)}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm">{img.name}</span>
-                  </li>
-                ))}
+                {pageImages.map((img) => {
+                  const key = itemKey(img);
+                  return (
+                    <li
+                      key={key}
+                      className="flex items-center gap-3 rounded-md border border-[var(--outline-variant)] p-2"
+                    >
+                      <Checkbox
+                        checked={selectedIds.has(key)}
+                        onCheckedChange={() => toggleSelect(key)}
+                        aria-label={img.name}
+                      />
+                      <DatasetAnnotationThumb
+                        src={img.previewUrl}
+                        annotationData={annotationByImageId[key] ?? annotationByImageId[img.id]}
+                        showAnnotations={showAnnotations}
+                        fit="cover"
+                        className="size-12 shrink-0 rounded"
+                        onClick={() => setPreviewImage(img)}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate text-sm">{img.name}</span>
+                        {renderListExtra?.(img)}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </ScrollAreaFill>
@@ -574,7 +624,9 @@ export function ImageBrowseLayout({
         <BatchImagePreviewLightbox
           image={previewImage}
           showAnnotations={showAnnotations}
-          annotationData={annotationByImageId[previewImage.id]}
+          annotationData={
+            annotationByImageId[itemKey(previewImage)] ?? annotationByImageId[previewImage.id]
+          }
           onClose={() => setPreviewImage(null)}
         />
       ) : null}
@@ -586,12 +638,14 @@ export function ImageBrowseLayout({
         onConfirm={onTagConfirm}
       />
 
-      <BulkSplitDialog
-        open={splitDialogOpen}
-        onOpenChange={setSplitDialogOpen}
-        selectedCount={selectedIds.size}
-        onConfirm={onSplitConfirm}
-      />
+      {showSplitDialog ? (
+        <BulkSplitDialog
+          open={splitDialogOpen}
+          onOpenChange={setSplitDialogOpen}
+          selectedCount={selectedIds.size}
+          onConfirm={onSplitConfirm}
+        />
+      ) : null}
 
       <BulkDeleteDialog
         open={deleteDialogOpen}

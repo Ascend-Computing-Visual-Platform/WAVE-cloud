@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, startTransition } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { Link, useNavigate, type NavigateFunction } from "react-router-dom";
 import { toast } from "sonner";
 import { createDeployKey, listDeployKeys } from "@/api/deploy";
@@ -11,26 +13,26 @@ import type { DeployTab } from "./deployConfig";
 const DEPLOY_TYPE_CARDS: Array<{
   tab: DeployTab;
   icon: string;
-  title: string;
-  description: string;
+  titleKey: string;
+  descriptionKey: string;
 }> = [
   {
     tab: "overview",
     icon: "fa-bolt",
-    title: "Serverless API",
-    description: "GPU 推理，一次 API 调用即可运行所有模型与工作流。",
+    titleKey: "overview.serverlessTitle",
+    descriptionKey: "overview.serverlessDesc",
   },
   {
     tab: "dedicated",
     icon: "fa-server",
-    title: "专属部署",
-    description: "为你的工作负载提供私有云服务器。",
+    titleKey: "overview.dedicatedTitle",
+    descriptionKey: "overview.dedicatedDesc",
   },
   {
     tab: "batch",
     icon: "fa-layer-group",
-    title: "批处理",
-    description: "通过应用、CLI 或代码处理大批量数据。",
+    titleKey: "overview.batchTitle",
+    descriptionKey: "overview.batchDesc",
   },
 ];
 
@@ -39,9 +41,9 @@ function formatEditedAt(iso: string | null): string {
   const d = new Date(iso);
   const diff = Date.now() - d.getTime();
   const days = Math.floor(diff / (24 * 60 * 60 * 1000));
-  if (days < 1) return "今天";
-  if (days === 1) return "约 1 天前";
-  return `约 ${days} 天前`;
+  if (days < 1) return i18n.t("deploy:editedAt.today");
+  if (days === 1) return i18n.t("deploy:editedAt.oneDayAgo");
+  return i18n.t("deploy:editedAt.daysAgo", { count: days });
 }
 
 function buildDeployWorkflowColumns(
@@ -50,7 +52,7 @@ function buildDeployWorkflowColumns(
   return [
     {
       field: "name",
-      headerName: "名称",
+      headerName: i18n.t("deploy:columns.name"),
       flex: 1,
       minWidth: 200,
       renderCell: ({ row }) => (
@@ -73,7 +75,7 @@ function buildDeployWorkflowColumns(
     },
     {
       field: "updated_at",
-      headerName: "编辑时间",
+      headerName: i18n.t("deploy:columns.editedAt"),
       width: 128,
       valueFormatter: (v) => formatEditedAt(v as string | null),
     },
@@ -87,7 +89,7 @@ function buildDeployWorkflowColumns(
         <Button
           size="icon-sm"
           variant="tonal"
-          aria-label="部署"
+          aria-label={i18n.t("deploy:overview.deployAction")}
           onClick={(e) => {
             e.stopPropagation();
             void navigate(`/workflows/${row.url_slug}`);
@@ -101,6 +103,8 @@ function buildDeployWorkflowColumns(
 }
 
 export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: DeployTab) => void }) {
+  const { t } = useTranslation("deploy");
+  const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
   const [listTab, setListTab] = useState<"deployed" | "pending">("pending");
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
@@ -119,13 +123,13 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
       setWorkflows(wfs);
       setKeyCount(keys.length);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "加载部署数据失败");
+      toast.error(e instanceof Error ? e.message : t("overview.loadFailed"));
       setWorkflows([]);
       setKeyCount(0);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     startTransition(() => {
@@ -137,9 +141,9 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
     try {
       const k = await createDeployKey();
       await navigator.clipboard.writeText(k.key);
-      toast.success("API Key 已创建并复制到剪贴板");
+      toast.success(t("overview.keyCreated"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "创建 Key 失败");
+      toast.error(e instanceof Error ? e.message : t("overview.keyCreateFailed"));
     }
   }
 
@@ -148,7 +152,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
       <Card padding={false} className="overflow-hidden">
         <div className="relative flex flex-col">
           <div className="absolute right-4 top-4 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>每小时更新</span>
+            <span>{t("overview.hourlyUpdate")}</span>
             <i className="far fa-circle-info" aria-hidden />
           </div>
           <div className="flex flex-col items-center gap-3 pb-6 pt-14">
@@ -160,10 +164,10 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
                 <i className="fas fa-bolt text-3xl" aria-hidden />
               </div>
             </div>
-            <span className="text-base text-muted-foreground">成功运行次数</span>
+            <span className="text-base text-muted-foreground">{t("overview.successRuns")}</span>
           </div>
           <div className="flex h-28 items-center justify-center bg-muted/30 p-4">
-            <span className="text-xs text-muted-foreground">暂无数据</span>
+            <span className="text-xs text-muted-foreground">{t("overview.noData")}</span>
           </div>
         </div>
       </Card>
@@ -171,12 +175,12 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
       <Card className="deploy-help-banner relative overflow-hidden bg-primary/5">
         <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
           <span className="text-sm font-medium text-muted-foreground">
-            不确定该选哪种部署方式？
+            {t("overview.helpBanner")}
           </span>
           <Button variant="default" size="sm" className="gap-2" asChild>
             <Link to="/home">
               <i className="far fa-sparkles text-xs" aria-hidden />
-              询问 WAVE Agent
+              {t("overview.askAgent")}
             </Link>
           </Button>
         </div>
@@ -185,7 +189,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {DEPLOY_TYPE_CARDS.map((item) => (
           <Button
-            key={item.title}
+            key={item.titleKey}
             type="button"
             variant="ghost"
             className="h-auto w-full items-center justify-start gap-3 rounded-xl p-3 text-left"
@@ -195,8 +199,8 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               <i className={`far ${item.icon}`} aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-foreground">{item.title}</div>
-              <p className="text-xs text-muted-foreground">{item.description}</p>
+              <div className="text-sm font-medium text-foreground">{t(item.titleKey)}</div>
+              <p className="text-xs text-muted-foreground">{t(item.descriptionKey)}</p>
             </div>
             <i className="far fa-arrow-right shrink-0 text-sm text-muted-foreground" aria-hidden />
           </Button>
@@ -216,7 +220,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               onClick={() => setListTab("deployed")}
             >
               <i className="far fa-rocket" aria-hidden />
-              已部署
+              {t("overview.deployed")}
             </Button>
             <Button
               type="button"
@@ -228,21 +232,21 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               onClick={() => setListTab("pending")}
             >
               <i className="far fa-pause" aria-hidden />
-              尚未部署
+              {t("overview.notDeployed")}
             </Button>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="tonal" size="sm" className="gap-2" asChild>
               <a href="https://docs.roboflow.com" target="_blank" rel="noopener noreferrer">
                 <i className="far fa-book text-xs" aria-hidden />
-                文档
+                {tc("docs")}
               </a>
             </Button>
             <Button variant="tonal" size="sm" className="gap-2" onClick={() => void onCreateKey()}>
               API Key{keyCount > 0 ? ` (${keyCount})` : ""}
               <i className="far fa-copy text-xs" aria-hidden />
             </Button>
-            <Button size="icon-sm" variant="tonal" aria-label="新建部署" onClick={() => { void navigate("/workflows"); }}>
+            <Button size="icon-sm" variant="tonal" aria-label={t("overview.newDeploy")} onClick={() => { void navigate("/workflows"); }}>
               <i className="far fa-plus" aria-hidden />
             </Button>
           </div>
@@ -250,9 +254,9 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
 
         {listTab === "pending" ? (
           loading ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">加载中…</p>
+            <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
           ) : workflows.length === 0 ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">暂无工作流，请先创建工作流</p>
+            <p className="py-12 text-center text-sm text-muted-foreground">{t("overview.noWorkflows")}</p>
           ) : (
             <DataGrid
               rows={workflows}
@@ -264,7 +268,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
           )
         ) : (
           <p className="py-12 text-center text-sm text-muted-foreground">
-            暂无已部署项目（后端尚未记录部署状态）
+            {t("overview.noDeployedProjects")}
           </p>
         )}
       </div>

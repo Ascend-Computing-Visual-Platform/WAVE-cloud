@@ -32,6 +32,14 @@ export function VersionWizardSection({
 }) {
   const { t } = useTranslation("projects");
 
+  function handleToggle() {
+    if (collapsed) {
+      onEdit();
+    } else {
+      onCollapse?.();
+    }
+  }
+
   return (
     <Card
       data-section={step}
@@ -40,9 +48,10 @@ export function VersionWizardSection({
     >
       <CardHeader
         className={cn(
-          "px-4 pt-5 sm:px-6",
+          "cursor-pointer px-4 pt-5 select-none sm:px-6",
           collapsed ? (isLast ? "pb-6" : "pb-5") : "pb-2",
         )}
+        onClick={handleToggle}
       >
         <div className="flex gap-3">
           <Badge
@@ -67,7 +76,10 @@ export function VersionWizardSection({
                   variant="ghost"
                   size="xs"
                   className="h-7 shrink-0 gap-1 px-2 text-xs shadow-none"
-                  onClick={onEdit}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit();
+                  }}
                 >
                   <i className="far fa-pen" aria-hidden />
                   {t("versionsPage.edit")}
@@ -78,7 +90,10 @@ export function VersionWizardSection({
                   variant="ghost"
                   size="xs"
                   className="h-7 shrink-0 gap-1 px-2 text-xs shadow-none"
-                  onClick={onCollapse}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCollapse?.();
+                  }}
                 >
                   <i className="far fa-chevron-up" aria-hidden />
                   {t("versionsPage.collapse")}

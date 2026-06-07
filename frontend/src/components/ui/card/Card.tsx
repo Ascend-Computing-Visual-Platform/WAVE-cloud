@@ -51,12 +51,12 @@ export function Card({
 export function CardHeader({
   className,
   children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
+  ...props
+}: ComponentProps<"div">) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>{children}</div>
+    <div className={cn("flex flex-col gap-1.5", className)} {...props}>
+      {children}
+    </div>
   );
 }
 
