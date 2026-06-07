@@ -25,57 +25,25 @@ try:
 except ImportError:
     HAS_PIL = False
 
+from app.services.preprocessing_registry import PreprocessingMethodRegistry
+
 # ---------------------------------------------------------------------------
-# 预处理步骤验证
+# 预处理步骤验证（委托注册表，与前端 preprocessingTypes.ts 保持一致）
 # ---------------------------------------------------------------------------
 
-VALID_STEP_TYPES = {
-    "auto-orient",
-    "resize",
-    "grayscale",
-    "contrast",
-    "random-sample",
-    "tile",
-    "isolate",
-    "static-crop",
-    "dynamic-crop",
-    "remap",
-    "filter-null",
-    "filter-tags",
-}
-
-VALID_RESIZE_STRATEGIES = {"stretch", "fit", "fill"}
-VALID_CONTRAST_METHODS = {"clahe", "histeq"}
+VALID_STEP_TYPES = PreprocessingMethodRegistry.all_types()
+VALID_RESIZE_STRATEGIES = PreprocessingMethodRegistry.VALID_RESIZE_STRATEGIES
+VALID_CONTRAST_METHODS = PreprocessingMethodRegistry.VALID_CONTRAST_METHODS
 
 
 def validate_preprocessing_steps(steps: list[dict[str, Any]]) -> list[str]:
     """校验预处理步骤列表，返回错误信息列表（空 = 合法）。"""
-    errors: list[str] = []
-    for i, step in enumerate(steps):
-        step_type = step.get("type")
-        if not step_type:
-            errors.append(f"步骤 {i}: 缺少 type 字段")
-            continue
-        if step_type not in VALID_STEP_TYPES:
-            errors.append(f"步骤 {i}: 未知的预处理类型 '{step_type}'")
-            continue
-        if step_type == "resize":
-            w = step.get("width", 512)
-            h = step.get("height", 512)
-            strategy = step.get("strategy", "stretch")
-            if not (32 <= w <= 4096) or not (32 <= h <= 4096):
-                errors.append(f"步骤 {i}: resize 尺寸超出范围 [32, 4096]")
-            if strategy not in VALID_RESIZE_STRATEGIES:
-                errors.append(f"步骤 {i}: 未知的缩放策略 '{strategy}'")
-        if step_type == "contrast":
-            method = step.get("method", "clahe")
-            if method not in VALID_CONTRAST_METHODS:
-                errors.append(f"步骤 {i}: 未知的对比度方法 '{method}'")
-        if step_type == "random-sample":
-            ratio = step.get("ratio", 0.5)
-            if not (0.01 <= ratio <= 1.0):
-                errors.append(f"步骤 {i}: random-sample 比例超出范围 [0.01, 1.0]")
-    return errors
+    return PreprocessingMethodRegistry.validate_steps(steps)
+
+
+def build_preprocessing_training_pipeline(steps: list[dict[str, Any]]) -> str:
+    """根据预处理步骤列表生成训练脚本片段。"""
+    return PreprocessingMethodRegistry.build_training_pipeline(steps)
 
 
 # ---------------------------------------------------------------------------
