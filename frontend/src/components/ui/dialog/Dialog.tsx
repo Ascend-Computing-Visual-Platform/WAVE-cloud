@@ -50,6 +50,39 @@ function DialogOverlay({
   )
 }
 
+function DialogIconCloseButton({
+  className,
+  onClick,
+  asDialogClose = false,
+}: {
+  className?: string
+  onClick?: () => void
+  /** 作为 Radix Dialog Close 使用时关闭整个对话框 */
+  asDialogClose?: boolean
+}) {
+  const { t } = useTranslation("common")
+  const button = (
+    <button
+      type="button"
+      data-slot="dialog-close"
+      className={cn(
+        "absolute top-2 right-2 z-10 flex size-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-primary transition-colors hover:bg-[var(--state-hover)]",
+        className
+      )}
+      onClick={onClick}
+    >
+      <XIcon className="size-4" />
+      <span className="sr-only">{t("close")}</span>
+    </button>
+  )
+
+  if (asDialogClose && onClick == null) {
+    return <DialogPrimitive.Close asChild>{button}</DialogPrimitive.Close>
+  }
+
+  return button
+}
+
 function DialogContent({
   className,
   children,
@@ -58,7 +91,6 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
-  const { t } = useTranslation("common")
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -72,17 +104,7 @@ function DialogContent({
         {...props}
       >
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <button
-              type="button"
-              className="absolute top-2 right-2 z-10 flex size-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-primary transition-colors hover:bg-[var(--state-hover)]"
-            >
-              <XIcon className="size-4" />
-              <span className="sr-only">{t("close")}</span>
-            </button>
-          </DialogPrimitive.Close>
-        )}
+        {showCloseButton ? <DialogIconCloseButton asDialogClose /> : null}
       </DialogPrimitive.Content>
     </DialogPortal>
   )
@@ -165,6 +187,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogIconCloseButton,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
