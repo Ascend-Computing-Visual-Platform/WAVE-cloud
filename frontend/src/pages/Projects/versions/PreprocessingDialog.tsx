@@ -458,4 +458,3 @@ function drawRotatedPlaceholder(
   ctx.drawImage(temp, -w / 2, -h / 2);
   ctx.restore();
 }
-

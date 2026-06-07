@@ -57,8 +57,7 @@ class AugmentationMethodRegistry:
             group="image",
             default_params={},
             training_code=(
-                "k = random.randint(0, 3)\n"
-                "img, labels = rotate90k(img, labels, k)"
+                "k = random.randint(0, 3)\n" "img, labels = rotate90k(img, labels, k)"
             ),
         ),
         "crop": AugmentationMethod(
@@ -202,8 +201,7 @@ class AugmentationMethodRegistry:
             group="image",
             default_params={"std": 25},
             training_code=(
-                "std = params.get('std', 25)\n"
-                "img = add_gaussian_noise(img, std=std)"
+                "std = params.get('std', 25)\n" "img = add_gaussian_noise(img, std=std)"
             ),
         ),
         "cutout": AugmentationMethod(
@@ -447,9 +445,7 @@ class AugmentationMethodRegistry:
         elif step_type in {"saturation", "brightness", "exposure"}:
             r = step.get("range", 0.2)
             if not (0.05 <= r <= 1.0):
-                errors.append(
-                    f"步骤 {index}: {step_type} range 超出范围 [0.05, 1.0]"
-                )
+                errors.append(f"步骤 {index}: {step_type} range 超出范围 [0.05, 1.0]")
         elif step_type == "blur":
             k = step.get("max_kernel", 5)
             if not (3 <= k <= 15):

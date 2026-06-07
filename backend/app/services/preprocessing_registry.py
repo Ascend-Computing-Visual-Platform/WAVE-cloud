@@ -38,8 +38,7 @@ class PreprocessingMethodRegistry:
             implemented=True,
             default_params={},
             training_code=(
-                "from PIL import ImageOps\n"
-                "img = ImageOps.exif_transpose(img) or img"
+                "from PIL import ImageOps\n" "img = ImageOps.exif_transpose(img) or img"
             ),
         ),
         "resize": PreprocessingMethod(
@@ -284,9 +283,7 @@ class PreprocessingMethodRegistry:
             if step_type == "random-sample":
                 ratio = step.get("ratio", 0.5)
                 if not (0.01 <= ratio <= 1.0):
-                    errors.append(
-                        f"步骤 {i}: random-sample 比例超出范围 [0.01, 1.0]"
-                    )
+                    errors.append(f"步骤 {i}: random-sample 比例超出范围 [0.01, 1.0]")
         return errors
 
     @classmethod
