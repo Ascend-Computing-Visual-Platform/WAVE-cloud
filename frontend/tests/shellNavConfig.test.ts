@@ -26,7 +26,7 @@ describe("shellNavConfig", () => {
       (i) => !isNavMenu(i) && i.to === "/vision-events",
     );
     expect(vision).toBeDefined();
-    expect(SHELL_NAV_BOTTOM_ITEMS[0]?.to).toBe("/universe");
+    expect(SHELL_NAV_BOTTOM_ITEMS).toEqual([]);
     expect(i18n.t("nav:deploy")).toBe("部署");
   });
 });
