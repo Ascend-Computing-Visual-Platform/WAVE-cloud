@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,17 @@ import {
 } from "./openSourceCatalog";
 
 function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
+  const { t } = useTranslation("models");
   const navigate = useNavigate();
   const [variant, setVariant] = useState(model.variants?.[0] ?? "");
 
   function onUseModel() {
-    toast.success(`已选择 ${model.name}${variant ? ` (${variant})` : ""}`);
+    toast.success(
+      t("openSource.selected", {
+        name: model.name,
+        variant: variant ? ` (${variant})` : "",
+      }),
+    );
     void navigate("/workflows");
   }
 
@@ -77,7 +84,7 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
           onClick={onUseModel}
         >
           <i className="far fa-bolt text-xs" aria-hidden />
-          使用模型
+          {t("openSource.useModel")}
         </Button>
       </div>
     </article>
@@ -89,6 +96,7 @@ export function OpenSourceModelsSection({
 }: {
   showHeading?: boolean;
 }) {
+  const { t } = useTranslation("models");
   const [query, setQuery] = useState("");
   const [task, setTask] = useState<ModelTask | "all">("all");
 
@@ -110,15 +118,15 @@ export function OpenSourceModelsSection({
     <section className="space-y-6">
       {showHeading ? (
         <div>
-          <h2 className="text-lg font-medium text-foreground">开源模型</h2>
-          <p className="text-sm text-muted-foreground">由 WAVE 托管，可通过 API 直接调用。</p>
+          <h2 className="text-lg font-medium text-foreground">{t("openSource.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("openSource.subtitle")}</p>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
           type="search"
-          placeholder="搜索模型…"
+          placeholder={t("openSource.searchPlaceholder")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           size="sm"
@@ -127,7 +135,7 @@ export function OpenSourceModelsSection({
         <M3Select
           value={task}
           onValueChange={(v) => setTask(v as ModelTask | "all")}
-          prefix={<span className="text-muted-foreground">任务</span>}
+          prefix={<span className="text-muted-foreground">{t("openSource.taskPrefix")}</span>}
           triggerClassName="min-w-[140px]"
           options={MODEL_TASKS.map((taskKey) => ({
             value: taskKey,
@@ -137,7 +145,7 @@ export function OpenSourceModelsSection({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">没有匹配的模型</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">{t("openSource.noMatch")}</p>
       ) : (
         <StaggerList
           enabled={filtered.length > 0}
