@@ -15,7 +15,7 @@
 | `sakimidare` | sakimidare | 前端工程师 B | 1 | 周边页面：用户系统、历史记录、统计看板、Agent 对话 UI |
 | `PeacefulCloud` | PeacefulCloud | 后端工程师 A | 1 | RESTful API、任务队列、WebSocket 服务 |
 | `hyyqrzcjs09` | hyyqrzcjs09 | 后端工程师 B | 1 | 华为云全线对接：OBS / ModelArts / SWR / FunctionGraph |
-| `CHOCHdeveloper` | 肖赫 | 测试 & 部署工程师 | 1 | CI/CD、CCE 集群、Helm Chart、Prometheus 监控 |
+| `ichuan256` | ichuan256 | 测试 & 部署工程师 | 1 | CI/CD、CCE 集群、Helm Chart、Prometheus 监控 |
 
 ## 维护规则
 
