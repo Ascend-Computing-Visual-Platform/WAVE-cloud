@@ -39,7 +39,7 @@ export function ProjectPageEmptyState({
         <div className="flex flex-col items-center justify-center px-4 pt-6 sm:px-6 lg:items-start lg:justify-center lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-xl lg:mx-0">
             <p className="text-sm font-medium tracking-wide text-primary uppercase">{t("listEyebrow")}</p>
-            <h1 className="mt-2 text-3xl font-normal leading-tight text-foreground sm:text-4xl">
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight leading-tight text-foreground sm:text-3xl">
               {t("empty.title")}
             </h1>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">

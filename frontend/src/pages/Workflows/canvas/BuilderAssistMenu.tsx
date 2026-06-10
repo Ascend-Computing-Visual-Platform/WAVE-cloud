@@ -83,7 +83,7 @@ export function BuilderAssistMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-80 rounded-[var(--radius-lg)] p-1.5 shadow-none"
+        className="w-80 rounded-[var(--radius-lg)] bg-popover p-1.5 shadow-md"
       >
         <div className="px-2 py-1.5">
           <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">

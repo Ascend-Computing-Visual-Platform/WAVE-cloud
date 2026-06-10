@@ -100,19 +100,7 @@ export function WorkflowEditorPage() {
             className="mb-4 flex-shrink-0"
             aria-label={`${PRODUCT_NAME} Home`}
           >
-            <img
-              src="/images/logomark-purple.svg"
-              alt={PRODUCT_NAME}
-              className="h-6 w-6"
-              onError={(e) => {
-                const t = e.currentTarget;
-                t.style.display = "none";
-                const fallback = document.createElement("span");
-                fallback.className = "text-sm font-bold text-primary";
-                fallback.textContent = PRODUCT_NAME.charAt(0);
-                t.parentElement?.appendChild(fallback);
-              }}
-            />
+            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
           <div className="flex flex-col items-center gap-4">
             <Button
@@ -188,19 +176,7 @@ export function WorkflowEditorPage() {
             aria-label={t("home")}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
           >
-            <img
-              src="/images/logomark-purple.svg"
-              alt={PRODUCT_NAME}
-              className="h-6 w-6"
-              onError={(e) => {
-                const t = e.currentTarget;
-                t.style.display = "none";
-                const fallback = document.createElement("span");
-                fallback.className = "text-sm font-bold text-primary";
-                fallback.textContent = PRODUCT_NAME.charAt(0);
-                t.parentElement?.appendChild(fallback);
-              }}
-            />
+            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
           <Button
             type="button"

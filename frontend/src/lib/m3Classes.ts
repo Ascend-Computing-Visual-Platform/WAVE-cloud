@@ -10,8 +10,8 @@ export const m3 = {
     "rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] shadow-none",
   surfaceHigh: "bg-[var(--surface-container-high)]",
   surfaceHighest: "bg-[var(--surface-container-highest)]",
-  titleLg: "text-2xl font-normal tracking-tight text-foreground",
-  titleMd: "text-xl font-medium text-foreground",
+  titleLg: "text-2xl font-semibold tracking-tight text-foreground",
+  titleMd: "text-2xl font-semibold tracking-tight text-foreground",
   titleSm: "text-lg font-medium text-foreground",
   /** 表单字段标签（M3 Title Small） */
   fieldLabel: "text-sm font-medium text-foreground",

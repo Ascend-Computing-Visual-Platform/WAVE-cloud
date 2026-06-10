@@ -29,7 +29,7 @@ export function DeployPage() {
       <ScrollAreaFill className="min-h-0 flex-1 bg-background">
         <div className="px-4 pb-8 pt-4 md:px-10 md:pt-6">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-xl font-medium text-foreground">{t("title")}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
             <DeploySegmentNav active={tab} onChange={setTab} />
           </div>
 
