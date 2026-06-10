@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { listCopilotSessions } from "@/api/copilot";
 import type { CopilotSessionSummary } from "@/types/api";
@@ -20,7 +20,6 @@ export function HomeBottomPanel({
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [animKey, setAnimKey] = useState(0);
   const [animDir, setAnimDir] = useState<1 | -1>(1);
-  const prevTabRef = useRef<Tab>(tab);
 
   useEffect(() => {
     if (tab !== "conversations") return;
@@ -56,7 +55,6 @@ export function HomeBottomPanel({
     const tabOrder: Tab[] = ["conversations", "examples"];
     const dir = tabOrder.indexOf(next) > tabOrder.indexOf(tab) ? 1 : -1;
     setAnimDir(dir);
-    prevTabRef.current = tab;
     setAnimKey((k) => k + 1);
     setTab(next);
   }
@@ -121,7 +119,7 @@ export function HomeBottomPanel({
                   className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
                   onClick={() => onExampleSelect(ex.prompt)}
                 >
-                  <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-muted/50 w-full">
+                  <div className="relative aspect-video min-h-0 w-full shrink-0 overflow-hidden rounded-md bg-muted/50">
                     <img
                       src={ex.poster}
                       alt=""
