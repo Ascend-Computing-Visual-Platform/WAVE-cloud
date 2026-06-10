@@ -65,7 +65,8 @@ export function AgentChatHistory({
         docked
           ? "relative z-auto shadow-none md:w-68"
           : "fixed left-0 top-0 z-50 shadow-lg md:w-68",
-        !docked && "data-[state=open]:animate-[panelSlideIn_0.3s_cubic-bezier(0.16,1,0.3,1)_both] data-[state=closed]:animate-[panelSlideOut_0.3s_cubic-bezier(0.16,1,0.3,1)_both]",
+        !docked &&
+          "data-[state=open]:animate-[panelSlideIn_0.3s_cubic-bezier(0.16,1,0.3,1)_both] data-[state=closed]:animate-[panelSlideOut_0.3s_cubic-bezier(0.16,1,0.3,1)_both]",
       )}
       aria-label="对话历史"
     >
@@ -111,24 +112,24 @@ export function AgentChatHistory({
       </header>
       <ScrollAreaFill className="flex-1">
         <div className="p-3">
-        {loading && (
-          <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
-        )}
-        {!loading && sortedSessions.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">暂无历史对话</p>
-        )}
-        {!loading && sortedSessions.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {sortedSessions.map((s) => (
-              <HistorySessionRow
-                key={s.id}
-                session={s}
-                selected={s.id === currentId}
-                onOpen={handleSelect}
-              />
-            ))}
-          </div>
-        )}
+          {loading && (
+            <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
+          )}
+          {!loading && sortedSessions.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">暂无历史对话</p>
+          )}
+          {!loading && sortedSessions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {sortedSessions.map((s) => (
+                <HistorySessionRow
+                  key={s.id}
+                  session={s}
+                  selected={s.id === currentId}
+                  onOpen={handleSelect}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </ScrollAreaFill>
     </aside>
@@ -136,14 +137,14 @@ export function AgentChatHistory({
 
   if (docked) return panel;
 
-  // 非打开状态不渲染（关闭动画由 CSS animation-fill-mode: both 处理）
   if (!open) return null;
 
   return (
     <>
-      <div
+      <button
+        type="button"
         className="fixed inset-0 z-40 animate-[overlayFadeIn_0.3s_ease-out_both] bg-foreground/20"
-        aria-hidden
+        aria-label="关闭历史"
         onClick={onClose}
       />
       {panel}
