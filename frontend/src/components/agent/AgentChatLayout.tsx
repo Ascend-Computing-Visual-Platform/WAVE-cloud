@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PRODUCT_NAME } from "@/brand";
 import type { CopilotSessionDetail } from "@/types/api";
 import { AgentChatComposer } from "./AgentChatComposer";
 import { AgentChatHistory } from "./AgentChatHistory";
@@ -92,7 +91,7 @@ export function AgentChatLayout({
         {/* 桌面窄侧栏 */}
         <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
           <Link to="/home" aria-label="首页" className="mb-4 shrink-0">
-            <img src="/images/logomark-purple.svg" alt={PRODUCT_NAME} className="h-6 w-6" />
+            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
           <div className="flex flex-1 flex-col items-center justify-between gap-4 py-2">
             <div className="flex flex-col items-center gap-4">
@@ -124,8 +123,8 @@ export function AgentChatLayout({
         </div>
 
         <section className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
-          <header className="hidden h-12 shrink-0 items-center gap-2 bg-background px-4 md:flex">
-            <p className="flex-1 truncate text-sm font-normal text-foreground">{title}</p>
+          <header className="hidden shrink-0 items-center gap-4 bg-background px-4 py-3 md:flex">
+            <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-relaxed tracking-tight text-foreground">{title}</h1>
             <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
               <a href="mailto:support@wave.local" aria-label="Feedback">
                 <i className="far fa-comment-smile" aria-hidden />
@@ -169,7 +168,7 @@ export function AgentChatLayout({
           aria-label="首页"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
         >
-          <img src="/images/logomark-purple.svg" alt={PRODUCT_NAME} className="h-6 w-6" />
+          <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
         </Link>
         <button
           type="button"

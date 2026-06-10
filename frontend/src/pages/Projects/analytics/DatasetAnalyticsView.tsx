@@ -291,7 +291,7 @@ export function DatasetAnalyticsView({
               <i className="far fa-heart-pulse" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-foreground">Dataset Analytics</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Dataset Analytics</h1>
               <p className="text-xs text-muted-foreground">
                 Generated on {data.generatedAt}
               </p>

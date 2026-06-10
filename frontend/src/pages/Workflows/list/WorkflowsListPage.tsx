@@ -46,7 +46,7 @@ export function WorkflowsListPage() {
       <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4 pt-5 md:pt-8">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <h1 className="!m-0 text-xl font-medium text-foreground">{t("listPage.title")}</h1>
+            <h1 className="!m-0 text-2xl font-semibold tracking-tight text-foreground">{t("listPage.title")}</h1>
             <Button
               type="button"
               variant="ghost"

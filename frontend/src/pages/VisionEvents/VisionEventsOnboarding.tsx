@@ -580,7 +580,7 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
         <div className="flex min-h-full flex-col items-center justify-start px-4 pt-[clamp(5rem,18vh,9rem)] pb-[clamp(3rem,10vh,6rem)] md:px-6 lg:w-full lg:px-8">
           <div className="flex w-full max-w-6xl flex-col items-center gap-8 lg:gap-10">
             <div className="flex flex-col items-center gap-2 text-center">
-              <h1 className="text-3xl font-semibold text-foreground">{t("title")}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
               <p className="text-base text-foreground">
                 {t("subtitle")}
                 <a

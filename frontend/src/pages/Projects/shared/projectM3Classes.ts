@@ -16,7 +16,7 @@ export const pe = {
   segmentedTrack:
     "flex gap-0.5 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] p-1",
   segmentedItem:
-    "flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-full)] px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--state-hover)]",
+    "flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-full)] px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors",
   segmentedItemActive:
     "bg-card text-foreground shadow-sm ring-1 ring-[var(--outline-variant)]",
   /** M3 紧凑分段控件（工具栏 / 子 Tab；与 m3SegmentedClasses 同源） */

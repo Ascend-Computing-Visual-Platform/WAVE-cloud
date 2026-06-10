@@ -127,9 +127,7 @@ export function AgentChatMessages({
           )}
 
           {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
-            <div className="rounded-lg border border-border bg-muted/50 p-3">
-              <PlanCard pipelineConfig={session.pipeline_config} />
-            </div>
+            <PlanCard pipelineConfig={session.pipeline_config} />
           )}
 
           {session?.job_id && (

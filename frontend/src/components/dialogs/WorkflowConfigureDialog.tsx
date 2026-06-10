@@ -74,22 +74,21 @@ function WorkflowConfigureForm({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="absolute right-5 top-5 z-50"
-        aria-label="关闭"
-        onClick={() => onOpenChange(false)}
-      >
-        <i className="far fa-times" aria-hidden />
-      </Button>
-
-      <div className="shrink-0 border-b border-border p-6">
-        <DialogTitle className="m-0 flex items-center pr-8 text-lg font-medium text-foreground">
+      <div className="flex shrink-0 items-center justify-between border-b border-border p-6">
+        <DialogTitle className="m-0 flex items-center text-lg font-medium text-foreground">
           <i className="far fa-gear pr-2 text-muted-foreground" aria-hidden />
           Configure Workflow
         </DialogTitle>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label="关闭"
+          onClick={() => onOpenChange(false)}
+        >
+          <i className="far fa-times" aria-hidden />
+        </Button>
       </div>
 
       <div className="flex flex-1 flex-col justify-center p-6 pb-8">
