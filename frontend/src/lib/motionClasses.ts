@@ -9,8 +9,8 @@ export const motionOverlayBackdrop = [
 
 /** Radix 锚定浮层（Popover / Dropdown / Select / Tooltip） */
 export const motionOverlayContent = [
-  "shadow-none",
   motionDuration,
+  "ease-out",
   "data-[side=bottom]:slide-in-from-top-10 data-[side=left]:slide-in-from-right-10",
   "data-[side=right]:slide-in-from-left-10 data-[side=top]:slide-in-from-bottom-10",
   "data-[side=bottom]:data-closed:slide-out-to-top-10 data-[side=left]:data-closed:slide-out-to-right-10",

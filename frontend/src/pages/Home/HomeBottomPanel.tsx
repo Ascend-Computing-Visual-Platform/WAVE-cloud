@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { listCopilotSessions } from "@/api/copilot";
 import type { CopilotSessionSummary } from "@/types/api";
@@ -18,6 +18,9 @@ export function HomeBottomPanel({
   const [tab, setTab] = useState<Tab>("conversations");
   const [sessions, setSessions] = useState<CopilotSessionSummary[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [animKey, setAnimKey] = useState(0);
+  const [animDir, setAnimDir] = useState<1 | -1>(1);
+  const prevTabRef = useRef<Tab>(tab);
 
   useEffect(() => {
     if (tab !== "conversations") return;
@@ -48,10 +51,20 @@ export function HomeBottomPanel({
     void navigate(`/copilot?session=${encodeURIComponent(id)}`);
   }
 
+  function switchTab(next: Tab) {
+    if (next === tab) return;
+    const tabOrder: Tab[] = ["conversations", "examples"];
+    const dir = tabOrder.indexOf(next) > tabOrder.indexOf(tab) ? 1 : -1;
+    setAnimDir(dir);
+    prevTabRef.current = tab;
+    setAnimKey((k) => k + 1);
+    setTab(next);
+  }
+
   return (
     <div
       className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-xl bg-muted/30 p-4",
+        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-xl bg-card p-4 shadow-[0_-4px_24px_-4px_var(--border)]",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -61,7 +74,7 @@ export function HomeBottomPanel({
             size="xs"
             variant={tab === "conversations" ? "tonal" : "ghost"}
             className="rounded-full px-4"
-            onClick={() => setTab("conversations")}
+            onClick={() => switchTab("conversations")}
           >
             对话记录
           </Button>
@@ -70,7 +83,7 @@ export function HomeBottomPanel({
             size="xs"
             variant={tab === "examples" ? "tonal" : "ghost"}
             className="rounded-full px-4"
-            onClick={() => setTab("examples")}
+            onClick={() => switchTab("examples")}
           >
             示例
           </Button>
@@ -89,71 +102,78 @@ export function HomeBottomPanel({
         ) : null}
       </div>
 
-      <div className="flex min-h-48 flex-col sm:min-h-64">
-        {tab === "examples" && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-  {EXAMPLE_SOLUTIONS.map((ex) => (
-    <Button
-      key={ex.id}
-      type="button"
-      variant="ghost"
-      // 关键改动 1：加上 min-w-0，防止 Button 被 Flex 子元素无限撑宽
-      className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-primary/10 p-2 text-left transition-colors hover:bg-primary/20"
-      onClick={() => onExampleSelect(ex.prompt)}
-    >
-      <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-primary/10 w-full">
-        <img
-          src={ex.poster}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-        />
-      </div>
+      <div className="relative flex min-h-48 flex-col overflow-hidden sm:min-h-64">
+        <div
+          key={animKey}
+          className={cn(
+            "flex min-h-48 flex-1 flex-col sm:min-h-64",
+            "animate-[tabSlideIn_0.35s_cubic-bezier(0.16,1,0.3,1)_both]",
+          )}
+          style={{ "--tab-dir": animDir } as React.CSSProperties}
+        >
+          {tab === "examples" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {EXAMPLE_SOLUTIONS.map((ex) => (
+                <Button
+                  key={ex.id}
+                  type="button"
+                  variant="ghost"
+                  className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
+                  onClick={() => onExampleSelect(ex.prompt)}
+                >
+                  <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-muted/50 w-full">
+                    <img
+                      src={ex.poster}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+                    />
+                  </div>
 
-      {/* 关键改动 2：加上 min-w-0 或 w-full，让文字容器有明确边界，这样 truncate 才会生效 */}
-      <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
-        <p className="truncate text-sm font-medium text-foreground">
-          {ex.title}
-        </p>
-        <p className="line-clamp-2 text-xs text-muted-foreground">
-          {ex.description}
-        </p>
-      </div>
-    </Button>
-  ))}
-</div>
-        )}
+                  <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {ex.title}
+                    </p>
+                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                      {ex.description}
+                    </p>
+                  </div>
+                </Button>
+              ))}
+            </div>
+          )}
 
-        {tab === "conversations" && (
-          <div className="flex min-h-48 flex-col sm:min-h-64">
-            {loadingSessions && (
-              <p className="py-8 text-center text-sm text-muted-foreground">加载对话记录…</p>
-            )}
-            {sessionsError && (
-              <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
-                  <>
-                    Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
-                    <code>OPENAI_API_KEY</code>（见项目文档 copilot.md）。
-                  </>
-                ) : (
-                  sessionsError
-                )}
-              </div>
-            )}
-            {!loadingSessions && !sessionsError && sessions?.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                暂无历史对话，在上方输入框开始构建。
-              </p>
-            )}
-            {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {sessions.map((s) => (
-                  <ConversationCard key={s.id} session={s} onOpen={openSession} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          {tab === "conversations" && (
+            <div className="flex min-h-48 flex-col sm:min-h-64">
+              {loadingSessions && (
+                <p className="py-8 text-center text-sm text-muted-foreground">加载对话记录…</p>
+              )}
+              {sessionsError && (
+                <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
+                    <>
+                      Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
+                      <code>OPENAI_API_KEY</code>（见项目文档 copilot.md）。
+                    </>
+                  ) : (
+                    sessionsError
+                  )}
+                </div>
+              )}
+              {!loadingSessions && !sessionsError && sessions?.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  暂无历史对话，在上方输入框开始构建。
+                </p>
+              )}
+              {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {sessions.map((s) => (
+                    <ConversationCard key={s.id} session={s} onOpen={openSession} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

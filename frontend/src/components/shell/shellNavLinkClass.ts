@@ -86,7 +86,7 @@ export function shellListItemClass(options?: {
   return cn(
     shellListItemBase,
     "bg-transparent text-[var(--menu-list-item-fg)]",
-    "hover:text-[var(--menu-list-item-hover-fg)]",
+    "hover:bg-[var(--state-hover)] hover:text-[var(--menu-list-item-hover-fg)]",
     "hover:[&_i]:text-[var(--menu-list-item-hover-fg)]",
     "focus-visible:text-[var(--menu-list-item-hover-fg)]",
     "focus-visible:[&_i]:text-[var(--menu-list-item-hover-fg)]",

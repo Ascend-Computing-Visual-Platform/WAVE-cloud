@@ -206,7 +206,7 @@ export function ImageBrowseLayout({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
             <div className="flex flex-row items-center gap-2.5 pt-1">
               <i className="far fa-images text-xl text-foreground" aria-hidden />
-              <h1 className="m-0 text-2xl font-semibold text-foreground">{t("datasetPage.title")}</h1>
+              <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">{t("datasetPage.title")}</h1>
               <Button
                 type="button"
                 variant="ghost"

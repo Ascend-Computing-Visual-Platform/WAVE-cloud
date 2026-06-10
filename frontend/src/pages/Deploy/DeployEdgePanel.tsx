@@ -27,32 +27,33 @@ export function DeployEdgePanel() {
   const { t } = useTranslation("deploy");
   const { t: tw } = useTranslation("workflows");
 
-  function statusChip(status: DeviceRow["status"]) {
-    if (status === "running") {
+  const columns: GridColDef<DeviceRow>[] = useMemo(() => {
+    function statusChip(status: DeviceRow["status"]) {
+      if (status === "running") {
+        return (
+          <Chip color="muted" className="gap-1 bg-secondary text-secondary-foreground">
+            <i className="fas fa-play text-[10px]" aria-hidden />
+            {t("status.running")}
+          </Chip>
+        );
+      }
+      if (status === "paused") {
+        return (
+          <Chip color="muted" className="gap-1">
+            <i className="fas fa-pause text-[10px]" aria-hidden />
+            {t("status.paused")}
+          </Chip>
+        );
+      }
       return (
-        <Chip color="muted" className="gap-1 bg-secondary text-secondary-foreground">
-          <i className="fas fa-play text-[10px]" aria-hidden />
-          {t("status.running")}
+        <Chip color="muted" className="gap-1 text-destructive">
+          <i className="fas fa-stop text-[10px]" aria-hidden />
+          {t("status.stopped")}
         </Chip>
       );
     }
-    if (status === "paused") {
-      return (
-        <Chip color="muted" className="gap-1">
-          <i className="fas fa-pause text-[10px]" aria-hidden />
-          {t("status.paused")}
-        </Chip>
-      );
-    }
-    return (
-      <Chip color="muted" className="gap-1 text-destructive">
-        <i className="fas fa-stop text-[10px]" aria-hidden />
-        {t("status.stopped")}
-      </Chip>
-    );
-  }
 
-  const columns: GridColDef<DeviceRow>[] = useMemo(() => [
+    return [
     {
       field: "status",
       headerName: t("columns.status"),
@@ -64,7 +65,8 @@ export function DeployEdgePanel() {
     { field: "container", headerName: t("columns.container"), width: 120 },
     { field: "version", headerName: t("columns.version"), width: 80 },
     { field: "updated", headerName: t("columns.updatedAt"), width: 120 },
-  ], [t]);
+  ];
+  }, [t]);
 
   return (
     <div className="relative flex flex-col gap-4">
