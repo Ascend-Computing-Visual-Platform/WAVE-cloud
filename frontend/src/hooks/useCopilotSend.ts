@@ -5,7 +5,7 @@ import {
   sendCopilotMessage,
   streamCopilotMessage,
 } from "@/api/copilot";
-import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
+import type { CopilotSessionDetail } from "@/types/api";
 
 export function useCopilotSend(initialSessionId?: string | null) {
   const [session, setSession] = useState<CopilotSessionDetail | null>(null);
@@ -70,7 +70,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
                 id: `local-${Date.now()}`,
                 role: "user",
                 content: { text },
-              } as CopilotMessageItem,
+              },
             ],
           }
         : prev,

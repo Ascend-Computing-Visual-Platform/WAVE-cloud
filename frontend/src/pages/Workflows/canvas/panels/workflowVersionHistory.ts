@@ -1,4 +1,5 @@
 import { getSessionUsername } from "@/lib/sessionUser";
+import { getApiStoredValueOr, setApiStoredValue, hydrateApiStoredValue } from "@/lib/apiStorage";
 
 export type WorkflowVersionEntry = {
   id: string;
@@ -8,30 +9,30 @@ export type WorkflowVersionEntry = {
   snapshot: string;
 };
 
-const STORAGE_PREFIX = "wave-workflow-versions:";
+const STORAGE_PREFIX = "workflow.versions:";
 export const WORKFLOW_HISTORY_VISIBLE_LIMIT = 3;
 
-function storageKey(slug: string) {
+function prefKey(slug: string) {
   return `${STORAGE_PREFIX}${slug}`;
 }
 
+function isValidVersionArray(value: unknown): value is WorkflowVersionEntry[] {
+  return Array.isArray(value);
+}
+
+/** Hydrate workflow versions from backend (call once on workflow load). */
+export function hydrateWorkflowVersions(slug: string): Promise<WorkflowVersionEntry[] | null> {
+  return hydrateApiStoredValue<WorkflowVersionEntry[]>(prefKey(slug), (v) =>
+    isValidVersionArray(v) ? v : null,
+  );
+}
+
 export function getWorkflowVersions(slug: string): WorkflowVersionEntry[] {
-  try {
-    const raw = localStorage.getItem(storageKey(slug));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as WorkflowVersionEntry[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return getApiStoredValueOr<WorkflowVersionEntry[]>(prefKey(slug), []);
 }
 
 function writeWorkflowVersions(slug: string, entries: WorkflowVersionEntry[]) {
-  try {
-    localStorage.setItem(storageKey(slug), JSON.stringify(entries));
-  } catch {
-    /* ignore */
-  }
+  setApiStoredValue(prefKey(slug), entries);
 }
 
 export function appendWorkflowVersion(

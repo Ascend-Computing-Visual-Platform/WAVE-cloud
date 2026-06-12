@@ -6,6 +6,20 @@ import type { PendingConnectionSource, RFNodeData } from "@/types/workflow";
 export { GHOST_NODE_ID };
 export type { PendingConnectionSource };
 export const GHOST_EDGE_ID = "e-pending-connection";
+export const GHOST_EDGE_SPLIT_TAIL_ID = "e-pending-connection-tail";
+
+const GHOST_EDGE_IDS = new Set([GHOST_EDGE_ID, GHOST_EDGE_SPLIT_TAIL_ID]);
+
+/** 占位/待选块连线：不显示连线上插入、删除控件。 */
+export function isTransientWorkflowEdge(
+  edge: Pick<Edge, "id" | "source" | "target">,
+): boolean {
+  return (
+    GHOST_EDGE_IDS.has(edge.id) ||
+    edge.source === GHOST_NODE_ID ||
+    edge.target === GHOST_NODE_ID
+  );
+}
 
 export function stripGhostFromFlow(
   nodes: Node<RFNodeData>[],
@@ -15,11 +29,21 @@ export function stripGhostFromFlow(
     nodes: nodes.filter((n) => n.id !== GHOST_NODE_ID),
     edges: edges.filter(
       (e) =>
-        e.id !== GHOST_EDGE_ID &&
+        !GHOST_EDGE_IDS.has(e.id) &&
         e.source !== GHOST_NODE_ID &&
         e.target !== GHOST_NODE_ID,
     ),
   };
+}
+
+export function selectSingleWorkflowNode(
+  nodes: Node<RFNodeData>[],
+  nodeId: string,
+): Node<RFNodeData>[] {
+  return nodes.map((node) => ({
+    ...node,
+    selected: node.id === nodeId,
+  }));
 }
 
 export function ghostAnchorPosition(flowPoint: XYPosition): XYPosition {
@@ -70,28 +94,57 @@ export function flowMidpoint(
   };
 }
 
+export type SplitEdgeEndpoints = {
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+};
+
+const ghostEdgeStyle = { stroke: "#9ca3af", strokeDasharray: "6 4" };
+
+export function createGhostEdgesForEdgeSplit(edge: Edge): Edge[] {
+  return [
+    {
+      id: GHOST_EDGE_ID,
+      source: edge.source,
+      target: GHOST_NODE_ID,
+      sourceHandle: edge.sourceHandle ?? undefined,
+      animated: true,
+      style: ghostEdgeStyle,
+    },
+    {
+      id: GHOST_EDGE_SPLIT_TAIL_ID,
+      source: GHOST_NODE_ID,
+      target: edge.target,
+      targetHandle: edge.targetHandle ?? undefined,
+      animated: true,
+      style: ghostEdgeStyle,
+    },
+  ];
+}
+
 export function addWorkflowBlockSplitEdge(
   nodes: Node<RFNodeData>[],
   edges: Edge[],
   {
-    edgeId,
+    endpoints,
     type,
     label,
     position,
     newId,
   }: {
-    edgeId: string;
+    endpoints: SplitEdgeEndpoints;
     type: string;
     label: string;
     position: XYPosition;
     newId: string;
   },
 ): { nodes: Node<RFNodeData>[]; edges: Edge[] } | null {
-  const edge = edges.find((e) => e.id === edgeId);
-  if (!edge || edge.id === GHOST_EDGE_ID) return null;
+  const { source, target, sourceHandle, targetHandle } = endpoints;
+  if (!source || !target || source === target) return null;
 
   const { nodes: baseNodes, edges: baseEdges } = stripGhostFromFlow(nodes, edges);
-  const without = baseEdges.filter((e) => e.id !== edgeId);
   const nextNodes = baseNodes.filter((n) => n.id !== EMPTY_ID);
   nextNodes.push({
     id: newId,
@@ -99,21 +152,22 @@ export function addWorkflowBlockSplitEdge(
     position,
     data: createStepNodeData({ type, label }),
   });
-  without.push(
+  const nextEdges = [...baseEdges];
+  nextEdges.push(
     {
-      id: `e-${edge.source}-${newId}`,
-      source: edge.source,
+      id: `e-${source}-${newId}`,
+      source,
       target: newId,
-      sourceHandle: edge.sourceHandle,
+      sourceHandle: sourceHandle ?? undefined,
     },
     {
-      id: `e-${newId}-${edge.target}`,
+      id: `e-${newId}-${target}`,
       source: newId,
-      target: edge.target,
-      targetHandle: edge.targetHandle,
+      target,
+      targetHandle: targetHandle ?? undefined,
     },
   );
-  return { nodes: nextNodes, edges: without };
+  return { nodes: nextNodes, edges: nextEdges };
 }
 
 export function createGhostNodeForEdgeSplit(
@@ -146,14 +200,12 @@ export function addWorkflowBlockAt(
     position,
     connectFrom,
     newId,
-    outputId,
   }: {
     type: string;
     label: string;
     position: XYPosition;
     connectFrom: string;
     newId: string;
-    outputId: string;
   },
 ): { nodes: Node<RFNodeData>[]; edges: Edge[] } {
   const { nodes: baseNodes, edges: baseEdges } = stripGhostFromFlow(nodes, edges);
@@ -173,15 +225,6 @@ export function addWorkflowBlockAt(
     source: connectFrom,
     target: newId,
   });
-
-  const stepCount = nextNodes.filter((n) => isWorkflowStepNode(n)).length;
-  if (stepCount === 1) {
-    nextEdges.push({
-      id: `e-${newId}-out`,
-      source: newId,
-      target: outputId,
-    });
-  }
 
   return { nodes: nextNodes, edges: nextEdges };
 }

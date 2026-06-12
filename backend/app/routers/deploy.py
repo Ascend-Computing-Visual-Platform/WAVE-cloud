@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.db_models import User
 from app.dependencies import get_current_user
+from app.services.huawei_cloud import integration_status
 
 router = APIRouter()
 
@@ -35,6 +36,14 @@ def create_deploy_key(
     entry = {"id": secrets.token_hex(8), "key": key, "label": "Default"}
     _api_keys.setdefault(user.id, []).append(entry)
     return {"ok": True, "data": entry}
+
+
+@router.get("/cloud/status")
+def get_cloud_status(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": integration_status()}
 
 
 @router.post("/inference")

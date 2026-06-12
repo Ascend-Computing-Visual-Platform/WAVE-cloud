@@ -1,4 +1,5 @@
-# 提交前手动跑完整本地 CI（含 pre-commit + 与 GitHub Actions 一致的测试/构建）。
+# 提交前手动跑完整本地 CI（pre-commit lint + 与 GitHub Actions 一致的 test/build/pytest）。
+# 日常 git push 也可依赖：pre-commit install --hook-type pre-push
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $RepoRoot
@@ -15,7 +16,7 @@ python -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRU
 python -m pre_commit run --all-files
 
 Set-Location (Join-Path $RepoRoot "frontend")
-npm ci
+npm ci --ignore-scripts
 npm run test
 npm run build
 if (-not (Test-Path (Join-Path $RepoRoot "frontend\dist\index.html"))) {

@@ -12,8 +12,12 @@ export type ProjectSummary = {
   workspace_id: string;
   name: string;
   type: string;
+  visibility?: "public" | "private";
+  description?: string | null;
   cover_url?: string | null;
+  folder_id?: number | null;
   updated_at: string;
+  created_at?: string;
 };
 
 /** 与 ProjectSummary 同构，供团队权限等页面使用 */

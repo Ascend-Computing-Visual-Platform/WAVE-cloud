@@ -1,19 +1,22 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/Chip";
+import { Chip } from "@/components/ui/chip";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   deleteWorkflowVersion,
   formatDraftSavedDetail,
   formatDraftSavedTitle,
   getWorkflowVersions,
+  hydrateWorkflowVersions,
   WORKFLOW_HISTORY_VISIBLE_LIMIT,
   type WorkflowVersionEntry,
 } from "./workflowVersionHistory";
@@ -31,8 +34,17 @@ export function WorkflowHistoryPanel({
   onRestore: (entry: WorkflowVersionEntry) => void;
   className?: string;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const [tab, setTab] = useState<TabId>("versions");
   const [versionTick, setVersionTick] = useState(0);
+
+  // Hydrate workflow versions from backend on mount
+  useEffect(() => {
+    void hydrateWorkflowVersions(workflowUrl).then(() => {
+      setVersionTick((n) => n + 1);
+    });
+  }, [workflowUrl]);
 
   const allVersions = useMemo(
     () => getWorkflowVersions(workflowUrl),
@@ -57,32 +69,32 @@ export function WorkflowHistoryPanel({
         className,
       )}
       role="dialog"
-      aria-label="Workflow history"
+      aria-label={t("workflowHistory")}
     >
       <div className="flex items-center justify-between px-4 py-3">
         <h3 className="flex items-center text-lg font-semibold text-foreground">
-          History
+          {t("history")}
           <button
             type="button"
             className="ml-2 cursor-pointer"
-            onClick={() => notifyComingSoon("升级套餐")}
+            onClick={() => toast.info(`${t("upgradePlan")} - 功能开发中`)}
           >
             <Chip
               color="muted"
               className="gap-1 bg-amber-500/15 text-amber-800 ring-amber-500/30 dark:text-amber-200"
             >
               <i className="fas fa-lock text-[10px]" aria-hidden />
-              Upgrade
+              {tc("upgrade")}
             </Chip>
           </button>
         </h3>
         <button
           type="button"
           className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label="Close history"
+          aria-label={t("closeHistory")}
           onClick={onClose}
         >
-          <i className="fal fa-times text-base" aria-hidden />
+          <i className="fas fa-times text-base" aria-hidden />
         </button>
       </div>
 
@@ -104,17 +116,16 @@ export function WorkflowHistoryPanel({
           onClick={() => setTab("versions")}
         >
           <i className="far fa-history text-xs" aria-hidden />
-          Versions
+          {t("versions")}
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {tab === "versions" ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4" role="tabpanel">
+          <ScrollAreaFill className="flex min-h-0 flex-1 flex-col" role="tabpanel">
+            <div className="flex flex-col p-4">
             {visibleVersions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No saved versions yet. Use Save to create a history entry.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("noSavedVersions")}</p>
             ) : (
               <div className="space-y-2">
                 {visibleVersions.map((entry) => (
@@ -135,25 +146,23 @@ export function WorkflowHistoryPanel({
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="font-semibold text-foreground">
-                    Upgrade for Full History
+                    {t("upgradeForFullHistory")}
                   </span>
                   <p className="text-sm text-muted-foreground">
-                    On this plan, only your three most recently saved versions appear in
-                    history.
+                    {t("upgradePlanHistoryHint")}
                     {hiddenCount > 0
-                      ? ` ${hiddenCount} older save${hiddenCount === 1 ? "" : "s"} remain hidden until you upgrade.`
-                      : " Older saves still exist but stay hidden until you upgrade."}
+                      ? ` ${t("upgradeHiddenCount", { count: hiddenCount })}`
+                      : ` ${t("upgradeOlderSavesHidden")}`}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Upgrade for full workflow version history, renaming, and publishing from
-                    history.{" "}
+                    {t("upgradeFeaturesHint")}{" "}
                     <a
                       href="https://docs.roboflow.com/workflows/manage-workflow-versions"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline-offset-2 hover:underline"
                     >
-                      Learn more
+                      {tc("learnMore")}
                     </a>
                   </p>
                 </div>
@@ -161,14 +170,15 @@ export function WorkflowHistoryPanel({
                   type="button"
                   size="sm"
                   className="gap-1.5"
-                  onClick={() => notifyComingSoon("升级套餐")}
+                  onClick={() => toast.info(`${t("upgradePlan")} - 功能开发中`)}
                 >
                   <i className="far fa-arrow-up text-xs" aria-hidden />
-                  Upgrade
+                  {tc("upgrade")}
                 </Button>
               </div>
             </div>
-          </div>
+            </div>
+          </ScrollAreaFill>
         ) : null}
       </div>
     </div>
@@ -184,6 +194,9 @@ function VersionRow({
   onRestore: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
+
   return (
     <div className="flex items-center justify-between rounded-lg border border-border p-3">
       <div className="min-w-0 pr-2">
@@ -193,7 +206,9 @@ function VersionRow({
         <p className="text-xs text-foreground/80">
           {formatDraftSavedDetail(entry.savedAt)}
         </p>
-        <p className="text-xs italic text-muted-foreground">Saved by {entry.savedBy}</p>
+        <p className="text-xs italic text-muted-foreground">
+          {t("savedBy", { name: entry.savedBy })}
+        </p>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -202,18 +217,18 @@ function VersionRow({
             variant="ghost"
             size="icon-xs"
             className="shrink-0 rounded-full"
-            aria-label="Version actions"
+            aria-label={t("versionActions")}
           >
-            <i className="fal fa-ellipsis-v text-muted-foreground" aria-hidden />
+            <i className="fas fa-ellipsis-v text-muted-foreground" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-36">
-          <DropdownMenuItem onClick={onRestore}>Restore this version</DropdownMenuItem>
+          <DropdownMenuItem onClick={onRestore}>{t("restoreThisVersion")}</DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
             onClick={onDelete}
           >
-            Delete
+            {tc("delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

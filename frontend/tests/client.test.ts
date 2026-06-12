@@ -1,7 +1,10 @@
 import type { AxiosResponse } from "axios";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEnvelope } from "@/types/api";
-import { extractTierRequiredPayload, resolveApiBase, unwrapApi } from "@/api/client";
+import { api, extractTierRequiredPayload, resolveApiBase, unwrapApi } from "@/api/client";
+import { listDatasets } from "@/api/datasets";
+
+const originalAdapter = api.defaults.adapter;
 
 describe("unwrapApi", () => {
   it("returns data when ok is true", async () => {
@@ -60,5 +63,32 @@ describe("resolveApiBase", () => {
   it("passes through custom base URL", () => {
     vi.stubEnv("VITE_API_BASE", "https://api.example.com/v1");
     expect(resolveApiBase()).toBe("https://api.example.com/v1");
+  });
+});
+
+describe("API collection paths", () => {
+  const requestedUrls: Array<string | undefined> = [];
+
+  beforeEach(() => {
+    requestedUrls.length = 0;
+    api.defaults.adapter = (config) => {
+      requestedUrls.push(config.url);
+      return Promise.resolve({
+        config,
+        data: { ok: true, data: [] },
+        headers: {},
+        status: 200,
+        statusText: "OK",
+      });
+    };
+  });
+
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+  });
+
+  it("uses the backend canonical datasets path to avoid auth-dropping redirects", async () => {
+    await expect(listDatasets()).resolves.toEqual([]);
+    expect(requestedUrls).toEqual(["/datasets"]);
   });
 });

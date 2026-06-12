@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,9 @@ export function NewConversationDialog({
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("agent");
+  const { t: tc } = useTranslation("common");
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
@@ -33,7 +37,7 @@ export function NewConversationDialog({
           variant="ghost"
           size="icon-sm"
           className="absolute right-4 top-4 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          aria-label="关闭"
+          aria-label={tc("close")}
           onClick={() => onOpenChange(false)}
         >
           <i className="far fa-times text-sm" aria-hidden />
@@ -47,9 +51,11 @@ export function NewConversationDialog({
             <i className="far fa-comment-slash text-lg" />
           </div>
           <AlertDialogTitle className="w-full text-center text-lg font-semibold text-foreground">
-            开始新对话�?          </AlertDialogTitle>
+            {t("newConversation.title")}
+          </AlertDialogTitle>
           <AlertDialogDescription className="max-w-md text-center text-base text-muted-foreground">
-            这将开启与 Agent 的全新对话。当前工作流不会发生改变�?          </AlertDialogDescription>
+            {t("newConversation.description")}
+          </AlertDialogDescription>
         </AlertDialogHeader>
 
         <AlertDialogFooter
@@ -59,7 +65,7 @@ export function NewConversationDialog({
           )}
         >
           <AlertDialogCancel variant="tonal" size="default" className="min-h-10 flex-1">
-            保留当前对话
+            {t("newConversation.keep")}
           </AlertDialogCancel>
           <AlertDialogAction
             size="default"
@@ -69,7 +75,7 @@ export function NewConversationDialog({
               onOpenChange(false);
             }}
           >
-            开始新对话
+            {t("newConversation.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

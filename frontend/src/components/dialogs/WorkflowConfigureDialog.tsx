@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 
 function slugifySegment(value: string): string {
   return value
@@ -75,22 +74,21 @@ function WorkflowConfigureForm({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="absolute right-5 top-5 z-50"
-        aria-label="关闭"
-        onClick={() => onOpenChange(false)}
-      >
-        <i className="far fa-times" aria-hidden />
-      </Button>
-
-      <div className="shrink-0 border-b border-border p-6">
-        <DialogTitle className="m-0 flex items-center pr-8 text-lg font-medium text-foreground">
+      <div className="flex shrink-0 items-center justify-between border-b border-border p-6">
+        <DialogTitle className="m-0 flex items-center text-lg font-medium text-foreground">
           <i className="far fa-gear pr-2 text-muted-foreground" aria-hidden />
           Configure Workflow
         </DialogTitle>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label="关闭"
+          onClick={() => onOpenChange(false)}
+        >
+          <i className="far fa-times" aria-hidden />
+        </Button>
       </div>
 
       <div className="flex flex-1 flex-col justify-center p-6 pb-8">
@@ -133,7 +131,7 @@ function WorkflowConfigureForm({
                 variant="ghost"
                 size="sm"
                 className="inline-flex items-center"
-                onClick={() => notifyComingSoon("移动工作流位置")}
+                onClick={() => toast.info("移动工作流位置 - 功能开发中")}
               >
                 <i className="far fa-folder mr-1" aria-hidden />
                 Move
@@ -144,7 +142,7 @@ function WorkflowConfigureForm({
           <button
             type="button"
             className="mt-2 self-start bg-transparent text-sm font-medium text-primary transition-colors hover:underline"
-            onClick={() => notifyComingSoon("旧版编辑器")}
+            onClick={() => toast.info("旧版编辑器 - 功能开发中")}
           >
             Use legacy editor
           </button>

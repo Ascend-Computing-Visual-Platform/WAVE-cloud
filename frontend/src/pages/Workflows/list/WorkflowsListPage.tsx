@@ -1,14 +1,15 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
+import { SearchInput } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StaggerItem, StaggerList } from "@/components/ui/motion";
 import { WorkflowListCard } from "./WorkflowListCard";
 import { WorkflowListTable, WorkflowListTableSkeleton } from "./WorkflowListTable";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { useWorkflowsList } from "./useWorkflowsList";
 
 type ViewMode = "grid" | "list";
@@ -17,6 +18,7 @@ const TOOLBAR_LABEL_BTN =
   "min-w-[7.25rem] justify-center gap-1.5 px-4 [&>span]:max-w-[5.5rem] [&>span]:truncate";
 
 export function WorkflowsListPage() {
+  const { t } = useTranslation("workflows");
   const [view, setView] = useState<ViewMode>("grid");
   const username = getSessionUsername();
   const avatarUrl = localStorage.getItem("avatar_url");
@@ -39,23 +41,22 @@ export function WorkflowsListPage() {
   const staggerEnabled = !loading && filtered.length > 0;
 
   return (
-    <div className="flex h-full w-full flex-col gap-2 overflow-y-auto bg-background px-6 md:px-8">
+    <ScrollAreaFill className="flex h-full w-full flex-col gap-2 bg-background">
+      <div className="flex flex-col gap-2 px-6 md:px-8">
       <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4 pt-5 md:pt-8">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <h1 className="!m-0 text-xl font-medium text-foreground">工作流</h1>
+            <h1 className="!m-0 text-2xl font-semibold tracking-tight text-foreground">{t("listPage.title")}</h1>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground"
-              aria-label="工作流帮助"
-              title="工作流帮助"
-              onClick={() =>
-                toast.info("工作流：用自然语言生成步骤，在 Preview 试运行，在 Editor 编辑并保存。")
-              }
+              aria-label={t("tips.workflowListHelp")}
+              title={t("tips.workflowListHelp")}
+              onClick={() => toast.info(t("tips.listHelpToast"))}
             >
-              <i className="far fa-question-circle" aria-hidden />
+              <i className="far fa-info-circle" aria-hidden />
             </Button>
           </div>
           <div className="flex flex-1 flex-row flex-wrap items-center justify-end gap-2">
@@ -75,7 +76,7 @@ export function WorkflowsListPage() {
               <Link to="/workspace-settings/members">
                 <i className="far fa-user-plus text-[10px]" aria-hidden />
                 <span className="hidden max-w-[4.5rem] truncate text-xs font-medium sm:inline">
-                  邀请成员
+                  {t("listPage.inviteMembers")}
                 </span>
               </Link>
             </Button>
@@ -83,27 +84,21 @@ export function WorkflowsListPage() {
         </div>
 
         <div className="z-30 flex flex-wrap items-center gap-2">
-          <label className="relative flex items-center">
-            <i
-              className="far fa-search pointer-events-none absolute left-3 text-sm text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              className="h-10 w-full rounded-full pl-9 sm:w-80"
-              placeholder="按名称、ID 或 URL 搜索"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
+          <SearchInput
+            id="workflows-search"
+            containerClassName="sm:w-80"
+            placeholder={t("listPage.searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
           <Button
             type="button"
             variant="outline"
             size="icon"
             className="shrink-0"
-            aria-label="新建文件夹"
-            title="新建文件夹"
-            onClick={() => notifyComingSoon("工作流文件夹")}
+            aria-label={t("tips.newFolder")}
+            title={t("tips.newFolder")}
+            onClick={() => toast.info(t("tips.newFolderToast"))}
           >
             <i className="far fa-folder-plus text-sm" aria-hidden />
           </Button>
@@ -112,7 +107,10 @@ export function WorkflowsListPage() {
             variant="outline"
             size="sm"
             className={TOOLBAR_LABEL_BTN}
-            onClick={() => notifyComingSoon("模板库")}
+            onClick={() => {
+              toast.info("模板库 - 正在加载预设模板...");
+              void handleCreate();
+            }}
           >
             <i className="far fa-network-wired shrink-0" aria-hidden />
             <span>探索模板</span>
@@ -158,21 +156,23 @@ export function WorkflowsListPage() {
         </div>
 
         {selectedCount > 0 ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
             <span className="text-sm font-medium text-foreground">已选 {selectedCount} 项</span>
-            <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
-              取消选择
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => void handleBatchDelete()}
-            >
-              <i className="far fa-trash text-xs" aria-hidden />
-              删除所选
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={clearSelection}>
+                取消选择
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => void handleBatchDelete()}
+              >
+                <i className="far fa-trash text-xs" aria-hidden />
+                删除所选
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -183,7 +183,7 @@ export function WorkflowsListPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 pb-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-[217px] w-full rounded-md" />
+              <Skeleton key={i} className="h-54.25 w-full rounded-md" />
             ))}
           </div>
         )
@@ -218,6 +218,7 @@ export function WorkflowsListPage() {
       ) : (
         <WorkflowListTable workflows={filtered} />
       )}
-    </div>
+      </div>
+    </ScrollAreaFill>
   );
 }

@@ -9,6 +9,7 @@ from app.database import Base
 from app.db_models import (
     Project,
     SavedWorkflow,
+    SystemLog,
     Workspace,
     WorkspaceMember,
     WorkspaceTierConfig,
@@ -89,6 +90,7 @@ _TRAINING_JOB_MISSING_COLUMNS = {
 # Columns added to saved_workflows after the initial schema
 _SAVED_WORKFLOW_MISSING_COLUMNS = {
     "url_slug": "VARCHAR(256)",
+    "deleted_at": "DATETIME",
 }
 
 
@@ -152,6 +154,131 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
     logger.info("saved_workflows_schema_updated", added_columns=list(missing.keys()))
 
 
+def ensure_project_collaborators_schema(engine: Engine) -> None:
+    """Align project_collaborators with db_models (Alembic uses added_at, not created_at)."""
+    cols = _table_columns(engine, "project_collaborators")
+    if not cols:
+        return
+
+    with engine.begin() as conn:
+        if "created_at" in cols and "added_at" not in cols:
+            logger.warning(
+                "renaming_column",
+                table="project_collaborators",
+                from_column="created_at",
+                to_column="added_at",
+            )
+            conn.execute(
+                text(
+                    "ALTER TABLE project_collaborators "
+                    "RENAME COLUMN created_at TO added_at"
+                )
+            )
+        elif "added_at" not in cols:
+            logger.warning(
+                "adding_column",
+                table="project_collaborators",
+                column="added_at",
+            )
+            conn.execute(
+                text(
+                    "ALTER TABLE project_collaborators ADD COLUMN added_at "
+                    "DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL"
+                )
+            )
+
+
+_PROJECT_PREVIEW_MISSING_COLUMNS = {
+    "label_config_xml": "TEXT",
+    "preview_default_image_key": "VARCHAR(512)",
+}
+
+
+def ensure_project_preview_schema(engine: Engine) -> None:
+    """Add preview-related columns to projects table."""
+    cols = _table_columns(engine, "projects")
+    if not cols:
+        return
+
+    missing = {
+        col: dtype
+        for col, dtype in _PROJECT_PREVIEW_MISSING_COLUMNS.items()
+        if col not in cols
+    }
+    if not missing:
+        return
+
+    with engine.begin() as conn:
+        for col, dtype in missing.items():
+            logger.warning(
+                "adding_column",
+                table="projects",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col} {dtype}"))
+
+    logger.info("project_preview_schema_updated", added_columns=list(missing.keys()))
+
+
+_PROJECT_TRASH_MISSING_COLUMNS = {
+    "original_folder_path": "TEXT",
+}
+
+_PROJECT_FOLDER_TRASH_MISSING_COLUMNS = {
+    "deleted_at": "DATETIME",
+    "deleted_by": "INTEGER",
+}
+
+
+def ensure_project_trash_schema(engine: Engine) -> None:
+    """Add trash/restore columns for projects and project_folders (SQLite dev volumes)."""
+    project_cols = _table_columns(engine, "projects")
+    if project_cols:
+        missing = {
+            col: dtype
+            for col, dtype in _PROJECT_TRASH_MISSING_COLUMNS.items()
+            if col not in project_cols
+        }
+        if missing:
+            with engine.begin() as conn:
+                for col, dtype in missing.items():
+                    logger.warning(
+                        "adding_column",
+                        table="projects",
+                        column=col,
+                        action="ALTER TABLE ADD COLUMN",
+                    )
+                    conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col} {dtype}"))
+            logger.info(
+                "project_trash_schema_updated", added_columns=list(missing.keys())
+            )
+
+    folder_cols = _table_columns(engine, "project_folders")
+    if folder_cols:
+        missing = {
+            col: dtype
+            for col, dtype in _PROJECT_FOLDER_TRASH_MISSING_COLUMNS.items()
+            if col not in folder_cols
+        }
+        if missing:
+            with engine.begin() as conn:
+                for col, dtype in missing.items():
+                    logger.warning(
+                        "adding_column",
+                        table="project_folders",
+                        column=col,
+                        action="ALTER TABLE ADD COLUMN",
+                    )
+                    conn.execute(
+                        text(f"ALTER TABLE project_folders ADD COLUMN {col} {dtype}")
+                    )
+            logger.info(
+                "project_folder_trash_schema_updated",
+                added_columns=list(missing.keys()),
+            )
+
+
 def ensure_tier_schema(engine: Engine) -> None:
     """Add plan_tier to workspaces and create workspace_tier_config if needed."""
     ws_cols = _table_columns(engine, "workspaces")
@@ -209,3 +336,67 @@ def ensure_tier_schema(engine: Engine) -> None:
             )
         )
     logger.info("workspace_tier_config_backfill_done")
+
+
+def ensure_system_logs_schema(engine: Engine) -> None:
+    """Create system_logs table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("system_logs"):
+        return
+    Base.metadata.create_all(bind=engine, tables=[SystemLog.__table__])
+    logger.info("system_logs_table_created")
+
+
+def ensure_project_versions_schema(engine: Engine) -> None:
+    """Create project_versions table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("project_versions"):
+        return
+    from app.db_models import ProjectVersion
+
+    Base.metadata.create_all(bind=engine, tables=[ProjectVersion.__table__])
+    logger.info("project_versions_table_created")
+
+
+# Columns added to dataset_images after the initial schema
+_DATASET_IMAGE_MISSING_COLUMNS = {
+    "tags_json": "TEXT",
+    "meta_json": "TEXT",
+    "split": "VARCHAR(32)",
+    "is_empty": "BOOLEAN DEFAULT 0",
+}
+
+
+def ensure_dataset_images_schema(engine: Engine) -> None:
+    """Add tags/metadata/split/is_empty columns to dataset_images table."""
+    cols = _table_columns(engine, "dataset_images")
+    if not cols:
+        return
+
+    missing = {
+        col: dtype
+        for col, dtype in _DATASET_IMAGE_MISSING_COLUMNS.items()
+        if col not in cols
+    }
+    if not missing:
+        return
+
+    with engine.begin() as conn:
+        for col, dtype in missing.items():
+            logger.warning(
+                "adding_column",
+                table="dataset_images",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(text(f"ALTER TABLE dataset_images ADD COLUMN {col} {dtype}"))
+
+    logger.info("dataset_images_schema_updated", added_columns=list(missing.keys()))
+
+
+def ensure_user_preferences_schema(engine: Engine) -> None:
+    """Create user_preferences table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("user_preferences"):
+        return
+    from app.db_models import UserPreference
+
+    Base.metadata.create_all(bind=engine, tables=[UserPreference.__table__])
+    logger.info("user_preferences_table_created")

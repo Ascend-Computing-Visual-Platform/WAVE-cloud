@@ -6,13 +6,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
 import {
   saveBuilderAssistMode,
   type BuilderAssistMode,
 } from "./builderAssist";
-
-export type { BuilderAssistMode } from "./builderAssist";
 
 const MODES: {
   id: BuilderAssistMode;
@@ -55,7 +52,7 @@ export function BuilderAssistMenu({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const active = MODES.find((m) => m.id === mode) ?? MODES[2]!;
+  const active = MODES.find((m) => m.id === mode) ?? MODES[2];
 
   useEffect(() => {
     saveBuilderAssistMode(mode);
@@ -86,7 +83,7 @@ export function BuilderAssistMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-80 rounded-[var(--radius-lg)] p-1.5 shadow-none"
+        className="w-80 rounded-[var(--radius-lg)] bg-popover p-1.5 shadow-md"
       >
         <div className="px-2 py-1.5">
           <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">

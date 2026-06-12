@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { openProductFeedback } from "@/lib/uiFeedback";
 import { sendWorkflowChat } from "@/api/workflowChat";
 import { useChatStore } from "@/stores/chatStore";
 import { useWorkflowStore } from "@/stores/workflowStore";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessageList } from "./ChatMessageList";
 
@@ -13,6 +15,8 @@ export function ChatPanel({
 }: {
   workflowTitle?: string;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const { messages, addMessage } = useChatStore();
   const workflow = useWorkflowStore((s) => s.workflow);
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
@@ -56,7 +60,7 @@ export function ChatPanel({
         if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
       } catch (e) {
         if (controller.signal.aborted) return;
-        toast.error(e instanceof Error ? e.message : "Send failed");
+        toast.error(e instanceof Error ? e.message : tc("sendFailed"));
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
@@ -64,7 +68,7 @@ export function ChatPanel({
         }
       }
     },
-    [addMessage, busy, setWorkflow, workflow],
+    [addMessage, busy, setWorkflow, tc, workflow],
   );
 
   useEffect(() => {
@@ -94,16 +98,16 @@ export function ChatPanel({
           variant="ghost"
           size="sm"
           className="relative shrink-0 shadow-none"
-          aria-label="Feedback"
+          aria-label={tc("feedback")}
           onClick={openProductFeedback}
         >
           <i className="far fa-comment-smile" aria-hidden />
-          <span>Feedback</span>
+          <span>{tc("feedback")}</span>
         </Button>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+        <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
           <ChatMessageList
             messages={messages}
             busy={busy}
@@ -113,13 +117,13 @@ export function ChatPanel({
             }}
           />
           <div ref={scrollEndRef} className="h-0" />
-        </div>
+        </ScrollAreaFill>
 
         <ChatComposer
           value={input}
           onChange={setInput}
           busy={busy}
-          placeholder="Enter text..."
+          placeholder={t("enterText")}
           onSend={() => void send(input)}
           onStop={busy ? stop : undefined}
         />

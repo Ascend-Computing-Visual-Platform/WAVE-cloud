@@ -1,31 +1,40 @@
-import { LayoutGroup } from "framer-motion";
 import { Fragment } from "react";
-import { NavLinkItem } from "./NavLinkItem";
-import { NavMenuItem } from "./NavMenuItem";
-import { NavSectionLabel } from "./NavSectionLabel";
-import { isNavMenu, SHELL_NAV_BOTTOM_ITEMS, SHELL_NAV_SECTIONS } from "./shellNavConfig";
+import { useTranslation } from "react-i18next";
+import { ShellNavLinkItem } from "./ShellNavLinkItem";
+import { ShellNavMenuItem } from "./ShellNavMenuItem";
+import { ShellNavSectionLabel } from "./ShellNavSectionLabel";
+import {
+  isNavMenu,
+  SHELL_NAV_BOTTOM_ITEMS,
+  SHELL_NAV_SECTIONS,
+  WORKSPACE_SETTINGS_NAV,
+} from "./shellNavConfig";
 
-export function ShellNavLinks() {
+export function ShellNavLinks({ includeWorkspaceSettings = true }: { includeWorkspaceSettings?: boolean }) {
+  const { t } = useTranslation("nav");
+
   return (
-    <LayoutGroup id="shell-nav">
     <>
-      {SHELL_NAV_SECTIONS.map((section) => (
-        <Fragment key={section.title ?? "global"}>
-          {section.title ? <NavSectionLabel>{section.title}</NavSectionLabel> : null}
+      {SHELL_NAV_SECTIONS.map((section, idx) => (
+        <Fragment key={section.titleKey ?? `section-${idx}`}>
+          {section.titleKey ? <ShellNavSectionLabel>{t(section.titleKey)}</ShellNavSectionLabel> : null}
           {section.items.map((item) =>
             isNavMenu(item) ? (
-              <NavMenuItem
-                key={item.label}
-                label={item.label}
+              <ShellNavMenuItem
+                key={item.labelKey}
+                label={t(item.labelKey)}
                 icon={item.icon}
-                items={item.items}
+                items={item.items.map((sub) => ({
+                  ...sub,
+                  label: t(sub.labelKey),
+                }))}
                 matchPaths={item.matchPaths}
               />
             ) : (
-              <NavLinkItem
-                key={`${item.to}-${item.label}`}
+              <ShellNavLinkItem
+                key={`${item.to}-${item.labelKey}`}
                 to={item.to}
-                label={item.label}
+                label={t(item.labelKey)}
                 icon={item.icon}
                 end={item.end}
                 matchPaths={item.matchPaths}
@@ -35,15 +44,27 @@ export function ShellNavLinks() {
         </Fragment>
       ))}
       {SHELL_NAV_BOTTOM_ITEMS.map((item) => (
-        <NavLinkItem
+        <ShellNavLinkItem
           key={item.to}
           to={item.to}
-          label={item.label}
+          label={t(item.labelKey)}
           icon={item.icon}
           end={item.end}
         />
       ))}
+      {includeWorkspaceSettings ? (
+        <ShellNavMenuItem
+          label={t(WORKSPACE_SETTINGS_NAV.labelKey)}
+          icon={WORKSPACE_SETTINGS_NAV.icon}
+          menuTitle={t("workspaceSettingsMenuTitle")}
+          panelVariant="account"
+          matchPaths={WORKSPACE_SETTINGS_NAV.matchPaths}
+          items={WORKSPACE_SETTINGS_NAV.items.map((sub) => ({
+            ...sub,
+            label: t(sub.labelKey),
+          }))}
+        />
+      ) : null}
     </>
-    </LayoutGroup>
   );
 }

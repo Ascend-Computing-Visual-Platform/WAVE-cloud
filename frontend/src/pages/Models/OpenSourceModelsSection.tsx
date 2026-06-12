@@ -1,17 +1,12 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/Chip";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { StaggerItem, StaggerList } from "@/components/motion/StaggerList";
+import { M3Select } from "@/components/ui/select";
+import { StaggerItem, StaggerList } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 import {
   MODEL_TASKS,
@@ -22,22 +17,28 @@ import {
 } from "./openSourceCatalog";
 
 function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
+  const { t } = useTranslation("models");
   const navigate = useNavigate();
   const [variant, setVariant] = useState(model.variants?.[0] ?? "");
 
   function onUseModel() {
-    toast.success(`已选择 ${model.name}${variant ? ` (${variant})` : ""}`);
-    navigate("/workflows");
+    toast.success(
+      t("openSource.selected", {
+        name: model.name,
+        variant: variant ? ` (${variant})` : "",
+      }),
+    );
+    void navigate("/workflows");
   }
 
   const iconClass = model.iconBrand ? `fa-brands ${model.icon}` : `far ${model.icon}`;
 
   return (
-    <article className="group/card flex flex-col justify-between rounded-lg bg-[var(--surface-container-high)] p-4 transition-colors hover:bg-[var(--state-active)]">
+    <article className="group/card flex flex-col justify-between rounded-lg bg-primary/5 p-4 transition-colors hover:bg-primary/10">
       <div>
         <div className="flex items-center gap-3.5">
           <div
-            className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted/50 transition-colors group-hover/card:bg-muted/70"
+            className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-primary/10 transition-colors group-hover/card:bg-primary/20"
             aria-hidden
           >
             <div
@@ -68,28 +69,22 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
       </div>
       <div className={cn("mt-4 flex items-center gap-2", !model.variants && "justify-stretch")}>
         {model.variants ? (
-          <Select value={variant} onValueChange={setVariant}>
-            <SelectTrigger size="sm" className="h-9 flex-1 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {model.variants.map((v) => (
-                <SelectItem key={v} value={v}>
-                  {v}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <M3Select
+            value={variant}
+            onValueChange={setVariant}
+            triggerClassName="h-9 flex-1 text-xs"
+            options={model.variants.map((v) => ({ value: v, label: v }))}
+          />
         ) : null}
         <Button
           type="button"
-          variant="outline"
+          variant="default"
           size="sm"
-          className={cn("gap-1.5 border-primary text-primary hover:bg-secondary", model.variants ? "shrink-0" : "w-full")}
+          className={cn("gap-1.5", model.variants ? "shrink-0" : "w-full")}
           onClick={onUseModel}
         >
           <i className="far fa-bolt text-xs" aria-hidden />
-          使用模型
+          {t("openSource.useModel")}
         </Button>
       </div>
     </article>
@@ -101,6 +96,7 @@ export function OpenSourceModelsSection({
 }: {
   showHeading?: boolean;
 }) {
+  const { t } = useTranslation("models");
   const [query, setQuery] = useState("");
   const [task, setTask] = useState<ModelTask | "all">("all");
 
@@ -122,36 +118,34 @@ export function OpenSourceModelsSection({
     <section className="space-y-6">
       {showHeading ? (
         <div>
-          <h2 className="text-lg font-medium text-foreground">开源模型</h2>
-          <p className="text-sm text-muted-foreground">由 WAVE 托管，可通过 API 直接调用。</p>
+          <h2 className="text-lg font-medium text-foreground">{t("openSource.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("openSource.subtitle")}</p>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
           type="search"
-          placeholder="搜索模型…"
+          placeholder={t("openSource.searchPlaceholder")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-9 max-w-xs text-sm"
+          size="sm"
+          className="max-w-xs"
         />
-        <Select value={task} onValueChange={(v) => setTask(v as ModelTask | "all")}>
-          <SelectTrigger size="sm" className="h-9 min-w-[140px] gap-2 text-sm">
-            <span className="text-muted-foreground">任务</span>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MODEL_TASKS.map((t) => (
-              <SelectItem key={t} value={t}>
-                {TASK_LABELS[t]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <M3Select
+          value={task}
+          onValueChange={(v) => setTask(v as ModelTask | "all")}
+          prefix={<span className="text-muted-foreground">{t("openSource.taskPrefix")}</span>}
+          triggerClassName="min-w-[140px]"
+          options={MODEL_TASKS.map((taskKey) => ({
+            value: taskKey,
+            label: TASK_LABELS[taskKey],
+          }))}
+        />
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">没有匹配的模型</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">{t("openSource.noMatch")}</p>
       ) : (
         <StaggerList
           enabled={filtered.length > 0}

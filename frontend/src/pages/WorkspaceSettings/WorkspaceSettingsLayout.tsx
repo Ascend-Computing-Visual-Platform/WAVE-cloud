@@ -1,21 +1,13 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { WORKSPACE_SETTINGS_SIDEBAR_LINKS } from "@/components/shell/shellNavConfig";
 import type { WorkspaceSummary } from "@/types/workspace";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
-
-const workspaceSubLinks = [
-  { label: "Plan & Billing", key: "plan" },
-  { label: "Usage", key: "usage" },
-  { label: "Team Members", path: "members" },
-  { label: "API Keys", key: "api" },
-  { label: "Third Party Keys", key: "thirdparty" },
-  { label: "Project Settings", key: "project-settings" },
-  { label: "Audit Logs", key: "audit-logs" },
-  { label: "Trash", path: "trash" },
-] as const;
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const settingsNavHeadingClass =
   "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
@@ -30,6 +22,7 @@ function settingsNavClass(selected: boolean) {
 }
 
 export function WorkspaceSettingsLayout() {
+  const { t } = useTranslation("workspace");
   const location = useLocation();
   const navigate = useNavigate();
   const activeSlug = getActiveWorkspaceId();
@@ -52,42 +45,44 @@ export function WorkspaceSettingsLayout() {
 
   function openWorkspace(slug: string) {
     setActiveWorkspaceId(slug);
-    navigate("/workspace-settings/members");
+    void navigate("/workspace-settings/members");
   }
 
   return (
     <div
       id="content"
-      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] bg-background"
+      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] overflow-hidden bg-background"
     >
-      <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border bg-card p-4">
+      <ScrollAreaFill className="h-full min-h-0 border-r border-border bg-card p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <h2 className={settingsNavHeadingClass}>User Account</h2>
+            <h2 className={settingsNavHeadingClass}>{t("userAccount")}</h2>
             <NavLink
               to="/workspace-settings/account"
               className={({ isActive }) => settingsNavClass(isActive)}
             >
-              Login &amp; Security
+              {t("loginSecurity")}
             </NavLink>
           </div>
 
           <div className="flex flex-col gap-1">
-            <h2 className={settingsNavHeadingClass}>Workspace</h2>
+            <h2 className={settingsNavHeadingClass}>{t("workspaceSection")}</h2>
             {workspaces.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-muted-foreground">暂无工作区</p>
+              <p className="px-3 py-2 text-sm text-muted-foreground">{t("noWorkspaces")}</p>
             ) : (
               workspaces.map((ws) => {
                 const selected = !isAccountPage && activeSlug === ws.slug;
                 return (
-                  <button
+                  <Button
                     key={ws.id}
                     type="button"
-                    className={settingsNavClass(selected)}
+                    variant={selected ? "secondary" : "ghost"}
+                    size="sm"
+                    className="h-auto w-full justify-start rounded-full px-4 py-2 font-normal shadow-none"
                     onClick={() => openWorkspace(ws.slug)}
                   >
                     <span className="block truncate">{ws.name}</span>
-                  </button>
+                  </Button>
                 );
               })
             )}
@@ -95,34 +90,25 @@ export function WorkspaceSettingsLayout() {
 
           {activeSlug && !isAccountPage ? (
             <div className="flex flex-col gap-1 border-t border-border pt-4">
-              {workspaceSubLinks.map((item) =>
-                "path" in item ? (
-                  <NavLink
-                    key={item.label}
-                    to={`/workspace-settings/${item.path}`}
-                    className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
-                  >
-                    {item.label}
-                  </NavLink>
-                ) : (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={cn(settingsNavClass(false), "pl-6")}
-                    onClick={() => notifyComingSoon(item.label)}
-                  >
-                    {item.label}
-                  </button>
-                ),
-              )}
+              {WORKSPACE_SETTINGS_SIDEBAR_LINKS.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.to}
+                  className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
+                >
+                  {t(item.workspaceLabelKey)}
+                </NavLink>
+              ))}
             </div>
           ) : null}
         </nav>
-      </aside>
+      </ScrollAreaFill>
 
-      <main className="min-h-0 min-w-0 overflow-y-auto">
-        <Outlet />
-      </main>
+      <ScrollAreaFill className="h-full min-h-0 min-w-0 bg-background">
+        <main className="min-h-full">
+          <Outlet />
+        </main>
+      </ScrollAreaFill>
     </div>
   );
 }

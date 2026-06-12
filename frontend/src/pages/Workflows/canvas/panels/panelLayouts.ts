@@ -1,24 +1,29 @@
-import { loadStoredNumber, saveStoredNumber } from "@/lib/persistedState";
+import { getApiStoredValueOr, setApiStoredValue, hydrateApiStoredValue } from "@/lib/apiStorage";
 
 /* —— Run sidebar width —— */
 
-const RUN_WIDTH_KEY = "wave-workflow-run-panel-width";
+const RUN_WIDTH_KEY = "workflow.runPanelWidth";
 
 export const WORKFLOW_RUN_PANEL_DEFAULT_WIDTH = 420;
 export const WORKFLOW_RUN_PANEL_MIN_WIDTH = 320;
 export const WORKFLOW_RUN_PANEL_MAX_WIDTH = 640;
 
+export function hydrateWorkflowPanelLayouts(): void {
+  void hydrateApiStoredValue<number>(RUN_WIDTH_KEY);
+  void hydrateApiStoredValue<WorkflowJsonPanelLayout>(JSON_LAYOUT_KEY);
+  void hydrateApiStoredValue<WorkflowJsonPanelLayout>(JSON_INSPECTOR_LAYOUT_KEY);
+}
+
 export function loadWorkflowRunPanelWidth(): number {
-  return loadStoredNumber(
-    RUN_WIDTH_KEY,
-    WORKFLOW_RUN_PANEL_DEFAULT_WIDTH,
+  const value = getApiStoredValueOr<number>(RUN_WIDTH_KEY, WORKFLOW_RUN_PANEL_DEFAULT_WIDTH);
+  return Math.max(
     WORKFLOW_RUN_PANEL_MIN_WIDTH,
-    WORKFLOW_RUN_PANEL_MAX_WIDTH,
+    Math.min(value, WORKFLOW_RUN_PANEL_MAX_WIDTH),
   );
 }
 
 export function saveWorkflowRunPanelWidth(width: number) {
-  saveStoredNumber(RUN_WIDTH_KEY, width);
+  setApiStoredValue(RUN_WIDTH_KEY, width);
 }
 
 export function clampWorkflowRunPanelWidth(width: number, max: number): number {
@@ -30,7 +35,7 @@ export function clampWorkflowRunPanelWidth(width: number, max: number): number {
 
 /* —— JSON floating panel position —— */
 
-const JSON_LAYOUT_KEY = "wave-workflow-json-panel-layout";
+const JSON_LAYOUT_KEY = "workflow.jsonPanelLayout";
 
 export type WorkflowJsonPanelLayout = {
   x: number;
@@ -51,6 +56,17 @@ const JSON_MIN_HEIGHT = 180;
 const JSON_MAX_WIDTH_RATIO = 0.92;
 const JSON_MAX_HEIGHT_RATIO = 0.88;
 
+function isValidLayout(value: unknown): value is WorkflowJsonPanelLayout {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.x === "number" &&
+    typeof v.y === "number" &&
+    typeof v.width === "number" &&
+    typeof v.height === "number"
+  );
+}
+
 export function clampWorkflowJsonPanelLayout(
   layout: WorkflowJsonPanelLayout,
   bounds: { width: number; height: number },
@@ -66,33 +82,32 @@ export function clampWorkflowJsonPanelLayout(
 }
 
 export function loadWorkflowJsonPanelLayout(): WorkflowJsonPanelLayout {
-  try {
-    const raw = localStorage.getItem(JSON_LAYOUT_KEY);
-    if (!raw) return { ...WORKFLOW_JSON_PANEL_DEFAULT };
-    const parsed = JSON.parse(raw) as Partial<WorkflowJsonPanelLayout>;
-    if (
-      typeof parsed.x === "number" &&
-      typeof parsed.y === "number" &&
-      typeof parsed.width === "number" &&
-      typeof parsed.height === "number"
-    ) {
-      return {
-        x: parsed.x,
-        y: parsed.y,
-        width: parsed.width,
-        height: parsed.height,
-      };
-    }
-  } catch {
-    /* ignore */
-  }
+  const cached = getApiStoredValueOr<WorkflowJsonPanelLayout | null>(JSON_LAYOUT_KEY, null);
+  if (cached && isValidLayout(cached)) return cached;
   return { ...WORKFLOW_JSON_PANEL_DEFAULT };
 }
 
 export function saveWorkflowJsonPanelLayout(layout: WorkflowJsonPanelLayout) {
-  try {
-    localStorage.setItem(JSON_LAYOUT_KEY, JSON.stringify(layout));
-  } catch {
-    /* ignore */
-  }
+  setApiStoredValue(JSON_LAYOUT_KEY, layout);
+}
+
+/* —— 只读 JSON 检视悬浮窗（步骤 JSON / 测试结果等） —— */
+
+const JSON_INSPECTOR_LAYOUT_KEY = "workflow.jsonInspectorLayout";
+
+export const WORKFLOW_JSON_INSPECTOR_DEFAULT: WorkflowJsonPanelLayout = {
+  x: 24,
+  y: 96,
+  width: 440,
+  height: 360,
+};
+
+export function loadWorkflowJsonInspectorLayout(): WorkflowJsonPanelLayout {
+  const cached = getApiStoredValueOr<WorkflowJsonPanelLayout | null>(JSON_INSPECTOR_LAYOUT_KEY, null);
+  if (cached && isValidLayout(cached)) return cached;
+  return { ...WORKFLOW_JSON_INSPECTOR_DEFAULT };
+}
+
+export function saveWorkflowJsonInspectorLayout(layout: WorkflowJsonPanelLayout) {
+  setApiStoredValue(JSON_INSPECTOR_LAYOUT_KEY, layout);
 }

@@ -8,15 +8,18 @@ import {
 } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { json } from "@codemirror/lang-json";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import type { Edge, Node } from "@xyflow/react";
 import { cn } from "@/lib/utils";
-import { vscodeJsonEditorExtensions } from "@/lib/vscodeEditorTheme";
+import { getVscodeEditorExtensions } from "@/lib/vscodeEditorTheme";
+import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { workflowJsonEditorLinter } from "@/lib/workflowJsonLinter";
 import {
   applyWorkflowEditorDocument,
   formatWorkflowEditorJson,
+  MIN_WORKFLOW_JSON,
   parseWorkflowEditorJson,
+  tryRepairWorkflowJson,
   validateWorkflowEditorDocument,
   workflowToEditorDocument,
 } from "@/lib/workflowEditorJson";
@@ -70,6 +73,7 @@ export function WorkflowJsonPanel({
   const isDirtyRef = useRef(false);
   const applyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastExternalSerializedRef = useRef(serialized);
+  const applyTextRef = useRef<(text: string) => boolean>(() => false);
 
   const dragRef = useRef<{
     mode: DragMode;
@@ -213,9 +217,49 @@ export function WorkflowJsonPanel({
     [setWorkflow, syncFromFlow],
   );
 
+  // 保持 ref 与 applyText 同步
+  useEffect(() => {
+    applyTextRef.current = applyText;
+  }, [applyText]);
+
+  const resolvedTheme = useResolvedTheme();
+
   const extensions = useMemo(
-    () => [json(), ...workflowJsonEditorLinter(), ...vscodeJsonEditorExtensions],
-    [],
+    () => [
+      json(),
+      ...workflowJsonEditorLinter(),
+      ...getVscodeEditorExtensions(resolvedTheme),
+      // eslint-disable-next-line -- ref is only accessed in event handler, not during render
+      EditorView.domEventHandlers({
+        blur(_event, view) {
+          const text = view.state.doc.toString();
+          if (!text.trim()) {
+            setValue(MIN_WORKFLOW_JSON);
+            applyTextRef.current(MIN_WORKFLOW_JSON);
+            return false;
+          }
+          // 内容有 JSON 语法错误时尝试最小改动修复
+          try {
+            const parsed: unknown = JSON.parse(text);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              setValue(MIN_WORKFLOW_JSON);
+              applyTextRef.current(MIN_WORKFLOW_JSON);
+            }
+          } catch {
+            const repaired = tryRepairWorkflowJson(text);
+            if (repaired) {
+              setValue(repaired);
+              applyTextRef.current(repaired);
+            } else {
+              setValue(MIN_WORKFLOW_JSON);
+              applyTextRef.current(MIN_WORKFLOW_JSON);
+            }
+          }
+          return false;
+        },
+      }),
+    ],
+    [resolvedTheme],
   );
 
   const stopCanvasInteraction = useCallback((event: React.SyntheticEvent) => {
@@ -223,10 +267,14 @@ export function WorkflowJsonPanel({
   }, []);
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- stop React Flow canvas from capturing panel input
     <div
       ref={panelRef}
+      role="dialog"
+      aria-label="Workflow JSON"
+      aria-describedby={parseError ? "workflow-json-parse-error" : undefined}
       className={cn(
-        "workflow-json-panel workflow-panel pointer-events-auto absolute z-[60] flex flex-col shadow-none",
+        "workflow-json-panel workflow-panel pointer-events-auto absolute z-[60] flex min-h-0 flex-1 flex-col shadow-none",
         className,
       )}
       style={{
@@ -235,9 +283,6 @@ export function WorkflowJsonPanel({
         width: layout.width,
         height: layout.height,
       }}
-      role="dialog"
-      aria-label="Workflow JSON"
-      aria-invalid={parseError ? true : undefined}
       onMouseDown={stopCanvasInteraction}
       onPointerDown={stopCanvasInteraction}
       onWheel={stopCanvasInteraction}
@@ -264,6 +309,7 @@ export function WorkflowJsonPanel({
 
       {parseError ? (
         <div
+          id="workflow-json-parse-error"
           className="mx-3 mb-2 shrink-0 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-[11px] leading-snug text-destructive"
           role="alert"
         >
@@ -303,13 +349,14 @@ export function WorkflowJsonPanel({
         />
       </div>
 
-      <div
-        className="absolute bottom-0 right-0 z-10 flex h-5 w-5 cursor-se-resize items-end justify-end p-0.5 text-muted-foreground"
+      <button
+        type="button"
+        className="absolute bottom-0 right-0 z-10 flex h-5 w-5 cursor-se-resize items-end justify-end border-0 bg-transparent p-0.5 text-muted-foreground"
         aria-label="调整面板大小"
         onPointerDown={(e) => startDrag("resize", e)}
       >
-        <span className="block h-2.5 w-2.5 border-b-2 border-r-2 border-current opacity-60" />
-      </div>
+        <span className="block h-2.5 w-2.5 border-b-2 border-r-2 border-current opacity-60" aria-hidden />
+      </button>
     </div>
   );
 }

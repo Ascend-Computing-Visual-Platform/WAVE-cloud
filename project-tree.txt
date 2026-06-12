@@ -1,5 +1,5 @@
 WAVE-cloud
-# 目录快照（非自动生成）。coverage/、node_modules/、dist/ 等见 .gitignore，不在此列出。
+# 目录快照（非自动生成）。coverage/、node_modules/、dist/、.vite/、.pytest_cache/、v8.0.13/ 等见 .gitignore 或本地缓存，不在此列出。
 ├── .github
 │   ├── workflows
 │   │   └── ci.yml
@@ -7,8 +7,12 @@ WAVE-cloud
 ├── backend
 │   ├── alembic
 │   │   ├── versions
-│   │   │   ├── 1d15a9e22d31_merge_workspace_team_project_heads.py
-│   │   │   ├── a1b2c3d4e5f6_add_workspace_team_project.py
+│   │   │   ├── a1b2c3d4e5f6_add_project_original_folder_path.py
+│   │   │   ├── a3b2c1d4e5f6_add_system_logs.py
+│   │   │   ├── b2c3d4e5f6a1_add_project_folders_deleted_at.py
+│   │   │   ├── b8c4e2f1a903_add_saved_workflow_deleted_at.py
+│   │   │   ├── c7d9e3a2b456_add_project_folders_slug.py
+│   │   │   ├── d8e0f4b3c567_add_project_folders_parent_id.py
 │   │   │   └── fde362645340_add_workspace_team_project.py
 │   │   ├── env.py
 │   │   └── script.py.mako
@@ -17,13 +21,15 @@ WAVE-cloud
 │   │   ├── copilot
 │   │   │   ├── nodes
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── chat.py
 │   │   │   │   ├── compression.py
 │   │   │   │   ├── dataset.py
 │   │   │   │   ├── deploy.py
 │   │   │   │   ├── intent.py
 │   │   │   │   ├── model_config.py
 │   │   │   │   ├── planner.py
-│   │   │   │   └── train.py
+│   │   │   │   ├── train.py
+│   │   │   │   └── workflow.py
 │   │   │   ├── tools
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── registry.py
@@ -32,7 +38,9 @@ WAVE-cloud
 │   │   │   ├── checkpointer.py
 │   │   │   ├── context.py
 │   │   │   ├── graph.py
+│   │   │   ├── intent_keywords.py
 │   │   │   ├── llm.py
+│   │   │   ├── llm_providers.py
 │   │   │   ├── runner.py
 │   │   │   └── state.py
 │   │   ├── routers
@@ -43,16 +51,21 @@ WAVE-cloud
 │   │   │   ├── copilot.py
 │   │   │   ├── custom_roles.py
 │   │   │   ├── datasets.py
+│   │   │   ├── datasets_analytics.py
+│   │   │   ├── datasets_bulk.py
 │   │   │   ├── deploy.py
 │   │   │   ├── detect.py
 │   │   │   ├── editor.py
 │   │   │   ├── jobs.py
+│   │   │   ├── logs.py
 │   │   │   ├── media.py
 │   │   │   ├── models.py
+│   │   │   ├── preferences.py
 │   │   │   ├── projects.py
 │   │   │   ├── teams.py
 │   │   │   ├── train.py
-│   │   │   ├── workflows.py
+│   │   │   ├── trash.py
+│   │   │   ├── versions.py
 │   │   │   ├── workflows_api.py
 │   │   │   └── workspaces.py
 │   │   ├── schemas
@@ -65,6 +78,8 @@ WAVE-cloud
 │   │   │   ├── copilot_session.py
 │   │   │   ├── copilot_tools.py
 │   │   │   ├── default_workspace.py
+│   │   │   ├── annotation_detection.py
+│   │   │   ├── dataset_browse.py
 │   │   │   ├── jobs.py
 │   │   │   ├── oauth_github.py
 │   │   │   ├── oauth_huawei_consumer.py
@@ -73,8 +88,15 @@ WAVE-cloud
 │   │   │   ├── oidc.py
 │   │   │   ├── permission_resolver.py
 │   │   │   ├── pipeline_config.py
+│   │   │   ├── preferences.py
+│   │   │   ├── augmentation.py
+│   │   │   ├── augmentation_registry.py
+│   │   │   ├── preprocessing.py
+│   │   │   ├── preprocessing_registry.py
+│   │   │   ├── projects.py
 │   │   │   ├── resource_access.py
 │   │   │   ├── tier_errors.py
+│   │   │   ├── versions.py
 │   │   │   ├── workspace_tier.py
 │   │   │   └── workspaces.py
 │   │   ├── tasks
@@ -86,17 +108,29 @@ WAVE-cloud
 │   │   ├── database.py
 │   │   ├── db_migrate.py
 │   │   ├── db_models.py
+│   │   ├── models
+│   │   │   ├── __init__.py
+│   │   │   ├── _base.py
+│   │   │   ├── user.py
+│   │   │   ├── dataset.py
+│   │   │   ├── ml.py
+│   │   │   ├── copilot.py
+│   │   │   ├── workspace.py
+│   │   │   ├── project.py
+│   │   │   ├── team.py
+│   │   │   ├── workflow.py
+│   │   │   └── system.py
 │   │   ├── dependencies.py
 │   │   ├── logging.py
+│   │   ├── slug_utils.py
 │   │   ├── main.py
 │   │   ├── realtime.py
 │   │   └── storage_local.py
-│   ├── data
-│   │   └── app.db
 │   ├── scripts
 │   │   ├── copilot
 │   │   │   ├── echo_plan.py
-│   │   │   └── manifest.yaml
+│   │   │   ├── manifest.yaml
+│   │   │   └── test_llm.py
 │   │   ├── agent_ingest_demo.py
 │   │   └── migrate_add_oauth.py
 │   ├── tests
@@ -104,6 +138,8 @@ WAVE-cloud
 │   │   ├── test_auth_api.py
 │   │   ├── test_auth_utils.py
 │   │   ├── test_copilot_api.py
+│   │   ├── test_copilot_intent.py
+│   │   ├── test_copilot_llm.py
 │   │   ├── test_copilot_tools.py
 │   │   ├── test_db_migrate.py
 │   │   ├── test_default_workspace.py
@@ -115,9 +151,12 @@ WAVE-cloud
 │   │   ├── test_obs_url.py
 │   │   ├── test_oidc_service.py
 │   │   ├── test_permissions.py
+│   │   ├── test_projects_folders.py
+│   │   ├── test_slug_utils.py
 │   │   ├── test_realtime_api.py
 │   │   ├── test_storage_local.py
 │   │   ├── test_tier_schema_migrate.py
+│   │   ├── test_trash_api.py
 │   │   ├── test_workspace_tier.py
 │   │   ├── test_workspace_tier_api.py
 │   │   └── test_workspaces_api.py
@@ -147,8 +186,6 @@ WAVE-cloud
 │   ├── tenant-tiers.md
 │   └── ui.md
 ├── frontend
-│   ├── .vite
-│   │   └── deps
 │   ├── public
 │   │   ├── examples
 │   │   │   ├── ball-detection.svg
@@ -181,9 +218,13 @@ WAVE-cloud
 │   │   │   ├── datasets.ts
 │   │   │   ├── deploy.ts
 │   │   │   ├── editor.ts
+│   │   │   ├── folders.ts
 │   │   │   ├── jobs.ts
+│   │   │   ├── logs.ts
 │   │   │   ├── models.ts
 │   │   │   ├── projects.ts
+│   │   │   ├── projectPreview.ts
+│   │   │   ├── roles.ts
 │   │   │   ├── teams.ts
 │   │   │   ├── train.ts
 │   │   │   ├── workflow.ts
@@ -206,7 +247,10 @@ WAVE-cloud
 │   │   │   │   ├── ApprovalCard.tsx
 │   │   │   │   └── PlanCard.tsx
 │   │   │   ├── dialogs
+│   │   │   │   ├── ChangeEmailDialog.tsx
+│   │   │   │   ├── DeleteAccountDialog.tsx
 │   │   │   │   ├── DiscardUnsavedChangesDialog.tsx
+│   │   │   │   ├── M3DialogShell.tsx
 │   │   │   │   ├── NewConversationDialog.tsx
 │   │   │   │   └── WorkflowConfigureDialog.tsx
 │   │   │   ├── home
@@ -218,55 +262,177 @@ WAVE-cloud
 │   │   │   │   ├── AccountMenu.tsx
 │   │   │   │   ├── ActivityPanel.tsx
 │   │   │   │   ├── CreditsBar.tsx
+│   │   │   │   ├── isPathPrefixActive.ts
 │   │   │   │   ├── MobileNavDrawer.tsx
-│   │   │   │   ├── NavLinkItem.tsx
-│   │   │   │   ├── NavLogo.tsx
-│   │   │   │   ├── NavMenuItem.tsx
-│   │   │   │   ├── NavSectionLabel.tsx
-│   │   │   │   ├── RoboflowNav.tsx
+│   │   │   │   ├── RowOverflowMenu.tsx
+│   │   │   │   ├── ShellNav.tsx
+│   │   │   │   ├── ShellNavLinkItem.tsx
+│   │   │   │   ├── ShellNavLinks.tsx
+│   │   │   │   ├── ShellNavLogo.tsx
+│   │   │   │   ├── ShellNavMenuItem.tsx
+│   │   │   │   ├── ShellNavRailUi.tsx
+│   │   │   │   ├── ShellNavSectionLabel.tsx
 │   │   │   │   ├── ShellListMenuItem.tsx
 │   │   │   │   ├── ShellMenuPanel.tsx
 │   │   │   │   ├── shellNavConfig.ts
 │   │   │   │   ├── shellNavLinkClass.ts
-│   │   │   │   ├── ShellNavLinks.tsx
 │   │   │   │   ├── ShellUserAvatar.tsx
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   ├── UpgradePromptDialog.tsx
+│   │   │   │   ├── useActiveWorkspaceId.ts
 │   │   │   │   ├── useWorkspaceSwitcher.ts
 │   │   │   │   ├── workspaceActiveStorage.ts
-│   │   │   │   └── WorkspaceSwitcher.tsx
+│   │   │   │   ├── workspaceMemberLabel.ts
+│   │   │   │   ├── WorkspaceSettingsMobileSection.tsx
+│   │   │   │   ├── WorkspaceSwitcher.tsx
+│   │   │   │   └── WorkspaceSwitcherPanel.tsx
 │   │   │   ├── ui
-│   │   │   │   ├── alert-dialog.tsx
-│   │   │   │   ├── alert.tsx
-│   │   │   │   ├── avatar.tsx
-│   │   │   │   ├── badge.tsx
-│   │   │   │   ├── button-variants.ts
-│   │   │   │   ├── button.tsx
-│   │   │   │   ├── card.tsx
-│   │   │   │   ├── checkbox.tsx
-│   │   │   │   ├── Chip.tsx
-│   │   │   │   ├── dialog.tsx
-│   │   │   │   ├── dropdown-menu.tsx
-│   │   │   │   ├── EmptyState.tsx
-│   │   │   │   ├── input.tsx
-│   │   │   │   ├── label.tsx
-│   │   │   │   ├── PageContainer.tsx
-│   │   │   │   ├── PageHeader.tsx
-│   │   │   │   ├── popover.tsx
-│   │   │   │   ├── radio-group.tsx
-│   │   │   │   ├── ResizablePanels.tsx
-│   │   │   │   ├── scroll-area.tsx
-│   │   │   │   ├── select.tsx
-│   │   │   │   ├── separator.tsx
-│   │   │   │   ├── sheet.tsx
-│   │   │   │   ├── Skeleton.tsx
-│   │   │   │   ├── switch.tsx
-│   │   │   │   ├── table.tsx
-│   │   │   │   ├── tabs.tsx
-│   │   │   │   ├── textarea.tsx
-│   │   │   │   └── tooltip.tsx
+│   │   │   │   ├── alert-dialog
+│   │   │   │   │   ├── AlertDialog.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── alert
+│   │   │   │   │   ├── Alert.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── avatar
+│   │   │   │   │   ├── Avatar.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── badge
+│   │   │   │   │   ├── Badge.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── button
+│   │   │   │   │   ├── Button.tsx
+│   │   │   │   │   ├── buttonVariants.ts
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── card
+│   │   │   │   │   ├── Card.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── charts
+│   │   │   │   │   ├── BarChart.tsx
+│   │   │   │   │   ├── LineChart.tsx
+│   │   │   │   │   ├── PieChart.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   ├── checkbox
+│   │   │   │   │   ├── Checkbox.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── chip
+│   │   │   │   │   ├── Chip.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── datagrid
+│   │   │   │   │   ├── DataGrid.tsx
+│   │   │   │   │   ├── DataGridPagination.tsx
+│   │   │   │   │   ├── DataGridToolbar.tsx
+│   │   │   │   │   ├── gridUtils.ts
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   ├── datepicker
+│   │   │   │   │   ├── Calendar.tsx
+│   │   │   │   │   ├── DatePicker.tsx
+│   │   │   │   │   ├── DateRangePicker.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   ├── dialog
+│   │   │   │   │   ├── Dialog.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── dropdown-menu
+│   │   │   │   │   ├── DropdownMenu.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── empty-state
+│   │   │   │   │   ├── EmptyState.tsx
+│   │   │   │   │   ├── EmptyStateHero.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── motion
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   ├── MotionCollapse.tsx
+│   │   │   │   │   ├── MotionFade.tsx
+│   │   │   │   │   ├── MotionPresence.tsx
+│   │   │   │   │   ├── MotionPressable.tsx
+│   │   │   │   │   ├── MotionProvider.tsx
+│   │   │   │   │   ├── MotionRipple.tsx
+│   │   │   │   │   ├── MotionRippleLayer.tsx
+│   │   │   │   │   ├── MotionSlide.tsx
+│   │   │   │   │   ├── MotionStateLayer.tsx
+│   │   │   │   │   ├── motionPresets.ts
+│   │   │   │   │   ├── PageTransition.tsx
+│   │   │   │   │   ├── StaggerList.tsx
+│   │   │   │   │   ├── types.ts
+│   │   │   │   │   ├── useMotionEnabled.ts
+│   │   │   │   │   ├── useMotionPress.ts
+│   │   │   │   │   ├── useMotionPressable.ts
+│   │   │   │   │   └── useMotionRipple.ts
+│   │   │   │   ├── index.ts
+│   │   │   │   ├── input
+│   │   │   │   │   ├── Input.tsx
+│   │   │   │   │   ├── InputField.tsx
+│   │   │   │   │   ├── InputSlot.tsx
+│   │   │   │   │   ├── SearchInput.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── inputVariants.ts
+│   │   │   │   ├── label
+│   │   │   │   │   ├── Label.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── layout
+│   │   │   │   │   ├── PageContainer.tsx
+│   │   │   │   │   ├── PageHeader.tsx
+│   │   │   │   │   ├── ResizablePanels.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── line-tabs
+│   │   │   │   │   ├── LineTabs.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── m3-button
+│   │   │   │   │   ├── M3Button.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── popover
+│   │   │   │   │   ├── Popover.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── radio-group
+│   │   │   │   │   ├── RadioGroup.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── scroll-area
+│   │   │   │   │   ├── ScrollArea.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── segmented-control
+│   │   │   │   │   ├── SegmentedControl.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── select
+│   │   │   │   │   ├── M3Select.tsx
+│   │   │   │   │   ├── Select.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── separator
+│   │   │   │   │   ├── Separator.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── sheet
+│   │   │   │   │   ├── Sheet.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── skeleton
+│   │   │   │   │   ├── Skeleton.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── switch
+│   │   │   │   │   ├── Switch.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── table
+│   │   │   │   │   ├── Table.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── tabs
+│   │   │   │   │   ├── Tabs.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── textarea
+│   │   │   │   │   ├── Textarea.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── tooltip
+│   │   │   │   │   ├── Tooltip.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── treeview
+│   │   │   │   │   ├── TreeView.tsx
+│   │   │   │   │   ├── TreeViewItem.tsx
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   └── types.ts
+│   │   │   │   └── virtualizer
+│   │   │   │       ├── VirtualGrid.tsx
+│   │   │   │       ├── VirtualList.tsx
+│   │   │   │       ├── index.ts
+│   │   │   │       └── types.ts
 │   │   │   ├── wizard
-│   │   │   │   └── CreateProjectWizard.tsx
 │   │   │   ├── AppLayout.tsx
 │   │   │   ├── ConnectionBadge.tsx
 │   │   │   ├── ErrorBoundary.tsx
@@ -277,13 +443,43 @@ WAVE-cloud
 │   │   ├── hooks
 │   │   │   ├── mediaQueryBreakpoints.ts
 │   │   │   ├── useCopilotSend.ts
-│   │   │   └── useMediaQuery.ts
+│   │   │   ├── useMediaQuery.ts
+│   │   │   ├── useResolvedTheme.ts
+│   │   │   └── useTemplateInlineCopilot.ts
+│   │   ├── i18n
+│   │   │   ├── index.ts
+│   │   │   └── locales/zh-CN
+│   │   │       ├── agent.json
+│   │   │       ├── auth.json
+│   │   │       ├── common.json
+│   │   │       ├── deploy.json
+│   │   │       ├── models.json
+│   │   │       ├── nav.json
+│   │   │       ├── projects.json
+│   │   │       ├── visionEvents.json
+│   │   │       ├── workflow-block-items.json
+│   │   │       ├── workflows.json
+│   │   │       └── workspace.json
 │   │   ├── lib
+│   │   │   ├── authSession.ts
 │   │   │   ├── formatRelativeTime.ts
+│   │   │   ├── formatTemplateEditorValue.ts
+│   │   │   ├── jsonStorage.ts
+│   │   │   ├── logger.ts
+│   │   │   ├── m3Classes.ts
+│   │   │   ├── mediaQueryBreakpoints.ts
 │   │   │   ├── motion.ts
+│   │   │   ├── motionClasses.ts
 │   │   │   ├── persistedState.ts
+│   │   │   ├── previewAnnotations.ts
+│   │   │   ├── projectTemplateXml.ts
+│   │   │   ├── projectTemplateXmlCompletions.ts
+│   │   │   ├── projectTemplateXmlLinter.ts
 │   │   │   ├── sessionUser.ts
+│   │   │   ├── siblingNameUtils.ts
 │   │   │   ├── theme.ts
+│   │   │   ├── templateCopilot.ts
+│   │   │   ├── themeContext.ts
 │   │   │   ├── tierUpgradeStore.ts
 │   │   │   ├── uiFeedback.ts
 │   │   │   ├── utils.ts
@@ -304,8 +500,8 @@ WAVE-cloud
 │   │   │   ├── Copilot
 │   │   │   │   └── index.tsx
 │   │   │   ├── Deploy
-│   │   │   │   ├── deployConfig.ts
 │   │   │   │   ├── DeployBatchPanel.tsx
+│   │   │   │   ├── deployConfig.ts
 │   │   │   │   ├── DeployDedicatedPanel.tsx
 │   │   │   │   ├── DeployEdgePanel.tsx
 │   │   │   │   ├── DeployOverviewPanel.tsx
@@ -319,23 +515,143 @@ WAVE-cloud
 │   │   │   │   ├── HomeHero.tsx
 │   │   │   │   ├── HomeQuickChips.tsx
 │   │   │   │   └── index.tsx
-│   │   │   ├── Projects
-│   │   │   │   ├── ProjectSettings
-│   │   │   │   │   ├── CollaboratorsTab.tsx
-│   │   │   │   │   └── DangerZoneTab.tsx
-│   │   │   │   ├── FolderSection.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── ProjectCard.tsx
-│   │   │   │   ├── ProjectConveyor.tsx
-│   │   │   │   ├── ProjectPageEmptyState.tsx
-│   │   │   │   ├── ProjectsListView.tsx
-│   │   │   │   └── ProjectTypeCard.tsx
 │   │   │   ├── Models
 │   │   │   │   ├── index.tsx
 │   │   │   │   ├── MyModelsEmptyState.tsx
 │   │   │   │   ├── MyModelsList.tsx
 │   │   │   │   ├── openSourceCatalog.ts
 │   │   │   │   └── OpenSourceModelsSection.tsx
+│   │   │   ├── Projects
+│   │   │   │   ├── annotate
+│   │   │   │   │   ├── template
+│   │   │   │   │   │   ├── preview
+│   │   │   │   │   │   ├── ImageStatusBanner.tsx
+│   │   │   │   │   │   ├── PreviewAnnotationSvg.tsx
+│   │   │   │   │   │   ├── PreviewIcons.tsx
+│   │   │   │   │   │   ├── PreviewLabelList.tsx
+│   │   │   │   │   │   ├── PreviewToolbar.tsx
+│   │   │   │   │   │   ├── previewAnnotationUtils.ts
+│   │   │   │   │   │   ├── usePreviewAnnotation.ts
+│   │   │   │   │   │   └── usePreviewAnnotationInteractions.ts
+│   │   │   │   │   │   ├── ProjectTemplateAskAI.tsx
+│   │   │   │   │   │   ├── ProjectTemplateBuilder.tsx
+│   │   │   │   │   │   ├── ProjectTemplateCodeEditor.tsx
+│   │   │   │   │   │   ├── ProjectTemplateDataPanel.tsx
+│   │   │   │   │   │   ├── ProjectTemplateInlineCopilot.tsx
+│   │   │   │   │   │   └── ProjectTemplatePreview.tsx
+│   │   │   │   │   ├── team
+│   │   │   │   │   │   ├── TeamInviteForm.tsx
+│   │   │   │   │   │   ├── TeamInstructionsForm.tsx
+│   │   │   │   │   │   ├── TeamMemberRow.tsx
+│   │   │   │   │   │   └── useEditorColorMode.ts
+│   │   │   │   │   ├── AnnotateBoard.tsx
+│   │   │   │   │   ├── AnnotateBoardHeader.tsx
+│   │   │   │   │   ├── AnnotateBoardUi.tsx
+│   │   │   │   │   ├── AnnotationInstructionsSection.tsx
+│   │   │   │   │   ├── AnnotationJobCard.tsx
+│   │   │   │   │   ├── AnnotationJobDetailView.tsx
+│   │   │   │   │   ├── annotateBoardUtils.ts
+│   │   │   │   │   ├── annotateJobMenuUtils.ts
+│   │   │   │   │   ├── annotationSessionUtils.ts
+│   │   │   │   │   ├── teamMemberUtils.ts
+│   │   │   │   │   ├── useUnsavedAnnotationGuard.ts
+│   │   │   │   │   ├── BatchDetailView.tsx
+│   │   │   │   │   ├── BatchImagePreviewLightbox.tsx
+│   │   │   │   │   ├── BatchTeamAssignmentPanel.tsx
+│   │   │   │   │   ├── DatasetJobCard.tsx
+│   │   │   │   │   ├── ProjectAnnotateBoard.tsx
+│   │   │   │   │   ├── ProjectAnnotatePage.tsx
+│   │   │   │   │   ├── ReassignJobDialog.tsx
+│   │   │   │   │   ├── RenameJobDialog.tsx
+│   │   │   │   │   └── UnassignedBatchCard.tsx
+│   │   │   │   ├── dataset
+│   │   │   │   │   ├── BulkDeleteDialog.tsx
+│   │   │   │   │   ├── BulkSplitDialog.tsx
+│   │   │   │   │   ├── BulkTagDialog.tsx
+│   │   │   │   │   ├── datasetAnnotationShapes.ts
+│   │   │   │   │   ├── DatasetAnnotationThumb.tsx
+│   │   │   │   │   ├── DatasetBrowseView.tsx
+│   │   │   │   │   ├── DatasetImageAnnotationOverlay.tsx
+│   │   │   │   │   ├── DatasetImageCard.tsx
+│   │   │   │   │   ├── datasetBrowseUtils.ts
+│   │   │   │   │   ├── project-dataset-browse.css
+│   │   │   │   │   └── ProjectDatasetPage.tsx
+│   │   │   │   ├── analytics
+│   │   │   │   │   ├── annotationAnalyticsGeometry.ts
+│   │   │   │   │   ├── buildDatasetAnalytics.ts
+│   │   │   │   │   ├── DatasetAnalyticsView.tsx
+│   │   │   │   │   ├── ProjectAnalyticsPage.tsx
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── list
+│   │   │   │   │   ├── AssetLibraryTab.tsx
+│   │   │   │   │   ├── CreateFolderDialog.tsx
+│   │   │   │   │   ├── CreateProjectModal.tsx
+│   │   │   │   │   ├── CreateProjectPage.tsx
+│   │   │   │   │   ├── DeleteFolderDialog.tsx
+│   │   │   │   │   ├── FolderCard.tsx
+│   │   │   │   │   ├── FolderProjectsEmptyPanel.tsx
+│   │   │   │   │   ├── FolderTileMenu.tsx
+│   │   │   │   │   ├── ProjectConveyor.tsx
+│   │   │   │   │   ├── ProjectListGrid.tsx
+│   │   │   │   │   ├── ProjectPageEmptyState.tsx
+│   │   │   │   │   ├── ProjectsWorkspaceView.tsx
+│   │   │   │   │   ├── projectOnboardingStorage.ts
+│   │   │   │   │   ├── project-workspace.css
+│   │   │   │   │   ├── ProjectTile.tsx
+│   │   │   │   │   ├── ProjectTileMenu.tsx
+│   │   │   │   │   ├── ProjectTypeCard.tsx
+│   │   │   │   │   ├── ProjectWorkspaceEmptyPanel.tsx
+│   │   │   │   │   ├── useWorkspaceFolderNav.ts
+│   │   │   │   │   ├── WorkspaceFolderBreadcrumb.tsx
+│   │   │   │   │   └── WorkspaceFolderToolbar.tsx
+│   │   │   │   ├── shared
+│   │   │   │   │   ├── ArchiveProjectDialog.tsx
+│   │   │   │   │   ├── ImageBrowseLayout.tsx
+│   │   │   │   │   ├── projectDatasetHydration.ts
+│   │   │   │   │   ├── projectDatasetStore.ts
+│   │   │   │   │   ├── ProjectEmptyState.tsx
+│   │   │   │   │   ├── projectI18nUtils.ts
+│   │   │   │   │   ├── projectM3Classes.ts
+│   │   │   │   │   ├── projectRouteQuery.ts
+│   │   │   │   │   ├── ProjectNoImagesEmptyPanel.tsx
+│   │   │   │   │   ├── ProjectOverviewDialog.tsx
+│   │   │   │   │   ├── projectTypes.ts
+│   │   │   │   │   ├── ProjectSidebar.tsx
+│   │   │   │   │   ├── ProjectSidebarTitleRow.tsx
+│   │   │   │   │   ├── RenameEntityDialog.tsx
+│   │   │   │   │   ├── RenameProjectDialog.tsx
+│   │   │   │   │   ├── M3ConfirmDialog.tsx
+│   │   │   │   │   ├── useFolderBackContext.ts
+│   │   │   │   │   ├── useHydrateProjectDataset.ts
+│   │   │   │   │   ├── useImageBrowse.ts
+│   │   │   │   │   ├── useProjectDataset.ts
+│   │   │   │   │   └── useResolveProject.ts
+│   │   │   │   ├── settings
+│   │   │   │   │   └── ProjectSettingsPlaceholderTabs.tsx
+│   │   │   │   ├── upload
+│   │   │   │   │   ├── projectUploadStore.ts
+│   │   │   │   │   ├── ProjectUploadFilesPanel.tsx
+│   │   │   │   │   ├── ProjectUploadPage.tsx
+│   │   │   │   │   ├── uploadAnnotationImport.ts
+│   │   │   │   │   ├── uploadBackend.ts
+│   │   │   │   │   ├── uploadPageUtils.ts
+│   │   │   │   │   └── useProjectUpload.ts
+│   │   │   │   ├── versions
+│   │   │   │   │   ├── AugmentationDialog.tsx
+│   │   │   │   │   ├── augmentationTypes.ts
+│   │   │   │   │   ├── PreprocessingDialog.tsx
+│   │   │   │   │   ├── preprocessingTypes.ts
+│   │   │   │   │   ├── project-versions.css
+│   │   │   │   │   ├── RebalanceDialog.tsx
+│   │   │   │   │   ├── RebalanceSlider.tsx
+│   │   │   │   │   ├── SplitDisplay.tsx
+│   │   │   │   │   ├── UsesCreditsChip.tsx
+│   │   │   │   │   ├── VersionsGenerateView.tsx
+│   │   │   │   │   ├── VersionsPageHeader.tsx
+│   │   │   │   │   ├── VersionWizardSection.tsx
+│   │   │   │   │   ├── versionSplitUtils.ts
+│   │   │   │   │   └── versionUtils.ts
+│   │   │   │   └── index.tsx
 │   │   │   ├── Universe
 │   │   │   │   ├── Detail.tsx
 │   │   │   │   └── index.tsx
@@ -345,6 +661,23 @@ WAVE-cloud
 │   │   │   │   ├── VisionEventsIntro.tsx
 │   │   │   │   └── VisionEventsSetupDialog.tsx
 │   │   │   ├── Workflows
+│   │   │   │   ├── blocks
+│   │   │   │   │   ├── annotation
+│   │   │   │   │   ├── custom
+│   │   │   │   │   ├── data-input
+│   │   │   │   │   ├── deployment
+│   │   │   │   │   ├── flow-control
+│   │   │   │   │   ├── legacy
+│   │   │   │   │   ├── model-evaluation
+│   │   │   │   │   ├── model-training
+│   │   │   │   │   ├── shared
+│   │   │   │   │   ├── transformation
+│   │   │   │   │   └── index.ts
+│   │   │   │   ├── registry
+│   │   │   │   │   ├── categories.ts
+│   │   │   │   │   ├── index.ts
+│   │   │   │   │   ├── registry.ts
+│   │   │   │   │   └── types.ts
 │   │   │   │   ├── canvas
 │   │   │   │   │   ├── edges
 │   │   │   │   │   │   ├── WorkflowConnectionLine.tsx
@@ -365,32 +698,38 @@ WAVE-cloud
 │   │   │   │   │   │   ├── WorkflowHistoryPanel.tsx
 │   │   │   │   │   │   ├── WorkflowJsonPanel.tsx
 │   │   │   │   │   │   └── workflowVersionHistory.ts
+│   │   │   │   │   ├── add-block-picker.css
 │   │   │   │   │   ├── AddBlockPicker.tsx
 │   │   │   │   │   ├── builderAssist.ts
 │   │   │   │   │   ├── BuilderAssistMenu.tsx
 │   │   │   │   │   ├── canvasContext.ts
-│   │   │   │   │   ├── nodeChrome.ts
 │   │   │   │   │   ├── useWorkflowCanvasActions.ts
+│   │   │   │   │   ├── useWorkflowCanvasBlockActions.ts
+│   │   │   │   │   ├── useWorkflowCanvasConnect.ts
 │   │   │   │   │   ├── useWorkflowCanvasHistory.ts
 │   │   │   │   │   ├── workflowBlockCatalog.ts
 │   │   │   │   │   ├── WorkflowCanvas.tsx
-│   │   │   │   │   ├── WorkflowCanvasControls.tsx
 │   │   │   │   │   ├── workflowCanvasConnection.ts
+│   │   │   │   │   ├── workflowCanvasFlowTypes.ts
+│   │   │   │   │   ├── WorkflowCanvasControls.tsx
+│   │   │   │   │   ├── WorkflowCanvasInner.tsx
 │   │   │   │   │   ├── WorkflowCanvasProvider.tsx
 │   │   │   │   │   ├── WorkflowCanvasToolbar.tsx
+│   │   │   │   │   ├── workflowInputRefDrag.ts
+│   │   │   │   │   ├── workflowNodeChrome.ts
 │   │   │   │   │   └── workflowStepSchemas.ts
 │   │   │   │   ├── editor
 │   │   │   │   │   ├── ChatComposer.tsx
 │   │   │   │   │   ├── ChatMessageList.tsx
 │   │   │   │   │   └── ChatPanel.tsx
 │   │   │   │   ├── list
+│   │   │   │   │   ├── useWorkflowsList.ts
 │   │   │   │   │   ├── WorkflowCardContextMenu.tsx
 │   │   │   │   │   ├── WorkflowListCard.tsx
 │   │   │   │   │   ├── WorkflowListPreview.tsx
 │   │   │   │   │   ├── WorkflowListPreviewNodes.tsx
 │   │   │   │   │   ├── WorkflowListTable.tsx
-│   │   │   │   │   ├── WorkflowsListPage.tsx
-│   │   │   │   │   └── useWorkflowsList.ts
+│   │   │   │   │   └── WorkflowsListPage.tsx
 │   │   │   │   ├── run
 │   │   │   │   │   ├── useWorkflowRun.ts
 │   │   │   │   │   ├── WorkflowPreviewPanel.tsx
@@ -402,28 +741,29 @@ WAVE-cloud
 │   │   │   │   ├── useWorkflowEditorLoad.ts
 │   │   │   │   ├── WorkflowEditorPage.tsx
 │   │   │   │   └── WorkflowMainColumn.tsx
-│   │   │   ├── WorkspaceSettings
-│   │   │   │   ├── AccountLoginTab.tsx
-│   │   │   │   ├── BillingSettingsSection.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── InviteRoleMenu.tsx
-│   │   │   │   ├── JoinWorkspacePage.tsx
-│   │   │   │   ├── membersConstants.ts
-│   │   │   │   ├── MembersTab.tsx
-│   │   │   │   ├── planBillingConstants.ts
-│   │   │   │   ├── PlanBillingTab.tsx
-│   │   │   │   ├── PlanTierSection.tsx
-│   │   │   │   ├── RolesTab.tsx
-│   │   │   │   ├── SettingsRowIcon.tsx
-│   │   │   │   ├── TeamDetail.tsx
-│   │   │   │   ├── TeamsTab.tsx
-│   │   │   │   ├── TrashTab.tsx
-│   │   │   │   ├── useWorkspaceMembers.ts
-│   │   │   │   ├── WorkspaceComingSoonTab.tsx
-│   │   │   │   ├── WorkspaceSettingsLayout.tsx
-│   │   │   │   └── WorkspaceSettingsTitle.tsx
-│   │   │   └── Workspaces
-│   │   │       └── index.tsx
+│   │   │   └── WorkspaceSettings
+│   │   │       ├── AccountLoginTab.tsx
+│   │   │       ├── BillingSettingsSection.tsx
+│   │   │       ├── DeleteWorkspaceDialog.tsx
+│   │   │       ├── DeleteWorkspaceSection.tsx
+│   │   │       ├── index.tsx
+│   │   │       ├── InviteRoleMenu.tsx
+│   │   │       ├── JoinWorkspacePage.tsx
+│   │   │       ├── membersConstants.ts
+│   │   │       ├── MembersTab.tsx
+│   │   │       ├── planBillingConstants.ts
+│   │   │       ├── PlanBillingTab.tsx
+│   │   │       ├── PlanTierSection.tsx
+│   │   │       ├── RolesTab.tsx
+│   │   │       ├── SettingsRowIcon.tsx
+│   │   │       ├── TeamDetail.tsx
+│   │   │       ├── TeamsTab.tsx
+│   │   │       ├── TrashTab.tsx
+│   │   │       ├── useWorkspaceMembers.ts
+│   │   │       ├── WorkspaceComingSoonTab.tsx
+│   │   │       ├── WorkspaceSettingsLayout.tsx
+│   │   │       ├── WorkspaceSettingsSoonTab.tsx
+│   │   │       └── WorkspaceSettingsTitle.tsx
 │   │   ├── socket
 │   │   │   └── socketClient.ts
 │   │   ├── stores
@@ -431,7 +771,7 @@ WAVE-cloud
 │   │   │   ├── connectionStore.ts
 │   │   │   └── workflowStore.ts
 │   │   ├── styles
-│   │   │   ├── material
+│   │   │   ├── shell-nav.css
 │   │   │   └── tokens.css
 │   │   ├── types
 │   │   │   ├── api.ts
@@ -445,10 +785,17 @@ WAVE-cloud
 │   │   ├── main.tsx
 │   │   └── vite-env.d.ts
 │   ├── tests
+│   │   ├── assetLibraryUtils.test.ts
 │   │   ├── client.test.ts
 │   │   ├── connectionStore.test.ts
 │   │   ├── deployConfig.test.ts
 │   │   ├── formatRelativeTime.test.ts
+│   │   ├── m3ButtonClasses.test.ts
+│   │   ├── m3DataGridClasses.test.ts
+│   │   ├── m3InputClasses.test.ts
+│   │   ├── m3SegmentedClasses.test.ts
+│   │   ├── m3SelectClasses.test.ts
+│   │   ├── m3SurfaceClasses.test.ts
 │   │   ├── membersConstants.test.ts
 │   │   ├── persistedState.test.ts
 │   │   ├── planBillingConstants.test.ts
@@ -465,6 +812,7 @@ WAVE-cloud
 │   │   ├── workflowEditorJson.test.ts
 │   │   └── workflowSnapshot.test.ts
 │   ├── .gitignore
+│   ├── .npmrc
 │   ├── components.json
 │   ├── Dockerfile
 │   ├── eslint.config.js
@@ -481,11 +829,6 @@ WAVE-cloud
 │   ├── ci-integration.sh
 │   ├── ci-local.ps1
 │   └── ci-local.sh
-├── v8.0.13
-│   └── .vite
-│       └── deps
-│           ├── _metadata.json
-│           └── package.json
 ├── .dockerignore
 ├── .env
 ├── .env.development

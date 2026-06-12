@@ -99,6 +99,40 @@ async def _execute_approved_tool(
             str(arguments.get("name", "echo_plan")),
             arguments.get("args"),
         )
+    # Workflow tools
+    if tool_name == "create_workflow":
+        result = copilot_tools.create_workflow(
+            db,
+            user,
+            name=str(arguments.get("name", "Copilot Workflow")),
+            spec=arguments.get("spec"),
+        )
+        return {"workflow": result}
+    if tool_name == "update_workflow":
+        url_slug = arguments.get("url_slug")
+        if not url_slug:
+            raise ValueError("缺少 url_slug")
+        result = copilot_tools.update_workflow(
+            db,
+            user,
+            str(url_slug),
+            spec=arguments.get("spec"),
+            name=arguments.get("name"),
+        )
+        if not result:
+            raise ValueError(f"工作流 {url_slug} 不存在")
+        return {"workflow": result}
+    if tool_name == "run_workflow":
+        url_slug = arguments.get("url_slug")
+        if not url_slug:
+            raise ValueError("缺少 url_slug")
+        result = copilot_tools.run_workflow_by_slug(
+            db,
+            user,
+            str(url_slug),
+            input_data=arguments.get("input_data"),
+        )
+        return {"run_result": result}
     raise ValueError(f"未知工具: {tool_name}")
 
 

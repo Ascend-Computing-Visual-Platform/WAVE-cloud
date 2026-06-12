@@ -139,6 +139,16 @@ def create_pending_action(
     return pa
 
 
+def session_summary_dict(sess: CopilotSession) -> dict[str, Any]:
+    return {
+        "id": sess.id,
+        "status": sess.status,
+        "goal_text": sess.goal_text,
+        "job_id": sess.job_id,
+        "updated_at": sess.updated_at.isoformat() if sess.updated_at else None,
+    }
+
+
 def list_sessions(db: Session, user: User) -> list[dict[str, Any]]:
     rows = (
         db.execute(
