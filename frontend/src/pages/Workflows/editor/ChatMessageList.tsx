@@ -1,14 +1,15 @@
 import { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useTranslation } from "react-i18next";
+import { AgentAssistantMessage } from "@/components/agent/AgentAssistantMessage";
+import { AgentUserBubble } from "@/components/agent/AgentUserBubble";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/stores/chatStore";
 
-const STARTER_EXAMPLES = [
-  { icon: "fa-envelope", label: "Email me if >3 objects are detected" },
-  { icon: "fa-font", label: "Show the number of detections on the image" },
-  { icon: "fa-arrows-left-right", label: "Track and count detections crossing a line" },
-  { icon: "fa-code", label: "Run this workflow in my React app" },
+const STARTER_EXAMPLE_KEYS = [
+  { icon: "fa-envelope", key: "starterExamples.emailOnDetections" },
+  { icon: "fa-font", key: "starterExamples.showDetectionCount" },
+  { icon: "fa-arrows-left-right", key: "starterExamples.trackCrossings" },
+  { icon: "fa-code", key: "starterExamples.runInReact" },
 ] as const;
 
 const exampleButtonClass =
@@ -51,6 +52,7 @@ export function ChatMessageList({
   busy: boolean;
   onExampleSelect: (text: string) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const showExamples = messages.length === 0 && !busy;
 
   return (
@@ -59,23 +61,23 @@ export function ChatMessageList({
         {showExamples ? (
           <div className="flex w-full flex-col items-center py-8">
             <h3 className="mb-2 text-xl font-semibold text-gray-900 dark:text-foreground">
-              What should we build?
+              {t("whatShouldWeBuild")}
             </h3>
             <p className="mb-8 text-[13px] text-gray-500 dark:text-muted-foreground">
-              Try one of these examples to get started.
+              {t("tryExamplesHint")}
             </p>
             <div className="flex w-full max-w-sm flex-col gap-2">
-              {STARTER_EXAMPLES.map((ex) => (
+              {STARTER_EXAMPLE_KEYS.map((ex) => (
                 <button
-                  key={ex.label}
+                  key={ex.key}
                   type="button"
                   className={exampleButtonClass}
-                  onClick={() => onExampleSelect(ex.label)}
+                  onClick={() => onExampleSelect(t(ex.key))}
                 >
                   <div className="example-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground transition-colors">
                     <i className={`far ${ex.icon} text-sm`} aria-hidden />
                   </div>
-                  <span className="flex-1 font-medium leading-snug">{ex.label}</span>
+                  <span className="flex-1 font-medium leading-snug">{t(ex.key)}</span>
                 </button>
               ))}
             </div>
@@ -84,32 +86,16 @@ export function ChatMessageList({
           <>
             {messages.map((m) =>
               m.sender === "user" ? (
-                <div key={m.id}>
-                  <div className="group/message flex w-full min-w-0 max-w-full justify-end overflow-x-hidden">
-                    <div className="flex min-w-0 max-w-[85%] flex-col items-end gap-1">
-                      <div className="max-w-full whitespace-pre-wrap rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-base text-gray-900 [overflow-wrap:anywhere] dark:border-border dark:bg-muted dark:text-foreground">
-                        {m.content}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <AgentUserBubble key={m.id} text={m.content} />
               ) : (
-                <div key={m.id}>
-                  <div className="group/message flex w-full min-w-0 max-w-full justify-start overflow-x-hidden">
-                    <div className="flex min-w-0 max-w-[85%] flex-col gap-1">
-                      <div className="prose prose-sm max-w-full whitespace-pre-wrap rounded-lg border border-gray-200 bg-white px-4 py-3 text-base text-gray-900 [overflow-wrap:anywhere] dark:border-border dark:bg-background dark:text-foreground dark:prose-invert">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <AgentAssistantMessage key={m.id} text={m.content} />
               ),
             )}
 
             {busy ? (
               <div className="flex items-center gap-2 py-1.5 text-sm text-gray-500 dark:text-muted-foreground">
                 <LennyTalking />
-                <span>Sniffing out bounding boxes</span>
+                <span>{t("sniffingBoundingBoxes")}</span>
               </div>
             ) : null}
           </>

@@ -1,0 +1,27 @@
+{
+  "emptyHint": "描述你的视觉 AI 目标，Agent 将协助选择任务类型、数据集与训练流程。",
+  "placeholder": "输入消息…",
+  "chatMessage": "聊天消息",
+  "sendMessage": "发送消息",
+  "stopGenerating": "停止生成",
+  "toggleReasoning": "展开/收起推理详情",
+  "reasoningDetails": "推理详情",
+  "sniffingBoundingBoxes": "正在检测目标框…",
+  "generatingTemplate": "正在生成模板…",
+  "contextUsage": "上下文用量",
+  "thoughtBriefly": "简要推理",
+  "templateEmptyHint": "描述标注模板需求，Agent 将生成 Label Studio XML，你可继续追问以细化配置。",
+  "chatHistoryTitle": "对话历史",
+  "tips": {
+    "sortNewestFirst": "最新优先",
+    "sortOldestFirst": "最早优先",
+    "sortNewestAria": "当前：最新优先",
+    "sortOldestAria": "当前：最早优先"
+  },
+  "newConversation": {
+    "title": "开始新对话？",
+    "description": "这将开启与 Agent 的全新对话。当前工作流不会发生改变。",
+    "keep": "保留当前对话",
+    "confirm": "开始新对话"
+  }
+}

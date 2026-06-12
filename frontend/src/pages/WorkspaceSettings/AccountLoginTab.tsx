@@ -1,10 +1,13 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { disconnectSocket } from "@/socket/socketClient";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { clearAuthSession } from "@/lib/authSession";
+import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
+import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -25,12 +28,39 @@ function authProviderLabel(): string {
 }
 
 export function AccountLoginTab() {
+  const { t } = useTranslation("workspace");
   const navigate = useNavigate();
   const privacyId = useId();
-  const username = getSessionUsername();
-  const avatarUrl = localStorage.getItem("avatar_url");
-  const email = localStorage.getItem("user_email");
+  const [username, setUsername] = useState(getSessionUsername());
+  const [avatarUrl, setAvatarUrl] = useState(localStorage.getItem("avatar_url"));
+  const [email, setEmail] = useState(localStorage.getItem("user_email"));
   const provider = authProviderLabel();
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getMe()
+      .then((profile) => {
+        if (cancelled) return;
+        setUsername(profile.display_name ?? profile.username);
+        if (profile.avatar_url) {
+          localStorage.setItem("avatar_url", profile.avatar_url);
+          setAvatarUrl(profile.avatar_url);
+        }
+        const mail = profile.email ?? profile.username;
+        if (mail.includes("@")) {
+          localStorage.setItem("user_email", mail);
+          setEmail(mail);
+        }
+      })
+      .catch(() => {
+        /* 保留 localStorage 缓存 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [privacyOptOut, setPrivacyOptOut] = useState(() => {
     try {
@@ -41,13 +71,8 @@ export function AccountLoginTab() {
   });
 
   const signOut = useCallback(() => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("username");
-    localStorage.removeItem("avatar_url");
-    localStorage.removeItem("user_email");
-    localStorage.removeItem("auth_provider");
-    disconnectSocket();
-    navigate("/login", { replace: true });
+    clearAuthSession();
+    void navigate("/login", { replace: true });
   }, [navigate]);
 
   function onPrivacyChange(checked: boolean) {
@@ -63,10 +88,8 @@ export function AccountLoginTab() {
     <div className="w-full p-6 pb-10 md:px-8">
       <Card className="gap-6">
         <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">Your Profile</h2>
-          <p className="text-sm text-muted-foreground">
-            You are signed in with your {provider} account.
-          </p>
+          <h2 className="text-lg font-semibold text-foreground">{t("yourProfile")}</h2>
+          <p className="text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-6">
@@ -94,38 +117,38 @@ export function AccountLoginTab() {
 
             <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
               <i className="far fa-right-from-bracket" aria-hidden />
-              Sign Out
+              {t("signOut")}
             </Button>
           </div>
 
           <section className="flex flex-col gap-3 border-t border-border pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">Modify Account</h3>
+            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("modifyAccount")}</h3>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="gap-2"
-                onClick={() => notifyComingSoon("Change Email")}
+                onClick={() => setChangeEmailOpen(true)}
               >
                 <i className="far fa-envelope" aria-hidden />
-                Change Email
+                {t("changeEmail")}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => notifyComingSoon("Delete Account")}
+                onClick={() => setDeleteAccountOpen(true)}
               >
                 <i className="far fa-user-slash" aria-hidden />
-                Delete Account
+                {t("deleteAccount")}
               </Button>
             </div>
           </section>
 
           <section className="flex flex-col gap-3 border-t border-border pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">Privacy</h3>
+            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
             <div className="flex items-start gap-3">
               <input
                 type="checkbox"
@@ -135,18 +158,16 @@ export function AccountLoginTab() {
                 className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
               />
               <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
-                <span className="font-semibold text-foreground">
-                  Don&apos;t link my account to my anonymous activity
-                </span>
-                <span className="font-normal text-muted-foreground">
-                  When enabled, WAVE won&apos;t associate your pre-login anonymous activity with
-                  your authenticated account in our analytics.
-                </span>
+                <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>
+                <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
               </label>
             </div>
           </section>
         </CardContent>
       </Card>
+
+      <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
+      <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
     </div>
   );
 }

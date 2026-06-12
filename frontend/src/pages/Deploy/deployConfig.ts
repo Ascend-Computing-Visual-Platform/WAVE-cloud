@@ -2,13 +2,13 @@ export type DeployTab = "overview" | "dedicated" | "batch" | "edge";
 
 export const DEPLOY_TABS: Array<{
   id: DeployTab;
-  label: string;
+  labelKey: string;
   icon: string;
 }> = [
-  { id: "overview", label: "概览", icon: "fa-chart-line" },
-  { id: "dedicated", label: "专属部署", icon: "fa-server" },
-  { id: "batch", label: "批处理", icon: "fa-layer-group" },
-  { id: "edge", label: "边缘设备", icon: "fa-microchip" },
+  { id: "overview", labelKey: "tabs.overview", icon: "fa-chart-line" },
+  { id: "dedicated", labelKey: "tabs.dedicated", icon: "fa-server" },
+  { id: "batch", labelKey: "tabs.batch", icon: "fa-layer-group" },
+  { id: "edge", labelKey: "tabs.edge", icon: "fa-microchip" },
 ];
 
 export function parseDeployTab(raw: string | null): DeployTab {

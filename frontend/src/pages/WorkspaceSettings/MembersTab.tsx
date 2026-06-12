@@ -1,15 +1,22 @@
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { M3Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { InviteRoleMenu } from "./InviteRoleMenu";
-import { INVITE_ROLES, displayMemberRole, settingsPageClass } from "./membersConstants";
+import { displayMemberRole, inviteRoleLabel, settingsPageClass } from "./membersConstants";
+import type { WorkspaceMember } from "@/api/workspaces";
 import { useWorkspaceMembers } from "./useWorkspaceMembers";
 
 export function WorkspaceMembersTab() {
+  const { t } = useTranslation("workspace");
+  const { t: tc } = useTranslation("common");
   const {
     wsSlug,
     workspaceName,
@@ -32,13 +39,56 @@ export function WorkspaceMembersTab() {
     onCopyInviteLink,
   } = useWorkspaceMembers();
 
-  const inviteRoleLabel = INVITE_ROLES.find((r) => r.value === inviteRole)?.label ?? "Admin";
-  const linkRoleLabel = INVITE_ROLES.find((r) => r.value === linkRole)?.label ?? "Admin";
+  const inviteRoleLabelText = inviteRoleLabel(inviteRole);
+  const linkRoleLabelText = inviteRoleLabel(linkRole);
+
+  const memberColumns = useMemo((): GridColDef<WorkspaceMember>[] => {
+    return [
+      {
+        field: "display_name",
+        headerName: tc("name"),
+        flex: 1,
+        minWidth: 200,
+        renderCell: ({ row }) => (
+          <>
+            <span className="mr-2 font-medium text-primary">
+              {row.display_name || row.username}
+            </span>
+            <span className="text-muted-foreground">{row.email ?? row.username}</span>
+          </>
+        ),
+      },
+      {
+        field: "role",
+        headerName: tc("role"),
+        width: 140,
+        valueFormatter: (value) => displayMemberRole(String(value)),
+      },
+      {
+        field: "id",
+        headerName: "",
+        type: "actions",
+        width: 48,
+        sortable: false,
+        renderCell: () => (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("memberActions")}
+            onClick={() => toast.info(`${t("memberActions")} - 功能开发中`)}
+          >
+            <i className="fas fa-ellipsis-v" aria-hidden />
+          </Button>
+        ),
+      },
+    ];
+  }, [t, tc]);
 
   if (!wsSlug) {
     return (
       <div className={settingsPageClass}>
-        <EmptyState title="未选择工作区" description="请先在侧栏选择或创建工作区" />
+        <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
       </div>
     );
   }
@@ -49,31 +99,27 @@ export function WorkspaceMembersTab() {
 
       <Card className="gap-6">
         <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">Members and Roles</h2>
-          <p className="text-sm text-muted-foreground">
-            Invite members and manage their roles in this workspace.
-          </p>
+          <h2 className="text-lg font-semibold text-foreground">{t("membersTitle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("membersDesc")}</p>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-6">
           <div className="flex flex-col gap-4 lg:flex-row">
             <section className="flex-1 rounded-xl border border-border bg-muted/30 p-4 lg:w-3/4">
-              <h3 className="text-base font-semibold text-foreground">Invite team members</h3>
+              <h3 className="text-base font-semibold text-foreground">{t("inviteTeamMembers")}</h3>
               <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                 <i className="far fa-envelope" aria-hidden />
-                <span>
-                  {seatsAvailable} seat{seatsAvailable === 1 ? "" : "s"} available
-                </span>
+                <span>{t("seatsAvailable", { count: seatsAvailable })}</span>
               </p>
 
               <div className="mt-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-end">
                 <Input
                   className="min-w-0 flex-1 font-normal"
-                  placeholder="joe@gmail.com, sara@gmail.com"
+                  placeholder={t("inviteEmailPlaceholder")}
                   value={inviteEmails}
                   onChange={(e) => setInviteEmails(e.target.value)}
                 />
-                <InviteRoleMenu label={inviteRoleLabel} value={inviteRole} onChange={setInviteRole} />
+                <InviteRoleMenu label={inviteRoleLabelText} value={inviteRole} onChange={setInviteRole} />
                 <Button
                   type="button"
                   disabled={inviteLoading}
@@ -81,17 +127,17 @@ export function WorkspaceMembersTab() {
                   onClick={() => void onSendInvite()}
                 >
                   <i className="far fa-paper-plane" aria-hidden />
-                  Send Invite
+                  {t("sendInvite")}
                 </Button>
               </div>
 
               <div className="mt-4 flex flex-col gap-2">
-                <div className="text-sm text-muted-foreground">Or share an invite link:</div>
+                <div className="text-sm text-muted-foreground">{t("orShareInviteLink")}</div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
                     readOnly
                     className="min-w-0 flex-1 font-mono text-xs"
-                    placeholder="Generating invite URL..."
+                    placeholder={t("generatingInviteUrl")}
                     value={inviteUrl}
                   />
                   <Button
@@ -102,10 +148,10 @@ export function WorkspaceMembersTab() {
                     onClick={() => void onCopyInviteLink()}
                   >
                     <i className="far fa-copy" aria-hidden />
-                    Copy
+                    {tc("copy")}
                   </Button>
                   <InviteRoleMenu
-                    label={linkRoleLabel}
+                    label={linkRoleLabelText}
                     value={linkRole}
                     onChange={onLinkRoleChange}
                   />
@@ -117,16 +163,16 @@ export function WorkspaceMembersTab() {
               <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <i className="far fa-users" aria-hidden />
               </span>
-              <p className="font-semibold text-foreground">Want to set roles beyond Admin?</p>
+              <p className="font-semibold text-foreground">{t("rolesBeyondAdmin")}</p>
               <p className="text-sm text-muted-foreground">
-                Upgrade to use Role-Based Access Control.{" "}
+                {t("rbacUpgradeDesc")}{" "}
                 <a
                   href="https://docs.roboflow.com/team-members/role-based-access-control"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary underline-offset-2 hover:underline"
                 >
-                  Learn more
+                  {tc("learnMore")}
                 </a>
                 .
               </p>
@@ -134,77 +180,52 @@ export function WorkspaceMembersTab() {
                 type="button"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => notifyComingSoon("升级套餐")}
+                onClick={() => toast.info(`${tc("upgrade")} - 功能开发中`)}
               >
                 <i className="far fa-arrow-up text-xs" aria-hidden />
-                Upgrade
+                {tc("upgrade")}
               </Button>
             </aside>
           </div>
 
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold text-foreground">Team Members with Access</h3>
+              <h3 className="text-base font-semibold text-foreground">{t("teamMembersWithAccess")}</h3>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className="h-9 rounded-full border border-border bg-background px-4 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+                <M3Select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as "name" | "role")}
-                >
-                  <option value="name">Sort by Name</option>
-                  <option value="role">Sort by Role</option>
-                </select>
-                <select
-                  className="h-9 rounded-full border border-border bg-background px-4 text-sm outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                >
-                  <option value="">All roles</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Member">Member</option>
-                </select>
+                  onValueChange={(v) => setSortBy(v as "name" | "role")}
+                  aria-label={t("sortByName")}
+                  options={[
+                    { value: "name", label: t("sortByName") },
+                    { value: "role", label: t("sortByRole") },
+                  ]}
+                />
+                <M3Select
+                  value={roleFilter || "_all"}
+                  onValueChange={(v) => setRoleFilter(v === "_all" ? "" : v)}
+                  aria-label={t("allRoles")}
+                  options={[
+                    { value: "_all", label: t("allRoles") },
+                    { value: t("roleAdmin"), label: t("roleAdmin") },
+                    { value: t("roleMember"), label: t("roleMember") },
+                  ]}
+                />
               </div>
             </div>
 
             {loading ? (
               <Skeleton className="h-32 w-full" />
             ) : sortedMembers.length === 0 ? (
-              <EmptyState title="暂无成员" description="邀请同事加入此工作区" />
+              <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-border bg-muted/40">
-                    <tr>
-                      <th className="px-4 py-2 font-medium text-foreground">Name</th>
-                      <th className="px-4 py-2 font-medium text-foreground">Role</th>
-                      <th className="w-10 px-2 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortedMembers.map((m) => (
-                      <tr key={m.id} className="border-b border-border last:border-0">
-                        <td className="px-4 py-3">
-                          <span className="mr-2 font-medium text-primary">
-                            {m.display_name || m.username}
-                          </span>
-                          <span className="text-muted-foreground">{m.email ?? m.username}</span>
-                        </td>
-                        <td className="px-4 py-3 text-foreground">{displayMemberRole(m.role)}</td>
-                        <td className="px-2 py-3">
-                          <button
-                            type="button"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                            aria-label="Member actions"
-                            onClick={() => notifyComingSoon("成员操作菜单")}
-                          >
-                            <i className="fal fa-ellipsis-v" aria-hidden />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataGrid
+                rows={sortedMembers}
+                columns={memberColumns}
+                getRowId={(row) => row.id}
+                autoHeight
+                hideFooter
+              />
             )}
           </section>
         </CardContent>

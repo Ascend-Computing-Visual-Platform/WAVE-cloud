@@ -100,7 +100,7 @@ python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
 3. 联调用例与 API 说明见 [copilot.md](copilot.md)。
 
 ```bash
-python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_tools.py -v
+python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_intent.py backend/tests/test_copilot_llm.py backend/tests/test_copilot_tools.py -v
 ```
 
 ### 前端
@@ -196,11 +196,14 @@ CI 会验证 `frontend/dist/index.html` 存在。
 
 触发：`pull_request` / `push` 到 `dev`、`main`。
 
-| Job | 内容 |
-|-----|------|
-| `pre-commit` | `pre-commit run --all-files`（含前端依赖安装） |
-| `frontend` | `npm ci` → `test` → `build` → 上传 `frontend-dist` artifact |
-| `backend-test` | `pip install -r requirements-dev.txt` → `pytest` |
+| Job | 何时运行 | 内容 |
+|-----|----------|------|
+| `changes` | 始终 | `dorny/paths-filter`：判断本次变更是否触及前端/后端 |
+| `pre-commit` | 始终 | `SKIP=ci-integration` + `pre-commit run --all-files`（格式、Black、Flake8、ESLint；不重复跑 test/build） |
+| `frontend` | 变更含 `frontend/**` 或 CI/脚本相关路径 | `npm ci` → `test:coverage` → `build` → 上传 `frontend-dist` |
+| `backend-test` | 变更含 `backend/**` 等后端路径 | `pip install -r requirements-dev.txt` → `pytest --cov` |
+
+仅改 `docs/**`、根目录 `.md` 等文档时：`frontend` / `backend-test` 会 **skipped**，只跑轻量 `pre-commit`。
 
 `concurrency`：同 ref 新推送会取消进行中的 CI。
 
@@ -222,11 +225,13 @@ CI 会验证 `frontend/dist/index.html` 存在。
 
 ```bash
 pip install pre-commit
-pre-commit install   # 可选：安装 git hook
-pre-commit run --all-files
+pre-commit install                      # commit：格式 + lint（快）
+pre-commit install --hook-type pre-push # push：ci-integration（test+build+pytest）
+pre-commit run --all-files              # 与 CI lint job 一致（不含 ci-integration）
+pre-commit run --all-files --hook-stage pre-push   # 本地跑完整集成检查
 ```
 
-配置：`.pre-commit-config.yaml`（与 CI `pre-commit` job 一致）。
+配置：`.pre-commit-config.yaml`。CI 的 `pre-commit` job 设置 `SKIP=ci-integration`，测试由 `frontend` / `backend-test` job 负责，避免重复耗时。
 
 ### 钩子清单
 
@@ -241,17 +246,71 @@ pre-commit run --all-files
 | `mixed-line-ending` | pre-commit-hooks | 统一 LF 换行 |
 | `black` | psf/black | Python 格式化（`backend\|agent\|model-service`） |
 | `flake8` | PyCQA/flake8 | Python lint（配置：`backend/.flake8`） |
-| `frontend-eslint` | local | `npm --prefix frontend run lint` |
-| `ci-integration` | local | `bash scripts/ci-integration.sh` |
+| `frontend-eslint` | local | `npm --prefix frontend run lint`（含 WCAG 2.x / ARIA 静态检查，见下） |
+| `ci-integration` | local（**仅 pre-push**） | `bash scripts/ci-integration.sh` |
+
+### 前端无障碍 ESLint（WCAG 2.x / ARIA APG）
+
+对 `frontend/src/**` 与 `frontend/tests/**` 做 **静态** JSX 无障碍检查，对齐 WCAG 2.x 常见失败模式与 [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/)。
+
+**工具链**
+
+| 项 | 说明 |
+|----|------|
+| 插件 | [`eslint-plugin-jsx-a11y`](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) v6，`flatConfigs.recommended` |
+| 配置 | [`frontend/eslint.config.js`](../frontend/eslint.config.js)（含 react-router `Link` 的 `anchor-is-valid`） |
+| 触发 | `npm --prefix frontend run lint`、pre-commit `frontend-eslint`、CI `pre-commit` job |
+
+**依赖说明**：`@testing-library/react` 需安装 peer [`@testing-library/dom`](../frontend/package.json)（测试里 `screen` / `waitFor` 等类型与 ESLint 解析）；`eslint-plugin-jsx-a11y@6.x` 官方 peer 尚未声明 ESLint 10，通过 [`frontend/.npmrc`](../frontend/.npmrc) 的 `legacy-peer-deps=true` 安装，待上游 [#1081](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1081) 合并后可移除。
+
+**规则与标准（节选）**
+
+| ESLint 规则 | 主要标准 / 实践 |
+|-------------|-----------------|
+| `label-has-associated-control` | WCAG 1.3.1、3.3.2；表单标签可编程关联 |
+| `alt-text` | WCAG 1.1.1 非文本内容 |
+| `anchor-is-valid` | WCAG 2.4.4；ARIA APG（链接 vs 按钮） |
+| `click-events-have-key-events` | WCAG 2.1.1 键盘可操作 |
+| `no-autofocus` | WCAG 2.4.3 焦点顺序 |
+| `role-has-required-aria-props` | ARIA APG 各 widget 必填状态 |
+| `role-supports-aria-props` | ARIA 1.2 属性与角色兼容 |
+| `tabindex-no-positive` | 可聚焦顺序（键盘导航） |
+
+完整规则表：[Supported Rules](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y#supported-rules)。
+
+**本地命令**
+
+```bash
+cd frontend
+npm run lint          # tsc -b + 全部 ESLint（与 CI 一致）
+npx eslint src        # 仅源码（含 a11y）
+npx eslint tests      # 仅测试
+```
+
+**局限**
+
+- 不检查运行期对比度、动画、真实读屏播报。
+- Tab、live region 等复杂模式需结合 ARIA APG 做人工评审。
+- 画布 / 流程图等隔离指针事件时，应在 ESLint 例外处写清注释（例如 React Flow 面板）。
+
+**更严规则**：在 `frontend/eslint.config.js` 将 `flatConfigs.recommended` 换为 `flatConfigs.strict`（含 `control-has-associated-label` 等），并分批修复存量告警。
 
 ### ci-integration.sh
 
 `scripts/ci-integration.sh` 与 CI 的 `frontend` + `backend-test` job 对齐：
 
-1. `cd frontend && npm ci && npm run test && npm run build`
+1. `cd frontend && npm ci --ignore-scripts && npm run test && npm run build`（`build`/`dev` 会执行 `copy-fontawesome`，不在 `npm ci` 的 postinstall 里改写已跟踪资源）
 2. 验证 `frontend/dist/index.html` 存在
-3. `pip install -r requirements-dev.txt`
-4. `cd backend && pytest tests/ -v --tb=short`
+3. 使用 `backend/.venv`（优先 `Scripts/python.exe`；不存在则自动创建）
+4. `pip install -r requirements-dev.txt` 后 `cd backend && pytest tests/ -v --tb=short`
+
+**Windows + WSL pre-commit**：若出现 `externally-managed-environment` 或 venv 无 pip，在 PowerShell 执行一次：
+
+```powershell
+.\scripts\ensure-backend-venv.ps1
+```
+
+不要在 WSL 里单独 `python3 -m venv` 覆盖已有 Windows venv（会生成无 pip 的 `bin/python` 软链）。
 
 ---
 

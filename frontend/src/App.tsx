@@ -10,13 +10,37 @@ const CopilotPage = lazy(async () => {
   const m = await import("@/pages/Copilot/index");
   return { default: m.CopilotPage };
 });
-const WorkspacesPage = lazy(async () => {
-  const m = await import("@/pages/Workspaces/index");
-  return { default: m.WorkspacesPage };
+const HomePage = lazy(async () => {
+  const m = await import("@/pages/Home/index");
+  return { default: m.HomePage };
 });
 const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
   return { default: m.ProjectsHomePage };
+});
+const CreateProjectPage = lazy(async () => {
+  const m = await import("@/pages/Projects/list/CreateProjectPage");
+  return { default: m.CreateProjectPage };
+});
+const ProjectUploadPage = lazy(async () => {
+  const m = await import("@/pages/Projects/upload/ProjectUploadPage");
+  return { default: m.ProjectUploadPage };
+});
+const ProjectAnnotatePage = lazy(async () => {
+  const m = await import("@/pages/Projects/annotate/ProjectAnnotatePage");
+  return { default: m.ProjectAnnotatePage };
+});
+const ProjectDatasetPage = lazy(async () => {
+  const m = await import("@/pages/Projects/dataset/ProjectDatasetPage");
+  return { default: m.ProjectDatasetPage };
+});
+const ProjectVersionsPage = lazy(async () => {
+  const m = await import("@/pages/Projects/versions/ProjectVersionsPage");
+  return { default: m.ProjectVersionsPage };
+});
+const ProjectAnalyticsPage = lazy(async () => {
+  const m = await import("@/pages/Projects/analytics/ProjectAnalyticsPage");
+  return { default: m.ProjectAnalyticsPage };
 });
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
@@ -38,6 +62,10 @@ const WorkspaceTeamsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TeamsTab");
   return { default: m.WorkspaceTeamsTab };
 });
+const TeamDetailPage = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/TeamDetail");
+  return { default: m.TeamDetailPage };
+});
 const WorkspaceRolesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/RolesTab");
   return { default: m.WorkspaceRolesTab };
@@ -45,6 +73,10 @@ const WorkspaceRolesTab = lazy(async () => {
 const WorkspaceTrashTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TrashTab");
   return { default: m.WorkspaceTrashTab };
+});
+const WorkspaceSettingsSoonTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceSettingsSoonTab");
+  return { default: m.WorkspaceSettingsSoonTab };
 });
 const WorkspacePlanBillingTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/PlanBillingTab");
@@ -78,10 +110,6 @@ const VisionEventsPage = lazy(async () => {
   const m = await import("@/pages/VisionEvents/index");
   return { default: m.VisionEventsPage };
 });
-const HomePage = lazy(async () => {
-  const m = await import("@/pages/Home/index");
-  return { default: m.HomePage };
-});
 
 function RouteFallback() {
   return (
@@ -109,12 +137,19 @@ export default function App() {
             >
               <Route index element={<Navigate to="/home" replace />} />
               <Route path="home" element={<HomePage />} />
-              <Route path="workspaces" element={<WorkspacesPage />} />
+              <Route path="workspaces" element={<Navigate to="/home" replace />} />
               <Route path="projects" element={<ProjectsHomePage />} />
+              <Route path="projects/create" element={<CreateProjectPage />} />
+              <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
+              <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
+              <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
+              <Route path="projects/:projectSlug/versions" element={<ProjectVersionsPage />} />
+              <Route path="projects/:projectSlug/analytics" element={<ProjectAnalyticsPage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
               <Route path="vision-events" element={<VisionEventsPage />} />
+              <Route path="vision-events/:useCaseId" element={<VisionEventsPage />} />
               <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
               <Route path="join/:token" element={<JoinWorkspacePage />} />
@@ -123,9 +158,17 @@ export default function App() {
                 <Route path="account" element={<AccountLoginTab />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
+                <Route path="teams/:teamSlug" element={<TeamDetailPage />} />
                 <Route path="roles" element={<WorkspaceRolesTab />} />
                 <Route path="trash" element={<WorkspaceTrashTab />} />
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
+                <Route path="usage" element={<WorkspaceSettingsSoonTab pageKey="usage" />} />
+                <Route path="audit-logs" element={<WorkspaceSettingsSoonTab pageKey="auditLogs" />} />
+                <Route path="api" element={<WorkspaceSettingsSoonTab pageKey="apiKeys" />} />
+                <Route
+                  path="datasources"
+                  element={<WorkspaceSettingsSoonTab pageKey="thirdPartyKeys" />}
+                />
               </Route>
               <Route path="models" element={<ModelsPage />} />
               <Route path="copilot" element={<CopilotPage />} />

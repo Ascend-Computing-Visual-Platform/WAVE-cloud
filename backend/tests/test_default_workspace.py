@@ -57,3 +57,17 @@ def test_list_ensures_workspace_for_legacy_user(client: TestClient, db) -> None:
     assert listed.status_code == 200
     assert len(listed.json()["data"]) == 1
     assert listed.json()["data"][0]["display_name"] == "Legacy 的工作区"
+
+
+def test_huawei_demo_list_workspaces_is_idempotent(client: TestClient) -> None:
+    demo = client.post("/api/auth/huawei/demo")
+    assert demo.status_code == 200
+    token = demo.json()["data"]["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    first = client.get("/api/workspaces/", headers=headers)
+    second = client.get("/api/workspaces/", headers=headers)
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert len(first.json()["data"]) == 1
+    assert first.json()["data"] == second.json()["data"]

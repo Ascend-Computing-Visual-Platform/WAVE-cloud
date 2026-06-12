@@ -17,11 +17,11 @@
   --color-nav-text: #49454f;
   --color-nav-text-active: #4c1d95;
 
-  /* Credits / tertiary strip (M3 surface-variant) */
-  --color-credits-bg: #e7e0ec;
-  --color-credits-bg-hover: #cac4d0;
-  --color-credits-border: #79747e;
-  --color-credits-divider: #79747e;
+  /* Credits / tertiary strip */
+  --color-credits-bg: #fff8e1;
+  --color-credits-bg-hover: #ffecb3;
+  --color-credits-border: #ffc107;
+  --color-credits-divider: #ffe082;
 
   /* Legacy aliases */
   --color-bg-main: #fef7ff;
@@ -109,11 +109,27 @@
   --sidebar-border: #e7e0ec;
   --sidebar-ring: #6706ce;
 
+  /* Motion (M3) */
+  --motion-duration-short: 200ms;
+  --motion-duration-medium: 300ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ripple-opacity: 0.12;
+
   /* State layers */
   --state-hover: color-mix(in srgb, var(--primary) 8%, transparent);
   --state-focus: color-mix(in srgb, var(--primary) 12%, transparent);
   --state-pressed: color-mix(in srgb, var(--primary) 12%, transparent);
   --state-active: color-mix(in srgb, var(--primary) 14%, var(--card));
+
+  /* Dialog warning banner */
+  --warning-banner-bg: color-mix(in srgb, #f57c00 5%, var(--card));
+  --warning-banner-border: color-mix(in srgb, #f57c00 14%, var(--outline-variant));
+  --warning-banner-fg: var(--muted-foreground);
+  --warning-banner-icon: #e65100;
+  --warning-banner-strong-fg: var(--foreground);
+  --warning-banner-code-bg: color-mix(in srgb, var(--foreground) 5%, var(--card));
+  --warning-banner-code-fg: var(--foreground);
 }
 
 .dark {
@@ -133,11 +149,11 @@
   --color-nav-text: #cac4d0;
   --color-nav-text-active: #e8def8;
 
-  /* Credits / tertiary strip (M3 surface-variant dark) */
-  --color-credits-bg: #49454f;
-  --color-credits-bg-hover: #79747e;
-  --color-credits-border: #cac4d0;
-  --color-credits-divider: #cac4d0;
+  /* Credits / tertiary strip (dark) */
+  --color-credits-bg: #3d3225;
+  --color-credits-bg-hover: #4d4035;
+  --color-credits-border: #ffb74d;
+  --color-credits-divider: #5d4f40;
 
   --color-bg-main: #1d1b20;
   --color-bg-muted: #2b2930;
@@ -179,6 +195,12 @@
   --sidebar-border: #49454f;
   --sidebar-ring: #d0bcff;
 
+  --motion-duration-short: 200ms;
+  --motion-duration-medium: 300ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ripple-opacity: 0.12;
+
   --state-hover: color-mix(in srgb, var(--primary) 10%, transparent);
   --state-focus: color-mix(in srgb, var(--primary) 14%, transparent);
   --state-pressed: color-mix(in srgb, var(--primary) 14%, transparent);
@@ -208,4 +230,13 @@
   --menu-surface: var(--menu-list-surface);
   --menu-item-active-bg: var(--menu-list-item-active-bg);
   --menu-item-active-fg: var(--menu-list-item-active-fg);
+
+  /* Dialog warning banner */
+  --warning-banner-bg: color-mix(in srgb, #ffb74d 8%, var(--card));
+  --warning-banner-border: color-mix(in srgb, #ffb74d 16%, var(--outline-variant));
+  --warning-banner-fg: var(--muted-foreground);
+  --warning-banner-icon: #ffcc80;
+  --warning-banner-strong-fg: var(--foreground);
+  --warning-banner-code-bg: color-mix(in srgb, var(--foreground) 7%, var(--card));
+  --warning-banner-code-fg: var(--foreground);
 }

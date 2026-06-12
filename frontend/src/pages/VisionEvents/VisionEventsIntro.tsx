@@ -1,32 +1,47 @@
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { VISION_FEATURES } from "./visionEventsData";
+import { VISION_FEATURES } from "./visionEventsConfig";
 
-export function VisionEventsPreview() {
+export function VisionFilterDecoration() {
+  const { t } = useTranslation("visionEvents");
   return (
-    <div className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-primary/30 bg-card p-4 lg:min-h-[360px]">
-      <div className="absolute inset-0 opacity-60" aria-hidden>
-        <div className="absolute left-4 top-8 w-24 rounded-md border border-border bg-muted/80 p-2 shadow-none lg:w-32">
-          <p className="text-[10px] font-medium text-muted-foreground">按位置</p>
-          <div className="mt-1 h-8 rounded bg-primary/10" />
-        </div>
-        <div className="absolute left-28 top-6 w-32 rounded-md border border-border bg-muted/80 p-2 shadow-none lg:left-36 lg:w-44">
-          <p className="text-[10px] font-medium text-muted-foreground">按结果</p>
-          <div className="mt-1 flex gap-1">
-            <span className="h-2 flex-1 rounded-full bg-primary/30" />
-            <span className="h-2 flex-1 rounded-full bg-muted" />
-          </div>
+    <div className="flex items-start gap-3 opacity-60" aria-hidden>
+      <div className="mt-2 w-24 shrink-0 rounded-md bg-muted/80 p-2 shadow-none lg:w-32">
+        <p className="text-[10px] font-medium text-muted-foreground">{t("intro.filterByLocation")}</p>
+        <div className="mt-1 h-8 rounded bg-primary/10" />
+      </div>
+      <div className="w-32 shrink-0 rounded-md bg-muted/80 p-2 shadow-none lg:w-44">
+        <p className="text-[10px] font-medium text-muted-foreground">{t("intro.filterByResult")}</p>
+        <div className="mt-1 flex gap-1">
+          <span className="h-2 flex-1 rounded-full bg-primary/30" />
+          <span className="h-2 flex-1 rounded-full bg-muted" />
         </div>
       </div>
-      <div className="relative z-10 w-full max-w-sm space-y-2 pt-16">
-        {["产线 QC · 通过", "仓库入口 · 检测到人", "停车场 · 车辆停留"].map((label) => (
+    </div>
+  );
+}
+
+export function VisionEventsPreview({ className }: { className?: string }) {
+  const { t } = useTranslation("visionEvents");
+  const previewEvents = [
+    t("animFind.events.lineQc"),
+    t("animFind.events.warehouse"),
+    t("animFind.events.parking"),
+  ];
+
+  return (
+    <div className={cn("bg-primary/10 px-4 py-4", className)}>
+      <div className="mx-auto w-full max-w-sm space-y-2 lg:max-w-none">
+        {previewEvents.map((label) => (
           <div
             key={label}
-            className="flex items-center gap-3 rounded-md border border-border bg-background/90 px-3 py-2"
+            className="flex items-center gap-3 rounded-md bg-background/90 px-3 py-2"
           >
             <div className="size-8 shrink-0 rounded bg-muted" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-foreground">{label}</p>
-              <p className="text-[10px] text-muted-foreground">刚刚</p>
+              <p className="text-[10px] text-muted-foreground">{t("intro.justNow")}</p>
             </div>
           </div>
         ))}
@@ -42,56 +57,69 @@ export function VisionFeatureList({
   activeId: string;
   onSelect: (id: string) => void;
 }) {
+  const { t } = useTranslation("visionEvents");
+  const activeIndex = VISION_FEATURES.findIndex((f) => f.id === activeId);
+  const activeFeature = VISION_FEATURES[activeIndex];
+
+  const handlePrev = () => {
+    const prevIndex = (activeIndex - 1 + VISION_FEATURES.length) % VISION_FEATURES.length;
+    onSelect(VISION_FEATURES[prevIndex].id);
+  };
+
+  const handleNext = () => {
+    const nextIndex = (activeIndex + 1) % VISION_FEATURES.length;
+    onSelect(VISION_FEATURES[nextIndex].id);
+  };
+
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
-      <div className="flex justify-center gap-2 xl:hidden">
-        {VISION_FEATURES.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-label={f.title}
-            className="h-1 w-8 overflow-hidden rounded-full bg-muted"
-            onClick={() => onSelect(f.id)}
-          >
-            <span
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-4">
+        <Button
+          type="button"
+          variant="tonal"
+          size="icon-sm"
+          aria-label={t("previous")}
+          onClick={handlePrev}
+          className="shrink-0"
+        >
+          <i className="far fa-chevron-left" aria-hidden />
+        </Button>
+
+        <div className="flex justify-center gap-2">
+          {VISION_FEATURES.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-label={t(`features.${f.id}.title`)}
               className={cn(
-                "block h-full origin-left rounded-full bg-primary transition-transform duration-500",
-                activeId === f.id ? "w-full scale-x-100" : "w-0 scale-x-0",
+                "h-2 w-8 overflow-hidden rounded-full transition-all duration-300",
+                activeId === f.id ? "bg-primary" : "bg-muted",
               )}
+              onClick={() => onSelect(f.id)}
             />
-          </button>
-        ))}
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          variant="tonal"
+          size="icon-sm"
+          aria-label={t("next")}
+          onClick={handleNext}
+          className="shrink-0"
+        >
+          <i className="far fa-chevron-right" aria-hidden />
+        </Button>
       </div>
-      {VISION_FEATURES.map((feature) => {
-        const active = feature.id === activeId;
-        return (
-          <button
-            key={feature.id}
-            type="button"
-            className="flex flex-col gap-1 text-left xl:cursor-default"
-            onClick={() => onSelect(feature.id)}
-          >
-            <h3
-              className={cn(
-                "text-lg font-medium transition-colors lg:text-xl",
-                active ? "text-foreground" : "text-muted-foreground xl:text-foreground",
-              )}
-            >
-              {feature.title}
-            </h3>
-            <div
-              className={cn(
-                "grid transition-all duration-500 ease-out",
-                active
-                  ? "grid-rows-[1fr] opacity-100"
-                  : "grid-rows-[0fr] opacity-0 xl:grid-rows-[1fr] xl:opacity-100",
-              )}
-            >
-              <p className="overflow-hidden text-sm text-muted-foreground">{feature.description}</p>
-            </div>
-          </button>
-        );
-      })}
+
+      <div className="flex flex-col gap-3">
+        <h3 className="text-xl font-medium text-foreground">
+          {t(`features.${activeFeature.id}.title`)}
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {t(`features.${activeFeature.id}.description`)}
+        </p>
+      </div>
     </div>
   );
 }

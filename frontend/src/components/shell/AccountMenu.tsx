@@ -1,8 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { getSessionUsername } from "@/lib/sessionUser";
-import { disconnectSocket } from "@/socket/socketClient";
+import { clearAuthSession } from "@/lib/authSession";
 import { ShellListMenuItem } from "./ShellListMenuItem";
 import {
   ShellMenuDivider,
@@ -10,8 +9,16 @@ import {
   ShellMenuScroll,
   ShellMenuSectionTitle,
 } from "./ShellMenuPanel";
-import { shellListItemClass, shellMenuIcon, shellMenuIconClass } from "./shellNavLinkClass";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  shellListItemClass,
+  shellMenuIcon,
+  shellMenuIconClass,
+  shellNavTrailingIconClass,
+} from "./shellNavLinkClass";
+import { ShellNavTooltip } from "./ShellNavRailUi";
 import { ShellUserAvatar } from "./ShellUserAvatar";
+import { ThemeToggle } from "./ThemeToggle";
 import { cn } from "@/lib/utils";
 
 const RESOURCE_LINKS = [
@@ -22,7 +29,7 @@ const RESOURCE_LINKS = [
 
 function LockedHelpRow({ icon, label }: { icon: string; label: string }) {
   return (
-    <div className="flex items-center" role="menuitem" aria-disabled="true">
+    <div className="flex items-center" role="menuitem" aria-disabled="true" aria-label={label}>
       <div
         className={cn(
           shellListItemClass({ disabled: true }),
@@ -48,29 +55,32 @@ export function AccountMenu() {
   const email = localStorage.getItem("user_email");
 
   function signOut() {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("username");
-    localStorage.removeItem("avatar_url");
-    localStorage.removeItem("user_email");
-    disconnectSocket();
-    navigate("/login", { replace: true });
+    clearAuthSession();
+    void navigate("/login", { replace: true });
   }
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="mx-2 hidden h-auto w-[calc(100%-1rem)] min-w-0 justify-between gap-2 rounded-full px-3 py-2 md:flex data-[state=open]:bg-[var(--state-hover)]"
-        >
-          <ShellUserAvatar username={username} avatarUrl={avatarUrl} size="small" />
-          <i
-            className="far fa-chevron-right shrink-0 pr-0.5 text-xs text-muted-foreground"
-            aria-hidden
-          />
-        </Button>
-      </DropdownMenuTrigger>
+      <ShellNavTooltip label={username}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="shell-account-trigger mx-1.5 hidden min-w-0 items-center gap-2 rounded-full px-2.5 py-2 text-left transition-colors hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex data-[state=open]:bg-[var(--state-hover)]"
+            aria-label={username}
+          >
+            <Avatar size="sm" className="shell-account-avatar-collapsed hidden size-7 shrink-0">
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt={username} /> : null}
+              <AvatarFallback className="text-xs font-semibold">
+                {username.slice(0, 1).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span className="shell-account-expanded shell-nav-link-text min-w-0 flex-1">
+              <ShellUserAvatar username={username} avatarUrl={avatarUrl} size="small" />
+            </span>
+            <i className={cn(shellNavTrailingIconClass, "pr-0.5")} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+      </ShellNavTooltip>
       <ShellMenuPanel anchor="right end" variant="account">
         <ShellMenuScroll>
           <div
@@ -92,6 +102,12 @@ export function AccountMenu() {
 
           <ShellListMenuItem to="/workspace-settings/account" icon="fa-user" label="账户设置" />
           <ShellListMenuItem icon="fa-right-from-bracket" label="退出登录" onClick={signOut} />
+
+          <ShellMenuDivider />
+
+          <div className="px-3 py-2">
+            <ThemeToggle compact />
+          </div>
 
           <ShellMenuDivider />
 

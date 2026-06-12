@@ -1,8 +1,12 @@
+import { useTranslation } from "react-i18next";
+import { Input } from "@/components/ui/input";
+import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useWorkflowRun, WORKFLOW_RUN_MEDIA_TABS } from "./useWorkflowRun";
 import { WorkflowRunOutput } from "./WorkflowRunOutput";
 
 export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { workflowTitle?: string }) {
+  const { t } = useTranslation("workflows");
   const {
     tab,
     debugMode,
@@ -41,7 +45,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
               lineHeight: 1.2,
             }}
           >
-            Test Your Workflow
+            {t("testYourWorkflow")}
           </h2>
           <p
             className="mt-2 max-w-md text-pretty text-gray-600 dark:text-muted-foreground"
@@ -50,7 +54,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
               lineHeight: 1.55,
             }}
           >
-            Upload Images or Video to Test Your Workflow
+            {t("uploadToTest")}
           </p>
         </div>
 
@@ -62,12 +66,13 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-                  <div className="flex w-full min-w-0 shrink-0 items-center gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1 [-webkit-overflow-scrolling:touch] dark:bg-muted">
-                    {WORKFLOW_RUN_MEDIA_TABS.map((t) => {
-                      const active = tab === t.id;
+                  <ScrollAreaX className="flex w-full min-w-0 shrink-0 rounded-lg bg-gray-100 p-1 dark:bg-muted">
+                    <div className="flex items-center gap-1">
+                    {WORKFLOW_RUN_MEDIA_TABS.map((tabItem) => {
+                      const active = tab === tabItem.id;
                       return (
                         <button
-                          key={t.id}
+                          key={tabItem.id}
                           type="button"
                           className={cn(
                             "flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 md:min-h-[34px] md:py-1.5 md:text-xs",
@@ -75,24 +80,25 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                               ? "bg-white text-violet-900 shadow-sm ring-1 ring-violet-200/70 dark:bg-card dark:text-foreground dark:ring-border"
                               : "text-gray-600 hover:bg-white/60 hover:text-gray-900 dark:text-muted-foreground dark:hover:bg-[var(--state-hover)] dark:hover:text-foreground",
                           )}
-                          onClick={() => handleTabChange(t.id)}
+                          onClick={() => handleTabChange(tabItem.id)}
                         >
                           <i
-                            className={cn("fas shrink-0 text-xs md:text-[10px]", t.icon)}
+                            className={cn("fas shrink-0 text-xs md:text-[10px]", tabItem.icon)}
                             aria-hidden
                           />
-                          {t.label}
+                          {t(`mediaTabs.${tabItem.id}`)}
                         </button>
                       );
                     })}
-                  </div>
+                    </div>
+                  </ScrollAreaX>
 
                   <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                     {tab === "file" ? (
                       <div className="relative flex min-h-0 flex-1 flex-col">
                         <button
                           type="button"
-                          title="Include the output of every block in the response"
+                          title={t("includeAllBlockOutputs")}
                           className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-gray-500 ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-700 dark:bg-card/80 dark:text-muted-foreground dark:ring-border dark:hover:bg-card dark:hover:text-foreground"
                           onClick={() => setDebugMode(!debugMode)}
                         >
@@ -104,7 +110,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                                 : "bg-gray-300 group-hover:bg-gray-400 dark:bg-muted",
                             )}
                           />
-                          Debug mode
+                          {t("debugMode")}
                         </button>
 
                         <div
@@ -125,7 +131,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                             {previewUrl ? (
                               <img
                                 src={previewUrl}
-                                alt="Preview"
+                                alt={t("previewAlt")}
                                 className="max-h-full max-w-full flex-1 rounded-xl object-contain"
                               />
                             ) : (
@@ -135,13 +141,13 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                                 </div>
                                 <div className="text-center">
                                   <p className="text-sm font-medium text-gray-700 dark:text-foreground">
-                                    Upload a short video or image
+                                    {t("uploadMediaHint")}
                                   </p>
                                   <p className="mt-1 text-xs text-gray-400 dark:text-muted-foreground">
-                                    We support .mp4, .mov, .jpg, .jpeg, .png, and .webp
+                                    {t("supportedFormats")}
                                   </p>
                                   <p className="text-xs text-gray-400 dark:text-muted-foreground">
-                                    Videos will be trimmed to 20 seconds.
+                                    {t("videoTrimHint")}
                                   </p>
                                 </div>
                               </>
@@ -153,25 +159,22 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                             ) : null}
                           </div>
 
-                          <div
-                            className="relative w-full shrink-0 px-6 pb-4 pt-0"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          <div className="relative w-full shrink-0 px-6 pb-4 pt-0">
                             <div className="flex items-center gap-2">
                               <div className="relative flex-1">
                                 <i
                                   className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300 dark:text-muted-foreground"
                                   aria-hidden
                                 />
-                                <input
+                                <Input
                                   type="text"
-                                  placeholder="or paste image URL"
+                                  placeholder={t("pasteImageUrl")}
                                   value={url}
                                   onChange={(e) => setUrl(e.target.value)}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter") handleUrlSubmit();
                                   }}
-                                  className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-7 pr-8 text-sm text-gray-700 placeholder-gray-400 transition-colors focus:border-purple-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-400 md:py-1.5 md:text-xs dark:border-border dark:bg-muted dark:text-foreground dark:focus:border-primary dark:focus:ring-primary"
+                                  className="h-9 py-2 pl-7 pr-8 text-sm md:text-xs"
                                 />
                               </div>
                             </div>
@@ -189,15 +192,16 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                     ) : (
                       <p className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/80 px-4 py-8 text-center text-sm text-gray-500 dark:border-border dark:bg-muted/40 dark:text-muted-foreground">
                         {tab === "webcam"
-                          ? "Webcam capture is not available yet."
-                          : "Connect a stream URL to run on live video."}
+                          ? t("webcamNotAvailable")
+                          : t("streamConnectHint")}
                       </p>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="workflow-preview-scroll flex w-full min-w-0 shrink-0 flex-col gap-2 overflow-y-auto overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3 [-webkit-overflow-scrolling:touch] [scrollbar-gutter:stable] [scrollbar-width:thin]">
+              <ScrollAreaFill className="workflow-preview-scroll flex w-full min-w-0 shrink-0 flex-col gap-2 overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3">
+                <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   disabled={running || !canRun}
@@ -209,7 +213,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                   )}
                   onClick={() => void handleRun()}
                 >
-                  {running ? "Running…" : "Run Workflow"}
+                  {running ? t("running") : t("runWorkflow")}
                 </button>
                 <WorkflowRunOutput
                   lastResult={lastResult}
@@ -218,7 +222,8 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                   onTestRun={() => void handleRun()}
                   compact
                 />
-              </div>
+                </div>
+              </ScrollAreaFill>
             </div>
           </div>
         </div>

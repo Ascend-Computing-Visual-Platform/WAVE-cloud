@@ -1,3 +1,5 @@
+"""工作区 CRUD、套餐、成员与邀请路由。"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -8,19 +10,26 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import User, Workspace, WorkspaceInvite, WorkspaceMember
+from app.db_models import (
+    User,
+    Workspace,
+    WorkspaceInvite,
+    WorkspaceMember,
+)
 from app.dependencies import get_current_user
 from app.routers._workspace_utils import (
     get_workspace_by_slug,
     normalize_slug,
     require_workspace_admin,
     require_workspace_member,
+    require_workspace_owner,
     workspace_counts,
 )
 from app.schemas.workspace import (
     InviteCreate,
     MemberAdd,
     WorkspaceCreate,
+    WorkspaceDelete,
     WorkspaceUpdate,
 )
 from app.schemas.workspace_tier import WorkspaceTierConfigUpdate, WorkspaceTierUpdate
@@ -157,6 +166,25 @@ def update_workspace(
     db.commit()
     db.refresh(ws)
     return {"ok": True, "data": _workspace_dict(ws)}
+
+
+@router.delete("/{slug}")
+def delete_workspace_route(
+    slug: str,
+    body: WorkspaceDelete,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_owner(db, ws, user.id)
+    if workspace_service.count_user_workspaces(db, user.id) <= 1:
+        raise HTTPException(status_code=400, detail="无法删除您唯一的工作区")
+    confirmed = body.confirm_name.strip().casefold()
+    if not confirmed or confirmed != ws.display_name.strip().casefold():
+        raise HTTPException(status_code=400, detail="工作区名称不匹配，请重新输入")
+    workspace_service.delete_workspace(db, ws)
+    db.commit()
+    return {"ok": True, "data": {"deleted": True, "slug": slug}}
 
 
 @router.get("/{slug}/tier")

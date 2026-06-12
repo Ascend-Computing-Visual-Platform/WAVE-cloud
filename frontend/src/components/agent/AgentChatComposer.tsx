@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
-import { PRODUCT_NAME } from "@/brand";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { ConversationContextRing } from "./ConversationContextRing";
+import { estimateContextUsagePercent } from "./agentChatUtils";
 
 export function AgentChatComposer({
   value,
@@ -9,6 +11,10 @@ export function AgentChatComposer({
   onStop,
   busy,
   disabled,
+  placeholder,
+  contextPercent,
+  messageCount = 0,
+  totalChars = 0,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -16,9 +22,18 @@ export function AgentChatComposer({
   onStop?: () => void;
   busy?: boolean;
   disabled?: boolean;
+  placeholder?: string;
+  contextPercent?: number;
+  messageCount?: number;
+  totalChars?: number;
 }) {
+  const { t } = useTranslation("agent");
+  const { t: tn } = useTranslation("nav");
   const taRef = useRef<HTMLTextAreaElement>(null);
   const canSend = value.trim().length > 0 && !busy && !disabled;
+  const usage =
+    contextPercent ?? estimateContextUsagePercent(messageCount, totalChars + value.length);
+  const resolvedPlaceholder = placeholder ?? t("placeholder");
 
   useEffect(() => {
     const el = taRef.current;
@@ -29,11 +44,11 @@ export function AgentChatComposer({
 
   return (
     <div className="absolute bottom-0 left-0 right-0 z-20">
-      <div className="h-4 bg-gradient-to-t from-white to-transparent dark:from-background" />
-      <div className="bg-white dark:bg-background">
+      <div className="h-4 bg-gradient-to-t from-background to-transparent" />
+      <div className="bg-background">
         <div className="mx-auto w-full max-w-[742px]">
           <div className="flex flex-col px-4 pb-4 md:px-6 md:pb-8">
-            <div className="w-full rounded-lg border border-gray-200 bg-white transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100 dark:border-border dark:bg-background dark:focus-within:border-primary dark:focus-within:ring-primary/20">
+            <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/20">
               <div className="flex flex-col gap-3 p-4">
                 <div className="relative">
                   <textarea
@@ -41,10 +56,11 @@ export function AgentChatComposer({
                     rows={1}
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
-                    aria-label="对话消息"
-                    placeholder="Enter text..."
+                    aria-label={t("chatMessage")}
+                    placeholder={resolvedPlaceholder}
                     disabled={disabled || (busy && !onStop)}
-                    className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-gray-900 placeholder:font-light placeholder:text-gray-400 focus:outline-none focus:ring-0 dark:text-foreground dark:placeholder:text-muted-foreground"
+                    className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-foreground placeholder:font-light placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+                    style={{ minHeight: 24, maxHeight: 200 }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -56,14 +72,20 @@ export function AgentChatComposer({
                 </div>
                 <div className="flex items-center">
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex h-6 items-center gap-1 rounded-full border border-transparent bg-gray-100 px-2 pl-0.5 text-[11px] font-medium text-gray-700 dark:bg-muted dark:text-foreground">
-                      <i className="far fa-bolt text-[11px]" aria-hidden />
-                      Agent
+                    <button
+                      type="button"
+                      className="inline-flex h-6 items-center justify-between gap-1 rounded-full border border-transparent bg-muted px-2 pl-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted/80"
+                    >
+                      <span className="flex items-center gap-1 pl-0.5">
+                        <i className="far fa-bolt text-[11px]" aria-hidden />
+                        <span>{tn("agent")}</span>
+                      </span>
                       <i className="far fa-chevron-down scale-75 opacity-75" aria-hidden />
-                    </span>
-                    <span className="hidden text-[10px] text-muted-foreground sm:inline">
-                      {PRODUCT_NAME}
-                    </span>
+                    </button>
+                    <ConversationContextRing
+                      percent={usage}
+                      className="inline-flex h-6 cursor-default items-center justify-center"
+                    />
                   </div>
                   <div className="ml-auto flex items-center gap-1">
                     {busy && onStop ? (
@@ -71,7 +93,8 @@ export function AgentChatComposer({
                         type="button"
                         variant="destructive"
                         size="icon-sm"
-                        aria-label="停止生成"
+                        className="rounded-full"
+                        aria-label={t("stopGenerating")}
                         onClick={onStop}
                       >
                         <i className="fas fa-stop" aria-hidden />
@@ -80,8 +103,10 @@ export function AgentChatComposer({
                       <Button
                         type="button"
                         size="icon-sm"
+                        className="rounded-full shadow-none"
                         disabled={!canSend}
-                        aria-label="发送消息"
+                        aria-label={t("sendMessage")}
+                        title={t("sendMessage")}
                         onClick={onSend}
                       >
                         <i className="fas fa-arrow-up" aria-hidden />

@@ -1,73 +1,72 @@
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ShellListMenuItem } from "@/components/shell/ShellListMenuItem";
-import { ShellMenuDivider, ShellMenuPanel } from "@/components/shell/ShellMenuPanel";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { toast } from "sonner";
+import { RowOverflowMenu } from "@/components/shell/RowOverflowMenu";
+import { cn } from "@/lib/utils";
+
+const menuPanelClass = cn("!min-w-[13rem]");
 
 export function WorkflowCardContextMenu({
   href,
   workflowName,
   onDelete,
+  onStar,
+  onPin,
+  onDuplicate,
 }: {
   href: string;
   workflowName: string;
   onDelete: () => void | Promise<void>;
+  onStar?: () => void;
+  onPin?: () => void;
+  onDuplicate?: () => void;
 }) {
   const navigate = useNavigate();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="relative z-30 shrink-0 text-muted-foreground shadow-none hover:bg-[var(--state-hover)]"
-          aria-label={`${workflowName} 菜单`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <i className="far fa-ellipsis-vertical fa-fw text-sm" aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <ShellMenuPanel anchor="bottom end" variant="compact">
-        <div className="box-border px-2 py-1">
-          <ShellListMenuItem
-            icon="fa-star"
-            label="收藏工作流"
-            onClick={() => notifyComingSoon("收藏工作流")}
-          />
-          <ShellListMenuItem
-            icon="fa-thumbtack"
-            label="全员置顶"
-            onClick={() => notifyComingSoon("全员置顶")}
-          />
-          <ShellListMenuItem
-            icon="fa-folder"
-            label="移动工作流"
-            onClick={() => notifyComingSoon("移动工作流")}
-          />
-          <ShellMenuDivider />
-          <ShellListMenuItem
-            icon="fa-gear"
-            label="配置工作流"
-            onClick={() => navigate(href)}
-          />
-          <ShellListMenuItem
-            icon="fa-clone"
-            label="复制工作流"
-            onClick={() => notifyComingSoon("复制工作流")}
-          />
-          <ShellMenuDivider />
-          <ShellListMenuItem
-            icon="fa-trash"
-            label="移至回收站"
-            danger
-            onClick={() => void onDelete()}
-          />
-        </div>
-      </ShellMenuPanel>
-    </DropdownMenu>
+    <RowOverflowMenu
+      ariaLabel={`${workflowName} 菜单`}
+      panelClassName={menuPanelClass}
+      items={[
+        {
+          icon: "fa-star",
+          label: "收藏工作流",
+          onClick: () => {
+            onStar?.();
+            toast.success(`已收藏 "${workflowName}"`);
+          },
+        },
+        {
+          icon: "fa-thumbtack",
+          label: "全员置顶",
+          onClick: () => {
+            onPin?.();
+            toast.success(`已置顶 "${workflowName}"`);
+          },
+        },
+        {
+          icon: "fa-folder",
+          label: "移动工作流",
+          onClick: () => toast.info("移动工作流 - 功能开发中"),
+        },
+        { type: "divider" },
+        {
+          icon: "fa-gear",
+          label: "配置工作流",
+          onClick: () => {
+            void navigate(href);
+          },
+        },
+        {
+          icon: "fa-clone",
+          label: "复制工作流",
+          onClick: () => {
+            onDuplicate?.();
+            toast.success(`正在复制 "${workflowName}"...`);
+          },
+        },
+        { type: "divider" },
+        { icon: "fa-trash", label: "移至回收站", danger: true, onClick: () => void onDelete() },
+      ]}
+    />
   );
 }

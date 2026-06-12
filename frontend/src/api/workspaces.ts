@@ -1,4 +1,4 @@
-import { api, isMockEnabled, unwrapApi } from "@/api/client";
+import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type { WorkspaceSummary } from "@/types/workspace";
 
@@ -60,8 +60,8 @@ export type WorkspaceDetail = WorkspaceSummary & {
   description?: string | null;
 };
 
-async function mockWorkspaces(): Promise<WorkspaceSummary[]> {
-  return [
+function mockWorkspaces(): Promise<WorkspaceSummary[]> {
+  return Promise.resolve([
     {
       id: "ws-mock-1",
       name: "演示工作区",
@@ -69,7 +69,7 @@ async function mockWorkspaces(): Promise<WorkspaceSummary[]> {
       plan: "Public Plan",
       member_count: 1,
     },
-  ];
+  ]);
 }
 
 export async function listWorkspaces(): Promise<WorkspaceSummary[]> {
@@ -93,18 +93,24 @@ export async function getWorkspaceUsage(workspaceId: string): Promise<WorkspaceU
   );
 }
 
+function asString(value: unknown, fallback = ""): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return fallback;
+}
+
 function normalizeMemberRow(row: Record<string, unknown>): WorkspaceMember {
   const user = row.user as Record<string, unknown> | undefined;
   if (user) {
     return {
-      id: String(row.id ?? user.id ?? ""),
-      workspace_id: String(row.workspace_id ?? ""),
+      id: asString(row.id, asString(user.id)),
+      workspace_id: asString(row.workspace_id),
       user_id: Number(user.id ?? 0),
-      username: String(user.username ?? ""),
-      display_name: String(user.display_name ?? user.username ?? ""),
+      username: asString(user.username),
+      display_name: asString(user.display_name, asString(user.username)),
       email: (user.email as string | null) ?? null,
       avatar_url: (user.avatar_url as string | null) ?? null,
-      role: String(row.role ?? "member"),
+      role: asString(row.role, "member"),
     };
   }
   return row as unknown as WorkspaceMember;
@@ -113,7 +119,7 @@ function normalizeMemberRow(row: Record<string, unknown>): WorkspaceMember {
 export async function getWorkspace(slug: string): Promise<WorkspaceDetail> {
   if (isMockEnabled()) {
     const list = await mockWorkspaces();
-    return { ...(list[0] ?? { id: "1", name: "演示", slug: "demo", plan: "Free" }), my_role: "owner" };
+    return { ...(list[0] ?? { id: "1", name: "演示", slug: "demo", plan: "Free", member_count: 1 }), my_role: "owner" };
   }
   const row = await unwrapApi(
     api.get<ApiEnvelope<WorkspaceApiRow & { my_role?: string }>>(`/workspaces/${slug}`),
@@ -272,6 +278,79 @@ export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
 
+export type TrashItemChild = {
+  id: string;
+  slug: string;
+  name: string;
+};
+
+export type TrashItem = {
+  type: "project" | "workflow" | "folder";
+  id: string;
+  slug?: string;
+  url_slug?: string;
+  name: string;
+  full_path?: string;
+  children?: TrashItemChild[];
+  deleted_at: string | null;
+  deleted_by_email?: string | null;
+  days_remaining?: number | null;
+};
+
+export type TrashPayload = {
+  items: TrashItem[];
+  count: number;
+};
+
+export async function listWorkspaceTrash(slug: string): Promise<TrashPayload> {
+  return unwrapApi(api.get<ApiEnvelope<TrashPayload>>(`/workspaces/${slug}/trash`));
+}
+
+export async function restoreTrashItem(
+  slug: string,
+  itemType: string,
+  itemId: string,
+): Promise<void> {
+  await unwrapApi(
+    api.post<ApiEnvelope<{ restored: boolean }>>(
+      `/workspaces/${slug}/trash/${itemType}/${itemId}/restore`,
+    ),
+  );
+}
+
+export async function purgeTrashItem(
+  slug: string,
+  itemType: string,
+  itemId: string,
+): Promise<void> {
+  try {
+    await unwrapApi(
+      api.delete<ApiEnvelope<{ purged: boolean }>>(
+        `/workspaces/${slug}/trash/${itemType}/${itemId}`,
+      ),
+    );
+  } catch (e: unknown) {
+    throw new Error(apiErrorMessage(e, "永久删除失败"), { cause: e });
+  }
+}
+
+export async function updateWorkspace(
+  slug: string,
+  payload: { display_name?: string; description?: string },
+): Promise<WorkspaceDetail> {
+  const row = await unwrapApi(
+    api.put<ApiEnvelope<WorkspaceApiRow & { my_role?: string }>>(`/workspaces/${slug}`, payload),
+  );
+  return {
+    id: String(row.id),
+    name: row.display_name ?? row.name ?? row.slug,
+    slug: row.slug,
+    plan: row.plan ?? "Free",
+    member_count: row.member_count ?? 0,
+    my_role: row.my_role,
+  };
+}
+
 export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
   if (isMockEnabled()) {
     return {
@@ -286,4 +365,20 @@ export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
     api.post<ApiEnvelope<WorkspaceApiRow>>("/workspaces/", { display_name: name }),
   );
   return mapWorkspaceSummary(row);
+}
+
+export async function deleteWorkspace(slug: string, confirmName: string): Promise<void> {
+  if (isMockEnabled()) {
+    if (!confirmName.trim()) throw new Error("工作区名称不匹配，请重新输入");
+    return;
+  }
+  try {
+    await unwrapApi(
+      api.delete<ApiEnvelope<{ deleted: boolean; slug: string }>>(`/workspaces/${slug}`, {
+        data: { confirm_name: confirmName },
+      }),
+    );
+  } catch (e: unknown) {
+    throw new Error(apiErrorMessage(e, "删除工作区失败"), { cause: e });
+  }
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
 type Anchor =
@@ -23,7 +24,7 @@ function anchorToPlacement(anchor: Anchor): {
   const [sideRaw, alignRaw] = anchor.split(" ") as [string, string?];
   const side = (sideRaw === "bottom" || sideRaw === "left" || sideRaw === "right" || sideRaw === "top"
     ? sideRaw
-    : "right") as "top" | "right" | "bottom" | "left";
+    : "right");
   const align = alignRaw === "end" ? "end" : alignRaw === "start" ? "start" : "center";
   return { side, align };
 }
@@ -41,23 +42,26 @@ export function ShellMenuPanel({
   variant?: "wide" | "compact" | "account";
   className?: string;
 }) {
-  const { side, align } = anchorToPlacement(anchor);
+  const isMobile = useIsMobile();
+  const placement = anchorToPlacement(anchor);
+  const side = isMobile ? "bottom" : placement.side;
+  const align = isMobile ? "start" : placement.align;
   const isWide = variant === "wide";
   const isAccount = variant === "account";
   return (
     <DropdownMenuContent
       side={side}
       align={align}
-      sideOffset={isAccount ? 16 : 8}
+      sideOffset={isAccount ? 16 : isMobile ? 6 : 8}
+      collisionPadding={16}
       className={cn(
-        "menu-container flex flex-col overflow-visible border-0 bg-[var(--menu-list-surface)] p-0 text-foreground shadow-none ring-0",
-        "!overflow-y-visible",
+        "menu-container menu-container--shell flex flex-col border-0 bg-sidebar text-sidebar-foreground shadow-lg ring-0",
         isAccount &&
-          "menu-container--account z-50 min-w-[250px] max-w-[250px] rounded-[var(--radius-lg)] py-1",
+          "menu-container--account z-50 w-[min(250px,calc(100vw-2rem))] max-w-[min(250px,calc(100vw-2rem))]",
         isWide &&
-          "menu-container--wide z-50 !w-80 min-w-0 !max-w-80 rounded-[var(--radius-lg)]",
+          "menu-container--wide z-50 w-[min(20rem,calc(100vw-2rem))] max-w-[min(20rem,calc(100vw-2rem))]",
         variant === "compact" &&
-          "menu-container--compact z-[60] min-w-32 max-w-[calc(100vw-2rem)] rounded-[var(--radius-md)]",
+          "menu-container--compact z-[60] w-auto min-w-32 max-w-[min(16rem,calc(100vw-2rem))]",
         className,
       )}
     >
@@ -76,11 +80,11 @@ export function ShellMenuPanelHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--menu-list-border)] bg-[var(--menu-list-surface)] p-2 text-[var(--menu-list-header-fg)]">
+    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar p-2 text-sidebar-foreground">
       {children ? (
         <div className="min-w-0 flex-1 px-1">{children}</div>
       ) : (
-        <span className="flex h-8 min-w-0 flex-1 items-center pl-2 text-xs font-medium text-[var(--menu-list-header-fg)]">
+        <span className="flex h-8 min-w-0 flex-1 items-center pl-2 text-xs font-medium text-muted-foreground">
           {title}
         </span>
       )}
@@ -90,9 +94,17 @@ export function ShellMenuPanelHeader({
 }
 
 /** 列表区（flex 列，随内容增高，无 ScrollArea） */
-export function ShellMenuScroll({ children }: { children: ReactNode }) {
+export function ShellMenuScroll({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="menu-container__body flex min-w-0 flex-col px-2 py-1">{children}</div>
+    <div className={cn("menu-container__body flex min-w-0 flex-col gap-[2px]", className)}>
+      {children}
+    </div>
   );
 }
 
@@ -124,7 +136,7 @@ export function ShellMenuDivider() {
 export function ShellMenuSectionTitle({ children }: { children: ReactNode }) {
   return (
     <div
-      className="pointer-events-none px-3 py-2 pb-1 text-xs font-semibold tracking-wide text-[var(--menu-list-header-fg)]"
+      className="pointer-events-none px-3 py-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground"
       role="none"
     >
       {children}

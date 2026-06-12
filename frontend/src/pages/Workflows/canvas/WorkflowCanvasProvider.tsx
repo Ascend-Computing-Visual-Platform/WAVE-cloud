@@ -9,8 +9,6 @@ export function WorkflowCanvasProvider({
   children: ReactNode;
 }) {
   return (
-    <WorkflowCanvasContext.Provider value={value}>
-      {children}
-    </WorkflowCanvasContext.Provider>
+    <WorkflowCanvasContext.Provider value={value}>{children}</WorkflowCanvasContext.Provider>
   );
 }

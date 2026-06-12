@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   AnnotationPayload,
   AnnotationTaskItem,
   ApiEnvelope,
@@ -130,8 +130,8 @@ export async function mockListDatasetImages(datasetId: string): Promise<ApiEnvel
   return {
     ok: true,
     data: [
-      { id: "img-001", filename: "demo_001.jpg", created_at: new Date().toISOString() },
-      { id: "img-002", filename: "demo_002.jpg", created_at: new Date().toISOString() },
+      { id: "img-001", filename: "demo_001.jpg", created_at: new Date().toISOString(), annotated: true },
+      { id: "img-002", filename: "demo_002.jpg", created_at: new Date().toISOString(), annotated: false },
     ],
   };
 }
@@ -235,6 +235,29 @@ export async function mockValidateWorkflow(body: {
 
 const mockCopilotSessionId = "copilot-mock-1";
 
+type MockCopilotMessage = {
+  id: string;
+  role: string;
+  content: { text?: string };
+  created_at?: string;
+};
+
+let mockCopilotMessages: MockCopilotMessage[] = [];
+let mockCopilotGoal: string | null = null;
+
+function mockCopilotSessionDetail(): import("@/types/api").CopilotSessionDetail {
+  return {
+    id: mockCopilotSessionId,
+    status: "active",
+    goal_text: mockCopilotGoal,
+    job_id: null,
+    graph_thread_id: "thread-mock",
+    pipeline_config: {},
+    pending_action: null,
+    messages: mockCopilotMessages.map((m) => ({ ...m })),
+  };
+}
+
 export async function mockCopilotSessions(): Promise<
   ApiEnvelope<{ id: string; status: string; goal_text?: string; updated_at?: string }[]>
 > {
@@ -256,37 +279,69 @@ export async function mockCreateCopilotSession(
   goal?: string,
 ): Promise<ApiEnvelope<import("@/types/api").CopilotSessionDetail>> {
   await delay(100);
+  mockCopilotGoal = goal?.trim() || null;
+  if (goal?.trim()) {
+    mockCopilotMessages = [
+      {
+        id: `m-${Date.now()}`,
+        role: "user",
+        content: { text: goal.trim() },
+        created_at: new Date().toISOString(),
+      },
+    ];
+  } else {
+    mockCopilotMessages = [];
+  }
   return {
     ok: true,
-    data: {
-      id: mockCopilotSessionId,
-      status: "active",
-      goal_text: goal ?? null,
-      job_id: null,
-      graph_thread_id: "thread-mock",
-      pipeline_config: {},
-      pending_action: null,
-      messages: goal ? [{ id: "m1", role: "user", content: { text: goal } }] : [],
-    },
+    data: mockCopilotSessionDetail(),
   };
 }
 
 export async function mockGetCopilotSession(
   _sessionId = "some-mock-session-id", // eslint-disable-line @typescript-eslint/no-unused-vars
 ): Promise<ApiEnvelope<import("@/types/api").CopilotSessionDetail>> {
-  return mockCreateCopilotSession();
+  await delay(60);
+  return {
+    ok: true,
+    data: mockCopilotSessionDetail(),
+  };
 }
 
 export async function mockCopilotMessage(
   _sessionId = "another-mock-session-id", // eslint-disable-line @typescript-eslint/no-unused-vars
-  _content = "mock-content-string", // eslint-disable-line @typescript-eslint/no-unused-vars
+  content = "mock-content-string",
 ): Promise<ApiEnvelope<{ status: string; job_id?: string }>> {
   await delay(200);
+  const now = Date.now();
+  mockCopilotMessages.push({
+    id: `m-u-${now}`,
+    role: "user",
+    content: { text: content },
+    created_at: new Date().toISOString(),
+  });
+  mockCopilotMessages.push({
+    id: `m-a-${now}`,
+    role: "assistant",
+    content: {
+      text: [
+        "已根据你的描述生成 Label Studio 模板：",
+        "```xml",
+        "<View>",
+        '  <Image name="image" value="$image"/>',
+        '  <PolygonLabels name="label" toName="image">',
+        '    <Label value="Class" background="blue"/>',
+        "  </PolygonLabels>",
+        "</View>",
+        "```",
+      ].join("\n"),
+    },
+    created_at: new Date().toISOString(),
+  });
   return {
     ok: true,
     data: {
-      status: "waiting_approval",
-      job_id: "job-mock",
+      status: "active",
     },
   };
 }
@@ -297,7 +352,7 @@ export async function mockCopilotApprove(
   approved: boolean,
 ): Promise<ApiEnvelope<{ session: import("@/types/api").CopilotSessionDetail }>> {
   await delay(120);
-  const base = (await mockCreateCopilotSession()).data!;
+  const base = mockCopilotSessionDetail();
   return {
     ok: true,
     data: {

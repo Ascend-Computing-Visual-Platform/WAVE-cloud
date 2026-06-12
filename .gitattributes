@@ -1,2 +1,5 @@
-# Shell 脚本在 CI（Linux）上必须以 LF，避免 Windows 检出为 CRLF 导致 bash 异常
+# 与 pre-commit mixed-line-ending、CI 一致；避免 Windows 检出 CRLF 造成整库假 diff
+* text=auto eol=lf
+
+# Shell 脚本在 CI（Linux）上必须以 LF
 *.sh text eol=lf

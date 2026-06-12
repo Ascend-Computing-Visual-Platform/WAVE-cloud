@@ -1,93 +1,112 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { createProject, listProjects } from "@/api/projects";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { CreateProjectWizard } from "@/components/wizard/CreateProjectWizard";
+import { listProjects } from "@/api/projects";
+import { useActiveWorkspaceId } from "@/components/shell/useActiveWorkspaceId";
 import type { ProjectSummary } from "@/types/workspace";
-import { ProjectPageEmptyState } from "./ProjectPageEmptyState";
-import { ProjectsListView } from "./ProjectsListView";
-import type { ProjectTypeOption } from "./ProjectTypeCard";
+import { ProjectsWorkspaceView } from "./list/ProjectsWorkspaceView";
+import type { ProjectTypeOption } from "./list/ProjectTypeCard";
 
 export function ProjectsHomePage() {
-  const [search] = useSearchParams();
-  const workspaceId = search.get("workspace") ?? undefined;
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
+  const [search, setSearchParams] = useSearchParams();
+  const storedWorkspaceId = useActiveWorkspaceId();
+  const workspaceId = search.get("workspace") ?? storedWorkspaceId ?? undefined;
+  const currentGroup = search.get("group") ?? undefined;
 
-  async function refresh() {
-    const data = await listProjects(workspaceId);
-    setProjects(data);
+  // 仅有 group 无 workspace 时 API 可能打到错误工作区，补全 query
+  useEffect(() => {
+    if (!currentGroup || search.get("workspace") || !workspaceId) return;
+    const next = new URLSearchParams(search);
+    next.set("workspace", workspaceId);
+    setSearchParams(next, { replace: true });
+  }, [currentGroup, workspaceId, search, setSearchParams]);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const refreshProjects = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
+
+  function openCreate(type?: ProjectTypeOption) {
+    const params = new URLSearchParams();
+    if (workspaceId) params.set("workspace", workspaceId);
+    if (currentGroup) params.set("group", currentGroup);
+    if (type) params.set("type", type.projectType);
+    const qs = params.toString();
+    void navigate(qs ? `/projects/create?${qs}` : "/projects/create");
   }
 
+  return (
+    <ProjectsWorkspaceLoader
+      key={`${workspaceId ?? ""}:${currentGroup ?? ""}:${refreshKey}`}
+      workspaceId={workspaceId}
+      currentGroup={currentGroup}
+      onNewProject={() => openCreate()}
+      onQuickCreate={(opt) => openCreate(opt)}
+      onFolderDeleted={refreshProjects}
+    />
+  );
+}
+
+function ProjectsWorkspaceLoader({
+  workspaceId,
+  currentGroup,
+  onNewProject,
+  onQuickCreate,
+  onFolderDeleted,
+}: {
+  workspaceId?: string;
+  currentGroup?: string;
+  onNewProject: () => void;
+  onQuickCreate: (option: ProjectTypeOption) => void;
+  onFolderDeleted: () => void;
+}) {
+  const { t: tc } = useTranslation("common");
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const fetchIdRef = useRef(0);
+
   useEffect(() => {
+    const id = ++fetchIdRef.current;
     let cancelled = false;
     void (async () => {
       setLoading(true);
       try {
-        const data = await listProjects(workspaceId);
-        if (!cancelled) setProjects(data);
+        const data = await listProjects(workspaceId, currentGroup);
+        if (!cancelled && fetchIdRef.current === id) setProjects(data);
       } catch (e) {
-        if (!cancelled) toast.error(e instanceof Error ? e.message : "加载失败");
+        if (!cancelled) toast.error(e instanceof Error ? e.message : tc("loadFailed"));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && fetchIdRef.current === id) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [workspaceId, currentGroup, tc]);
 
-  async function onQuickCreate(option: ProjectTypeOption) {
-    if (creating) return;
-    setCreating(true);
-    try {
-      await createProject(option.label, workspaceId, option.projectType);
-      await refresh();
-      toast.success(`已创建「${option.label}」项目`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "创建失败");
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="flex h-full min-h-[50vh] items-center justify-center p-8">
-        <Skeleton className="h-64 w-full max-w-2xl" />
-      </div>
+  function handleProjectUpdated(projectId: string, patch: Partial<ProjectSummary>) {
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, ...patch } : p)),
     );
   }
 
-  if (projects.length === 0) {
-    return (
-      <>
-        <ProjectPageEmptyState
-          onNewProject={() => setWizardOpen(true)}
-          onQuickCreate={(opt) => void onQuickCreate(opt)}
-        />
-        <CreateProjectWizard
-          workspaceId={workspaceId}
-          open={wizardOpen}
-          onClose={() => setWizardOpen(false)}
-          onCreated={() => void refresh()}
-        />
-      </>
-    );
+  function handleProjectRemoved(projectId: string) {
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
+    onFolderDeleted();
   }
 
   return (
-    <>
-      <ProjectsListView projects={projects} onNewProject={() => setWizardOpen(true)} />
-      <CreateProjectWizard
-        workspaceId={workspaceId}
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        onCreated={() => void refresh()}
-      />
-    </>
+    <ProjectsWorkspaceView
+      workspaceId={workspaceId}
+      projects={projects}
+      loading={loading}
+      onNewProject={onNewProject}
+      onQuickCreate={onQuickCreate}
+      onProjectUpdated={handleProjectUpdated}
+      onProjectRemoved={handleProjectRemoved}
+      onFolderDeleted={onFolderDeleted}
+    />
   );
 }

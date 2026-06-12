@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { shellListItemClass, shellMenuIcon, shellMenuIconClass } from "./shellNavLinkClass";
 
@@ -39,7 +40,12 @@ export function ShellListMenuItem({
         to={to}
         role="menuitem"
         className={({ isActive }) =>
-          shellListItemClass({ active: active ?? isActive, disabled, danger, className })
+          shellListItemClass({
+            active: active ?? isActive,
+            disabled,
+            danger,
+            className,
+          })
         }
       >
         {iconEl}
@@ -63,15 +69,23 @@ export function ShellListMenuItem({
   }
 
   return (
-    <button
-      type="button"
-      role="menuitem"
+    <DropdownMenuItem
+      className="rounded-none p-0 focus:bg-transparent data-[highlighted]:bg-transparent"
       disabled={disabled}
-      className={shellListItemClass({ active, disabled, danger, className })}
-      onClick={onClick}
+      onSelect={() => {
+        if (!disabled && onClick) onClick();
+      }}
     >
-      {iconEl}
-      {labelEl}
-    </button>
+      <button
+        type="button"
+        disabled={disabled}
+        tabIndex={-1}
+        className={shellListItemClass({ active, disabled, danger, className })}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {iconEl}
+        {labelEl}
+      </button>
+    </DropdownMenuItem>
   );
 }

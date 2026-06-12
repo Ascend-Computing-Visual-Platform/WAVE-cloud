@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   Popover,
@@ -6,14 +7,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { MotionSlide } from "@/components/ui/motion";
 import { listActivity, type ActivityItem } from "@/api/activity";
-import { shellNavLinkClass } from "./shellNavLinkClass";
+import { ShellNavTooltip } from "./ShellNavRailUi";
+import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
 import { cn, truncateChars } from "@/lib/utils";
 
 const ACTIVITY_TITLE_MAX = 36;
 const ACTIVITY_STATUS_MAX = 10;
 
 export function ActivityPanel({ compact }: { compact?: boolean }) {
+  const { t } = useTranslation("common");
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -46,33 +50,39 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            aria-label="活动"
+            aria-label={t("tips.activity")}
           >
             <i className="far fa-bell text-sm" aria-hidden />
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
-          <ActivityList items={items} loading={loading} />
+          <MotionSlide direction="bottom" duration="short">
+            <ActivityList items={items} loading={loading} />
+          </MotionSlide>
         </PopoverContent>
       </Popover>
     );
   }
 
   return (
-    <div className="w-full px-2">
+    <div className="shell-nav-activity-wrap w-full">
       <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className={cn(shellNavLinkClass(false), "w-full")}
-            aria-label="活动"
-          >
-            <i className="far fa-bell fa-fw w-5 text-center text-base" aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-left">活动</span>
-          </button>
-        </PopoverTrigger>
+        <ShellNavTooltip label={t("tips.activity")}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={shellNavLinkClass(false)}
+              aria-label={t("tips.activity")}
+            >
+              <i className={shellNavItemIconClass("fa-bell")} aria-hidden />
+              <span className={shellNavItemLabelClass}>{t("tips.activity")}</span>
+            </button>
+          </PopoverTrigger>
+        </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
-          <ActivityList items={items} loading={loading} />
+          <MotionSlide direction="left" duration="short">
+            <ActivityList items={items} loading={loading} />
+          </MotionSlide>
         </PopoverContent>
       </Popover>
     </div>

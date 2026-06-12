@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from "react";
 
-import { breakpoints } from "./mediaQueryBreakpoints";
+import { breakpoints } from "@/lib/mediaQueryBreakpoints";
+
+function getMediaQueryList(query: string): MediaQueryList | null {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return null;
+  }
+  return window.matchMedia(query);
+}
 
 /**
  * 跟踪媒体查询匹配状态（viewport 变化时更新）。
@@ -8,11 +15,12 @@ import { breakpoints } from "./mediaQueryBreakpoints";
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onStoreChange) => {
-      const mediaQueryList = window.matchMedia(query);
+      const mediaQueryList = getMediaQueryList(query);
+      if (!mediaQueryList) return () => {};
       mediaQueryList.addEventListener("change", onStoreChange);
       return () => mediaQueryList.removeEventListener("change", onStoreChange);
     },
-    () => window.matchMedia(query).matches,
+    () => getMediaQueryList(query)?.matches ?? false,
     () => false,
   );
 }

@@ -1,6 +1,6 @@
 import { Panel, useReactFlow } from "@xyflow/react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export function WorkflowCanvasControls({
   locked,
@@ -34,85 +34,95 @@ export function WorkflowCanvasControls({
   return (
     <Panel position="bottom-center" className="mb-4!">
       <div className="workflow-toolbar">
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
           aria-label="撤销"
           disabled={!canUndo}
           onClick={onUndo}
         >
           <i className="far fa-undo text-sm" aria-hidden />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="workflow-icon-btn"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
           aria-label="重做"
           disabled={!canRedo}
           onClick={onRedo}
         >
           <i className="far fa-redo text-sm" aria-hidden />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
           aria-label="自动布局连线"
           onClick={onAutoLayout}
         >
           <i className="far fa-sitemap text-sm" aria-hidden />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
           aria-label="缩小"
           onClick={() => void zoomOut()}
         >
           <i className="far fa-minus text-sm" aria-hidden />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="workflow-icon-btn"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
           aria-label="放大"
           onClick={() => void zoomIn()}
         >
           <i className="far fa-plus text-sm" aria-hidden />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className={cn(
-            "workflow-icon-btn",
-            locked && "bg-secondary text-secondary-foreground",
-          )}
+          variant={locked ? "secondary" : "ghost"}
+          size="icon-xs"
+          className="rounded-md"
           aria-label={locked ? "解锁画布" : "锁定画布"}
           onClick={handleLockToggle}
         >
           <i
-            className={cn("far text-sm", locked ? "fa-lock" : "fa-lock-open")}
+            className={`far text-sm ${locked ? "fa-lock" : "fa-lock-open"}`}
             aria-hidden
           />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
           aria-label="适应视图"
           onClick={() => void fitView()}
         >
           <i className="far fa-expand text-sm" aria-hidden />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={cn(
-            "workflow-icon-btn",
-            showMinimap && "bg-secondary text-secondary-foreground",
-          )}
+          variant={showMinimap ? "secondary" : "ghost"}
+          size="icon-xs"
+          className="rounded-md"
           aria-label={showMinimap ? "隐藏小地图" : "显示小地图"}
           onClick={() => onShowMinimapChange(!showMinimap)}
         >
           <i className="far fa-map text-sm" aria-hidden />
-        </button>
+        </Button>
       </div>
     </Panel>
   );

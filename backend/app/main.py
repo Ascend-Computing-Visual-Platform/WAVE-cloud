@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from contextlib import asynccontextmanager
 
 import socketio
@@ -12,14 +13,28 @@ from fastapi.responses import JSONResponse
 
 from app import db_models  # noqa: F401
 from app.config import get_settings
-from app.database import Base, engine
+from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
+    ensure_dataset_images_schema,
+    ensure_project_collaborators_schema,
+    ensure_project_preview_schema,
+    ensure_project_trash_schema,
+    ensure_project_versions_schema,
     ensure_saved_workflows_schema,
+    ensure_system_logs_schema,
     ensure_tier_schema,
     ensure_training_jobs_schema,
+    ensure_user_preferences_schema,
     ensure_workspace_schema,
 )
-from app.logging import get_logger, init_logging
+from app.logging import (
+    configure_db_logging,
+    get_db_log_handler,
+    get_logger,
+    init_logging,
+    set_request_context,
+    clear_request_context,
+)
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
     activity,
@@ -27,17 +42,23 @@ from app.routers import (
     copilot,
     custom_roles,
     datasets,
+    datasets_analytics,
+    datasets_bulk,
     deploy,
     detect,
     editor,
     jobs,
+    logs,
     media,
     models,
+    preferences,
     projects,
     train,
+    trash,
+    versions,
     workflows_api,
+    workflow_runs,
     teams,
-    workflows,
     workspaces,
 )
 from app.services.tier_errors import (
@@ -47,8 +68,8 @@ from app.services.tier_errors import (
 )
 from app.storage_local import ensure_data_dirs
 
-# 初始化结构化日志
-init_logging(get_settings().log_level)
+# 初始化结构化日志（传入完整 settings 对象以启用文件 + DB 持久化）
+init_logging(get_settings())
 logger = get_logger("app.main")
 
 # 轮询端点 — 不记录每次请求日志
@@ -74,9 +95,27 @@ async def lifespan(_: FastAPI):
     ensure_workspace_schema(engine)
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)
+    ensure_project_collaborators_schema(engine)
+    ensure_project_preview_schema(engine)
+    ensure_project_trash_schema(engine)
     ensure_tier_schema(engine)
-    logger.info("app_started", database_url=get_settings().database_url.split("@")[-1])
+    ensure_system_logs_schema(engine)
+    ensure_project_versions_schema(engine)
+    ensure_dataset_images_schema(engine)
+    ensure_user_preferences_schema(engine)
+    # 配置数据库日志持久化
+    settings = get_settings()
+    if settings.log_db_enabled:
+        configure_db_logging(SessionLocal, db_models.SystemLog)
+    logger.info(
+        "app_started",
+        database_url=settings.database_url.split("@")[-1],
+        log_file_enabled=settings.log_file_enabled,
+        log_db_enabled=settings.log_db_enabled,
+    )
     yield
+    # 停止 DB 日志写入线程
+    get_db_log_handler().stop()
     logger.info("app_stopping")
 
 
@@ -96,7 +135,14 @@ app.add_middleware(
 # 请求日志中间件
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    request_id = uuid.uuid4().hex[:16]
     start = time.time()
+    # 设置请求上下文（所有后续 logger 调用自动携带 request_id / method / path）
+    set_request_context(
+        request_id=request_id,
+        method=request.method,
+        path=request.url.path,
+    )
     try:
         response = await call_next(request)
     except Exception:
@@ -115,7 +161,10 @@ async def log_requests(request: Request, call_next):
                 status=response.status_code,
                 elapsed_ms=round(elapsed * 1000, 1),
             )
+        response.headers["X-Request-ID"] = request_id
         return response
+    finally:
+        clear_request_context()
 
 
 # 全局异常处理
@@ -186,6 +235,10 @@ async def general_exception_handler(request: Request, exc: Exception):
 api = APIRouter(prefix="/api")
 api.include_router(auth.router, prefix="/auth", tags=["auth"])
 api.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
+api.include_router(datasets_bulk.router, prefix="/datasets", tags=["datasets-bulk"])
+api.include_router(
+    datasets_analytics.router, prefix="/datasets", tags=["datasets-analytics"]
+)
 api.include_router(models.router, prefix="/models", tags=["models"])
 api.include_router(detect.router, tags=["detect"])
 api.include_router(train.router, prefix="/train", tags=["train"])
@@ -193,11 +246,18 @@ api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+api.include_router(preferences.router, prefix="/preferences", tags=["preferences"])
 api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
+api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
+api.include_router(logs.router, prefix="/logs", tags=["logs"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
+api.include_router(workflow_runs.router, prefix="/workflows", tags=["workflow-runs"])
 api.include_router(
     projects.router, prefix="/workspaces/{workspace_slug}/projects", tags=["projects"]
+)
+api.include_router(
+    versions.router, prefix="/workspaces/{workspace_slug}/projects", tags=["versions"]
 )
 api.include_router(
     teams.router, prefix="/workspaces/{workspace_slug}/teams", tags=["teams"]
@@ -206,7 +266,6 @@ api.include_router(
     custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
 )
 api.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-api.include_router(workflows.router, tags=["workflows"])
 app.include_router(api)
 
 
