@@ -15,13 +15,15 @@ Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 I
 
 使用根目录 [docker-compose.yml](docker-compose.yml) 同时启动 API 与前端开发服务（基础镜像经 DaoCloud 同步 Docker Hub `library`，国内可匿名拉取）。
 
-**前置**：安装 [Docker](https://docs.docker.com/get-docker/) 与 Docker Compose v2；在仓库根目录准备环境变量：
+**前置**：安装 [Docker](https://docs.docker.com/get-docker/) 与 Docker Compose v2；安装 [Docker BuildKit](https://docs.docker.com/build/buildkit)；在仓库根目录准备环境变量：
 
 ```bash
 cp .env.example .env
 ```
 
 按需编辑 `.env`（如 `JWT_SECRET`、`HUAWEI_IAM_DEMO=true` 以使用 IAM 演示登录）。Compose 会为 `api` 服务加载该文件；`web` 通过 `VITE_DEV_PROXY_TARGET=http://api:5000` 与 `VITE_USE_MOCK=false` 联调真实后端。
+
+安装
 
 **启动**（首次或 Dockerfile / 依赖变更后加 `--build`）：
 
