@@ -1,0 +1,265 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="WAVE local GPU training runner")
+    parser.add_argument("--task", default="detect", choices=["detect"])
+    parser.add_argument("--data", required=True, help="YOLO dataset root or data.yaml path")
+    parser.add_argument("--output", default="/workspace/artifacts")
+    parser.add_argument("--model", default="yolo11n.yaml")
+    parser.add_argument("--epochs", type=int, default=1)
+    parser.add_argument("--batch", default="4")
+    parser.add_argument("--imgsz", type=int, default=320)
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--device", default="0")
+    parser.add_argument("--name", default="local-gpu-smoke")
+    parser.add_argument("--fraction", type=float, default=1.0)
+    parser.add_argument("--materialize", action="store_true", help="Copy a subset of the YOLO dataset into output dir")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--export", default="")
+    return parser.parse_args()
+
+
+def load_dataset_config(data_arg: str, output_dir: Path, *, fraction: float, materialize: bool) -> tuple[Path, bool]:
+    data_path = Path(data_arg)
+    dataset_root = data_path.parent if data_path.is_file() else data_path
+    source_yaml = data_path if data_path.is_file() else dataset_root / "data.yaml"
+    if not source_yaml.exists():
+        raise FileNotFoundError(f"data.yaml not found under {dataset_root}")
+
+    raw = yaml.safe_load(source_yaml.read_text(encoding="utf-8")) or {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"Invalid YOLO yaml: {source_yaml}")
+
+    config: dict[str, Any] = dict(raw)
+    config["path"] = str(dataset_root)
+    config.setdefault("train", "train/images")
+    if "val" not in config:
+        config["val"] = "valid/images" if (dataset_root / "valid" / "images").exists() else "val/images"
+    if "test" not in config and (dataset_root / "test" / "images").exists():
+        config["test"] = "test/images"
+    if "names" not in config:
+        config["names"] = ["object"]
+    if "nc" not in config:
+        names = config.get("names")
+        config["nc"] = len(names) if isinstance(names, list) else len(names.keys())
+
+    materialized = False
+    if materialize or 0 < fraction < 1 or not _can_write(dataset_root):
+        dataset_root = materialize_yolo_dataset(dataset_root, config, output_dir / "dataset", fraction)
+        config["path"] = str(dataset_root)
+        config["train"] = "train/images"
+        config["val"] = "valid/images"
+        if (dataset_root / "test" / "images").exists():
+            config["test"] = "test/images"
+        materialized = True
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    runtime_yaml = output_dir / "runtime-data.yaml"
+    runtime_yaml.write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return runtime_yaml, materialized
+
+
+def _can_write(path: Path) -> bool:
+    probe = path / ".wave-write-probe"
+    try:
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def materialize_yolo_dataset(
+    source_root: Path,
+    config: dict[str, Any],
+    target_root: Path,
+    fraction: float,
+) -> Path:
+    split_specs = [
+        ("train", config.get("train", "train/images"), "train/images"),
+        ("valid", config.get("val", "valid/images"), "valid/images"),
+        ("test", config.get("test", "test/images"), "test/images"),
+    ]
+    target_root.mkdir(parents=True, exist_ok=True)
+    for split_name, configured_path, fallback in split_specs:
+        source_images = resolve_split_images(source_root, configured_path, fallback)
+        if not source_images.exists():
+            continue
+        image_files = sorted(
+            p
+            for p in source_images.iterdir()
+            if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+        )
+        if not image_files:
+            continue
+        take = len(image_files)
+        if 0 < fraction < 1:
+            take = max(1, int(round(len(image_files) * fraction)))
+        selected = image_files[:take]
+
+        target_images = target_root / split_name / "images"
+        target_labels = target_root / split_name / "labels"
+        target_images.mkdir(parents=True, exist_ok=True)
+        target_labels.mkdir(parents=True, exist_ok=True)
+        source_labels = labels_dir_for(source_images)
+
+        for image in selected:
+            shutil.copy2(image, target_images / image.name)
+            label = source_labels / f"{image.stem}.txt"
+            if label.exists():
+                shutil.copy2(label, target_labels / label.name)
+
+    return target_root
+
+
+def resolve_split_images(source_root: Path, configured_path: Any, fallback: str) -> Path:
+    value = str(configured_path or fallback)
+    path = Path(value)
+    if not path.is_absolute():
+        path = source_root / path
+    if path.exists():
+        return path
+    fallback_path = source_root / fallback
+    if fallback_path.exists():
+        return fallback_path
+    alt_valid = source_root / "val" / "images"
+    if "valid" in fallback and alt_valid.exists():
+        return alt_valid
+    return path
+
+
+def labels_dir_for(images_dir: Path) -> Path:
+    parts = list(images_dir.parts)
+    if "images" in parts:
+        index = len(parts) - 1 - parts[::-1].index("images")
+        parts[index] = "labels"
+        return Path(*parts)
+    return images_dir.parent / "labels"
+
+
+def normalize_batch(value: str) -> int | float:
+    if value == "auto":
+        return 4
+    try:
+        return int(value)
+    except ValueError:
+        return float(value)
+
+
+def normalize_model(model: str) -> str:
+    aliases = {
+        "yolo26": "yolo11n.yaml",
+        "yolov26": "yolo11n.yaml",
+        "yolov11": "yolo11n.yaml",
+        "yolo11": "yolo11n.yaml",
+        "yolov8": "yolov8n.yaml",
+        "yolo8": "yolov8n.yaml",
+    }
+    return aliases.get(model.lower(), model)
+
+
+def print_runtime() -> dict[str, Any]:
+    import torch
+    import ultralytics
+
+    info = {
+        "python": sys.version.split()[0],
+        "torch": torch.__version__,
+        "torch_cuda": torch.version.cuda,
+        "cuda_available": torch.cuda.is_available(),
+        "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+        "ultralytics": getattr(ultralytics, "__version__", "unknown"),
+    }
+    print(json.dumps({"runtime": info}, ensure_ascii=False), flush=True)
+    if not info["cuda_available"]:
+        raise RuntimeError("CUDA is not available inside the training container")
+    return info
+
+
+def copy_best_artifacts(run_dir: Path, output_dir: Path) -> None:
+    weights = run_dir / "weights"
+    for name in ["best.pt", "last.pt"]:
+        src = weights / name
+        if src.exists():
+            shutil.copy2(src, output_dir / name)
+    results = run_dir / "results.csv"
+    if results.exists():
+        shutil.copy2(results, output_dir / "results.csv")
+
+
+def main() -> int:
+    args = parse_args()
+    output_dir = Path(args.output).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("YOLO_CONFIG_DIR", str(output_dir / ".ultralytics"))
+    os.environ.setdefault("MPLCONFIGDIR", str(output_dir / ".matplotlib"))
+    os.environ.setdefault("WANDB_DISABLED", "true")
+    Path(os.environ["YOLO_CONFIG_DIR"]).mkdir(parents=True, exist_ok=True)
+    Path(os.environ["MPLCONFIGDIR"]).mkdir(parents=True, exist_ok=True)
+    runtime_yaml, materialized = load_dataset_config(
+        args.data,
+        output_dir,
+        fraction=args.fraction,
+        materialize=args.materialize,
+    )
+    runtime = print_runtime()
+
+    from ultralytics import YOLO
+
+    start = time.time()
+    model_name = normalize_model(args.model)
+    train_kwargs: dict[str, Any] = {
+        "data": str(runtime_yaml),
+        "epochs": args.epochs,
+        "imgsz": args.imgsz,
+        "batch": normalize_batch(args.batch),
+        "workers": args.workers,
+        "device": args.device,
+        "project": str(output_dir),
+        "name": args.name,
+        "exist_ok": True,
+        "seed": args.seed,
+        "plots": False,
+        "verbose": True,
+    }
+    if 0 < args.fraction < 1 and not materialized:
+        train_kwargs["fraction"] = args.fraction
+
+    print(json.dumps({"train": {"model": model_name, **train_kwargs}}, ensure_ascii=False), flush=True)
+    result = YOLO(model_name).train(**train_kwargs)
+    run_dir = Path(getattr(result, "save_dir", output_dir / args.name))
+    copy_best_artifacts(run_dir, output_dir)
+
+    summary = {
+        "status": "succeeded",
+        "task": args.task,
+        "model": model_name,
+        "dataset_yaml": str(runtime_yaml),
+        "run_dir": str(run_dir),
+        "output_dir": str(output_dir),
+        "duration_sec": round(time.time() - start, 3),
+        "runtime": runtime,
+        "artifacts": sorted(p.name for p in output_dir.iterdir() if p.is_file()),
+    }
+    (output_dir / "train_summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(json.dumps({"summary": summary}, ensure_ascii=False), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

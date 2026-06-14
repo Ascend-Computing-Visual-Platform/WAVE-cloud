@@ -8,9 +8,11 @@ import type { SortOption } from "./annotateBoardUtils";
 export function AnnotateBoardHeader({
   sortBy,
   onSortChange,
+  onTrainModel,
 }: {
   sortBy: SortOption;
   onSortChange: (value: SortOption) => void;
+  onTrainModel?: () => void;
 }) {
   const { t } = useTranslation("projects");
   return (
@@ -23,6 +25,17 @@ export function AnnotateBoardHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {onTrainModel ? (
+          <Button
+            type="button"
+            size="toolbar"
+            className="gap-2"
+            onClick={onTrainModel}
+          >
+            <i className="far fa-bolt text-sm" aria-hidden />
+            <span className="whitespace-nowrap">{t("datasetPage.trainModel")}</span>
+          </Button>
+        ) : null}
         <M3SortSelect
           value={sortBy}
           onChange={onSortChange}
