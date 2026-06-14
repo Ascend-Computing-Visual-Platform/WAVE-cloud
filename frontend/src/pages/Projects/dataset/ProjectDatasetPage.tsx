@@ -33,6 +33,9 @@ export function ProjectDatasetPage() {
   const uploadHref = projectSlug
     ? buildProjectSegmentHref(projectSlug, "upload", routeQuery)
     : buildProjectsListHref(routeQuery);
+  const trainHref = projectSlug
+    ? buildProjectSegmentHref(projectSlug, "train", routeQuery)
+    : buildProjectsListHref(routeQuery);
 
   if (!projectSlug) {
     return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
@@ -65,7 +68,12 @@ export function ProjectDatasetPage() {
         />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <DatasetBrowseView images={dataset.images} uploadHref={uploadHref} projectSlug={projectSlug} />
+        <DatasetBrowseView
+          images={dataset.images}
+          uploadHref={uploadHref}
+          trainHref={trainHref}
+          projectSlug={projectSlug}
+        />
       </div>
     </div>
   );

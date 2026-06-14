@@ -24,6 +24,7 @@ export function AnnotateBoard({
   onStartAnnotating,
   onUploadMore,
   onSeeAllDataset,
+  onTrainModel,
 }: {
   projectSlug: string;
   onOpenUnassignedBatch: (batchId: string) => void;
@@ -31,6 +32,7 @@ export function AnnotateBoard({
   onStartAnnotating: (batchId: string) => void;
   onUploadMore: () => void;
   onSeeAllDataset: () => void;
+  onTrainModel?: () => void;
 }) {
   const { t } = useTranslation("projects");
   const dataset = useProjectDataset(projectSlug);
@@ -53,7 +55,11 @@ export function AnnotateBoard({
 
   return (
     <div className="m3-annotate-board flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <AnnotateBoardHeader sortBy={sortBy} onSortChange={setSortBy} />
+      <AnnotateBoardHeader
+        sortBy={sortBy}
+        onSortChange={setSortBy}
+        onTrainModel={onTrainModel}
+      />
 
       <div className="m3-annotate-columns flex-1">
         <section className="m3-annotate-column whitespace-normal">
