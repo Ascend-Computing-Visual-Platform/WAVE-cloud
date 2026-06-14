@@ -1,0 +1,193 @@
+import type {
+  ComputeProviderName,
+  DatasetFormat,
+  ExportFormat,
+  TaskSpecPayload,
+  TaskTemplate,
+  TaskType,
+  TrainConfig,
+} from "@/types/taskSpec";
+
+export const TRAIN_STUDIO_STORAGE_KEY = "wave.trainStudio.form.v1";
+export const DEFAULT_LOCAL_DATASET_PATH = "E:\\test_drone_data";
+
+export const TASK_LABELS: Record<TaskType, string> = {
+  classify: "分类",
+  detect: "检测",
+  track: "跟踪",
+  segment: "分割",
+};
+
+export const PROVIDER_LABELS: Record<ComputeProviderName, string> = {
+  local_docker: "本地 Docker",
+  ssh_gpu: "SSH GPU",
+  huawei_modelarts: "ModelArts",
+  aliyun_pai: "PAI Provider",
+};
+
+export const EXPORT_LABELS: Record<ExportFormat, string> = {
+  torchscript: "TorchScript",
+  onnx: "ONNX",
+  tensorrt: "TensorRT",
+  ascend_om: "Ascend OM",
+};
+
+export const PROVIDERS: ComputeProviderName[] = [
+  "local_docker",
+  "ssh_gpu",
+  "huawei_modelarts",
+  "aliyun_pai",
+];
+
+export type TrainStudioFormState = {
+  taskType: TaskType;
+  datasetId: string;
+  datasetVersionId: string;
+  datasetFormat: DatasetFormat;
+  datasetPath: string;
+  modelName: string;
+  train: TrainConfig;
+  distillEnabled: boolean;
+  distillTeacher: string;
+  pruneEnabled: boolean;
+  pruneMethod: "structured" | "unstructured" | "bn_channel" | "magnitude";
+  pruneRatio: number;
+  pruneFinetuneEpochs: number;
+  quantizeEnabled: boolean;
+  quantizeMethod: "fp16" | "int8_ptq" | "int8_qat";
+  quantizeBackend: "torch" | "onnxruntime" | "tensorrt" | "ascend";
+  provider: ComputeProviderName;
+  profileId: string;
+  maxBudget: number | "";
+  maxHours: number | "";
+  gpuType: string;
+  exportFormats: ExportFormat[];
+  benchmark: boolean;
+};
+
+export function defaultTrainStudioForm(): TrainStudioFormState {
+  return {
+    taskType: "detect",
+    datasetId: "local-drone-dataset",
+    datasetVersionId: "",
+    datasetFormat: "yolo",
+    datasetPath: DEFAULT_LOCAL_DATASET_PATH,
+    modelName: "yolo26",
+    train: {
+      epochs: 50,
+      batch: "auto",
+      imgsz: 640,
+      optimizer: "adamw",
+      lr: 0.001,
+      workers: 4,
+      seed: 42,
+    },
+    distillEnabled: false,
+    distillTeacher: "yolov11",
+    pruneEnabled: false,
+    pruneMethod: "magnitude",
+    pruneRatio: 0.2,
+    pruneFinetuneEpochs: 5,
+    quantizeEnabled: true,
+    quantizeMethod: "int8_ptq",
+    quantizeBackend: "ascend",
+    provider: "local_docker",
+    profileId: "",
+    maxBudget: 30,
+    maxHours: 2,
+    gpuType: "RTX 4090",
+    exportFormats: ["onnx", "ascend_om"],
+    benchmark: true,
+  };
+}
+
+export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
+  return {
+    task_type: form.taskType,
+    dataset: {
+      id: form.datasetId.trim() || "local-drone-dataset",
+      version_id: form.datasetVersionId.trim() || null,
+      format: form.datasetFormat,
+      local_path: form.datasetPath.trim() || null,
+    },
+    model: {
+      name: form.modelName,
+      pretrained: true,
+      checkpoint: null,
+    },
+    train: {
+      ...form.train,
+      epochs: Number(form.train.epochs),
+      imgsz: Number(form.train.imgsz),
+      lr: Number(form.train.lr),
+      workers: Number(form.train.workers),
+      seed: Number(form.train.seed),
+    },
+    compression: {
+      distill: {
+        enabled: form.distillEnabled,
+        teacher_model: form.distillEnabled ? form.distillTeacher || null : null,
+        alpha: form.distillEnabled ? 0.5 : null,
+        temperature: form.distillEnabled ? 4 : null,
+      },
+      prune: {
+        enabled: form.pruneEnabled,
+        method: form.pruneMethod,
+        ratio: Number(form.pruneRatio),
+        finetune_epochs: Number(form.pruneFinetuneEpochs),
+      },
+      quantize: {
+        enabled: form.quantizeEnabled,
+        method: form.quantizeMethod,
+        backend: form.quantizeBackend,
+      },
+    },
+    compute: {
+      provider: form.provider,
+      profile_id: form.profileId.trim() || null,
+      max_budget: form.maxBudget === "" ? null : Number(form.maxBudget),
+      max_hours: form.maxHours === "" ? null : Number(form.maxHours),
+      gpu_type: form.gpuType.trim() || null,
+    },
+    export: {
+      formats: form.exportFormats.length ? form.exportFormats : ["onnx"],
+      benchmark: form.benchmark,
+    },
+  };
+}
+
+export function applyTemplate(
+  form: TrainStudioFormState,
+  template: TaskTemplate,
+): TrainStudioFormState {
+  return {
+    ...form,
+    taskType: template.task_type,
+    datasetFormat: template.dataset_formats[0] ?? form.datasetFormat,
+    modelName: template.default_model,
+    train: template.default_train,
+    exportFormats: template.export_formats.includes("ascend_om")
+      ? ["onnx", "ascend_om"]
+      : [template.export_formats[0] ?? "onnx"],
+  };
+}
+
+export function loadStoredTrainStudioForm(storageKey = TRAIN_STUDIO_STORAGE_KEY): TrainStudioFormState {
+  if (typeof window === "undefined") return defaultTrainStudioForm();
+  const raw = window.localStorage.getItem(storageKey);
+  if (!raw) return defaultTrainStudioForm();
+  try {
+    const parsed = JSON.parse(raw) as Partial<TrainStudioFormState>;
+    return { ...defaultTrainStudioForm(), ...parsed };
+  } catch {
+    return defaultTrainStudioForm();
+  }
+}
+
+export function saveTrainStudioForm(
+  form: TrainStudioFormState,
+  storageKey = TRAIN_STUDIO_STORAGE_KEY,
+): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(storageKey, JSON.stringify(form));
+}

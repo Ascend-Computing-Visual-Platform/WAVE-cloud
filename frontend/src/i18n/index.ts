@@ -11,6 +11,7 @@ import auth from "./locales/zh-CN/auth.json";
 import visionEvents from "./locales/zh-CN/visionEvents.json";
 import deploy from "./locales/zh-CN/deploy.json";
 import models from "./locales/zh-CN/models.json";
+import trainStudio from "./locales/zh-CN/trainStudio.json";
 
 const workflows = {
   ...workflowsBase,
@@ -36,6 +37,7 @@ void i18n.use(initReactI18next).init({
       visionEvents,
       deploy,
       models,
+      trainStudio,
     },
   },
 });

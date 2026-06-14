@@ -51,8 +51,10 @@ from app.routers import (
     logs,
     media,
     models,
+    pipelines,
     preferences,
     projects,
+    task_specs,
     train,
     trash,
     versions,
@@ -246,6 +248,8 @@ api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+api.include_router(task_specs.router, tags=["task-specs"])
+api.include_router(pipelines.router, tags=["pipelines"])
 api.include_router(preferences.router, prefix="/preferences", tags=["preferences"])
 api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api.include_router(trash.router, prefix="/workspaces", tags=["trash"])

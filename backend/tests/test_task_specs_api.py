@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+
+def test_task_templates_include_four_tasks_and_initial_models(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    res = client.get("/api/task-templates", headers=auth_headers)
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert {item["task_type"] for item in data} == {
+        "classify",
+        "detect",
+        "track",
+        "segment",
+    }
+    models = {
+        model["label"] for template in data for model in template["recommended_models"]
+    }
+    assert {
+        "AlexNet",
+        "ResNet50",
+        "YOLOv5",
+        "YOLOv8",
+        "YOLOv11",
+        "YOLOv26",
+        "SiamFC++",
+        "ByteTrack",
+        "UNET",
+        "UNET++",
+    }.issubset(models)
+
+
+def test_validate_yolo_dataset_structure(
+    client: TestClient, auth_headers: dict[str, str], tmp_path: Path
+) -> None:
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "labels" / "train").mkdir(parents=True)
+    (tmp_path / "images" / "val").mkdir(parents=True)
+    (tmp_path / "labels" / "val").mkdir(parents=True)
+    (tmp_path / "images" / "train" / "a.jpg").write_bytes(b"fake")
+    (tmp_path / "labels" / "train" / "a.txt").write_text("0 0.5 0.5 0.1 0.1")
+    (tmp_path / "images" / "val" / "b.jpg").write_bytes(b"fake")
+    (tmp_path / "labels" / "val" / "b.txt").write_text("0 0.5 0.5 0.1 0.1")
+    (tmp_path / "data.yaml").write_text(
+        "path: .\ntrain: images/train\nval: images/val\nnames: [drone]\n",
+        encoding="utf-8",
+    )
+
+    res = client.post(
+        "/api/task-specs/validate-yolo",
+        headers=auth_headers,
+        json={"local_path": str(tmp_path)},
+    )
+    assert res.status_code == 200
+    body = res.json()["data"]
+    assert body["valid"] is True
+    assert body["data_yaml_found"] is True
+    assert {split["name"] for split in body["splits"]} >= {"train", "val"}
+
+
+def test_pipeline_preview_and_dry_run(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    spec = {
+        "task_type": "detect",
+        "dataset": {
+            "id": "local-drone-dataset",
+            "version_id": "v1",
+            "format": "yolo",
+            "local_path": r"E:\test_drone_data",
+        },
+        "model": {"name": "yolo26", "pretrained": True},
+        "train": {
+            "epochs": 3,
+            "batch": "auto",
+            "imgsz": 640,
+            "optimizer": "adamw",
+            "lr": 0.001,
+            "workers": 2,
+            "seed": 42,
+        },
+        "compression": {
+            "distill": {
+                "enabled": True,
+                "teacher_model": "yolov11",
+                "alpha": 0.5,
+                "temperature": 4,
+            },
+            "prune": {
+                "enabled": True,
+                "method": "magnitude",
+                "ratio": 0.2,
+                "finetune_epochs": 2,
+            },
+            "quantize": {
+                "enabled": True,
+                "method": "int8_ptq",
+                "backend": "ascend",
+            },
+        },
+        "compute": {
+            "provider": "local_docker",
+            "profile_id": None,
+            "max_budget": 30,
+            "max_hours": 2,
+            "gpu_type": "RTX 4090",
+        },
+        "export": {"formats": ["onnx", "ascend_om"], "benchmark": True},
+    }
+
+    preview = client.post(
+        "/api/pipelines/preview",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert preview.status_code == 200
+    steps = [step["type"] for step in preview.json()["data"]["steps"]]
+    assert steps == [
+        "dataset_check",
+        "dataset_convert",
+        "train",
+        "evaluate",
+        "distill",
+        "prune",
+        "quantize",
+        "export",
+        "benchmark",
+        "deploy_validate",
+    ]
+
+    dry_run = client.post(
+        "/api/pipelines/dry-run",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert dry_run.status_code == 200
+    command = dry_run.json()["data"]["command"]
+    commands = dry_run.json()["data"]["commands"]
+    assert "scripts/run-local-gpu-train.ps1" in command
+    assert "-Model yolo11n.yaml" in command
+    assert any("docker run" in item for item in commands)
+    assert any("--model yolo26" in item for item in commands)
+    assert "E:\\test_drone_data" in command

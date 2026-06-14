@@ -34,6 +34,10 @@ export function ProjectAnnotateBoard({
     void navigate(buildProjectSegmentHref(projectSlug, "dataset", routeQuery));
   }
 
+  function goTrain() {
+    void navigate(buildProjectSegmentHref(projectSlug, "train", routeQuery));
+  }
+
   function handleLabelMyself(batchId: string) {
     assignBatchToAnnotating(projectSlug, batchId);
     onLabelMyself(batchId);
@@ -81,6 +85,7 @@ export function ProjectAnnotateBoard({
           onStartAnnotating={handleLabelMyself}
           onUploadMore={goUpload}
           onSeeAllDataset={goDataset}
+          onTrainModel={goTrain}
         />
       )}
     </div>

@@ -42,6 +42,10 @@ const ProjectAnalyticsPage = lazy(async () => {
   const m = await import("@/pages/Projects/analytics/ProjectAnalyticsPage");
   return { default: m.ProjectAnalyticsPage };
 });
+const ProjectTrainPage = lazy(async () => {
+  const m = await import("@/pages/Projects/train/ProjectTrainPage");
+  return { default: m.ProjectTrainPage };
+});
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };
@@ -145,6 +149,7 @@ export default function App() {
               <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
               <Route path="projects/:projectSlug/versions" element={<ProjectVersionsPage />} />
               <Route path="projects/:projectSlug/analytics" element={<ProjectAnalyticsPage />} />
+              <Route path="projects/:projectSlug/train" element={<ProjectTrainPage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
