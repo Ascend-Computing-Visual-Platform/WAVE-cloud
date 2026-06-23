@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from app.models import (
     AnnotationTask,
+    BillingAccount,
+    BillingLedger,
     CodeArtsBinding,
+    ComputeSession,
     CopilotMessage,
     CopilotPendingAction,
     CopilotSession,
@@ -38,7 +41,10 @@ from app.models import (
 __all__ = [
     "_uuid",
     "AnnotationTask",
+    "BillingAccount",
+    "BillingLedger",
     "CodeArtsBinding",
+    "ComputeSession",
     "CopilotMessage",
     "CopilotPendingAction",
     "CopilotSession",

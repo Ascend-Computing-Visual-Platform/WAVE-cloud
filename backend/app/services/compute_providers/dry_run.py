@@ -22,7 +22,11 @@ class LocalDockerProvider(ComputeProvider):
 
     def dry_run(self, task_spec: TaskSpec) -> DryRunCommand:
         dataset_path = task_spec.dataset.local_path or task_spec.dataset.id
-        train_args = _train_args(task_spec, dataset_path="/workspace/dataset")
+        train_args = _train_args(
+            task_spec,
+            dataset_path="/workspace/dataset",
+            output_path="/workspace/artifacts",
+        )
         script_command = (
             "powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 "
             f"-DatasetPath {_quote(dataset_path)} "
@@ -30,7 +34,12 @@ class LocalDockerProvider(ComputeProvider):
             f"-Epochs {task_spec.train.epochs} "
             f"-ImgSz {task_spec.train.imgsz} "
             f"-Batch {_quote(str(task_spec.train.batch))} "
-            f"-Workers {task_spec.train.workers}"
+            f"-Workers {task_spec.train.workers} "
+            f"-DatasetFormat {_quote(task_spec.dataset.format or 'yolo')} "
+            f"-Optimizer {_quote(task_spec.train.optimizer)} "
+            f"-Lr {task_spec.train.lr} "
+            f"-Export {_quote(','.join(task_spec.export.formats))}"
+            f"{_powershell_compression_flags(task_spec)}"
         )
         command = (
             "docker run --rm --gpus all "
@@ -63,10 +72,14 @@ class SSHGpuProvider(ComputeProvider):
         dataset_path = task_spec.dataset.local_path or task_spec.dataset.id
         remote_root = "~/wave-runs"
         profile = task_spec.compute.profile_id or "ssh_profile_id"
-        train_args = _train_args(task_spec, dataset_path=f"{remote_root}/dataset")
+        train_args = _train_args(
+            task_spec,
+            dataset_path=f"{remote_root}/dataset",
+            output_path=f"{remote_root}/artifacts",
+        )
         commands = [
             f"scp -r {_quote(dataset_path)} <user>@<host>:{remote_root}/dataset",
-            f"ssh <user>@<host> 'cd {remote_root} && {train_args}'",
+            f"ssh <user>@<host> 'cd {remote_root} && python tools/wave_train.py {train_args}'",
         ]
         return DryRunCommand(
             provider=self.name,
@@ -154,7 +167,7 @@ class AliyunPAIProvider(ComputeProvider):
         )
 
 
-def _train_args(task_spec: TaskSpec, *, dataset_path: str) -> str:
+def _train_args(task_spec: TaskSpec, *, dataset_path: str, output_path: str) -> str:
     compression_flags: list[str] = []
     if task_spec.compression.distill.enabled:
         teacher = task_spec.compression.distill.teacher_model or ""
@@ -179,13 +192,14 @@ def _train_args(task_spec: TaskSpec, *, dataset_path: str) -> str:
         )
 
     args = [
-        "wave-train",
         "--task",
         task_spec.task_type,
         "--model",
         task_spec.model.name or "",
         "--data",
         dataset_path,
+        "--output",
+        output_path,
         "--dataset-format",
         task_spec.dataset.format or "",
         "--epochs",
@@ -207,6 +221,23 @@ def _train_args(task_spec: TaskSpec, *, dataset_path: str) -> str:
         *compression_flags,
     ]
     return " ".join(shlex.quote(arg) for arg in args if arg != "")
+
+
+def _powershell_compression_flags(task_spec: TaskSpec) -> str:
+    flags: list[str] = []
+    if task_spec.compression.distill.enabled:
+        flags.append(" -Distill")
+        if task_spec.compression.distill.teacher_model:
+            flags.append(
+                f" -Teacher {_quote(task_spec.compression.distill.teacher_model)}"
+            )
+    if task_spec.compression.prune.enabled:
+        flags.append(f" -Prune {_quote(task_spec.compression.prune.method)}")
+        flags.append(f" -PruneRatio {task_spec.compression.prune.ratio}")
+    if task_spec.compression.quantize.enabled:
+        flags.append(f" -Quantize {_quote(task_spec.compression.quantize.method)}")
+        flags.append(f" -QuantBackend {_quote(task_spec.compression.quantize.backend)}")
+    return "".join(flags)
 
 
 def _cloud_payload(task_spec: TaskSpec) -> dict:

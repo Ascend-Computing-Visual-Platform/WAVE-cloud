@@ -1,4 +1,6 @@
 import type {
+  ComputeChip,
+  ComputeMarketProvider,
   ComputeProviderName,
   DatasetFormat,
   ExportFormat,
@@ -39,6 +41,22 @@ export const PROVIDERS: ComputeProviderName[] = [
   "aliyun_pai",
 ];
 
+export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, string> = {
+  autodl: "AutoDL",
+  huawei_cloud: "华为云",
+};
+
+export const COMPUTE_MARKET_PROVIDERS: ComputeMarketProvider[] = ["autodl", "huawei_cloud"];
+
+export const COMPUTE_CHIPS: ComputeChip[] = [
+  "RTX 3080",
+  "RTX 3090",
+  "RTX 4080",
+  "RTX 4090",
+  "RTX 5090",
+  "RTX 5090D",
+];
+
 export type TrainStudioFormState = {
   taskType: TaskType;
   datasetId: string;
@@ -57,6 +75,8 @@ export type TrainStudioFormState = {
   quantizeMethod: "fp16" | "int8_ptq" | "int8_qat";
   quantizeBackend: "torch" | "onnxruntime" | "tensorrt" | "ascend";
   provider: ComputeProviderName;
+  marketProvider: ComputeMarketProvider;
+  computeChip: ComputeChip;
   profileId: string;
   maxBudget: number | "";
   maxHours: number | "";
@@ -92,6 +112,8 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
     quantizeMethod: "int8_ptq",
     quantizeBackend: "ascend",
     provider: "local_docker",
+    marketProvider: "autodl",
+    computeChip: "RTX 4090",
     profileId: "",
     maxBudget: 30,
     maxHours: 2,
@@ -147,7 +169,7 @@ export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
       profile_id: form.profileId.trim() || null,
       max_budget: form.maxBudget === "" ? null : Number(form.maxBudget),
       max_hours: form.maxHours === "" ? null : Number(form.maxHours),
-      gpu_type: form.gpuType.trim() || null,
+      gpu_type: form.computeChip || form.gpuType.trim() || null,
     },
     export: {
       formats: form.exportFormats.length ? form.exportFormats : ["onnx"],
