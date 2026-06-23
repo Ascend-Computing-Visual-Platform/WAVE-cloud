@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+
+def test_compute_market_quote_account_and_session_lifecycle(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    account = client.get("/api/compute/account", headers=auth_headers)
+    assert account.status_code == 200
+    assert account.json()["data"]["balance_cents"] == 10000
+    assert account.json()["data"]["available_cents"] == 10000
+
+    quote = client.post(
+        "/api/compute/quote",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=1024),
+            "provider": "autodl",
+            "chip": "RTX 4090",
+            "max_hours": 2,
+        },
+    )
+    assert quote.status_code == 200
+    quote_data = quote.json()["data"]
+    assert quote_data["selected_sku"]["id"] == "autodl-rtx-4090"
+    assert quote_data["runtime_plan"]["min_vram_gb"] >= 24
+    assert quote_data["estimated_cost_cents"] == 440
+    assert quote_data["enough_balance"] is True
+
+    created = client.post(
+        "/api/compute/sessions",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=1024),
+            "sku_id": "autodl-rtx-4090",
+            "max_hours": 2,
+        },
+    )
+    assert created.status_code == 200
+    session = created.json()["data"]
+    assert session["status"] == "running"
+    assert session["estimated_hold_cents"] == 440
+    assert session["provider_payload"]["mode"] == "simulation"
+
+    after_create = client.get("/api/compute/account", headers=auth_headers).json()[
+        "data"
+    ]
+    assert after_create["frozen_cents"] == 440
+    assert after_create["available_cents"] == 9560
+
+    stopped = client.post(
+        f"/api/compute/sessions/{session['id']}/stop",
+        headers=auth_headers,
+    )
+    assert stopped.status_code == 200
+    stopped_data = stopped.json()["data"]
+    assert stopped_data["status"] == "stopped"
+    assert stopped_data["actual_cost_cents"] >= 1
+
+    after_stop = client.get("/api/compute/account", headers=auth_headers).json()["data"]
+    assert after_stop["frozen_cents"] == 0
+    assert after_stop["balance_cents"] < 10000
+
+
+def test_compute_market_returns_alternatives_when_chip_has_no_inventory(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    res = client.post(
+        "/api/compute/quote",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=640),
+            "provider": "autodl",
+            "chip": "RTX 5090D",
+            "max_hours": 1,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["selected_sku"] is None
+    assert data["alternatives"]
+    assert any("没有满足条件的空闲实例" in item for item in data["warnings"])
+
+
+def test_compute_market_dev_grant_adds_mock_balance(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    res = client.post(
+        "/api/compute/account/dev-grant",
+        headers=auth_headers,
+        json={"amount_cny": 25},
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["balance_cents"] == 12500
+    assert data["mock"] is True
+
+
+def _detect_spec(imgsz: int) -> dict[str, Any]:
+    return {
+        "task_type": "detect",
+        "dataset": {
+            "id": "local-drone-dataset",
+            "version_id": "v1",
+            "format": "yolo",
+            "local_path": r"E:\test_drone_data",
+        },
+        "model": {"name": "yolo26", "pretrained": True},
+        "train": {
+            "epochs": 3,
+            "batch": "auto",
+            "imgsz": imgsz,
+            "optimizer": "adamw",
+            "lr": 0.001,
+            "workers": 2,
+            "seed": 42,
+        },
+        "compression": {
+            "distill": {"enabled": False, "teacher_model": None},
+            "prune": {
+                "enabled": False,
+                "method": "magnitude",
+                "ratio": 0.2,
+                "finetune_epochs": 2,
+            },
+            "quantize": {
+                "enabled": True,
+                "method": "int8_ptq",
+                "backend": "ascend",
+            },
+        },
+        "compute": {
+            "provider": "local_docker",
+            "profile_id": None,
+            "max_budget": 30,
+            "max_hours": 2,
+            "gpu_type": "RTX 4090",
+        },
+        "export": {"formats": ["onnx", "ascend_om"], "benchmark": True},
+    }

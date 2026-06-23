@@ -6,6 +6,7 @@ from app.models.copilot import (
     CopilotPendingAction,
     CopilotSession,
 )
+from app.models.compute import BillingAccount, BillingLedger, ComputeSession
 from app.models.dataset import AnnotationTask, Dataset, DatasetImage
 from app.models.ml import CodeArtsBinding, ModelFile, TrainingJob
 from app.models.project import (
@@ -32,7 +33,10 @@ from app.models.workspace import (
 __all__ = [
     "_uuid",
     "AnnotationTask",
+    "BillingAccount",
+    "BillingLedger",
     "CodeArtsBinding",
+    "ComputeSession",
     "CopilotMessage",
     "CopilotPendingAction",
     "CopilotSession",

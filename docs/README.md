@@ -35,7 +35,7 @@
 | [configuration.md](configuration.md) | 环境变量分层、Settings 字段、Compose |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI、前端无障碍 ESLint |
 | [ascend-310-poc.md](ascend-310-poc.md) | Atlas 200I DK A2 / Ascend 310B4 模型兼容性 POC、ATC 转换、OM 推理性能 |
-| [train-studio.md](train-studio.md) | 低代码训练配置页面、YOLO 数据集校验、Pipeline Preview、Provider dry-run 与 Docker 本地运行 |
+| [train-studio.md](train-studio.md) | 低代码训练配置页面、YOLO 数据集校验、Pipeline Preview、创建训练任务、Provider dry-run、模拟算力市场/余额/开机与 Docker/Conda 本地 runner |
 | [deploy-network.md](deploy-network.md) | 远程无法访问 `:5000` 的网络排查 |
 | [copilot.md](copilot.md) | LangGraph Copilot 助手、审批流、Tool、联调 |
 | [tenant-tiers.md](tenant-tiers.md) | Standard / Business 租户分级、TierGateway、402/403 API |
@@ -58,7 +58,7 @@
 | 查环境变量 | [configuration.md](configuration.md) | `.env.example`, `backend/app/config.py` |
 | 区分占位 API | [architecture-overview.md](architecture-overview.md) | `editor.py`, datasets `format=coco` |
 | 训练任务 / 迁移 | [backend.md](backend.md) | `backend/app/routers/jobs.py`, `db_models.TrainingJob` |
-| 低代码训练配置 / Pipeline Preview / dry-run | [train-studio.md](train-studio.md) | `backend/app/routers/task_specs.py`, `backend/app/routers/pipelines.py`, `frontend/src/pages/TrainStudio/` |
+| 低代码训练配置 / Pipeline Preview / dry-run / 创建训练任务 / 模拟算力市场 | [train-studio.md](train-studio.md) | `backend/app/routers/task_specs.py`, `backend/app/routers/pipelines.py`, `backend/app/routers/compute.py`, `backend/app/services/compute_market.py`, `backend/app/models/compute.py`, `frontend/src/pages/TrainStudio/`, `tools/wave_train.py`, `scripts/run-local-gpu-train*.ps1` |
 | Ascend 310 模型验证 / ATC 转 OM | [ascend-310-poc.md](ascend-310-poc.md) | `tools/atlas_*`, `artifacts/atlas_*/RESULTS.md` |
 | Agent 上报 / 监控联调 | [backend.md](backend.md), [development-and-ci.md](development-and-ci.md) | `JOB_AGENT_SECRET`, `scripts/agent_ingest_demo.py` |
 | Copilot 一句话训练 / 审批 | [copilot.md](copilot.md) | `backend/app/copilot/`, `frontend/src/pages/Copilot.tsx` |

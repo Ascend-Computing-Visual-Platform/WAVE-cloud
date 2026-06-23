@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  createComputeSession,
+  createPipelineJob,
   generateDryRun,
+  getComputeAccount,
+  grantMockBalance,
+  listComputeSkus,
   listTaskTemplates,
   previewPipeline,
+  quoteCompute,
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
 import { apiErrorMessage } from "@/api/client";
+import type { JobItem } from "@/types/api";
 import type {
+  BillingAccount,
+  ComputeChip,
+  ComputeMarketProvider,
   ComputeProviderName,
+  ComputeQuote,
+  ComputeSession,
+  ComputeSku,
   DryRunCommand,
   ExportFormat,
   DatasetFormat,
@@ -22,6 +35,9 @@ import { cn } from "@/lib/utils";
 import {
   applyTemplate,
   buildTaskSpec,
+  COMPUTE_CHIPS,
+  COMPUTE_MARKET_PROVIDER_LABELS,
+  COMPUTE_MARKET_PROVIDERS,
   DEFAULT_LOCAL_DATASET_PATH,
   EXPORT_LABELS,
   loadStoredTrainStudioForm,
@@ -68,6 +84,11 @@ export function TrainStudioPanel({
   const [yoloCheck, setYoloCheck] = useState<YoloDatasetCheck | null>(null);
   const [pipeline, setPipeline] = useState<PipelinePreview | null>(null);
   const [dryRun, setDryRun] = useState<DryRunCommand | null>(null);
+  const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
+  const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
+  const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
+  const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
+  const [computeSession, setComputeSession] = useState<ComputeSession | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +108,18 @@ export function TrainStudioPanel({
   useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [skus, account] = await Promise.all([listComputeSkus(), getComputeAccount()]);
+        setComputeSkus(skus);
+        setComputeAccount(account);
+      } catch (err) {
+        setError(apiErrorMessage(err));
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (!project) return;
@@ -112,11 +145,17 @@ export function TrainStudioPanel({
 
   function update(patch: Partial<TrainStudioFormState>) {
     setForm((prev) => ({ ...prev, ...patch }));
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setError(null);
   }
 
   function updateTrain(patch: Partial<TrainStudioFormState["train"]>) {
     setForm((prev) => ({ ...prev, train: { ...prev.train, ...patch } }));
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setError(null);
   }
 
@@ -127,10 +166,16 @@ export function TrainStudioPanel({
     );
     setPipeline(null);
     setDryRun(null);
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setError(null);
   }
 
   function toggleExport(format: ExportFormat) {
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setForm((prev) => {
       const has = prev.exportFormats.includes(format);
       const next = has
@@ -179,6 +224,89 @@ export function TrainStudioPanel({
     }
   }
 
+  async function createJobFromSpec() {
+    setBusy("create-job");
+    setError(null);
+    try {
+      const spec = buildTaskSpec(form);
+      const validated = await validateTaskSpec(spec);
+      const result = await createPipelineJob(spec);
+      setWarnings([...validated.warnings, ...result.warnings]);
+      setPipeline(result.pipeline);
+      setDryRun(result.dry_run);
+      setCreatedJob(result.job);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function refreshComputeQuote() {
+    setBusy("quote-compute");
+    setError(null);
+    try {
+      const quote = await quoteCompute(
+        buildTaskSpec(form),
+        form.marketProvider,
+        form.computeChip,
+        form.maxHours === "" ? null : Number(form.maxHours),
+      );
+      setComputeQuote(quote);
+      setWarnings(quote.warnings);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function startComputeSession() {
+    setBusy("start-compute");
+    setError(null);
+    try {
+      const spec = buildTaskSpec(form);
+      const quote =
+        computeQuote ??
+        (await quoteCompute(
+          spec,
+          form.marketProvider,
+          form.computeChip,
+          form.maxHours === "" ? null : Number(form.maxHours),
+        ));
+      setComputeQuote(quote);
+      if (!quote.selected_sku) {
+        setWarnings(quote.warnings);
+        return;
+      }
+      const session = await createComputeSession({
+        taskSpec: spec,
+        skuId: quote.selected_sku.id,
+        maxHours: quote.max_hours,
+        jobId: createdJob?.id ?? null,
+      });
+      setComputeSession(session);
+      setComputeAccount(await getComputeAccount());
+      setWarnings(quote.warnings);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function addMockBalance() {
+    setBusy("grant-balance");
+    setError(null);
+    try {
+      setComputeAccount(await grantMockBalance(100));
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -208,6 +336,10 @@ export function TrainStudioPanel({
             <button className={secondaryButton} onClick={() => void runDryRun()} disabled={busy === "dry-run"}>
               <i className="fa-solid fa-terminal" />
               {busy === "dry-run" ? t("generating") : t("dryRun")}
+            </button>
+            <button className={primaryButton} onClick={() => void createJobFromSpec()} disabled={busy === "create-job"}>
+              <i className="fa-solid fa-circle-plus" />
+              {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
             </button>
           </div>
         </header>
@@ -444,6 +576,34 @@ export function TrainStudioPanel({
 
             <Panel title={t("computeAndExport")} icon="fa-cloud">
               <div className="grid gap-3 md:grid-cols-2">
+                <Field label={t("marketProvider")}>
+                  <select
+                    className={inputClass}
+                    value={form.marketProvider}
+                    onChange={(event) =>
+                      update({ marketProvider: event.target.value as ComputeMarketProvider })
+                    }
+                  >
+                    {COMPUTE_MARKET_PROVIDERS.map((provider) => (
+                      <option key={provider} value={provider}>
+                        {COMPUTE_MARKET_PROVIDER_LABELS[provider]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("computeChip")}>
+                  <select
+                    className={inputClass}
+                    value={form.computeChip}
+                    onChange={(event) => update({ computeChip: event.target.value as ComputeChip })}
+                  >
+                    {COMPUTE_CHIPS.map((chip) => (
+                      <option key={chip} value={chip}>
+                        {chip}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
                 <Field label={t("provider")}>
                   <select
                     className={inputClass}
@@ -485,6 +645,46 @@ export function TrainStudioPanel({
                   />
                 </Field>
               </div>
+              <div className="mt-3 rounded-md border border-border bg-muted/30 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    {t("mockBalance")}: {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
+                    {computeAccount?.frozen_cents ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}` : ""}
+                  </span>
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={() => void addMockBalance()}
+                    disabled={busy === "grant-balance"}
+                  >
+                    <i className="fa-solid fa-coins" />
+                    {t("mockTopUp")}
+                  </button>
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {t("availableInventory")}: {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={() => void refreshComputeQuote()}
+                    disabled={busy === "quote-compute"}
+                  >
+                    <i className="fa-solid fa-rotate" />
+                    {busy === "quote-compute" ? t("quotingCompute") : t("quoteCompute")}
+                  </button>
+                  <button
+                    className={primaryButton}
+                    type="button"
+                    onClick={() => void startComputeSession()}
+                    disabled={busy === "start-compute" || computeSession?.status === "running"}
+                  >
+                    <i className="fa-solid fa-power-off" />
+                    {busy === "start-compute" ? t("startingCompute") : t("startCompute")}
+                  </button>
+                </div>
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {exportFormats.map((format) => (
                   <label key={format} className={chipClass}>
@@ -509,6 +709,106 @@ export function TrainStudioPanel({
           </section>
 
           <aside className="flex flex-col gap-4">
+            <Panel title={t("computeQuotePanel")} icon="fa-server">
+              {computeQuote ? (
+                <div className="space-y-3 text-sm">
+                  {computeQuote.selected_sku ? (
+                    <div className="rounded-md border border-border p-3">
+                      <div className="font-semibold">
+                        {computeQuote.selected_sku.provider_label} / {computeQuote.selected_sku.chip}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {computeQuote.selected_sku.gpu_memory_gb}GB VRAM / {computeQuote.selected_sku.cpu_cores} CPU / {computeQuote.selected_sku.memory_gb}GB RAM
+                      </div>
+                      <div className="mt-2 text-sm">
+                        {t("hourlyPrice")}: {formatCny(computeQuote.selected_sku.price_cents_per_hour)} / h
+                      </div>
+                      <div className="text-sm">
+                        {t("estimatedCost")}: {formatCny(computeQuote.estimated_cost_cents)}
+                      </div>
+                      <div className="mt-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                        {computeQuote.selected_sku.region} / {computeQuote.selected_sku.image}
+                      </div>
+                    </div>
+                  ) : (
+                    <EmptyLine text={t("noAvailableSku")} />
+                  )}
+
+                  <div className="rounded-md border border-border p-3 text-xs">
+                    <div className="font-semibold text-sm">{t("runtimePlan")}</div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-muted-foreground">
+                      <span>{t("minVram")}</span>
+                      <span className="text-foreground">{computeQuote.runtime_plan.min_vram_gb}GB</span>
+                      <span>CPU / RAM</span>
+                      <span className="text-foreground">
+                        {computeQuote.runtime_plan.cpu_cores} / {computeQuote.runtime_plan.memory_gb}GB
+                      </span>
+                      <span>{t("disk")}</span>
+                      <span className="text-foreground">
+                        {computeQuote.runtime_plan.system_disk_gb}GB + {computeQuote.runtime_plan.data_disk_gb}GB
+                      </span>
+                    </div>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
+                      {computeQuote.runtime_plan.reason.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {computeQuote.alternatives.length ? (
+                    <div className="space-y-1 text-xs text-muted-foreground">
+                      <div className="font-medium text-foreground">{t("alternatives")}</div>
+                      {computeQuote.alternatives.slice(0, 3).map((sku) => (
+                        <div key={sku.id}>
+                          {sku.provider_label} / {sku.chip} / {formatCny(sku.price_cents_per_hour)}/h
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <EmptyLine text={t("noComputeQuote")} />
+              )}
+            </Panel>
+
+            {computeSession ? (
+              <Panel title={t("computeSessionPanel")} icon="fa-power-off">
+                <div className="space-y-2 text-sm">
+                  <div className="font-semibold">{computeSession.instance_id}</div>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                    <span>ID</span>
+                    <span className="break-all text-foreground">{computeSession.id}</span>
+                    <span>{t("jobStatus")}</span>
+                    <span className="text-foreground">{computeSession.status}</span>
+                    <span>{t("estimatedCost")}</span>
+                    <span className="text-foreground">{formatCny(computeSession.estimated_hold_cents)}</span>
+                  </div>
+                  <div className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    {t("computeSessionNote")}
+                  </div>
+                </div>
+              </Panel>
+            ) : null}
+
+            {createdJob ? (
+              <Panel title={t("createdTrainingJob")} icon="fa-circle-check">
+                <div className="space-y-2 text-sm">
+                  <div className="font-semibold">{createdJob.name}</div>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                    <span>ID</span>
+                    <span className="break-all text-foreground">{createdJob.id}</span>
+                    <span>{t("jobStatus")}</span>
+                    <span className="text-foreground">{createdJob.status}</span>
+                    <span>{t("jobMode")}</span>
+                    <span className="text-foreground">{createdJob.mode}</span>
+                  </div>
+                  <div className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    {t("createdJobNextStep")}
+                  </div>
+                </div>
+              </Panel>
+            ) : null}
+
             <Panel title={t("pipelinePreview")} icon="fa-diagram-project">
               {pipeline ? (
                 <div className="space-y-2">
@@ -668,6 +968,20 @@ function EmptyLine({ text }: { text: string }) {
       {text}
     </div>
   );
+}
+
+function formatCny(cents: number): string {
+  return `¥${(cents / 100).toFixed(2)}`;
+}
+
+function computeInventoryLabel(
+  skus: ComputeSku[],
+  provider: ComputeMarketProvider,
+  chip: ComputeChip,
+): string {
+  const sku = skus.find((item) => item.provider === provider && item.chip === chip);
+  if (!sku) return "--";
+  return `${sku.available_count} / ${formatCny(sku.price_cents_per_hour)}/h / ${sku.gpu_memory_gb}GB`;
 }
 
 function renderYoloCheck(check: YoloDatasetCheck | null) {
