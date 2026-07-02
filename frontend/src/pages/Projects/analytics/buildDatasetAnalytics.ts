@@ -20,17 +20,17 @@ function megapixels(w: number, h: number): number {
 }
 
 function sizeBucketLabel(mp: number): string {
-  if (mp < 0.25) return "< 0.25 MP";
-  if (mp < 0.5) return "0.25 – 0.5 MP";
-  if (mp < 1) return "0.5 – 1 MP";
-  if (mp < 2) return "1 – 2 MP";
-  return "≥ 2 MP";
+  if (mp < 0.25) return "tiny";
+  if (mp < 0.5) return "small";
+  if (mp < 1) return "medium";
+  if (mp < 2) return "large";
+  return "jumbo";
 }
 
 function aspectRatioLabel(ratio: number): string {
-  if (ratio < 0.9) return "Tall";
-  if (ratio > 1.1) return "Wide";
-  return "Square";
+  if (ratio < 0.9) return "tall";
+  if (ratio > 1.1) return "wide";
+  return "square";
 }
 
 export function buildDatasetAnalytics(dataset: ProjectDataset): DatasetAnalyticsData {
