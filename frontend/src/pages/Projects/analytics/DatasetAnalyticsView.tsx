@@ -1,4 +1,5 @@
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import type { DatasetAnalyticsResponse } from "@/api/datasets";
 import { batchPresignImages } from "@/api/datasets";
@@ -68,6 +69,7 @@ function ImagePanel({
   onReset?: () => void;
 }) {
   const [previewImage, setPreviewImage] = useState<{ id: string; name: string; previewUrl: string } | null>(null);
+  const { t } = useTranslation("projects");
   const containerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
@@ -134,17 +136,17 @@ function ImagePanel({
       )}
       <div ref={containerRef} className="flex flex-col gap-2 h-full overflow-hidden">
         <div data-image-header className="flex flex-row flex-wrap items-center justify-between gap-x-7 gap-y-2 shrink-0 px-4 pt-4 pb-2">
-          <h1 className="text-base font-semibold text-foreground">Images</h1>
+          <h1 className="text-base font-semibold text-foreground">{t("analytics.images")}</h1>
           <div className="flex gap-2">
             {onReset && (
               <M3Button variant="outlined" size="sm" onClick={onReset}>
                 <i className="fas fa-undo-alt" />
-                Reset
+                {t("analytics.reset")}
               </M3Button>
             )}
             <M3Button variant="filled" size="sm">
               <i className="far fa-tag" />
-              Add Tags to {loadedImages.length} Images
+              {t("analytics.addTagsToNImages", { count: loadedImages.length })}
             </M3Button>
           </div>
         </div>
@@ -262,6 +264,7 @@ export function DatasetAnalyticsView({
   onRegenerate,
   datasetId: propDatasetId,
 }: DatasetAnalyticsViewProps) {
+  const { t } = useTranslation("projects");
   const [classSplit, setClassSplit] = useState<"all" | "train" | "valid" | "test">("all");
   const [classSearch, setClassSearch] = useState("");
   const [classSort, setClassSort] = useState<"count-desc" | "count-asc" | "name-asc" | "name-desc">("count-desc");
@@ -342,23 +345,23 @@ export function DatasetAnalyticsView({
   }, [data]);
 
   const splitItems = useMemo(() => [
-    { value: "all" as const, label: "All Splits", ariaLabel: "All splits" },
+    { value: "all" as const, label: t("analytics.allSplits"), ariaLabel: "All splits" },
     {
       value: "train" as const,
-      label: (<span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-purple-600 bg-purple-100 dark:border-purple-400 dark:bg-purple-900/40" />Train</span>),
+      label: (<span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-purple-600 bg-purple-100 dark:border-purple-400 dark:bg-purple-900/40" />{t("analytics.train")}</span>),
       ariaLabel: "Train split",
     },
     {
       value: "valid" as const,
-      label: (<span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-sky-500 bg-sky-100 dark:border-sky-400 dark:bg-sky-900/40" />Valid</span>),
+      label: (<span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-sky-500 bg-sky-100 dark:border-sky-400 dark:bg-sky-900/40" />{t("analytics.valid")}</span>),
       ariaLabel: "Validation split",
     },
     {
       value: "test" as const,
-      label: (<span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-orange-500 bg-orange-100 dark:border-orange-400 dark:bg-orange-900/40" />Test</span>),
+      label: (<span className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-orange-500 bg-orange-100 dark:border-orange-400 dark:bg-orange-900/40" />{t("analytics.test")}</span>),
       ariaLabel: "Test split",
     },
-  ], []);
+  ], [t]);
 
   const classFilterOptions = useMemo(() => {
     if (!data) return [];
@@ -390,7 +393,7 @@ export function DatasetAnalyticsView({
           <p className="text-muted-foreground">{error}</p>
           <M3Button variant="filled" onClick={onRegenerate}>
             <i className="far fa-sync-alt" />
-            Retry
+            {t("analytics.retry")}
           </M3Button>
         </div>
       </div>
@@ -402,10 +405,10 @@ export function DatasetAnalyticsView({
       <div className="flex h-full items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <i className="far fa-chart-bar text-5xl text-muted-foreground/30" />
-          <p className="text-muted-foreground">No analytics data yet</p>
+          <p className="text-muted-foreground">{t("analytics.noData")}</p>
           <M3Button variant="filled" onClick={onRegenerate}>
             <i className="far fa-sync-alt" />
-            Generate Report
+            {t("analytics.generateReport")}
           </M3Button>
         </div>
       </div>
@@ -418,13 +421,13 @@ export function DatasetAnalyticsView({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-3">
             <i className="far fa-heart-pulse text-xl text-primary" />
-            <h1 className="text-xl font-medium text-foreground md:text-2xl">Dataset Analytics</h1>
+            <h1 className="text-xl font-medium text-foreground md:text-2xl">{t("analytics.datasetAnalytics")}</h1>
           </div>
           <div className="flex items-center gap-2">
-            <p className="text-xs text-muted-foreground">Generated on {data.generatedAt}</p>
+            <p className="text-xs text-muted-foreground">{t("analytics.generatedOn", { date: data.generatedAt })}</p>
             <M3Button variant="tonal" size="sm" onClick={onRegenerate}>
               <i className="far fa-sync-alt" />
-              Regenerate
+              {t("analytics.regenerate")}
             </M3Button>
           </div>
         </div>
@@ -432,19 +435,19 @@ export function DatasetAnalyticsView({
 
       <div className="flex flex-col gap-6 p-6">
         <div className="flex flex-row flex-wrap gap-3">
-          <StatCard title="Number of Images" value={data.imageCount}>
-            <StatRow icon="far fa-circle-check text-green-500" text={`${data.missingAnnotations} missing annotations`} />
-            <StatRow icon="far fa-empty-set" text={`${data.nullExamples} null examples`} warning={data.nullExamples > 60} />
+          <StatCard title={t("analytics.numberOfImages")} value={data.imageCount}>
+            <StatRow icon="far fa-circle-check text-green-500" text={`${data.missingAnnotations} ${t("analytics.missingAnnotations")}`} />
+            <StatRow icon="far fa-empty-set" text={`${data.nullExamples} ${t("analytics.nullExamples")}`} warning={data.nullExamples > 60} />
           </StatCard>
-          <StatCard title="Number of Annotations" value={data.annotationCount}>
-            <StatRow icon="far fa-vector-square" text={`${data.avgAnnotationsPerImage.toFixed(1)} per image (average)`} />
-            <StatRow icon="far fa-code" text={`Across ${data.classCount} classes`} />
+          <StatCard title={t("analytics.numberOfAnnotations")} value={data.annotationCount}>
+            <StatRow icon="far fa-vector-square" text={`${data.avgAnnotationsPerImage.toFixed(1)} ${t("analytics.perImage")}`} />
+            <StatRow icon="far fa-code" text={t("analytics.acrossClasses", { count: data.classCount })} />
           </StatCard>
-          <StatCard title="Average Image Size" value={`${data.avgImageSizeMP.toFixed(2)} mp`}>
-            <StatRow icon="far fa-search-minus" text={`from ${data.minImageSizeMP.toFixed(2)} mp`} />
-            <StatRow icon="far fa-search-plus" text={`to ${data.maxImageSizeMP.toFixed(2)} mp`} />
+          <StatCard title={t("analytics.averageImageSize")} value={`${data.avgImageSizeMP.toFixed(2)} mp`}>
+            <StatRow icon="far fa-search-minus" text={`${t("analytics.from")} ${data.minImageSizeMP.toFixed(2)} mp`} />
+            <StatRow icon="far fa-search-plus" text={`${t("analytics.to")} ${data.maxImageSizeMP.toFixed(2)} mp`} />
           </StatCard>
-          <StatCard title="Median Image Ratio" value={`${data.medianWidth}x${data.medianHeight}`}>
+          <StatCard title={t("analytics.medianImageRatio")} value={`${data.medianWidth}x${data.medianHeight}`}>
             <StatRow icon="far fa-compress-wide" text={data.medianRatio} />
           </StatCard>
         </div>
@@ -489,9 +492,7 @@ export function DatasetAnalyticsView({
               title="Dimension Insights"
               info="Overview of the sizes and aspect ratios of the images in your dataset."
               description={
-                <>
-                  The dashed lines represent the <span className="font-bold">median width</span> (<span className="font-mono">{data.medianWidth}</span> px) and <span className="font-bold">median height</span> (<span className="font-mono">{data.medianHeight}</span> px) of images in your dataset.
-                </>
+                t("analytics.dimensionInsightsDesc", { medianWidth: data.medianWidth, medianHeight: data.medianHeight })
               }
               titleClassName="text-base"
             />
