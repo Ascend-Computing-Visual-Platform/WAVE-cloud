@@ -294,7 +294,7 @@ export function TrainStudioPanel({
                   </select>
                 </Field>
                 <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
-                  {renderYoloCheck(yoloCheck)}
+                  {renderYoloCheck(yoloCheck, t)}
                 </div>
               </div>
             </Panel>
@@ -670,14 +670,14 @@ function EmptyLine({ text }: { text: string }) {
   );
 }
 
-function renderYoloCheck(check: YoloDatasetCheck | null) {
+function renderYoloCheck(check: YoloDatasetCheck | null, t: ReturnType<typeof useTranslation>["t"]) {
   if (!check) {
-    return <span className="text-muted-foreground">YOLO 校验结果</span>;
+    return <span className="text-muted-foreground">{t("yoloCheck.pending")}</span>;
   }
   return (
     <div className="space-y-2">
       <div className={check.valid ? "font-semibold text-emerald-600" : "font-semibold text-destructive"}>
-        {check.valid ? "YOLO 结构可用" : "YOLO 结构需修复"}
+        {check.valid ? t("yoloCheck.valid") : t("yoloCheck.invalid")}
       </div>
       <div className="text-xs text-muted-foreground">{check.root}</div>
       {check.splits.map((split) => (
