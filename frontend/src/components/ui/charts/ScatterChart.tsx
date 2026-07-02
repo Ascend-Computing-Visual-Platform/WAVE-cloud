@@ -51,8 +51,8 @@ export function ScatterChart({
     // Add annotations for median lines
     const annotations: Array<{
       type: "line";
-      start: [string, number];
-      end: [string, number];
+      start: [string | number, string | number];
+      end: [string | number, string | number];
       style: { stroke: string; lineDash: number[]; lineWidth: number };
     }> = [];
 

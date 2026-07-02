@@ -33,7 +33,7 @@ function aspectRatioLabel(ratio: number): string {
   return "square";
 }
 
-export function buildDatasetAnalytics(dataset: ProjectDataset): DatasetAnalyticsData {
+export function buildDatasetAnalytics(dataset: ProjectDataset, datasetId: string): DatasetAnalyticsData {
   const { images, annotationsByImageId } = dataset;
 
   const classMap = new Map<
@@ -144,6 +144,7 @@ export function buildDatasetAnalytics(dataset: ProjectDataset): DatasetAnalytics
   const classes = [...classMap.values()].sort((a, b) => b.count - a.count);
 
   return {
+    datasetId,
     generatedAt: new Date().toLocaleString(),
     imageCount,
     annotationCount,

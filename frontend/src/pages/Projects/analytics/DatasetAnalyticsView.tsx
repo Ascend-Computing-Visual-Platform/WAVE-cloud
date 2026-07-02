@@ -60,16 +60,12 @@ function ImagePanel({
   points,
   loading: imgLoading,
   onReset,
-  projectSlug,
-  workspaceSlug,
 }: {
   imageIds: string[];
   presignUrls: Record<string, string>;
   points?: ScatterChartRow[];
   loading: boolean;
   onReset?: () => void;
-  projectSlug?: string;
-  workspaceSlug?: string;
 }) {
   const [previewImage, setPreviewImage] = useState<{ id: string; name: string; previewUrl: string } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -265,8 +261,6 @@ export function DatasetAnalyticsView({
   error,
   onRegenerate,
   datasetId: propDatasetId,
-  projectSlug,
-  workspaceSlug,
 }: DatasetAnalyticsViewProps) {
   const [classSplit, setClassSplit] = useState<"all" | "train" | "valid" | "test">("all");
   const [classSearch, setClassSearch] = useState("");
@@ -515,13 +509,13 @@ export function DatasetAnalyticsView({
                   onPointClick={(row) => {
                     if (row.imageId) {
                       setScatterSelectedPoints([row]);
-                      loadPresignUrls([row.imageId], "scatter");
+                      void loadPresignUrls([row.imageId], "scatter");
                     }
                   }}
                   onBrushSelect={(rows) => {
                     const ids = rows.map((r) => r.imageId).filter(Boolean) as string[];
                     setScatterSelectedPoints(rows);
-                    if (ids.length > 0) loadPresignUrls(ids, "scatter");
+                    if (ids.length > 0) void loadPresignUrls(ids, "scatter");
                   }}
                 />
               </div>
@@ -532,14 +526,19 @@ export function DatasetAnalyticsView({
                 </div>
                 <div className="flex flex-col gap-1">
                   {data.sizes.map((size) => (
-                    <div key={size.label} onClick={() => {
-                      const bucketLimits: Record<string, [number, number]> = { tiny: [0, 0.25], small: [0.25, 0.5], medium: [0.5, 1], large: [1, 2], jumbo: [2, Infinity] };
-                      const [lo, hi] = bucketLimits[size.label] ?? [0, Infinity];
-                      const matchingPoints = data.scatterPoints.filter((p) => { const mp = (p.width * p.height) / 1_000_000; return mp >= lo && mp < hi; });
-                      setScatterSelectedPoints(matchingPoints);
-                      const ids = matchingPoints.map((p) => p.imageId).filter(Boolean);
-                      if (ids.length > 0) loadPresignUrls(ids, "scatter");
-                    }}>
+                    <div
+                      key={size.label}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        const bucketLimits: Record<string, [number, number]> = { tiny: [0, 0.25], small: [0.25, 0.5], medium: [0.5, 1], large: [1, 2], jumbo: [2, Infinity] };
+                        const [lo, hi] = bucketLimits[size.label] ?? [0, Infinity];
+                        const matchingPoints = data.scatterPoints.filter((p) => { const mp = (p.width * p.height) / 1_000_000; return mp >= lo && mp < hi; });
+                        setScatterSelectedPoints(matchingPoints);
+                        const ids = matchingPoints.map((p) => p.imageId).filter(Boolean);
+                        if (ids.length > 0) void loadPresignUrls(ids, "scatter");
+                      }}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.target as HTMLElement).click(); } }}>
                       <SizeStatItem label={size.label} count={size.count} percentage={size.percentage} />
                     </div>
                   ))}
@@ -549,17 +548,23 @@ export function DatasetAnalyticsView({
                 <h4 className="mb-2 text-sm font-semibold text-foreground">Aspect Ratios</h4>
                 <div className="flex flex-col gap-3">
                   {data.aspectRatios.map((ratio) => (
-                    <div key={ratio.label} onClick={() => {
-                      const matchingPoints = data.scatterPoints.filter((p) => {
-                        const r = p.height > 0 ? p.width / p.height : 1;
-                        if (ratio.label === "tall") return r < 0.9;
-                        if (ratio.label === "wide") return r > 1.1;
-                        return r >= 0.9 && r <= 1.1;
-                      });
-                      setScatterSelectedPoints(matchingPoints);
-                      const ids = matchingPoints.map((p) => p.imageId).filter(Boolean);
-                      if (ids.length > 0) loadPresignUrls(ids, "scatter");
-                    }}>
+                    <div
+                      key={ratio.label}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        const matchingPoints = data.scatterPoints.filter((p) => {
+                          const r = p.height > 0 ? p.width / p.height : 1;
+                          if (ratio.label === "tall") return r < 0.9;
+                          if (ratio.label === "wide") return r > 1.1;
+                          return r >= 0.9 && r <= 1.1;
+                        });
+                        setScatterSelectedPoints(matchingPoints);
+                        const ids = matchingPoints.map((p) => p.imageId).filter(Boolean);
+                        if (ids.length > 0) void loadPresignUrls(ids, "scatter");
+                      }}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.target as HTMLElement).click(); } }}
+                    >
                       <SizeStatItem label={ratio.label} count={ratio.count} percentage={ratio.percentage} barColor="bg-gray-300 dark:bg-gray-600 border-gray-400" />
                     </div>
                   ))}
@@ -574,8 +579,6 @@ export function DatasetAnalyticsView({
                 points={scatterSelectedPoints}
                 loading={presignLoading["scatter"] ?? false}
                 onReset={() => { setScatterImageIds([]); setScatterPresignUrls({}); setScatterSelectedPoints([]); }}
-                projectSlug={projectSlug}
-                workspaceSlug={workspaceSlug}
               />
             </div>
           </div>
@@ -616,7 +619,7 @@ export function DatasetAnalyticsView({
                         })
                         .map((p) => p.imageId)
                         .filter((id): id is string => Boolean(id));
-                      if (matchingIds.length > 0) { loadPresignUrls(matchingIds, "heatmap"); }
+                      if (matchingIds.length > 0) { void loadPresignUrls(matchingIds, "heatmap"); }
                       else { setHeatmapImageIds([]); setHeatmapPresignUrls({}); }
                     }}
                   />
@@ -687,4 +690,3 @@ export function DatasetAnalyticsView({
     </ScrollArea>
   );
 }
-
