@@ -26,7 +26,8 @@
 | `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
 | `visionEvents` | `locales/zh-CN/visionEvents.json` | 视觉事件引导与页面 |
 | `deploy` | `locales/zh-CN/deploy.json` | 部署各 Tab |
-| `models` | `locales/zh-CN/models.json` | 模型库页面 |
+|| `models` | `locales/zh-CN/models.json` | 模型库页面 |
+|| `trainStudio` | `locales/zh-CN/trainStudio.json` | 训练工坊（Pipeline / 任务规格） |
 
 用法：`useTranslation("workflows")` + `t("editor.chatTitle")`。单测：[`frontend/tests/i18n.test.ts`](../frontend/tests/i18n.test.ts)。
 
@@ -371,6 +372,9 @@ pages/Projects/
 | `/projects/:slug/upload` | 上传 | 批次上传 → 内存 `projectDatasetStore` |
 | `/projects/:slug/annotate` | 标注 | 三列看板（Unassigned / Annotating / Dataset）+ 模板编辑器 |
 | `/projects/:slug/dataset` | 数据集 | 搜索、筛选、网格浏览（`DatasetBrowseView`） |
+| `/projects/:slug/analytics` | 数据集分析 | 散点图/热力图/直方图 + 图片面板联动 |
+| `/projects/:slug/train` | 项目训练 | 训练工坊配置 + YOLO 校验 |
+| `/train-studio` | 训练工坊 | Pipeline 列表 + 任务规格管理 |
 
 **工作区视图架构**
 
