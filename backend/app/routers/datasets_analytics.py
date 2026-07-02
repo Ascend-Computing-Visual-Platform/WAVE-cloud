@@ -187,6 +187,8 @@ def get_dataset_analytics(
             else:
                 missing_annotations += 1
 
+        split = (img.split or "").strip()
+
         # 图片尺寸（优先从标注数据获取）
         if ann_w and ann_h and int(ann_w) > 0 and int(ann_h) > 0:
             w, h = int(ann_w), int(ann_h)
@@ -200,11 +202,11 @@ def get_dataset_analytics(
                     "height": h,
                     "imageId": img.id,
                     "imageName": img.filename,
+                    "split": split,
                 }
             )
 
         # 类别统计（按 split）
-        split = (img.split or "").strip()
         for label in classes:
             entry = class_map.get(
                 label, {"name": label, "count": 0, "train": 0, "valid": 0, "test": 0}
@@ -245,37 +247,39 @@ def get_dataset_analytics(
         else ("wide" if median_ratio_val > 1.1 else "square")
     )
 
-    # 尺寸桶
+    # 尺寸桶（Roboflow 术语：tiny/small/medium/large/jumbo）
+    _SIZE_BUCKETS = [
+        (0.25, "tiny"),
+        (0.5, "small"),
+        (1, "medium"),
+        (2, "large"),
+        (float("inf"), "jumbo"),
+    ]
     size_buckets: dict[str, int] = {}
     for mp in mp_list:
-        if mp < 0.25:
-            label = "< 0.25 MP"
-        elif mp < 0.5:
-            label = "0.25 – 0.5 MP"
-        elif mp < 1:
-            label = "0.5 – 1 MP"
-        elif mp < 2:
-            label = "1 – 2 MP"
-        else:
-            label = "≥ 2 MP"
-        size_buckets[label] = size_buckets.get(label, 0) + 1
+        for threshold, label in _SIZE_BUCKETS:
+            if mp < threshold:
+                size_buckets[label] = size_buckets.get(label, 0) + 1
+                break
     mp_denom = len(mp_list) or 1
+    # 固定顺序：tiny → small → medium → large → jumbo
     sizes = [
-        {"label": lbl, "count": cnt, "percentage": round((cnt / mp_denom) * 100, 1)}
-        for lbl, cnt in size_buckets.items()
+        {"label": lbl, "count": size_buckets.get(lbl, 0), "percentage": round((size_buckets.get(lbl, 0) / mp_denom) * 100, 1)}
+        for _, lbl in _SIZE_BUCKETS
+        if size_buckets.get(lbl, 0) > 0
     ]
 
-    # 宽高比桶
+    # 宽高比桶（Roboflow 术语：tall / square / wide，全小写）
     ratio_buckets: dict[str, int] = {}
     for i in range(len(width_list)):
         w, h_val = width_list[i], height_list[i]
         r = w / h_val if h_val > 0 else 1
         if r < 0.9:
-            lbl = "Tall"
+            lbl = "tall"
         elif r > 1.1:
-            lbl = "Wide"
+            lbl = "wide"
         else:
-            lbl = "Square"
+            lbl = "square"
         ratio_buckets[lbl] = ratio_buckets.get(lbl, 0) + 1
     ratio_denom = len(width_list) or 1
     aspect_ratios = [
@@ -319,6 +323,7 @@ def get_dataset_analytics(
     return {
         "ok": True,
         "data": {
+            "datasetId": d.id,
             "generatedAt": datetime.now().strftime("%Y/%m/%d %H:%M:%S"),
             "imageCount": image_count,
             "annotationCount": annotation_count,

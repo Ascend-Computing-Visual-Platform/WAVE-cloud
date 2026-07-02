@@ -120,6 +120,27 @@ export async function presignDatasetImage(datasetId: string, imageId: string): P
   return unwrapApi(api.get<ApiEnvelope<PresignResponse>>(`/datasets/${datasetId}/images/${imageId}/presign`));
 }
 
+/** 批量获取图片的预签名 URL */
+export async function batchPresignImages(
+  datasetId: string,
+  imageIds: string[],
+): Promise<Record<string, string>> {
+  if (imageIds.length === 0) return {};
+  const urls: Record<string, string> = {};
+  // fetch in parallel batches of 10
+  const batchSize = 10;
+  for (let i = 0; i < imageIds.length; i += batchSize) {
+    const batch = imageIds.slice(i, i + batchSize);
+    const results = await Promise.allSettled(
+      batch.map((id) => presignDatasetImage(datasetId, id)),
+    );
+    results.forEach((r, j) => {
+      if (r.status === "fulfilled") urls[batch[j]] = r.value.url;
+    });
+  }
+  return urls;
+}
+
 export async function saveAnnotations(datasetId: string, payload: AnnotationPayload): Promise<void> {
   if (isMockEnabled()) {
     const res = await mockSaveAnnotations(datasetId, payload);
@@ -268,6 +289,7 @@ export async function bulkDeleteImages(
 
 /** 获取数据集分析统计（从后端实时计算） */
 export type DatasetAnalyticsResponse = {
+  datasetId: string;
   generatedAt: string;
   imageCount: number;
   annotationCount: number;
@@ -291,7 +313,7 @@ export type DatasetAnalyticsResponse = {
     rows: number;
     legend: { min: number; q1: number; median: number; q3: number; max: number };
   } | null;
-  scatterPoints: Array<{ width: number; height: number; imageId: string; imageName: string }>;
+  scatterPoints: Array<{ width: number; height: number; imageId: string; imageName: string; split: string }>;
 };
 
 export async function fetchDatasetAnalytics(
