@@ -264,7 +264,11 @@ def get_dataset_analytics(
     mp_denom = len(mp_list) or 1
     # 固定顺序：tiny → small → medium → large → jumbo
     sizes = [
-        {"label": lbl, "count": size_buckets.get(lbl, 0), "percentage": round((size_buckets.get(lbl, 0) / mp_denom) * 100, 1)}
+        {
+            "label": lbl,
+            "count": size_buckets.get(lbl, 0),
+            "percentage": round((size_buckets.get(lbl, 0) / mp_denom) * 100, 1),
+        }
         for _, lbl in _SIZE_BUCKETS
         if size_buckets.get(lbl, 0) > 0
     ]
