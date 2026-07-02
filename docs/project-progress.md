@@ -7,7 +7,7 @@
 | 文档类型 | 愿景对齐 + 当前进度快照 |
 | 愿景来源 | 架构设计文档（2025 年 5 月） |
 | 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026-06-03（以本仓库 `dev` 实现为准） |
+| 最后对齐 | 2026-07-02（以本仓库 `dev` 实现为准） |
 
 > 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
 
@@ -57,7 +57,7 @@ pie title 四层能力加权完成度（估算）
 
 | 维度 | 状态 | 完成度（估算） | 说明 |
 |------|------|----------------|------|
-| 表现与交互层 | 🟡 进行中 | **~87%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览；WorkflowCanvas 已拆分为 Inner + hooks |
+|| 表现与交互层 | 🟡 进行中 | **~90%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（8 命名空间，含 trainStudio）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览 + **Dataset Analytics 分析页**（散点图/热力图/直方图/尺寸洞察）；**TrainStudio 训练工坊**（Pipeline/任务规格管理）；WorkflowCanvas 已拆分为 Inner + hooks |
 | 控制与路由层 | 🟡 进行中 | **~65%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
 | 计算执行层 | 🔴 早期 | **~28%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本；已完成 Atlas 200I DK A2 / Ascend 310B4 模型兼容性 POC |
@@ -83,6 +83,8 @@ pie title 四层能力加权完成度（估算）
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
 | 工作区 / 项目 / Workflows UI | 🟢 | `/workspaces`、`/projects`、`/workflows`；设置 Tab（Teams/Roles/Trash/Plan）已对接后端；回收站支持恢复已归档项目；标注看板含批次团队分配面板；遗留 `/api/chat` 路由已删除 |
 | Vision Events（视觉事件） | 🟡 | `/vision-events`、`/vision-events/:useCaseId`；用例列表 / 概览 / 搜索 / 创建向导 / 工作流·API·边缘接入指引；**数据为 localStorage 占位**（`jsonStorage` + `useVisionUseCases`），待后端 Vision Events API |
+| Dataset Analytics（数据集分析） | 🟢 | `/projects/:slug/analytics`；散点图（尺寸分布 + median 参考线 + 框选联动图片面板）、Heatmap（标注热力分布）、直方图（每图标注数分布）、Classes 表格（筛选/排序/CSV 导出）、Dimension Insights（尺寸桶/宽高比可点击筛选图片）；后端实时计算 |
+| TrainStudio（训练工坊） | 🟢 | `/train-studio`；Pipeline 列表/预览（含 pipeline_templates 占位）；Task Spec 注册表（`task_templates/registry.py`）；任务规格 CRUD API + 前端管理面板；前端状态管理 `trainStudioState`；i18n 命名空间 `trainStudio` |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
 **前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
