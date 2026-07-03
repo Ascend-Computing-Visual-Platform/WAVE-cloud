@@ -175,6 +175,7 @@ export function parseYoloAnnotationText(
       id: `yolo-${index}`,
       value: {
         label: label!,
+        x: (cx - w / 2) * 100,
         y: (cy - h / 2) * 100,
         width: w * 100,
         height: h * 100,
