@@ -327,9 +327,7 @@ def update_member_role(
 ) -> dict:
     ws = get_workspace_by_slug(db, slug)
     require_workspace_admin(db, ws, user.id)
-    result = workspace_service.update_member_role(
-        db, ws.id, user_id, body.role
-    )
+    result = workspace_service.update_member_role(db, ws.id, user_id, body.role)
     return {"ok": True, "data": result}
 
 
@@ -343,7 +341,9 @@ def remove_member(
     ws = get_workspace_by_slug(db, slug)
     require_workspace_admin(db, ws, user.id)
     if user_id == user.id:
-        raise HTTPException(status_code=400, detail="不能移除自己，请使用离开工作区功能")
+        raise HTTPException(
+            status_code=400, detail="不能移除自己，请使用离开工作区功能"
+        )
     workspace_service.remove_member(db, ws.id, user_id)
     return {"ok": True, "data": {"removed": True, "user_id": user_id}}
 
