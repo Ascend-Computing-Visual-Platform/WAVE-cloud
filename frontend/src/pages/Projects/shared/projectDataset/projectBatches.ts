@@ -167,7 +167,7 @@ export function removeImageFromBatch(
   const batchIndex = current.batches.findIndex((b) => b.id === batchId);
   if (batchIndex === -1) return false;
 
-  const batch = current.batches[batchIndex];
+  const batch = current.batches[batchIndex]!;
   if (!batch.imageIds.includes(imageId)) return false;
 
   const removed = current.images.find((img) => img.id === imageId);

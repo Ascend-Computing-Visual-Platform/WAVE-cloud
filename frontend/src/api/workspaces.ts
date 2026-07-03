@@ -278,6 +278,30 @@ export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
 
+export async function updateWorkspaceMemberRole(
+  workspaceId: string,
+  userId: number,
+  role: string,
+): Promise<WorkspaceMember> {
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkspaceMember>>(
+      `/workspaces/${workspaceId}/members/${userId}`,
+      { role },
+    ),
+  );
+}
+
+export async function removeWorkspaceMember(
+  workspaceId: string,
+  userId: number,
+): Promise<void> {
+  await unwrapApi(
+    api.delete<ApiEnvelope<{ removed: boolean }>>(
+      `/workspaces/${workspaceId}/members/${userId}`,
+    ),
+  );
+}
+
 export type TrashItemChild = {
   id: string;
   slug: string;

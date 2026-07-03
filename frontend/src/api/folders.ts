@@ -65,7 +65,7 @@ async function resolveWorkspaceSlug(workspaceIdOrSlug?: string): Promise<string>
     throw new Error("请先创建工作区");
   }
   if (!workspaceIdOrSlug) {
-    return workspaces[0].slug;
+    return workspaces[0]!.slug;
   }
   const bySlug = workspaces.find((w) => w.slug === workspaceIdOrSlug);
   if (bySlug) return bySlug.slug;

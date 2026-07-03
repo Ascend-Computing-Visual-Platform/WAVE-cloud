@@ -92,7 +92,7 @@ export function fallbackTemplateXmlFromPrompt(prompt: string): string {
 export function lastAssistantMessageText(session: CopilotSessionDetail | null): string {
   if (!session?.messages.length) return "";
   for (let i = session.messages.length - 1; i >= 0; i--) {
-    const msg = session.messages[i];
+    const msg = session.messages[i]!;
     if (msg.role === "assistant") {
       const text = msg.content?.text;
       return typeof text === "string" ? text : "";

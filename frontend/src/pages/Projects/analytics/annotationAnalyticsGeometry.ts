@@ -79,7 +79,7 @@ export function buildAnnotationHeatmap(
 
   const cells = [...grid.entries()].map(([key, count]) => {
     const [col, row] = key.split(",").map((n) => parseInt(n, 10));
-    return { col, row, count };
+    return { col: col!, row: row!, count };
   });
 
   const counts = cells.map((c) => c.count).sort((a, b) => a - b);

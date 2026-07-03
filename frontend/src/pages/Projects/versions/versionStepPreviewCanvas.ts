@@ -90,7 +90,10 @@ function applyAugmentationEffect(
     case "bb-grayscale": {
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
-        const avg = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        const r = data[i]!;
+        const g = data[i + 1]!;
+        const b = data[i + 2]!;
+        const avg = r * 0.299 + g * 0.587 + b * 0.114;
         data[i] = avg;
         data[i + 1] = avg;
         data[i + 2] = avg;
@@ -103,9 +106,9 @@ function applyAugmentationEffect(
       const range = ((params.range as number) ?? 0.2) * 255 * 0.5;
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
-        data[i] = Math.min(255, data[i] + range);
-        data[i + 1] = Math.min(255, data[i + 1] + range);
-        data[i + 2] = Math.min(255, data[i + 2] + range);
+        data[i] = Math.min(255, data[i]! + range);
+        data[i + 1] = Math.min(255, data[i + 1]! + range);
+        data[i + 2] = Math.min(255, data[i + 2]! + range);
       }
       ctx.putImageData(new ImageData(data, w, h), 0, 0);
       break;
@@ -115,9 +118,9 @@ function applyAugmentationEffect(
       const range = ((params.range as number) ?? 0.2) * 255 * 0.3;
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
-        data[i] = Math.min(255, data[i] + range);
-        data[i + 1] = Math.min(255, data[i + 1] + range);
-        data[i + 2] = Math.min(255, data[i + 2] + range);
+        data[i] = Math.min(255, data[i]! + range);
+        data[i + 1] = Math.min(255, data[i + 1]! + range);
+        data[i + 2] = Math.min(255, data[i + 2]! + range);
       }
       ctx.putImageData(new ImageData(data, w, h), 0, 0);
       break;
@@ -141,9 +144,9 @@ function applyAugmentationEffect(
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
         const noise = (Math.random() - 0.5) * std * 2;
-        data[i] = Math.max(0, Math.min(255, data[i] + noise));
-        data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
-        data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
+        data[i] = Math.max(0, Math.min(255, data[i]! + noise));
+        data[i + 1] = Math.max(0, Math.min(255, data[i + 1]! + noise));
+        data[i + 2] = Math.max(0, Math.min(255, data[i + 2]! + noise));
       }
       ctx.putImageData(new ImageData(data, w, h), 0, 0);
       break;
@@ -153,9 +156,9 @@ function applyAugmentationEffect(
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
         const shift = range * 2.8;
-        data[i] = Math.max(0, Math.min(255, data[i] + shift));
-        data[i + 1] = Math.max(0, Math.min(255, data[i + 1] - shift * 0.3));
-        data[i + 2] = Math.max(0, Math.min(255, data[i + 2] - shift * 0.5));
+        data[i] = Math.max(0, Math.min(255, data[i]! + shift));
+        data[i + 1] = Math.max(0, Math.min(255, data[i + 1]! - shift * 0.3));
+        data[i + 2] = Math.max(0, Math.min(255, data[i + 2]! - shift * 0.5));
       }
       ctx.putImageData(new ImageData(data, w, h), 0, 0);
       break;
@@ -164,11 +167,14 @@ function applyAugmentationEffect(
       const range = ((params.range as number) ?? 0.3) * 0.5;
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
-        const avg = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        const r = data[i]!;
+        const g = data[i + 1]!;
+        const b = data[i + 2]!;
+        const avg = r * 0.299 + g * 0.587 + b * 0.114;
         const factor = 1 + range;
-        data[i] = Math.max(0, Math.min(255, avg + (data[i] - avg) * factor));
-        data[i + 1] = Math.max(0, Math.min(255, avg + (data[i + 1] - avg) * factor));
-        data[i + 2] = Math.max(0, Math.min(255, avg + (data[i + 2] - avg) * factor));
+        data[i] = Math.max(0, Math.min(255, avg + (r - avg) * factor));
+        data[i + 1] = Math.max(0, Math.min(255, avg + (g - avg) * factor));
+        data[i + 2] = Math.max(0, Math.min(255, avg + (b - avg) * factor));
       }
       ctx.putImageData(new ImageData(data, w, h), 0, 0);
       break;
@@ -273,7 +279,10 @@ function applyPreprocessingEffect(
     case "grayscale": {
       const data = new Uint8ClampedArray(imgData.data);
       for (let i = 0; i < data.length; i += 4) {
-        const avg = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        const r = data[i]!;
+        const g = data[i + 1]!;
+        const b = data[i + 2]!;
+        const avg = r * 0.299 + g * 0.587 + b * 0.114;
         data[i] = avg;
         data[i + 1] = avg;
         data[i + 2] = avg;
@@ -287,20 +296,23 @@ function applyPreprocessingEffect(
       if (method === "histeq") {
         const hist = new Array<number>(256).fill(0);
         for (let i = 0; i < data.length; i += 4) {
-          const lum = Math.round(
-            data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114,
-          );
-          hist[lum] += 1;
+          const r = data[i]!;
+          const g = data[i + 1]!;
+          const b = data[i + 2]!;
+          const lum = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+          hist[lum] = (hist[lum] ?? 0) + 1;
         }
         const cdf = new Array<number>(256).fill(0);
         cdf[0] = hist[0] ?? 0;
-        for (let i = 1; i < 256; i++) cdf[i] = cdf[i - 1] + (hist[i] ?? 0);
-        const cdfMin = cdf.find((v) => v > 0) ?? 0;
+        for (let i = 1; i < 256; i++) {
+          cdf[i] = cdf[i - 1]! + (hist[i] ?? 0);
+        }
+        const cdfMin = cdf.find((v): v is number => v > 0) ?? 0;
         const total = w * h;
         for (let i = 0; i < data.length; i += 4) {
           for (let c = 0; c < 3; c++) {
-            const v = data[i + c] ?? 0;
-            data[i + c] = Math.round(((cdf[v] - cdfMin) / (total - cdfMin)) * 255);
+            const v = data[i + c]!;
+            data[i + c] = Math.round(((cdf[v]! - cdfMin) / (total - cdfMin)) * 255);
           }
         }
       } else {
@@ -308,7 +320,7 @@ function applyPreprocessingEffect(
         const factor = 1 + clipLimit * 0.15;
         for (let i = 0; i < data.length; i += 4) {
           for (let c = 0; c < 3; c++) {
-            const v = data[i + c];
+            const v = data[i + c]!;
             data[i + c] = Math.max(0, Math.min(255, Math.round((v - 128) * factor + 128)));
           }
         }

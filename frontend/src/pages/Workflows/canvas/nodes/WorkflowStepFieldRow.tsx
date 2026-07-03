@@ -212,7 +212,7 @@ export function WorkflowStepFieldRow({
 
       {field.kind === "select" ? (
           <M3Select
-            value={value || field.options[0]?.value}
+            value={value || (field.options[0]?.value ?? "")}
             onValueChange={onChange}
             triggerClassName="nodrag nowheel w-full"
             contentClassName="nodrag nowheel"
