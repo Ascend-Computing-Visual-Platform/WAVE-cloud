@@ -299,7 +299,7 @@ export function VersionsGenerateView({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <ScrollAreaFill>
-        <VersionsPageHeader iconClassName="fa-light fa-rectangle-vertical-history" />
+        <VersionsPageHeader iconClassName="fa-solid fa-code-branch" />
 
         <PageContainer className="flex flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 sm:pt-6 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-56" aria-label={t("versionsPage.versionList")}>

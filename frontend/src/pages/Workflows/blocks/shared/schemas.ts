@@ -31,7 +31,7 @@ export const MODEL_INPUT_FIELDS: StepField[] = [
 export const MODEL_OUTPUTS: StepOutput[] = [
   { name: "inference_id", label: "inference_id", icon: "far fa-id-badge" },
   { name: "predictions", label: "predictions", icon: "far fa-object-intersect" },
-  { name: "model_id", label: "model_id", icon: "far fa-chart-network" },
+  { name: "model_id", label: "model_id", icon: "far fa-diagram-project" },
 ];
 
 export const MODEL_DEFAULT_INPUTS = {
@@ -48,7 +48,7 @@ export function modelInferenceSchema(
   return {
     stepName,
     category,
-    icon: "far fa-chart-network",
+    icon: "far fa-diagram-project",
     fields: MODEL_INPUT_FIELDS,
     outputs,
     defaultInputs: { ...MODEL_DEFAULT_INPUTS },
