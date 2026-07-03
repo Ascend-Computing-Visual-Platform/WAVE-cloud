@@ -69,8 +69,8 @@ export function BuilderAssistMenu({
           className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium"
           aria-label="Builder Assist 模式"
         >
-          <i className={cn("far text-xs", active.icon, active.iconClass)} aria-hidden />
-          <span>{active.label}</span>
+          <i className={cn("far text-xs", active!.icon, active!.iconClass)} aria-hidden />
+          <span>{active!.label}</span>
           <i
             className={cn(
               "far fa-chevron-down text-[10px] transition-transform",

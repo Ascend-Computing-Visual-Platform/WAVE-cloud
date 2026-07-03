@@ -39,5 +39,10 @@
   "noDryRun": "尚未生成 dry-run 命令",
   "dockerStep1": "在仓库根目录准备 .env，并确认 VITE_USE_MOCK=false。",
   "dockerStep2": "运行 docker compose up --build 启动 API 与前端。",
-  "dockerStep3": "进入项目训练页生成 dry-run 命令；真实训练前确认数据路径、GPU 与 artifacts 挂载。"
+  "dockerStep3": "进入项目训练页生成 dry-run 命令；真实训练前确认数据路径、GPU 与 artifacts 挂载。",
+  "yoloCheck": {
+    "pending": "YOLO 校验结果",
+    "valid": "YOLO 结构可用",
+    "invalid": "YOLO 结构需修复"
+  }
 }

@@ -58,7 +58,7 @@ describe("workflowOutputGraph", () => {
       const edges = [makeEdge("e1", "$steps.s1", OUTPUT_ID)];
       const result = getUpstreamStepsForOutputNode(nodes, edges);
       expect(result).toHaveLength(1);
-      expect(result[0].id).toBe("$steps.s1");
+      expect(result[0]!.id).toBe("$steps.s1");
     });
 
     it("returns empty array when no connections to output", () => {
@@ -98,8 +98,8 @@ describe("workflowOutputGraph", () => {
       ];
       const result = mergePassthroughAndManualOutputs(auto, current);
       expect(result).toHaveLength(2);
-      expect(result[0].name).toBe("auto");
-      expect(result[1].name).toBe("manual");
+      expect(result[0]!.name).toBe("auto");
+      expect(result[1]!.name).toBe("manual");
     });
 
     it("returns only auto when no manual", () => {
@@ -121,7 +121,7 @@ describe("workflowOutputGraph", () => {
       const manual = [{ type: "JsonField", name: "custom", selector: "$inputs.image" }];
       const result = syncOutputsWithUpstreamGraph([], [], manual);
       expect(result).toHaveLength(1);
-      expect(result[0].name).toBe("custom");
+      expect(result[0]!.name).toBe("custom");
     });
   });
 });

@@ -587,7 +587,7 @@ export function usePreviewAnnotationInteractions({
       if (modeTool !== "polygon" || !canDraw) return;
 
       if (drawingPoints.length >= 3) {
-        const first = drawingPoints[0];
+        const first = drawingPoints[0]!;
         if (distance(pt, first) < pxToUnit(CLOSE_THRESHOLD)) {
           if (!drawLabel) return;
           setCompletedPolygons((prev) => [

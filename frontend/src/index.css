@@ -502,3 +502,9 @@ i.fa-solid,
     @apply gap-3 sm:gap-4 md:gap-6;
   }
 }
+
+/* Fix G2Plot canvas baseline gap to align charts with surrounding containers */
+[data-chart-source-type="G2Plot"] canvas,
+.g2plot canvas {
+  display: block;
+}

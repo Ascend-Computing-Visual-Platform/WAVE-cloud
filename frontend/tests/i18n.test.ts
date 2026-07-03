@@ -29,5 +29,8 @@ describe("i18n", () => {
   it("loads trainStudio namespace", () => {
     expect(i18n.t("trainStudio:title")).toBe("低代码训练配置");
     expect(i18n.t("trainStudio:projectTitle", { name: "Demo" })).toBe("训练 Demo");
+    expect(i18n.t("trainStudio:yoloCheck.pending")).toBe("YOLO 校验结果");
+    expect(i18n.t("trainStudio:yoloCheck.valid")).toBe("YOLO 结构可用");
+    expect(i18n.t("trainStudio:yoloCheck.invalid")).toBe("YOLO 结构需修复");
   });
 });

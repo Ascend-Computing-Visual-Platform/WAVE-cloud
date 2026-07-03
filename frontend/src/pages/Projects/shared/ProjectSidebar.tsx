@@ -38,14 +38,14 @@ const DATA_NAV: NavItem[] = [
   { id: "upload", icon: "fa-arrow-up", href: "upload" },
   { id: "annotate", icon: "fa-object-group", href: "annotate" },
   { id: "dataset", icon: "fa-images", href: "dataset" },
-  { id: "versions", icon: "fa-rectangle-vertical-history", href: "versions" },
+  { id: "versions", icon: "fa-code-branch", href: "versions" },
   { id: "analytics", icon: "fa-heartbeat", href: "analytics" },
   { id: "classes", icon: "fa-list-ol", href: "classes" },
 ];
 
 const MODEL_NAV: NavItem[] = [
   { id: "train", icon: "fa-circle-nodes", href: "train" },
-  { id: "models", icon: "fa-chart-network", href: "models" },
+  { id: "models", icon: "fa-diagram-project", href: "models" },
   { id: "nas", icon: "fa-wand-magic-sparkles", href: "nas" },
   { id: "test", icon: "fa-chart-bar", href: "test" },
 ];
@@ -214,7 +214,7 @@ export function ProjectSidebar({
             className={cn("far", visibility === "public" ? "fa-globe" : "fa-lock")}
             aria-hidden
           />
-          {typeDef.label}
+          {typeDef!.label}
         </Chip>
 
         <ProjectSidebarTitleRow

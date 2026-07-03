@@ -8,6 +8,6 @@ export function resolveCssColor(cssVar: string, fallback = "#6750a4"): string {
   if (!match) return fallback;
   const [, varName, defaultVal] = match;
   if (typeof document === "undefined") return defaultVal?.trim() ?? fallback;
-  const computed = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  const computed = getComputedStyle(document.documentElement).getPropertyValue(varName!).trim();
   return computed || defaultVal?.trim() || fallback;
 }

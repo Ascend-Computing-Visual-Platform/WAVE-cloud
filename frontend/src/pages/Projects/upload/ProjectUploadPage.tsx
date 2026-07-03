@@ -33,6 +33,8 @@ import {
 } from "./projectUploadStore";
 import { useProjectUpload } from "./useProjectUpload";
 import { canStartUpload } from "./uploadPageUtils";
+import { UploadQrCode } from "@/components/upload/UploadQrCode";
+import { BatchUploadDocsDialog } from "@/components/upload/BatchUploadDocsDialog";
 
 type LocationState = {
   visibility?: "public" | "private";
@@ -80,6 +82,7 @@ export function ProjectUploadPage() {
   const [instantBatch, setInstantBatch] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [allDuplicatesOpen, setAllDuplicatesOpen] = useState(false);
+  const [batchDocsOpen, setBatchDocsOpen] = useState(false);
   const lastAutoSavedFingerprintRef = useRef<string | null>(null);
 
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
@@ -96,6 +99,11 @@ export function ProjectUploadPage() {
   }
 
   const hasFiles = pendingFiles.length > 0 || importingCount > 0 || uploadPhase === "uploading";
+
+  const uploadPageUrl = useMemo(() => {
+    if (!projectSlug) return "";
+    return `${window.location.origin}/projects/${projectSlug}/upload`;
+  }, [projectSlug]);
 
   useEffect(() => {
     if (!projectSlug || typeof localStorage === "undefined") return;
@@ -344,34 +352,8 @@ export function ProjectUploadPage() {
                 title={t("tips.uploadFromPhone")}
                 description="扫描二维码，将手机中的图片与视频直接上传到本项目。"
               >
-                <div className="flex size-[90px] items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-card">
-                  <i className="far fa-qrcode text-3xl text-muted-foreground" aria-hidden />
-                </div>
-              </UploadAsideCard>
-              <UploadAsideCard
-                icon="fa-planet-ringed"
-                title={t("tips.searchInUniverse")}
-                description="在全球最大的计算机视觉数据平台中搜索 60 万+ 数据集。"
-              >
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="搜索图片…"
-                    variant="outlined"
-                    className="bg-card"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") toast.info("Universe 搜索 - 功能开发中");
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="tonal"
-                    size="icon-sm"
-                    className="shrink-0 rounded-full"
-                    aria-label="搜索"
-                    onClick={() => toast.info("Universe 搜索 - 功能开发中")}
-                  >
-                    <i className="far fa-arrow-right" aria-hidden />
-                  </Button>
+                <div className="flex size-[90px] items-center justify-center">
+                  <UploadQrCode url={uploadPageUrl} size={90} />
                 </div>
               </UploadAsideCard>
               <UploadAsideCard
@@ -383,7 +365,7 @@ export function ProjectUploadPage() {
                   type="button"
                   variant="outline"
                   className="w-fit gap-2 rounded-[var(--radius-full)]"
-                  onClick={() => toast.info("批量上传文档 - 功能开发中")}
+                  onClick={() => setBatchDocsOpen(true)}
                 >
                   <i className="far fa-code text-xs" aria-hidden />
                   了解更多
@@ -395,6 +377,12 @@ export function ProjectUploadPage() {
       </div>
 
       <UploadAllDuplicatesDialog open={allDuplicatesOpen} onOpenChange={setAllDuplicatesOpen} />
+      <BatchUploadDocsDialog
+        open={batchDocsOpen}
+        onOpenChange={setBatchDocsOpen}
+        projectSlug={projectSlug}
+        projectName={resolvedProject.name}
+      />
     </div>
   );
 }

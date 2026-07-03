@@ -37,6 +37,8 @@ export function WorkspaceMembersTab() {
     onSendInvite,
     onLinkRoleChange,
     onCopyInviteLink,
+    onChangeMemberRole,
+    onRemoveMember,
   } = useWorkspaceMembers();
 
   const inviteRoleLabelText = inviteRoleLabel(inviteRole);
@@ -68,22 +70,47 @@ export function WorkspaceMembersTab() {
         field: "id",
         headerName: "",
         type: "actions",
-        width: 48,
+        width: 180,
         sortable: false,
-        renderCell: () => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("memberActions")}
-            onClick={() => toast.info(`${t("memberActions")} - 功能开发中`)}
-          >
-            <i className="fas fa-ellipsis-v" aria-hidden />
-          </Button>
-        ),
+        renderCell: ({ row }) => {
+          const isOwner = row.role === "owner";
+          const isSelf = row.user_id === (window as unknown as Record<string, unknown>).__CURRENT_USER_ID__;
+          return (
+            <div className="flex items-center gap-1">
+              <M3Select
+                value={row.role}
+                disabled={isOwner}
+                onValueChange={(v) => {
+                  if (v !== row.role) {
+                    onChangeMemberRole(row.user_id, v).catch(() => {});
+                  }
+                }}
+                options={[
+                  { value: "admin", label: inviteRoleLabel("admin") },
+                  { value: "member", label: inviteRoleLabel("member") },
+                ]}
+              />
+              {!isOwner && !isSelf && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("removeMember")}
+                  onClick={() => {
+                    if (confirm(t("confirmRemoveMember", { name: row.display_name || row.username }))) {
+                      onRemoveMember(row.user_id).catch(() => {});
+                    }
+                  }}
+                >
+                  <i className="far fa-user-minus text-destructive" aria-hidden />
+                </Button>
+              )}
+            </div>
+          );
+        },
       },
     ];
-  }, [t, tc]);
+  }, [t, tc, onChangeMemberRole, onRemoveMember]);
 
   if (!wsSlug) {
     return (

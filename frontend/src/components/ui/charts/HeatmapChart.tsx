@@ -11,6 +11,10 @@ export type HeatmapChartRow = {
 export type HeatmapChartProps = {
   dataset: readonly HeatmapChartRow[];
   height?: number;
+  /** Grid size (e.g. 50 = 50x50) — used as a display hint */
+  gridSize?: number;
+  /** Called when user drag-selects cells on the heatmap */
+  onBrushSelect?: (cells: HeatmapChartRow[]) => void;
   className?: string;
 };
 
@@ -22,7 +26,12 @@ const HEATMAP_COLORS = [
   "#d62728",
 ];
 
-export function HeatmapChart({ dataset, height = 320, className }: HeatmapChartProps) {
+export function HeatmapChart({
+  dataset,
+  height = 320,
+  onBrushSelect,
+  className,
+}: HeatmapChartProps) {
   const id = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -37,7 +46,10 @@ export function HeatmapChart({ dataset, height = 320, className }: HeatmapChartP
       colorField: "value",
       height,
       color: HEATMAP_COLORS,
-      legend: { position: "bottom" },
+      legend: false,
+      interactions: onBrushSelect
+        ? [{ type: "brush", cfg: { enabled: true } }]
+        : undefined,
       theme: {
         styleSheet: {
           backgroundColor: "transparent",
@@ -45,8 +57,17 @@ export function HeatmapChart({ dataset, height = 320, className }: HeatmapChartP
       },
     });
     plot.render();
+
+    // Brush selection event
+    if (onBrushSelect) {
+      plot.on("brush:filter", (ev: unknown) => {
+        const selected = (ev as { data?: HeatmapChartRow[] })?.data ?? [];
+        onBrushSelect(selected);
+      });
+    }
+
     return () => plot.destroy();
-  }, [dataset, height, id]);
+  }, [dataset, height, onBrushSelect, id]);
 
   if (dataset.length === 0) {
     return (
