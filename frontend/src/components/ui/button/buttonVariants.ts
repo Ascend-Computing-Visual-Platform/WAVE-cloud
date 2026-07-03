@@ -1,30 +1,41 @@
 import { cva } from "class-variance-authority"
 
-/** 各 variant 的 M3 state layer（叠在底色上，不改变按钮自身 background） */
+/** State layer background colors applied via className when pressed (JS-driven, not CSS group-data). */
+export const buttonPressLayerClass = {
+  default: "bg-primary-foreground/12",
+  outline: "bg-[var(--state-pressed)]",
+  secondary: "bg-secondary-foreground/12",
+  tonal: "bg-secondary-foreground/12",
+  ghost: "bg-[var(--state-pressed)]",
+  destructive: "bg-destructive-foreground/12",
+  link: "",
+} as const
+
+/** State layer hover background colors applied via group-hover (CSS-driven). */
 export const buttonStateLayerClass = {
   default:
-    "group-hover/motion:bg-primary-foreground/8 group-data-[pressed=true]/motion:bg-primary-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+    "group-hover/motion:bg-primary-foreground/8",
   outline:
-    "group-hover/motion:bg-[var(--state-hover)] group-data-[pressed=true]/motion:bg-[var(--state-pressed)] group-data-[pressed=true]/motion:opacity-100",
+    "group-hover/motion:bg-[var(--state-hover)]",
   secondary:
-    "group-hover/motion:bg-secondary-foreground/8 group-data-[pressed=true]/motion:bg-secondary-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+    "group-hover/motion:bg-secondary-foreground/8",
   tonal:
-    "group-hover/motion:bg-secondary-foreground/8 group-data-[pressed=true]/motion:bg-secondary-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+    "group-hover/motion:bg-secondary-foreground/8",
   ghost:
-    "group-hover/motion:bg-[var(--state-hover)] group-data-[pressed=true]/motion:bg-[var(--state-pressed)] group-data-[pressed=true]/motion:opacity-100",
+    "group-hover/motion:bg-[var(--state-hover)]",
   destructive:
-    "group-hover/motion:bg-destructive-foreground/8 group-data-[pressed=true]/motion:bg-destructive-foreground/12 group-data-[pressed=true]/motion:opacity-100",
+    "group-hover/motion:bg-destructive-foreground/8",
   link: "",
 } as const
 
 export const buttonRippleColorClass = {
-  default: "currentColor",
-  outline: "var(--foreground)",
-  secondary: "currentColor",
-  tonal: "currentColor",
-  ghost: "var(--foreground)",
-  destructive: "currentColor",
-  link: "currentColor",
+  default: "var(--primary-foreground)",
+  outline: "var(--primary)",
+  secondary: "var(--secondary-foreground)",
+  tonal: "var(--secondary-foreground)",
+  ghost: "var(--primary)",
+  destructive: "var(--destructive-foreground)",
+  link: "var(--primary)",
 } as const
 
 export const buttonVariants = cva(
