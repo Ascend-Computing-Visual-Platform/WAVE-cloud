@@ -114,16 +114,16 @@ function ImagePanel({
     return (
       <div className="flex flex-1 items-center justify-center min-h-[300px]">
         <p className="max-w-sm text-center text-sm text-muted-foreground">
-          Click a node or drag over an area on the scatter plot to view the corresponding image(s).
+          {t("analytics.clickToViewImages")}
         </p>
       </div>
     );
   }
 
   const SPLIT_STYLES: Record<string, { bg: string; border: string; text: string; icon: string; label: string }> = {
-    train: { bg: "bg-purple-100 dark:bg-purple-900/40", border: "border-purple-600", text: "text-purple-700 dark:text-purple-300", icon: "fa fa-running", label: "Train" },
-    valid: { bg: "bg-sky-100 dark:bg-sky-900/40", border: "border-sky-500", text: "text-sky-700 dark:text-sky-300", icon: "fa fa-check", label: "Valid" },
-    test: { bg: "bg-orange-100 dark:bg-orange-900/40", border: "border-orange-500", text: "text-orange-700 dark:text-orange-300", icon: "fa fa-flask", label: "Test" },
+  train: { bg: "bg-purple-100 dark:bg-purple-900/40", border: "border-purple-600", text: "text-purple-700 dark:text-purple-300", icon: "fa fa-running", label: t("analytics.train") },
+  valid: { bg: "bg-sky-100 dark:bg-sky-900/40", border: "border-sky-500", text: "text-sky-700 dark:text-sky-300", icon: "fa fa-check", label: t("analytics.valid") },
+  test: { bg: "bg-orange-100 dark:bg-orange-900/40", border: "border-orange-500", text: "text-orange-700 dark:text-orange-300", icon: "fa fa-flask", label: t("analytics.test") },
   };
 
   return (
@@ -365,7 +365,7 @@ export function DatasetAnalyticsView({
 
   const classFilterOptions = useMemo(() => {
     if (!data) return [];
-    return [{ value: "all", label: "All Classes" }, ...data.classes.map((cls) => ({ value: cls.name, label: cls.name }))];
+    return [{ value: "all", label: t("analytics.allClasses") }, ...data.classes.map((cls) => ({ value: cls.name, label: cls.name }))];
   }, [data]);
 
   if (loading) {
@@ -448,33 +448,33 @@ export function DatasetAnalyticsView({
             <StatRow icon="far fa-search-plus" text={`${t("analytics.to")} ${data.maxImageSizeMP.toFixed(2)} mp`} />
           </StatCard>
           <StatCard title={t("analytics.medianImageRatio")} value={`${data.medianWidth}x${data.medianHeight}`}>
-            <StatRow icon="far fa-compress-wide" text={data.medianRatio} />
+            <StatRow icon="far fa-compress-wide" text={t(String(`analytics.${data.medianRatio}`))} />
           </StatCard>
         </div>
 
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
           <div className="flex flex-col gap-3 border-b border-[var(--outline-variant)] p-4 sm:flex-row sm:items-start sm:justify-between">
-            <SectionHeader title="Classes" info="Overview of the number of annotations for each class in your dataset." titleClassName="text-base" />
+            <SectionHeader title={t("analytics.classes")} info={t("analytics.classesInfo")} titleClassName="text-base" />
             <div className="flex gap-2">
               <M3Button variant="outlined" size="sm" onClick={() => { }}>
                 <i className="far fa-balance-scale-right" />
-                Rebalance Splits
+                {t("analytics.rebalanceSplits")}
               </M3Button>
               <M3Button variant="outlined" size="sm" onClick={() => downloadCsv(data.classes)}>
                 <i className="far fa-arrow-down-to-line" />
-                Download CSV
+                {t("analytics.downloadCsv")}
               </M3Button>
             </div>
           </div>
           <div className="flex flex-col gap-3 p-4">
-            <SearchInput value={classSearch} onChange={handleClassSearchChange} placeholder="Search by class name" />
+            <SearchInput value={classSearch} onChange={handleClassSearchChange} placeholder={t("analytics.searchByClassName")} />
             <div className="flex items-center justify-between border-b border-[var(--outline-variant)] pb-2">
               <SegmentedControl<"all" | "train" | "valid" | "test"> items={splitItems} value={classSplit} onChange={setClassSplit} />
               <M3Button variant="outlined" size="sm" onClick={() => {
                 const next: Record<string, typeof classSort> = { "count-desc": "count-asc", "count-asc": "name-asc", "name-asc": "name-desc", "name-desc": "count-desc" };
                 setClassSort(next[classSort]);
               }}>
-                Sort <i className="far fa-arrow-down-wide-short" />
+                {t("analytics.sort")} <i className="far fa-arrow-down-wide-short" />
               </M3Button>
             </div>
             <div className="flex flex-col gap-1">
@@ -489,8 +489,8 @@ export function DatasetAnalyticsView({
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4">
             <SectionHeader
-              title="Dimension Insights"
-              info="Overview of the sizes and aspect ratios of the images in your dataset."
+              title={t("analytics.dimensionInsights")}
+              info={t("analytics.dimensionInsightsInfo")}
               description={
                 t("analytics.dimensionInsightsDesc", { medianWidth: data.medianWidth, medianHeight: data.medianHeight })
               }
@@ -522,8 +522,8 @@ export function DatasetAnalyticsView({
               </div>
               <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] p-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-foreground">Sizes</h4>
-                  <span className="font-mono text-xs text-muted-foreground">{data.imageCount} total images</span>
+                  <h4 className="text-sm font-semibold text-foreground">{t("analytics.sizes")}</h4>
+                  <span className="font-mono text-xs text-muted-foreground">{t("analytics.totalImages", { count: data.imageCount })}</span>
                 </div>
                 <div className="flex flex-col gap-1">
                   {data.sizes.map((size) => (
@@ -540,13 +540,13 @@ export function DatasetAnalyticsView({
                         if (ids.length > 0) void loadPresignUrls(ids, "scatter");
                       }}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.target as HTMLElement).click(); } }}>
-                      <SizeStatItem label={size.label} count={size.count} percentage={size.percentage} />
+                      <SizeStatItem label={t(String(`analytics.${size.label}`))} count={size.count} percentage={size.percentage} />
                     </div>
                   ))}
                 </div>
               </div>
               <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] p-3">
-                <h4 className="mb-2 text-sm font-semibold text-foreground">Aspect Ratios</h4>
+                <h4 className="mb-2 text-sm font-semibold text-foreground">{t("analytics.aspectRatios")}</h4>
                 <div className="flex flex-col gap-3">
                   {data.aspectRatios.map((ratio) => (
                     <div
@@ -566,7 +566,7 @@ export function DatasetAnalyticsView({
                       }}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.target as HTMLElement).click(); } }}
                     >
-                      <SizeStatItem label={ratio.label} count={ratio.count} percentage={ratio.percentage} barColor="bg-gray-300 dark:bg-gray-600 border-gray-400" />
+                      <SizeStatItem label={t(String(`analytics.${ratio.label}`))} count={ratio.count} percentage={ratio.percentage} barColor="bg-gray-300 dark:bg-gray-600 border-gray-400" />
                     </div>
                   ))}
                 </div>
@@ -588,7 +588,7 @@ export function DatasetAnalyticsView({
         {/* ─── Annotation Heat Map ─── */}
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4">
-            <SectionHeader title="Annotation Heat Map" info="Shows you where most of your annotations are. Color gradients signify the number of annotations per grid cell." titleClassName="text-base" />
+            <SectionHeader title={t("analytics.annotationHeatmap")} info={t("analytics.heatmapInfo")} titleClassName="text-base" />
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>
 
@@ -625,13 +625,13 @@ export function DatasetAnalyticsView({
                     }}
                   />
                 ) : (
-                  <div className="flex items-center justify-center bg-muted text-sm text-muted-foreground" style={{ height: 380 }}>No annotation data available</div>
+                  <div className="flex items-center justify-center bg-muted text-sm text-muted-foreground" style={{ height: 380 }}>{t("analytics.noAnnotationData")}</div>
                 )}
               </div>
               {heatmapData && (
                 <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] p-3">
                   <div className="mb-2 text-center text-sm">
-                    <b className="text-foreground">Legend</b> <span className="text-muted-foreground">(# of Annotations Per Grid)</span>
+                    <b className="text-foreground">{t("analytics.legendTitle")}</b>
                   </div>
                   <div className="relative mb-2 flex h-4 justify-between">
                     {[`Min (${heatmapData.legend.min})`, `Q1 (${heatmapData.legend.q1})`, `Median (${heatmapData.legend.median})`, `Q3 (${heatmapData.legend.q3})`, `Max (${heatmapData.legend.max})`].map((label, i) => (
@@ -641,7 +641,7 @@ export function DatasetAnalyticsView({
                   <div className="h-5 w-full rounded-[var(--radius-sm)] border border-[var(--outline-variant)]" style={{ background: "linear-gradient(90deg, #ffffff 0%, #add8e6 25%, #3084ce 50%, #ff7f0e 75%, #d62728 100%)" }} />
                   <div className="mt-4 flex items-center gap-4">
                     <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
-                    <Switch checked={showBoxes} onChange={setShowBoxes} label="Show Boxes" />
+                    <Switch checked={showBoxes} onChange={setShowBoxes} label={t("analytics.showBoxes")} />
                   </div>
                 </div>
               )}
@@ -662,7 +662,7 @@ export function DatasetAnalyticsView({
         {/* ─── Histogram of Object Count by Image ─── */}
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4">
-            <SectionHeader title="Histogram of Object Count by Image" info="Overview of how many objects are annotated in each image in your dataset." titleClassName="text-base" />
+            <SectionHeader title={t("analytics.histogramOfObjectCount")} info={t("analytics.histogramInfo")} titleClassName="text-base" />
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>
 
@@ -671,7 +671,7 @@ export function DatasetAnalyticsView({
               <BarChart
                 dataset={histogramChartRows}
                 xAxisKey="annotationCount"
-                series={[{ dataKey: "frequency", label: "Frequency", color: "var(--primary)" }]}
+                series={[{ dataKey: "frequency", label: t("analytics.frequency"), color: "var(--primary)" }]}
                 height={300}
                 onBarClick={() => { setHistogramImageIds([]); setHistogramPresignUrls({}); }}
               />
