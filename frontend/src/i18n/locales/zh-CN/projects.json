@@ -10,8 +10,10 @@
   },
   "tips": {
     "uploadFromPhone": "从手机上传",
-    "searchInUniverse": "在 Universe 中搜索",
     "batchUpload": "批量上传",
+    "batchUploadDocs": "批量上传文档",
+    "batchUploadDocsDesc": "选择以下任一方式，通过代码批量上传图片到本项目。",
+    "apiDocsLink": "查看完整 API 文档 →",
     "chartImages": "图像数量",
     "chartAnnotations": "标注数量",
     "chartAvgImageSize": "平均图像尺寸",
@@ -644,7 +646,16 @@
     "clickToViewImages": "点击节点或拖动散点图上的区域以查看对应图片",
     "noAnnotationData": "暂无标注数据",
     "from": "来自",
-    "to": "至"
+    "to": "至",
+    "totalImages": "{{count}} 张图片",
+    "tiny": "极小",
+    "small": "小",
+    "medium": "中",
+    "large": "大",
+    "jumbo": "特大",
+    "tall": "竖版",
+    "wide": "横版",
+    "square": "方形"
   },
   "versionDetail": {
     "renamed": "版本已重命名",
