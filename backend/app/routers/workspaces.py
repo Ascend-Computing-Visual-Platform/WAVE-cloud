@@ -28,6 +28,7 @@ from app.routers._workspace_utils import (
 from app.schemas.workspace import (
     InviteCreate,
     MemberAdd,
+    MemberRoleUpdate,
     WorkspaceCreate,
     WorkspaceDelete,
     WorkspaceUpdate,
@@ -314,6 +315,37 @@ def add_member(
     if not added:
         raise HTTPException(status_code=400, detail="请提供用户名或邮箱")
     return {"ok": True, "data": added}
+
+
+@router.patch("/{slug}/members/{user_id}")
+def update_member_role(
+    slug: str,
+    user_id: int,
+    body: MemberRoleUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    result = workspace_service.update_member_role(
+        db, ws.id, user_id, body.role
+    )
+    return {"ok": True, "data": result}
+
+
+@router.delete("/{slug}/members/{user_id}")
+def remove_member(
+    slug: str,
+    user_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    if user_id == user.id:
+        raise HTTPException(status_code=400, detail="不能移除自己，请使用离开工作区功能")
+    workspace_service.remove_member(db, ws.id, user_id)
+    return {"ok": True, "data": {"removed": True, "user_id": user_id}}
 
 
 @router.get("/{slug}/invites")

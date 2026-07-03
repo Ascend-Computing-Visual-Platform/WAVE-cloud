@@ -65,9 +65,9 @@ def workspace_summary(db: Session, ws: Workspace) -> dict[str, Any]:
     )
     return {
         "id": ws.id,
-        "name": ws.name,
+        "display_name": ws.display_name,
         "slug": ws.slug,
-        "plan": ws.plan,
+        "plan_tier": ws.plan_tier,
         "member_count": int(cnt or 1),
     }
 
@@ -90,7 +90,7 @@ def _next_month_start_utc() -> datetime:
 
 def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]:
     """Credits usage for shell CreditsBar — counts Copilot turns + job starts this month."""
-    plan_key = (ws.plan or "free").strip().lower()
+    plan_key = (ws.plan_tier or "free").strip().lower()
     limit = PLAN_CREDIT_LIMITS.get(plan_key, 15)
     month_start = _month_start_utc()
 
@@ -174,6 +174,7 @@ def add_member_by_username(
     username: str,
     *,
     role: str = "member",
+    invited_by: int | None = None,
 ) -> dict[str, Any]:
     user = db.scalar(select(User).where(User.username == username.strip()))
     if not user:
@@ -186,11 +187,17 @@ def add_member_by_username(
     )
     if existing:
         raise HTTPException(status_code=409, detail="用户已是工作区成员")
-    m = WorkspaceMember(workspace_id=workspace_id, user_id=user.id, role=role)
+    m = WorkspaceMember(
+        workspace_id=workspace_id,
+        user_id=user.id,
+        role=role,
+        invited_by=invited_by,
+    )
     db.add(m)
     db.commit()
     db.refresh(m)
     return {
+        "type": "added",
         "id": m.id,
         "workspace_id": workspace_id,
         "user_id": user.id,
@@ -208,11 +215,47 @@ def add_member_by_email(
     email: str,
     *,
     role: str = "member",
+    invited_by: int | None = None,
 ) -> dict[str, Any]:
+    """通过邮箱添加成员。如果用户不存在则创建待接受邀请。"""
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
     if not user:
-        raise HTTPException(status_code=404, detail=f"未找到邮箱 {email}")
-    return add_member_by_username(db, workspace_id, user.username, role=role)
+        # 用户尚未注册 — 创建邀请记录，待用户注册后通过 /join/{token} 接受
+        return _create_email_invite(db, workspace_id, email, role=role, created_by=invited_by)
+    return add_member_by_username(db, workspace_id, user.username, role=role, invited_by=invited_by)
+
+
+def _create_email_invite(
+    db: Session,
+    workspace_id: int,
+    email: str,
+    *,
+    role: str = "member",
+    created_by: int | None = None,
+    expires_in_hours: int = 168,
+) -> dict[str, Any]:
+    """为尚未注册的邮箱创建邀请。"""
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + timedelta(hours=expires_in_hours)
+    inv = WorkspaceInvite(
+        workspace_id=workspace_id,
+        email=email.strip().lower(),
+        token=token,
+        role=role,
+        created_by=created_by or 0,
+        expires_at=expires_at,
+    )
+    db.add(inv)
+    db.commit()
+    db.refresh(inv)
+    return {
+        "type": "invited",
+        "email": email.strip().lower(),
+        "token": token,
+        "role": role,
+        "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
+        "message": f"邀请已发送至 {email}，用户注册后可通过链接加入",
+    }
 
 
 def create_workspace_invite(
@@ -264,6 +307,52 @@ def get_active_workspace_invite(
         "token": inv.token,
         "role": inv.role,
         "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
+    }
+
+
+def remove_member(db: Session, workspace_id: int, user_id: int) -> None:
+    """Remove a member from a workspace. Owner cannot be removed."""
+    member = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.user_id == user_id,
+        )
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="成员不存在")
+    if member.role == "owner":
+        raise HTTPException(status_code=400, detail="无法移除工作区所有者")
+    db.delete(member)
+    db.commit()
+
+
+def update_member_role(
+    db: Session,
+    workspace_id: int,
+    user_id: int,
+    new_role: str,
+) -> dict[str, Any]:
+    """Update a member's role. Cannot demote the owner."""
+    member = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.user_id == user_id,
+        )
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="成员不存在")
+    if member.role == "owner":
+        raise HTTPException(status_code=400, detail="无法更改所有者的角色")
+    if new_role not in ("owner", "admin", "member"):
+        raise HTTPException(status_code=400, detail=f"无效的角色: {new_role}")
+    member.role = new_role
+    db.commit()
+    db.refresh(member)
+    return {
+        "id": member.id,
+        "workspace_id": workspace_id,
+        "user_id": user_id,
+        "role": member.role,
     }
 
 

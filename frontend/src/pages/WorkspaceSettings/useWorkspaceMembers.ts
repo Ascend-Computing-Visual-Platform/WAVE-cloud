@@ -6,6 +6,8 @@ import {
   getWorkspace,
   getWorkspaceInviteLink,
   inviteWorkspaceMembers,
+  removeWorkspaceMember,
+  updateWorkspaceMemberRole,
   workspaceInviteUrl,
   type WorkspaceMember,
 } from "@/api/workspaces";
@@ -149,5 +151,18 @@ export function useWorkspaceMembers() {
     onSendInvite,
     onLinkRoleChange,
     onCopyInviteLink,
+    refresh,
+    async onChangeMemberRole(userId: number, newRole: string) {
+      if (!wsSlug) return;
+      await updateWorkspaceMemberRole(wsSlug, userId, newRole);
+      await refresh();
+      toast.success("角色已更新");
+    },
+    async onRemoveMember(userId: number) {
+      if (!wsSlug) return;
+      await removeWorkspaceMember(wsSlug, userId);
+      await refresh();
+      toast.success("成员已移除");
+    },
   };
 }
