@@ -35,8 +35,8 @@ function resolveLabelPositions(columns: ReadonlyArray<SplitColumn>) {
 
   // 2) 从左到右推挤：如果当前标签与前一个间距不足，就往右推
   for (let i = 1; i < items.length; i++) {
-    const prev = items[i - 1];
-    const curr = items[i];
+    const prev = items[i - 1]!;
+    const curr = items[i]!;
     if (curr.left - prev.left < MIN_GAP) {
       curr.left = prev.left + MIN_GAP;
     }
@@ -44,8 +44,8 @@ function resolveLabelPositions(columns: ReadonlyArray<SplitColumn>) {
 
   // 3) 从右到左修正：如果最后一个被推出 100%，从右往左拉回来
   for (let i = items.length - 1; i > 0; i--) {
-    const curr = items[i];
-    const prev = items[i - 1];
+    const curr = items[i]!;
+    const prev = items[i - 1]!;
     if (curr.left > 100) {
       curr.left = 100;
       if (curr.left - prev.left < MIN_GAP) {

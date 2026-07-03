@@ -68,9 +68,9 @@ describe("workflowCanvasConnection", () => {
       const edges = [makeEdge("e1", "$steps.s1", "$steps.s2"), makeEdge(GHOST_EDGE_ID, "$steps.s1", GHOST_NODE_ID)];
       const result = stripGhostFromFlow(nodes, edges);
       expect(result.nodes).toHaveLength(1);
-      expect(result.nodes[0].id).toBe("$steps.s1");
+      expect(result.nodes[0]!.id).toBe("$steps.s1");
       expect(result.edges).toHaveLength(1);
-      expect(result.edges[0].id).toBe("e1");
+      expect(result.edges[0]!.id).toBe("e1");
     });
 
     it("returns same data when no ghost present", () => {
@@ -86,8 +86,8 @@ describe("workflowCanvasConnection", () => {
     it("selects only the specified node", () => {
       const nodes = [makeStepNode("s1"), makeStepNode("s2")];
       const result = selectSingleWorkflowNode(nodes, "$steps.s1");
-      expect(result[0].selected).toBe(true);
-      expect(result[1].selected).toBe(false);
+      expect(result[0]!.selected).toBe(true);
+      expect(result[1]!.selected).toBe(false);
     });
   });
 
@@ -131,12 +131,12 @@ describe("workflowCanvasConnection", () => {
       const edge = makeEdge("e1", "$steps.s1", "$steps.s2");
       const edges = createGhostEdgesForEdgeSplit(edge);
       expect(edges).toHaveLength(2);
-      expect(edges[0].id).toBe(GHOST_EDGE_ID);
-      expect(edges[0].source).toBe("$steps.s1");
-      expect(edges[0].target).toBe(GHOST_NODE_ID);
-      expect(edges[1].id).toBe(GHOST_EDGE_SPLIT_TAIL_ID);
-      expect(edges[1].source).toBe(GHOST_NODE_ID);
-      expect(edges[1].target).toBe("$steps.s2");
+      expect(edges[0]!.id).toBe(GHOST_EDGE_ID);
+      expect(edges[0]!.source).toBe("$steps.s1");
+      expect(edges[0]!.target).toBe(GHOST_NODE_ID);
+      expect(edges[1]!.id).toBe(GHOST_EDGE_SPLIT_TAIL_ID);
+      expect(edges[1]!.source).toBe(GHOST_NODE_ID);
+      expect(edges[1]!.target).toBe("$steps.s2");
     });
   });
 

@@ -14,12 +14,16 @@ export function UploadQrCode({ url, size = 90 }: UploadQrCodeProps) {
   const [error, setError] = useState(false);
   const mountedRef = useRef(true);
 
+  // 空值处理：不进入 effect，直接由渲染逻辑处理
+  const isEmpty = !url;
+
   useEffect(() => {
     mountedRef.current = true;
-    setError(false);
-    setSvgDataUrl(null);
 
-    if (!url) return;
+    // 空值时由渲染逻辑处理，effect 里不 setState
+    if (isEmpty) {
+      return;
+    }
 
     let cancelled = false;
 
@@ -44,7 +48,7 @@ export function UploadQrCode({ url, size = 90 }: UploadQrCodeProps) {
       cancelled = true;
       mountedRef.current = false;
     };
-  }, [url, size]);
+  }, [url, size, isEmpty]);
 
   if (error) {
     return (
@@ -53,6 +57,18 @@ export function UploadQrCode({ url, size = 90 }: UploadQrCodeProps) {
         style={{ width: size, height: size }}
       >
         <i className="far fa-qrcode text-3xl text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
+
+  // 空值时直接返回占位，不依赖 effect 里的 setState
+  if (isEmpty) {
+    return (
+      <div
+        className="flex items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-card"
+        style={{ width: size, height: size }}
+      >
+        <i className="far fa-spinner-third fa-spin text-2xl text-muted-foreground" aria-hidden />
       </div>
     );
   }

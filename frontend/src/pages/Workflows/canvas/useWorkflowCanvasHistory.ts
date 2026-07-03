@@ -36,7 +36,7 @@ export function useWorkflowCanvasHistory(
     const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
     setPast((p) => p.slice(0, -1));
     setFuture((f) => [{ nodes: curNodes, edges: curEdges }, ...f]);
-    restoreFlow(prev);
+    restoreFlow(prev!);
   }, [past, restoreFlow]);
 
   const redo = useCallback(() => {
@@ -45,7 +45,7 @@ export function useWorkflowCanvasHistory(
     const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
     setFuture((f) => f.slice(1));
     setPast((p) => [...p, { nodes: curNodes, edges: curEdges }]);
-    restoreFlow(next);
+    restoreFlow(next!);
   }, [future, restoreFlow]);
 
   const clearHistory = useCallback(() => {

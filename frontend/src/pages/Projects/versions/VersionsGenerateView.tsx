@@ -211,7 +211,7 @@ export function VersionsGenerateView({
       setConfirmedSteps((prev) => {
         const next = new Set(prev);
         for (let i = targetIdx; i < STEP_ORDER.length; i++) {
-          next.delete(STEP_ORDER[i]);
+          next.delete(STEP_ORDER[i]!);
         }
         return next;
       });
@@ -224,7 +224,7 @@ export function VersionsGenerateView({
     setConfirmedSteps((prev) => new Set(prev).add(expandedStep));
     const idx = STEP_ORDER.indexOf(expandedStep);
     if (idx < STEP_ORDER.length - 1) {
-      setExpandedStep(STEP_ORDER[idx + 1]);
+      setExpandedStep(STEP_ORDER[idx + 1]!);
     }
   }
 

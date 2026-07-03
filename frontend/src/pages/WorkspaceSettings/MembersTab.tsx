@@ -110,7 +110,7 @@ export function WorkspaceMembersTab() {
         },
       },
     ];
-  }, [t, tc, inviteRoleLabel, onChangeMemberRole, onRemoveMember]);
+  }, [t, tc, onChangeMemberRole, onRemoveMember]);
 
   if (!wsSlug) {
     return (

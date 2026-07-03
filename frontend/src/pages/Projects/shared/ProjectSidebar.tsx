@@ -214,7 +214,7 @@ export function ProjectSidebar({
             className={cn("far", visibility === "public" ? "fa-globe" : "fa-lock")}
             aria-hidden
           />
-          {typeDef.label}
+          {typeDef!.label}
         </Chip>
 
         <ProjectSidebarTitleRow

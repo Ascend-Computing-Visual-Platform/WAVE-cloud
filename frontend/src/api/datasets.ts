@@ -135,7 +135,7 @@ export async function batchPresignImages(
       batch.map((id) => presignDatasetImage(datasetId, id)),
     );
     results.forEach((r, j) => {
-      if (r.status === "fulfilled") urls[batch[j]] = r.value.url;
+      if (r.status === "fulfilled") urls[batch[j]!] = r.value.url;
     });
   }
   return urls;

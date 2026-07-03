@@ -139,8 +139,8 @@ export function PreviewAnnotationSvg({
       {drawingPoints.length >= 1 && mousePos && (
         <line
           className="tpl-annotation-rubber"
-          x1={drawingPoints[drawingPoints.length - 1].x}
-          y1={drawingPoints[drawingPoints.length - 1].y}
+          x1={drawingPoints[drawingPoints.length - 1]!.x}
+          y1={drawingPoints[drawingPoints.length - 1]!.y}
           x2={mousePos.x}
           y2={mousePos.y}
           stroke={strokeColor}
@@ -152,10 +152,10 @@ export function PreviewAnnotationSvg({
 
       {drawingPoints.length >= 3 && mousePos && isNearFirst && (
         <line
-          x1={drawingPoints[drawingPoints.length - 1].x}
-          y1={drawingPoints[drawingPoints.length - 1].y}
-          x2={drawingPoints[0].x}
-          y2={drawingPoints[0].y}
+          x1={drawingPoints[drawingPoints.length - 1]!.x}
+          y1={drawingPoints[drawingPoints.length - 1]!.y}
+          x2={drawingPoints[0]!.x}
+          y2={drawingPoints[0]!.y}
           stroke={strokeColor}
           strokeWidth={rubberStroke}
           strokeDasharray={`${pxToUnit(5)} ${pxToUnit(4)}`}
