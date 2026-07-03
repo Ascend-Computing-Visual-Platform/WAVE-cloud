@@ -111,10 +111,10 @@
 
   /* Motion (M3) */
   --motion-duration-short: 200ms;
-  --motion-duration-medium: 300ms;
+  --motion-duration-medium: 400ms;
   --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ripple-opacity: 0.12;
+  --motion-ripple-opacity: 0.16;
 
   /* State layers */
   --state-hover: color-mix(in srgb, var(--primary) 8%, transparent);
@@ -196,10 +196,10 @@
   --sidebar-ring: #d0bcff;
 
   --motion-duration-short: 200ms;
-  --motion-duration-medium: 300ms;
+  --motion-duration-medium: 400ms;
   --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ripple-opacity: 0.12;
+  --motion-ripple-opacity: 0.16;
 
   --state-hover: color-mix(in srgb, var(--primary) 10%, transparent);
   --state-focus: color-mix(in srgb, var(--primary) 14%, transparent);
