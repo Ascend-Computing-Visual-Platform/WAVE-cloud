@@ -164,7 +164,7 @@ function ImagePanel({
                       type="button"
                       className="image group relative flex flex-shrink items-center justify-center rounded-md bg-cover bg-center bg-no-repeat shadow-none ring-2 ring-inset ring-transparent transition duration-200 hover:ring-primary hover:brightness-110 h-24 w-full cursor-pointer"
                       style={{ backgroundImage: `url(${presignUrls[id]})` }}
-                      onClick={() => setPreviewImage({ id, name: pt?.imageName ?? id, previewUrl: presignUrls[id] })}
+                      onClick={() => setPreviewImage({ id, name: pt?.imageName ?? id, previewUrl: presignUrls[id]! })}
                     >
                       {splitStyle && (
                         <div className="absolute" style={{ left: 4, bottom: 4 }}>
@@ -472,7 +472,7 @@ export function DatasetAnalyticsView({
               <SegmentedControl<"all" | "train" | "valid" | "test"> items={splitItems} value={classSplit} onChange={setClassSplit} />
               <M3Button variant="outlined" size="sm" onClick={() => {
                 const next: Record<string, typeof classSort> = { "count-desc": "count-asc", "count-asc": "name-asc", "name-asc": "name-desc", "name-desc": "count-desc" };
-                setClassSort(next[classSort]);
+                setClassSort(next[classSort]!);
               }}>
                 {t("analytics.sort")} <i className="far fa-arrow-down-wide-short" />
               </M3Button>

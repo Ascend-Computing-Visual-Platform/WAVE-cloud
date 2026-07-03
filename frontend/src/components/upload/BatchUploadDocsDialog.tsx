@@ -118,7 +118,7 @@ wave upload "${projectSlug}" ./images/ \\
             <Button
               key={tItem.id}
               type="button"
-              variant={tab === tItem.id ? "filled" : "ghost"}
+              variant={tab === tItem.id ? "default" : "ghost"}
               size="sm"
               className={cn(
                 "flex-1 gap-1.5 rounded-[var(--radius-full)] text-xs",

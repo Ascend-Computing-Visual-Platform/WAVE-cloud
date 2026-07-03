@@ -221,8 +221,12 @@ def add_member_by_email(
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
     if not user:
         # 用户尚未注册 — 创建邀请记录，待用户注册后通过 /join/{token} 接受
-        return _create_email_invite(db, workspace_id, email, role=role, created_by=invited_by)
-    return add_member_by_username(db, workspace_id, user.username, role=role, invited_by=invited_by)
+        return _create_email_invite(
+            db, workspace_id, email, role=role, created_by=invited_by
+        )
+    return add_member_by_username(
+        db, workspace_id, user.username, role=role, invited_by=invited_by
+    )
 
 
 def _create_email_invite(
