@@ -56,7 +56,7 @@ export function ProjectOverviewDialog({
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<ProjectSummary | null>(null);
 
-  const typeDef = PROJECT_TYPES.find((p) => p.id === projectType) ?? PROJECT_TYPES[0];
+  const typeDef = PROJECT_TYPES.find((p) => p.id === projectType) ?? PROJECT_TYPES[0]!;
   const typeLabel = t(`types.${projectType}`, { defaultValue: typeDef.label });
   const name = detail?.name ?? fallbackName;
   const projectId = detail?.id ?? fallbackId;

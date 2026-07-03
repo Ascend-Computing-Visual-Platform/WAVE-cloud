@@ -85,7 +85,7 @@ export function CreateProjectModal({
     () => PROJECT_TYPES.filter((type) => showMore || !type.hidden),
     [showMore],
   );
-  const activeType = PROJECT_TYPES.find((type) => type.id === selectedType) ?? PROJECT_TYPES[0];
+  const activeType = PROJECT_TYPES.find((type) => type.id === selectedType) ?? PROJECT_TYPES[0]!;
 
   const duplicateName = useMemo(
     () => isSiblingNameTaken(name, siblingNames),

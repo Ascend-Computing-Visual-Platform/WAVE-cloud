@@ -366,7 +366,7 @@ export function DatasetAnalyticsView({
   const classFilterOptions = useMemo(() => {
     if (!data) return [];
     return [{ value: "all", label: t("analytics.allClasses") }, ...data.classes.map((cls) => ({ value: cls.name, label: cls.name }))];
-  }, [data]);
+  }, [data, t]);
 
   if (loading) {
     return (

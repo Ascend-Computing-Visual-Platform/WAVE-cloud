@@ -121,7 +121,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
     if (fromIndex === toIndex) return;
     const next = [...outputs];
     const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+    next.splice(toIndex, 0, moved!);
     patchOutputs(next);
   };
 
