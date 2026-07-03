@@ -75,7 +75,7 @@ export function groupOutputNodeDraggableRefs(
     sections.push({
       id: stepId,
       label,
-      icon: items.find((i) => i.outputName === "*")?.icon ?? "far fa-chart-network",
+      icon: items.find((i) => i.outputName === "*")?.icon ?? "far fa-diagram-project",
       accent: node?.data.blockType
         ? getBlockColorClass(node.data.blockType)
         : "purboflow",
@@ -167,7 +167,7 @@ export function refIconForOutputChip(ref: string): string {
   if (ref.includes("predictions") || ref.includes("mask")) return "far fa-object-intersect";
   if (ref.includes("image") || ref.includes("dataset")) return "far fa-image";
   if (ref.includes("inference_id")) return "far fa-id-badge";
-  if (ref.includes("model_id") || ref.includes("model")) return "far fa-chart-network";
+  if (ref.includes("model_id") || ref.includes("model")) return "far fa-diagram-project";
   if (ref.endsWith(".*")) return "far fa-tag";
   return "far fa-plug";
 }
