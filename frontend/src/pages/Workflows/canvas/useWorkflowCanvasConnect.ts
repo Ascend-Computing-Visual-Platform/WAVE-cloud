@@ -129,15 +129,31 @@ export function useWorkflowCanvasConnect({
       if (isGhostConnection(conn)) return;
       const stripped = stripGhostFromFlow(nodes, edges);
       const rawEdges = addEdge(conn, stripped.edges);
-      if (assistMode === "quick") {
-        finalizeStepConnection(stripped.nodes, rawEdges, conn.source, conn.target);
-        toast.info(t("toast.connectedSwitchToAuto"));
+
+      if (assistMode === "manual") {
+        // Manual: no automatic field wiring, just add the edge
+        commitFlow(stripped.nodes, rawEdges);
         return;
       }
+
+      if (assistMode === "quick") {
+        // Quick: auto-wire fields and notify what was bound
+        const result = commitFlowWithEdgeBinding(stripped.nodes, rawEdges, {
+          source: conn.source,
+          target: conn.target,
+        });
+        commitFlow(result.nodes, result.edges);
+        if (result.boundCount > 0) {
+          toast.success(t("bindSuccess", { count: result.boundCount }));
+        }
+        return;
+      }
+
+      // Auto: auto-connect edges + silently wire fields
       const assistedEdges = applyAssistEdges(stripped.nodes, rawEdges, assistMode);
       finalizeStepConnection(stripped.nodes, assistedEdges, conn.source, conn.target);
     },
-    [nodes, edges, finalizeStepConnection, assistMode, applyAssistEdges],
+    [nodes, edges, finalizeStepConnection, assistMode, applyAssistEdges, commitFlow, t],
   );
 
   const onReconnect = useCallback(
