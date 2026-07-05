@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { updateWorkflowMeta } from "@/api/workflows";
 import { isMockEnabled } from "@/api/client";
@@ -34,6 +35,8 @@ function WorkflowConfigureForm({
   onOpenChange: (open: boolean) => void;
   onSaved: (meta: { name: string; urlSlug: string }) => void;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
   const [name, setName] = useState(workflowName);
   const [slug, setSlug] = useState(urlSlug);
   const [saving, setSaving] = useState(false);
@@ -42,11 +45,11 @@ function WorkflowConfigureForm({
     const trimmedName = name.trim();
     const trimmedSlug = slugifySegment(slug);
     if (!trimmedName) {
-      toast.error("请输入工作流名称");
+      toast.error(t("configure.nameRequired"));
       return;
     }
     if (!trimmedSlug) {
-      toast.error("URL 片段无效");
+      toast.error(t("configure.invalidSlug"));
       return;
     }
 
@@ -55,7 +58,7 @@ function WorkflowConfigureForm({
       if (isMockEnabled()) {
         onSaved({ name: trimmedName, urlSlug: trimmedSlug });
         onOpenChange(false);
-        toast.success("已保存工作流设置");
+        toast.success(t("configure.saved"));
         return;
       }
       await updateWorkflowMeta(urlSlug, {
@@ -64,9 +67,9 @@ function WorkflowConfigureForm({
       });
       onSaved({ name: trimmedName, urlSlug: trimmedSlug });
       onOpenChange(false);
-      toast.success("已保存工作流设置");
+      toast.success(t("configure.saved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "保存失败");
+      toast.error(e instanceof Error ? e.message : t("configure.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -77,14 +80,14 @@ function WorkflowConfigureForm({
       <div className="flex shrink-0 items-center justify-between border-b border-border p-6">
         <DialogTitle className="m-0 flex items-center text-lg font-medium text-foreground">
           <i className="far fa-gear pr-2 text-muted-foreground" aria-hidden />
-          Configure Workflow
+          {t("configure.title")}
         </DialogTitle>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
           className="shrink-0"
-          aria-label="关闭"
+          aria-label={tc("close")}
           onClick={() => onOpenChange(false)}
         >
           <i className="far fa-times" aria-hidden />
@@ -95,7 +98,7 @@ function WorkflowConfigureForm({
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-muted-foreground" htmlFor="wf-config-name">
-              Workflow Name
+              {t("configure.workflowName")}
             </label>
             <input
               id="wf-config-name"
@@ -108,7 +111,7 @@ function WorkflowConfigureForm({
 
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-muted-foreground" htmlFor="wf-config-slug">
-              Unique URL
+              {t("configure.uniqueUrl")}
             </label>
             <div className="flex flex-row items-center gap-1">
               <code className="shrink-0 text-xs text-foreground">{workspaceUrlPrefix}</code>
@@ -123,18 +126,18 @@ function WorkflowConfigureForm({
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-muted-foreground">Location</span>
+            <span className="text-sm font-medium text-muted-foreground">{t("configure.location")}</span>
             <div className="flex flex-row items-center justify-between">
-              <span className="text-[13px] text-muted-foreground">Root</span>
+              <span className="text-[13px] text-muted-foreground">{t("configure.root")}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="inline-flex items-center"
-                onClick={() => toast.info("移动工作流位置 - 功能开发中")}
+                onClick={() => toast.info(t("configure.moveWip"))} /* TODO: i18n */
               >
                 <i className="far fa-folder mr-1" aria-hidden />
-                Move
+                {t("configure.move")}
               </Button>
             </div>
           </div>
@@ -142,19 +145,19 @@ function WorkflowConfigureForm({
           <button
             type="button"
             className="mt-2 self-start bg-transparent text-sm font-medium text-primary transition-colors hover:underline"
-            onClick={() => toast.info("旧版编辑器 - 功能开发中")}
+            onClick={() => toast.info(t("configure.legacyEditorWip"))}
           >
-            Use legacy editor
+            {t("configure.legacyEditor")}
           </button>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border p-6">
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-          Cancel
+          {tc("cancel")}
         </Button>
         <Button type="button" disabled={saving} onClick={() => void handleSave()}>
-          {saving ? "保存中…" : "Save"}
+          {saving ? t("configure.saving") : tc("save")}
         </Button>
       </div>
     </>

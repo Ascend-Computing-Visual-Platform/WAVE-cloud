@@ -131,7 +131,7 @@ export function useWorkflowCanvasConnect({
       const rawEdges = addEdge(conn, stripped.edges);
       if (assistMode === "quick") {
         finalizeStepConnection(stripped.nodes, rawEdges, conn.source, conn.target);
-        toast.info("已连接；切换到 Auto 可一键串联各步骤");
+        toast.info(t("toast.connectedSwitchToAuto"));
         return;
       }
       const assistedEdges = applyAssistEdges(stripped.nodes, rawEdges, assistMode);
