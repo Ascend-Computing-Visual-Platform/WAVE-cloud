@@ -461,7 +461,7 @@ export function DatasetAnalyticsView({
                 {t("analytics.rebalanceSplits")}
               </M3Button>
               <M3Button variant="outlined" size="sm" onClick={() => downloadCsv(data.classes)}>
-                <i className="far fa-arrow-down-to-line" />
+                <i className="far fa-circle-down" />
                 {t("analytics.downloadCsv")}
               </M3Button>
             </div>

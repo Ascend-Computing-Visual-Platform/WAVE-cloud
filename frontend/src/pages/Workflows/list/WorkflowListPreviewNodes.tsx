@@ -50,11 +50,11 @@ export function PreviewInputNode({ data }: NodeProps<Node<{ imageCount: number; 
   return (
     <div className="pointer-events-none">
       <PreviewGraphBlock
-        icon="fa-arrow-down-to-line"
+        icon="fa-circle-down"
         label={t("inputs")}
         tags={[
           { icon: "fa-images", value: String(data.imageCount) },
-          { icon: "fa-input-text", value: String(data.textCount) },
+          { icon: "fa-font", value: String(data.textCount) },
         ]}
       />
       <Handle type="source" position={Position.Bottom} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
@@ -69,7 +69,7 @@ export function PreviewOutputNode({ data }: NodeProps<Node<{ outputCount: number
     <div className="pointer-events-none">
       <Handle type="target" position={Position.Top} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
       <PreviewGraphBlock
-        icon="fa-arrow-down-from-line"
+        icon="fa-circle-up"
         label={t("outputs")}
         tags={[{ value: String(data.outputCount) }]}
       />
