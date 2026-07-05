@@ -79,7 +79,7 @@ body {
   background: var(--color-bg-main);
 }
 
-/* Font Awesome锛氭斁鍦?Tailwind 涔嬪悗锛岄伩鍏?preflight 瑕嗙洊 ::before content */
+/* Font Awesome：放在 Tailwind 之后，避免 preflight 覆盖 ::before content */
 .fas,
 .far,
 .fal,
@@ -96,7 +96,7 @@ i.fa-solid,
 i.fa-regular {
   font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome !important;
 }
-/* fal锛圥ro锛夊湪鍏嶈垂鐗堜腑鎸?regular 瀛楅噸娓叉煋 */
+/* fal（Pro）在免费版中按 regular 字重渲染 */
 .fal,
 i.fal {
   font-weight: 400 !important;
@@ -160,7 +160,7 @@ i.fa-solid,
   animation: conveyor-up 60s linear infinite;
 }
 
-/* M3 鍏ㄥ眬娴眰鍏ュ満锛氭贰鍏?+ 浣嶇Щ锛堜笌 lib/motionClasses.ts 閰嶅锛?*/
+/* M3 全局浮层入场：淡入 + 位移（与 lib/motionClasses.ts 配套）*/
 @layer utilities {
   .motion-enter-from-bottom {
     @apply animate-in fade-in-0 slide-in-from-bottom-10 duration-300;
@@ -252,7 +252,7 @@ i.fa-solid,
   }
 }
 
-/* Workflow editor 鈥?M3 surfaces */
+/* Workflow editor — M3 surfaces */
 @layer components {
   .workflow-surface {
     @apply rounded-lg border border-border bg-card text-card-foreground shadow-none;
@@ -296,7 +296,7 @@ i.fa-solid,
       var(--background) 70%
     );
   }
-  /* Agent 棣栭〉鑳屾櫙锛氶殢 :root / .dark 璇箟鑹插彉鍖?*/
+  /* Agent 首页背景：随 :root / .dark 语义色变化 */
   .deploy-help-banner {
     background:
       radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 30%),
