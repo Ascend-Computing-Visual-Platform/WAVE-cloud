@@ -5,6 +5,7 @@ import { updateWorkflowMeta } from "@/api/workflows";
 import { isMockEnabled } from "@/api/client";
 import { listFolders } from "@/api/folders";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -24,9 +25,6 @@ function slugifySegment(value: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
-
-const fieldInputClass =
-  "w-full border-0 border-b border-border bg-transparent px-3 py-2 text-[13px] text-foreground transition duration-200 outline-none hover:border-primary/40 hover:bg-[var(--state-hover)] focus:border-primary focus:bg-[var(--state-hover)] focus:ring-0";
 
 function WorkflowConfigureForm({
   urlSlug,
@@ -109,7 +107,7 @@ function WorkflowConfigureForm({
 
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between border-b border-border p-6">
+      <div className="flex shrink-0 items-center justify-between p-6">
         <DialogTitle className="m-0 flex items-center text-lg font-medium text-foreground">
           <i className="far fa-gear pr-2 text-muted-foreground" aria-hidden />
           {t("configure.title")}
@@ -132,10 +130,9 @@ function WorkflowConfigureForm({
             <label className="text-sm font-medium text-muted-foreground" htmlFor="wf-config-name">
               {t("configure.workflowName")}
             </label>
-            <input
+            <Input
               id="wf-config-name"
               type="text"
-              className={fieldInputClass}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -147,10 +144,10 @@ function WorkflowConfigureForm({
             </label>
             <div className="flex flex-row items-center gap-1">
               <code className="shrink-0 text-xs text-foreground">{workspaceUrlPrefix}</code>
-              <input
+              <Input
                 id="wf-config-slug"
                 type="text"
-                className={cn(fieldInputClass, "min-w-0 flex-1")}
+                className="min-w-0 flex-1"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
               />
@@ -173,13 +170,19 @@ function WorkflowConfigureForm({
                     {t("configure.move")}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-1.5" align="end">
-                  <div className="flex flex-col gap-0.5">
+                <PopoverContent
+                  align="end"
+                  sideOffset={8}
+                  className="w-64 rounded-[var(--radius-lg)] bg-popover p-1.5 shadow-md"
+                >
+                  <div className="flex flex-col gap-1">
                     <button
                       type="button"
                       className={cn(
-                        "flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
-                        folderId === null && "bg-secondary font-medium",
+                        "flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2.5 text-left text-sm transition-colors",
+                        folderId === null
+                          ? "bg-secondary text-foreground font-medium"
+                          : "text-foreground hover:bg-[var(--state-hover)]",
                       )}
                       onClick={() => {
                         setFolderId(null);
@@ -194,8 +197,10 @@ function WorkflowConfigureForm({
                         key={String(f.id)}
                         type="button"
                         className={cn(
-                          "flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
-                          folderId === Number(f.id) && "bg-secondary font-medium",
+                          "flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2.5 text-left text-sm transition-colors",
+                          folderId === Number(f.id)
+                            ? "bg-secondary text-foreground font-medium"
+                            : "text-foreground hover:bg-[var(--state-hover)]",
                         )}
                         onClick={() => {
                           setFolderId(Number(f.id));
@@ -219,7 +224,7 @@ function WorkflowConfigureForm({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border p-6">
+      <div className="flex shrink-0 items-center justify-between gap-2 p-6">
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
           {tc("cancel")}
         </Button>
