@@ -87,7 +87,7 @@ export function groupOutputNodeDraggableRefs(
     sections.push({
       id: "$inputs",
       label: "inputs",
-      icon: "far fa-arrow-down-to-line",
+      icon: "far fa-circle-down",
       accent: "neutral",
       items: workflowInputs,
     });

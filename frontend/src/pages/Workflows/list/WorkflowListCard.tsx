@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { deleteWorkflow, type WorkflowSummary } from "@/api/workflows";
@@ -56,38 +57,40 @@ function GraphBlock({
 function WorkflowPreviewThumb({
   inputCount,
   stepCount,
+  t,
 }: {
   inputCount: number;
   stepCount: number;
+  t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   return (
     <div className="pointer-events-none relative h-40 w-full overflow-hidden rounded-t-xl bg-muted/40">
       <div className="relative z-[1] flex h-full flex-col items-center justify-center gap-1.5 py-2">
         <GraphBlock
-          icon="fa-arrow-down-to-line"
-          label="Inputs"
+          icon="fa-circle-down"
+          label={t("inputs")}
           tags={[
             { icon: "fa-images", value: String(Math.max(inputCount, 1)) },
-            { icon: "fa-input-text", value: "0" },
+            { icon: "fa-font", value: "0" },
           ]}
         />
         <div className="h-2 w-px bg-border" aria-hidden />
         {stepCount > 0 ? (
           <GraphBlock
             icon="fa-diagram-project"
-            label={`${stepCount} 个步骤`}
+            label={t("stepCount", { count: stepCount })}
             borderAccent="muted"
           />
         ) : (
           <div className="flex w-[72%] max-w-[220px] flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/60 px-4 py-4 text-center shadow-none">
-            <span className="text-xs font-medium text-foreground">To Get Started</span>
+            <span className="text-xs font-medium text-foreground">{t("toGetStarted")}</span>
             <span className="rounded-full border border-border bg-card px-3 py-1 text-[10px] text-muted-foreground">
-              Add a Model
+              {t("addModel")}
             </span>
           </div>
         )}
         <div className="h-2 w-px bg-border" aria-hidden />
-        <GraphBlock icon="fa-arrow-down-from-line" label="Outputs" tags={[{ value: "0" }]} />
+        <GraphBlock icon="fa-circle-up" label={t("outputs")} tags={[{ value: "0" }]} />
       </div>
       <div
         className="absolute inset-0 z-0 opacity-40"
@@ -114,6 +117,7 @@ export function WorkflowListCard({
 }) {
   const href = `/workflows/${encodeURIComponent(workflow.url_slug)}`;
   const displayName = truncateChars(workflow.name, WORKFLOW_NAME_MAX);
+  const { t } = useTranslation("workflows");
 
   function handleToggleSelect(e: React.MouseEvent) {
     e.preventDefault();
@@ -198,6 +202,7 @@ export function WorkflowListCard({
         <WorkflowPreviewThumb
           inputCount={workflow.input_count}
           stepCount={workflow.step_count}
+          t={t}
         />
       </div>
 

@@ -54,7 +54,7 @@ export function WorkflowStepInputsSidePanel({
           className="flex w-full items-center gap-2 py-1 text-left"
           onClick={() => setInputsCollapsed((v) => !v)}
         >
-          <i className="far fa-arrow-down-to-line fa-fw text-xs text-foreground" aria-hidden />
+          <i className="far fa-circle-down fa-fw text-xs text-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">inputs</span>
           <i
             className={cn(
