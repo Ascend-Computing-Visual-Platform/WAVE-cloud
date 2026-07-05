@@ -175,15 +175,15 @@
     "description": "选择在连接和插入块时构建器提供的辅助程度。",
     "manual": {
       "label": "手动",
-      "description": "手动构建。无建议，无自动字段连线。"
+      "description": "纯手动模式。连线时不自动填充字段，不显示建议。"
     },
     "quick": {
       "label": "快速",
-      "description": "显示建议，但仅在您接受时才应用。"
+      "description": "连线时自动匹配并填充兼容字段，并提示绑定结果。"
     },
     "auto": {
       "label": "自动",
-      "description": "连接或插入块时自动连接兼容字段。"
+      "description": "连接或插入块时自动连接兼容边并静默填充字段。"
     },
     "selected": "已选"
   },
@@ -439,5 +439,11 @@
     "closeJsonPanel": "关闭 JSON 面板",
     "resizePanel": "调整面板大小",
     "close": "关闭"
+  },
+  "discardChanges": {
+    "title": "放弃未保存的更改？",
+    "body": "确定要放弃未保存的更改吗？此操作无法撤销，自上次保存以来的所有修改将永久丢失。",
+    "keepEditing": "继续编辑",
+    "discard": "放弃更改"
   }
 }

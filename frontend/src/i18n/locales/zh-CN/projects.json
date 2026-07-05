@@ -734,5 +734,22 @@
     "deleteDialogIrreversible": "此操作无法撤销。",
     "deleteSuccess": "文件夹「{{name}}」已删除",
     "duplicateName": "此目录下已存在同名的文件夹或项目"
+  },
+  "classesPage": {
+    "title": "类别与标签",
+    "description": "管理项目中的类别定义与颜色标注。",
+    "color": "颜色",
+    "className": "类名",
+    "count": "数量",
+    "countLabel": "{{count}} 张图片",
+    "modify": "管理",
+    "selectAll": "全选",
+    "deleteSelected": "删除所选",
+    "addClass": "添加类别",
+    "noClasses": "暂无类别",
+    "noClassesHint": "上传标注数据后将自动生成类别列表。",
+    "sortBy": "排序方式",
+    "sortAlpha": "按字母",
+    "sortCount": "按数量"
   }
 }
