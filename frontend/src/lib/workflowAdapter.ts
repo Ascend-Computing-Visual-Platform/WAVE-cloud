@@ -49,13 +49,13 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
       id: INPUT_ID,
       type: "workflowInput",
       position: { x: 0, y: -250 },
-      data: { label: "Inputs", blockType: "workflowInput", inputs: {} },
+      data: { label: "", blockType: "workflowInput", inputs: {} },
     },
     {
       id: OUTPUT_ID,
       type: "workflowOutput",
       position: { x: 0, y: 500 },
-      data: { label: "Outputs", blockType: "workflowOutput", outputs: {} },
+      data: { label: "", blockType: "workflowOutput", outputs: {} },
     },
   ];
   const edges: Edge[] = [];
