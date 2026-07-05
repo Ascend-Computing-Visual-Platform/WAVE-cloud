@@ -201,7 +201,8 @@
     "nameRequired": "请输入工作流名称",
     "invalidSlug": "URL 片段无效",
     "moveWip": "移动工作流位置 - 功能开发中",
-    "legacyEditorWip": "旧版编辑器 - 功能开发中"
+    "legacyEditorWip": "旧版编辑器 - 功能开发中",
+    "noFolders": "暂无文件夹"
   },
   "upgradePlan": "升级套餐",
   "quickChips": {
