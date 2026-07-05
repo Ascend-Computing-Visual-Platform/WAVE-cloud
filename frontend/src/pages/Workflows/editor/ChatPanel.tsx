@@ -11,7 +11,7 @@ import { ChatComposer } from "./ChatComposer";
 import { ChatMessageList } from "./ChatMessageList";
 
 export function ChatPanel({
-  workflowTitle = "Untitled Solution",
+  workflowTitle,
 }: {
   workflowTitle?: string;
 }) {

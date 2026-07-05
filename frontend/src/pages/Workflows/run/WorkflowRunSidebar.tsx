@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useTranslation } from "react-i18next";
 import {
   clampWorkflowRunPanelWidth,
   loadWorkflowRunPanelWidth,
@@ -9,6 +10,7 @@ import { useWorkflowRun } from "./useWorkflowRun";
 import { WorkflowRunPanelContent } from "./WorkflowRunPanelContent";
 
 export function WorkflowRunSidebar({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation("workflows");
   const run = useWorkflowRun();
   const [width, setWidth] = useState(loadWorkflowRunPanelWidth);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -69,11 +71,11 @@ export function WorkflowRunSidebar({ onClose }: { onClose: () => void }) {
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <i className="far fa-play text-sm" aria-hidden />
-            <span>Run Workflow</span>
+            <span>{t("runWorkflow")}</span>
           </div>
           <button
             type="button"
-            aria-label="Close run panel"
+            aria-label={t("close")}
             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={onClose}
           >

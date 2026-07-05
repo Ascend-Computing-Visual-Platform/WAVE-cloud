@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { useWorkflowRun, WORKFLOW_RUN_MEDIA_TABS } from "./useWorkflowRun";
 import { WorkflowRunOutput } from "./WorkflowRunOutput";
 
-export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { workflowTitle?: string }) {
+export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string }) {
   const { t } = useTranslation("workflows");
   const {
     tab,
