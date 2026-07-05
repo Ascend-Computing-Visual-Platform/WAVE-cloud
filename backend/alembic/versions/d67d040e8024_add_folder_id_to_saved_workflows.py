@@ -28,7 +28,7 @@ def upgrade() -> None:
         )
         batch_op.create_foreign_key(
             "fk_saved_workflows_folder_id_folders",
-            "folders",
+            "project_folders",
             ["folder_id"],
             ["id"],
         )
