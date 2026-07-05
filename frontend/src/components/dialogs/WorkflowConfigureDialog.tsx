@@ -141,14 +141,6 @@ function WorkflowConfigureForm({
               </Button>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="mt-2 self-start bg-transparent text-sm font-medium text-primary transition-colors hover:underline"
-            onClick={() => toast.info(t("configure.legacyEditorWip"))}
-          >
-            {t("configure.legacyEditor")}
-          </button>
         </div>
       </div>
 
