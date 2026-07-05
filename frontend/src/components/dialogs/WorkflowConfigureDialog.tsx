@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { updateWorkflowMeta } from "@/api/workflows";
 import { isMockEnabled } from "@/api/client";
+import { listFolders } from "@/api/folders";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 function slugifySegment(value: string): string {
@@ -26,20 +32,45 @@ function WorkflowConfigureForm({
   urlSlug,
   workflowName,
   workspaceUrlPrefix,
+  currentFolderId,
   onOpenChange,
   onSaved,
 }: {
   urlSlug: string;
   workflowName: string;
   workspaceUrlPrefix: string;
+  currentFolderId?: number | null;
   onOpenChange: (open: boolean) => void;
-  onSaved: (meta: { name: string; urlSlug: string }) => void;
+  onSaved: (meta: { name: string; urlSlug: string; folder_id?: number | null }) => void;
 }) {
   const { t } = useTranslation("workflows");
   const { t: tc } = useTranslation("common");
   const [name, setName] = useState(workflowName);
   const [slug, setSlug] = useState(urlSlug);
+  const [folderId, setFolderId] = useState<number | null>(currentFolderId ?? null);
   const [saving, setSaving] = useState(false);
+  const [folderPickerOpen, setFolderPickerOpen] = useState(false);
+  const [folders, setFolders] = useState<{ id: number | string; name: string }[]>([]);
+  const [locationLabel, setLocationLabel] = useState<string>("");
+
+  useEffect(() => {
+    if (folderPickerOpen) {
+      listFolders().then(setFolders).catch(() => setFolders([]));
+    }
+  }, [folderPickerOpen]);
+
+  useEffect(() => {
+    if (folderId != null) {
+      listFolders()
+        .then((list) => {
+          const found = list.find((f) => String(f.id) === String(folderId));
+          setLocationLabel(found?.name ?? t("configure.root"));
+        })
+        .catch(() => setLocationLabel(t("configure.root")));
+    } else {
+      setLocationLabel(t("configure.root"));
+    }
+  }, [folderId, t]);
 
   const handleSave = async () => {
     const trimmedName = name.trim();
@@ -56,7 +87,7 @@ function WorkflowConfigureForm({
     setSaving(true);
     try {
       if (isMockEnabled()) {
-        onSaved({ name: trimmedName, urlSlug: trimmedSlug });
+        onSaved({ name: trimmedName, urlSlug: trimmedSlug, folder_id: folderId });
         onOpenChange(false);
         toast.success(t("configure.saved"));
         return;
@@ -64,8 +95,9 @@ function WorkflowConfigureForm({
       await updateWorkflowMeta(urlSlug, {
         name: trimmedName,
         url_slug: trimmedSlug !== urlSlug ? trimmedSlug : undefined,
+        folder_id: folderId ?? undefined,
       });
-      onSaved({ name: trimmedName, urlSlug: trimmedSlug });
+      onSaved({ name: trimmedName, urlSlug: trimmedSlug, folder_id: folderId });
       onOpenChange(false);
       toast.success(t("configure.saved"));
     } catch (e) {
@@ -128,17 +160,60 @@ function WorkflowConfigureForm({
           <div className="flex flex-col gap-1">
             <span className="text-sm font-medium text-muted-foreground">{t("configure.location")}</span>
             <div className="flex flex-row items-center justify-between">
-              <span className="text-[13px] text-muted-foreground">{t("configure.root")}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="inline-flex items-center"
-                onClick={() => toast.info(t("configure.moveWip"))} /* TODO: i18n */
-              >
-                <i className="far fa-folder mr-1" aria-hidden />
-                {t("configure.move")}
-              </Button>
+              <span className="text-[13px] text-muted-foreground">{locationLabel}</span>
+              <Popover open={folderPickerOpen} onOpenChange={setFolderPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="inline-flex items-center"
+                  >
+                    <i className="far fa-folder mr-1" aria-hidden />
+                    {t("configure.move")}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-1.5" align="end">
+                  <div className="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      className={cn(
+                        "flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+                        folderId === null && "bg-secondary font-medium",
+                      )}
+                      onClick={() => {
+                        setFolderId(null);
+                        setFolderPickerOpen(false);
+                      }}
+                    >
+                      <i className="far fa-home text-xs text-muted-foreground" />
+                      {t("configure.root")}
+                    </button>
+                    {folders.map((f) => (
+                      <button
+                        key={String(f.id)}
+                        type="button"
+                        className={cn(
+                          "flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+                          folderId === Number(f.id) && "bg-secondary font-medium",
+                        )}
+                        onClick={() => {
+                          setFolderId(Number(f.id));
+                          setFolderPickerOpen(false);
+                        }}
+                      >
+                        <i className="far fa-folder text-xs text-muted-foreground" />
+                        {f.name}
+                      </button>
+                    ))}
+                    {folders.length === 0 ? (
+                      <p className="px-3 py-2 text-xs text-muted-foreground">
+                        {t("configure.noFolders")}
+                      </p>
+                    ) : null}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </div>
@@ -162,6 +237,7 @@ export function WorkflowConfigureDialog({
   urlSlug,
   workflowName,
   workspaceUrlPrefix,
+  currentFolderId,
   onSaved,
 }: {
   open: boolean;
@@ -169,7 +245,8 @@ export function WorkflowConfigureDialog({
   urlSlug: string;
   workflowName: string;
   workspaceUrlPrefix: string;
-  onSaved: (meta: { name: string; urlSlug: string }) => void;
+  currentFolderId?: number | null;
+  onSaved: (meta: { name: string; urlSlug: string; folder_id?: number | null }) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -183,6 +260,7 @@ export function WorkflowConfigureDialog({
             urlSlug={urlSlug}
             workflowName={workflowName}
             workspaceUrlPrefix={workspaceUrlPrefix}
+            currentFolderId={currentFolderId}
             onOpenChange={onOpenChange}
             onSaved={onSaved}
           />
