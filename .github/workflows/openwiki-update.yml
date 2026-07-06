@@ -39,12 +39,13 @@ jobs:
 
       - name: Generate / refresh wiki documentation
         env:
-          # OpenAI-compatible provider: works with DeepSeek, MiMo, SiliconFlow, etc.
-          # Set these as GitHub Actions secrets (repo Settings → Secrets and variables)
+          # OpenAI-compatible provider for DeepSeek.
+          # Set OPENAI_API_KEY as a GitHub secret (repo Settings → Secrets and variables).
+          # DO NOT paste the key here — GitHub will mask ${{ secrets.* }} automatically.
           OPENWIKI_PROVIDER: openai
-          OPENAI_API_KEY: sk-d1a886dfae9e4618873ea06dc4d72e87
+          OPENAI_API_KEY: ${{ secrets.sk-d1a886dfae9e4618873ea06dc4d72e87}}
           OPENAI_BASE_URL: https://api.deepseek.com/v1
-          OPENWIKI_MODEL_ID: deepseek-v4-pro
+          OPENWIKI_MODEL_ID: ${{ vars.deepseek-v4-pro || 'deepseek-chat' }}
         run: openwiki --update -p
 
       - name: Create pull request with wiki changes
