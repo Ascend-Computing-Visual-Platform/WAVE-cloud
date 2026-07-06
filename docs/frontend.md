@@ -26,8 +26,8 @@
 | `auth` | `locales/zh-CN/auth.json` | 登录与账户 |
 | `visionEvents` | `locales/zh-CN/visionEvents.json` | 视觉事件引导与页面 |
 | `deploy` | `locales/zh-CN/deploy.json` | 部署各 Tab |
-|| `models` | `locales/zh-CN/models.json` | 模型库页面 |
-|| `trainStudio` | `locales/zh-CN/trainStudio.json` | 训练工坊（Pipeline / 任务规格） |
+| `models` | `locales/zh-CN/models.json` | 模型库页面 |
+| `trainStudio` | `locales/zh-CN/trainStudio.json` | 训练工坊（Pipeline / 任务规格） |
 
 用法：`useTranslation("workflows")` + `t("editor.chatTitle")`。单测：[`frontend/tests/i18n.test.ts`](../frontend/tests/i18n.test.ts)。
 
@@ -101,25 +101,42 @@
 - **自动坍缩**：`/projects/:slug/*`、`/workspace-settings/*` 出现第二列侧栏时，`AppLayout` 按路由调用 `setAutoCollapsed`（不再使用无 DOM wrapper 组件）
 - **全屏变体**：`/home`、`/workflows` 编辑器、`/copilot` 等 main 零 padding
 
-## 路由（节选）
+## 路由（完整列表）
 
 | 路径 | 页面 | 说明 |
 |------|------|------|
 | `/` | 重定向 | 默认 `/home` |
+| `/login`、`/auth/callback` | 登录 / OAuth | [`pages/auth/`](../frontend/src/pages/auth/) |
 | `/home` | Agent 首页 | Copilot 串联入口 |
-| `/workspaces` | 工作区 | 列表与设置 |
+| `/projects` | 项目列表 | `ProjectsHomePage` |
+| `/projects/create` | 创建项目 | `CreateProjectPage` |
+| `/projects/:projectSlug/upload` | 上传 | `ProjectUploadPage` |
+| `/projects/:projectSlug/annotate` | 标注 | `ProjectAnnotatePage` |
+| `/projects/:projectSlug/dataset` | 数据集浏览 | `ProjectDatasetPage` |
+| `/projects/:projectSlug/versions` | 版本管理 | `ProjectVersionsPage` |
+| `/projects/:projectSlug/analytics` | 数据分析 | `ProjectAnalyticsPage` |
+| `/projects/:projectSlug/classes` | 类别管理 | `ProjectClassesPage` |
+| `/projects/:projectSlug/train` | 训练配置 | `ProjectTrainPage` |
 | `/workflows` | 工作流列表 | `WorkflowsListPage` |
 | `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
-| `/copilot` | Copilot | 支持 `?session=` |
-| `/deploy` | 部署 | Deploy 分段面板（工作流列表、API Key） |
+| `/deploy` | 部署 | 推理 API Key + 分段面板 |
+| `/models` | 模型库 | 我的模型 / 开源模型目录 |
 | `/vision-events` | 视觉事件 | 用例列表 / 空状态引导；数据暂存 `localStorage` |
-| `/vision-events/:useCaseId` | 视觉事件详情 | 概览（接入指引）/ 搜索（事件列表占位） |
+| `/vision-events/:useCaseId` | 视觉事件详情 | 概览（接入指引）/ 搜索 |
 | `/universe`、`/universe/:id` | Universe | 对接 `api/datasets` 列表与详情 |
-| `/workspace-settings/*` | 工作区设置 | account / members / teams / roles / trash / plan |
+| `/copilot` | Copilot | 支持 `?session=` |
+| `/join/:token` | 加入工作区 | 邀请链接跳转 |
+| `/workspace-settings` | 工作区设置 | 重定向到 `/workspace-settings/account` |
+| `/workspace-settings/account` | 账户 | 登录方式 / 邮箱 / 删除账户 |
+| `/workspace-settings/members` | 成员管理 | 邀请 / 角色 / 移除 |
+| `/workspace-settings/teams` | 团队列表 | 创建 / 管理 |
 | `/workspace-settings/teams/:teamSlug` | 团队详情 | 成员与项目权限 |
-| `/login`、`/auth/callback` | 登录 / OAuth | [`pages/auth/`](../frontend/src/pages/auth/) |
+| `/workspace-settings/roles` | 自定义角色 | 编辑权限模板 |
+| `/workspace-settings/trash` | 回收站 | 恢复 / 永久删除工作流与项目 |
+| `/workspace-settings/plan` | 方案与账单 | Standard / Business |
 
-未注册路由的 ML 专页（AnnotatePage、JobsPage、MonitorPage 等）已移除；`api/datasets.ts`、`api/jobs.ts` 等仍保留供 Copilot / Mock；Universe 与设置 Tab 已对接后端。
+> 另有 [`TrainStudio`](../frontend/src/pages/TrainStudio/)（低代码训练配置页，通过项目侧栏 `/train` 进入）及 `ProjectSettingsPlaceholderTabs` 待扩展。
+> 已移除的 ML 专页：独立 Datasets、Jobs、Monitor 页面；对应 REST API 仍保留供 Copilot / Mock 调用。
 
 ### 动效与目录
 
@@ -138,18 +155,29 @@
 
 | 模块 | 职责 | 典型页面 |
 |------|------|----------|
-| `api/workflowChat.ts` | `POST /workflows/chat`、按 slug 存取 | Workflows 编辑器 |
-| `api/workflows.ts` | 工作流列表 CRUD | Workflows 列表 |
-| `api/workflow.ts` | 校验 | 运行侧栏 |
-| `api/deploy.ts` | 推理、Deploy Key | Run / Deploy |
-| `api/copilot.ts` | Copilot SSE | Home、Copilot |
-| `api/teams.ts` | 团队 CRUD、权限 | Workspace Settings |
+| `api/auth.ts` | 登录/注册/OAuth/`getMe` | Login, Account |
+| `api/projects.ts` | 项目 CRUD、workflow 数据 | Projects 列表/创建 |
+| `api/datasets.ts` | 数据集 browse/上传/标注/批量操作/导出/analytics | 项目 dataset 页 |
+| `api/workspaces.ts` | 工作区 CRUD、tier、trash、members、invites | 设置各 Tab |
+| `api/folders.ts` | 项目文件夹 CRUD | 项目列表侧栏 |
+| `api/workflows.ts` | 工作流列表 CRUD、meta 更新 | Workflows 列表 |
+| `api/workflow.ts` | 工作流 spec 读写、校验 | 编辑器 |
+| `api/workflowChat.ts` | `POST /workflows/chat` AI 对话 | 编辑器 Chat |
+| `api/copilot.ts` | Copilot 会话/消息/SSE/审批 | Home、Copilot |
+| `api/teams.ts` | 团队 CRUD、成员、项目权限 | Workspace Settings |
 | `api/roles.ts` | 自定义角色 | Workspace Settings |
-| `api/workspaces.ts` | tier、trash、重命名 | Plan、Trash |
-| `api/datasets.ts` | 数据集 browse / 批量操作 / 标注查询 | 项目 dataset 页 |
-| `api/versions.ts` | 项目版本 list/create/get | 项目 versions 页 |
-| `api/preferences.ts` | 用户偏好（如 dataset 标注 overlay） | DatasetBrowseView |
-| `api/auth.ts` | `getMe` | Account 设置 |
+| `api/deploy.ts` | 推理 Key、部署面板 | Deploy |
+| `api/versions.ts` | 项目版本 list/create/export | 项目 versions 页 |
+| `api/models.ts` | 模型文件上传/下载/列表 | Models 页 |
+| `api/jobs.ts` | 训练任务 CRUD/start/migrate | 训练监控 |
+| `api/train.ts` | CodeArts 仓库绑定 | 训练仓库 |
+| `api/trainStudio.ts` | 任务模板/校验/YOLO/Pipeline | TrainStudio |
+| `api/preferences.ts` | 用户偏好读写 | DatasetBrowseView |
+| `api/logs.ts` | 前端错误上报/查询 | 全局 |
+| `api/activity.ts` | 活动流（动态） | Shell ActivityPanel |
+| `api/editor.ts` | DSL → 代码翻译 stub | 图编辑器 |
+| `api/projectPreview.ts` | 标注模板预览 | 模板编辑器 |
+| `api/folders.ts` | 文件夹 CRUD（嵌套） | 项目列表 |
 
 ## Workflows（Solutions 布局）
 
