@@ -29,7 +29,7 @@ export function PlanTierSection({
 }) {
   const { t } = useTranslation("workspace");
   const { t: tc } = useTranslation("common");
-  const pack = PREPAID_PACKS[selectedPack];
+  const pack = PREPAID_PACKS[selectedPack]!;
   const tierLabel = planTier === "business" ? t("planTierBusiness") : t("planTierStandard");
 
   return (

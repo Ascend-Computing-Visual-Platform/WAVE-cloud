@@ -77,16 +77,17 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
               }
             }}
           />
-          <Button
-            type="button"
-            size="icon-sm"
-            disabled={!draft.trim()}
-            className="absolute bottom-3 right-3"
-            aria-label={t("send")}
-            onClick={() => handleSubmit()}
-          >
-            <i className="fas fa-arrow-up text-sm" />
-          </Button>
+          <span className="absolute bottom-3 right-3">
+            <Button
+              type="button"
+              size="icon-sm"
+              disabled={!draft.trim()}
+              aria-label={t("send")}
+              onClick={() => handleSubmit()}
+            >
+              <i className="fas fa-arrow-up text-sm" />
+            </Button>
+          </span>
         </div>
 
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">

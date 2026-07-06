@@ -164,81 +164,81 @@ export function WorkflowStepFieldRow({
       ) : null}
 
       {field.kind === "model" ? (
-          <>
-            <button
-              type="button"
-              className={cn(
-                "flex h-8 w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 text-left text-xs transition-colors duration-200",
-                value
-                  ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
-                  : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted",
-              )}
-              onClick={() => setModelDialogOpen(true)}
-            >
-              <span className="min-w-0 flex-1 truncate">{value || t("noModelSelected")}</span>
-              {value ? (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  className="ml-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  title={t("copyModelName")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void navigator.clipboard.writeText(value).then(() => {
-                      toast.success(t("modelCopied"));
-                    });
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") e.stopPropagation();
-                  }}
-                >
-                  <i className="far fa-copy text-xs" aria-hidden />
-                </span>
-              ) : (
-                <i className="far fa-pencil ml-1 text-xs text-pink-700" aria-hidden />
-              )}
-            </button>
-            {!value ? (
-              <p className="mt-1 text-[11px] text-pink-800">{t("requiredInputMissing")}</p>
-            ) : null}
-            <ModelSelectDialog
-              open={modelDialogOpen}
-              onOpenChange={setModelDialogOpen}
-              onSelect={onChange}
-              selectedModelId={value || undefined}
-            />
-          </>
+        <>
+          <button
+            type="button"
+            className={cn(
+              "flex h-8 w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 text-left text-xs transition-colors duration-200",
+              value
+                ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
+                : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted",
+            )}
+            onClick={() => setModelDialogOpen(true)}
+          >
+            <span className="min-w-0 flex-1 truncate">{value || t("noModelSelected")}</span>
+            {value ? (
+              <span
+                role="button"
+                tabIndex={0}
+                className="ml-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title={t("copyModelName")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void navigator.clipboard.writeText(value).then(() => {
+                    toast.success(t("modelCopied"));
+                  });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+                }}
+              >
+                <i className="far fa-copy text-xs" aria-hidden />
+              </span>
+            ) : (
+              <i className="far fa-pencil ml-1 text-xs text-pink-700" aria-hidden />
+            )}
+          </button>
+          {!value ? (
+            <p className="mt-1 text-[11px] text-pink-800">{t("requiredInputMissing")}</p>
+          ) : null}
+          <ModelSelectDialog
+            open={modelDialogOpen}
+            onOpenChange={setModelDialogOpen}
+            onSelect={onChange}
+            selectedModelId={value || undefined}
+          />
+        </>
       ) : null}
 
       {field.kind === "select" ? (
-          <M3Select
-            value={value || field.options[0]?.value}
-            onValueChange={onChange}
-            triggerClassName="nodrag nowheel w-full"
-            contentClassName="nodrag nowheel"
-            options={field.options.map((o) => ({ value: o.value, label: o.label }))}
-          />
+        <M3Select
+          value={value || (field.options[0]?.value ?? "")}
+          onValueChange={onChange}
+          triggerClassName="nodrag nowheel w-full"
+          contentClassName="nodrag nowheel"
+          options={field.options.map((o) => ({ value: o.value, label: o.label }))}
+        />
       ) : null}
 
       {field.kind === "text" ? (
-          <Input
-            className="nodrag nowheel h-8 text-xs"
-            value={value}
-            placeholder={"placeholder" in field ? field.placeholder : undefined}
-            onChange={(e) => onChange(e.target.value)}
-          />
+        <Input
+          className="nodrag nowheel h-8 text-xs"
+          value={value}
+          placeholder={"placeholder" in field ? field.placeholder : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
       ) : null}
 
       {field.kind === "number" ? (
-          <Input
-            type="number"
-            className="nodrag nowheel h-8 text-xs"
-            value={value}
-            min={"min" in field ? field.min : undefined}
-            max={"max" in field ? field.max : undefined}
-            step={"step" in field ? field.step : undefined}
-            onChange={(e) => onChange(e.target.value)}
-          />
+        <Input
+          type="number"
+          className="nodrag nowheel h-8 text-xs"
+          value={value}
+          min={"min" in field ? field.min : undefined}
+          max={"max" in field ? field.max : undefined}
+          step={"step" in field ? field.step : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
       ) : null}
     </div>
   );

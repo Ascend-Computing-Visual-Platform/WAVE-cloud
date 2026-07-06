@@ -137,7 +137,7 @@ export function clearVersionDraft(projectSlug: string): void {
   store.set(projectSlug, { ...current, draft: null });
   emit();
 
-  void deletePreference(draftPrefKey(projectSlug)).catch(() => {});
+  void deletePreference(draftPrefKey(projectSlug)).catch(() => { });
 }
 
 // ---- store mutations ----
@@ -212,7 +212,7 @@ export function removeVersion(projectSlug: string, versionId: string): void {
   let selectedVersionId = current.selectedVersionId;
   let showWizard = current.showWizard;
   if (selectedVersionId === versionId) {
-    selectedVersionId = next.length > 0 ? next[0].id : null;
+    selectedVersionId = next.length > 0 ? next[0]!.id : null;
     showWizard = next.length === 0;
   }
   store.set(projectSlug, {

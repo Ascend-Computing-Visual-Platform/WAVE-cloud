@@ -121,7 +121,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
     if (fromIndex === toIndex) return;
     const next = [...outputs];
     const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+    next.splice(toIndex, 0, moved!);
     patchOutputs(next);
   };
 
@@ -171,7 +171,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-md bg-gray-100 dark:bg-muted">
             <i
-              className="far fa-arrow-down-from-line text-lg text-gray-600 dark:text-muted-foreground"
+              className="far fa-circle-up text-lg text-gray-600 dark:text-muted-foreground"
               aria-hidden
             />
           </div>

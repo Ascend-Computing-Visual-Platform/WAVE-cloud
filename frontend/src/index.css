@@ -160,7 +160,7 @@ i.fa-solid,
   animation: conveyor-up 60s linear infinite;
 }
 
-/* M3 鍏ㄥ眬娴眰鍏ュ満锛氭贰鍏?+ 浣嶇Щ锛堜笌 lib/motionClasses.ts 閰嶅锛?*/
+/* M3 全局浮层入场：淡入 + 位移（与 lib/motionClasses.ts 配套）*/
 @layer utilities {
   .motion-enter-from-bottom {
     @apply animate-in fade-in-0 slide-in-from-bottom-10 duration-300;
@@ -252,7 +252,7 @@ i.fa-solid,
   }
 }
 
-/* Workflow editor 鈥?M3 surfaces */
+/* Workflow editor — M3 surfaces */
 @layer components {
   .workflow-surface {
     @apply rounded-lg border border-border bg-card text-card-foreground shadow-none;
@@ -501,4 +501,10 @@ i.fa-solid,
   .responsive-gap-md {
     @apply gap-3 sm:gap-4 md:gap-6;
   }
+}
+
+/* Fix G2Plot canvas baseline gap to align charts with surrounding containers */
+[data-chart-source-type="G2Plot"] canvas,
+.g2plot canvas {
+  display: block;
 }

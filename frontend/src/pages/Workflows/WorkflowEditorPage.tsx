@@ -29,7 +29,7 @@ export function WorkflowEditorPage() {
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const clearMessages = useChatStore((s) => s.clearMessages);
 
-  const { loading, workflowName, setWorkflowName } = useWorkflowEditorLoad(workflowUrl);
+  const { loading, workflowName, setWorkflowName, folderId } = useWorkflowEditorLoad(workflowUrl);
 
   const [mobileTab, setMobileTab] = useState<"chat" | "assets">("assets");
   const [configureOpen, setConfigureOpen] = useState(false);
@@ -247,6 +247,7 @@ export function WorkflowEditorPage() {
         urlSlug={workflowUrl}
         workflowName={workflowName}
         workspaceUrlPrefix={`${window.location.origin}/workflows/`}
+        currentFolderId={folderId}
         onSaved={({ name }) => setWorkflowName(name)}
       />
 

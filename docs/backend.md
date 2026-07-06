@@ -49,7 +49,7 @@ backend/
 │   ├── logging.py        # structlog 结构化日志初始化（文件滚动 + DB 批量写入）
 │   ├── slug_utils.py     # slug 规范化与工作区内唯一随机后缀
 │   ├── storage_local.py  # 本地 data/files
-│   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
+| `backend/app/routers/`          # auth, datasets, datasets_analytics, datasets_bulk, detect, editor, jobs, media, models, train, copilot, workspaces, projects, workflows_api, workflow_runs, activity, teams, custom_roles, trash, versions, deploy, preferences, logs, pipelines, task_specs
 │   └── services/         # oidc, obs, codearts, jobs, workspaces, projects
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
@@ -172,6 +172,27 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
 | DELETE | `/api/workflows/{url_slug}` | Bearer | 软删除工作流（进入回收站） |
 | GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
+| GET | `/api/datasets/{id}/analytics` | Bearer | 数据集分析（散点/热力/直方图/尺寸洞察） |
+| POST | `/api/datasets/{id}/images/tags` | Bearer | 批量标签更新 |
+| POST | `/api/datasets/{id}/images/split` | Bearer | 批量划分 train/val/test |
+| POST | `/api/datasets/{id}/images/empty` | Bearer | 批量标记空图 |
+| DELETE | `/api/datasets/{id}/images` | Bearer | 批量删除图片 |
+| POST | `/api/datasets/{id}/annotation-status` | Bearer | 标注状态查询 |
+| POST | `/api/preferences` | Bearer | 写入用户偏好 |
+| GET | `/api/preferences/{key}` | Bearer | 读取用户偏好 |
+| DELETE | `/api/preferences/{key}` | Bearer | 删除用户偏好 |
+| GET | `/api/logs/` | Bearer | 前端错误日志查询 |
+| GET | `/api/logs/stats` | Bearer | 日志统计 |
+| POST | `/api/task-templates` | Bearer | 列出可用训练任务模板 |
+| POST | `/api/task-specs/validate` | Bearer | 校验任务规格 |
+| POST | `/api/task-specs/validate-yolo` | Bearer | YOLO 数据集结构校验 |
+| POST | `/api/pipelines/preview` | Bearer | Pipeline 配置预览 |
+| POST | `/api/pipelines/dry-run` | Bearer | 生成训练命令（不执行） |
+| GET | `/api/workspaces/{slug}/projects/{slug}/versions` | Bearer | 项目版本列表 |
+| POST | `/api/workspaces/{slug}/projects/{slug}/versions` | Bearer | 创建版本 |
+| GET/PATCH/DELETE | `/api/versions/{id}` | Bearer | 单个版本读写删 |
+| POST | `/api/workflows/{slug}/runs` | Bearer | 提交工作流运行 |
+| GET | `/api/workflows/{slug}/runs` | Bearer | 运行历史 |
 
 > **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
 
@@ -377,6 +398,7 @@ sequenceDiagram
 后端使用 `structlog` 输出结构化日志（开发环境彩色文本，生产环境 JSON）。
 
 **用法**：
+
 ```python
 from app.logging import get_logger
 logger = get_logger("app.routers.auth")

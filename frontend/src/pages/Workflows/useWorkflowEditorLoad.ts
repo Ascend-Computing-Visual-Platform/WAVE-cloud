@@ -7,6 +7,7 @@ export function useWorkflowEditorLoad(workflowUrl: string) {
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
   const [loading, setLoading] = useState(true);
   const [workflowName, setWorkflowName] = useState("Custom Workflow");
+  const [folderId, setFolderId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -24,6 +25,7 @@ export function useWorkflowEditorLoad(workflowUrl: string) {
           setWorkflow(wf);
           const row = list.find((w) => w.url_slug === workflowUrl);
           setWorkflowName(row?.name ?? "Custom Workflow");
+          setFolderId(row?.folder_id ?? null);
         }
       } catch {
         if (!cancelled) {
@@ -44,5 +46,5 @@ export function useWorkflowEditorLoad(workflowUrl: string) {
     };
   }, [workflowUrl, setWorkflow]);
 
-  return { loading, workflowName, setWorkflowName };
+  return { loading, workflowName, setWorkflowName, folderId };
 }

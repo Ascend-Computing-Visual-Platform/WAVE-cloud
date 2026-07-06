@@ -26,18 +26,18 @@ export function buildAutoConnectedEdges(nodes: Node<RFNodeData>[]): Edge[] {
   if (!stepIds.length) return [];
 
   const edges: Edge[] = [
-    { id: `e-auto-in-${stepIds[0]}`, source: INPUT_ID, target: stepIds[0] },
+    { id: `e-auto-in-${stepIds[0]!}`, source: INPUT_ID, target: stepIds[0]! },
   ];
   for (let i = 0; i < stepIds.length - 1; i++) {
     edges.push({
-      id: `e-auto-${stepIds[i]}-${stepIds[i + 1]}`,
-      source: stepIds[i],
-      target: stepIds[i + 1],
+      id: `e-auto-${stepIds[i]!}-${stepIds[i + 1]!}`,
+      source: stepIds[i]!,
+      target: stepIds[i + 1]!,
     });
   }
   edges.push({
-    id: `e-auto-out-${stepIds[stepIds.length - 1]}`,
-    source: stepIds[stepIds.length - 1],
+    id: `e-auto-out-${stepIds[stepIds.length - 1]!}`,
+    source: stepIds[stepIds.length - 1]!,
     target: OUTPUT_ID,
   });
   return edges;
@@ -49,13 +49,13 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
       id: INPUT_ID,
       type: "workflowInput",
       position: { x: 0, y: -250 },
-      data: { label: "Inputs", blockType: "workflowInput", inputs: {} },
+      data: { label: "", blockType: "workflowInput", inputs: {} },
     },
     {
       id: OUTPUT_ID,
       type: "workflowOutput",
       position: { x: 0, y: 500 },
-      data: { label: "Outputs", blockType: "workflowOutput", outputs: {} },
+      data: { label: "", blockType: "workflowOutput", outputs: {} },
     },
   ];
   const edges: Edge[] = [];
@@ -86,14 +86,14 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
         i === 0
           ? INPUT_ID
           : workflowStepNodeId(
-              spec.steps[i - 1]?.name || String(i - 1),
-              i - 1,
-            );
+            spec.steps[i - 1]?.name || String(i - 1),
+            i - 1,
+          );
       edges.push({ id: `e-${prev}-${id}`, source: prev, target: id });
     });
     const last = workflowStepNodeId(
       spec.steps[spec.steps.length - 1]?.name ||
-        String(spec.steps.length - 1),
+      String(spec.steps.length - 1),
       spec.steps.length - 1,
     );
     edges.push({ id: `e-${last}-out`, source: last, target: OUTPUT_ID });

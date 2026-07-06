@@ -11,7 +11,7 @@ import { WorkflowPreviewPanel } from "./run/WorkflowPreviewPanel";
 
 export function WorkflowMainColumn({
   workflowUrl,
-  workflowTitle = "Custom Workflow",
+  workflowTitle,
   chatOpen = true,
   onToggleChat,
   onOpenConfigure,
@@ -71,23 +71,23 @@ export function WorkflowMainColumn({
 
         <ScrollAreaX className="artifact-bar-scroll hidden min-w-65 flex-1 md:flex">
           <div className="flex items-center gap-1">
-          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors bg-muted text-foreground">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 bg-transparent px-3 py-1.5 font-medium"
-              onClick={handleTitleClick}
-            >
-              <i className="fas fa-diagram-project fa-fw text-xs text-muted-foreground" />
-              {workflowTitle}
-            </Button>
-          </div>
-          {dirty ? (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-              {t("unsaved")}
-            </span>
-          ) : null}
+            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors bg-muted text-foreground">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 bg-transparent px-3 py-1.5 font-medium"
+                onClick={handleTitleClick}
+              >
+                <i className="fas fa-diagram-project fa-fw text-xs text-muted-foreground" />
+                {workflowTitle}
+              </Button>
+            </div>
+            {dirty ? (
+              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                {t("unsaved")}
+              </span>
+            ) : null}
           </div>
         </ScrollAreaX>
 
@@ -101,7 +101,7 @@ export function WorkflowMainColumn({
               onClick={() => setMode("preview")}
             >
               <i className="far fa-play text-[10px] text-foreground" />
-              Preview
+              {t("preview")}
             </Button>
             <Button
               type="button"
@@ -111,7 +111,7 @@ export function WorkflowMainColumn({
               onClick={() => setMode("editor")}
             >
               <i className="far fa-pencil text-[10px] text-foreground" />
-              Editor
+              {t("editor")}
             </Button>
           </div>
 

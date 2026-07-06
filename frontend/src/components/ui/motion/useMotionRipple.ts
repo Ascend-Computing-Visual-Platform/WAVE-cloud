@@ -47,7 +47,7 @@ export function useMotionRipple({
       const top = Number.isFinite(rect.top) ? rect.top : 0;
       const clientX = Number.isFinite(event.clientX) ? event.clientX : left + width / 2;
       const clientY = Number.isFinite(event.clientY) ? event.clientY : top + height / 2;
-      const size = Math.max(width, height) * 2;
+      const size = Math.max(width, height) * 2.5;
       const x = centered ? width / 2 - size / 2 : clientX - left - size / 2;
       const y = centered ? height / 2 - size / 2 : clientY - top - size / 2;
       const id = ++idRef.current;
@@ -55,7 +55,7 @@ export function useMotionRipple({
       setRipples((current) => [...current, { id, x, y, size }]);
       window.setTimeout(() => {
         setRipples((current) => current.filter((item) => item.id !== id));
-      }, 300);
+      }, 450);
     },
     [centered, enabled],
   );
