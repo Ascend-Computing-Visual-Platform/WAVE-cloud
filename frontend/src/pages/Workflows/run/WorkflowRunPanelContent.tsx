@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useWorkflowRun } from "./useWorkflowRun";
 import { WorkflowRunMediaInput } from "./WorkflowRunMediaInput";
@@ -12,6 +13,7 @@ type WorkflowRunPanelContentProps = {
 };
 
 export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelContentProps) {
+  const { t } = useTranslation("workflows");
   const {
     tab,
     debugMode,
@@ -34,15 +36,15 @@ export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelCo
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5">
           <div className="flex flex-1 items-center gap-2 text-sm font-medium text-foreground">
-            <span>Input</span>
+            <span>{t("input")}</span>
             <button
               type="button"
               className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Edit input"
-              onClick={() => toast.info("编辑输入 - 功能开发中")}
+              aria-label={t("editInput")}
+              onClick={() => toast.info(t("toast.editInputWip"))}
             >
               <i className="far fa-pencil text-xs" aria-hidden />
             </button>
@@ -54,7 +56,7 @@ export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelCo
               checked={debugMode}
               onChange={(e) => setDebugMode(e.target.checked)}
             />
-            <span className="font-medium text-foreground">Debug Mode</span>
+            <span className="font-medium text-foreground">{t("debugMode")}</span>
           </label>
         </div>
 
@@ -72,7 +74,7 @@ export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelCo
           onUrlSubmit={handleUrlSubmit}
         />
 
-        <div className="shrink-0 border-t border-border px-4 py-3">
+        <div className="shrink-0 px-4 py-3">
           <Button
             type="button"
             className="w-full gap-2"
@@ -81,7 +83,7 @@ export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelCo
             onClick={() => void handleRun()}
           >
             <i className="far fa-fw fa-play" aria-hidden />
-            {running ? "Running…" : "Run"}
+            {running ? t("running") : t("runWorkflow")}
           </Button>
         </div>
       </div>

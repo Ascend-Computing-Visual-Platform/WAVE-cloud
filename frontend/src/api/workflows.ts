@@ -5,6 +5,7 @@ export type WorkflowSummary = {
   id: string;
   url_slug: string;
   name: string;
+  folder_id?: number | null;
   updated_at: string | null;
   input_count: number;
   step_count: number;
@@ -33,7 +34,7 @@ export async function deleteWorkflow(urlSlug: string): Promise<void> {
 
 export async function updateWorkflowMeta(
   urlSlug: string,
-  body: { name?: string; url_slug?: string },
+  body: { name?: string; url_slug?: string; folder_id?: number },
 ): Promise<WorkflowSummary> {
   return unwrapApi(
     api.patch<ApiEnvelope<WorkflowSummary>>(`/workflows/${urlSlug}`, body),

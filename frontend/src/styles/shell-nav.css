@@ -17,13 +17,13 @@
     width: var(--shell-nav-width-collapsed);
   }
 
-  /* 鎻愬崌鍚堟垚灞傦紝鍒囨崲鏃朵笉鍋?width 鍔ㄧ敾 */
+  /* 提升合成层，切换时不做 width 动画 */
   .shell-nav-panel {
     transform: translateZ(0);
   }
 }
 
-/* Navigation Rail锛堝潔缂╋紝52px 瀹?+ 40dp 鍥炬爣鍖猴級 */
+/* Navigation Rail（收缩，52px 宽 + 40dp 图标区） */
 .shell-nav[data-collapsed="true"] {
   --shell-rail-item-size: 2.5rem;
 }
@@ -77,7 +77,7 @@
   justify-content: center;
 }
 
-/* 鏍囩锛氭敹璧锋椂绔嬪嵆闅愯棌锛岄伩鍏嶄笌 width 鍔ㄧ敾鍙犲姞閫犳垚鍗￠】 */
+/* 标签：收起时立即隐藏，避免与 width 动画叠加造成卡顿 */
 .shell-nav .shell-nav-item-label,
 .shell-nav .shell-nav-link-text:not(.shell-nav-trailing) {
   overflow: hidden;
@@ -91,7 +91,7 @@
   display: none;
 }
 
-/* 灏鹃儴 chevron锛氭敹璧锋椂涓嶅崰浣嶏紝閬垮厤鎶婁富鍥炬爣鎸ゅ亸 */
+/* 尾部 chevron：收起时不占位，避免把主图标挤偏 */
 .shell-nav .shell-nav-trailing {
   flex: 0 0 auto;
 }
@@ -105,7 +105,7 @@
   overflow: hidden;
 }
 
-/* 灞曞紑鎬侊細瀵艰埅 slot 鍗犳弧琛屽锛岄伩鍏嶅浘鏍囧眳涓敊浣?*/
+/* 展开态：导航 slot 占满行宽，避免图标居中错位 */
 .shell-nav:not([data-collapsed="true"]) .shell-nav-rail-slot {
   display: flex;
   width: 100%;
@@ -117,7 +117,7 @@
   width: 100%;
 }
 
-/* 宸ヤ綔鍖哄垏鎹細灞曞紑鏃跺崰婊¤瀹斤紝鏀惰捣鏃跺潔缂╀负 rail 鍥炬爣 */
+/* 工作区切换：展开时占满行宽，收起时收缩为 rail 图标 */
 .shell-nav:not([data-collapsed="true"]) .shell-workspace-group {
   min-width: 0;
   overflow: hidden;
@@ -140,7 +140,7 @@
   overflow: hidden;
 }
 
-/* 宸ヤ綔鍖哄垏鎹細鍧嶇缉涓哄崟鍥炬爣 rail 鎸夐挳 */
+/* 工作区切换：折叠为单图标 rail 按钮 */
 .shell-nav[data-collapsed="true"] .shell-workspace-switcher {
   margin-left: auto;
   margin-right: auto;
@@ -172,7 +172,7 @@
   display: none;
 }
 
-/* 鏀惰捣鎬侊細缁熶竴 rail 鎸夐挳锛堢函 CSS锛岄伩鍏?JS 鍒囨崲 className 瑙﹀彂鏁存爲閲嶆覆鏌擄級 */
+/* 收起态：统一 rail 按钮（纯 CSS，避免 JS 切换 className 触发整树重渲染） */
 .shell-nav[data-collapsed="true"] .shell-nav-link,
 .shell-nav[data-collapsed="true"] .shell-nav-logo-link {
   box-sizing: border-box;
@@ -233,7 +233,7 @@
   min-width: 0;
 }
 
-/* 灞曞紑鎬侊細涓诲鑸笌搴曢儴鎸夐挳鍚屼竴琛屽唴缁撴瀯锛堝浘鏍?+ 鏍囩鐩磋繛鐖剁骇锛?*/
+/* 展开态：主导航与底部按钮同一行内结构（图标 + 标签直连父级） */
 .shell-nav .shell-nav-rail-group > *:not(.shell-nav-rail-slot) {
   position: relative;
 }
@@ -275,7 +275,7 @@
   flex-shrink: 0;
 }
 
-/* Sheet 鎸傚埌 body锛屼笉鍦?.shell-nav 鍐咃紝闇€鍗曠嫭闄愬畾灏哄 */
+/* Sheet 挂到 body，不在 .shell-nav 内，需单独限定尺寸 */
 .shell-mobile-drawer .shell-nav-logo-mark {
   width: 1rem;
   height: 1rem;
@@ -319,7 +319,7 @@
   display: none;
 }
 
-/* 鍙粴鍔ㄥ尯鍩熼殣钘忔粴鍔ㄦ潯 */
+/* 可滚动区域隐藏滚动条 */
 .shell-nav-scroll,
 .scrollbar-hidden {
   -ms-overflow-style: none;
@@ -333,7 +333,7 @@
   height: 0;
 }
 
-/* M3 shell 鍒楄〃瀹瑰櫒锛堟槑鏆楅殢 --menu-list-*锛涙棤闃村奖锛?*/
+/* M3 shell 列表容器（明暗随 --menu-list-*；无阴影） */
 .menu-container {
   --menu-panel-radius: var(--radius-xl);
   --menu-panel-padding: 6px;
@@ -371,7 +371,7 @@
   min-width: 8rem;
 }
 
-/* 澹冲眰渚ф爮寮瑰嚭鐨勮彍鍗曪細涓?.shell-nav 鍚岃壊 */
+/* 壳层侧栏弹出的菜单：与 .shell-nav 同色 */
 .menu-container--shell {
   background-color: var(--sidebar);
   color: var(--sidebar-foreground);
