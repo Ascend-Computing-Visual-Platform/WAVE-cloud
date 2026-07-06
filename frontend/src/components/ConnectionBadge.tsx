@@ -20,7 +20,7 @@ export function ConnectionBadge() {
   return (
     <div className="flex items-center gap-2">
       <span className={`rounded-full px-3 py-1 text-xs ${cls[socketState]}`}>
-        {t(labelKey[socketState])}
+        {t(labelKey[socketState] ?? "connectionOffline")}
       </span>
       {lastError ? (
         <span className="max-w-[420px] truncate text-xs text-muted-foreground" title={lastError}>

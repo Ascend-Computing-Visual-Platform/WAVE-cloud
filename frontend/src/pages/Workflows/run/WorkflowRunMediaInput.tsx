@@ -9,14 +9,12 @@ import {
 } from "./useWorkflowRun";
 
 export function WorkflowRunMediaInput({
-  tab: _tab,
   url,
   setUrl,
   selectedFile,
   previewUrl,
   fileInputId,
   fileInputRef,
-  onTabChange: _onTabChange,
   onDropzoneClick,
   onFileSelect,
   onUrlSubmit,

@@ -8,7 +8,6 @@ import { WorkflowRunOutput } from "./WorkflowRunOutput";
 export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string }) {
   const { t } = useTranslation("workflows");
   const {
-    tab,
     debugMode,
     setDebugMode,
     url,
@@ -22,7 +21,6 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
     handleFileSelect,
     handleDropzoneClick,
     handleUrlSubmit,
-    handleTabChange,
     handleRun,
   } = useWorkflowRun();
   const canRun = Boolean(selectedFile || previewUrl || url.trim());

@@ -66,7 +66,7 @@ function WorkflowConfigureForm({
         })
         .catch(() => setLocationLabel(t("configure.root")));
     } else {
-      setLocationLabel(t("configure.root"));
+      void Promise.resolve(t("configure.root")).then(setLocationLabel);
     }
   }, [folderId, t]);
 
