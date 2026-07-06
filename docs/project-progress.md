@@ -7,9 +7,9 @@
 | 文档类型 | 愿景对齐 + 当前进度快照 |
 | 愿景来源 | 架构设计文档（2025 年 5 月） |
 | 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026-07-02（以本仓库 `dev` 实现为准） |
+| 最后对齐 | 2026-07-06（以本仓库 `dev` 实现为准） |
 
-> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
+> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
 
 ---
 
@@ -87,7 +87,7 @@ pie title 四层能力加权完成度（估算）
 | TrainStudio（训练工坊） | 🟢 | `/train-studio`；Pipeline 列表/预览（含 pipeline_templates 占位）；Task Spec 注册表（`task_templates/registry.py`）；任务规格 CRUD API + 前端管理面板；前端状态管理 `trainStudioState`；i18n 命名空间 `trainStudio` |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
-**前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
+**前端路由速查**：见 [frontend.md](frontend.md)。
 
 ### 3.2 控制与路由层 (Control & Routing Layer)
 
