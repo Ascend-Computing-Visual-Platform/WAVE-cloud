@@ -29,7 +29,7 @@ export function WorkflowRunOutput({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5">
+      <div className="flex shrink-0 items-center gap-2 px-4 py-2.5">
         <span className="text-sm font-medium text-foreground">{t("output")}</span>
         <button
           type="button"
@@ -42,7 +42,7 @@ export function WorkflowRunOutput({
       </div>
 
       {showVizHint ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-primary/10 px-4 py-2">
+        <div className="flex shrink-0 items-center gap-2 bg-primary/10 px-4 py-2">
           <i className="far fa-draw-square text-primary" aria-hidden />
           <span className="flex-1 text-sm text-foreground">{t("tryVisualizationBlock")}</span>
           <button
@@ -68,18 +68,18 @@ export function WorkflowRunOutput({
 
       <ScrollAreaFill className="min-h-0 flex-1">
         <div className="p-4">
-        {lastResult ? (
-          <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
-            {JSON.stringify(lastResult, null, 2)}
-          </pre>
-        ) : (
-          <div className="flex h-full min-h-30 items-center justify-center text-sm text-muted-foreground">
-            <button type="button" className="hover:text-primary hover:underline" onClick={onTestRun}>
-              {t("testWorkflow")}
-            </button>{" "}
-            {t("toSeeOutputHere")}
-          </div>
-        )}
+          {lastResult ? (
+            <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
+              {JSON.stringify(lastResult, null, 2)}
+            </pre>
+          ) : (
+            <div className="flex h-full min-h-30 items-center justify-center text-sm text-muted-foreground">
+              <button type="button" className="hover:text-primary hover:underline" onClick={onTestRun}>
+                {t("testWorkflow")}
+              </button>{" "}
+              {t("toSeeOutputHere")}
+            </div>
+          )}
         </div>
       </ScrollAreaFill>
     </div>

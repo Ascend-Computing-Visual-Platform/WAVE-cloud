@@ -2,22 +2,19 @@ import type { ChangeEvent, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
-  WORKFLOW_RUN_MEDIA_TABS,
   type WorkflowRunMediaTab,
 } from "./useWorkflowRun";
 
 export function WorkflowRunMediaInput({
-  tab,
   url,
   setUrl,
   selectedFile,
   previewUrl,
   fileInputId,
   fileInputRef,
-  onTabChange,
   onDropzoneClick,
   onFileSelect,
   onUrlSubmit,
@@ -37,10 +34,6 @@ export function WorkflowRunMediaInput({
   variant?: "sidebar" | "preview";
 }) {
   const { t } = useTranslation("workflows");
-  const tabBtnClass =
-    variant === "preview"
-      ? "flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors duration-150 md:min-h-[34px] md:py-1.5 md:text-xs"
-      : "flex flex-1 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-all";
 
   return (
     <ScrollAreaFill
@@ -54,49 +47,16 @@ export function WorkflowRunMediaInput({
           variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
         )}
       >
-      <div
-        className={cn(
-          "flex flex-col gap-2",
-          variant === "preview" && "min-h-0 w-full flex-1",
-        )}
-      >
-        {variant === "sidebar" ? (
-          <div className="text-xs font-medium text-muted-foreground">{t("media")}</div>
-        ) : null}
-        <ScrollAreaX
+        <div
           className={cn(
-            "flex w-full shrink-0 gap-1 p-1",
-            variant === "preview"
-              ? "rounded-[var(--radius-md)] bg-muted"
-              : "rounded-lg bg-muted",
+            "flex flex-col gap-2",
+            variant === "preview" && "min-h-0 w-full flex-1",
           )}
         >
-          <div className="flex gap-1">
-          {WORKFLOW_RUN_MEDIA_TABS.map((tabItem) => (
-            <button
-              key={tabItem.id}
-              type="button"
-              data-walkthrough={`media-type-${tabItem.id}`}
-              className={cn(
-                tabBtnClass,
-                tab === tabItem.id
-                  ? variant === "preview"
-                    ? "workflow-segment-active"
-                    : "border-border bg-card text-foreground shadow-none"
-                  : variant === "preview"
-                    ? "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground"
-                    : "border-transparent bg-transparent text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => onTabChange(tabItem.id)}
-            >
-              <i className={cn("far", tabItem.icon, variant === "preview" && "shrink-0 text-xs md:text-[10px]")} aria-hidden />
-              <span>{t(`mediaTabs.${tabItem.id}`)}</span>
-            </button>
-          ))}
-          </div>
-        </ScrollAreaX>
+          {variant === "sidebar" ? (
+            <div className="text-xs font-medium text-muted-foreground">{t("media")}</div>
+          ) : null}
 
-        {tab === "file" ? (
           <div
             className={cn(
               "group relative overflow-hidden transition-colors",
@@ -134,19 +94,7 @@ export function WorkflowRunMediaInput({
               />
             )}
           </div>
-        ) : (
-          <p
-            className={cn(
-              "rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground",
-              variant === "preview" && "flex min-h-0 flex-1 items-center justify-center",
-            )}
-          >
-            {tab === "webcam"
-              ? t("webcamNotAvailable")
-              : t("streamConnectHint")}
-          </p>
-        )}
-      </div>
+        </div>
       </div>
       <input
         ref={fileInputRef}

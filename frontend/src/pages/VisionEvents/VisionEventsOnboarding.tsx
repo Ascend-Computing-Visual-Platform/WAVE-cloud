@@ -148,7 +148,7 @@ function ModuleCard({ active }: { active?: boolean }) {
     <div className="relative overflow-hidden rounded-md border border-(--outline-variant) bg-(--surface-container-high) px-3 py-3"
       style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--border) 80%, transparent) 1px, transparent 1px)", backgroundSize: "10px 10px" }}
     >
-        <div className="relative mx-auto flex max-w-45 flex-col items-stretch">
+      <div className="relative mx-auto flex max-w-45 flex-col items-stretch">
         {/* 连接点 */}
         <div className="relative h-0">
           <div className="absolute left-1/2 top-0 z-10 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-(--outline-variant) bg-card" aria-hidden />
@@ -546,13 +546,13 @@ const ANIM_MS: Record<string, number> = {
 export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => void }) {
   const { t } = useTranslation("visionEvents");
   const { t: tc } = useTranslation("common");
-  const [activeId, setActiveId] = useState<VisionFeatureId>(VISION_FEATURES[0].id);
+  const [activeId, setActiveId] = useState<VisionFeatureId>(VISION_FEATURES[0]!.id);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const advance = useCallback(() => {
     setActiveId((cur) => {
       const i = VISION_FEATURES.findIndex((f) => f.id === cur);
-      return VISION_FEATURES[(i + 1) % VISION_FEATURES.length].id;
+      return VISION_FEATURES[(i + 1) % VISION_FEATURES.length]!.id;
     });
   }, []);
 
@@ -562,14 +562,14 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
   }, [activeId, advance]);
 
   const idx = VISION_FEATURES.findIndex((f) => f.id === activeId);
-  const feat = VISION_FEATURES[idx];
+  const feat = VISION_FEATURES[idx]!;
 
   const jump = (id: VisionFeatureId) => {
     clearTimeout(timerRef.current);
     setActiveId(id);
   };
-  const prev = () => jump(VISION_FEATURES[(idx - 1 + VISION_FEATURES.length) % VISION_FEATURES.length].id);
-  const next = () => jump(VISION_FEATURES[(idx + 1) % VISION_FEATURES.length].id);
+  const prev = () => jump(VISION_FEATURES[(idx - 1 + VISION_FEATURES.length) % VISION_FEATURES.length]!.id);
+  const next = () => jump(VISION_FEATURES[(idx + 1) % VISION_FEATURES.length]!.id);
 
   const Anim = ANIM_MAP[activeId] ?? AnimSave;
 

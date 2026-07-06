@@ -23,6 +23,8 @@
   "noMembers": "暂无成员",
   "noMembersDesc": "邀请同事加入此工作区",
   "memberActions": "成员操作",
+  "removeMember": "移除成员",
+  "confirmRemoveMember": "确定要移除 {{name}} 吗？",
   "roleAdmin": "管理员",
   "roleMember": "成员",
   "roleViewer": "查看者",

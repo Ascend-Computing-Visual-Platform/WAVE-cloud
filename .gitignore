@@ -21,6 +21,8 @@ backend/.venv/
 backend/data/
 
 # Large local model/runtime artifacts generated during Ascend validation.
+Ultralytics/
+artifacts/train-runs/
 *.onnx
 *.om
 *.pt

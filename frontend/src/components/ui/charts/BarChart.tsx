@@ -9,8 +9,11 @@ export function BarChart<T extends Record<string, unknown>>({
   xAxisKey,
   series,
   height = 280,
+  onBarClick,
   className,
-}: ChartCommonProps<T>) {
+}: ChartCommonProps<T> & {
+  onBarClick?: (row: T) => void;
+}) {
   const id = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
   const primarySeries = series[0];
@@ -35,8 +38,16 @@ export function BarChart<T extends Record<string, unknown>>({
       },
     });
     plot.render();
+
+    if (onBarClick) {
+      plot.on("element:click", (ev: { data?: { data?: T } }) => {
+        const row = ev.data?.data;
+        if (row) onBarClick(row);
+      });
+    }
+
     return () => plot.destroy();
-  }, [dataset, xAxisKey, primarySeries, height, id]);
+  }, [dataset, xAxisKey, primarySeries, height, onBarClick, id]);
 
   return (
     <div

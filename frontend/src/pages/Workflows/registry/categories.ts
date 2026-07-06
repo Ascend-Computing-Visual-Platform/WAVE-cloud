@@ -21,7 +21,7 @@ export const WORKFLOW_CATEGORY_CONFIGS: CategoryConfig[] = [
     id: "model",
     titleKey: "blocks.model.title",
     descriptionKey: "blocks.model.description",
-    icon: "far fa-chart-network",
+    icon: "far fa-diagram-project",
     colorClass: "purboflow",
     order: 30,
   },

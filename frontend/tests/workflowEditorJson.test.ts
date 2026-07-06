@@ -72,7 +72,7 @@ describe("workflowEditorJson", () => {
       sourceHandle: "out",
       targetHandle: "in",
     };
-    const doc = workflowToEditorDocument(validDoc, nodes, [withHandle, ...edges.slice(1)]);
+    const doc = workflowToEditorDocument(validDoc, nodes, [withHandle as Edge, ...edges.slice(1)]);
     const stepId = workflowStepNodeId("detect", 0);
     expect(doc.metadata?.ui?.nodes?.[INPUT_ID]).toEqual({ x: 0, y: -250 });
     expect(doc.metadata?.ui?.nodes?.[stepId]).toBeDefined();

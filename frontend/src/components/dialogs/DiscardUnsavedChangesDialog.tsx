@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,37 +15,36 @@ export function DiscardUnsavedChangesDialog({
   onOpenChange: (open: boolean) => void;
   onDiscard: () => void;
 }) {
+  const { t } = useTranslation("workflows");
+  const { t: tc } = useTranslation("common");
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="flex max-w-xl flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="absolute right-5 top-5 z-50"
-          aria-label="关闭"
-          onClick={() => onOpenChange(false)}
-        >
-          <i className="far fa-times" aria-hidden />
-        </Button>
-
-        <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-5">
+        <div className="flex items-center justify-between gap-3 px-6 py-5">
           <DialogTitle className="m-0 flex flex-1 items-center gap-3 pr-8 text-lg font-semibold text-foreground">
             <i className="far fa-triangle-exclamation text-muted-foreground" aria-hidden />
-            Discard Unsaved Changes?
+            {t("discardChanges.title")}
           </DialogTitle>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0"
+            aria-label={tc("close")}
+            onClick={() => onOpenChange(false)}
+          >
+            <i className="far fa-times" aria-hidden />
+          </Button>
         </div>
 
         <div className="flex flex-col gap-6 p-6 text-base text-muted-foreground">
-          <p>
-            Are you sure you want to discard your unsaved changes? This action cannot be
-            undone and all modifications since your last save will be permanently lost.
-          </p>
+          <p>{t("discardChanges.body")}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Keep Editing
+            {t("discardChanges.keepEditing")}
           </Button>
           <Button
             type="button"
@@ -54,7 +54,7 @@ export function DiscardUnsavedChangesDialog({
               onOpenChange(false);
             }}
           >
-            Discard Changes
+            {t("discardChanges.discard")}
           </Button>
         </div>
       </DialogContent>

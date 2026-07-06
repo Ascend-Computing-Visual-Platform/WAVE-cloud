@@ -153,7 +153,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
       <div className={WORKFLOW_NODE_HEADER}>
         <div className="flex items-center gap-3">
           <div className={WORKFLOW_NODE_ICON_BOX}>
-            <i className="far fa-arrow-down-to-line text-lg text-muted-foreground" aria-hidden />
+            <i className="far fa-circle-down text-lg text-muted-foreground" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-foreground">

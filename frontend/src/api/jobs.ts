@@ -52,7 +52,7 @@ export async function patchJob(
   if (isMockEnabled()) {
     const res = await mockJobs();
     if (!res.ok) throw new Error(res.error);
-    return { ...res.data[0], id: jobId, ...body, updated_at: new Date().toISOString() };
+    return { ...res.data[0]!, id: jobId, ...body, updated_at: new Date().toISOString() };
   }
   return unwrapApi(api.patch<ApiEnvelope<JobItem>>(`/jobs/${jobId}`, body));
 }

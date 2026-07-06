@@ -58,5 +58,8 @@
     "daysAgo": "约 {{count}} 天前",
     "monthsAgo": "约 {{count}} 个月前",
     "yearsAgo": "约 {{count}} 年前"
-  }
+  },
+  "connectionOnline": "实时通道：在线",
+  "connectionOffline": "实时通道：离线",
+  "connectionReconnecting": "实时通道：重连中"
 }

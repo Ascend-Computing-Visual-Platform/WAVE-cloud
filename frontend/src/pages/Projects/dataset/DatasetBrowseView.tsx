@@ -41,10 +41,12 @@ function toProjectImage(item: DatasetImageItem): ProjectImage {
 export function DatasetBrowseView({
   images,
   uploadHref,
+  trainHref,
   projectSlug,
 }: {
   images: ProjectImage[];
   uploadHref: string;
+  trainHref?: string;
   projectSlug?: string;
 }) {
   const { t } = useTranslation("projects");
@@ -133,8 +135,8 @@ export function DatasetBrowseView({
   const hasActiveFilters = splitFilter !== FILTER_ALL || classFilter !== FILTER_ALL || tagFilter !== FILTER_ALL;
   const useRemoteBrowse = Boolean(
     projectSlug &&
-      remoteImages !== null &&
-      (hasActiveFilters || (remoteTotal ?? 0) > 0 || remoteImages.length > 0),
+    remoteImages !== null &&
+    (hasActiveFilters || (remoteTotal ?? 0) > 0 || remoteImages.length > 0),
   );
 
   // 本地过滤
@@ -285,12 +287,14 @@ export function DatasetBrowseView({
   }, [actions, images]);
 
   const handleTrainModel = useCallback(() => {
-    if (projectSlug) {
+    if (trainHref) {
+      void navigate(trainHref);
+    } else if (projectSlug) {
       void navigate(`/projects/${projectSlug}/train`);
     } else {
       toast.info(t("datasetPage.trainModel") + " - 请先进入项目页面");
     }
-  }, [projectSlug, navigate, t]);
+  }, [projectSlug, trainHref, navigate, t]);
 
   const handleRetry = useCallback(() => {
     setBrowseError(false);
