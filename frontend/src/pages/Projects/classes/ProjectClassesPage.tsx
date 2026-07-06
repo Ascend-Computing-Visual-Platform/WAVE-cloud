@@ -15,7 +15,8 @@ import { useResolveProject } from "../shared/useResolveProject";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { ProjectSidebar } from "../shared/ProjectSidebar";
 import { buildProjectSegmentHref, buildProjectsListHref } from "../shared/projectRouteQuery";
-import type { ProjectSummary, ProjectTypeId } from "@/types/workspace";
+import type { ProjectSummary } from "@/types/workspace";
+import type { ProjectTypeId } from "../shared/projectTypes";
 
 type SortMode = "alpha" | "count";
 
