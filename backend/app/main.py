@@ -68,6 +68,7 @@ from app.services.tier_errors import (
     TierDowngradeBlockedError,
     TierRequiredError,
 )
+from app.agent.api import router as agent_router
 from app.storage_local import ensure_data_dirs
 
 # 初始化结构化日志（传入完整 settings 对象以启用文件 + DB 持久化）
@@ -247,6 +248,7 @@ api.include_router(train.router, prefix="/train", tags=["train"])
 api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
+api.include_router(agent_router, prefix="/agent", tags=["agent"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
 api.include_router(task_specs.router, tags=["task-specs"])
 api.include_router(pipelines.router, tags=["pipelines"])
