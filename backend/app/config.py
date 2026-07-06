@@ -122,6 +122,18 @@ class Settings(BaseSettings):
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
 
+    # WAVE Agent (LangGraph) — 本地客户端 Executor 认证
+    executor_token_secret: str | None = None
+
+    # LLM 配置（Agent 使用）
+    llm_provider: str = "openai"  # openai | anthropic | ...
+    llm_api_key: str | None = None
+    llm_model: str = "gpt-4o"
+    llm_base_url: str | None = None
+
+    # Agent 系统提示词路径（可选；不配则用内置默认）
+    agent_system_prompt_path: str | None = None
+
     data_dir: str = Field(default_factory=_default_data_dir)
 
     # Copilot (LangGraph LLM workflow)
