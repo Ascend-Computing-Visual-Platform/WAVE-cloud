@@ -43,9 +43,9 @@ jobs:
           # Set OPENAI_API_KEY as a GitHub secret (repo Settings → Secrets and variables).
           # DO NOT paste the key here — GitHub will mask ${{ secrets.* }} automatically.
           OPENWIKI_PROVIDER: openai
-          OPENAI_API_KEY: ${{ secrets.***REMOVED***}}
+          OPENAI_API_KEY: ***REMOVED***
           OPENAI_BASE_URL: https://api.deepseek.com/v1
-          OPENWIKI_MODEL_ID: ${{ vars.deepseek-v4-pro || 'deepseek-chat' }}
+          OPENWIKI_MODEL_ID: deepseek-v4-pro
         run: openwiki --update -p
 
       - name: Create pull request with wiki changes
