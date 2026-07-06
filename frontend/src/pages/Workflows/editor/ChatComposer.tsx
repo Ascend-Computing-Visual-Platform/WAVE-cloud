@@ -72,7 +72,7 @@ export function ChatComposer({
                     >
                       <span className="flex items-center gap-1 pl-0.5">
                         <i className="far fa-bolt text-[11px]" aria-hidden />
-                        <span className="text-[11px] font-medium">Agent</span>
+                        <span className="text-[11px] font-medium">{t("agent")}</span>
                       </span>
                       <i className="far fa-chevron-down scale-75 opacity-75" aria-hidden />
                     </button>

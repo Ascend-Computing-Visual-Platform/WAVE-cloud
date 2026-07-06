@@ -59,7 +59,7 @@ flowchart LR
 | `frontend/` | React 19 + TypeScript + Vite + Tailwind；控制台 UI |
 | `backend/` | FastAPI + SQLAlchemy；REST API、华为集成 |
 | `docs/` | 架构与运维文档（本套） |
-| `scripts/` | CI 本地脚本、**MiMo Cursor 代理**（与产品解耦） |
+| `scripts/` | CI 本地脚本、Agent 演示脚本（与产品解耦） |
 | `.github/workflows/` | PR/push CI |
 
 根目录还包含：`requirements.txt`、`pyproject.toml`（pytest）、`docker-compose.yml`、`.env.example`。
@@ -197,4 +197,3 @@ flowchart LR
 - [frontend.md](frontend.md) — 页面与 API 客户端
 - [integrations.md](integrations.md) — 华为云与媒体访问
 - [configuration.md](configuration.md) — 环境变量
-- [mimo-proxy.md](mimo-proxy.md) — 开发机代理工具

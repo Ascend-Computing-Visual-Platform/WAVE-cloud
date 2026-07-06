@@ -51,6 +51,7 @@ class CreateWorkflowRequest(BaseModel):
 class UpdateWorkflowMetaRequest(BaseModel):
     name: str | None = None
     url_slug: str | None = None
+    folder_id: int | None = None
 
 
 def _spec_counts(spec: dict[str, Any]) -> tuple[int, int]:
@@ -71,6 +72,7 @@ def _row_summary(row: SavedWorkflow) -> dict[str, Any]:
         "id": row.id,
         "url_slug": row.url_slug,
         "name": row.name,
+        "folder_id": row.folder_id,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "input_count": input_count,
         "step_count": step_count,
@@ -501,6 +503,9 @@ def update_workflow_meta(
         name = body.name.strip()
         if name:
             row.name = name
+
+    if body.folder_id is not None:
+        row.folder_id = body.folder_id
 
     db.commit()
     db.refresh(row)
