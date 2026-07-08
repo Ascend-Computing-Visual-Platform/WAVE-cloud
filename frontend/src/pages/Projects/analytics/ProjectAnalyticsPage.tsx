@@ -1,30 +1,19 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ProjectSummary } from "@/types/workspace";
 import { fetchDatasetAnalytics, type DatasetAnalyticsResponse } from "@/api/datasets";
-import type { ProjectTypeId } from "../shared/projectTypes";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
 import { DatasetAnalyticsView } from "./DatasetAnalyticsView";
 
-type LocationState = {
-  visibility?: "public" | "private";
-  projectType?: ProjectTypeId;
-};
 
 export function ProjectAnalyticsPage() {
   const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const location = useLocation();
-  const state = (location.state as LocationState | null) ?? {};
-  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
-  const resolvedProject = project ? { ...project, ...metaPatch } : null;
+  const { project, loading, routeQuery } = useResolveProject(projectSlug);
+  const resolvedProject = project;
 
-  const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? project?.visibility ?? "private";
 
   const [analyticsData, setAnalyticsData] = useState<DatasetAnalyticsResponse | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -59,9 +48,6 @@ export function ProjectAnalyticsPage() {
     };
   }, [projectSlug, t]);
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   function handleRegenerate() {
     if (!projectSlug) return;
@@ -96,6 +82,8 @@ export function ProjectAnalyticsPage() {
           loading={analyticsLoading}
           error={analyticsError}
           onRegenerate={handleRegenerate}
+          projectSlug={projectSlug}
+          datasetId={analyticsData?.datasetId}
         />
     </main>
   );
