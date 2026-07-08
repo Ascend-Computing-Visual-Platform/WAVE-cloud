@@ -197,9 +197,9 @@ export function AgentPage() {
               <div
                 className={`max-w-[80%] rounded-lg px-4 py-2 text-sm ${
                   msg.role === "user"
-                    ? "bg-blue-600 text-white"
+                    ? "bg-blue-600 text-white dark:bg-blue-500"
                     : msg.role === "system"
-                      ? "bg-yellow-900/30 text-yellow-200 ring-1 ring-yellow-500/20"
+                      ? "bg-yellow-900/30 text-yellow-200 ring-1 ring-yellow-500/20 dark:bg-yellow-900/40 dark:ring-yellow-500/30"
                       : "bg-zinc-800 text-zinc-100"
                 }`}
               >
@@ -212,7 +212,7 @@ export function AgentPage() {
                     {msg.proposals.map((p) => (
                       <div
                         key={p.id}
-                        className="mt-1 text-xs text-orange-300"
+                        className="mt-1 text-xs text-orange-300 dark:text-orange-200"
                       >
                         {p.summary}
                       </div>
@@ -279,7 +279,7 @@ export function AgentPage() {
             />
             <button
               type="button"
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
               onClick={() => void handleSend()}
               disabled={loading || !input.trim()}
             >
@@ -297,14 +297,14 @@ export function AgentPage() {
       >
         <button
           type="button"
-          className="flex items-center justify-between border-b border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-card/5"
+          className="flex items-center justify-between px-3 py-2 text-sm text-zinc-300 hover:bg-card/5"
           onClick={() => setShowProposals((v) => !v)}
         >
           {showProposals && (
             <>
               <span>审批队列</span>
               {proposals.length > 0 && (
-                <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-xs text-orange-300">
+                <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-xs text-orange-300 dark:bg-orange-500/30 dark:text-orange-200">
                   {proposals.length}
                 </span>
               )}
@@ -354,11 +354,11 @@ function ProposalCard({
   const [expanded, setExpanded] = useState(false);
 
   const statusColors: Record<string, string> = {
-    pending: "bg-orange-500/20 text-orange-300",
-    approved: "bg-green-500/20 text-green-300",
-    rejected: "bg-red-500/20 text-red-300",
-    executed: "bg-blue-500/20 text-blue-300",
-    failed: "bg-red-500/20 text-red-300",
+    pending: "bg-orange-500/20 text-orange-300 dark:bg-orange-500/30 dark:text-orange-200",
+    approved: "bg-green-500/20 text-green-300 dark:bg-green-500/30 dark:text-green-200",
+    rejected: "bg-red-500/20 text-red-300 dark:bg-red-500/30 dark:text-red-200",
+    executed: "bg-blue-500/20 text-blue-300 dark:bg-blue-500/30 dark:text-blue-200",
+    failed: "bg-red-500/20 text-red-300 dark:bg-red-500/30 dark:text-red-200",
   };
 
   let parsedPayload: Record<string, unknown> | null = null;
@@ -422,14 +422,14 @@ function ProposalCard({
         <div className="mt-2 flex gap-2">
           <button
             type="button"
-            className="flex-1 rounded bg-green-600/20 px-2 py-1 text-xs text-green-300 hover:bg-green-600/30"
+            className="flex-1 rounded bg-green-600/20 px-2 py-1 text-xs text-green-300 hover:bg-green-600/30 dark:bg-green-600/30 dark:text-green-200 dark:hover:bg-green-600/40"
             onClick={onApprove}
           >
             批准
           </button>
           <button
             type="button"
-            className="flex-1 rounded bg-red-600/20 px-2 py-1 text-xs text-red-300 hover:bg-red-600/30"
+            className="flex-1 rounded bg-red-600/20 px-2 py-1 text-xs text-red-300 hover:bg-red-600/30 dark:bg-red-600/30 dark:text-red-200 dark:hover:bg-red-600/40"
             onClick={onReject}
           >
             拒绝

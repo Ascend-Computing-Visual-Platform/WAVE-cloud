@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { browseDatasetImages } from "@/api/datasets";
+import { resolveMediaUrl } from "@/api/client";
 import type { DatasetImageItem } from "@/types/api";
 import type { ProjectSummary } from "@/types/workspace";
 import { formatProjectDisplayLabel } from "../shared/projectI18nUtils";
@@ -56,7 +57,7 @@ function toWorkspaceImage(item: DatasetImageItem, project: ProjectSummary): Work
   return {
     id: item.id,
     name: item.filename,
-    previewUrl: item.preview_url ?? "",
+    previewUrl: resolveMediaUrl(item.preview_url ?? ""),
     annotated: item.annotated ?? false,
     projectSlug: project.slug,
     projectName: formatProjectDisplayLabel(project.name),

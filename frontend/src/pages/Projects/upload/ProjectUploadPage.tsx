@@ -13,8 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { ProjectSummary } from "@/types/workspace";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import {
   EmptyUploadDropzone,
   ProjectUploadFilesPanel,
@@ -75,7 +73,7 @@ export function ProjectUploadPage() {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
+  const { project, loading, routeQuery } = useResolveProject(projectSlug);
   const { pendingFiles, importingCount, uploadPhase, batchName } = useProjectUpload(projectSlug);
 
   const [tags, setTags] = useState("");
@@ -88,15 +86,11 @@ export function ProjectUploadPage() {
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
 
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
   const resolvedProject = useMemo(
-    () => (project ? { ...project, ...metaPatch } : null),
-    [project, metaPatch],
+    () => (project ? { ...project } : null),
+    [project],
   );
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   const hasFiles = pendingFiles.length > 0 || importingCount > 0 || uploadPhase === "uploading";
 
@@ -221,20 +215,7 @@ export function ProjectUploadPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="upload"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className={pe.pageHeader}>
           <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
             <i className="far fa-upload" aria-hidden />
@@ -374,7 +355,6 @@ export function ProjectUploadPage() {
             </aside>
           ) : null}
         </div>
-      </div>
 
       <UploadAllDuplicatesDialog open={allDuplicatesOpen} onOpenChange={setAllDuplicatesOpen} />
       <BatchUploadDocsDialog
@@ -383,6 +363,6 @@ export function ProjectUploadPage() {
         projectSlug={projectSlug}
         projectName={resolvedProject.name}
       />
-    </div>
+    </main>
   );
 }

@@ -12,12 +12,14 @@ export function MyModelsEmptyState({
   const { t } = useTranslation("models");
 
   return (
-    <div className="models-empty-gradient relative flex flex-col items-center gap-6 overflow-hidden rounded-[var(--radius-md)] border border-primary/20 px-8 py-12 text-center md:py-20">
-      <div className="flex size-20 items-center justify-center rounded-[var(--radius-md)] border border-dashed border-primary/40 bg-background/50">
+    <div className="relative flex flex-col items-center gap-6 overflow-hidden rounded-md border border-primary/20 px-8 py-12 text-center md:py-20 models-empty-gradient">
+      <div className="flex size-20 items-center justify-center rounded-md border border-dashed border-primary/40 bg-transparent">
         <i className="far fa-cubes text-3xl text-primary" aria-hidden />
       </div>
       <div className="flex flex-col gap-2">
-        <h3 className="text-xl font-semibold text-foreground md:text-2xl">{t("empty.title")}</h3>
+        <h3 className="text-xl font-semibold text-foreground md:text-2xl">
+          {t("empty.title")}
+        </h3>
         <p className="mx-auto max-w-sm text-xs text-muted-foreground md:text-sm">
           {t("empty.description")}
         </p>

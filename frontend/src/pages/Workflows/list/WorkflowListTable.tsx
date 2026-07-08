@@ -69,9 +69,9 @@ export function WorkflowListTableSkeleton() {
   return (
     <div className="w-full pb-4">
       <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-        <div className="h-11 border-b border-[var(--outline-variant)] bg-[var(--surface-container-high)]" />
+        <div className="h-11 bg-[var(--surface-container-high)]" />
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-10 border-b border-[var(--outline-variant)] last:border-0" />
+          <div key={i} className="h-10 last:border-0" />
         ))}
       </div>
     </div>
