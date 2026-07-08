@@ -14,7 +14,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import {
   EmptyUploadDropzone,
   ProjectUploadFilesPanel,
@@ -221,20 +220,7 @@ export function ProjectUploadPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="upload"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className={pe.pageHeader}>
           <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
             <i className="far fa-upload" aria-hidden />
@@ -374,7 +360,6 @@ export function ProjectUploadPage() {
             </aside>
           ) : null}
         </div>
-      </div>
 
       <UploadAllDuplicatesDialog open={allDuplicatesOpen} onOpenChange={setAllDuplicatesOpen} />
       <BatchUploadDocsDialog
@@ -383,6 +368,6 @@ export function ProjectUploadPage() {
         projectSlug={projectSlug}
         projectName={resolvedProject.name}
       />
-    </div>
+    </main>
   );
 }

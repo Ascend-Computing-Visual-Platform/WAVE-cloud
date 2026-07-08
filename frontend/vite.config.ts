@@ -91,6 +91,13 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    // 减少 dev server 内存占用
+    css: {
+      devSourcemap: false,
+    },
+    build: {
+      sourcemap: false,
+    },
     test: {
       environment: "jsdom",
       setupFiles: ["./tests/setup.ts"],

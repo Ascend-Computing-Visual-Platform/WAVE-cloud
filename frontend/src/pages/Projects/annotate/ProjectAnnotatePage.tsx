@@ -6,7 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
 import { ProjectAnnotateBoard } from "./ProjectAnnotateBoard";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import {
   ProjectTemplateBuilder,
   ProjectTemplateTopControls,
@@ -76,27 +75,7 @@ export function ProjectAnnotatePage() {
   }
 
   return (
-    <div
-      id="projectContainer"
-      data-project={resolvedProject.id}
-      className={cn(
-        "flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row",
-        !showBuilder && "uploadContent",
-      )}
-    >
-      <ProjectSidebar
-          projectName={resolvedProject.name}
-          projectId={resolvedProject.id}
-          projectType={projectType}
-          visibility={visibility}
-          active="annotate"
-          workspaceSlug={workspaceSlug}
-          folderGroupSlug={routeQuery.group}
-          updatedAt={resolvedProject.updated_at}
-          onMetaChange={handleProjectMetaChange}
-        />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {showBuilder ? (
             <>
               <header className={cn(pe.pageHeader, "justify-between")}>
@@ -138,7 +117,6 @@ export function ProjectAnnotatePage() {
               onLabelMyself={openLabelBuilder}
             />
           )}
-      </div>
-    </div>
+    </main>
   );
 }
