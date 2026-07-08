@@ -343,7 +343,7 @@ export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOpt
     getPaginationInfo,
     getPageImages,
     formatPageRange,
-  }), [loadAnnotations, bulkActions, getPaginationInfo, getPageImages, formatPageRange]);
+  }), [loadAnnotations, bulkActions, getPaginationInfo, getPageImages]);
 
   return { state, actions, utils, getSelectionKey };
 }
