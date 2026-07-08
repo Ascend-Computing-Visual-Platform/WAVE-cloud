@@ -70,7 +70,7 @@ export function AgentChatHistory({
       )}
       aria-label="对话历史"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+      <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
         <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
           {t("chatHistoryTitle")}
         </h2>

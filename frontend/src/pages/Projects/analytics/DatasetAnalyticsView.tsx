@@ -1,5 +1,6 @@
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import type { DatasetAnalyticsResponse } from "@/api/datasets";
 import { batchPresignImages } from "@/api/datasets";
@@ -13,8 +14,8 @@ import { SearchInput } from "@/components/ui/input/SearchInput";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SectionHeader } from "@/components/ui/section-header";
-import { Switch } from "@/components/ui/switch/Switch";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
+import { buildProjectSegmentHref } from "../shared/projectRouteQuery";
 
 export type DatasetAnalyticsData = DatasetAnalyticsResponse;
 
@@ -121,9 +122,9 @@ function ImagePanel({
   }
 
   const SPLIT_STYLES: Record<string, { bg: string; border: string; text: string; icon: string; label: string }> = {
-  train: { bg: "bg-purple-100 dark:bg-purple-900/40", border: "border-purple-600", text: "text-purple-700 dark:text-purple-300", icon: "fa fa-running", label: t("analytics.train") },
-  valid: { bg: "bg-sky-100 dark:bg-sky-900/40", border: "border-sky-500", text: "text-sky-700 dark:text-sky-300", icon: "fa fa-check", label: t("analytics.valid") },
-  test: { bg: "bg-orange-100 dark:bg-orange-900/40", border: "border-orange-500", text: "text-orange-700 dark:text-orange-300", icon: "fa fa-flask", label: t("analytics.test") },
+  train: { bg: "bg-purple-100 dark:bg-purple-900/40", border: "border-purple-600 dark:border-purple-400", text: "text-purple-700 dark:text-purple-300", icon: "fa fa-running", label: t("analytics.train") },
+  valid: { bg: "bg-sky-100 dark:bg-sky-900/40", border: "border-sky-500 dark:border-sky-400", text: "text-sky-700 dark:text-sky-300", icon: "fa fa-check", label: t("analytics.valid") },
+  test: { bg: "bg-orange-100 dark:bg-orange-900/40", border: "border-orange-500 dark:border-orange-400", text: "text-orange-700 dark:text-orange-300", icon: "fa fa-flask", label: t("analytics.test") },
   };
 
   return (
@@ -228,12 +229,12 @@ function ClassListItem({ cls, totalAnnotations, split }: { cls: DatasetAnalytics
       <div className="flex h-5 gap-0.5 overflow-hidden rounded-full border border-[var(--outline-variant)] bg-card">
         {split === "all" ? (
           <>
-            <div className="bg-purple-600" style={{ width: `${trainPct}%` }} title={`Train: ${cls.train}`} />
-            <div className="bg-sky-500" style={{ width: `${validPct}%` }} title={`Valid: ${cls.valid}`} />
-            <div className="bg-orange-500" style={{ width: `${testPct}%` }} title={`Test: ${cls.test}`} />
+            <div className="bg-purple-600 dark:bg-purple-400" style={{ width: `${trainPct}%` }} title={`Train: ${cls.train}`} />
+            <div className="bg-sky-500 dark:bg-sky-400" style={{ width: `${validPct}%` }} title={`Valid: ${cls.valid}`} />
+            <div className="bg-orange-500 dark:bg-orange-400" style={{ width: `${testPct}%` }} title={`Test: ${cls.test}`} />
           </>
         ) : (
-          <div className={cn(split === "train" && "bg-purple-600", split === "valid" && "bg-sky-500", split === "test" && "bg-orange-500")} style={{ width: `${percentage}%` }} />
+          <div className={cn(split === "train" && "bg-purple-600 dark:bg-purple-400", split === "valid" && "bg-sky-500 dark:bg-sky-400", split === "test" && "bg-orange-500 dark:bg-orange-400")} style={{ width: `${percentage}%` }} />
         )}
       </div>
     </div>
@@ -263,14 +264,15 @@ export function DatasetAnalyticsView({
   error,
   onRegenerate,
   datasetId: propDatasetId,
+  projectSlug,
 }: DatasetAnalyticsViewProps) {
   const { t } = useTranslation("projects");
+  const navigate = useNavigate();
   const [classSplit, setClassSplit] = useState<"all" | "train" | "valid" | "test">("all");
   const [classSearch, setClassSearch] = useState("");
   const [classSort, setClassSort] = useState<"count-desc" | "count-asc" | "name-asc" | "name-desc">("count-desc");
   const [selectedClassFilter, setSelectedClassFilter] = useState<string | null>(null);
   const [gridSize, setGridSize] = useState(50);
-  const [showBoxes, setShowBoxes] = useState(false);
 
   const [scatterImageIds, setScatterImageIds] = useState<string[]>([]);
   const [heatmapImageIds, setHeatmapImageIds] = useState<string[]>([]);
@@ -417,7 +419,7 @@ export function DatasetAnalyticsView({
 
   return (
     <ScrollArea className="h-full">
-      <div className="sticky top-0 z-10 border-b border-[var(--outline-variant)] bg-card px-6 py-4 sm:py-5">
+      <div className="sticky top-0 z-10 bg-card px-6 py-4 sm:py-5">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-3">
             <i className="far fa-heart-pulse text-xl text-primary" />
@@ -453,10 +455,12 @@ export function DatasetAnalyticsView({
         </div>
 
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-          <div className="flex flex-col gap-3 border-b border-[var(--outline-variant)] p-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
             <SectionHeader title={t("analytics.classes")} info={t("analytics.classesInfo")} titleClassName="text-base" />
             <div className="flex gap-2">
-              <M3Button variant="outlined" size="sm" onClick={() => { }}>
+              <M3Button variant="outlined" size="sm" onClick={() => {
+                if (projectSlug) navigate(buildProjectSegmentHref(projectSlug, "versions"));
+              }}>
                 <i className="far fa-balance-scale-right" />
                 {t("analytics.rebalanceSplits")}
               </M3Button>
@@ -468,7 +472,7 @@ export function DatasetAnalyticsView({
           </div>
           <div className="flex flex-col gap-3 p-4">
             <SearchInput value={classSearch} onChange={handleClassSearchChange} placeholder={t("analytics.searchByClassName")} />
-            <div className="flex items-center justify-between border-b border-[var(--outline-variant)] pb-2">
+            <div className="flex items-center justify-between pb-2">
               <SegmentedControl<"all" | "train" | "valid" | "test"> items={splitItems} value={classSplit} onChange={setClassSplit} />
               <M3Button variant="outlined" size="sm" onClick={() => {
                 const next: Record<string, typeof classSort> = { "count-desc": "count-asc", "count-asc": "name-asc", "name-asc": "name-desc", "name-desc": "count-desc" };
@@ -487,7 +491,7 @@ export function DatasetAnalyticsView({
 
         {/* ─── Dimension Insights ─── */}
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
             <SectionHeader
               title={t("analytics.dimensionInsights")}
               info={t("analytics.dimensionInsightsInfo")}
@@ -586,68 +590,112 @@ export function DatasetAnalyticsView({
         </div>
 
         {/* ─── Annotation Heat Map ─── */}
-        <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4">
-            <SectionHeader title={t("analytics.annotationHeatmap")} info={t("analytics.heatmapInfo")} titleClassName="text-base" />
-            <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
+        <div className="itemCard">
+          <div className="header flex !flex-row justify-between">
+            <div className="headerInfo">
+              <div className="headerTitle">
+                <h3 className="heading">
+                  {t("analytics.annotationHeatmap")}
+                  <div className="relative inline-block">
+                    <div className="cursor-pointer">
+                      <div className="iconFrame text-purboflow hover:bg-tint isCircle sm !h-6 !w-6">
+                        <i className="far fa-info-circle" />
+                      </div>
+                    </div>
+                  </div>
+                </h3>
+              </div>
+              <p className="sectionDescription">{t("analytics.heatmapInfo")}</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="relative">
+                <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
+              </div>
+            </div>
+            <div className="flex gap-2" />
           </div>
 
-          <div className="flex flex-col gap-5 p-4 lg:flex-row lg:items-stretch">
-            <div className="flex flex-1 flex-col gap-3 min-w-0">
-              <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)]">
-                {heatmapChartRows.length > 0 ? (
-                  <HeatmapChart
-                    dataset={heatmapChartRows}
-                    height={380}
-                    gridSize={gridSize}
-                    onBrushSelect={(cells) => {
-                      const selectedCells = new Set(cells.map((c) => `${c.x},${c.y}`));
-                      const pts = data.scatterPoints;
-                      if (pts.length === 0 || !heatmapData) { setHeatmapImageIds([]); setHeatmapPresignUrls({}); return; }
-                      const widths = pts.map((p) => p.width);
-                      const heights = pts.map((p) => p.height);
-                      const minW = Math.min(...widths);
-                      const rangeW = (Math.max(...widths) - minW) || 1;
-                      const minH = Math.min(...heights);
-                      const rangeH = (Math.max(...heights) - minH) || 1;
-                      const cols = heatmapData.cols;
-                      const rows = heatmapData.rows;
-                      const matchingIds = pts
-                        .filter((p) => {
-                          const col = Math.min(Math.floor(((p.width - minW) / rangeW) * cols), cols - 1);
-                          const row = Math.min(Math.floor(((p.height - minH) / rangeH) * rows), rows - 1);
-                          return selectedCells.has(`${col},${row}`);
-                        })
-                        .map((p) => p.imageId)
-                        .filter((id): id is string => Boolean(id));
-                      if (matchingIds.length > 0) { void loadPresignUrls(matchingIds, "heatmap"); }
-                      else { setHeatmapImageIds([]); setHeatmapPresignUrls({}); }
-                    }}
-                  />
-                ) : (
-                  <div className="flex items-center justify-center bg-muted text-sm text-muted-foreground" style={{ height: 380 }}>{t("analytics.noAnnotationData")}</div>
+          <div className="flex gap-5 sm:flex-col md:flex-col lg:flex-row xl:flex-row 2xl:flex-row">
+            <div>
+              <div className="flex flex-col gap-2">
+                <div className="overflow-hidden rounded-lg border-1 border-gray-200 bg-white">
+                  {heatmapChartRows.length > 0 ? (
+                    <HeatmapChart
+                      dataset={heatmapChartRows}
+                      height={500}
+                      gridSize={gridSize}
+                      onBrushSelect={(cells) => {
+                        const selectedCells = new Set(cells.map((c) => `${c.x},${c.y}`));
+                        const pts = data.scatterPoints;
+                        if (pts.length === 0 || !heatmapData) { setHeatmapImageIds([]); setHeatmapPresignUrls({}); return; }
+                        const widths = pts.map((p) => p.width);
+                        const heights = pts.map((p) => p.height);
+                        const minW = Math.min(...widths);
+                        const rangeW = (Math.max(...widths) - minW) || 1;
+                        const minH = Math.min(...heights);
+                        const rangeH = (Math.max(...heights) - minH) || 1;
+                        const cols = heatmapData.cols;
+                        const rows = heatmapData.rows;
+                        const matchingIds = pts
+                          .filter((p) => {
+                            const col = Math.min(Math.floor(((p.width - minW) / rangeW) * cols), cols - 1);
+                            const row = Math.min(Math.floor(((p.height - minH) / rangeH) * rows), rows - 1);
+                            return selectedCells.has(`${col},${row}`);
+                          })
+                          .map((p) => p.imageId)
+                          .filter((id): id is string => Boolean(id));
+                        if (matchingIds.length > 0) { void loadPresignUrls(matchingIds, "heatmap"); }
+                        else { setHeatmapImageIds([]); setHeatmapPresignUrls({}); }
+                      }}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center" style={{ height: 500 }}>
+                      <div className="flex flex-col items-center justify-center gap-4">
+                        <i className="fa-light fa-grid-2 text-4xl text-tertiary" />
+                        <p className="m-0 max-w-sm text-center text-sm text-tertiary">{t("analytics.noAnnotationData")}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {heatmapData && (
+                  <div className="bodyCard !overflow-visible">
+                    <div className="flex flex-col gap-2">
+                      <div className="my-2 text-center text-sm">
+                        <b>{t("analytics.legendTitle")}</b>
+                        <div className="relative inline-block">
+                          <div className="cursor-pointer">
+                            <div className="iconFrame text-purboflow hover:bg-tint isCircle sm ml-2 !h-3 !w-3 text-center">
+                              <i className="far fa-info-circle" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="labels relative flex h-4 gap-2">
+                        <span className="absolute text-xs text-gray-500" style={{ left: "0%", transform: "translateX(0px)", whiteSpace: "nowrap" }}>Min ({heatmapData.legend.min})</span>
+                        <span className="absolute text-xs text-gray-500" style={{ left: "25%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>Q1 ({heatmapData.legend.q1})</span>
+                        <span className="absolute text-xs text-gray-500" style={{ left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>Median ({heatmapData.legend.median})</span>
+                        <span className="absolute text-xs text-gray-500" style={{ left: "75%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>Q3 ({heatmapData.legend.q3})</span>
+                        <span className="absolute text-xs text-gray-500" style={{ left: "100%", transform: "translateX(-100%)", whiteSpace: "nowrap" }}>Max ({heatmapData.legend.max})</span>
+                      </div>
+                      <div className="h-5 w-full rounded-lg border-1 border-gray-200" style={{ background: "linear-gradient(90deg, #ffffff 0%, #add8e6 25%, #3084ce 50%, #ff7f0e 75%, #d62728 100%)" }} />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button className="toggle custom-toggle-class" id="headlessui-switch-:r4m:" role="switch" type="button" tabIndex={0} aria-checked="false" data-headlessui-state="">
+                        <span className="sr-only">{t("analytics.showBoxes")}</span>
+                        <span aria-hidden="true" className="switch" />
+                      </button>
+                      <p className="!m-0 text-xs text-secondary">{t("analytics.showBoxes")}</p>
+                    </div>
+                  </div>
                 )}
               </div>
-              {heatmapData && (
-                <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] p-3">
-                  <div className="mb-2 text-center text-sm">
-                    <b className="text-foreground">{t("analytics.legendTitle")}</b>
-                  </div>
-                  <div className="relative mb-2 flex h-4 justify-between">
-                    {[`Min (${heatmapData.legend.min})`, `Q1 (${heatmapData.legend.q1})`, `Median (${heatmapData.legend.median})`, `Q3 (${heatmapData.legend.q3})`, `Max (${heatmapData.legend.max})`].map((label, i) => (
-                      <span key={label} className="absolute text-xs text-muted-foreground" style={{ left: i === 0 ? "0%" : i === 4 ? "100%" : `${i * 25}%`, transform: i === 0 ? "translateX(0)" : i === 4 ? "translateX(-100%)" : "translateX(-50%)", whiteSpace: "nowrap" }}>{label}</span>
-                    ))}
-                  </div>
-                  <div className="h-5 w-full rounded-[var(--radius-sm)] border border-[var(--outline-variant)]" style={{ background: "linear-gradient(90deg, #ffffff 0%, #add8e6 25%, #3084ce 50%, #ff7f0e 75%, #d62728 100%)" }} />
-                  <div className="mt-4 flex items-center gap-4">
-                    <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
-                    <Switch checked={showBoxes} onChange={setShowBoxes} label={t("analytics.showBoxes")} />
-                  </div>
-                </div>
-              )}
             </div>
 
-            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card flex flex-col">
+            <div className="selectedImages bodyCard max-h-[700px] flex-grow bg-white !p-0">
               <ImagePanel
                 imageIds={heatmapImageIds}
                 presignUrls={heatmapPresignUrls}
@@ -661,7 +709,7 @@ export function DatasetAnalyticsView({
 
         {/* ─── Histogram of Object Count by Image ─── */}
         <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
             <SectionHeader title={t("analytics.histogramOfObjectCount")} info={t("analytics.histogramInfo")} titleClassName="text-base" />
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>

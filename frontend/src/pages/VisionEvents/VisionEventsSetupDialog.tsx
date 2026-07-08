@@ -92,7 +92,7 @@ export function VisionEventsSetupDialog({
           <i className="fas fa-times text-sm" aria-hidden />
         </Button>
 
-        <div className="flex shrink-0 items-center gap-3 border-b border-border py-4 pl-6 pr-12">
+        <div className="flex shrink-0 items-center gap-3 py-4 pl-6 pr-12">
           <div className="flex items-center gap-1.5" aria-hidden>
             {STEPS.map((_, i) => (
               <span

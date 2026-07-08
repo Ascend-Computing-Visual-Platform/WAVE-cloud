@@ -74,7 +74,7 @@ function PageShell({ children, tab, onTabChange }: {
           </div>
         </div>
         {/* Tab 栏 */}
-        <div className="flex gap-0 border-b border-(--outline-variant) px-3">
+        <div className="flex gap-0 px-3">
           {(["overview", "search"] as const).map((tabId) => (
             <button
               key={tabId}

@@ -30,7 +30,7 @@ export function WorkflowOutputInputsSidePanel({
       )}
     >
       <div className="workflow-output-inputs-panel flex w-[280px] max-h-[min(70vh,800px)] flex-col overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-card shadow-lg dark:border-border dark:bg-card">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--outline-variant)] px-3 py-3 pb-2.5 dark:border-border/60">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3 pb-2.5 dark:border-border/60">
           <div className="text-sm font-semibold text-foreground dark:text-foreground">
             {t("outputNode.sidePanelTitle", { count: totalCount })}
           </div>

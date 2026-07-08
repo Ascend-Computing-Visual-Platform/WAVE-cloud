@@ -152,9 +152,9 @@ export function SplitStatCards({
   const total = trainCount + validCount + testCount || 1;
 
   const items = [
-    { label: "训练集", count: trainCount, badge: "bg-yellow-500 text-white" },
-    { label: "验证集", count: validCount, badge: "bg-sky-400 text-white" },
-    { label: "测试集", count: testCount, badge: "bg-purple-400 text-white" },
+    { label: "训练集", count: trainCount, badge: "bg-yellow-500 text-white dark:bg-yellow-600" },
+    { label: "验证集", count: validCount, badge: "bg-sky-400 text-white dark:bg-sky-500" },
+    { label: "测试集", count: testCount, badge: "bg-purple-400 text-white dark:bg-purple-500" },
   ] as const;
 
   return (

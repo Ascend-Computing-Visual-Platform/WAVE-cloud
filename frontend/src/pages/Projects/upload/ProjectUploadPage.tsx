@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { ProjectSummary } from "@/types/workspace";
 import {
   EmptyUploadDropzone,
   ProjectUploadFilesPanel,
@@ -74,7 +73,7 @@ export function ProjectUploadPage() {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
+  const { project, loading, routeQuery } = useResolveProject(projectSlug);
   const { pendingFiles, importingCount, uploadPhase, batchName } = useProjectUpload(projectSlug);
 
   const [tags, setTags] = useState("");
@@ -87,15 +86,11 @@ export function ProjectUploadPage() {
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
 
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
   const resolvedProject = useMemo(
-    () => (project ? { ...project, ...metaPatch } : null),
-    [project, metaPatch],
+    () => (project ? { ...project } : null),
+    [project],
   );
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   const hasFiles = pendingFiles.length > 0 || importingCount > 0 || uploadPhase === "uploading";
 

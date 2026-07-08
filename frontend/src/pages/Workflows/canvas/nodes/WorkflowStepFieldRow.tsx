@@ -72,7 +72,7 @@ export function WorkflowStepFieldRow({
           <label className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span className="flex items-center gap-1">
               {field.label}
-              {required ? <span className="ml-1 text-pink-800">*</span> : null}
+              {required ? <span className="ml-1 text-pink-800 dark:text-pink-300">*</span> : null}
               {fieldHint ? <InfoIcon content={fieldHint} /> : null}
             </span>
           </label>
@@ -125,7 +125,7 @@ export function WorkflowStepFieldRow({
       <label className="mb-1.5 flex cursor-help items-center justify-between text-xs font-medium text-muted-foreground">
         <span className="flex min-w-0 items-center gap-1">
           {field.label}
-          {required ? <span className="ml-1 text-pink-800">*</span> : null}
+          {required ? <span className="ml-1 text-pink-800 dark:text-pink-300">*</span> : null}
           {fieldHint ? <InfoIcon content={fieldHint} /> : null}
         </span>
         {"icon" in field && field.icon ? (
@@ -171,7 +171,7 @@ export function WorkflowStepFieldRow({
                 "flex h-8 w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 text-left text-xs transition-colors duration-200",
                 value
                   ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
-                  : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted",
+                  : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted dark:border-pink-400",
               )}
               onClick={() => setModelDialogOpen(true)}
             >
@@ -195,11 +195,11 @@ export function WorkflowStepFieldRow({
                   <i className="far fa-copy text-xs" aria-hidden />
                 </span>
               ) : (
-                <i className="far fa-pencil ml-1 text-xs text-pink-700" aria-hidden />
+                <i className="far fa-pencil ml-1 text-xs text-pink-700 dark:text-pink-400" aria-hidden />
               )}
             </button>
             {!value ? (
-              <p className="mt-1 text-[11px] text-pink-800">{t("requiredInputMissing")}</p>
+              <p className="mt-1 text-[11px] text-pink-800 dark:text-pink-300">{t("requiredInputMissing")}</p>
             ) : null}
             <ModelSelectDialog
               open={modelDialogOpen}

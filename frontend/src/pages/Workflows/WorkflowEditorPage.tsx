@@ -62,7 +62,7 @@ export function WorkflowEditorPage() {
     <div className="h-[100dvh] w-full overflow-hidden bg-background md:h-full">
       <div className="flex h-full w-full flex-col md:flex-row">
         {/* Mobile top sticky bar */}
-        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2">
+        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between bg-background px-3 py-2">
           <div className="flex items-center gap-3">
             <Button
               type="button"

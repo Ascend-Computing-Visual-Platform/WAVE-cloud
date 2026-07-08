@@ -167,7 +167,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
       )}
       onPointerDown={beginNodePointerGesture}
     >
-      <div className="flex items-start justify-between border-b border-border/60 p-3">
+      <div className="flex items-start justify-between p-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted dark:bg-muted">
             <i

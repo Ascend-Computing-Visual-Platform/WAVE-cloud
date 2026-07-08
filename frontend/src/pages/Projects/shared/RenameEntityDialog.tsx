@@ -53,7 +53,7 @@ export function RenameEntityDialog({
           "rounded-[var(--radius-lg)] border-[var(--outline-variant)] bg-card shadow-xl",
         )}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--outline-variant)] px-6 py-5">
+        <div className="flex items-center justify-between gap-3 px-6 py-5">
           <DialogTitle className="m-0 flex flex-1 items-center gap-3 pr-6 text-lg font-semibold text-foreground">
             <i className={cn(iconClassName, "text-muted-foreground")} aria-hidden />
             <span className="flex-1">{t(titleKey)}</span>
@@ -62,7 +62,7 @@ export function RenameEntityDialog({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="size-6 shrink-0 rounded-full text-muted-foreground shadow-none hover:bg-red-500/10 hover:text-red-500"
+            className="size-6 shrink-0 rounded-full text-muted-foreground shadow-none hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-400/20 dark:hover:text-red-300"
             aria-label={tc("close")}
             onClick={() => handleOpenChange(false)}
           >

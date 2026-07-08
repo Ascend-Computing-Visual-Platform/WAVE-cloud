@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* 让 dark: 前缀跟随 html.dark 而不是系统 prefers-color-scheme */
+@custom-variant dark (&:where(.dark, .dark *));
 @import "tw-animate-css";
 @import "./styles/tokens.css";
 @import "./styles/shell-nav.css";
@@ -507,4 +509,12 @@ i.fa-solid,
 [data-chart-source-type="G2Plot"] canvas,
 .g2plot canvas {
   display: block;
+}
+
+/* Models empty-state gradient — matches Roboflow purple/blue radial */
+.models-empty-gradient {
+  background:
+    radial-gradient(circle at center top, color-mix(in srgb, var(--primary) 22%, transparent), transparent 38%),
+    radial-gradient(circle at left bottom, color-mix(in srgb, #3b82f6 15%, transparent), transparent 30%),
+    linear-gradient(var(--background) 0%, var(--card) 100%);
 }
