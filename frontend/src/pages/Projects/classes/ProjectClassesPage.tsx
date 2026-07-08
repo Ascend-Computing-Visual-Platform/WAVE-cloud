@@ -13,7 +13,6 @@ import {
 import { cn } from "@/lib/utils";
 import { useResolveProject } from "../shared/useResolveProject";
 import { useProjectDataset } from "../shared/useProjectDataset";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import { buildProjectSegmentHref, buildProjectsListHref } from "../shared/projectRouteQuery";
 import type { ProjectSummary } from "@/types/workspace";
 import type { ProjectTypeId } from "../shared/projectTypes";
@@ -148,20 +147,7 @@ export function ProjectClassesPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="classes"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
         <div className="shrink-0 border-b border-[var(--divider)] px-6 py-5">
           <div className="flex items-center justify-between">
@@ -312,7 +298,6 @@ export function ProjectClassesPage() {
             )}
           </div>
         </ScrollAreaFill>
-      </div>
-    </div>
+    </main>
   );
 }

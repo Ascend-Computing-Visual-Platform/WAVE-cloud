@@ -61,7 +61,6 @@ services:
       # 仅 Vite 开发服务器代理目标（容器内服务名）
       VITE_DEV_PROXY_TARGET: http://api:5000
       VITE_USE_MOCK: "false"
-    # 开发：API 容器启动后即可起 Vite；代理会在 API 就绪后自动连通
     depends_on:
       api:
         condition: service_started
