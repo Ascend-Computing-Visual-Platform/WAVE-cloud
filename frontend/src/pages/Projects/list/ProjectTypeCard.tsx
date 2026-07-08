@@ -16,7 +16,7 @@ export function ProjectTypeCard({
     <div className="mb-3 px-1">
       <button
         type="button"
-        className="flex w-full transform cursor-pointer flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card p-3 transition-colors duration-200 hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]"
+        className="flex w-full transform cursor-pointer flex-col gap-2 rounded-[var(--radius-md)] bg-[var(--surface-container)] p-3 transition-colors duration-200 hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]"
         aria-label={`创建 ${option.label} 项目`}
         onClick={() => onClick(option)}
       >

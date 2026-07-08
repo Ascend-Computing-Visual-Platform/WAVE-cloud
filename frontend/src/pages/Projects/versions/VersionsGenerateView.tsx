@@ -322,7 +322,7 @@ export function VersionsGenerateView({
                           interactive
                           padding={false}
                           className={cn(
-                            "gap-2 rounded-none border-0 border-b border-border shadow-none last:border-b-0",
+                            "gap-2 rounded-none border-0 border-b border-[var(--divider)] shadow-none last:border-b-0",
                             selected && "bg-primary/5",
                           )}
                           onClick={() => handleSelectVersion(ver.id)}
@@ -424,7 +424,7 @@ export function VersionsGenerateView({
                         {dataset.images.slice(0, 12).map((img) => (
                           <span
                             key={img.id}
-                            className="block size-[4.5rem] shrink-0 overflow-hidden rounded-md border border-border bg-muted"
+                            className="block size-[4.5rem] shrink-0 overflow-hidden rounded-md bg-[var(--surface-container)] "
                           >
                             <img src={img.previewUrl} alt={img.name} title={img.name} className="size-full object-cover" />
                           </span>

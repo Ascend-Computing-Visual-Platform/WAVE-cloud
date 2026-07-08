@@ -10,7 +10,7 @@ export function BboxConfigField({ field, value, onChange }: StepFieldComponentPr
     <div className="space-y-1.5">
       <textarea
         className={cn(
-          "nodrag nowheel min-h-[72px] w-full resize-y rounded-lg border border-border bg-background px-2.5 py-2",
+          "nodrag nowheel min-h-[72px] w-full resize-y rounded-lg bg-background px-2.5 py-2",
           "font-mono text-xs text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-ring",
         )}
         value={value || "{}"}

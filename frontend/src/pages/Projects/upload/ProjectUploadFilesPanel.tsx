@@ -700,7 +700,7 @@ export function EmptyUploadDropzone({
           ].map((f) => (
             <div
               key={f.title}
-              className="flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-3 py-2 text-left"
+              className="flex flex-col gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-container)] px-3 py-2 text-left"
             >
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <i className={cn("far fa-fw text-primary", f.icon)} aria-hidden />

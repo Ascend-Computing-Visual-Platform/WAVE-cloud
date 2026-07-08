@@ -47,7 +47,7 @@ export function DatePicker({
             />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0 shadow-none">
+        <PopoverContent align="start"           className="w-auto p-0">
           <Calendar
             selected={value}
             minDate={minDate}

@@ -354,7 +354,7 @@ export function ProjectsWorkspaceView({
                         {hasFolders ? (
                           <div data-react="ProjectGroupList" data-parent={currentGroupId ?? undefined}>
                             <div className="relative">
-                              <div className="groupList grid grid-cols-2 gap-6 p-1 xl:grid-cols-3">
+                              <div className="groupList grid grid-cols-2 gap-6 p-2 xl:grid-cols-3">
                                 {displayFolders.map((folder) => (
                                   <FolderCard
                                     key={folder.id}
@@ -371,7 +371,7 @@ export function ProjectsWorkspaceView({
                         {hasProjects ? (
                           <div id="projectList">
                             <div>
-                              <div className="projectList mb-6 grid w-full grid-cols-2 gap-6 p-1 xl:grid-cols-3">
+                              <div className="projectList mb-6 grid w-full grid-cols-2 gap-6 p-2 xl:grid-cols-3">
                                 {filteredProjects.map((p) => (
                                   <ProjectTile
                                     key={p.id}

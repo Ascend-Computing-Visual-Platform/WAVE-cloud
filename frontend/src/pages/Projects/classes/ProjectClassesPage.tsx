@@ -163,7 +163,7 @@ export function ProjectClassesPage() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 border-b border-border px-6 py-5">
+        <div className="shrink-0 border-b border-[var(--divider)] px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <i className="far fa-list-ol text-xl text-foreground" aria-hidden />
@@ -184,7 +184,7 @@ export function ProjectClassesPage() {
                     <i className="far fa-chevron-down text-[10px] opacity-50" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44 rounded-[var(--radius-lg)] bg-popover p-1.5 shadow-md">
+                <DropdownMenuContent align="end" className="w-44 rounded-[var(--radius-lg)] bg-[var(--surface-container-highest)] p-1.5">
                   <button
                     type="button"
                     className={cn(
@@ -232,10 +232,10 @@ export function ProjectClassesPage() {
         <ScrollAreaFill className="min-h-0 flex-1">
           <div className="p-6">
             {classes.length > 0 ? (
-              <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card">
+              <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)]">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-border bg-muted/50">
+                    <tr className="border-b border-[var(--divider)] bg-muted/50">
                       <th className="w-16 px-4 py-3 text-left">
                         <span className="text-xs font-medium text-muted-foreground">{t("classesPage.color")}</span>
                       </th>
@@ -261,7 +261,7 @@ export function ProjectClassesPage() {
                     {classes.map((cls) => (
                       <tr
                         key={cls.name}
-                        className="border-b border-border transition-colors hover:bg-[var(--state-hover)] last:border-b-0"
+                        className="border-b border-[var(--divider)] transition-colors hover:bg-[var(--state-hover)] last:border-b-0"
                       >
                         <td className="px-4 py-3">
                           <div
@@ -290,7 +290,7 @@ export function ProjectClassesPage() {
                 </table>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-border bg-muted/50 px-6 py-16 text-center">
+              <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container)]/50 px-6 py-16 text-center">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                   <i className="far fa-list-ol text-xl text-muted-foreground/60" aria-hidden />
                 </div>

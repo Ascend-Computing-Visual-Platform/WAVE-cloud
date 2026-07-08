@@ -42,7 +42,7 @@ export const DatasetImageCard = memo(function DatasetImageCard({
         <button
           type="button"
           title={t("datasetPage.searchSimilar")}
-          className="m3-dataset-similar-btn absolute left-4 top-4 z-30 flex size-6 cursor-pointer items-center justify-center rounded-md border border-[var(--outline-variant)] bg-card text-foreground transition hover:bg-[var(--state-hover)]"
+          className="m3-dataset-similar-btn absolute left-4 top-4 z-30 flex size-6 cursor-pointer items-center justify-center rounded-md bg-[var(--surface-container)] text-foreground transition hover:bg-[var(--state-hover)]"
           onClick={(e) => {
             e.stopPropagation();
             toast.info(`${t("datasetPage.searchSimilar")} - 正在查找与 "${image.name}" 相似的图片...`);
@@ -56,7 +56,7 @@ export const DatasetImageCard = memo(function DatasetImageCard({
             <label className="flex cursor-pointer items-center" aria-label={t("datasetPage.selectImage", { name: image.name })}>
               <span
                 className={cn(
-                  "group relative flex size-6 items-center justify-center overflow-hidden rounded-md border border-[var(--outline-variant)] bg-card shadow-sm transition hover:bg-[var(--state-hover)]",
+                  "group relative flex size-6 items-center justify-center overflow-hidden rounded-md bg-[var(--surface-container)] shadow-sm transition hover:bg-[var(--state-hover)]",
                   selected && "border-primary bg-primary/10",
                 )}
               >

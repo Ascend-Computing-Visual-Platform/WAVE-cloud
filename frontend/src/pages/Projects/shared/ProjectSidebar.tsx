@@ -5,6 +5,8 @@ import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Chip } from "@/components/ui/chip";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
 import { pe } from "./projectM3Classes";
@@ -185,9 +187,11 @@ export function ProjectSidebar({
     ? (folderBack.folderName ?? t("folder.currentFolder"))
     : (workspaceDisplayName ?? t("backToProjects"));
   const resolvedProjectId = projectId ?? projectSlug;
+  const isMobile = useIsMobile();
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
-  return (
-    <aside className={pe.sidebarAside}>
+  const sidebarContent = (
+    <>
       <header className={pe.sidebarHeader}>
         <Link id="projectBackLink" to={backHref} className={pe.sidebarWorkspaceBack}>
           <span className={cn(pe.sidebarNavIcon, pe.sidebarNavIconIdle)} aria-hidden>
@@ -257,6 +261,37 @@ export function ProjectSidebar({
         />
         </nav>
       </ScrollAreaFill>
-    </aside>
+    </>
   );
+
+  if (isMobile) {
+    return (
+      <>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 bg-[var(--surface-container-low)] px-4 py-3 text-sm font-medium text-foreground md:hidden"
+          onClick={() => setMobileDrawerOpen(true)}
+          aria-label={t("sidebar.openSidebar")}
+        >
+          <i className="far fa-bars text-base text-muted-foreground" aria-hidden />
+          <span className="truncate">{projectName}</span>
+        </button>
+        <Sheet open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
+          <SheetContent
+            side="left"
+            variant="drawer"
+            showCloseButton={false}
+            className="w-[min(300px,85vw)] p-0 gap-0"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{projectName}</SheetTitle>
+            </SheetHeader>
+            {sidebarContent}
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  }
+
+  return <aside className={pe.sidebarAside}>{sidebarContent}</aside>;
 }

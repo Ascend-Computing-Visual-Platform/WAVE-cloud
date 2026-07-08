@@ -219,7 +219,7 @@ export function ImageBrowseLayout({
                 {t("datasetPage.howToSearch")}
               </Button>
               {showSearchHelp ? (
-                <div className="absolute left-0 top-full z-50 mt-1 w-80 rounded-lg border border-[var(--outline-variant)] bg-card p-4 shadow-lg">
+                <div className="absolute left-0 top-full z-50 mt-1 w-80 rounded-lg bg-[var(--surface-container)] p-4 shadow-lg">
                   <p className="mb-2 text-sm font-medium">{t("datasetPage.howToSearch")}</p>
                   <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
                     <li>输入文件名关键词搜索图片</li>
@@ -518,7 +518,7 @@ export function ImageBrowseLayout({
               <div className="m3-dataset-selection-bar">
                 <div className="flex flex-row flex-wrap items-center gap-3">
                   <label className="flex cursor-pointer select-none items-center">
-                    <span className="relative flex size-6 items-center justify-center overflow-hidden rounded-md border border-[var(--outline-variant)] bg-card shadow-sm">
+                    <span className="relative flex size-6 items-center justify-center overflow-hidden rounded-md bg-[var(--surface-container)] shadow-sm">
                       <i
                         className={cn(
                           "far fa-check text-xs",

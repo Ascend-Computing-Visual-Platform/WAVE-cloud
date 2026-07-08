@@ -23,7 +23,7 @@ const IMAGE_REF_DROP_ZONE =
   "nodrag drop-zone-base flex min-h-[2.75rem] w-full items-center rounded-lg px-2 transition-all duration-200";
 
 const IMAGE_REF_PLACEHOLDER =
-  "flex h-7 w-full items-center rounded-full border border-dashed border-border bg-blue-50 px-3 text-xs text-muted-foreground dark:bg-blue-900/20";
+  "flex h-7 w-full items-center rounded-full border border-dashed border-[var(--outline-variant)] bg-blue-50 px-3 text-xs text-muted-foreground dark:bg-blue-900/20";
 
 function formatRefDisplayLabel(ref: string): string {
   const trimmed = ref.trim();
@@ -170,8 +170,8 @@ export function WorkflowStepFieldRow({
               className={cn(
                 "flex h-8 w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 text-left text-xs transition-colors duration-200",
                 value
-                  ? "border-border bg-card text-foreground hover:border-muted-foreground/40 hover:bg-muted"
-                  : "border-pink-500 bg-card text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted",
+                  ? "bg-[var(--surface-container)] text-foreground hover:bg-[var(--state-hover)]"
+                  : "border-destructive/60 bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)]",
               )}
               onClick={() => setModelDialogOpen(true)}
             >
