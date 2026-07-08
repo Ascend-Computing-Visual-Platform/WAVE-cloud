@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { listModels, presignModelDownload, uploadModelFile } from "@/api/models";
 import type { ModelFileItem } from "@/types/api";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { LineTabs } from "@/components/ui/line-tabs";
@@ -56,7 +54,6 @@ async function copyText(text: string) {
 export function ModelsPage() {
   const { t } = useTranslation("models");
   const { t: tc } = useTranslation("common");
-  const navigate = useNavigate();
 
   const [tab, setTab] = useState<TabId>("myModels");
   const [items, setItems] = useState<ModelFileItem[]>([]);
