@@ -27,8 +27,8 @@ export function Switch({ checked, onChange, label, className }: SwitchProps) {
           className={cn(
             "pointer-events-none inline-block size-4 rounded-full shadow-sm transition-all duration-200 ease-in-out",
             checked
-              ? "translate-x-[22px] bg-white"
-              : "translate-x-0.5 bg-white",
+              ? "translate-x-[22px] bg-card"
+              : "translate-x-0.5 bg-card",
           )}
         />
       </button>
