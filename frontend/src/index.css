@@ -203,6 +203,13 @@ i.fa-solid,
   }
 }
 
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-3%, 2%) scale(1.03); }
+  50% { transform: translate(2%, -3%) scale(0.97); }
+  75% { transform: translate(3%, 1%) scale(1.02); }
+}
+
 @keyframes panelSlideIn {
   from {
     transform: translateX(-100%);
@@ -252,31 +259,31 @@ i.fa-solid,
   }
 }
 
-/* Workflow editor — M3 surfaces */
+/* Workflow editor — M3 surfaces (tonal elevation, no borders) */
 @layer components {
   .workflow-surface {
-    @apply rounded-lg border border-border bg-card text-card-foreground shadow-none;
+    @apply rounded-lg bg-[var(--surface-container)] text-card-foreground shadow-none;
   }
   .workflow-surface-interactive {
-    @apply rounded-lg border border-border bg-card text-card-foreground shadow-none transition-colors duration-200 hover:border-primary/30 hover:bg-[var(--state-hover)];
+    @apply rounded-lg bg-[var(--surface-container)] text-card-foreground shadow-none transition-colors duration-200 hover:bg-[var(--state-hover)];
   }
   .workflow-panel {
-    @apply overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card/95 shadow-none backdrop-blur-md;
+    @apply overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)]/95 shadow-none backdrop-blur-md;
   }
   .workflow-toolbar {
-    @apply flex items-center gap-1 rounded-[var(--radius-lg)] border border-border bg-card px-2 py-1.5 shadow-none;
+    @apply flex items-center gap-1 rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] px-2 py-1.5 shadow-none;
   }
   .workflow-icon-btn {
     @apply flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40;
   }
   .workflow-toolbar-divider {
-    @apply mx-1 h-5 w-px shrink-0 bg-border;
+    @apply mx-1 h-5 w-px shrink-0 bg-[var(--divider)];
   }
   .workflow-canvas-shell {
     @apply relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-row overflow-hidden bg-background;
   }
   .workflow-canvas-area {
-    @apply relative min-h-0 min-w-0 flex-1 border-t border-border bg-muted;
+    @apply relative min-h-0 min-w-0 flex-1 bg-[var(--surface-container)];
   }
   .workflow-canvas-area .react-flow {
     width: 100%;
@@ -348,10 +355,10 @@ i.fa-solid,
       );
   }
   .workflow-segment-active {
-    @apply bg-card text-foreground shadow-none ring-1 ring-border;
+    @apply bg-[var(--surface-container)] text-foreground shadow-none;
   }
   .chip.text.purple {
-    @apply inline-flex items-center rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-violet-200/80 dark:bg-secondary dark:text-secondary-foreground dark:ring-border;
+    @apply inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground;
   }
   .workflow-preview-scroll {
     scrollbar-color: rgb(196 181 253) rgb(241 245 249);

@@ -97,7 +97,7 @@ export function ProjectOverviewDialog({
         showCloseButton={false}
         className={cn(
           "gap-0 overflow-hidden p-0 sm:max-w-lg",
-          "rounded-[var(--radius-lg)] border-[var(--outline-variant)] bg-card shadow-xl",
+          "rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-xl",
         )}
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--outline-variant)] px-6 py-5">

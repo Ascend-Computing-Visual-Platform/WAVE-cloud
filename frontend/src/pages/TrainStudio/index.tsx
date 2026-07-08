@@ -293,7 +293,7 @@ export function TrainStudioPanel({
                     ))}
                   </select>
                 </Field>
-                <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
+                <div className="rounded-md bg-[var(--surface-container)] /30 p-3 text-sm">
                   {renderYoloCheck(yoloCheck, t)}
                 </div>
               </div>
@@ -513,7 +513,7 @@ export function TrainStudioPanel({
               {pipeline ? (
                 <div className="space-y-2">
                   {pipeline.steps.map((step, index) => (
-                    <div key={step.id} className="rounded-md border border-border p-3">
+                    <div key={step.id} className="rounded-md bg-[var(--surface-container)] p-3">
                       <div className="flex items-center gap-2">
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                           {index + 1}
@@ -593,7 +593,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+    <section className="rounded-lg bg-[var(--surface-container)] p-4 shadow-none">
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
         <i className={`fa-solid ${icon} text-primary`} />
         {title}
@@ -632,7 +632,7 @@ function ToggleBox({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border p-3">
+    <div className="rounded-md bg-[var(--surface-container)] p-3">
       <label className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
         <span>{title}</span>
         <input
@@ -664,7 +664,7 @@ function StatusBanner({ tone, lines }: { tone: "error" | "warn"; lines: string[]
 
 function EmptyLine({ text }: { text: string }) {
   return (
-    <div className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
+    <div className="rounded-md border border-dashed border-[var(--outline-variant)] p-4 text-sm text-muted-foreground">
       {text}
     </div>
   );
@@ -698,14 +698,14 @@ function renderYoloCheck(check: YoloDatasetCheck | null, t: ReturnType<typeof us
 const primaryButton =
   "inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm disabled:opacity-60";
 const secondaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm disabled:opacity-60";
+  "inline-flex h-10 items-center gap-2 rounded-md bg-[var(--surface-container)] px-4 text-sm font-medium shadow-sm disabled:opacity-60";
 const inputClass =
   "h-10 rounded-md border border-input bg-background px-3 text-sm outline-none focus:border-primary";
 const tile =
-  "flex min-h-28 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left transition hover:border-primary/60";
+  "flex min-h-28 flex-col gap-2 rounded-lg bg-[var(--surface-container)] p-3 text-left transition hover:border-primary/60";
 const selectedTile =
   "flex min-h-28 flex-col gap-2 rounded-lg border border-primary bg-primary/10 p-3 text-left transition";
 const chipClass =
-  "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm";
+  "inline-flex h-9 items-center gap-2 rounded-full bg-[var(--surface-container)] px-3 text-sm";
 const artifactClass =
   "rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground";

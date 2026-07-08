@@ -35,6 +35,7 @@ export function MobileNavDrawer({
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent
         side="left"
+        variant="drawer"
         showCloseButton={false}
         aria-describedby={undefined}
         className="shell-mobile-drawer w-[min(100%,280px)] border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground md:hidden"

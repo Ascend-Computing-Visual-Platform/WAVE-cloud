@@ -107,7 +107,7 @@ function BatchImageNavigator({
   const canNext = imageIndex < images.length - 1;
 
   return (
-    <div className="mb-2 flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-2 py-1.5">
+    <div className="mb-2 flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--surface-container)] px-2 py-1.5">
       <Button
         type="button"
         variant="ghost"

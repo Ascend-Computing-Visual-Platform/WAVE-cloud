@@ -100,7 +100,7 @@ export function WorkspacePlanBillingTab() {
         }
       />
 
-      <Card className="gap-6">
+      <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold text-foreground">{t("planBilling")}</h2>
           <p className="text-sm text-muted-foreground">{t("planBillingDesc")}</p>

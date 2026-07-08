@@ -4,8 +4,8 @@ import { useWorkflowCanvasActions } from "../useWorkflowCanvasActions";
 
 function GhostBlockSkeleton() {
   return (
-    <div className="ghost-node-drag-handle w-[280px] cursor-grab overflow-hidden rounded-lg border border-border bg-card shadow-none active:cursor-grabbing">
-      <div className="border-b border-border p-3">
+    <div className="ghost-node-drag-handle w-[280px] cursor-grab overflow-hidden rounded-lg bg-[var(--surface-container)] shadow-none active:cursor-grabbing">
+      <div className="border-b border-[var(--divider)] p-3">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-muted">
             <i className="far fa-plus text-lg text-muted-foreground" aria-hidden />

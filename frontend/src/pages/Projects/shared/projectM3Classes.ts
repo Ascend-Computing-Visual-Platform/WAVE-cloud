@@ -34,7 +34,7 @@ export const pe = {
     "border-transparent bg-secondary text-secondary-foreground",
   /** 项目内导航抽屉 */
   sidebarAside:
-    "hidden h-full min-h-0 w-full shrink-0 flex-col border-r border-[var(--outline-variant)] bg-[var(--surface-container-low)] md:flex md:w-[200px] lg:w-[220px]",
+    "hidden h-full min-h-0 w-full shrink-0 flex-col bg-[var(--surface-container-low)] md:flex md:w-[200px] lg:w-[220px]",
   sidebarHeader:
     "flex shrink-0 flex-col gap-3 bg-[var(--surface-container-low)] p-3",
   sidebarWorkspaceBack:

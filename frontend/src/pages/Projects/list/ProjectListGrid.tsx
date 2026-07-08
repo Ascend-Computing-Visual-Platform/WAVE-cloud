@@ -38,7 +38,7 @@ export function ProjectListGrid({
 
           <div>
 
-            <div className="projectList mb-6 grid w-full grid-cols-2 gap-6 p-1 xl:grid-cols-3">
+            <div className="projectList mb-6 grid w-full grid-cols-2 gap-6 p-2 xl:grid-cols-3">
 
               {projects.map((p) => (
 
@@ -88,7 +88,7 @@ export function ProjectListGridSkeleton({ showFolders = true }: { showFolders?: 
 
             <div className="relative">
 
-              <div className="groupList grid grid-cols-2 gap-6 p-1 xl:grid-cols-3">
+              <div className="groupList grid grid-cols-2 gap-6 p-2 xl:grid-cols-3">
 
                 <FolderCardSkeleton />
 
@@ -106,7 +106,7 @@ export function ProjectListGridSkeleton({ showFolders = true }: { showFolders?: 
 
           <div>
 
-            <div className="projectList mb-6 grid w-full grid-cols-2 gap-6 p-1 xl:grid-cols-3">
+            <div className="projectList mb-6 grid w-full grid-cols-2 gap-6 p-2 xl:grid-cols-3">
 
               <ProjectTileSkeleton />
 

@@ -204,10 +204,10 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
                 />
               ))}
               {hasAdvanced ? (
-                <div className="border-t border-border/60 pt-3">
+                <div className="border-t border-[var(--divider)]/60 pt-3">
                   <button
                     type="button"
-                    className="flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                    className="flex h-8 w-full items-center justify-center gap-2 rounded-lg bg-[var(--surface-container)] px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                     onClick={() => setShowAdvanced((v) => !v)}
                   >
                     <i
@@ -225,7 +225,7 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
           ) : null}
 
           {showSelectedChrome && outputRefs.length > 0 ? (
-            <div className="nodrag flex flex-col gap-1.5 border-t border-border/60 pt-2">
+            <div className="nodrag flex flex-col gap-1.5 border-t border-[var(--divider)]/60 pt-2">
               <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                 {t("outputs")}
               </span>

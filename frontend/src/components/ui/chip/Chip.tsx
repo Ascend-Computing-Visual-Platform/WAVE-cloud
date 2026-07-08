@@ -14,7 +14,7 @@ export function Chip({
   const resolved = color === "purple" ? "accent" : color;
   const colors =
     resolved === "accent"
-      ? "bg-secondary text-secondary-foreground ring-1 ring-border"
+      ? "bg-secondary text-secondary-foreground"
       : "bg-muted text-muted-foreground";
   return (
     <span

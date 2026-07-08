@@ -126,7 +126,7 @@ export function WorkflowsListPage() {
             <span>{creating ? "创建中…" : "创建工作流"}</span>
           </Button>
           <div
-            className="ml-auto inline-flex rounded-full border border-border bg-muted/40 p-0.5"
+            className="ml-auto inline-flex rounded-full bg-[var(--surface-container)] /40 p-0.5"
             role="group"
             aria-label="视图切换"
           >
