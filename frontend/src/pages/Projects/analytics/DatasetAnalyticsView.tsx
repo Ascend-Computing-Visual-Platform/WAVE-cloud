@@ -459,7 +459,7 @@ export function DatasetAnalyticsView({
             <SectionHeader title={t("analytics.classes")} info={t("analytics.classesInfo")} titleClassName="text-base" />
             <div className="flex gap-2">
               <M3Button variant="outlined" size="sm" onClick={() => {
-                if (projectSlug) navigate(buildProjectSegmentHref(projectSlug, "versions"));
+                if (projectSlug) { void navigate(buildProjectSegmentHref(projectSlug, "versions")); }
               }}>
                 <i className="far fa-balance-scale-right" />
                 {t("analytics.rebalanceSplits")}
