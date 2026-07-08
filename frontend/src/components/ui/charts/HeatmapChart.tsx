@@ -57,7 +57,7 @@ export function HeatmapChart({
       tooltip: {
         fields: ["x", "y"],
         formatter: (datum: Record<string, unknown>) => {
-          const real = realValueMap.get(`${datum["x"]},${datum["y"]}`) ?? 0;
+          const real = realValueMap.get(`${String(datum["x"])},${String(datum["y"])}`) ?? 0;
           return {
             name: "count",
             value: real,
