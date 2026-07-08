@@ -11,20 +11,13 @@ export type HeatmapChartRow = {
 export type HeatmapChartProps = {
   dataset: readonly HeatmapChartRow[];
   height?: number;
-  /** Grid size (e.g. 50 = 50x50) — used as a display hint */
   gridSize?: number;
-  /** Called when user drag-selects cells on the heatmap */
   onBrushSelect?: (cells: HeatmapChartRow[]) => void;
   className?: string;
 };
 
-const HEATMAP_COLORS = [
-  "#ffffff",
-  "#add8e6",
-  "#3084ce",
-  "#ff7f0e",
-  "#d62728",
-];
+/** White (0) → light blue → medium blue → orange → red (high) */
+const HEATMAP_COLORS = ["#f7fbff", "#c6dbef", "#6baed6", "#fdae61", "#d73027"];
 
 export function HeatmapChart({
   dataset,
@@ -39,14 +32,38 @@ export function HeatmapChart({
     const el = containerRef.current;
     if (!el || dataset.length === 0) return;
 
+    // Build lookup for real (untransformed) values
+    const realValueMap = new Map<string, number>();
+    for (const d of dataset) {
+      realValueMap.set(`${d.x},${d.y}`, d.value);
+    }
+
+    // log1p for smooth color distribution; keep real values for tooltip
+    const logData = dataset.map((d) => ({
+      x: d.x,
+      y: d.y,
+      value: Math.log1p(d.value),
+      _real: d.value,
+    }));
+
     const plot = new Heatmap(el, {
-      data: [...dataset],
+      data: logData,
       xField: "x",
       yField: "y",
       colorField: "value",
       height,
       color: HEATMAP_COLORS,
       legend: false,
+      tooltip: {
+        fields: ["x", "y"],
+        formatter: (datum: Record<string, unknown>) => {
+          const real = realValueMap.get(`${String(datum["x"])},${String(datum["y"])}`) ?? 0;
+          return {
+            name: "count",
+            value: real,
+          };
+        },
+      },
       interactions: onBrushSelect
         ? [{ type: "brush", cfg: { enabled: true } }]
         : undefined,
@@ -58,7 +75,6 @@ export function HeatmapChart({
     });
     plot.render();
 
-    // Brush selection event
     if (onBrushSelect) {
       plot.on("brush:filter", (ev: unknown) => {
         const selected = (ev as { data?: HeatmapChartRow[] })?.data ?? [];

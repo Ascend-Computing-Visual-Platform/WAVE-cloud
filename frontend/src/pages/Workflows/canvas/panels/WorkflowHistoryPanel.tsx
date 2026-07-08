@@ -65,7 +65,7 @@ export function WorkflowHistoryPanel({
   return (
     <div
       className={cn(
-        "absolute bottom-4 right-4 top-[84px] z-50 flex w-[400px] flex-col rounded-xl bg-[var(--surface-container)] shadow-none",
+        "absolute bottom-4 right-4 top-[84px] z-50 flex w-[400px] flex-col rounded-xl border border-border bg-card shadow-none",
         className,
       )}
       role="dialog"
@@ -99,7 +99,7 @@ export function WorkflowHistoryPanel({
       </div>
 
       <div
-        className="flex border-b border-[var(--divider)] px-4"
+        className="flex px-4"
         role="tablist"
         aria-orientation="horizontal"
       >
@@ -140,7 +140,7 @@ export function WorkflowHistoryPanel({
             )}
 
             <div className="mt-4 w-full">
-              <div className="flex flex-col items-center gap-3 rounded-xl bg-[var(--surface-container)] /30 p-4 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/30 p-4 text-center">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <i className="far fa-history" aria-hidden />
                 </div>
@@ -198,7 +198,7 @@ function VersionRow({
   const { t: tc } = useTranslation("common");
 
   return (
-    <div className="flex items-center justify-between rounded-lg bg-[var(--surface-container-high)] p-3">
+    <div className="flex items-center justify-between rounded-lg border border-border p-3">
       <div className="min-w-0 pr-2">
         <p className="text-sm font-semibold text-foreground">
           {entry.label || formatDraftSavedTitle(entry.savedAt)}

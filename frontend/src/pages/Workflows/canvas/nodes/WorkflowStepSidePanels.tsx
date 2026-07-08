@@ -9,7 +9,7 @@ import type { WorkflowPortRefItem, StepOutputPortItem } from "../workflowPortRef
 import { setWorkflowInputRefDragData } from "../workflowInputRefDrag";
 
 const sidePanelClass =
-  "nodrag pointer-events-auto w-[280px] overflow-hidden rounded-lg bg-[var(--surface-container)] shadow-none";
+  "nodrag pointer-events-auto w-[280px] overflow-hidden rounded-lg border border-border bg-card shadow-none";
 
 export function WorkflowStepInputsSidePanel({
   refs,
@@ -35,7 +35,7 @@ export function WorkflowStepInputsSidePanel({
         animate && motionEnterFromLeft,
       )}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--divider)]/60 p-4 pb-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 p-4 pb-3">
         <div className="text-sm font-semibold text-foreground">
           {t("inputCount", { count: refs.length })}
         </div>

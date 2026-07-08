@@ -4,88 +4,8 @@ import { listCopilotSessions } from "@/api/copilot";
 import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { HistorySessionRow } from "./HistorySessionRow";
-
-function HistoryHeader({
-  title,
-  sortOrder,
-  onToggleSort,
-}: {
-  title: string;
-  sortOrder: "newest" | "oldest";
-  onToggleSort: () => void;
-}) {
-  const { t } = useTranslation("agent");
-  return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--divider)] px-4 py-3">
-      <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
-        {title}
-      </h2>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          className="size-8 rounded-lg bg-[var(--surface-container)] text-muted-foreground shadow-none"
-          aria-label={
-            sortOrder === "newest" ? t("tips.sortNewestAria") : t("tips.sortOldestAria")
-          }
-          title={sortOrder === "newest" ? t("tips.sortNewestFirst") : t("tips.sortOldestFirst")}
-          onClick={onToggleSort}
-        >
-          <i
-            className={cn(
-              "far text-sm",
-              sortOrder === "newest"
-                ? "fa-arrow-down-wide-short"
-                : "fa-arrow-up-wide-short",
-            )}
-            aria-hidden
-          />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function HistoryBody({
-  loading,
-  sessions,
-  currentId,
-  onSelect,
-}: {
-  loading: boolean;
-  sessions: CopilotSessionSummary[];
-  currentId?: string | null;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <ScrollAreaFill className="flex-1">
-      <div className="p-3">
-        {loading && (
-          <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
-        )}
-        {!loading && sessions.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">暂无历史对话</p>
-        )}
-        {!loading && sessions.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {sessions.map((s) => (
-              <HistorySessionRow
-                key={s.id}
-                session={s}
-                selected={s.id === currentId}
-                onOpen={onSelect}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </ScrollAreaFill>
-  );
-}
 
 export function AgentChatHistory({
   open,
@@ -132,32 +52,102 @@ export function AgentChatHistory({
     return copy;
   }, [sessions, sortOrder]);
 
-  const toggleSort = () => setSortOrder((o) => (o === "newest" ? "oldest" : "newest"));
-  const handleSelect = (id: string) => { onSelect(id); onClose(); };
-
-  if (docked) {
-    return (
-      <aside className="flex h-full w-[min(360px,90vw)] shrink-0 flex-col bg-[var(--surface-container-low)] md:w-68">
-        <HistoryHeader title={t("chatHistoryTitle")} sortOrder={sortOrder} onToggleSort={toggleSort} />
-        <HistoryBody loading={loading} sessions={sortedSessions} currentId={currentId} onSelect={handleSelect} />
-      </aside>
-    );
+  function handleSelect(id: string) {
+    onSelect(id);
+    onClose();
   }
 
+  const panel = (
+    <aside
+      data-state={open ? "open" : "closed"}
+      className={cn(
+        "flex h-full w-[min(360px,90vw)] shrink-0 flex-col border-r border-border bg-card",
+        docked
+          ? "relative z-auto shadow-none md:w-68"
+          : "fixed left-0 top-0 z-50 shadow-lg md:w-68",
+        !docked &&
+          "data-[state=open]:animate-[panelSlideIn_0.3s_cubic-bezier(0.16,1,0.3,1)_both] data-[state=closed]:animate-[panelSlideOut_0.3s_cubic-bezier(0.16,1,0.3,1)_both]",
+      )}
+      aria-label="对话历史"
+    >
+      <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
+        <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
+          {t("chatHistoryTitle")}
+        </h2>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            className="size-8 rounded-lg border-border bg-card text-muted-foreground shadow-none"
+            aria-label={
+              sortOrder === "newest" ? t("tips.sortNewestAria") : t("tips.sortOldestAria")
+            }
+            title={sortOrder === "newest" ? t("tips.sortNewestFirst") : t("tips.sortOldestFirst")}
+            onClick={() =>
+              setSortOrder((o) => (o === "newest" ? "oldest" : "newest"))
+            }
+          >
+            <i
+              className={cn(
+                "far text-sm",
+                sortOrder === "newest"
+                  ? "fa-arrow-down-wide-short"
+                  : "fa-arrow-up-wide-short",
+              )}
+              aria-hidden
+            />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-8 rounded-lg text-muted-foreground"
+            aria-label="关闭"
+            onClick={onClose}
+          >
+            <i className="far fa-xmark" aria-hidden />
+          </Button>
+        </div>
+      </header>
+      <ScrollAreaFill className="flex-1">
+        <div className="p-3">
+          {loading && (
+            <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
+          )}
+          {!loading && sortedSessions.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">暂无历史对话</p>
+          )}
+          {!loading && sortedSessions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {sortedSessions.map((s) => (
+                <HistorySessionRow
+                  key={s.id}
+                  session={s}
+                  selected={s.id === currentId}
+                  onOpen={handleSelect}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </ScrollAreaFill>
+    </aside>
+  );
+
+  if (docked) return panel;
+
+  if (!open) return null;
+
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <SheetContent
-        side="left"
-        variant="drawer"
-        showCloseButton={false}
-        className="w-[min(360px,90vw)] sm:w-72 p-0 gap-0"
-      >
-        <SheetHeader className="sr-only">
-          <SheetTitle>{t("chatHistoryTitle")}</SheetTitle>
-        </SheetHeader>
-        <HistoryHeader title={t("chatHistoryTitle")} sortOrder={sortOrder} onToggleSort={toggleSort} />
-        <HistoryBody loading={loading} sessions={sortedSessions} currentId={currentId} onSelect={handleSelect} />
-      </SheetContent>
-    </Sheet>
+    <>
+      <button
+        type="button"
+        className="fixed inset-0 z-40 animate-[overlayFadeIn_0.3s_ease-out_both] bg-foreground/20"
+        aria-label="关闭历史"
+        onClick={onClose}
+      />
+      {panel}
+    </>
   );
 }

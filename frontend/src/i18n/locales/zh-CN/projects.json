@@ -625,6 +625,7 @@
     "aspectRatios": "宽高比",
     "legendTitle": "每个网格的标注数量",
     "showBoxes": "显示框",
+    "gridSize": "网格大小",
     "frequency": "频率",
     "annotationCount": "标注数量",
     "numberOfImages": "图片数量",

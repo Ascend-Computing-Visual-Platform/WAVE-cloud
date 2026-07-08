@@ -14,6 +14,7 @@ import {
   bulkUpdateSplit,
   queryDatasetAnnotations,
 } from "@/api/datasets";
+import { resolveMediaUrl } from "@/api/client";
 import type { DatasetBrowseFacets, DatasetImageItem } from "@/types/api";
 import {
   filterDatasetImages,
@@ -33,7 +34,7 @@ function toProjectImage(item: DatasetImageItem): ProjectImage {
   return {
     id: item.id,
     name: item.filename,
-    previewUrl: item.preview_url ?? "",
+    previewUrl: resolveMediaUrl(item.preview_url ?? ""),
     annotated: item.annotated ?? false,
   };
 }
