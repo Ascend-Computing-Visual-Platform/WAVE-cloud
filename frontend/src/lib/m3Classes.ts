@@ -5,11 +5,13 @@ import { cn } from "@/lib/utils";
 /** 跨模块 M3 表面与排版（对齐 tokens.css / docs/ui.md） */
 export const m3 = {
   outline: "border-[var(--outline-variant)]",
-  card: "overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
+  card: "overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-none",
   panel:
-    "rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] shadow-none",
+    "rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] shadow-none",
   surfaceHigh: "bg-[var(--surface-container-high)]",
   surfaceHighest: "bg-[var(--surface-container-highest)]",
+  surfaceContainer: "bg-[var(--surface-container)]",
+  surfaceContainerLow: "bg-[var(--surface-container-low)]",
   titleLg: "text-2xl font-semibold tracking-tight text-foreground",
   titleMd: "text-2xl font-semibold tracking-tight text-foreground",
   titleSm: "text-lg font-medium text-foreground",
@@ -133,7 +135,7 @@ export const m3SelectTriggerClassName = cn(
 );
 
 export const m3SelectContentClassName = cn(
-  "min-w-[var(--radix-select-trigger-width)] rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card p-1 shadow-md",
+  "min-w-[var(--radix-select-trigger-width)] rounded-[var(--radius-md)] bg-[var(--surface-container-highest)] p-1 shadow-none",
 );
 
 export const m3SelectItemClassName = cn(
@@ -148,24 +150,24 @@ export const m3SelectTriggerCompactClassName = cn(
 export const m3SelectChevronClassName =
   "far fa-chevron-down pointer-events-none text-xs text-muted-foreground";
 
-/** M3 表面上的 DataGrid 样式（对齐 docs/ui.md，无 elevation） */
+/** M3 表面上的 DataGrid 样式（色调分层，无 outer border） */
 export const m3Grid = {
-  root: "flex w-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
+  root: "flex w-full flex-col overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-none",
   main: "relative w-full min-h-0 flex-1",
   columnHeaders:
-    "sticky top-0 z-10 bg-[var(--surface-container-high)]",
+    "sticky top-0 z-10 border-b border-[var(--divider)] bg-[var(--surface-container-high)]",
   columnHeader:
     "px-3 py-2.5 text-left text-[11px] font-medium tracking-wide text-foreground",
   columnHeaderAlignCenter: "text-center",
   columnHeaderAlignRight: "text-right",
-  row: "transition-colors last:border-b-0",
+  row: "border-b border-[var(--divider)] transition-colors last:border-b-0",
   rowInteractive: "cursor-pointer hover:bg-[var(--state-hover)]",
   rowSelected: "bg-[var(--menu-list-item-active-bg)]",
   cell: "px-3 py-2.5 align-middle text-sm text-foreground",
   cellAlignCenter: "text-center",
   cellAlignRight: "text-right",
   footer:
-    "flex flex-wrap items-center justify-between gap-3 border-t border-[var(--outline-variant)] bg-card px-3 py-2 text-sm text-muted-foreground",
-  overlay: "absolute inset-0 z-20 flex items-center justify-center bg-card/80",
+    "flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] bg-[var(--surface-container)] px-3 py-2 text-sm text-muted-foreground",
+  overlay: "absolute inset-0 z-20 flex items-center justify-center bg-[var(--surface-container)]/80",
   empty: "px-4 py-12 text-center text-sm text-muted-foreground",
 } as const;

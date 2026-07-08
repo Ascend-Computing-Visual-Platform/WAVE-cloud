@@ -162,12 +162,12 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
   return (
     <div
       className={cn(
-        "workflow-output-node group relative w-[280px] overflow-visible rounded-lg border-2 border-border bg-card",
-        "bg-gradient-to-b from-muted/30 to-card shadow-sm transition-shadow hover:shadow-md",
+        "workflow-output-node group relative w-[280px] overflow-visible rounded-lg border-2 border-[var(--outline-variant)] bg-[var(--surface-container)]",
+        "bg-gradient-to-b from-[var(--surface-container)]/30 to-[var(--surface-container)] shadow-none",
       )}
       onPointerDown={beginNodePointerGesture}
     >
-      <div className="flex items-start justify-between p-3">
+      <div className="flex items-start justify-between border-b border-[var(--divider)]/60 p-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted dark:bg-muted">
             <i
@@ -245,7 +245,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
 
         <div
           className={cn(
-            "output-field-drop-zone nodrag flex min-h-[2.75rem] items-center justify-center rounded-lg border-2 border-dashed border-border/80 px-2 text-center",
+            "output-field-drop-zone nodrag flex min-h-[2.75rem] items-center justify-center rounded-lg border-2 border-dashed border-[var(--outline-variant)]/80 px-2 text-center",
             outputsDropActive && "drop-zone-active border-primary/50",
           )}
           onDragOver={(e) => {
@@ -265,7 +265,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            className="nodrag flex h-[38px] min-h-[38px] w-full items-center justify-center rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
+            className="nodrag flex h-[38px] min-h-[38px] w-full items-center justify-center rounded-lg bg-[var(--surface-container)] px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
             data-walkthrough="add-output-button"
             onClick={handleAddOutput}
           >

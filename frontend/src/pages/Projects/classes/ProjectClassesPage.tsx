@@ -13,7 +13,10 @@ import {
 import { cn } from "@/lib/utils";
 import { useResolveProject } from "../shared/useResolveProject";
 import { useProjectDataset } from "../shared/useProjectDataset";
+import { ProjectSidebar } from "../shared/ProjectSidebar";
 import { buildProjectSegmentHref, buildProjectsListHref } from "../shared/projectRouteQuery";
+import type { ProjectSummary } from "@/types/workspace";
+import type { ProjectTypeId } from "../shared/projectTypes";
 
 type SortMode = "alpha" | "count";
 
@@ -37,13 +40,19 @@ function classColor(index: number): string {
 export function ProjectClassesPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const { t } = useTranslation("projects");
-  const { project, loading, routeQuery } = useResolveProject(projectSlug);
+  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
   const dataset = useProjectDataset(projectSlug);
+  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
   const [selectedClasses, setSelectedClasses] = useState<Set<string>>(new Set());
   const [sortMode, setSortMode] = useState<SortMode>("alpha");
 
-  const resolvedProject = project;
+  const resolvedProject = project ? { ...project, ...metaPatch } : null;
+  const projectType = (project?.type ?? "object-detection") as ProjectTypeId;
+  const visibility = project?.visibility ?? "private";
 
+  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
+    setMetaPatch((prev) => ({ ...prev, ...patch }));
+  }
 
   const uploadHref = projectSlug
     ? buildProjectSegmentHref(projectSlug, "upload", routeQuery)
@@ -139,9 +148,22 @@ export function ProjectClassesPage() {
   }
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
+      <ProjectSidebar
+        projectName={resolvedProject.name}
+        projectId={resolvedProject.id}
+        projectType={projectType}
+        visibility={visibility}
+        active="classes"
+        workspaceSlug={workspaceSlug}
+        folderGroupSlug={routeQuery.group}
+        updatedAt={resolvedProject.updated_at}
+        onMetaChange={handleProjectMetaChange}
+      />
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 px-6 py-5">
+        <div className="shrink-0 border-b border-[var(--divider)] px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <i className="far fa-list-ol text-xl text-foreground" aria-hidden />
@@ -162,7 +184,7 @@ export function ProjectClassesPage() {
                     <i className="far fa-chevron-down text-[10px] opacity-50" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44 rounded-[var(--radius-lg)] bg-popover p-1.5 shadow-md">
+                <DropdownMenuContent align="end" className="w-44 rounded-[var(--radius-lg)] bg-[var(--surface-container-highest)] p-1.5">
                   <button
                     type="button"
                     className={cn(
@@ -210,10 +232,10 @@ export function ProjectClassesPage() {
         <ScrollAreaFill className="min-h-0 flex-1">
           <div className="p-6">
             {classes.length > 0 ? (
-              <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card">
+              <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)]">
                 <table className="w-full">
                   <thead>
-                    <tr className="bg-muted/50">
+                    <tr className="border-b border-[var(--divider)] bg-muted/50">
                       <th className="w-16 px-4 py-3 text-left">
                         <span className="text-xs font-medium text-muted-foreground">{t("classesPage.color")}</span>
                       </th>
@@ -239,7 +261,7 @@ export function ProjectClassesPage() {
                     {classes.map((cls) => (
                       <tr
                         key={cls.name}
-                        className="transition-colors hover:bg-[var(--state-hover)] last:border-b-0"
+                        className="border-b border-[var(--divider)] transition-colors hover:bg-[var(--state-hover)] last:border-b-0"
                       >
                         <td className="px-4 py-3">
                           <div
@@ -268,7 +290,7 @@ export function ProjectClassesPage() {
                 </table>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-border bg-muted/50 px-6 py-16 text-center">
+              <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container)]/50 px-6 py-16 text-center">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                   <i className="far fa-list-ol text-xl text-muted-foreground/60" aria-hidden />
                 </div>
@@ -290,6 +312,7 @@ export function ProjectClassesPage() {
             )}
           </div>
         </ScrollAreaFill>
-    </main>
+      </div>
+    </div>
   );
 }

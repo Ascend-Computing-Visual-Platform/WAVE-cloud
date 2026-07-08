@@ -55,7 +55,7 @@ export function ShellMenuPanel({
       sideOffset={isAccount ? 16 : isMobile ? 6 : 8}
       collisionPadding={16}
       className={cn(
-        "menu-container menu-container--shell flex flex-col border-0 bg-sidebar text-sidebar-foreground shadow-lg ring-0",
+          "menu-container menu-container--shell flex flex-col border-0 bg-sidebar text-sidebar-foreground shadow-none",
         isAccount &&
           "menu-container--account z-50 w-[min(250px,calc(100vw-2rem))] max-w-[min(250px,calc(100vw-2rem))]",
         isWide &&

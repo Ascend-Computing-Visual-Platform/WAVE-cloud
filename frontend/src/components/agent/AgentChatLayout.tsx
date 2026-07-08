@@ -58,7 +58,7 @@ export function AgentChatLayout({
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-background md:h-full">
       {/* 移动端顶栏 */}
-      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 bg-background px-3 py-2 md:hidden">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-[var(--divider)] bg-background px-3 py-2 md:hidden">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -89,7 +89,7 @@ export function AgentChatLayout({
 
       <div className="flex min-h-0 flex-1 w-full flex-col md:flex-row">
         {/* 桌面窄侧栏 */}
-        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
+         <div className="hidden w-[60px] shrink-0 flex-col items-center bg-[var(--surface-container-low)] py-4 md:flex">
           <Link to="/home" aria-label="首页" className="mb-4 shrink-0">
             <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
@@ -122,7 +122,7 @@ export function AgentChatLayout({
           </div>
         </div>
 
-        <section className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
+         <section className="relative flex min-h-0 flex-1 flex-col bg-background">
           <header className="hidden shrink-0 items-center gap-4 bg-background px-4 py-3 md:flex">
             <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-relaxed tracking-tight text-foreground">{title}</h1>
             <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
@@ -162,7 +162,7 @@ export function AgentChatLayout({
       </div>
 
       {/* 移动端底栏 */}
-      <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-2 py-3 md:hidden">
+      <div className="flex shrink-0 items-center gap-2 border-t border-[var(--divider)] bg-background px-2 py-3 md:hidden">
         <Link
           to="/home"
           aria-label="首页"

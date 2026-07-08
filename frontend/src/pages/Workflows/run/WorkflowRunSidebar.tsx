@@ -52,7 +52,7 @@ export function WorkflowRunSidebar({ onClose }: { onClose: () => void }) {
   return (
     <div
       ref={panelRef}
-      className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-border bg-card shadow-none"
+      className="relative flex h-full min-h-0 shrink-0 flex-col bg-[var(--surface-container-low)] shadow-none"
       style={{ width }}
       data-walkthrough="preview-panel"
     >

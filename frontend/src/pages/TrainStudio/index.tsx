@@ -413,7 +413,7 @@ export function TrainStudioPanel({
                     className="w-full" triggerClassName="!h-9"
                   />
                 </Field>
-                <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
+                <div className="rounded-md bg-[var(--surface-container)] /30 p-3 text-sm">
                   {renderYoloCheck(yoloCheck, t)}
                 </div>
               </div>
@@ -647,7 +647,7 @@ export function TrainStudioPanel({
               {pipeline ? (
                 <div className="space-y-2">
                   {pipeline.steps.map((step, index) => (
-                    <div key={step.id} className="rounded-md border border-border p-3">
+                    <div key={step.id} className="rounded-md bg-[var(--surface-container)] p-3">
                       <div className="flex items-center gap-2">
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                           {index + 1}
@@ -737,7 +737,25 @@ export function TrainStudioPage() {
   return <TrainStudioPanel />;
 }
 
-// ── Internal helpers ──
+function Panel({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-lg bg-[var(--surface-container)] p-4 shadow-none">
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+        <i className={`fa-solid ${icon} text-primary`} />
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
 function Field({
   label,
@@ -768,14 +786,40 @@ function ToggleBox({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border p-3">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm font-semibold">{title}</span>
-        <Switch checked={checked} onChange={onChange} />
-      </div>
+    <div className="rounded-md bg-[var(--surface-container)] p-3">
+      <label className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
+        <span>{title}</span>
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+      </label>
       <div className={checked ? "grid gap-2" : "pointer-events-none grid gap-2 opacity-45"}>
         {children}
       </div>
+    </div>
+  );
+}
+
+function StatusBanner({ tone, lines }: { tone: "error" | "warn"; lines: string[] }) {
+  const color =
+    tone === "error"
+      ? "border-destructive/40 bg-destructive/10 text-destructive"
+      : "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200";
+  return (
+    <div className={`rounded-md border px-3 py-2 text-sm ${color}`}>
+      {lines.map((line) => (
+        <div key={line}>{line}</div>
+      ))}
+    </div>
+  );
+}
+
+function EmptyLine({ text }: { text: string }) {
+  return (
+    <div className="rounded-md border border-dashed border-[var(--outline-variant)] p-4 text-sm text-muted-foreground">
+      {text}
     </div>
   );
 }
@@ -805,7 +849,17 @@ function renderYoloCheck(check: YoloDatasetCheck | null, t: ReturnType<typeof us
   );
 }
 
+const primaryButton =
+  "inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm disabled:opacity-60";
+const secondaryButton =
+  "inline-flex h-10 items-center gap-2 rounded-md bg-[var(--surface-container)] px-4 text-sm font-medium shadow-sm disabled:opacity-60";
+const inputClass =
+  "h-10 rounded-md border border-input bg-background px-3 text-sm outline-none focus:border-primary";
+const tile =
+  "flex min-h-28 flex-col gap-2 rounded-lg bg-[var(--surface-container)] p-3 text-left transition hover:border-primary/60";
+const selectedTile =
+  "flex min-h-28 flex-col gap-2 rounded-lg border border-primary bg-primary/10 p-3 text-left transition";
 const chipClass =
-  "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm cursor-pointer hover:border-primary/60 transition-colors";
+  "inline-flex h-9 items-center gap-2 rounded-full bg-[var(--surface-container)] px-3 text-sm";
 const artifactClass =
   "rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground";

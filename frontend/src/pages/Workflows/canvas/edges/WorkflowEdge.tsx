@@ -155,7 +155,7 @@ export function WorkflowEdge({
                 <i className="fas fa-times text-[10px] text-destructive-foreground" />
               </button>
               <div
-                className="flex h-4 min-w-[16px] items-center justify-center rounded-full border border-border bg-card px-1 text-[9px] leading-none text-destructive shadow-none"
+                className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--surface-container)] px-1 text-[9px] leading-none text-destructive shadow-none"
                 title={t("tips.edgeBundle", { bundle })}
               >
                 {bundle}

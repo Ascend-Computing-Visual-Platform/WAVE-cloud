@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import "./m3-dialog.css";
 
 const dialogFrameClass =
-  "gap-0 overflow-hidden p-0 rounded-[var(--radius-lg)] border-[var(--outline-variant)] bg-card shadow-xl";
+  "gap-0 overflow-hidden p-0 rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-xl";
 
 export function M3DialogFrame({
   open,

@@ -23,7 +23,7 @@ function GraphBlock({
   return (
     <div
       className={cn(
-        "graphBlock flex w-[72%] max-w-[220px] items-center gap-2 rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-2 ",
+        "graphBlock flex w-[72%] max-w-[220px] items-center gap-2 rounded-lg bg-[var(--surface-container)] py-1.5 pl-1.5 pr-2 ",
         borderAccent === "primary"
           ? "border-l-[3px] border-l-primary"
           : "border-l-[3px] border-l-muted-foreground/40",
@@ -82,9 +82,9 @@ function WorkflowPreviewThumb({
             borderAccent="muted"
           />
         ) : (
-          <div className="flex w-[72%] max-w-[220px] flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/60 px-4 py-4 text-center shadow-none">
+          <div className="flex w-[72%] max-w-[220px] flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--outline-variant)] bg-muted/60 px-4 py-4 text-center shadow-none">
             <span className="text-xs font-medium text-foreground">{t("toGetStarted")}</span>
-            <span className="rounded-full border border-border bg-card px-3 py-1 text-[10px] text-muted-foreground">
+            <span className="rounded-full bg-[var(--surface-container)] px-3 py-1 text-[10px] text-muted-foreground">
               {t("addModel")}
             </span>
           </div>
@@ -148,7 +148,7 @@ export function WorkflowListCard({
   return (
     <div
       className={cn(
-        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card transition-all duration-300",
+        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl bg-[var(--surface-container)] transition-all duration-300",
         "hover:border-primary/30 hover:bg-[var(--state-hover)]",
         selected && "border-primary/50 ring-1 ring-primary/30",
       )}
@@ -206,7 +206,7 @@ export function WorkflowListCard({
         />
       </div>
 
-      <div className="relative z-20 flex w-full flex-row items-center gap-2 border-t border-border bg-card px-4 py-3 pointer-events-auto">
+      <div className="relative z-20 flex w-full flex-row items-center gap-2 border-t border-[var(--divider)] bg-card px-4 py-3 pointer-events-auto">
         <div className="min-w-0 flex-1 overflow-hidden">
           <div
             className="line-clamp-2 text-sm font-medium text-foreground"

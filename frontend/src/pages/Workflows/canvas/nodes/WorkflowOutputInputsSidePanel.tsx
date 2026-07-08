@@ -29,9 +29,9 @@ export function WorkflowOutputInputsSidePanel({
           "animate-in fade-in-0 slide-in-from-left-10 duration-300 ease-in-out",
       )}
     >
-      <div className="workflow-output-inputs-panel flex w-[280px] max-h-[min(70vh,800px)] flex-col overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-card shadow-lg dark:border-border dark:bg-card">
-        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3 pb-2.5 dark:border-border/60">
-          <div className="text-sm font-semibold text-foreground dark:text-foreground">
+      <div className="workflow-output-inputs-panel flex w-[280px] max-h-[min(70vh,800px)] flex-col overflow-hidden rounded-lg bg-[var(--surface-container)] shadow-none">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--divider)] px-3 py-3 pb-2.5">
+          <div className="text-sm font-semibold text-gray-900 dark:text-foreground">
             {t("outputNode.sidePanelTitle", { count: totalCount })}
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground dark:text-muted-foreground">

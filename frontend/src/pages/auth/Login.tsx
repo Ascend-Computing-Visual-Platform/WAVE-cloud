@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-// FORCE_REFRESH_CI_2026
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   githubAuthorize,
@@ -13,43 +12,8 @@ import {
 } from "@/api/auth";
 import { PRODUCT_NAME } from "@/brand";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { MotionFade } from "@/components/ui/motion";
-import { LineTabs } from "@/components/ui/line-tabs";
 
-interface OAuthProvider {
-  id: string;
-  label?: string;
-  labelKey?: string;
-  icon: string;
-  brandColor?: string;
-  authorize: () => Promise<{ mode: string; url?: string; message?: string }>;
-}
-
-const OAUTH_PROVIDERS: OAuthProvider[] = [
-  {
-    id: "github",
-    label: "GitHub",
-    brandColor: "text-zinc-400 group-hover:text-white",
-    icon: "M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z",
-    authorize: githubAuthorize,
-  },
-  {
-    id: "wechat",
-    labelKey: "wechat",
-    brandColor: "text-emerald-500 group-hover:text-emerald-400",
-    icon: "M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.295.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178A1.17 1.17 0 014.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178 1.17 1.17 0 01-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 01.598.082l1.584.926a.272.272 0 00.14.045c.134 0 .246-.11.246-.245 0-.06-.024-.12-.04-.178l-.325-1.233a.49.49 0 01.177-.554C23.028 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-7.062-6.122zm-2.18 2.769c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.982.97-.982z",
-    authorize: wechatAuthorize,
-  },
-  {
-    id: "huawei-consumer",
-    labelKey: "huaweiAccount",
-    brandColor: "text-rose-500 group-hover:text-rose-400",
-    icon: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z",
-    authorize: huaweiConsumerAuthorize,
-  },
-];
+type Tab = "login" | "register";
 
 export function LoginPage() {
   const { t } = useTranslation("auth");
@@ -57,19 +21,19 @@ export function LoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/home";
 
-  const [tab, setTab] = useState<"login" | "register">("login");
+  const [tab, setTab] = useState<Tab>("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [oauthBusy, setOauthBusy] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
-  function providerLabel(provider: OAuthProvider): string {
-    return provider.label ?? (provider.labelKey ? t(provider.labelKey) : provider.id);
-  }
+  useState(() => { requestAnimationFrame(() => setMounted(true)); });
 
-  async function onSubmit() {
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
     setError(undefined);
     setLoading(true);
     try {
@@ -88,30 +52,27 @@ export function LoginPage() {
     }
   }
 
-  async function onOAuthLogin(provider: OAuthProvider) {
+  async function handleOAuth(
+    id: string,
+    authorize: () => Promise<{ mode: string; url?: string; message?: string }>,
+    label: string,
+  ) {
     setError(undefined);
-    setOauthBusy(provider.id);
+    setOauthBusy(id);
     try {
-      const info = await provider.authorize();
-      if (info.mode === "oauth" && info.url) {
-        window.location.assign(info.url);
-        return;
-      }
-      if (info.message) {
-        setError(info.message);
-      }
+      const info = await authorize();
+      if (info.mode === "oauth" && info.url) { window.location.assign(info.url); return; }
+      if (info.message) setError(info.message);
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : t("oauthFailed", { provider: providerLabel(provider) }),
-      );
+      setError(e instanceof Error ? e.message : t("oauthFailed", { provider: label }));
     } finally {
       setOauthBusy(null);
     }
   }
 
-  async function onHuaweiDemo() {
+  async function handleHuaweiDemo() {
     setError(undefined);
-    setOauthBusy("huawei-iam-demo");
+    setOauthBusy("huawei-demo");
     try {
       const res = await huaweiDemoLogin();
       persistUserSession(res, "huawei");
@@ -124,146 +85,192 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-muted/50 p-6 text-foreground">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-none md:max-w-3xl md:p-8">
-        <h1 className="mb-6 text-center text-2xl font-bold tracking-wide text-primary">
-          {PRODUCT_NAME}
-        </h1>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:divide-x md:divide-gray-200">
-          {/* 左侧栏：原生登录 / 注册表单 */}
-          <section className="flex flex-col justify-between md:pr-8">
-              <LineTabs
-                variant="underline"
-                className="mb-4 w-full"
-                tabs={[
-                  { id: "login" as const, label: t("quickLogin") },
-                  { id: "register" as const, label: t("createAccount") },
-                ]}
-                active={tab}
-                onChange={setTab}
-              />
+    <div className="relative flex min-h-full flex-col overflow-hidden bg-[var(--surface-container-lowest)]">
+      {/* ── Animated background mesh ── */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div
+          className="absolute -top-1/4 left-1/4 h-[600px] w-[600px] animate-[float_12s_ease-in-out_infinite] rounded-full opacity-20 blur-3xl"
+          style={{ background: "radial-gradient(circle, var(--primary) 0%, transparent 70%)" }}
+        />
+        <div
+          className="absolute top-1/3 -right-1/4 h-[500px] w-[500px] animate-[float_16s_ease-in-out_infinite_2s] rounded-full opacity-15 blur-3xl"
+          style={{ background: "radial-gradient(circle, #7c4dff 0%, transparent 70%)" }}
+        />
+        <div
+          className="absolute -bottom-1/4 left-1/3 h-[400px] w-[400px] animate-[float_14s_ease-in-out_infinite_-4s] rounded-full opacity-10 blur-3xl"
+          style={{ background: "radial-gradient(circle, #3b82f6 0%, transparent 70%)" }}
+        />
+        <div
+          className="absolute bottom-0 right-0 h-[300px] w-[300px] animate-[float_10s_ease-in-out_infinite_6s] rounded-full opacity-15 blur-3xl"
+          style={{ background: "radial-gradient(circle, var(--primary) 0%, transparent 70%)" }}
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,var(--surface-container-highest)_1px,transparent_1px)] bg-[size:32px_32px] opacity-30" />
+      </div>
 
-              {/* 输入表单 */}
-              <div className="space-y-3.5">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-username">
-                    {t("username")}
-                  </label>
-                  <Input
-                    id="login-username"
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    size="sm"
-                    placeholder={t("usernamePlaceholder")}
-                  />
-                </div>
-
-                {tab === "register" && (
-                  <MotionFade>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-display-name">
-                      {t("displayName")}
-                    </label>
-                    <Input
-                      id="login-display-name"
-                      type="text"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      size="sm"
-                      placeholder={t("displayNamePlaceholder")}
-                    />
-                  </MotionFade>
-                )}
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1" htmlFor="login-password">
-                    {t("password")}
-                  </label>
-                  <Input
-                    id="login-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    size="sm"
-                    placeholder={t("passwordPlaceholder")}
-                  />
-                </div>
-              </div>
-
-            <div className="mt-4">
-              {error ? (
-                <MotionFade className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-300">
-                  {error}
-                </MotionFade>
-              ) : null}
-
-              <Button
-                type="button"
-                disabled={loading || username.length < 3 || password.length < 6}
-                className="w-full"
-                onClick={() => void onSubmit()}
-              >
-                {loading
-                  ? t("processing")
-                  : tab === "login"
-                    ? t("loginSystem")
-                    : t("registerSystem")}
-              </Button>
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-16">
+        <div className={cn(
+          "flex w-full max-w-[420px] flex-col items-center gap-10 transition-all duration-700",
+          mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
+        )}>
+          {/* ── Brand ── */}
+          <div className="flex flex-col items-center gap-5">
+            <div className={cn(
+              "flex size-16 items-center justify-center rounded-[var(--radius-xl)] shadow-[0_0_48px_-12px_var(--primary)] transition-all duration-500",
+              mounted ? "scale-100" : "scale-90",
+              "bg-primary text-primary-foreground",
+            )}>
+              <i className="fas fa-bolt text-2xl" aria-hidden />
             </div>
-          </section>
-
-          <section className="flex flex-col justify-between md:pl-8">
-            {/* 移动端专属分割线 */}
-            <div className="relative my-4 md:hidden">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/10" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-zinc-900/60 px-2 text-zinc-500">{t("oauthDivider")}</span>
-              </div>
-            </div>
-
-            <div className="flex h-full flex-col justify-center gap-3.5">
-              <p className="mb-1 hidden text-xs font-semibold uppercase tracking-wider text-zinc-500 md:block">
-                {t("oauthTitle")}
+            <div className="text-center">
+              <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-foreground">
+                {tab === "login" ? t("signIn") : t("createAccount")}
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {tab === "login"
+                  ? t("signInDesc", { product: PRODUCT_NAME })
+                  : t("createAccountDesc", { product: PRODUCT_NAME })}
               </p>
-              {OAUTH_PROVIDERS.map((p) => (
-                <Button
-                  key={p.id}
-                  type="button"
-                  variant="outline"
-                  disabled={oauthBusy !== null}
-                  className="group w-full justify-center gap-3"
-                  onClick={() => void onOAuthLogin(p)}
-                >
-                  <span className={cn("transition-transform group-hover:scale-110", p.brandColor)}>
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d={p.icon} />
-                    </svg>
-                  </span>
-                  <span>
-                    {oauthBusy === p.id
-                      ? t("oauthRedirecting")
-                      : t("oauthLogin", { provider: providerLabel(p) })}
-                  </span>
-                </Button>
-              ))}
-
-              <div className="pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={oauthBusy !== null}
-                  className="w-full border-dashed"
-                  onClick={() => void onHuaweiDemo()}
-                >
-                  {oauthBusy === "huawei-iam-demo" ? t("huaweiDemoDeploying") : t("huaweiDemo")}
-                </Button>
-              </div>
             </div>
-          </section>
+          </div>
+
+          {/* ── Form ── */}
+          <form onSubmit={(e) => { void handleSubmit(e); }} className="flex w-full flex-col gap-5">
+            {tab === "register" && (
+              <Field id="login-display-name" label={t("displayName")} placeholder={t("displayNamePlaceholder")} value={displayName} onChange={setDisplayName} />
+            )}
+
+            <Field id="login-username" label={t("username")} placeholder={t("usernamePlaceholder")} value={username} onChange={setUsername} />
+            <Field id="login-password" label={t("password")} placeholder={t("passwordPlaceholder")} value={password} onChange={setPassword} type="password" />
+
+            {error && (
+              <div className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive animate-in fade-in-0 slide-in-from-top-4 duration-300" role="alert">
+                <i className="fas fa-circle-exclamation mr-1.5 text-xs" aria-hidden />
+                {error}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">
+                {tab === "login" ? t("noAccount") : t("hasAccount")}
+              </span>
+              <button
+                type="button"
+                className="font-medium text-primary underline-offset-4 transition-colors hover:text-primary/80 hover:underline"
+                onClick={() => { setTab(tab === "login" ? "register" : "login"); setError(undefined); }}
+              >
+                {tab === "login" ? t("createAccount") : t("quickLogin")}
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || username.length < 3 || password.length < 6}
+              className="group relative h-12 w-full overflow-hidden rounded-[var(--radius-full)] bg-primary font-medium text-primary-foreground transition-all duration-300 hover:shadow-[0_0_32px_-8px_var(--primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:shadow-none"
+            >
+              <span className={cn("transition-all", loading && "opacity-0")}>
+                {tab === "login" ? t("signIn") : t("registerSystem")}
+              </span>
+              {loading && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <i className="fas fa-circle-notch animate-spin" aria-hidden />
+                </span>
+              )}
+            </button>
+          </form>
+
+          {/* ── Divider ── */}
+          <div className="flex w-full items-center gap-3">
+            <div className="h-px flex-1 bg-[var(--divider)]" />
+            <span className="text-xs text-muted-foreground">{t("or")}</span>
+            <div className="h-px flex-1 bg-[var(--divider)]" />
+          </div>
+
+          {/* ── Third‑party ── */}
+          <div className="flex w-full flex-col gap-3">
+            <SocialButton
+              busy={oauthBusy}
+              id="github"
+              icon={<i className="fab fa-github text-xl" />}
+              label={t("continueWith", { provider: "GitHub" })}
+              onClick={() => { void handleOAuth("github", githubAuthorize, "GitHub"); }}
+            />
+            <SocialButton
+              busy={oauthBusy}
+              id="wechat"
+              icon={<i className="fab fa-weixin text-xl text-emerald-500" />}
+              label={t("continueWith", { provider: t("wechat") })}
+              onClick={() => { void handleOAuth("wechat", wechatAuthorize, t("wechat")); }}
+            />
+            <SocialButton
+              busy={oauthBusy}
+              id="huawei-consumer"
+              icon={<i className="fas fa-cloud text-xl text-rose-500" />}
+              label={t("continueWith", { provider: t("huaweiAccount") })}
+              onClick={() => { void handleOAuth("huawei-consumer", huaweiConsumerAuthorize, t("huaweiAccount")); }}
+            />
+          </div>
+
+          {/* ── Demo ── */}
+          <button
+            type="button"
+            disabled={oauthBusy !== null}
+            className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-40"
+            onClick={() => void handleHuaweiDemo()}
+          >
+            {oauthBusy === "huawei-demo" ? t("huaweiDemoDeploying") : t("huaweiDemo")}
+          </button>
         </div>
       </div>
+
+      {/* ── Footer ── */}
+      <div className="relative z-10 flex items-center justify-center gap-4 px-4 py-6 text-xs text-muted-foreground">
+        <span>&copy; {PRODUCT_NAME}</span>
+        <span aria-hidden>&middot;</span>
+        <button type="button" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("privacy")}</button>
+        <span aria-hidden>&middot;</span>
+        <button type="button" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("terms")}</button>
+      </div>
     </div>
+  );
+}
+
+/* ── Input field ── */
+function Field({
+  id, label, placeholder, value, onChange, type = "text",
+}: {
+  id: string; label: string; placeholder: string; value: string; onChange: (v: string) => void; type?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-sm text-foreground" htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-14 w-full rounded-xl border-2 border-[var(--outline-variant)] bg-transparent px-4 text-base text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary"
+      />
+    </div>
+  );
+}
+
+/* ── Social login button ── */
+function SocialButton({
+  id, busy, icon, label, onClick,
+}: {
+  id: string; busy: string | null; icon: ReactNode; label: string; onClick: () => void;
+}) {
+  const isLoading = busy === id;
+  return (
+    <button
+      type="button"
+      disabled={busy !== null}
+      className="flex h-12 w-full items-center justify-center gap-3 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-transparent text-sm font-medium text-foreground transition-all duration-200 hover:bg-[var(--state-hover)] hover:border-[var(--divider)] disabled:cursor-not-allowed disabled:opacity-40"
+      onClick={onClick}
+    >
+      {isLoading ? <i className="fas fa-circle-notch animate-spin text-base" aria-hidden /> : icon}
+      <span>{label}</span>
+    </button>
   );
 }

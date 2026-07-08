@@ -66,7 +66,7 @@ export function WorkflowJsonInspectorPanel({
       onDoubleClick={stopCanvasInteraction}
     >
       <div
-        className="flex shrink-0 cursor-grab items-center justify-between px-3 py-2 active:cursor-grabbing"
+        className="flex shrink-0 cursor-grab items-center justify-between border-b border-[var(--divider)] px-3 py-2 active:cursor-grabbing"
         onPointerDown={(e) => startDrag("move", e)}
       >
         <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground select-none">
