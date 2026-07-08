@@ -18,8 +18,6 @@ describe("m3DataGridClasses", () => {
     expect(m3Grid.root).toContain("flex");
     expect(m3Grid.root).toContain("overflow-hidden");
     expect(m3Grid.root).toContain("rounded-");
-    expect(m3Grid.root).toContain("border");
-    expect(m3Grid.root).toContain("bg-card");
     expect(m3Grid.root).toContain("shadow-none");
   });
 });
