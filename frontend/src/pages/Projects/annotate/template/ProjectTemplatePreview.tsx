@@ -331,7 +331,7 @@ export function ProjectTemplatePreview({
             <span
               className={cn(
                 "inline-block size-2 rounded-full",
-                health.status === "ready" ? "bg-green-500" : "bg-yellow-500",
+                health.status === "ready" ? "bg-green-500 dark:bg-green-400" : "bg-yellow-500 dark:bg-yellow-400",
               )}
               title={t("preview.previewStatus", { status: health.status })}
             />

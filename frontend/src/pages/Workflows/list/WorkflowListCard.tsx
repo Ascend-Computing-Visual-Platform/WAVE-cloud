@@ -190,7 +190,7 @@ export function WorkflowListCard({
             size="icon-sm"
             className={cn(
               "size-7 rounded-full bg-card/90 shadow-none",
-              isStarred ? "text-yellow-500" : "text-muted-foreground",
+              isStarred ? "text-yellow-500 dark:text-yellow-400" : "text-muted-foreground",
             )}
             aria-label={isStarred ? "取消收藏" : "收藏"}
             onClick={handleStar}

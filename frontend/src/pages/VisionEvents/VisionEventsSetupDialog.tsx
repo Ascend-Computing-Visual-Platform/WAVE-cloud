@@ -92,7 +92,7 @@ export function VisionEventsSetupDialog({
           <i className="fas fa-times text-sm" aria-hidden />
         </Button>
 
-        <div className="flex shrink-0 items-center gap-3 border-b border-[var(--divider)] py-4 pl-6 pr-12">
+        <div className="flex shrink-0 items-center gap-3 py-4 pl-6 pr-12">
           <div className="flex items-center gap-1.5" aria-hidden>
             {STEPS.map((_, i) => (
               <span
@@ -138,7 +138,7 @@ export function VisionEventsSetupDialog({
           </div>
         </ScrollAreaFill>
 
-        <div className="flex w-full shrink-0 items-center gap-2 border-t border-[var(--divider)] px-6 py-4">
+        <div className="flex w-full shrink-0 items-center gap-2 border-t border-border px-6 py-4">
           {step > 0 ? (
             <Button
               type="button"

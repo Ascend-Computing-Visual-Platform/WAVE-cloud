@@ -67,7 +67,7 @@ export function BatchImagePreviewLightbox({
             className={cn(
               "absolute -right-10 top-0 flex size-8 items-center justify-center rounded-full",
               "bg-card text-foreground shadow-lg transition-colors duration-200",
-              "hover:bg-red-500 hover:text-white md:-right-12",
+              "hover:bg-red-500 hover:text-white md:-right-12 dark:hover:bg-red-600",
             )}
             aria-label={t("preview.close")}
             onClick={onClose}
@@ -82,8 +82,8 @@ export function BatchImagePreviewLightbox({
               <button
                 type="button"
                 className={cn(
-                  "flex size-8 items-center justify-center rounded-full bg-red-500 shadow-lg",
-                  "transition-all duration-200 hover:scale-110 hover:bg-red-600",
+                  "flex size-8 items-center justify-center rounded-full bg-red-500 shadow-lg dark:bg-red-600",
+                  "transition-all duration-200 hover:scale-110 hover:bg-red-600 dark:hover:bg-red-700",
                 )}
                 title={t("preview.deleteImage")}
                 aria-label={t("preview.deleteImage")}

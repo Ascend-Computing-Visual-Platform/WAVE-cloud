@@ -278,7 +278,7 @@ function UploadProgressBanner({
   remainingMs: number;
 }) {
   return (
-    <div className="border-b border-[var(--outline-variant)] px-4 py-4">
+    <div className="px-4 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="animate-pulse text-sm font-medium text-foreground">正在上传文件…</h2>
         {completedCount < fileCount ? (
@@ -316,7 +316,7 @@ function ImportProgressBanner({
   const isImporting = importingCount > 0;
 
   return (
-    <div className="border-b border-[var(--outline-variant)] px-4 py-4">
+    <div className="px-4 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="animate-pulse text-sm font-medium text-foreground">
           {isImporting ? "正在分批加载文件…" : "正在处理文件…"}

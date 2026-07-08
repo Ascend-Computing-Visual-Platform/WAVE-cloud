@@ -259,7 +259,7 @@ export function ProjectTemplateCodeEditor({
         <div
           className={cn(
             "flex shrink-0 items-center justify-between px-3 py-2",
-            borderless ? "bg-transparent" : "border-b border-[var(--divider)]/40 bg-[var(--surface-container-low)]",
+            borderless ? "bg-transparent" : "bg-[var(--surface-container-low)]",
           )}
         >
           <span className="flex items-center gap-2 text-xs font-medium text-foreground select-none">
@@ -315,7 +315,7 @@ export function ProjectTemplateCodeEditor({
         ) : null}
       </div>
       {inlineCopilot && language === "xml" && !readOnly ? (
-        <div className="flex shrink-0 items-center justify-between border-t border-[var(--divider)]/30 px-3 py-1.5 text-[10px] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t border-border/30 px-3 py-1.5 text-[10px] text-muted-foreground">
           <span>输入 &lt; 触发标签建议 · 点击建议或 Ctrl+K 写入 Agent</span>
           <button
             type="button"

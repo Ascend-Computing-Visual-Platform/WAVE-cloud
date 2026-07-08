@@ -49,7 +49,7 @@ export function M3DialogHeader({
   closeLabel: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-[var(--outline-variant)] px-6 py-5">
+    <div className="flex items-center justify-between gap-3 px-6 py-5">
       <DialogTitle className="m-0 flex flex-1 items-center gap-3 pr-6 text-lg font-semibold text-foreground">
         <span
           className={cn(
