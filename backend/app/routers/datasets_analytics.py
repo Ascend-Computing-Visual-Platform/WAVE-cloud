@@ -91,7 +91,7 @@ def _extract_annotation_details(annotation: dict[str, Any] | None) -> dict[str, 
                         valid_points += 1
                 if valid_points > 0:
                     centroids.append((sx / valid_points, sy / valid_points))
-            # 矩形质心
+            # 矩形质心（x/y/width/height 格式）
             elif (
                 "x" in value and "y" in value and "width" in value and "height" in value
             ):
@@ -102,6 +102,21 @@ def _extract_annotation_details(annotation: dict[str, Any] | None) -> dict[str, 
                 )
                 cy = (
                     (float(value["y"]) + float(value["height"]) / 2)
+                    / 100
+                    * float(orig_h)
+                )
+                centroids.append((cx, cy))
+            # 矩形质心（x1/y1/x2/y2 格式）
+            elif (
+                "x1" in value and "y1" in value and "x2" in value and "y2" in value
+            ):
+                cx = (
+                    (float(value["x1"]) + float(value["x2"])) / 2
+                    / 100
+                    * float(orig_w)
+                )
+                cy = (
+                    (float(value["y1"]) + float(value["y2"])) / 2
                     / 100
                     * float(orig_h)
                 )
