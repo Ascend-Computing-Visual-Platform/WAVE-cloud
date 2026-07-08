@@ -88,9 +88,9 @@ export function ChatPanel({
   }, [send]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col border-gray-200 bg-white dark:border-border dark:bg-background">
-      <div className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex dark:bg-background">
-        <p className="flex-1 truncate text-sm font-normal text-gray-900 dark:text-foreground">
+    <div className="relative flex min-h-0 flex-1 flex-col border-[var(--outline-variant)] bg-card dark:border-border dark:bg-background">
+      <div className="hidden h-12 shrink-0 items-center gap-2 bg-card px-4 md:flex dark:bg-background">
+        <p className="flex-1 truncate text-sm font-normal text-foreground dark:text-foreground">
           {workflowTitle}
         </p>
         <Button
