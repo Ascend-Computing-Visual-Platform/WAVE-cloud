@@ -62,7 +62,7 @@ export function WorkflowEditorPage() {
     <div className="h-[100dvh] w-full overflow-hidden bg-background md:h-full">
       <div className="flex h-full w-full flex-col md:flex-row">
         {/* Mobile top sticky bar */}
-        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-[var(--divider)] bg-background px-3 py-2">
+        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between bg-background px-3 py-2">
           <div className="flex items-center gap-3">
             <Button
               type="button"
@@ -94,7 +94,7 @@ export function WorkflowEditorPage() {
         </div>
 
         {/* Desktop left 60px toolbar */}
-        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-[var(--divider)] py-4 md:flex">
+        <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
           <Link
             to="/home"
             className="mb-4 flex-shrink-0"
@@ -134,7 +134,7 @@ export function WorkflowEditorPage() {
         {/* Chat sidebar (collapsible) */}
         <div
           className={cn(
-            "relative flex min-h-0 flex-col bg-[var(--surface-container)] md:transition-[width,opacity] md:duration-300 md:ease-in-out",
+            "relative flex min-h-0 flex-col border-[var(--outline-variant)] bg-card md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
             sidebarOpen
               ? "hidden min-h-0 opacity-100 md:flex md:w-[420px] md:shrink-0 md:border-r"
               : "hidden overflow-hidden opacity-0 md:flex md:w-0 md:min-w-0",
@@ -170,7 +170,7 @@ export function WorkflowEditorPage() {
         </div>
 
         {/* Mobile bottom bar */}
-        <div className="relative flex shrink-0 items-center gap-2 border-t border-[var(--divider)] bg-background px-2 py-3 md:hidden">
+        <div className="relative flex shrink-0 items-center gap-2 border-t border-border bg-background px-2 py-3 md:hidden">
           <Link
             to="/home"
             aria-label={t("home")}

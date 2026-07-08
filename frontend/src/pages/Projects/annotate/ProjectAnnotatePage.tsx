@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Navigate, useLocation, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { ProjectSummary } from "@/types/workspace";
 import { ProjectAnnotateBoard } from "./ProjectAnnotateBoard";
 import {
   ProjectTemplateBuilder,
@@ -14,23 +13,15 @@ import {
 } from "./template/ProjectTemplateBuilder";
 import { useUnsavedAnnotationGuard } from "./useUnsavedAnnotationGuard";
 import { pe } from "../shared/projectM3Classes";
-import type { ProjectTypeId } from "../shared/projectTypes";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
 
-type LocationState = {
-  visibility?: "public" | "private";
-  projectType?: ProjectTypeId;
-};
 
 export function ProjectAnnotatePage() {
   const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const location = useLocation();
-  const state = (location.state as LocationState | null) ?? {};
   const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
-  const resolvedProject = project ? { ...project, ...metaPatch } : null;
+  const resolvedProject = project;
   const [topTab, setTopTab] = useState<TopTab>("builder");
   const [showBuilder, setShowBuilder] = useState(false);
   const [labelBatchId, setLabelBatchId] = useState<string | undefined>();
@@ -39,12 +30,6 @@ export function ProjectAnnotatePage() {
   const guardUnsaved = showBuilder && (annotationSubmit?.hasAnyUnsaved ?? false);
   const { confirmLeave } = useUnsavedAnnotationGuard(guardUnsaved);
 
-  const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? project?.visibility ?? "private";
-
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   if (!projectSlug) {
     return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
