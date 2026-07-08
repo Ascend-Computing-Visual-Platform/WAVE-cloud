@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from app.models import (
+    AgentActionProposal,
+    AgentSession,
     AnnotationTask,
     CodeArtsBinding,
     CopilotMessage,
@@ -11,6 +13,7 @@ from app.models import (
     CustomRole,
     Dataset,
     DatasetImage,
+    ExecutorRegistration,
     FolderPermission,
     LLMProvider,
     ModelFile,
@@ -37,6 +40,8 @@ from app.models import (
 
 __all__ = [
     "_uuid",
+    "AgentActionProposal",
+    "AgentSession",
     "AnnotationTask",
     "CodeArtsBinding",
     "CopilotMessage",
@@ -45,6 +50,7 @@ __all__ = [
     "CustomRole",
     "Dataset",
     "DatasetImage",
+    "ExecutorRegistration",
     "FolderPermission",
     "LLMProvider",
     "ModelFile",

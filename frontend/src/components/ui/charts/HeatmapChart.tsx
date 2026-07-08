@@ -73,7 +73,7 @@ export function HeatmapChart({
     return (
       <div
         className={cn(
-          "flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg border border-[var(--outline-variant)] bg-muted text-sm text-muted-foreground",
           className,
         )}
         style={{ height }}

@@ -97,7 +97,7 @@ export function groupOutputNodeDraggableRefs(
 }
 
 export function sidePanelSectionIconClass(accent: string): string {
-  if (accent === "neutral") return "text-gray-700 dark:text-muted-foreground";
+  if (accent === "neutral") return "text-foreground dark:text-muted-foreground";
   if (accent === "blue") return "text-blue-700";
   if (accent === "purboflow") return "text-purboflow-700";
   return "text-foreground";
@@ -123,7 +123,7 @@ const SIDE_PANEL_CHIP_TONE_CLASS: Record<OutputRefChipTone, string> = {
   model:
     "border-purboflow-200 bg-purboflow-50 text-purboflow-700 dark:border-purboflow-800 dark:bg-purboflow-950/40 dark:text-purboflow-300",
   neutral:
-    "border-gray-200 bg-gray-50 text-gray-700 dark:border-border dark:bg-muted dark:text-foreground",
+    "border-[var(--outline-variant)] bg-muted text-foreground dark:border-border dark:bg-muted dark:text-foreground",
 };
 
 export function sidePanelInputChipClass(ref: string): string {

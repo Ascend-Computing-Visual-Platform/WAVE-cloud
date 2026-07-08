@@ -131,8 +131,31 @@ def _user_dict(u: User) -> dict:
 
 
 @router.get("/me")
-def get_me(user: User = Depends(get_current_user)) -> dict:
-    return {"ok": True, "data": _user_dict(user)}
+def get_me(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """获取当前登录用户信息（含关联的 OAuth 账户）。"""
+    accounts = (
+        db.execute(select(OAuthAccount).where(OAuthAccount.user_id == user.id))
+        .scalars()
+        .all()
+    )
+    return {
+        "ok": True,
+        "data": {
+            **_user_dict(user),
+            "oauth_accounts": [
+                {
+                    "provider": a.provider,
+                    "provider_user_id": a.provider_user_id,
+                    "email": a.email,
+                    "display_name": a.display_name,
+                }
+                for a in accounts
+            ],
+        },
+    }
 
 
 @router.delete("/me")

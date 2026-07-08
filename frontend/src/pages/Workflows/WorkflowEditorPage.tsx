@@ -134,7 +134,7 @@ export function WorkflowEditorPage() {
         {/* Chat sidebar (collapsible) */}
         <div
           className={cn(
-            "relative flex min-h-0 flex-col border-gray-200 bg-white md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
+            "relative flex min-h-0 flex-col border-[var(--outline-variant)] bg-card md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
             sidebarOpen
               ? "hidden min-h-0 opacity-100 md:flex md:w-[420px] md:shrink-0 md:border-r"
               : "hidden overflow-hidden opacity-0 md:flex md:w-0 md:min-w-0",

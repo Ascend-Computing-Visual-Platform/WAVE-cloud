@@ -39,10 +39,10 @@ export function ChatComposer({
   return (
     <div className="absolute bottom-0 left-0 right-0 z-20">
       <div className="h-4 bg-gradient-to-t from-white to-transparent dark:from-background" />
-      <div className="bg-white dark:bg-background">
+      <div className="bg-card dark:bg-background">
         <div className="mx-auto w-full max-w-[742px]">
           <div className="flex flex-col px-4 pb-4 md:px-6 md:pb-8">
-            <div className="w-full rounded-lg border border-gray-200 bg-white transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100 dark:border-border dark:bg-background dark:focus-within:border-primary dark:focus-within:ring-primary/20">
+            <div className="w-full rounded-lg border border-[var(--outline-variant)] bg-card transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100 dark:border-border dark:bg-background dark:focus-within:border-primary dark:focus-within:ring-primary/20">
               <div className="flex flex-col gap-3 p-4">
                 <div className="relative">
                   <textarea
@@ -53,7 +53,7 @@ export function ChatComposer({
                     aria-label={t("chatMessage")}
                     rows={1}
                     disabled={busy && !onStop}
-                    className="relative w-full resize-none overflow-hidden border-none bg-transparent p-0 font-sans text-base leading-normal text-gray-900 placeholder:font-light placeholder:text-gray-400 focus:outline-none focus:ring-0 dark:text-foreground dark:placeholder:text-muted-foreground"
+                    className="relative w-full resize-none overflow-hidden border-none bg-transparent p-0 font-sans text-base leading-normal text-foreground placeholder:font-light placeholder:text-muted-foreground focus:outline-none focus:ring-0 dark:text-foreground dark:placeholder:text-muted-foreground"
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -67,7 +67,7 @@ export function ChatComposer({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      className="inline-flex h-6 items-center justify-between gap-1 rounded-full border border-transparent bg-gray-100 px-2 pl-0.5 text-gray-700 transition-colors hover:bg-gray-200 dark:bg-muted dark:text-foreground dark:hover:bg-muted/80"
+                      className="inline-flex h-6 items-center justify-between gap-1 rounded-full border border-transparent bg-muted px-2 pl-0.5 text-foreground transition-colors hover:bg-muted dark:bg-muted dark:text-foreground dark:hover:bg-muted/80"
                       onClick={() => toast.info(t("agentModeHint"))}
                     >
                       <span className="flex items-center gap-1 pl-0.5">

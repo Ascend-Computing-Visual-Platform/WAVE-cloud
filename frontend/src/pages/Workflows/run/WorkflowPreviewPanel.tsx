@@ -46,7 +46,7 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
             {t("testYourWorkflow")}
           </h2>
           <p
-            className="mt-2 max-w-md text-pretty text-gray-600 dark:text-muted-foreground"
+            className="mt-2 max-w-md text-pretty text-muted-foreground dark:text-muted-foreground"
             style={{
               fontSize: "clamp(0.875rem, 0.7rem + 1vw, 1.0625rem)",
               lineHeight: 1.55,
@@ -60,13 +60,13 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
           className="flex min-h-0 w-full min-w-0 flex-1 flex-col self-stretch"
           style={{ gap: "clamp(1.25rem, 2.5vw, 2.25rem)" }}
         >
-          <div className="workflow-preview-glass flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 p-[clamp(0.875rem,2vw,1.375rem)] shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md dark:border-border/80 dark:bg-card/90 dark:shadow-none dark:ring-border">
+          <div className="workflow-preview-glass flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-card/80 p-[clamp(0.875rem,2vw,1.375rem)] shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md dark:border-border/80 dark:bg-card/90 dark:shadow-none dark:ring-border">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
                   <div className="relative flex min-h-0 flex-1 flex-col">
                     <button
                       type="button"
                       title={t("includeAllBlockOutputs")}
-                      className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-gray-500 ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-700 dark:bg-card/80 dark:text-muted-foreground dark:ring-border dark:hover:bg-card dark:hover:text-foreground"
+                      className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-card/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-card hover:text-foreground dark:bg-card/80 dark:text-muted-foreground dark:ring-border dark:hover:bg-card dark:hover:text-foreground"
                       onClick={() => setDebugMode(!debugMode)}
                     >
                       <span
@@ -74,7 +74,7 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                           "inline-block h-2 w-2 rounded-full transition-colors",
                           debugMode
                             ? "bg-violet-500"
-                            : "bg-gray-300 group-hover:bg-gray-400 dark:bg-muted",
+                            : "bg-muted group-hover:bg-muted dark:bg-muted",
                         )}
                       />
                       {t("debugMode")}
@@ -82,8 +82,8 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
 
                     <div
                       className={cn(
-                        "relative flex min-h-0 flex-1 flex-col rounded-xl border-2 border-dashed bg-white transition-colors dark:bg-background",
-                        "border-[#D1D5DB] hover:border-gray-400 dark:border-border dark:hover:border-primary/40",
+                        "relative flex min-h-0 flex-1 flex-col rounded-xl border-2 border-dashed bg-card transition-colors dark:bg-background",
+                        "border-[#D1D5DB] hover:border-[var(--outline-variant)] dark:border-border dark:hover:border-primary/40",
                       )}
                     >
                       <div
@@ -103,24 +103,24 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                           />
                         ) : (
                           <>
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-muted">
-                              <i className="fas fa-upload text-lg text-gray-400" aria-hidden />
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-card shadow-sm dark:bg-muted">
+                              <i className="fas fa-upload text-lg text-muted-foreground" aria-hidden />
                             </div>
                             <div className="text-center">
-                              <p className="text-sm font-medium text-gray-700 dark:text-foreground">
+                              <p className="text-sm font-medium text-foreground dark:text-foreground">
                                 {t("uploadMediaHint")}
                               </p>
-                              <p className="mt-1 text-xs text-gray-400 dark:text-muted-foreground">
+                              <p className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground">
                                 {t("supportedFormats")}
                               </p>
-                              <p className="text-xs text-gray-400 dark:text-muted-foreground">
+                              <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                                 {t("videoTrimHint")}
                               </p>
                             </div>
                           </>
                         )}
                         {selectedFile ? (
-                          <p className="text-xs text-gray-500 dark:text-muted-foreground">
+                          <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                             {selectedFile.name}
                           </p>
                         ) : null}
@@ -130,7 +130,7 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                         <div className="flex items-center gap-2">
                           <div className="relative flex-1">
                             <i
-                              className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300 dark:text-muted-foreground"
+                              className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground dark:text-muted-foreground"
                               aria-hidden
                             />
                             <Input
