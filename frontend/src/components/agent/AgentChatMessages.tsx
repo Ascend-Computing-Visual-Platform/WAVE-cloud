@@ -116,14 +116,12 @@ export function AgentChatMessages({
           )}
 
           {pending && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-1 dark:border-amber-900/50 dark:bg-amber-950/30">
-              <ApprovalCard
-                action={pending}
-                busy={approveBusy}
-                onApprove={onApprove}
-                onReject={onReject}
-              />
-            </div>
+            <ApprovalCard
+              action={pending}
+              busy={approveBusy}
+              onApprove={onApprove}
+              onReject={onReject}
+            />
           )}
 
           {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
@@ -131,7 +129,7 @@ export function AgentChatMessages({
           )}
 
           {session?.job_id && (
-            <div className="rounded-lg border border-border bg-background p-4 text-sm shadow-none">
+            <div className="rounded-lg bg-background p-4 text-sm shadow-none">
               <div className="font-medium text-foreground">关联训练任务</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
             </div>

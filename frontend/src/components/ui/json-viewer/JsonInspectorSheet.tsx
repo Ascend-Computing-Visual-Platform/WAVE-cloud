@@ -51,7 +51,7 @@ export function JsonInspectorSheet({
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <SheetHeader className="shrink-0 border-b border-border pb-3">
+        <SheetHeader className="shrink-0 border-b border-[var(--divider)] pb-3">
           <SheetTitle className="flex items-center gap-2 text-sm font-medium">
             <i className="far fa-code text-xs text-muted-foreground" aria-hidden />
             {title}

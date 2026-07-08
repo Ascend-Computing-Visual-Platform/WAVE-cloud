@@ -173,7 +173,7 @@ function WorkflowConfigureForm({
                 <PopoverContent
                   align="end"
                   sideOffset={8}
-                  className="w-64 rounded-[var(--radius-lg)] bg-popover p-1.5 shadow-md"
+                  className="w-64 rounded-[var(--radius-lg)] bg-[var(--surface-container-highest)] p-1.5"
                 >
                   <div className="flex flex-col gap-1">
                     <button

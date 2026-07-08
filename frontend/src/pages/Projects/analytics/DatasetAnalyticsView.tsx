@@ -193,7 +193,7 @@ function ImagePanel({
 
 function StatCard({ title, value, children }: { title: string; value: string | number; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col gap-1.5 rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card p-4">
+    <div className="flex flex-1 flex-col gap-1.5 rounded-[var(--radius-lg)] bg-[var(--surface-container)] p-4">
       <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       <div className="text-2xl font-semibold text-foreground">{value}</div>
       {children ? <div className="flex flex-col gap-0.5">{children}</div> : null}
@@ -417,7 +417,7 @@ export function DatasetAnalyticsView({
 
   return (
     <ScrollArea className="h-full">
-      <div className="sticky top-0 z-10 border-b border-[var(--outline-variant)] bg-card px-6 py-4 sm:py-5">
+      <div className="sticky top-0 z-10 border-b bg-[var(--surface-container)] px-6 py-4 sm:py-5">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-3">
             <i className="far fa-heart-pulse text-xl text-primary" />
@@ -573,7 +573,7 @@ export function DatasetAnalyticsView({
               </div>
             </div>
 
-            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card flex flex-col">
+            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] bg-[var(--surface-container)] flex flex-col">
               <ImagePanel
                 imageIds={scatterImageIds}
                 presignUrls={scatterPresignUrls}
@@ -647,7 +647,7 @@ export function DatasetAnalyticsView({
               )}
             </div>
 
-            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card flex flex-col">
+            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] bg-[var(--surface-container)] flex flex-col">
               <ImagePanel
                 imageIds={heatmapImageIds}
                 presignUrls={heatmapPresignUrls}
@@ -676,7 +676,7 @@ export function DatasetAnalyticsView({
                 onBarClick={() => { setHistogramImageIds([]); setHistogramPresignUrls({}); }}
               />
             </div>
-            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card flex flex-col">
+            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] bg-[var(--surface-container)] flex flex-col">
               <ImagePanel
                 imageIds={histogramImageIds}
                 presignUrls={histogramPresignUrls}

@@ -13,7 +13,7 @@ const STARTER_EXAMPLE_KEYS = [
 ] as const;
 
 const exampleButtonClass =
-  "flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left text-[13px] text-foreground shadow-none transition-colors hover:bg-[var(--state-hover)] active:bg-[var(--menu-list-item-active-bg)] active:text-[var(--menu-list-item-active-fg)] active:[&_.example-icon]:bg-[var(--menu-list-item-active-fg)] active:[&_.example-icon]:text-[var(--menu-list-item-active-bg)]";
+  "flex w-full items-center gap-3 rounded-xl bg-[var(--surface-container)] px-4 py-3 text-left text-[13px] text-foreground shadow-none transition-colors hover:bg-[var(--state-hover)] active:bg-[var(--menu-list-item-active-bg)] active:text-[var(--menu-list-item-active-fg)] active:[&_.example-icon]:bg-[var(--menu-list-item-active-fg)] active:[&_.example-icon]:text-[var(--menu-list-item-active-bg)]";
 
 function LennyTalking({ className }: { className?: string }) {
   const [failed, setFailed] = useState(false);

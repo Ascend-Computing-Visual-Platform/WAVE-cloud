@@ -42,7 +42,7 @@ export function ChatComposer({
       <div className="bg-card dark:bg-background">
         <div className="mx-auto w-full max-w-[742px]">
           <div className="flex flex-col px-4 pb-4 md:px-6 md:pb-8">
-            <div className="w-full rounded-lg border border-[var(--outline-variant)] bg-card transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100 dark:border-border dark:bg-background dark:focus-within:border-primary dark:focus-within:ring-primary/20">
+            <div className="w-full rounded-lg border border-gray-200 bg-white transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100 dark:border-[var(--outline-variant)] dark:bg-background dark:focus-within:border-primary dark:focus-within:ring-primary/20">
               <div className="flex flex-col gap-3 p-4">
                 <div className="relative">
                   <textarea

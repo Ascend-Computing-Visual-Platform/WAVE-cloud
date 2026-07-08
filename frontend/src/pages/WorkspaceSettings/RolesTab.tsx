@@ -71,7 +71,7 @@ export function WorkspaceRolesTab() {
     <div className={settingsPageClass}>
       <WorkspaceSettingsTitle workspaceName={wsSlug} />
 
-      <Card className="gap-6">
+      <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold text-foreground">{t("customRolesTitle")}</h2>
           <p className="text-sm text-muted-foreground">{t("customRolesDesc")}</p>
@@ -94,7 +94,7 @@ export function WorkspaceRolesTab() {
           ) : roles.length === 0 ? (
             <EmptyState title={t("noCustomRoles")} description={t("noCustomRolesDesc")} />
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-[var(--divider)] rounded-lg bg-[var(--surface-container)]">
               {roles.map((r) => (
                 <li key={r.id} className="px-4 py-3">
                   <p className="font-medium text-foreground">{r.name}</p>

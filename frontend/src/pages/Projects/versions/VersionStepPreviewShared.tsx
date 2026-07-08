@@ -131,10 +131,10 @@ export function StepOptionCard({
       className={cn(
         "group relative flex flex-col items-center gap-2 rounded-lg border p-3 text-center transition-all",
         locked
-          ? "border-border bg-muted/30 opacity-60 cursor-not-allowed"
+          ? "bg-[var(--surface-container)]/30 opacity-60 cursor-not-allowed"
           : isUsed
             ? "border-primary/30 bg-primary/5 hover:border-primary/50 hover:bg-primary/10 cursor-pointer"
-            : "border-border bg-card hover:border-primary/50 hover:bg-primary/5 cursor-pointer",
+            : "bg-[var(--surface-container)] hover:bg-[var(--state-hover)] cursor-pointer",
       )}
     >
       <div className="relative size-14 overflow-hidden rounded-md bg-muted">

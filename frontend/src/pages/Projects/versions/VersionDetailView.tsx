@@ -170,7 +170,7 @@ export function VersionDetailView({
   return (
     <>
       <Card padding={false} className="overflow-hidden">
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 border-b border-border p-5">
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 border-b border-[var(--divider)] p-5">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex min-w-0 items-center gap-2">
               <Badge variant="default" className="font-mono">v{version.version_num}</Badge>
@@ -282,7 +282,7 @@ export function VersionDetailView({
                     <Link
                       key={img.id}
                       to={`${datasetHref}/${img.id}`}
-                      className="block size-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted"
+                      className="block size-20 shrink-0 overflow-hidden rounded-md bg-[var(--surface-container)] "
                     >
                       {img.preview_url ? (
                         <img

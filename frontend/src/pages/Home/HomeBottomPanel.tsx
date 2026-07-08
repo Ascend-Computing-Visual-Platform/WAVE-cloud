@@ -9,6 +9,49 @@ import { EXAMPLE_SOLUTIONS } from "./exampleSolutions";
 
 type Tab = "conversations" | "examples";
 
+function ExampleCard({
+  example,
+  onSelect,
+}: {
+  example: (typeof EXAMPLE_SOLUTIONS)[number];
+  onSelect: (prompt: string) => void;
+}) {
+  const [imageError, setImageError] = useState(!example.poster);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
+      onClick={() => onSelect(example.prompt)}
+    >
+      <div className="relative aspect-video min-h-0 w-full shrink-0 overflow-hidden rounded-md bg-muted/50">
+        {imageError ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <i className="far fa-image text-3xl text-muted-foreground/40" aria-hidden />
+          </div>
+        ) : (
+          <img
+            src={example.poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+            onError={() => setImageError(true)}
+          />
+        )}
+      </div>
+
+      <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
+        <p className="truncate text-sm font-medium text-foreground">
+          {example.title}
+        </p>
+        <p className="line-clamp-2 break-all text-xs text-muted-foreground">
+          {example.description}
+        </p>
+      </div>
+    </Button>
+  );
+}
+
 export function HomeBottomPanel({
   onExampleSelect,
 }: {
@@ -112,30 +155,11 @@ export function HomeBottomPanel({
           {tab === "examples" && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {EXAMPLE_SOLUTIONS.map((ex) => (
-                <Button
+                <ExampleCard
                   key={ex.id}
-                  type="button"
-                  variant="ghost"
-                  className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
-                  onClick={() => onExampleSelect(ex.prompt)}
-                >
-                  <div className="relative aspect-video min-h-0 w-full shrink-0 overflow-hidden rounded-md bg-muted/50">
-                    <img
-                      src={ex.poster}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                    />
-                  </div>
-
-                  <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {ex.title}
-                    </p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {ex.description}
-                    </p>
-                  </div>
-                </Button>
+                  example={ex}
+                  onSelect={onExampleSelect}
+                />
               ))}
             </div>
           )}

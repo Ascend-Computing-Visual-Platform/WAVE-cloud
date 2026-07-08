@@ -37,7 +37,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { M3Select, type M3SelectOption } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -413,7 +412,7 @@ export function TrainStudioPanel({
                     className="w-full" triggerClassName="!h-9"
                   />
                 </Field>
-                <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
+                <div className="rounded-md bg-[var(--surface-container)] /30 p-3 text-sm">
                   {renderYoloCheck(yoloCheck, t)}
                 </div>
               </div>
@@ -647,7 +646,7 @@ export function TrainStudioPanel({
               {pipeline ? (
                 <div className="space-y-2">
                   {pipeline.steps.map((step, index) => (
-                    <div key={step.id} className="rounded-md border border-border p-3">
+                    <div key={step.id} className="rounded-md bg-[var(--surface-container)] p-3">
                       <div className="flex items-center gap-2">
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                           {index + 1}
@@ -737,8 +736,6 @@ export function TrainStudioPage() {
   return <TrainStudioPanel />;
 }
 
-// ── Internal helpers ──
-
 function Field({
   label,
   className,
@@ -768,11 +765,15 @@ function ToggleBox({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border p-3">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm font-semibold">{title}</span>
-        <Switch checked={checked} onChange={onChange} />
-      </div>
+    <div className="rounded-md bg-[var(--surface-container)] p-3">
+      <label className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
+        <span>{title}</span>
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+      </label>
       <div className={checked ? "grid gap-2" : "pointer-events-none grid gap-2 opacity-45"}>
         {children}
       </div>
@@ -806,6 +807,6 @@ function renderYoloCheck(check: YoloDatasetCheck | null, t: ReturnType<typeof us
 }
 
 const chipClass =
-  "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm cursor-pointer hover:border-primary/60 transition-colors";
+  "inline-flex h-9 items-center gap-2 rounded-full bg-[var(--surface-container)] px-3 text-sm";
 const artifactClass =
   "rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground";

@@ -46,7 +46,7 @@ export function WorkspaceTeamsTab() {
     <div className={settingsPageClass}>
       <WorkspaceSettingsTitle workspaceName={wsSlug} />
 
-      <Card className="gap-6">
+      <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold text-foreground">{t("teams")}</h2>
           <p className="text-sm text-muted-foreground">{t("teamsDesc")}</p>
@@ -74,7 +74,7 @@ export function WorkspaceTeamsTab() {
           ) : teams.length === 0 ? (
             <EmptyState title={t("noTeams")} description={t("noTeamsDesc")} />
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-[var(--divider)] rounded-lg bg-[var(--surface-container)]">
               {teams.map((team) => (
                 <li key={String(team.id)}>
                   <Link

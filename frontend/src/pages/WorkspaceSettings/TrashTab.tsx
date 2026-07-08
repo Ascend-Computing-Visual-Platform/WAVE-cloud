@@ -20,7 +20,6 @@ import { pe } from "@/pages/Projects/shared/projectM3Classes";
 import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { DeleteWorkspaceSection } from "./DeleteWorkspaceSection";
-import "./workspace-settings.css";
 
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 
@@ -35,15 +34,7 @@ function formatDeletedMeta(
   const parts: string[] = [];
   if (item.deleted_at) {
     const date = new Date(item.deleted_at);
-    parts.push(
-      t("trashDeletedOn", {
-        date: date.toLocaleDateString(undefined, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        }),
-      }),
-    );
+    parts.push(t("trashDeletedOn", { date: date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) }));
   }
   if (item.deleted_by_email) {
     parts.push(t("trashDeletedBy", { email: item.deleted_by_email }));
@@ -56,31 +47,22 @@ function formatDeletedMeta(
 
 function getTrashItemIcon(item: TrashItem): string {
   switch (item.type) {
-    case "folder":
-      return "fa-folder";
-    case "project":
-      return "fa-image";
-    case "workflow":
-      return "fa-diagram-project";
-    default:
-      return "fa-file";
+    case "folder": return "fa-folder";
+    case "project": return "fa-image";
+    case "workflow": return "fa-diagram-project";
+    default: return "fa-file";
   }
 }
 
 function FolderContentsTooltip({ item, t }: { item: TrashItem; t: (key: string, opts?: Record<string, unknown>) => string }) {
-  if (item.type !== "folder" || !item.children || item.children.length === 0) {
-    return null;
-  }
+  if (item.type !== "folder" || !item.children || item.children.length === 0) return null;
 
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="mt-2 inline-flex cursor-help">
-            <Chip
-              color="muted"
-              className="gap-1 rounded-sm px-2 py-0.5 text-[11px] font-medium"
-            >
+            <Chip color="muted" className="gap-1 rounded-sm px-2 py-0.5 text-[11px] font-medium">
               <i className="far fa-folder-open text-[10px]" aria-hidden />
               {t("trashFolderContentsCount", { count: item.children.length })}
             </Chip>
@@ -97,9 +79,7 @@ function FolderContentsTooltip({ item, t }: { item: TrashItem; t: (key: string, 
                 </li>
               ))}
               {item.children.length > 10 && (
-                <li className="text-xs opacity-75">
-                  {t("trashFolderContentsMore", { count: item.children.length - 10 })}
-                </li>
+                <li className="text-xs opacity-75">{t("trashFolderContentsMore", { count: item.children.length - 10 })}</li>
               )}
             </ul>
           </div>
@@ -129,12 +109,11 @@ function TrashSectionBlock({
   const sectionKeys = items.map(trashKey);
   const allSelected = sectionKeys.every((k) => selected.has(k));
   const someSelected = sectionKeys.some((k) => selected.has(k));
-  const sectionCheckState: boolean | "indeterminate" =
-    allSelected ? true : someSelected ? "indeterminate" : false;
+  const sectionCheckState: boolean | "indeterminate" = allSelected ? true : someSelected ? "indeterminate" : false;
 
   return (
-    <section className="m3-trash-section" aria-label={title}>
-      <div className="m3-trash-section__head">
+    <section className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)]" aria-label={title}>
+      <div className="flex items-center gap-3 border-b border-[var(--divider)] bg-[var(--surface-container-high)] px-4 py-3">
         <Checkbox
           checked={sectionCheckState}
           onCheckedChange={(v) => onToggleSection(v === true)}
@@ -145,7 +124,7 @@ function TrashSectionBlock({
           <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
         </h3>
       </div>
-      <div role="list">
+      <div role="list" className="divide-y divide-[var(--divider)]">
         {items.map((item) => {
           const key = trashKey(item);
           const isSelected = selected.has(key);
@@ -153,30 +132,30 @@ function TrashSectionBlock({
             <div
               key={key}
               role="listitem"
-              className={cn("m3-trash-row", isSelected && "m3-trash-row--selected")}
+              className={cn(
+                "flex items-start gap-3 px-4 py-3 transition-colors duration-200",
+                isSelected
+                  ? "bg-[var(--state-active)]"
+                  : "hover:bg-[var(--state-hover)]",
+              )}
             >
               <Checkbox
                 checked={isSelected}
                 onCheckedChange={(v) => onToggleItem(item, v === true)}
                 aria-label={item.name}
               />
-              <div className="m3-trash-row__thumb" aria-hidden>
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--surface-container-highest)] text-primary" aria-hidden>
                 <i className={cn("far text-base", getTrashItemIcon(item))} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-foreground">{item.name}</div>
                 {item.type === "folder" && item.full_path && (
-                  <p className="mt-0.5 text-xs text-muted-foreground truncate" title={item.full_path}>
-                    {item.full_path}
-                  </p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground" title={item.full_path}>{item.full_path}</p>
                 )}
                 <p className={cn(pe.body, "mt-0.5 text-xs")}>{formatDeletedMeta(item, t)}</p>
                 {item.type === "project" && (
                   <span title={t("trashAssetLibraryHintTitle")} className="mt-2 inline-flex">
-                    <Chip
-                      color="muted"
-                      className="gap-1 rounded-sm px-2 py-0.5 text-[11px] font-medium"
-                    >
+                    <Chip color="muted" className="gap-1 rounded-sm px-2 py-0.5 text-[11px] font-medium">
                       <i className="far fa-images text-[10px]" aria-hidden />
                       {t("trashAssetLibraryHint")}
                     </Chip>
@@ -204,11 +183,7 @@ export function WorkspaceTrashTab() {
   const [emptyOpen, setEmptyOpen] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!wsSlug) {
-      setItems([]);
-      setLoading(false);
-      return;
-    }
+    if (!wsSlug) { setItems([]); setLoading(false); return; }
     setLoading(true);
     try {
       const data = await listWorkspaceTrash(wsSlug);
@@ -225,23 +200,11 @@ export function WorkspaceTrashTab() {
   useEffect(() => {
     if (!wsSlug) return;
     let cancelled = false;
-    void getWorkspace(wsSlug)
-      .then((ws) => {
-        if (!cancelled) setWorkspaceName(ws.name);
-      })
-      .catch(() => {
-        if (!cancelled) setWorkspaceName(t("defaultWorkspaceName"));
-      });
-    return () => {
-      cancelled = true;
-    };
+    void getWorkspace(wsSlug).then((ws) => { if (!cancelled) setWorkspaceName(ws.name); }).catch(() => { if (!cancelled) setWorkspaceName(t("defaultWorkspaceName")); });
+    return () => { cancelled = true; };
   }, [wsSlug, t]);
 
-  useEffect(() => {
-    startTransition(() => {
-      void refresh();
-    });
-  }, [refresh]);
+  useEffect(() => { startTransition(() => { void refresh(); }); }, [refresh]);
 
   const folders = useMemo(() => items.filter((i) => i.type === "folder"), [items]);
   const projects = useMemo(() => items.filter((i) => i.type === "project"), [items]);
@@ -257,8 +220,7 @@ export function WorkspaceTrashTab() {
     setSelected((prev) => {
       const next = new Set(prev);
       const key = trashKey(item);
-      if (checked) next.add(key);
-      else next.delete(key);
+      if (checked) next.add(key); else next.delete(key);
       return next;
     });
   }
@@ -268,8 +230,7 @@ export function WorkspaceTrashTab() {
       const next = new Set(prev);
       for (const item of sectionItems) {
         const key = trashKey(item);
-        if (checked) next.add(key);
-        else next.delete(key);
+        if (checked) next.add(key); else next.delete(key);
       }
       return next;
     });
@@ -279,33 +240,25 @@ export function WorkspaceTrashTab() {
     if (!wsSlug || targetItems.length === 0) return;
     setBusy(true);
     try {
-      for (const item of targetItems) {
-        await restoreTrashItem(wsSlug, item.type, item.id);
-      }
+      for (const item of targetItems) await restoreTrashItem(wsSlug, item.type, item.id);
       toast.success(t("trashRestoreAllSuccess", { count: targetItems.length }));
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("restoreFailed"));
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function handleEmptyTrash() {
     if (!wsSlug || targetItems.length === 0) return;
     setBusy(true);
     try {
-      for (const item of targetItems) {
-        await purgeTrashItem(wsSlug, item.type, item.id);
-      }
+      for (const item of targetItems) await purgeTrashItem(wsSlug, item.type, item.id);
       toast.success(t("trashEmptySuccess", { count: targetItems.length }));
       setEmptyOpen(false);
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("trashEmptyFailed"));
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   if (!wsSlug) {
@@ -320,51 +273,33 @@ export function WorkspaceTrashTab() {
     <div className={settingsPageClass}>
       <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
-      <div className="m3-trash-card">
-        <header className="m3-trash-card__header">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 className={pe.titleSm}>{t("trashTitle")}</h2>
-              <p className={pe.label}>
-                {itemCount === 0
-                  ? t("trashEmptyCount")
-                  : t("trashItemCount", { count: itemCount })}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="tonal"
-                size="toolbar"
-                disabled={busy || targetItems.length === 0}
-                onClick={() => void handleRestoreAll()}
-              >
-                <i className="far fa-rotate-left text-xs" aria-hidden />
-                {t("trashRestoreAll")}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="toolbar"
-                disabled={busy || targetItems.length === 0}
-                onClick={() => setEmptyOpen(true)}
-              >
-                <i className="far fa-trash-alt text-xs" aria-hidden />
-                {selected.size > 0
-                  ? t("trashEmptySelected", { count: targetItems.length })
-                  : t("trashEmptyAll", { count: itemCount })}
-              </Button>
-            </div>
+      <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] bg-[var(--surface-container-low)] px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className={pe.titleSm}>{t("trashTitle")}</h2>
+            <p className={pe.label}>
+              {itemCount === 0 ? t("trashEmptyCount") : t("trashItemCount", { count: itemCount })}
+            </p>
           </div>
-        </header>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button type="button" variant="tonal" size="toolbar" disabled={busy || targetItems.length === 0} onClick={() => void handleRestoreAll()}>
+              <i className="far fa-rotate-left text-xs" aria-hidden />
+              {t("trashRestoreAll")}
+            </Button>
+            <Button type="button" variant="destructive" size="toolbar" disabled={busy || targetItems.length === 0} onClick={() => setEmptyOpen(true)}>
+              <i className="far fa-trash-alt text-xs" aria-hidden />
+              {selected.size > 0 ? t("trashEmptySelected", { count: targetItems.length }) : t("trashEmptyAll", { count: itemCount })}
+            </Button>
+          </div>
+        </div>
 
-        <div className="m3-trash-card__body">
+        <div className="flex flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
           <p className={cn(pe.body, "max-w-2xl")}>{t("trashDesc")}</p>
 
           {loading ? (
             <Skeleton className="h-36 w-full rounded-[var(--radius-lg)]" />
           ) : itemCount === 0 ? (
-            <div className="m3-trash-empty">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-6 py-12 text-center">
               <div className={cn(pe.iconFrame, "size-14 text-xl")}>
                 <i className="far fa-trash-can" aria-hidden />
               </div>
@@ -373,30 +308,9 @@ export function WorkspaceTrashTab() {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <TrashSectionBlock
-                title={t("trashSectionFolders")}
-                items={folders}
-                selected={selected}
-                onToggleSection={(checked) => toggleSection(folders, checked)}
-                onToggleItem={toggleItem}
-                t={t}
-              />
-              <TrashSectionBlock
-                title={t("trashSectionProjects")}
-                items={projects}
-                selected={selected}
-                onToggleSection={(checked) => toggleSection(projects, checked)}
-                onToggleItem={toggleItem}
-                t={t}
-              />
-              <TrashSectionBlock
-                title={t("trashSectionWorkflows")}
-                items={workflows}
-                selected={selected}
-                onToggleSection={(checked) => toggleSection(workflows, checked)}
-                onToggleItem={toggleItem}
-                t={t}
-              />
+              <TrashSectionBlock title={t("trashSectionFolders")} items={folders} selected={selected} onToggleSection={(checked) => toggleSection(folders, checked)} onToggleItem={toggleItem} t={t} />
+              <TrashSectionBlock title={t("trashSectionProjects")} items={projects} selected={selected} onToggleSection={(checked) => toggleSection(projects, checked)} onToggleItem={toggleItem} t={t} />
+              <TrashSectionBlock title={t("trashSectionWorkflows")} items={workflows} selected={selected} onToggleSection={(checked) => toggleSection(workflows, checked)} onToggleItem={toggleItem} t={t} />
             </div>
           )}
         </div>
@@ -406,9 +320,7 @@ export function WorkspaceTrashTab() {
 
       <M3ConfirmDialog
         open={emptyOpen}
-        onOpenChange={(next) => {
-          if (!busy) setEmptyOpen(next);
-        }}
+        onOpenChange={(next) => { if (!busy) setEmptyOpen(next); }}
         title={t("trashEmptyConfirmTitle")}
         cancelLabel={tc("cancel")}
         confirmLabel={t("trashEmptyConfirmButton")}

@@ -16,7 +16,7 @@ function PreviewGraphBlock({
   return (
     <div
       className={cn(
-        "graphBlock previewMode flex w-60 max-w-[240px] items-center gap-2 rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-2 ",
+        "graphBlock previewMode flex w-60 max-w-[240px] items-center gap-2 rounded-lg bg-[var(--surface-container)] py-1.5 pl-1.5 pr-2 ",
         borderAccent === "primary"
           ? "border-l-[3px] border-l-primary"
           : "border-l-[3px] border-l-muted-foreground/40",
@@ -84,9 +84,9 @@ export function PreviewGetStartedNode() {
   return (
     <div className="pointer-events-none">
       <Handle type="target" position={Position.Top} className="!invisible !h-0 !w-0 !min-h-0 !min-w-0 !border-0" />
-      <div className="flex w-60 flex-col gap-2 rounded-lg border border-dashed border-border bg-muted/60 p-6 shadow-none">
+      <div className="flex w-60 flex-col gap-2 rounded-lg border border-dashed border-[var(--outline-variant)] bg-muted/60 p-6 shadow-none">
         <div className="text-center text-sm font-medium text-foreground">{t("toGetStarted")}</div>
-        <span className="rounded-full border border-border bg-card px-3 py-1 text-center text-[10px] text-muted-foreground">
+        <span className="rounded-full bg-[var(--surface-container)] px-3 py-1 text-center text-[10px] text-muted-foreground">
           {t("addModel")}
         </span>
       </div>
