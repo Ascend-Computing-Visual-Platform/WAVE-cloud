@@ -51,6 +51,11 @@ export function AppLayout() {
   const agentPage = mode === "agent";
   const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage && !agentPage;
 
+  // Group all project sub-pages under one transition key so switching
+  // tabs (upload → dataset → classes) does not remount the entire
+  // ProjectLayout + sidebar with a fade animation.
+  const transitionKey = mode === "projects" ? "projects" : location.pathname;
+
   const settingsPage = mode === "settings";
   const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
   const showShellNav = mode !== "workflowEditor" && !copilotPage && !agentPage;
@@ -99,7 +104,7 @@ export function AppLayout() {
             <div className="p-4 md:p-6">
               <AnimatePresence mode="wait">
                 <PageTransition
-                  routeKey={location.pathname}
+                  routeKey={transitionKey}
                   enabled={pageTransitionEnabled}
                 >
                   <Outlet />
@@ -110,7 +115,7 @@ export function AppLayout() {
         ) : (
           <AnimatePresence mode="wait">
             <PageTransition
-              routeKey={location.pathname}
+              routeKey={transitionKey}
               enabled={pageTransitionEnabled}
             >
               <Outlet />
