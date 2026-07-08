@@ -67,7 +67,7 @@ export function ProjectTemplateAskAI({
   return (
     <div
       className={cn(
-        "relative -m-3 flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-background",
+        "relative -m-3 flex min-h-0 flex-1 flex-col overflow-hidden bg-card dark:bg-background",
         className,
       )}
     >

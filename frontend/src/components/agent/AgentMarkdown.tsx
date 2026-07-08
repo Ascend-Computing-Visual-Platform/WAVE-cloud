@@ -20,8 +20,8 @@ export function AgentMarkdown({
       className={cn(
         markdownClass,
         tone === "reasoning"
-          ? "text-sm leading-relaxed text-gray-400 dark:text-muted-foreground"
-          : "text-base text-gray-700 dark:text-foreground/90",
+          ? "text-sm leading-relaxed text-muted-foreground dark:text-muted-foreground"
+          : "text-base text-foreground dark:text-foreground/90",
         className,
       )}
     >

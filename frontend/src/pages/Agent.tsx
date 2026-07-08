@@ -177,7 +177,7 @@ export function AgentPage() {
                   <button
                     key={cmd.label}
                     type="button"
-                    className="rounded-md bg-white/5 px-3 py-1.5 text-sm text-zinc-300 ring-1 ring-white/10 hover:bg-white/10"
+                    className="rounded-md bg-card/5 px-3 py-1.5 text-sm text-zinc-300 ring-1 ring-white/10 hover:bg-card/10"
                     onClick={() => {
                       setInput(cmd.message);
                     }}
@@ -297,7 +297,7 @@ export function AgentPage() {
       >
         <button
           type="button"
-          className="flex items-center justify-between border-b border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/5"
+          className="flex items-center justify-between border-b border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-card/5"
           onClick={() => setShowProposals((v) => !v)}
         >
           {showProposals && (
