@@ -97,7 +97,7 @@ export function groupOutputNodeDraggableRefs(
 }
 
 export function sidePanelSectionIconClass(accent: string): string {
-  if (accent === "neutral") return "text-gray-700 dark:text-muted-foreground";
+  if (accent === "neutral") return "text-foreground dark:text-muted-foreground";
   if (accent === "blue") return "text-blue-700";
   if (accent === "purboflow") return "text-purboflow-700";
   return "text-foreground";

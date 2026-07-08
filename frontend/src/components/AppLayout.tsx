@@ -19,6 +19,7 @@ function layoutMode(
   | "workflowsList"
   | "projects"
   | "copilot"
+  | "agent"
   | "modelsList"
   | "deployList"
   | "visionEvents"
@@ -32,6 +33,7 @@ function layoutMode(
   if (pathname.startsWith("/deploy")) return "deployList";
   if (pathname.startsWith("/vision-events")) return "visionEvents";
   if (pathname === "/copilot" || pathname.startsWith("/copilot")) return "copilot";
+  if (pathname === "/agent" || pathname.startsWith("/agent")) return "agent";
   if (pathname.startsWith("/workspace-settings")) return "settings";
   return "default";
 }
@@ -40,17 +42,18 @@ export function AppLayout() {
   const location = useLocation();
   const mode = layoutMode(location.pathname);
   const fullscreen =
-    mode === "home" || mode === "workflowEditor" || mode === "copilot" || mode === "visionEvents";
+    mode === "home" || mode === "workflowEditor" || mode === "copilot" || mode === "visionEvents" || mode === "agent";
   const workflowsList = mode === "workflowsList";
   const projectsPage = mode === "projects";
   const modelsList = mode === "modelsList";
   const deployList = mode === "deployList";
   const copilotPage = mode === "copilot";
-  const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage;
+  const agentPage = mode === "agent";
+  const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage && !agentPage;
 
   const settingsPage = mode === "settings";
   const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
-  const showShellNav = mode !== "workflowEditor" && !copilotPage;
+  const showShellNav = mode !== "workflowEditor" && !copilotPage && !agentPage;
 
   useEffect(() => {
     const s = connectSocket();
@@ -89,7 +92,7 @@ export function AppLayout() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
-      {mode !== "workflowEditor" && !copilotPage && <ShellNav />}
+      {mode !== "workflowEditor" && !copilotPage && !agentPage && <ShellNav />}
       <main className={mainClassName}>
         {defaultMainScroll ? (
           <ScrollAreaFill className="min-h-0 flex-1">

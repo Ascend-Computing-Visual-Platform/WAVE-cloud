@@ -566,7 +566,7 @@ export function DatasetAnalyticsView({
                       }}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.target as HTMLElement).click(); } }}
                     >
-                      <SizeStatItem label={t(String(`analytics.${ratio.label}`))} count={ratio.count} percentage={ratio.percentage} barColor="bg-gray-300 dark:bg-gray-600 border-gray-400" />
+                      <SizeStatItem label={t(String(`analytics.${ratio.label}`))} count={ratio.count} percentage={ratio.percentage} barColor="bg-muted dark:bg-[var(--surface-container-high)] border-[var(--outline-variant)]" />
                     </div>
                   ))}
                 </div>

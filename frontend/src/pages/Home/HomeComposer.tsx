@@ -41,7 +41,7 @@ export function HomeComposer({
             aria-label={t("chatMessage")}
             placeholder={t("enterText")}
             disabled={disabled || busy}
-            className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-gray-900 placeholder:font-light placeholder:text-gray-400 focus:outline-none focus:ring-0 dark:text-foreground dark:placeholder:text-muted-foreground"
+            className="relative w-full resize-none border-none bg-transparent p-0 font-sans text-base text-foreground placeholder:font-light placeholder:text-muted-foreground focus:outline-none focus:ring-0 dark:text-foreground dark:placeholder:text-muted-foreground"
             style={{ minHeight: 24, maxHeight: 200 }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -52,7 +52,7 @@ export function HomeComposer({
           />
           <div className="flex items-center">
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex h-6 items-center gap-1 rounded-full border border-transparent bg-gray-100 px-2 pl-0.5 text-[11px] font-medium text-gray-700 dark:bg-muted dark:text-foreground">
+              <span className="inline-flex h-6 items-center gap-1 rounded-full border border-transparent bg-muted px-2 pl-0.5 text-[11px] font-medium text-foreground dark:bg-muted dark:text-foreground">
                 <i className="far fa-bolt text-[11px]" aria-hidden />
                 Agent
                 <i className="far fa-chevron-down scale-75 opacity-75" aria-hidden />

@@ -1,5 +1,6 @@
 """ORM 模型按领域拆分；通过 app.db_models facade 保持向后兼容。"""
 
+from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
 from app.models.copilot import (
     CopilotMessage,
@@ -31,6 +32,8 @@ from app.models.workspace import (
 
 __all__ = [
     "_uuid",
+    "AgentActionProposal",
+    "AgentSession",
     "AnnotationTask",
     "CodeArtsBinding",
     "CopilotMessage",
@@ -39,6 +42,7 @@ __all__ = [
     "CustomRole",
     "Dataset",
     "DatasetImage",
+    "ExecutorRegistration",
     "FolderPermission",
     "LLMProvider",
     "ModelFile",

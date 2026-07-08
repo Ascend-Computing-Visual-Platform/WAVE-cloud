@@ -22,7 +22,7 @@ function LennyTalking({ className }: { className?: string }) {
     return (
       <span
         className={cn(
-          "flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-purple-600 animate-bounce dark:bg-muted dark:text-primary",
+          "flex h-6 w-6 items-center justify-center rounded-full bg-muted text-purple-600 animate-bounce dark:bg-muted dark:text-primary",
           className,
         )}
         style={{ animationDuration: "1.5s" }}
@@ -60,10 +60,10 @@ export function ChatMessageList({
       <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
         {showExamples ? (
           <div className="flex w-full flex-col items-center py-8">
-            <h3 className="mb-2 text-xl font-semibold text-gray-900 dark:text-foreground">
+            <h3 className="mb-2 text-xl font-semibold text-foreground dark:text-foreground">
               {t("whatShouldWeBuild")}
             </h3>
-            <p className="mb-8 text-[13px] text-gray-500 dark:text-muted-foreground">
+            <p className="mb-8 text-[13px] text-muted-foreground dark:text-muted-foreground">
               {t("tryExamplesHint")}
             </p>
             <div className="flex w-full max-w-sm flex-col gap-2">
@@ -93,7 +93,7 @@ export function ChatMessageList({
             )}
 
             {busy ? (
-              <div className="flex items-center gap-2 py-1.5 text-sm text-gray-500 dark:text-muted-foreground">
+              <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground dark:text-muted-foreground">
                 <LennyTalking />
                 <span>{t("sniffingBoundingBoxes")}</span>
               </div>
