@@ -1,37 +1,21 @@
-import { useState } from "react";
-import { Navigate, useLocation, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ProjectSummary } from "@/types/workspace";
-import type { ProjectTypeId } from "../shared/projectTypes";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
 import { VersionsGenerateView } from "./VersionsGenerateView";
 import { useHydrateProjectVersions } from "./useHydrateProjectVersions";
 
-type LocationState = {
-  visibility?: "public" | "private";
-  projectType?: ProjectTypeId;
-};
 
 export function ProjectVersionsPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const location = useLocation();
-  const state = (location.state as LocationState | null) ?? {};
   const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
-  const resolvedProject = project ? { ...project, ...metaPatch } : null;
-
-  const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? project?.visibility ?? "private";
+  const resolvedProject = project;
   const dataset = useProjectDataset(projectSlug);
 
   // 进入版本页时从数据库加载版本列表
   useHydrateProjectVersions(projectSlug, workspaceSlug);
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   if (!projectSlug) {
     return <Navigate to={buildProjectsListHref(routeQuery)} replace />;

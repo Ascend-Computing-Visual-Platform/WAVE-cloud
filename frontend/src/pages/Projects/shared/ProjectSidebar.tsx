@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
@@ -166,7 +166,11 @@ export function ProjectSidebar({
   const { t } = useTranslation("projects");
   const { projectSlug = "" } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
-  useHydrateProjectDataset(projectSlug, projectId ? { id: projectId, name: projectName } : null);
+  const hydrateProject = useMemo(
+    () => (projectId ? ({ id: projectId, name: projectName } as const) : null),
+    [projectId, projectName],
+  );
+  useHydrateProjectDataset(projectSlug, hydrateProject);
   const dataset = useProjectDataset(projectSlug);
   const datasetImageCount = dataset.serverImageTotal ?? dataset.images.length;
   const coverUrl = resolveProjectCoverDisplayUrl(projectSlug);
