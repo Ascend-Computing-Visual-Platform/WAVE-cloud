@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectSummary } from "@/types/workspace";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import type { ProjectTypeId } from "../shared/projectTypes";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
@@ -51,27 +50,13 @@ export function ProjectVersionsPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-          projectName={resolvedProject.name}
-          projectId={resolvedProject.id}
-          projectType={projectType}
-          visibility={visibility}
-          active="versions"
-          workspaceSlug={workspaceSlug}
-          folderGroupSlug={routeQuery.group}
-          updatedAt={resolvedProject.updated_at}
-          onMetaChange={handleProjectMetaChange}
-        />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <VersionsGenerateView
           projectSlug={projectSlug}
           workspaceSlug={workspaceSlug}
           folderGroupSlug={routeQuery.group}
           dataset={dataset}
         />
-      </div>
-    </div>
+    </main>
   );
 }

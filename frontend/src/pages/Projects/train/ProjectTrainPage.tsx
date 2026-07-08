@@ -4,7 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ensureDatasetForProject } from "@/api/datasets";
 import { TrainStudioPanel, type TrainStudioProjectBinding } from "@/pages/TrainStudio";
 import type { ProjectSummary } from "@/types/workspace";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import type { ProjectTypeId } from "../shared/projectTypes";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
@@ -93,22 +92,8 @@ export function ProjectTrainPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="train"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <TrainStudioPanel project={trainBinding} embedded />
-      </div>
-    </div>
+    </main>
   );
 }
