@@ -117,14 +117,17 @@ export function WorkflowCanvasInner({
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
-      const { nodes, edges } = useWorkflowStore.getState();
+      const { nodes, edges, setFlowNodes } = useWorkflowStore.getState();
       const isActiveDrag = changes.some(
         (change) => change.type === "position" && change.dragging === true,
       );
-      // 拖拽过程中跳过 store 更新 — ReactFlow 内部管理拖拽位置，
-      // 避免每次鼠标移动触发所有节点重渲染导致卡顿
-      if (isActiveDrag) return;
       const nextNodes = applyNodeChanges(changes, nodes) as Node<RFNodeData>[];
+      // 拖拽过程中仅更新节点坐标，跳过 spec 转换与历史记录，
+      // 避免每次鼠标移动触发所有节点重渲染导致卡顿
+      if (isActiveDrag) {
+        setFlowNodes(nextNodes);
+        return;
+      }
       commitFlow(nextNodes, edges);
     },
     [commitFlow],
