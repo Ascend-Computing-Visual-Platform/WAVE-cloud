@@ -35,7 +35,7 @@ export function WorkflowStepInputsSidePanel({
         animate && motionEnterFromLeft,
       )}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 p-4 pb-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 p-4 pb-3">
         <div className="text-sm font-semibold text-foreground">
           {t("inputCount", { count: refs.length })}
         </div>
@@ -54,7 +54,7 @@ export function WorkflowStepInputsSidePanel({
           className="flex w-full items-center gap-2 py-1 text-left"
           onClick={() => setInputsCollapsed((v) => !v)}
         >
-          <i className="far fa-arrow-down-to-line fa-fw text-xs text-foreground" aria-hidden />
+          <i className="far fa-circle-down fa-fw text-xs text-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">inputs</span>
           <i
             className={cn(

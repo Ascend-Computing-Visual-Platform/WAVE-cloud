@@ -85,7 +85,7 @@ export function CreateProjectModal({
     () => PROJECT_TYPES.filter((type) => showMore || !type.hidden),
     [showMore],
   );
-  const activeType = PROJECT_TYPES.find((type) => type.id === selectedType) ?? PROJECT_TYPES[0];
+  const activeType = PROJECT_TYPES.find((type) => type.id === selectedType) ?? PROJECT_TYPES[0]!;
 
   const duplicateName = useMemo(
     () => isSiblingNameTaken(name, siblingNames),
@@ -329,7 +329,7 @@ export function CreateProjectModal({
                   labelClassName="mb-1.5"
                   className={
                     duplicateName && name.trim()
-                      ? "border-red-500 focus-visible:ring-red-500"
+                      ? "border-red-500 focus-visible:ring-red-500 dark:border-red-400 dark:focus-visible:ring-red-400"
                       : undefined
                   }
                   error={duplicateName && name.trim() ? t("folder.duplicateName") : undefined}

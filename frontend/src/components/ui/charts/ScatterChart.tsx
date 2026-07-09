@@ -6,6 +6,9 @@ import { resolveCssColor } from "./resolveCssColor";
 export type ScatterChartRow = {
   width: number;
   height: number;
+  imageId?: string;
+  imageName?: string;
+  split?: string;
 };
 
 export type ScatterChartProps = {
@@ -14,6 +17,13 @@ export type ScatterChartProps = {
   yField?: string;
   color?: string;
   height?: number;
+  /** Median reference lines (px) */
+  medianWidth?: number;
+  medianHeight?: number;
+  /** Called when user clicks a single point */
+  onPointClick?: (row: ScatterChartRow) => void;
+  /** Called when user drag-selects a region (returns matching rows) */
+  onBrushSelect?: (rows: ScatterChartRow[]) => void;
   className?: string;
 };
 
@@ -23,6 +33,10 @@ export function ScatterChart({
   yField = "height",
   color = "var(--primary)",
   height = 320,
+  medianWidth,
+  medianHeight,
+  onPointClick,
+  onBrushSelect,
   className,
 }: ScatterChartProps) {
   const id = useId().replace(/:/g, "");
@@ -33,13 +47,44 @@ export function ScatterChart({
     if (!el || dataset.length === 0) return;
 
     const resolvedColor = resolveCssColor(color);
+
+    // Add annotations for median lines
+    const annotations: Array<{
+      type: "line";
+      start: [string | number, string | number];
+      end: [string | number, string | number];
+      style: { stroke: string; lineDash: number[]; lineWidth: number };
+    }> = [];
+
+    if (typeof medianWidth === "number" && medianWidth > 0) {
+      annotations.push({
+        type: "line",
+        start: [String(medianWidth), "min"],
+        end: [String(medianWidth), "max"],
+        style: { stroke: "#9CA3AF", lineDash: [4, 4], lineWidth: 1 },
+      });
+    }
+    if (typeof medianHeight === "number" && medianHeight > 0) {
+      annotations.push({
+        type: "line",
+        start: ["min", String(medianHeight)],
+        end: ["max", String(medianHeight)],
+        style: { stroke: "#9CA3AF", lineDash: [4, 4], lineWidth: 1 },
+      });
+    }
+
     const plot = new Scatter(el, {
       data: [...dataset],
       xField,
       yField,
       height,
       color: resolvedColor,
-      size: 4,
+      size: 5,
+      shape: "circle",
+      annotations: annotations.length > 0 ? annotations : undefined,
+      interactions: onBrushSelect
+        ? [{ type: "brush", cfg: { enabled: true } }]
+        : undefined,
       theme: {
         styleSheet: {
           brandColor: resolvedColor,
@@ -47,15 +92,33 @@ export function ScatterChart({
         },
       },
     });
+
     plot.render();
+
+    // Click event on individual points
+    if (onPointClick) {
+      plot.on("element:click", (ev: { data?: { data?: ScatterChartRow } }) => {
+        const row = ev.data?.data;
+        if (row) onPointClick(row);
+      });
+    }
+
+    // Brush selection event
+    if (onBrushSelect) {
+      plot.on("brush:filter", (ev: unknown) => {
+        const selected = (ev as { data?: ScatterChartRow[] })?.data ?? [];
+        onBrushSelect(selected);
+      });
+    }
+
     return () => plot.destroy();
-  }, [dataset, xField, yField, color, height, id]);
+  }, [dataset, xField, yField, color, height, medianWidth, medianHeight, onPointClick, onBrushSelect, id]);
 
   if (dataset.length === 0) {
     return (
       <div
         className={cn(
-          "flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg border border-[var(--outline-variant)] bg-muted text-sm text-muted-foreground",
           className,
         )}
         style={{ height }}

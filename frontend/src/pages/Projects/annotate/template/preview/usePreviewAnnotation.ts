@@ -145,7 +145,7 @@ export function usePreviewAnnotation({
 
     setDrawLabelName((prev) => {
       const added = labels.filter((l) => !prevNames.has(l.name));
-      if (added.length > 0) return added[added.length - 1].name;
+      if (added.length > 0) return added[added.length - 1]!.name;
       if (prev && names.has(prev)) return prev;
       return labels[0]?.name ?? null;
     });
@@ -225,7 +225,7 @@ export function usePreviewAnnotation({
     if (!imageSize.w || !imageSize.h) return false;
     if (imageUrl && loadedImageUrl !== imageUrl) return false;
     if (annotationResults === undefined || annotationResults.length === 0) return true;
-    const { original_width: ow, original_height: oh } = annotationResults[0];
+    const { original_width: ow, original_height: oh } = annotationResults[0]!;
     if (!ow || !oh) return true;
     return ow === imageSize.w && oh === imageSize.h;
   }, [annotationResults, imageSize, imageUrl, loadedImageUrl]);
@@ -449,7 +449,7 @@ export function usePreviewAnnotation({
         if (!drawLabelNameRef.current && labels.length > 0) {
           const preferred =
             labels.find((l) => visibleBeforePolygonRef.current?.has(l.name))?.name ??
-            labels[0].name;
+            labels[0]!.name;
           drawLabelNameRef.current = preferred;
           setDrawLabelName(preferred);
         }
@@ -515,7 +515,7 @@ export function usePreviewAnnotation({
   const isNearFirst =
     drawingPoints.length >= 3 &&
     mousePos !== null &&
-    distance(mousePos, drawingPoints[0]) < pxToUnit(CLOSE_THRESHOLD);
+    distance(mousePos, drawingPoints[0]!) < pxToUnit(CLOSE_THRESHOLD);
 
   return {
     modeTool,

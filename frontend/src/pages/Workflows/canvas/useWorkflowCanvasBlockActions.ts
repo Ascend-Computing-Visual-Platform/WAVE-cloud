@@ -1,4 +1,5 @@
 import { useCallback, useRef, type MutableRefObject } from "react";
+import { useTranslation } from "react-i18next";
 import type { Edge, Node } from "@xyflow/react";
 import { toast } from "sonner";
 import { workflowStepNodeId } from "@/lib/workflowAdapter";
@@ -49,6 +50,7 @@ export function useWorkflowCanvasBlockActions({
   applyAssistEdges: ApplyAssistEdges;
   suppressPaneClickRef: MutableRefObject<boolean>;
 }) {
+  const { t } = useTranslation("workflows");
   const nodeIdSeq = useRef(0);
 
   const dismissGhost = useCallback(() => {
@@ -65,9 +67,9 @@ export function useWorkflowCanvasBlockActions({
       const cleared = clearRefsToStep(stepId, n);
       const next = removeWorkflowStep(cleared, e, stepId);
       commitFlow(next.nodes, next.edges);
-      toast.success("已删除块");
+      toast.success(t("toast.blockDeleted"));
     },
-    [commitFlow, suppressPaneClickRef],
+    [commitFlow, suppressPaneClickRef, t],
   );
 
   const addBlockFromPicker = useCallback(
@@ -119,10 +121,10 @@ export function useWorkflowCanvasBlockActions({
         suppressPaneClickRef.current = false;
       }, 0);
       if (assistMode === "quick") {
-        toast.info("已插入块；可在 Builder Assist 中选择 Auto 以应用自动连线");
+        toast.info(t("toast.blockInserted"));
       }
     },
-    [commitFlow, assistMode, applyAssistEdges, suppressPaneClickRef],
+    [commitFlow, assistMode, applyAssistEdges, suppressPaneClickRef, t],
   );
 
   const insertBlockOnEdge = useCallback(

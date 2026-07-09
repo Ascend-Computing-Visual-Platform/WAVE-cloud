@@ -11,7 +11,7 @@ import { WorkflowPreviewPanel } from "./run/WorkflowPreviewPanel";
 
 export function WorkflowMainColumn({
   workflowUrl,
-  workflowTitle = "Custom Workflow",
+  workflowTitle,
   chatOpen = true,
   onToggleChat,
   onOpenConfigure,
@@ -101,7 +101,7 @@ export function WorkflowMainColumn({
               onClick={() => setMode("preview")}
             >
               <i className="far fa-play text-[10px] text-foreground" />
-              Preview
+              {t("preview")}
             </Button>
             <Button
               type="button"
@@ -111,7 +111,7 @@ export function WorkflowMainColumn({
               onClick={() => setMode("editor")}
             >
               <i className="far fa-pencil text-[10px] text-foreground" />
-              Editor
+              {t("editor")}
             </Button>
           </div>
 

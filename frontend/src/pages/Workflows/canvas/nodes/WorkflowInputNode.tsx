@@ -146,14 +146,13 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
   return (
     <div
       className={cn(
-        "workflow-input-node group relative min-w-[280px] rounded-lg border bg-card shadow-sm transition-shadow",
-        "hover:shadow-md",
+        "workflow-input-node group relative w-[280px] overflow-visible rounded-lg border-2 border-border bg-gradient-to-b from-muted/30 to-card shadow-sm transition-shadow hover:shadow-md",
       )}
     >
       <div className={WORKFLOW_NODE_HEADER}>
         <div className="flex items-center gap-3">
           <div className={WORKFLOW_NODE_ICON_BOX}>
-            <i className="far fa-arrow-down-to-line text-lg text-muted-foreground" aria-hidden />
+            <i className="far fa-circle-down text-lg text-muted-foreground" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-foreground">
@@ -180,7 +179,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
         <div className="space-y-3">
           {inputs.map((inp, index) => (
             <div key={`${inp.name}-${index}`} className="group/item transition-transform duration-200">
-              <div className="inline-flex cursor-grab items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground active:cursor-grabbing">
+              <div className="inline-flex cursor-grab items-center gap-1.5 rounded-md bg-[var(--surface-container)]  px-2 py-1 text-xs font-medium text-foreground active:cursor-grabbing">
                 <i className={cn(iconForInputType(inp.type), "text-[10px]")} aria-hidden />
                 {editingIndex === index ? (
                   <input
@@ -224,7 +223,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
           ))}
 
           {selected && addingInput ? (
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
+            <div className="rounded-lg bg-[var(--surface-container)] /30 p-3">
               <form className="flex flex-col gap-3" onSubmit={submitAddInput}>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium text-foreground" htmlFor="wf-input-name">
@@ -234,7 +233,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
                     id="wf-input-name"
                     type="text"
                     placeholder={t("inputNode.namePlaceholder")}
-                    className="nodrag h-8 w-full rounded-md border border-border bg-background px-2 text-xs outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                    className="nodrag h-8 w-full rounded-md bg-background px-2 text-xs outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
                   />
@@ -274,7 +273,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className="nodrag flex h-8 min-h-8 flex-1 items-center justify-center rounded-lg border border-border bg-background text-xs font-medium text-foreground hover:bg-muted/50"
+                    className="nodrag flex h-8 min-h-8 flex-1 items-center justify-center rounded-lg bg-background text-xs font-medium text-foreground hover:bg-muted/50"
                     onClick={() => setAddingInput(false)}
                   >
                     {t("inputNode.cancel")}
@@ -292,7 +291,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
           ) : (
             <button
               type="button"
-              className="nodrag flex h-8 min-h-8 w-full items-center justify-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-[var(--state-hover)]"
+              className="nodrag flex h-8 min-h-8 w-full items-center justify-center rounded-lg bg-[var(--surface-container)] px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-[var(--state-hover)]"
               onClick={openAddForm}
             >
               <i className="far fa-plus mr-1" aria-hidden />

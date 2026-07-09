@@ -51,7 +51,7 @@ export function DeleteWorkspaceSection() {
       toast.success(t("deleteWorkspaceSuccess", { name: workspaceName }));
       const remaining = (await listWorkspaces()).filter((w) => w.slug !== wsSlug);
       if (remaining.length > 0) {
-        setActiveWorkspaceId(remaining[0].slug);
+        setActiveWorkspaceId(remaining[0]!.slug);
         void navigate("/workspace-settings/trash");
       } else {
         void navigate("/home");

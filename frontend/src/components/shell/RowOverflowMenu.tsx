@@ -34,7 +34,7 @@ export function RowOverflowMenu({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="text-muted-foreground shadow-none hover:border-border hover:bg-[var(--state-hover)]"
+            className="text-muted-foreground shadow-none hover:bg-[var(--state-hover)]"
             aria-label={ariaLabel}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}

@@ -51,6 +51,51 @@ async def emit_activity_updated(owner_id: int, item: dict[str, Any]) -> None:
     await sio.emit("activity:updated", item, room=user_room(owner_id))
 
 
+async def emit_agent_proposal(user_id: int, proposal_data: dict[str, Any]) -> None:
+    """向用户推送新的审批提案通知。"""
+    await sio.emit("agent:proposal", proposal_data, room=user_room(user_id))
+
+
+async def emit_agent_message(user_id: int, message_data: dict[str, Any]) -> None:
+    """向用户推送 Agent 对话消息。"""
+    await sio.emit("agent:message", message_data, room=user_room(user_id))
+
+
+# ---------------------------------------------------------------------------
+# Executor 事件（本地客户端注册、心跳、命令结果）
+# ---------------------------------------------------------------------------
+
+
+@sio.event
+async def executor_register(sid: str, data: dict | None) -> None:
+    """本地 Executor 注册。"""
+    if not isinstance(data, dict):
+        return
+    from app.agent.executor.router import handle_executor_register
+
+    await handle_executor_register(sid, data, sio)
+
+
+@sio.event
+async def executor_heartbeat(sid: str, data: dict | None) -> None:
+    """本地 Executor 心跳。"""
+    if not isinstance(data, dict):
+        return
+    from app.agent.executor.router import handle_executor_heartbeat
+
+    await handle_executor_heartbeat(sid, data, sio)
+
+
+@sio.event
+async def executor_command_result(sid: str, data: dict | None) -> None:
+    """本地 Executor 命令执行结果回传。"""
+    if not isinstance(data, dict):
+        return
+    from app.agent.executor.router import handle_executor_command_result
+
+    await handle_executor_command_result(sid, data, sio)
+
+
 def _resolve_user_id_from_token(token: str | None) -> int | None:
     if not token:
         return None

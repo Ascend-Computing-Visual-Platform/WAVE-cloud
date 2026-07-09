@@ -87,7 +87,7 @@ export function SessionListRow({
     >
       <div
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-md border border-transparent bg-muted text-muted-foreground transition-colors group-hover:border-border",
+          "flex shrink-0 items-center justify-center rounded-md border border-transparent bg-muted text-muted-foreground transition-colors group-hover:bg-[var(--surface-container-high)]",
           isCard ? "size-10" : "size-9",
         )}
         aria-hidden

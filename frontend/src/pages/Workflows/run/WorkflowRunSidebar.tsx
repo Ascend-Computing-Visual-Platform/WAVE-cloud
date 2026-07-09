@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useTranslation } from "react-i18next";
 import {
   clampWorkflowRunPanelWidth,
   loadWorkflowRunPanelWidth,
@@ -9,6 +10,7 @@ import { useWorkflowRun } from "./useWorkflowRun";
 import { WorkflowRunPanelContent } from "./WorkflowRunPanelContent";
 
 export function WorkflowRunSidebar({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation("workflows");
   const run = useWorkflowRun();
   const [width, setWidth] = useState(loadWorkflowRunPanelWidth);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -50,7 +52,7 @@ export function WorkflowRunSidebar({ onClose }: { onClose: () => void }) {
   return (
     <div
       ref={panelRef}
-      className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-border bg-card shadow-none"
+      className="relative flex h-full min-h-0 shrink-0 flex-col bg-[var(--surface-container-low)] shadow-none"
       style={{ width }}
       data-walkthrough="preview-panel"
     >
@@ -66,14 +68,14 @@ export function WorkflowRunSidebar({ onClose }: { onClose: () => void }) {
       />
 
       <div className="previewWorkflowUI flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <i className="far fa-play text-sm" aria-hidden />
-            <span>Run Workflow</span>
+            <span>{t("runWorkflow")}</span>
           </div>
           <button
             type="button"
-            aria-label="Close run panel"
+            aria-label={t("close")}
             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={onClose}
           >

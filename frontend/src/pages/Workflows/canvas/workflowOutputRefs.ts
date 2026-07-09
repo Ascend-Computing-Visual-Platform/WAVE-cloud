@@ -75,7 +75,7 @@ export function groupOutputNodeDraggableRefs(
     sections.push({
       id: stepId,
       label,
-      icon: items.find((i) => i.outputName === "*")?.icon ?? "far fa-chart-network",
+      icon: items.find((i) => i.outputName === "*")?.icon ?? "far fa-diagram-project",
       accent: node?.data.blockType
         ? getBlockColorClass(node.data.blockType)
         : "purboflow",
@@ -87,7 +87,7 @@ export function groupOutputNodeDraggableRefs(
     sections.push({
       id: "$inputs",
       label: "inputs",
-      icon: "far fa-arrow-down-to-line",
+      icon: "far fa-circle-down",
       accent: "neutral",
       items: workflowInputs,
     });
@@ -97,9 +97,9 @@ export function groupOutputNodeDraggableRefs(
 }
 
 export function sidePanelSectionIconClass(accent: string): string {
-  if (accent === "neutral") return "text-gray-700 dark:text-muted-foreground";
-  if (accent === "blue") return "text-blue-700";
-  if (accent === "purboflow") return "text-purboflow-700";
+  if (accent === "neutral") return "text-foreground dark:text-muted-foreground";
+  if (accent === "blue") return "text-blue-700 dark:text-blue-300";
+  if (accent === "purboflow") return "text-purboflow-700 dark:text-purboflow-300";
   return "text-foreground";
 }
 
@@ -123,7 +123,7 @@ const SIDE_PANEL_CHIP_TONE_CLASS: Record<OutputRefChipTone, string> = {
   model:
     "border-purboflow-200 bg-purboflow-50 text-purboflow-700 dark:border-purboflow-800 dark:bg-purboflow-950/40 dark:text-purboflow-300",
   neutral:
-    "border-gray-200 bg-gray-50 text-gray-700 dark:border-border dark:bg-muted dark:text-foreground",
+    "bg-[var(--surface-container)] text-foreground",
 };
 
 export function sidePanelInputChipClass(ref: string): string {
@@ -167,7 +167,7 @@ export function refIconForOutputChip(ref: string): string {
   if (ref.includes("predictions") || ref.includes("mask")) return "far fa-object-intersect";
   if (ref.includes("image") || ref.includes("dataset")) return "far fa-image";
   if (ref.includes("inference_id")) return "far fa-id-badge";
-  if (ref.includes("model_id") || ref.includes("model")) return "far fa-chart-network";
+  if (ref.includes("model_id") || ref.includes("model")) return "far fa-diagram-project";
   if (ref.endsWith(".*")) return "far fa-tag";
   return "far fa-plug";
 }

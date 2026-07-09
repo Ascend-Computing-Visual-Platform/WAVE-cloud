@@ -59,13 +59,16 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
   const isDragging = useStore((s) => s.nodeLookup.get(id)?.dragging ?? false);
   const { expanded, beginNodePointerGesture } = useNodePointerGesture(selected);
   const showSidePanel = selected && expanded && !isDragging;
-  const nodes = useWorkflowStore((s) => s.nodes);
-  const edges = useWorkflowStore((s) => s.edges);
+  // Use scalar selectors to avoid re-renders on position-only changes.
+  const nodeCount = useWorkflowStore((s) => s.nodes.length);
+  const edgeCount = useWorkflowStore((s) => s.edges.length);
+  void edgeCount;
   const workflow = useWorkflowStore((s) => s.workflow);
   const patchWorkflowOutputs = useWorkflowStore((s) => s.patchWorkflowOutputs);
 
   const outputs = useMemo(() => workflow.outputs ?? [], [workflow.outputs]);
-  const connected = hasOutputNodeUpstreamConnection(edges);
+  const edgeEdges = useWorkflowStore.getState().edges;
+  const connected = hasOutputNodeUpstreamConnection(edgeEdges);
 
   const patchOutputs = useCallback(
     (next: WorkflowOutputField[]) => {
@@ -75,13 +78,21 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
   );
 
   const draggableRefs = useMemo(
-    () => getOutputNodeDraggableRefs(nodes, workflow),
-    [nodes, workflow],
+    () => {
+      const { nodes, workflow: wf } = useWorkflowStore.getState();
+      return getOutputNodeDraggableRefs(nodes, wf);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [workflow, nodeCount],
   );
 
   const sidePanelSections = useMemo(
-    () => groupOutputNodeDraggableRefs(draggableRefs, nodes),
-    [draggableRefs, nodes],
+    () => {
+      const { nodes } = useWorkflowStore.getState();
+      return groupOutputNodeDraggableRefs(draggableRefs, nodes);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draggableRefs, nodeCount],
   );
 
   const usedSelectors = useMemo(() => {
@@ -98,6 +109,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
         toast.error(t("outputNode.refAlreadyUsed"));
         return false;
       }
+      const { nodes } = useWorkflowStore.getState();
       const name = outputFieldNameFromSelector(ref, nodes);
       const taken = new Set(outputs.map((o) => o.name));
       const finalName = taken.has(name) ? nextOutputFieldName(outputs) : name;
@@ -108,7 +120,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
       toast.success(t("outputNode.addedFromPanel", { name: finalName }));
       return true;
     },
-    [nodes, outputs, patchOutputs, t, usedSelectors],
+    [outputs, patchOutputs, t, usedSelectors],
   );
 
   const handleAddOutput = () => {
@@ -121,7 +133,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
     if (fromIndex === toIndex) return;
     const next = [...outputs];
     const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
+    next.splice(toIndex, 0, moved!);
     patchOutputs(next);
   };
 
@@ -167,11 +179,11 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
       )}
       onPointerDown={beginNodePointerGesture}
     >
-      <div className="flex items-start justify-between border-b border-border/60 p-3">
+      <div className="flex items-start justify-between p-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-gray-100 dark:bg-muted">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted dark:bg-muted">
             <i
-              className="far fa-arrow-down-from-line text-lg text-gray-600 dark:text-muted-foreground"
+              className="far fa-circle-up text-lg text-muted-foreground dark:text-muted-foreground"
               aria-hidden
             />
           </div>

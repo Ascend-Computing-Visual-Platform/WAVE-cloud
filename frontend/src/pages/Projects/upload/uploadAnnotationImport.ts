@@ -160,7 +160,7 @@ export function parseYoloAnnotationText(
         type: "rectanglelabels",
         id: `yolo-${index}`,
         value: {
-          label,
+          label: label!,
           x1: box.x1,
           y1: box.y1,
           x2: box.x2,
@@ -174,7 +174,7 @@ export function parseYoloAnnotationText(
       type: "rectanglelabels",
       id: `yolo-${index}`,
       value: {
-        label,
+        label: label!,
         x: (cx - w / 2) * 100,
         y: (cy - h / 2) * 100,
         width: w * 100,

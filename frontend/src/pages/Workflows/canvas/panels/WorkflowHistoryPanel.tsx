@@ -99,7 +99,7 @@ export function WorkflowHistoryPanel({
       </div>
 
       <div
-        className="flex border-b border-border px-4"
+        className="flex px-4"
         role="tablist"
         aria-orientation="horizontal"
       >

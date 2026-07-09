@@ -4,6 +4,8 @@
 
 WAVE-Cloud has been adapted for mobile and tablet devices with responsive design patterns and dedicated mobile components. This guide outlines the mobile-first architecture, key components, and responsive breakpoints used across the application.
 
+> **Updated 2026-07-06**: Component names reflect current codebase — the shell uses `AppLayout` + `ShellNav` + `MobileNavDrawer` (not legacy MobileDrawer/MobileHeader/ResponsiveNav/ResponsiveTable).
+
 ## Architecture & Navigation
 
 ### Responsive Breakpoints
@@ -12,128 +14,44 @@ We use Tailwind CSS breakpoints to manage responsive behavior:
 
 - **Mobile** (`<768px`): Hamburger menu with drawer navigation, stacked layouts
 - **Tablet** (`768px-1023px`): Hybrid layout with drawer or collapsible options
-- **Desktop** (`≥1024px`): Fixed 256px sidebar with persistent navigation
+- **Desktop** (`≥1024px`): Fixed 200px sidebar (collapsible to 52px rail) with persistent navigation
 
 ### Navigation Strategy
 
 #### Mobile (`<768px`)
 
-- **Header**: Compact mobile header with hamburger menu button (left), connection badge (center), logout button (right)
-- **Navigation**: Drawer overlay that slides in from left when hamburger is clicked
-- **Interaction**: Drawer closes automatically after navigation or on Escape key press
+- **Header**: The `ShellNav` component conditionally renders `MobileNavDrawer` via a hamburger button
+- **Navigation**: Drawer overlay slides in from left when hamburger is clicked (Radix Sheet + `shell-mobile-drawer` class)
+- **Interaction**: Drawer closes automatically after navigation or on Escape key press; `SheetTitle` satisfies Radix a11y
+- **Workflow pages**: `useIsMobile` hook adjusts popover `side=bottom` with `collisionPadding`; width `min(20rem, 100vw-2rem)`
 
 #### Desktop (`≥1024px`)
 
-- **Header**: Full header with connection badge, username, and logout button (no hamburger)
-- **Navigation**: Persistent 256px sidebar with navigation links
-- **Interaction**: Traditional desktop navigation experience
+- **Navigation**: `ShellNav` renders as persistent **Navigation Rail** with `data-collapsed` CSS variable
+- **Collapse**: 200px expanded, 52px collapsed (`ShellNavRailUi` with tooltips)
+- **Auto-collapse**: On `/projects/:slug/*` and `/workspace-settings/*` routes (secondary sidebar present) via `shellNavStore`
 
-## Key Components
+### Key Components (Current)
 
-### 1. **useMediaQuery Hook** (`src/hooks/useMediaQuery.ts`)
+| Component | File | Purpose |
+|---|---|---|
+| `AppLayout` | `components/AppLayout.tsx` | Root layout: ShellNav + Outlet + PageTransition + socket connection |
+| `ShellNav` | `components/shell/ShellNav.tsx` | Main navigation rail (desktop) + mobile hamburger trigger |
+| `MobileNavDrawer` | `components/shell/MobileNavDrawer.tsx` | Mobile slide-in drawer using Radix Sheet |
+| `ShellMenuPanel` | `components/shell/ShellMenuPanel.tsx` | Desktop dropdown panel; mobile uses `side=bottom` |
+| `ShellNavRailUi` | `components/shell/ShellNavRailUi.tsx` | Collapsed/expanded rail provider + tooltips |
+| `WorkspaceSwitcher` | `components/shell/WorkspaceSwitcher.tsx` | Current workspace dropdown + `WorkspaceSwitcherPanel` |
+| `useMediaQuery` | `hooks/useMediaQuery.ts` | `useIsMobile`, `useIsTablet`, `useIsDesktop`, `useIsSmallScreen` |
+| `AccountMenu` | `components/shell/AccountMenu.tsx` | User profile + logout + Copilot entry |
+| `CreditsBar` | `components/shell/CreditsBar.tsx` | Usage display + upgrade entry (expanded/collapsed dual layout) |
 
-Custom hook for responsive viewport detection.
+### Removed Legacy Components
 
-```typescript
-import { useMediaQuery, useIsMobile, useIsTablet, useIsDesktop } from "@/hooks/useMediaQuery";
-
-// Full control
-const isMobile = useMediaQuery("(max-width: 767px)");
-
-// Helper hooks
-const isMobile = useIsMobile();  // <768px
-const isTablet = useIsTablet();  // 768px-1023px
-const isDesktop = useIsDesktop(); // ≥1024px
-```
-
-### 2. **MobileDrawer** (`src/components/MobileDrawer.tsx`)
-
-Overlay drawer for mobile navigation.
-
-**Features:**
-- Overlay backdrop with Escape key close
-- Slide-in animation from left
-- Prevents body scroll when open
-- Accessibility-aware with ARIA labels
-
-**Usage:**
-```typescript
-<MobileDrawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)}>
-  <ResponsiveNav onNavigate={() => setDrawerOpen(false)} />
-</MobileDrawer>
-```
-
-### 3. **MobileHeader** (`src/components/MobileHeader.tsx`)
-
-Compact header for mobile with hamburger menu toggle.
-
-**Features:**
-- Hamburger menu button (mobile only)
-- Connection badge (all sizes)
-- User menu (desktop only, simplified on mobile)
-- Touch-friendly tap targets
-
-**Usage:**
-```typescript
-<MobileHeader
-  username={username}
-  onMenuClick={() => setDrawerOpen(true)}
-  onLogout={handleLogout}
-/>
-```
-
-### 4. **ResponsiveNav** (`src/components/ResponsiveNav.tsx`)
-
-Navigation component that works in both drawer and sidebar contexts.
-
-**Features:**
-- Works in both mobile drawer and desktop sidebar
-- Optional callback on navigation (for drawer close)
-- Compact styling option for mobile
-
-**Usage:**
-```typescript
-// Desktop sidebar
-<ResponsiveNav />
-
-// Mobile drawer
-<ResponsiveNav compact onNavigate={() => setDrawerOpen(false)} />
-```
-
-### 5. **ResponsiveTable** (`src/components/ResponsiveTable.tsx`)
-
-Automatic table-to-card grid conversion for mobile.
-
-**Features:**
-- Tables on desktop/tablet
-- Card grid on mobile (`<768px`)
-- Customizable column renderers
-- Touch-friendly action buttons
-
-**Usage:**
-```typescript
-<ResponsiveTable
-  columns={[
-    { key: "name", label: "名称", render: (row) => row.name },
-    { key: "status", label: "状态", render: (row) => row.status },
-    // ...
-  ]}
-  data={items}
-  loading={loading}
-  rowKey={(row) => row.id}
-  cardTitle={(row) => row.name}
-/>
-```
-
-### 6. **AppLayout** (`src/components/AppLayout.tsx`)
-
-Main layout component with responsive navigation.
-
-**Features:**
-- Mobile drawer with hamburger menu (`<768px`)
-- Desktop sidebar (`≥1024px`)
-- Responsive main content area
-- Mobile header with compact navigation
+These components no longer exist in the codebase:
+- `MobileDrawer` → replaced by `MobileNavDrawer`
+- `MobileHeader` → functionality merged into `ShellNav` + `AppLayout`
+- `ResponsiveNav` → replaced by `ShellNavLinks` + `ShellNavLinkItem`
+- `ResponsiveTable` → replaced by `DataGrid` + `Table` components
 
 ## Responsive Patterns
 

@@ -59,16 +59,16 @@ export function VisionFeatureList({
 }) {
   const { t } = useTranslation("visionEvents");
   const activeIndex = VISION_FEATURES.findIndex((f) => f.id === activeId);
-  const activeFeature = VISION_FEATURES[activeIndex];
+  const activeFeature = VISION_FEATURES[activeIndex]!;
 
   const handlePrev = () => {
     const prevIndex = (activeIndex - 1 + VISION_FEATURES.length) % VISION_FEATURES.length;
-    onSelect(VISION_FEATURES[prevIndex].id);
+    onSelect(VISION_FEATURES[prevIndex]!.id);
   };
 
   const handleNext = () => {
     const nextIndex = (activeIndex + 1) % VISION_FEATURES.length;
-    onSelect(VISION_FEATURES[nextIndex].id);
+    onSelect(VISION_FEATURES[nextIndex]!.id);
   };
 
   return (

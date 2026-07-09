@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.storage_local import write_local_file
+
 
 def test_jobs_require_auth(client: TestClient) -> None:
     assert client.get("/api/jobs").status_code == 401
@@ -57,6 +59,38 @@ def test_create_list_migrate_job(
         json={},
     )
     assert again.status_code == 409
+
+
+def test_list_job_checkpoints_local_fallback(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "cloud checkpoints"},
+    )
+    job_id = created.json()["data"]["id"]
+
+    empty = client.get(f"/api/jobs/{job_id}/checkpoints", headers=auth_headers)
+    assert empty.status_code == 200
+    empty_data = empty.json()["data"]
+    assert empty_data["prefix"] == f"wave/jobs/{job_id}/checkpoints"
+    assert empty_data["storage"] == "local"
+    assert empty_data["checkpoints"] == []
+
+    write_local_file(
+        f"wave/jobs/{job_id}/checkpoints/latest.pth",
+        b"checkpoint",
+        "application/octet-stream",
+    )
+    listed = client.get(f"/api/jobs/{job_id}/checkpoints", headers=auth_headers)
+    assert listed.status_code == 200
+    checkpoints = listed.json()["data"]["checkpoints"]
+    assert len(checkpoints) == 1
+    assert checkpoints[0]["filename"] == "latest.pth"
+    assert checkpoints[0]["uri"] == f"local://wave/jobs/{job_id}/checkpoints/latest.pth"
+    assert checkpoints[0]["size"] == len(b"checkpoint")
+    assert checkpoints[0]["is_latest"] is True
 
 
 def test_patch_job_status(client: TestClient, auth_headers: dict[str, str]) -> None:
@@ -131,3 +165,125 @@ def test_jobs_isolated_per_user(client: TestClient) -> None:
         ).status_code
         == 404
     )
+    assert (
+        client.get(f"/api/jobs/{job_id}/checkpoints", headers=b_headers).status_code
+        == 404
+    )
+
+
+def test_agent_claims_reports_and_finishes_job(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    agent_headers = {"X-Agent-Token": "test-agent-secret"}
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "agent lifecycle", "hyperparams": {"epochs": 2}},
+    )
+    job_id = created.json()["data"]["id"]
+
+    claimed = client.post(
+        "/api/jobs/agent/claim",
+        headers=agent_headers,
+        json={"mode": "local", "runner_id": "runner-a"},
+    )
+    assert claimed.status_code == 200
+    claim_body = claimed.json()["data"]
+    assert claim_body["claimed"] is True
+    assert claim_body["job"]["id"] == job_id
+    assert claim_body["job"]["status"] == "running"
+    assert claim_body["job"]["metrics_summary"]["agent_state"] == "claimed"
+    assert claim_body["job"]["metrics_summary"]["runner_id"] == "runner-a"
+
+    metrics = client.post(
+        f"/api/jobs/{job_id}/metrics",
+        headers=agent_headers,
+        json={"loss": 0.25, "lr": 0.001, "epoch": 2},
+    )
+    assert metrics.status_code == 200
+
+    logs = client.post(
+        f"/api/jobs/{job_id}/logs",
+        headers=agent_headers,
+        json={"line": "epoch=2 loss=0.2500"},
+    )
+    assert logs.status_code == 200
+
+    running = client.get(f"/api/jobs/{job_id}", headers=auth_headers)
+    summary = running.json()["data"]["metrics_summary"]
+    assert summary["latest_metrics"]["loss"] == 0.25
+    assert summary["last_log"] == "epoch=2 loss=0.2500"
+    assert summary["log_count"] == 1
+
+    finished = client.post(
+        f"/api/jobs/{job_id}/finish",
+        headers=agent_headers,
+        json={
+            "status": "succeeded",
+            "runner_id": "runner-a",
+            "message": "done",
+            "metrics": {"epoch": 2, "loss": 0.25, "lr": 0.001},
+        },
+    )
+    assert finished.status_code == 200
+    done = finished.json()["data"]
+    assert done["status"] == "succeeded"
+    assert done["metrics_summary"]["final_status"] == "succeeded"
+    assert done["metrics_summary"]["finish_message"] == "done"
+
+    again = client.post(
+        f"/api/jobs/{job_id}/finish",
+        headers=agent_headers,
+        json={"status": "succeeded"},
+    )
+    assert again.status_code == 409
+
+
+def test_agent_claim_no_queue_and_finish_failed(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    agent_headers = {"X-Agent-Token": "test-agent-secret"}
+    empty = client.post(
+        "/api/jobs/agent/claim",
+        headers=agent_headers,
+        json={"mode": "local", "runner_id": "runner-empty"},
+    )
+    assert empty.status_code == 200
+    assert empty.json()["data"] == {"claimed": False, "job": None}
+
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "agent failure"},
+    )
+    job_id = created.json()["data"]["id"]
+    client.post(
+        "/api/jobs/agent/claim",
+        headers=agent_headers,
+        json={"mode": "local", "runner_id": "runner-fail"},
+    )
+
+    failed = client.post(
+        f"/api/jobs/{job_id}/finish",
+        headers=agent_headers,
+        json={
+            "status": "failed",
+            "runner_id": "runner-fail",
+            "message": "failed",
+            "error": "boom",
+        },
+    )
+    assert failed.status_code == 200
+    body = failed.json()["data"]
+    assert body["status"] == "failed"
+    assert body["metrics_summary"]["final_status"] == "failed"
+    assert body["metrics_summary"]["error"] == "boom"
+
+
+def test_agent_claim_validates_mode(client: TestClient) -> None:
+    res = client.post(
+        "/api/jobs/agent/claim",
+        headers={"X-Agent-Token": "test-agent-secret"},
+        json={"mode": "sideways"},
+    )
+    assert res.status_code == 400

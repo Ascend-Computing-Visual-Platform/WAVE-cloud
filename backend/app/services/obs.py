@@ -148,5 +148,41 @@ def put_object_bytes(storage_key: str, data: bytes, content_type: str | None) ->
         )
 
 
+def _object_to_dict(obj: object) -> dict:
+    key = getattr(obj, "key", None) or getattr(obj, "objectKey", None)
+    size = getattr(obj, "size", None)
+    last_modified = getattr(obj, "lastModified", None)
+    return {
+        "key": str(key or ""),
+        "size": int(size or 0),
+        "last_modified": str(last_modified) if last_modified else None,
+    }
+
+
+def list_objects(prefix: str) -> list[dict] | None:
+    """List OBS objects for a prefix, or None when OBS SDK/config is unavailable."""
+    if not obs_configured():
+        return None
+    try:
+        from obs import ObsClient  # type: ignore[import-untyped]
+    except ImportError:
+        return None
+
+    s = get_settings()
+    client = ObsClient(
+        access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
+    )
+    resp = client.listObjects(_obs_bucket(), prefix=prefix.rstrip("/") + "/")
+    if resp.status >= 300:
+        raise RuntimeError(
+            f"OBS listObjects failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+        )
+
+    body = getattr(resp, "body", None)
+    contents = getattr(body, "contents", None) or getattr(body, "Contents", None) or []
+    objects = [_object_to_dict(obj) for obj in contents]
+    return [obj for obj in objects if obj["key"]]
+
+
 def expires_at_iso(seconds: int) -> str:
     return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()

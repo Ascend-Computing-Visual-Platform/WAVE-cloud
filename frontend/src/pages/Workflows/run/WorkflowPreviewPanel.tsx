@@ -1,14 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
-import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { useWorkflowRun, WORKFLOW_RUN_MEDIA_TABS } from "./useWorkflowRun";
+import { useWorkflowRun } from "./useWorkflowRun";
 import { WorkflowRunOutput } from "./WorkflowRunOutput";
 
-export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { workflowTitle?: string }) {
+export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string }) {
   const { t } = useTranslation("workflows");
   const {
-    tab,
     debugMode,
     setDebugMode,
     url,
@@ -22,7 +21,6 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
     handleFileSelect,
     handleDropzoneClick,
     handleUrlSubmit,
-    handleTabChange,
     handleRun,
   } = useWorkflowRun();
   const canRun = Boolean(selectedFile || previewUrl || url.trim());
@@ -48,7 +46,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
             {t("testYourWorkflow")}
           </h2>
           <p
-            className="mt-2 max-w-md text-pretty text-gray-600 dark:text-muted-foreground"
+            className="mt-2 max-w-md text-pretty text-muted-foreground dark:text-muted-foreground"
             style={{
               fontSize: "clamp(0.875rem, 0.7rem + 1vw, 1.0625rem)",
               lineHeight: 1.55,
@@ -62,146 +60,114 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
           className="flex min-h-0 w-full min-w-0 flex-1 flex-col self-stretch"
           style={{ gap: "clamp(1.25rem, 2.5vw, 2.25rem)" }}
         >
-          <div className="workflow-preview-glass flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 p-[clamp(0.875rem,2vw,1.375rem)] shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md dark:border-border/80 dark:bg-card/90 dark:shadow-none dark:ring-border">
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-                  <ScrollAreaX className="flex w-full min-w-0 shrink-0 rounded-lg bg-gray-100 p-1 dark:bg-muted">
-                    <div className="flex items-center gap-1">
-                    {WORKFLOW_RUN_MEDIA_TABS.map((tabItem) => {
-                      const active = tab === tabItem.id;
-                      return (
-                        <button
-                          key={tabItem.id}
-                          type="button"
-                          className={cn(
-                            "flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-all duration-150 md:min-h-[34px] md:py-1.5 md:text-xs",
-                            active
-                              ? "bg-white text-violet-900 shadow-sm ring-1 ring-violet-200/70 dark:bg-card dark:text-foreground dark:ring-border"
-                              : "text-gray-600 hover:bg-white/60 hover:text-gray-900 dark:text-muted-foreground dark:hover:bg-[var(--state-hover)] dark:hover:text-foreground",
-                          )}
-                          onClick={() => handleTabChange(tabItem.id)}
-                        >
-                          <i
-                            className={cn("fas shrink-0 text-xs md:text-[10px]", tabItem.icon)}
-                            aria-hidden
+          <div className="workflow-preview-glass flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-card/80 p-[clamp(0.875rem,2vw,1.375rem)] shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md dark:border-border/80 dark:bg-card/90 dark:shadow-none dark:ring-border">
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                    <button
+                      type="button"
+                      title={t("includeAllBlockOutputs")}
+                      className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-card/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-card hover:text-foreground dark:bg-card/80 dark:text-muted-foreground dark:ring-border dark:hover:bg-card dark:hover:text-foreground"
+                      onClick={() => setDebugMode(!debugMode)}
+                    >
+                      <span
+                        className={cn(
+                          "inline-block h-2 w-2 rounded-full transition-colors",
+                          debugMode
+                            ? "bg-violet-500"
+                            : "bg-muted group-hover:bg-muted dark:bg-muted",
+                        )}
+                      />
+                      {t("debugMode")}
+                    </button>
+
+                    <div
+                      className={cn(
+                        "relative flex min-h-0 flex-1 flex-col rounded-xl border-2 border-dashed bg-card transition-colors dark:bg-background",
+                        "border-[#D1D5DB] hover:border-[var(--outline-variant)] dark:border-border dark:hover:border-primary/40",
+                      )}
+                    >
+                      <div
+                        className="flex min-h-0 flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-6 py-6"
+                        onClick={handleDropzoneClick}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") handleDropzoneClick();
+                        }}
+                        role="button"
+                        tabIndex={0}
+                      >
+                        {previewUrl ? (
+                          <img
+                            src={previewUrl}
+                            alt={t("previewAlt")}
+                            className="max-h-full max-w-full flex-1 rounded-xl object-contain"
                           />
-                          {t(`mediaTabs.${tabItem.id}`)}
-                        </button>
-                      );
-                    })}
-                    </div>
-                  </ScrollAreaX>
-
-                  <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                    {tab === "file" ? (
-                      <div className="relative flex min-h-0 flex-1 flex-col">
-                        <button
-                          type="button"
-                          title={t("includeAllBlockOutputs")}
-                          className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-gray-500 ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-700 dark:bg-card/80 dark:text-muted-foreground dark:ring-border dark:hover:bg-card dark:hover:text-foreground"
-                          onClick={() => setDebugMode(!debugMode)}
-                        >
-                          <span
-                            className={cn(
-                              "inline-block h-2 w-2 rounded-full transition-colors",
-                              debugMode
-                                ? "bg-violet-500"
-                                : "bg-gray-300 group-hover:bg-gray-400 dark:bg-muted",
-                            )}
-                          />
-                          {t("debugMode")}
-                        </button>
-
-                        <div
-                          className={cn(
-                            "relative flex h-full min-h-0 flex-1 flex-col rounded-xl border-2 border-dashed bg-white transition-colors dark:bg-background",
-                            "border-[#D1D5DB] hover:border-gray-400 dark:border-border dark:hover:border-primary/40",
-                          )}
-                        >
-                          <div
-                            className="flex min-h-0 flex-1 cursor-pointer flex-col items-center justify-center gap-4 px-6 py-6"
-                            onClick={handleDropzoneClick}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") handleDropzoneClick();
-                            }}
-                            role="button"
-                            tabIndex={0}
-                          >
-                            {previewUrl ? (
-                              <img
-                                src={previewUrl}
-                                alt={t("previewAlt")}
-                                className="max-h-full max-w-full flex-1 rounded-xl object-contain"
-                              />
-                            ) : (
-                              <>
-                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-muted">
-                                  <i className="fas fa-upload text-lg text-gray-400" aria-hidden />
-                                </div>
-                                <div className="text-center">
-                                  <p className="text-sm font-medium text-gray-700 dark:text-foreground">
-                                    {t("uploadMediaHint")}
-                                  </p>
-                                  <p className="mt-1 text-xs text-gray-400 dark:text-muted-foreground">
-                                    {t("supportedFormats")}
-                                  </p>
-                                  <p className="text-xs text-gray-400 dark:text-muted-foreground">
-                                    {t("videoTrimHint")}
-                                  </p>
-                                </div>
-                              </>
-                            )}
-                            {selectedFile ? (
-                              <p className="text-xs text-gray-500 dark:text-muted-foreground">
-                                {selectedFile.name}
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="relative w-full shrink-0 px-6 pb-4 pt-0">
-                            <div className="flex items-center gap-2">
-                              <div className="relative flex-1">
-                                <i
-                                  className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300 dark:text-muted-foreground"
-                                  aria-hidden
-                                />
-                                <Input
-                                  type="text"
-                                  placeholder={t("pasteImageUrl")}
-                                  value={url}
-                                  onChange={(e) => setUrl(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") handleUrlSubmit();
-                                  }}
-                                  className="h-9 py-2 pl-7 pr-8 text-sm md:text-xs"
-                                />
-                              </div>
+                        ) : (
+                          <>
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-card shadow-sm dark:bg-muted">
+                              <i className="fas fa-upload text-lg text-muted-foreground" aria-hidden />
                             </div>
-                          </div>
+                            <div className="text-center">
+                              <p className="text-sm font-medium text-foreground dark:text-foreground">
+                                {t("uploadMediaHint")}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground">
+                                {t("supportedFormats")}
+                              </p>
+                              <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                                {t("videoTrimHint")}
+                              </p>
+                            </div>
+                          </>
+                        )}
+                        {selectedFile ? (
+                          <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                            {selectedFile.name}
+                          </p>
+                        ) : null}
+                      </div>
 
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*,video/*"
-                            className="hidden"
-                            onChange={handleFileSelect}
-                          />
+                      <div className="relative w-full shrink-0 px-6 pb-4 pt-0">
+                        <div className="flex items-center gap-2">
+                          <div className="relative flex-1">
+                            <i
+                              className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground dark:text-muted-foreground"
+                              aria-hidden
+                            />
+                            <Input
+                              type="text"
+                              placeholder={t("pasteImageUrl")}
+                              value={url}
+                              onChange={(e) => setUrl(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") handleUrlSubmit();
+                              }}
+                              className="h-9 py-2 pl-7 pr-8 text-sm md:text-xs"
+                            />
+                          </div>
                         </div>
                       </div>
-                    ) : (
-                      <p className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/80 px-4 py-8 text-center text-sm text-gray-500 dark:border-border dark:bg-muted/40 dark:text-muted-foreground">
-                        {tab === "webcam"
-                          ? t("webcamNotAvailable")
-                          : t("streamConnectHint")}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
 
-              <ScrollAreaFill className="workflow-preview-scroll flex w-full min-w-0 shrink-0 flex-col gap-2 overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3">
-                <div className="flex flex-col gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*,video/*"
+                        className="hidden"
+                        onChange={handleFileSelect}
+                      />
+                    </div>
+                  </div>
+
+              <ScrollAreaFill className="workflow-preview-scroll flex w-full min-w-0 flex-1 flex-col gap-2 overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3">
+                <WorkflowRunOutput
+                  lastResult={lastResult}
+                  showVizHint={false}
+                  onDismissVizHint={() => setShowVizHint(false)}
+                  onTestRun={() => void handleRun()}
+                  compact
+                />
+              </ScrollAreaFill>
+
+              <div className="shrink-0 pt-3">
                 <button
                   type="button"
                   disabled={running || !canRun}
@@ -215,15 +181,7 @@ export function WorkflowPreviewPanel({ workflowTitle = "Custom Workflow" }: { wo
                 >
                   {running ? t("running") : t("runWorkflow")}
                 </button>
-                <WorkflowRunOutput
-                  lastResult={lastResult}
-                  showVizHint={false}
-                  onDismissVizHint={() => setShowVizHint(false)}
-                  onTestRun={() => void handleRun()}
-                  compact
-                />
-                </div>
-              </ScrollAreaFill>
+              </div>
             </div>
           </div>
         </div>

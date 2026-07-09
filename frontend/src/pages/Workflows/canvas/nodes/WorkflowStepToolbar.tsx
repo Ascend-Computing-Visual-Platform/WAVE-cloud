@@ -23,7 +23,7 @@ export function WorkflowStepToolbar({
   return (
     <div
       className={cn(
-        "flex w-max max-w-none flex-nowrap items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 shadow-none",
+        "flex w-max max-w-none flex-nowrap items-center gap-1 rounded-lg bg-[var(--surface-container)] px-2 py-1 shadow-none",
         className,
       )}
     >

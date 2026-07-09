@@ -3,7 +3,7 @@ import type { MotionDirection, MotionDuration } from "./types";
 /** M3 动效时长（与 tokens.css --motion-duration-* 对齐） */
 export const motionDurationMs = {
   short: 200,
-  medium: 300,
+  medium: 400,
 } as const;
 
 export const motionDurationClass = {
@@ -18,9 +18,9 @@ export const motionPressScaleClass =
 
 export const motionRippleContainerClass = "relative overflow-hidden";
 
-/** 表面控件（Card、Shell 导航等）共用的 state layer */
+/** 表面控件（Card、Shell 导航等）共用的 state layer（hover 态） */
 export const motionSurfaceStateLayerClass =
-  "group-hover/motion:bg-[var(--state-hover)] group-data-[pressed=true]/motion:bg-[var(--state-pressed)] group-data-[pressed=true]/motion:opacity-100";
+  "group-hover/motion:bg-[var(--state-hover)]";
 
 const slideEnterClass: Record<MotionDirection, string> = {
   bottom: "motion-enter-from-bottom",
@@ -51,6 +51,7 @@ export function motionFadeSlideClass(
 export {
   motionDialogContent,
   motionDuration as motionOverlayDurationClass,
+  motionDrawerSheet,
   motionEnterFromBottom,
   motionEnterFromLeft,
   motionOverlayBackdrop,

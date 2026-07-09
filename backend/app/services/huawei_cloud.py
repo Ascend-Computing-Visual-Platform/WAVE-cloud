@@ -26,6 +26,13 @@ def integration_status() -> dict:
             "storage": "obs" if obs_ready else "local",
             "required": ["HW_AK", "HW_SK", "OBS_URL"],
         },
+        "sts": {
+            "configured": False,
+            "credential_mode": "sts",
+            "policy_scope": "wave/jobs/{job_id}/checkpoints/",
+            "ttl_seconds": 900,
+            "required": ["HW_AK", "HW_SK", "OBS_URL", "IAM_STS_ADAPTER"],
+        },
         "modelarts": {
             "configured": _configured(
                 settings.modelarts_project_id,

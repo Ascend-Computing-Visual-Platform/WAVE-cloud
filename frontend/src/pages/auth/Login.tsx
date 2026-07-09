@@ -134,7 +134,7 @@ export function LoginPage() {
           <section className="flex flex-col justify-between md:pr-8">
               <LineTabs
                 variant="underline"
-                className="mb-4 w-full border-b border-border"
+                className="mb-4 w-full"
                 tabs={[
                   { id: "login" as const, label: t("quickLogin") },
                   { id: "register" as const, label: t("createAccount") },
@@ -192,7 +192,7 @@ export function LoginPage() {
 
             <div className="mt-4">
               {error ? (
-                <MotionFade className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm">
+                <MotionFade className="mb-3 rounded-lg border border-red-500/20 bg-red-950/30 p-2.5 text-xs text-red-400 backdrop-blur-sm dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-300">
                   {error}
                 </MotionFade>
               ) : null}
