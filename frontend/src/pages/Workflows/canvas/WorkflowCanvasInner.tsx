@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Background,
@@ -64,7 +64,7 @@ export function WorkflowCanvasInner({
 }: {
   workflowUrl: string;
   onOpenConfigure?: () => void;
-  minimap?: React.ReactNode;
+  minimap?: ReactNode;
 }) {
   const { t } = useTranslation("workflows");
   const resolvedTheme = useResolvedTheme();
