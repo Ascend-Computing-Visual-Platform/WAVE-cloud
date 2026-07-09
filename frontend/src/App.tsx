@@ -42,22 +42,6 @@ const ProjectAnalyticsPage = lazy(async () => {
   const m = await import("@/pages/Projects/analytics/ProjectAnalyticsPage");
   return { default: m.ProjectAnalyticsPage };
 });
-const ProjectClassesPage = lazy(async () => {
-  const m = await import("@/pages/Projects/classes/ProjectClassesPage");
-  return { default: m.ProjectClassesPage };
-});
-const ProjectTrainPage = lazy(async () => {
-  const m = await import("@/pages/Projects/train/ProjectTrainPage");
-  return { default: m.ProjectTrainPage };
-});
-const ProjectModelsPage = lazy(async () => {
-  const m = await import("@/pages/Projects/models/ProjectModelsPage");
-  return { default: m.ProjectModelsPage };
-});
-const ProjectLayout = lazy(async () => {
-  const m = await import("@/pages/Projects/ProjectLayout");
-  return { default: m.ProjectLayout };
-});
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };
@@ -101,6 +85,10 @@ const WorkspacePlanBillingTab = lazy(async () => {
 const ModelsPage = lazy(async () => {
   const m = await import("@/pages/Models");
   return { default: m.ModelsPage };
+});
+const MarketplacePage = lazy(async () => {
+  const m = await import("@/pages/Marketplace");
+  return { default: m.MarketplacePage };
 });
 const DeployPage = lazy(async () => {
   const m = await import("@/pages/Deploy/index");
@@ -156,16 +144,11 @@ export default function App() {
               <Route path="workspaces" element={<Navigate to="/home" replace />} />
               <Route path="projects" element={<ProjectsHomePage />} />
               <Route path="projects/create" element={<CreateProjectPage />} />
-              <Route path="projects/:projectSlug" element={<ProjectLayout />}>
-                <Route path="upload" element={<ProjectUploadPage />} />
-                <Route path="annotate" element={<ProjectAnnotatePage />} />
-                <Route path="dataset" element={<ProjectDatasetPage />} />
-                <Route path="versions" element={<ProjectVersionsPage />} />
-                <Route path="analytics" element={<ProjectAnalyticsPage />} />
-                <Route path="classes" element={<ProjectClassesPage />} />
-                <Route path="train" element={<ProjectTrainPage />} />
-                <Route path="models" element={<ProjectModelsPage />} />
-              </Route>
+              <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
+              <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
+              <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
+              <Route path="projects/:projectSlug/versions" element={<ProjectVersionsPage />} />
+              <Route path="projects/:projectSlug/analytics" element={<ProjectAnalyticsPage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
@@ -192,6 +175,7 @@ export default function App() {
                 />
               </Route>
               <Route path="models" element={<ModelsPage />} />
+              <Route path="marketplace" element={<MarketplacePage />} />
               <Route path="copilot" element={<CopilotPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />
