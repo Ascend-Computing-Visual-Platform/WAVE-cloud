@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -40,6 +40,20 @@ class JobMetricsIngest(BaseModel):
 class JobLogIngest(BaseModel):
     line: str | None = None
     lines: list[str] | None = None
+
+
+class JobClaimRequest(BaseModel):
+    mode: str = "local"
+    runner_id: str | None = None
+
+
+class JobFinishRequest(BaseModel):
+    status: str
+    runner_id: str | None = None
+    message: str | None = None
+    error: str | None = None
+    metrics: dict[str, Any] | None = None
+    obs_checkpoint_key: str | None = None
 
 
 def _get_owned_job(db: Session, user: User, job_id: str) -> TrainingJob:
@@ -101,6 +115,50 @@ def create_job(
     return {"ok": True, "data": jobs_service.job_to_dict(job)}
 
 
+@router.post("/agent/claim")
+async def claim_next_job(
+    body: JobClaimRequest,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[None, Depends(verify_job_agent)],
+) -> dict:
+    """Agent 拉取下一条 queued 任务，并将其标记为 running。"""
+    mode = body.mode.strip().lower()
+    if mode not in jobs_service.JOB_MODES:
+        raise HTTPException(status_code=400, detail=f"无效 mode: {body.mode}")
+
+    job = (
+        db.execute(
+            select(TrainingJob)
+            .where(TrainingJob.mode == mode, TrainingJob.status == "queued")
+            .order_by(TrainingJob.created_at.asc())
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+    if not job:
+        return {"ok": True, "data": {"claimed": False, "job": None}}
+
+    runner_id = body.runner_id.strip() if body.runner_id else None
+    job.status = "running"
+    jobs_service.update_metrics_snapshot(
+        job,
+        {
+            "agent_state": "claimed",
+            "runner_id": runner_id,
+        },
+    )
+    db.commit()
+    db.refresh(job)
+
+    await emit_job_log(
+        job.id,
+        job.owner_id,
+        f"[agent] 任务「{job.name}」已被 {runner_id or 'agent'} 领取并开始运行",
+    )
+    return {"ok": True, "data": {"claimed": True, "job": jobs_service.job_to_dict(job)}}
+
+
 @router.get("/{job_id}")
 def get_job(
     job_id: str,
@@ -157,6 +215,17 @@ async def ingest_metrics(
         epoch=body.epoch,
         job_id=job.id,
     )
+    jobs_service.update_metrics_snapshot(
+        job,
+        {
+            "agent_state": "running",
+            "latest_metrics": payload,
+            "epoch": payload["epoch"],
+            "loss": payload["loss"],
+            "lr": payload["lr"],
+        },
+    )
+    db.commit()
     await emit_job_metrics(job.id, job.owner_id, payload)
     return {"ok": True, "data": {"accepted": True, "job_id": job.id}}
 
@@ -176,6 +245,17 @@ async def ingest_logs(
         lines.extend(ln.strip() for ln in body.lines if ln and ln.strip())
     if not lines:
         raise HTTPException(status_code=400, detail="line 或 lines 不能为空")
+    snapshot = jobs_service.load_json_object(job.metrics_snapshot_json)
+    log_count = int(snapshot.get("log_count") or 0) + len(lines)
+    jobs_service.update_metrics_snapshot(
+        job,
+        {
+            "agent_state": "running",
+            "last_log": lines[-1],
+            "log_count": log_count,
+        },
+    )
+    db.commit()
     for line in lines:
         await emit_job_log(job.id, job.owner_id, line)
     return {
@@ -207,6 +287,57 @@ async def start_local(
         job.owner_id,
         f"[control] 任务「{job.name}」已标记为本地运行，等待 Agent 执行训练",
     )
+    return {"ok": True, "data": jobs_service.job_to_dict(job)}
+
+
+@router.post("/{job_id}/finish")
+async def finish_job(
+    job_id: str,
+    body: JobFinishRequest,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[None, Depends(verify_job_agent)],
+) -> dict:
+    """Agent 回写任务最终状态：succeeded 或 failed。"""
+    job = _get_job_or_404(db, job_id)
+    status = body.status.strip().lower()
+    if status not in jobs_service.FINAL_JOB_STATUSES:
+        raise HTTPException(status_code=400, detail="status 必须为 succeeded 或 failed")
+    if job.status != "running":
+        raise HTTPException(
+            status_code=409,
+            detail=f"当前状态 {job.status} 不可结束，需为 running",
+        )
+
+    job.status = status
+    if body.obs_checkpoint_key is not None:
+        job.obs_checkpoint_key = body.obs_checkpoint_key.strip() or None
+
+    patch: dict[str, Any] = {
+        "agent_state": status,
+        "final_status": status,
+    }
+    if body.runner_id:
+        patch["runner_id"] = body.runner_id.strip()
+    if body.message:
+        patch["finish_message"] = body.message.strip()
+    if body.error:
+        patch["error"] = body.error.strip()
+    if body.metrics:
+        patch["final_metrics"] = body.metrics
+        for key in ("epoch", "loss", "lr"):
+            if key in body.metrics:
+                patch[key] = body.metrics[key]
+
+    jobs_service.update_metrics_snapshot(job, patch)
+    db.commit()
+    db.refresh(job)
+
+    line = body.message or (
+        f"[agent] 任务「{job.name}」已完成"
+        if status == "succeeded"
+        else f"[agent] 任务「{job.name}」执行失败"
+    )
+    await emit_job_log(job.id, job.owner_id, line)
     return {"ok": True, "data": jobs_service.job_to_dict(job)}
 
 
