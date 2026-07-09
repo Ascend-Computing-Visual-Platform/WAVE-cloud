@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
     ensure_dataset_images_schema,
+    ensure_marketplace_schema,
     ensure_project_collaborators_schema,
     ensure_project_preview_schema,
     ensure_project_trash_schema,
@@ -50,6 +51,7 @@ from app.routers import (
     editor,
     jobs,
     logs,
+    marketplace,
     media,
     models,
     pipelines,
@@ -69,6 +71,7 @@ from app.services.tier_errors import (
     TierDowngradeBlockedError,
     TierRequiredError,
 )
+from app.agent.api import router as agent_router
 from app.storage_local import ensure_data_dirs
 
 # 初始化结构化日志（传入完整 settings 对象以启用文件 + DB 持久化）
@@ -106,6 +109,7 @@ async def lifespan(_: FastAPI):
     ensure_project_versions_schema(engine)
     ensure_dataset_images_schema(engine)
     ensure_user_preferences_schema(engine)
+    ensure_marketplace_schema(engine)
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:
@@ -248,6 +252,7 @@ api.include_router(train.router, prefix="/train", tags=["train"])
 api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
+api.include_router(agent_router, prefix="/agent", tags=["agent"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
 api.include_router(compute.router, prefix="/compute", tags=["compute"])
 api.include_router(task_specs.router, tags=["task-specs"])
@@ -257,6 +262,7 @@ api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
 api.include_router(logs.router, prefix="/logs", tags=["logs"])
+api.include_router(marketplace.router, prefix="/marketplace", tags=["marketplace"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
 api.include_router(workflow_runs.router, prefix="/workflows", tags=["workflow-runs"])
 api.include_router(
