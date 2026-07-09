@@ -31,9 +31,12 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
   const { id, data, selected } = props;
   const { t } = useTranslation("workflows");
   const { deleteWorkflowStep, openJsonInspector } = useWorkflowCanvasActions();
-  const nodes = useWorkflowStore((s) => s.nodes);
-  const edges = useWorkflowStore((s) => s.edges);
-  const workflow = useWorkflowStore((s) => s.workflow);
+  // Use scalar selectors to avoid re-renders on position-only changes.
+  // Port refs are computed from getState() inside useMemo — no need to subscribe
+  // to the full arrays which change on every node drag.
+  const nodeCount = useWorkflowStore((s) => s.nodes.length);
+  const edgeCount = useWorkflowStore((s) => s.edges.length);
+  const workflowSpec = useWorkflowStore((s) => s.workflow);
   const isDragging = useStore((s) => s.nodeLookup.get(id)?.dragging ?? false);
   const { expanded, setExpanded, beginNodePointerGesture } = useNodePointerGesture(selected, {
     onDeselect: () => setShowAdvanced(false),
@@ -82,13 +85,21 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
   const modelId = String(inputs.model_id ?? "").trim();
 
   const inputRefs = useMemo(
-    () => getDraggableInputRefs(id, data.blockType, data.label, workflow, nodes, edges),
-    [id, data.blockType, data.label, workflow, nodes, edges],
+    () => {
+      const { nodes, edges, workflow } = useWorkflowStore.getState();
+      return getDraggableInputRefs(id, data.blockType, data.label, workflow, nodes, edges);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, data.blockType, data.label, workflowSpec, nodeCount, edgeCount],
   );
 
   const outputRefs = useMemo(
-    () => getStepOutputPortRefs(id, data.blockType, data.label, nodes, edges),
-    [id, data.blockType, data.label, nodes, edges],
+    () => {
+      const { nodes, edges } = useWorkflowStore.getState();
+      return getStepOutputPortRefs(id, data.blockType, data.label, nodes, edges);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, data.blockType, data.label, nodeCount, edgeCount],
   );
 
   const blockDescription = useMemo(() => {
@@ -99,8 +110,9 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
 
   const handleShowStepJson = useCallback(() => {
     const snap = getWorkflowSnapshot();
+    const { nodes, edges } = useWorkflowStore.getState();
     openJsonInspector(buildFullStepJsonString(id, snap, nodes, edges), t("stepJson"));
-  }, [id, nodes, edges, openJsonInspector, t]);
+  }, [id, openJsonInspector, t]);
 
   const handleOpenBlockSource = useCallback(() => {
     const meta = getWorkflowBlockSourceMeta(data.blockType);
