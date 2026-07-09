@@ -297,7 +297,7 @@ export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOpt
   );
 
   // 返回嵌套结构
-  const state: ImageBrowseState = {
+  const state: ImageBrowseState = useMemo(() => ({
     searchQuery,
     filenameFilter,
     sortBy,
@@ -312,9 +312,9 @@ export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOpt
     deleteDialogOpen,
     browseRevision,
     remoteAnnotationByImageId,
-  };
+  }), [searchQuery, filenameFilter, sortBy, showAnnotations, viewMode, page, pageSize, selectedIds, previewImage, tagDialogOpen, splitDialogOpen, deleteDialogOpen, browseRevision, remoteAnnotationByImageId]);
 
-  const actions: ImageBrowseActions = {
+  const actions: ImageBrowseActions = useMemo(() => ({
     setSearchQuery,
     setFilenameFilter,
     setSortBy,
@@ -335,15 +335,15 @@ export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOpt
     handleTagConfirm,
     handleSplitConfirm,
     handleDeleteConfirm,
-  };
+  }), [setSearchQuery, setFilenameFilter, setSortBy, setShowAnnotations, setViewMode, setPage, setPageSize, setSelectedIds, setPreviewImage, setTagDialogOpen, setSplitDialogOpen, setDeleteDialogOpen, setBrowseRevision, setRemoteAnnotationByImageId, toggleSelect, handleExport, handleBulkAction, handleTagConfirm, handleSplitConfirm, handleDeleteConfirm]);
 
-  const utils: ImageBrowseUtils = {
+  const utils: ImageBrowseUtils = useMemo(() => ({
     loadAnnotations,
     bulkActions,
     getPaginationInfo,
     getPageImages,
     formatPageRange,
-  };
+  }), [loadAnnotations, bulkActions, getPaginationInfo, getPageImages]);
 
   return { state, actions, utils, getSelectionKey };
 }

@@ -16,9 +16,9 @@ python -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRU
 python -m pre_commit run --all-files
 
 Set-Location (Join-Path $RepoRoot "frontend")
-npm ci --ignore-scripts
-npm run test
-npm run build
+python (Join-Path $RepoRoot "scripts\run_npm.py") ci --ignore-scripts
+python (Join-Path $RepoRoot "scripts\run_npm.py") run test
+python (Join-Path $RepoRoot "scripts\run_npm.py") run build
 if (-not (Test-Path (Join-Path $RepoRoot "frontend\dist\index.html"))) {
     throw "frontend build missing dist/index.html"
 }

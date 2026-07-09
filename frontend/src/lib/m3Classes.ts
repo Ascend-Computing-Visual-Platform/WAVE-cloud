@@ -153,12 +153,12 @@ export const m3Grid = {
   root: "flex w-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
   main: "relative w-full min-h-0 flex-1",
   columnHeaders:
-    "sticky top-0 z-10 border-b border-[var(--outline-variant)] bg-[var(--surface-container-high)]",
+    "sticky top-0 z-10 bg-[var(--surface-container-high)]",
   columnHeader:
     "px-3 py-2.5 text-left text-[11px] font-medium tracking-wide text-foreground",
   columnHeaderAlignCenter: "text-center",
   columnHeaderAlignRight: "text-right",
-  row: "border-b border-[var(--outline-variant)] transition-colors last:border-b-0",
+  row: "transition-colors last:border-b-0",
   rowInteractive: "cursor-pointer hover:bg-[var(--state-hover)]",
   rowSelected: "bg-[var(--menu-list-item-active-bg)]",
   cell: "px-3 py-2.5 align-middle text-sm text-foreground",

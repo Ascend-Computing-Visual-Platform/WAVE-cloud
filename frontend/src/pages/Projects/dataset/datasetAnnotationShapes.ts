@@ -43,7 +43,7 @@ function colorForLabel(label: string): string {
   for (let i = 0; i < label.length; i += 1) {
     hash = (hash + label.charCodeAt(i)) % LABEL_COLORS.length;
   }
-  return LABEL_COLORS[hash] ?? LABEL_COLORS[0];
+  return LABEL_COLORS[hash] ?? LABEL_COLORS[0]!;
 }
 
 function readLabel(value: Record<string, unknown>): string {

@@ -16,6 +16,24 @@ export function resolveApiBase(): string {
   return raw;
 }
 
+/**
+ * Resolve a media URL from the backend to an absolute URL the browser
+ * can load directly.  vite preview does NOT proxy, so relative paths
+ * like "/api/media/dataset-image?tk=..." need the full origin prepended.
+ */
+export function resolveMediaUrl(path: string): string {
+  if (!path || path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:")) {
+    return path;
+  }
+  const base = resolveApiBase();
+  if (base.startsWith("http")) {
+    const origin = new URL(base).origin;
+    return origin + path;
+  }
+  // base is relative (e.g. "/api") — proxy is expected to handle it
+  return path;
+}
+
 /** Parse 402 TIER_REQUIRED body for tests and interceptors. */
 export function extractTierRequiredPayload(
   status: number,

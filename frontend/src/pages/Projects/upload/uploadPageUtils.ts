@@ -117,8 +117,8 @@ export function normalizeStem(filename: string): string {
   // 去除 Rofoflow 前缀: rf_{hash}_
   if (stem.startsWith("rf_") && stem.length > 3) {
     const parts = stem.substring(3).split("_", 1);
-    if (parts.length === 2 && parts[0].length >= 6) {
-      stem = parts[1];
+    if (parts.length === 2 && parts[0]!.length >= 6) {
+      stem = parts[1]!;
     }
   }
 

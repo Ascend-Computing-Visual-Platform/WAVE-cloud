@@ -59,7 +59,7 @@ flowchart LR
 | `frontend/` | React 19 + TypeScript + Vite + Tailwind；控制台 UI |
 | `backend/` | FastAPI + SQLAlchemy；REST API、华为集成 |
 | `docs/` | 架构与运维文档（本套） |
-| `scripts/` | CI 本地脚本、**MiMo Cursor 代理**（与产品解耦） |
+| `scripts/` | CI 本地脚本、Agent 演示脚本（与产品解耦） |
 | `.github/workflows/` | PR/push CI |
 
 根目录还包含：`requirements.txt`、`pyproject.toml`（pytest）、`docker-compose.yml`、`.env.example`。
@@ -145,7 +145,7 @@ flowchart LR
 | 数据集 CRUD、图片上传、标注任务 | `/api/datasets` |
 | 模型文件列表/上传/下载预签名 | `/api/models` |
 | CodeArts 仓库绑定与元数据（可 stub 元数据） | `/api/train` |
-| 训练任务 CRUD、迁移、Agent 上报 | `/api/jobs` |
+| 训练任务 CRUD、迁移、Agent 领取/上报/完成回写 | `/api/jobs` |
 | Copilot（LangGraph 编排、审批、流水线配置） | `/api/copilot` |
 | Socket.IO 训练监控推送 | `app/realtime.py` + `asgi_app` |
 | 本地媒体代理 | `/api/media` |
@@ -159,7 +159,7 @@ flowchart LR
 | DSL → PyTorch | 返回固定 stub 代码 | `backend/app/routers/editor.py` → `/api/model/dsl/translate` |
 | 工作流校验 | 仅校验边是否指向存在节点 | `/api/model/workflow/validate` |
 | COCO 导出 | `format=coco` 返回带 `stub: true` 的结构 | `datasets.py` `export_annotations` |
-| 真实云训练流水线 / 调度 worker | 未接入；`migrate` 仅更新 DB 状态 | — |
+| 真实云训练流水线 / 常驻调度 worker | 未接入；当前为 HTTP claim/ingest/finish 轻量闭环，`migrate` 仅更新 DB 状态 | — |
 | Copilot 真实 LLM / 训练执行 / 部署 | 图与 Tool 框架已接入；DSL/压缩/云 worker 仍为 stub 或控制面 | `app/copilot/` |
 
 ```mermaid
@@ -197,4 +197,3 @@ flowchart LR
 - [frontend.md](frontend.md) — 页面与 API 客户端
 - [integrations.md](integrations.md) — 华为云与媒体访问
 - [configuration.md](configuration.md) — 环境变量
-- [mimo-proxy.md](mimo-proxy.md) — 开发机代理工具

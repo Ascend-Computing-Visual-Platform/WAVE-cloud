@@ -54,7 +54,7 @@ function lineColToOffset(text: string, line: number, column: number): number {
   const lineIndex = Math.max(0, Math.min(line - 1, lines.length - 1));
   let offset = 0;
   for (let i = 0; i < lineIndex; i++) {
-    offset += lines[i].length + 1;
+    offset += lines[i]!.length + 1;
   }
   offset += Math.max(0, column - 1);
   return Math.min(offset, text.length);
@@ -83,7 +83,7 @@ function parseParserErrorLocation(parserMessage: string): { line: number; column
     const match = parserMessage.match(pattern);
     if (match) {
       return {
-        line: Number.parseInt(match[1], 10) || 1,
+        line: Number.parseInt(match[1]!, 10) || 1,
         column: Number.parseInt(match[2] ?? "1", 10) || 1,
       };
     }
@@ -446,7 +446,7 @@ export function addLabelToTemplateXml(
 
   const labelElem = doc.createElement(labelChildTagForContainer(container));
   labelElem.setAttribute("value", value);
-  labelElem.setAttribute("background", background);
+  labelElem.setAttribute("background", background!);
   container.appendChild(labelElem);
 
   return formatProjectTemplateXml(new XMLSerializer().serializeToString(root));

@@ -137,8 +137,8 @@ export function findClosestEdgeInsert(
 
   let best: { afterIndex: number; point: Point; dist: number } | null = null;
   for (let i = 0; i < points.length; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
     const projected = projectPointOnSegment(pt, a, b);
     const dist = distance(pt, projected);
     if (dist <= maxDistance && (best === null || dist < best.dist)) {
@@ -156,9 +156,9 @@ export function findVertexAtPoint(
 ): VertexRef | null {
   const half = hitSize / 2;
   for (let pi = polygons.length - 1; pi >= 0; pi--) {
-    const poly = polygons[pi];
+    const poly = polygons[pi]!;
     for (let i = 0; i < poly.points.length; i++) {
-      if (distance(pt, poly.points[i]) <= half) {
+      if (distance(pt, poly.points[i]!) <= half) {
         return { polygonId: poly.id, vertexIndex: i };
       }
     }
@@ -189,7 +189,7 @@ export function findEdgeSnapTarget(
   let best: (EdgeSnapTarget & { dist: number }) | null = null;
 
   for (let pi = polygons.length - 1; pi >= 0; pi--) {
-    const poly = polygons[pi];
+    const poly = polygons[pi]!;
     const insert = findClosestEdgeInsert(pt, poly.points, maxDistance);
     if (!insert) continue;
 
@@ -229,8 +229,8 @@ export function resolveStickyEdgeSnap(
   if (previous) {
     const poly = polygons.find((p) => p.id === previous.polygonId);
     if (poly && poly.points.length >= 2 && previous.afterIndex < poly.points.length) {
-      const a = poly.points[previous.afterIndex];
-      const b = poly.points[(previous.afterIndex + 1) % poly.points.length];
+      const a = poly.points[previous.afterIndex]!;
+      const b = poly.points[(previous.afterIndex + 1) % poly.points.length]!;
       const projected = projectPointOnSegment(pt, a, b);
       const cursorToEdge = distance(pt, projected);
       const cursorToSnap = distance(pt, previous.point);
@@ -355,10 +355,10 @@ export function resolveLabelColor(background: string): string {
 export function pointInPolygon(point: Point, polygon: Point[]): boolean {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const xi = polygon[i].x;
-    const yi = polygon[i].y;
-    const xj = polygon[j].x;
-    const yj = polygon[j].y;
+    const xi = polygon[i]!.x;
+    const yi = polygon[i]!.y;
+    const xj = polygon[j]!.x;
+    const yj = polygon[j]!.y;
     const intersects =
       yi > point.y !== yj > point.y &&
       point.x < ((xj - xi) * (point.y - yi)) / (yj - yi + Number.EPSILON) + xi;
@@ -369,7 +369,7 @@ export function pointInPolygon(point: Point, polygon: Point[]): boolean {
 
 export function findPolygonAtPoint(point: Point, polygons: CompletedPolygon[]): CompletedPolygon | null {
   for (let i = polygons.length - 1; i >= 0; i--) {
-    if (pointInPolygon(point, polygons[i].points)) return polygons[i];
+    if (pointInPolygon(point, polygons[i]!.points)) return polygons[i]!;
   }
   return null;
 }

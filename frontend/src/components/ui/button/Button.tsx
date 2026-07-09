@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/motion/motionPresets"
 import { cn } from "@/lib/utils"
 import {
+  buttonPressLayerClass,
   buttonRippleColorClass,
   buttonStateLayerClass,
   buttonVariants,
@@ -44,6 +45,7 @@ function Button({
     onPointerLeave: pressableOnPointerLeave,
     onPointerCancel: pressableOnPointerCancel,
     pressProps,
+    pressed,
     color: rippleColor,
   } = useMotionPressable({
     color: buttonRippleColorClass[resolvedVariant],
@@ -110,7 +112,13 @@ function Button({
       {...interactionHandlers}
     >
       {showRipple && rippleEnabled ? (
-        <MotionStateLayer className={buttonStateLayerClass[resolvedVariant]} />
+        <MotionStateLayer
+          className={cn(
+            buttonPressLayerClass[resolvedVariant],
+            buttonStateLayerClass[resolvedVariant],
+          )}
+          pressed={pressed}
+        />
       ) : null}
       {children}
       {showRipple && rippleEnabled ? (

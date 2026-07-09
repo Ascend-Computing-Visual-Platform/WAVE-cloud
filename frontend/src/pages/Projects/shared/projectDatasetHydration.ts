@@ -1,4 +1,5 @@
 import { browseDatasetImages, ensureDatasetForProject } from "@/api/datasets";
+import { resolveMediaUrl } from "@/api/client";
 import type { DatasetImageItem } from "@/types/api";
 import { hydrateProjectWorkflow, syncProjectImagesFromServer, type ProjectImage } from "./projectDatasetStore";
 
@@ -38,7 +39,7 @@ function toProjectImages(items: DatasetImageItem[]): ProjectImage[] {
   return items.map((item) => ({
     id: item.id,
     name: item.filename,
-    previewUrl: item.preview_url ?? "",
+    previewUrl: resolveMediaUrl(item.preview_url ?? ""),
     annotated: item.annotated ?? false,
   }));
 }

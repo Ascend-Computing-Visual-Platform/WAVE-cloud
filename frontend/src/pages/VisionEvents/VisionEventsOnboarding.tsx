@@ -74,7 +74,7 @@ function PageShell({ children, tab, onTabChange }: {
           </div>
         </div>
         {/* Tab 栏 */}
-        <div className="flex gap-0 border-b border-(--outline-variant) px-3">
+        <div className="flex gap-0 px-3">
           {(["overview", "search"] as const).map((tabId) => (
             <button
               key={tabId}
@@ -172,7 +172,7 @@ function ModuleCard({ active }: { active?: boolean }) {
             {/* 事件类型字段 */}
             <div className="flex flex-col gap-0.5">
               <div className="text-[7px] font-semibold text-foreground">{t("moduleCard.eventType")} <span className="text-primary">*</span></div>
-              <div className="flex items-center justify-between rounded-sm border border-(--outline-variant) bg-card px-1.5 py-0.5 text-[7px] text-foreground">
+              <div className="flex items-center justify-between rounded-sm bg-[var(--surface-container)] px-1.5 py-0.5 text-[7px] text-foreground">
                 <span className="truncate">{t("moduleCard.qualityCheck")}</span>
                 <i className="far fa-chevron-up text-[6px] text-muted-foreground" aria-hidden />
               </div>
@@ -180,7 +180,7 @@ function ModuleCard({ active }: { active?: boolean }) {
             {/* 用例字段 */}
             <div className="flex flex-col gap-0.5">
               <div className="text-[7px] font-semibold text-foreground">{t("moduleCard.useCase")} <span className="text-primary">*</span></div>
-              <div className="flex items-center justify-between rounded-sm border border-(--outline-variant) bg-card px-1.5 py-0.5 text-[7px] text-foreground">
+              <div className="flex items-center justify-between rounded-sm bg-[var(--surface-container)] px-1.5 py-0.5 text-[7px] text-foreground">
                 <span className="truncate">{t("pageShell.defaultUseCase")}</span>
                 <i className="far fa-chevron-down text-[6px] text-muted-foreground" aria-hidden />
               </div>
@@ -285,7 +285,7 @@ function AnimSave() {
 
           {/* WireUp 卡片（固定高度区域，仅透明度变化） */}
           <div className={cn(
-            "flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-(--outline-variant) bg-card transition-opacity duration-500",
+            "flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-[var(--surface-container)] transition-opacity duration-500",
             step >= 2 ? "opacity-100" : "opacity-0",
           )}>
             <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
@@ -546,13 +546,13 @@ const ANIM_MS: Record<string, number> = {
 export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => void }) {
   const { t } = useTranslation("visionEvents");
   const { t: tc } = useTranslation("common");
-  const [activeId, setActiveId] = useState<VisionFeatureId>(VISION_FEATURES[0].id);
+  const [activeId, setActiveId] = useState<VisionFeatureId>(VISION_FEATURES[0]!.id);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const advance = useCallback(() => {
     setActiveId((cur) => {
       const i = VISION_FEATURES.findIndex((f) => f.id === cur);
-      return VISION_FEATURES[(i + 1) % VISION_FEATURES.length].id;
+      return VISION_FEATURES[(i + 1) % VISION_FEATURES.length]!.id;
     });
   }, []);
 
@@ -562,14 +562,14 @@ export function VisionEventsOnboarding({ onSetupClick }: { onSetupClick: () => v
   }, [activeId, advance]);
 
   const idx = VISION_FEATURES.findIndex((f) => f.id === activeId);
-  const feat = VISION_FEATURES[idx];
+  const feat = VISION_FEATURES[idx]!;
 
   const jump = (id: VisionFeatureId) => {
     clearTimeout(timerRef.current);
     setActiveId(id);
   };
-  const prev = () => jump(VISION_FEATURES[(idx - 1 + VISION_FEATURES.length) % VISION_FEATURES.length].id);
-  const next = () => jump(VISION_FEATURES[(idx + 1) % VISION_FEATURES.length].id);
+  const prev = () => jump(VISION_FEATURES[(idx - 1 + VISION_FEATURES.length) % VISION_FEATURES.length]!.id);
+  const next = () => jump(VISION_FEATURES[(idx + 1) % VISION_FEATURES.length]!.id);
 
   const Anim = ANIM_MAP[activeId] ?? AnimSave;
 

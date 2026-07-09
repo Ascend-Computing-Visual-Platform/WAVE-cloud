@@ -19,6 +19,9 @@ class SavedWorkflow(Base):
     project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id"), nullable=True, index=True
     )
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_folders.id"), nullable=True, index=True
+    )
     url_slug: Mapped[str] = mapped_column(String(256), index=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(256), default="Workflow")
     definition_json: Mapped[str] = mapped_column(Text)

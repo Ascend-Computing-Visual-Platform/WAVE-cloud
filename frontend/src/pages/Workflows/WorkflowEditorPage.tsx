@@ -29,7 +29,7 @@ export function WorkflowEditorPage() {
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const clearMessages = useChatStore((s) => s.clearMessages);
 
-  const { loading, workflowName, setWorkflowName } = useWorkflowEditorLoad(workflowUrl);
+  const { loading, workflowName, setWorkflowName, folderId } = useWorkflowEditorLoad(workflowUrl);
 
   const [mobileTab, setMobileTab] = useState<"chat" | "assets">("assets");
   const [configureOpen, setConfigureOpen] = useState(false);
@@ -62,7 +62,7 @@ export function WorkflowEditorPage() {
     <div className="h-[100dvh] w-full overflow-hidden bg-background md:h-full">
       <div className="flex h-full w-full flex-col md:flex-row">
         {/* Mobile top sticky bar */}
-        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2">
+        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between bg-background px-3 py-2">
           <div className="flex items-center gap-3">
             <Button
               type="button"
@@ -134,7 +134,7 @@ export function WorkflowEditorPage() {
         {/* Chat sidebar (collapsible) */}
         <div
           className={cn(
-            "relative flex min-h-0 flex-col border-gray-200 bg-white md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
+            "relative flex min-h-0 flex-col border-[var(--outline-variant)] bg-card md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
             sidebarOpen
               ? "hidden min-h-0 opacity-100 md:flex md:w-[420px] md:shrink-0 md:border-r"
               : "hidden overflow-hidden opacity-0 md:flex md:w-0 md:min-w-0",
@@ -247,6 +247,7 @@ export function WorkflowEditorPage() {
         urlSlug={workflowUrl}
         workflowName={workflowName}
         workspaceUrlPrefix={`${window.location.origin}/workflows/`}
+        currentFolderId={folderId}
         onSaved={({ name }) => setWorkflowName(name)}
       />
 
