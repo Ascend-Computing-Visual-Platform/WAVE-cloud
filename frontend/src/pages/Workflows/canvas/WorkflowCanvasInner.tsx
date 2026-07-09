@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Background,
-  MiniMap,
   Panel,
   ReactFlow,
   applyEdgeChanges,
@@ -61,9 +60,11 @@ import { selectSingleWorkflowNode } from "./workflowCanvasConnection";
 export function WorkflowCanvasInner({
   workflowUrl,
   onOpenConfigure,
+  minimap,
 }: {
   workflowUrl: string;
   onOpenConfigure?: () => void;
+  minimap?: React.ReactNode;
 }) {
   const { t } = useTranslation("workflows");
   const resolvedTheme = useResolvedTheme();
@@ -116,15 +117,14 @@ export function WorkflowCanvasInner({
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
-      const { nodes, edges, setFlowNodes } = useWorkflowStore.getState();
-      const nextNodes = applyNodeChanges(changes, nodes) as Node<RFNodeData>[];
+      const { nodes, edges } = useWorkflowStore.getState();
       const isActiveDrag = changes.some(
         (change) => change.type === "position" && change.dragging === true,
       );
-      if (isActiveDrag) {
-        setFlowNodes(nextNodes);
-        return;
-      }
+      // 拖拽过程中跳过 store 更新 — ReactFlow 内部管理拖拽位置，
+      // 避免每次鼠标移动触发所有节点重渲染导致卡顿
+      if (isActiveDrag) return;
+      const nextNodes = applyNodeChanges(changes, nodes) as Node<RFNodeData>[];
       commitFlow(nextNodes, edges);
     },
     [commitFlow],
@@ -308,6 +308,7 @@ export function WorkflowCanvasInner({
             fitView
             proOptions={{ hideAttribution: true }}
             colorMode={resolvedTheme}
+            onlyRenderVisibleElements
           >
             <Background color="var(--border)" gap={16} />
 
@@ -403,9 +404,7 @@ export function WorkflowCanvasInner({
               onAutoLayout={handleAutoLayout}
             />
 
-            {showMinimap ? (
-              <MiniMap position="bottom-right" className="mb-4! mr-4! rounded-lg!" />
-            ) : null}
+            {showMinimap && minimap ? minimap : null}
           </ReactFlow>
         </WorkflowCanvasProvider>
 
