@@ -101,9 +101,9 @@ echo "✨ [WAVE-CI] 正在使用 Python 解释器: $($PYTHON_EXE --version 2>&1)
 
 # 1. 前端体检
 cd "$ROOT/frontend"
-npm ci --ignore-scripts
-npm run test
-npm run build
+"$PYTHON_EXE" "$ROOT/scripts/run_npm.py" ci --ignore-scripts
+"$PYTHON_EXE" "$ROOT/scripts/run_npm.py" run test
+"$PYTHON_EXE" "$ROOT/scripts/run_npm.py" run build
 test -f "$ROOT/frontend/dist/index.html"
 
 # 2. 后端体检

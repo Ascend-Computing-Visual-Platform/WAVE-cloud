@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import re
+from typing import Any
 
 from app.db_models import TrainingJob
 from app.services import obs as obs_service
@@ -11,6 +13,7 @@ _V_RE = re.compile(r"^v(\d+)$", re.IGNORECASE)
 
 JOB_STATUSES = frozenset({"queued", "running", "succeeded", "failed", "paused"})
 JOB_MODES = frozenset({"local", "cloud"})
+FINAL_JOB_STATUSES = frozenset({"succeeded", "failed"})
 
 
 def next_meta_version(current: str | None) -> str:
@@ -28,6 +31,28 @@ def next_meta_version(current: str | None) -> str:
 def checkpoint_uri_for_job(job_id: str) -> str:
     storage_key = f"wave/jobs/{job_id}/checkpoints/latest.pth"
     return obs_service.storage_uri(storage_key)
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def load_json_object(raw: str | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def update_metrics_snapshot(job: TrainingJob, patch: dict[str, Any]) -> dict[str, Any]:
+    snapshot = load_json_object(job.metrics_snapshot_json)
+    snapshot.update(patch)
+    snapshot["updated_at"] = _utc_now_iso()
+    job.metrics_snapshot_json = json.dumps(snapshot, ensure_ascii=False)
+    return snapshot
 
 
 def job_to_dict(job: TrainingJob) -> dict:
