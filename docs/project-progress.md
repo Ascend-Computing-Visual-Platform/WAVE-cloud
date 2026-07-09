@@ -7,9 +7,9 @@
 | 文档类型 | 愿景对齐 + 当前进度快照 |
 | 愿景来源 | 架构设计文档（2025 年 5 月） |
 | 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026-07-06（以本仓库 `dev` 实现为准） |
+| 最后对齐 | 2026-06-03（以本仓库 `dev` 实现为准） |
 
-> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
+> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
 
 ---
 
@@ -57,7 +57,7 @@ pie title 四层能力加权完成度（估算）
 
 | 维度 | 状态 | 完成度（估算） | 说明 |
 |------|------|----------------|------|
-|| 表现与交互层 | 🟡 进行中 | **~90%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（8 命名空间，含 trainStudio）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览 + **Dataset Analytics 分析页**（散点图/热力图/直方图/尺寸洞察）；**TrainStudio 训练工坊**（Pipeline/任务规格管理）；WorkflowCanvas 已拆分为 Inner + hooks |
+| 表现与交互层 | 🟡 进行中 | **~87%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览；WorkflowCanvas 已拆分为 Inner + hooks |
 | 控制与路由层 | 🟡 进行中 | **~65%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；**DSL 算法接口未改** |
 | 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
 | 计算执行层 | 🔴 早期 | **~28%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本；已完成 Atlas 200I DK A2 / Ascend 310B4 模型兼容性 POC |
@@ -83,11 +83,9 @@ pie title 四层能力加权完成度（估算）
 | 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
 | 工作区 / 项目 / Workflows UI | 🟢 | `/workspaces`、`/projects`、`/workflows`；设置 Tab（Teams/Roles/Trash/Plan）已对接后端；回收站支持恢复已归档项目；标注看板含批次团队分配面板；遗留 `/api/chat` 路由已删除 |
 | Vision Events（视觉事件） | 🟡 | `/vision-events`、`/vision-events/:useCaseId`；用例列表 / 概览 / 搜索 / 创建向导 / 工作流·API·边缘接入指引；**数据为 localStorage 占位**（`jsonStorage` + `useVisionUseCases`），待后端 Vision Events API |
-| Dataset Analytics（数据集分析） | 🟢 | `/projects/:slug/analytics`；散点图（尺寸分布 + median 参考线 + 框选联动图片面板）、Heatmap（标注热力分布）、直方图（每图标注数分布）、Classes 表格（筛选/排序/CSV 导出）、Dimension Insights（尺寸桶/宽高比可点击筛选图片）；后端实时计算 |
-| TrainStudio（训练工坊） | 🟢 | `/train-studio`；Pipeline 列表/预览（含 pipeline_templates 占位）；Task Spec 注册表（`task_templates/registry.py`）；任务规格 CRUD API + 前端管理面板；前端状态管理 `trainStudioState`；i18n 命名空间 `trainStudio` |
 | REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
 
-**前端路由速查**：见 [frontend.md](frontend.md)。
+**前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
 
 ### 3.2 控制与路由层 (Control & Routing Layer)
 
@@ -178,7 +176,7 @@ flowchart LR
 | Agent 拉 CodeArts / 缓存 OBS | 🔴 | 未实现 |
 | Docker 训练 + 日志/指标 | 🔴 | 无容器编排 |
 | 指标/日志 → 网页 | 🟢 | HTTP 上报 → Socket；监控页选任务过滤；`agent_ingest_demo.py` 可演示 |
-| checkpoint 异步上传 OBS | 🔴 | 迁移时仅生成 checkpoint **URI 字段**，无实际上传 |
+| checkpoint 异步上传 OBS | 🟡 | 迁移时生成 checkpoint **URI 字段**；第三周新增 `/api/jobs/{id}/checkpoints` 对 OBS 前缀 / 本地 fallback 列表查询，实际训练上传仍待 Agent |
 | 边缘推理原理验证 | 🟡 | 已在 Ascend 310B4 上验证 4 个视觉模型 OM 推理性能；尚未接入后端任务 API 或桌面 Agent |
 
 **完成度：~42%**
@@ -202,9 +200,9 @@ flowchart LR
 
 | 要求 | 状态 | 现状 |
 |------|------|------|
-| 后端统一签发、禁止 Agent 硬编码 AK/SK | 🟡 | 应用 **JWT** + **媒体短期 token**；Agent 使用 **`JOB_AGENT_SECRET`**（非 OBS 临时密钥） |
-| 短期 Token ≤1h、可刷新 | 🟡 | JWT 可配置 `jwt_expire_minutes`；**无 OBS 路径级 STS 下发给 Agent** |
-| 最小权限 OBS 路径 | 🔴 | 未实现细粒度 STS |
+| 后端统一签发、禁止 Agent 硬编码 AK/SK | 🟡 | 应用 **JWT** + **媒体短期 token**；第三周新增 `/api/deploy/cloud/sts` 契约接口，当前安全 `501`，不下发 AK/SK |
+| 短期 Token ≤1h、可刷新 | 🟡 | STS 契约限制 `ttl_seconds` 到 60~3600；真实 IAM STS adapter 未接入 |
+| 最小权限 OBS 路径 | 🟡 | STS 契约限定 `wave/jobs/{job_id}/checkpoints/`，真实策略签发待实现 |
 
 ### 5.2 网络状态机 (4.2)
 
@@ -221,7 +219,7 @@ flowchart LR
 |------|------|------|
 | DB 元数据 | 🟢 | `TrainingJob.git_commit`, `db_meta_version`, `obs_checkpoint_key` |
 | CodeArts Commit | 🟡 | 字段预留；**无自动写 Repo 与对齐事务** |
-| OBS 权重 | 🟡 | `obs_checkpoint_key` 在 migrate 时生成 URI；**无实际上传与校验** |
+| OBS 权重 | 🟡 | `obs_checkpoint_key` 在 migrate 时生成 URI；第三周新增 checkpoint 列表查询；**无实际上传与校验** |
 | 写时复制 / 失败回滚 | 🔴 | 未实现 |
 
 ---

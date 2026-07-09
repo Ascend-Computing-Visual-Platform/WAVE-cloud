@@ -2,6 +2,7 @@
   "agent": "Agent",
   "projects": "项目",
   "models": "模型",
+  "marketplace": "资源市场",
   "deploy": "部署",
   "deployOverview": "概览",
   "deployDedicated": "专属部署",
