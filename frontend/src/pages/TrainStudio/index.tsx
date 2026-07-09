@@ -5,6 +5,7 @@ import {
   createPipelineJob,
   generateDryRun,
   getComputeAccount,
+  getComputeProviderStatus,
   grantMockBalance,
   listComputeSkus,
   listTaskTemplates,
@@ -19,6 +20,7 @@ import type {
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
+  ComputeProviderStatus,
   ComputeProviderName,
   ComputeQuote,
   ComputeSession,
@@ -38,11 +40,14 @@ import {
   COMPUTE_CHIPS,
   COMPUTE_MARKET_PROVIDER_LABELS,
   COMPUTE_MARKET_PROVIDERS,
+  deleteSavedTrainStudioConfig,
   DEFAULT_LOCAL_DATASET_PATH,
   EXPORT_LABELS,
+  loadSavedTrainStudioConfigs,
   loadStoredTrainStudioForm,
   PROVIDER_LABELS,
   PROVIDERS,
+  saveNamedTrainStudioConfig,
   saveTrainStudioForm,
   TASK_LABELS,
   type TrainStudioFormState,
@@ -78,7 +83,13 @@ export function TrainStudioPanel({
   const storageKey = project?.projectSlug
     ? `wave.trainStudio.form.project.${project.projectSlug}`
     : undefined;
+  const savedConfigsStorageKey = storageKey ? `${storageKey}.savedConfigs` : undefined;
   const [form, setForm] = useState<TrainStudioFormState>(() => loadStoredTrainStudioForm(storageKey));
+  const [savedConfigsUi, setSavedConfigsUi] = useState({
+    storageKey: savedConfigsStorageKey,
+    configName: "",
+    selectedConfigId: "",
+  });
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
   const [yoloCheck, setYoloCheck] = useState<YoloDatasetCheck | null>(null);
@@ -87,6 +98,8 @@ export function TrainStudioPanel({
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
   const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
+  const [computeProviderStatus, setComputeProviderStatus] =
+    useState<ComputeProviderStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
   const [computeSession, setComputeSession] = useState<ComputeSession | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -112,9 +125,14 @@ export function TrainStudioPanel({
   useEffect(() => {
     void (async () => {
       try {
-        const [skus, account] = await Promise.all([listComputeSkus(), getComputeAccount()]);
+        const [skus, account, providerStatus] = await Promise.all([
+          listComputeSkus(),
+          getComputeAccount(),
+          getComputeProviderStatus(),
+        ]);
         setComputeSkus(skus);
         setComputeAccount(account);
+        setComputeProviderStatus(providerStatus);
       } catch (err) {
         setError(apiErrorMessage(err));
       }
@@ -142,6 +160,25 @@ export function TrainStudioPanel({
   const modelOptions = currentTemplate?.recommended_models ?? [];
   const datasetFormats = currentTemplate?.dataset_formats ?? [form.datasetFormat];
   const exportFormats = currentTemplate?.export_formats ?? EXPORT_ORDER;
+  const savedConfigs = loadSavedTrainStudioConfigs(savedConfigsStorageKey);
+  const activeSavedConfigsUi =
+    savedConfigsUi.storageKey === savedConfigsStorageKey
+      ? savedConfigsUi
+      : { storageKey: savedConfigsStorageKey, configName: "", selectedConfigId: "" };
+  const configName = activeSavedConfigsUi.configName;
+  const selectedConfigId = savedConfigs.some((item) => item.id === activeSavedConfigsUi.selectedConfigId)
+    ? activeSavedConfigsUi.selectedConfigId
+    : "";
+
+  function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
+    setSavedConfigsUi((prev) => {
+      const base =
+        prev.storageKey === savedConfigsStorageKey
+          ? prev
+          : { storageKey: savedConfigsStorageKey, configName: "", selectedConfigId: "" };
+      return { ...base, ...patch };
+    });
+  }
 
   function update(patch: Partial<TrainStudioFormState>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -169,6 +206,29 @@ export function TrainStudioPanel({
     setCreatedJob(null);
     setComputeQuote(null);
     setComputeSession(null);
+    setError(null);
+  }
+
+  function saveCurrentConfig() {
+    const next = saveNamedTrainStudioConfig(configName, form, savedConfigsStorageKey);
+    updateSavedConfigsUi({ selectedConfigId: next[0]?.id ?? "", configName: "" });
+    setError(null);
+  }
+
+  function loadSelectedConfig() {
+    const selected = savedConfigs.find((item) => item.id === selectedConfigId);
+    if (!selected) return;
+    setForm(selected.form);
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
+    setError(null);
+  }
+
+  function deleteSelectedConfig() {
+    if (!selectedConfigId) return;
+    const next = deleteSavedTrainStudioConfig(selectedConfigId, savedConfigsStorageKey);
+    updateSavedConfigsUi({ selectedConfigId: next[0]?.id ?? "" });
     setError(null);
   }
 
@@ -349,6 +409,57 @@ export function TrainStudioPanel({
 
         <main className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]">
           <section className="flex flex-col gap-4">
+            <Panel title={t("savedConfigs")} icon="fa-floppy-disk">
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                <Field label={t("configName")}>
+                  <input
+                    className={inputClass}
+                    placeholder={t("configNamePlaceholder")}
+                    value={configName}
+                    onChange={(event) => updateSavedConfigsUi({ configName: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("savedConfigs")}>
+                  <select
+                    className={inputClass}
+                    value={selectedConfigId}
+                    onChange={(event) => updateSavedConfigsUi({ selectedConfigId: event.target.value })}
+                  >
+                    <option value="">{t("noSavedConfig")}</option>
+                    {savedConfigs.map((config) => (
+                      <option key={config.id} value={config.id}>
+                        {config.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button className={`${primaryButton} self-end`} type="button" onClick={saveCurrentConfig}>
+                  <i className="fa-solid fa-floppy-disk" />
+                  {t("saveConfig")}
+                </button>
+                <div className="flex self-end gap-2">
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={loadSelectedConfig}
+                    disabled={!selectedConfigId}
+                  >
+                    <i className="fa-solid fa-upload" />
+                    {t("loadConfig")}
+                  </button>
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={deleteSelectedConfig}
+                    disabled={!selectedConfigId}
+                  >
+                    <i className="fa-solid fa-trash" />
+                    {t("deleteConfig")}
+                  </button>
+                </div>
+              </div>
+            </Panel>
+
             <Panel title={t("taskType")} icon="fa-layer-group">
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {TASK_ORDER.map((taskType) => (
@@ -663,6 +774,9 @@ export function TrainStudioPanel({
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground">
                   {t("availableInventory")}: {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -982,6 +1096,20 @@ function computeInventoryLabel(
   const sku = skus.find((item) => item.provider === provider && item.chip === chip);
   if (!sku) return "--";
   return `${sku.available_count} / ${formatCny(sku.price_cents_per_hour)}/h / ${sku.gpu_memory_gb}GB`;
+}
+
+function renderProviderReadiness(
+  status: ComputeProviderStatus | null,
+  provider: ComputeMarketProvider,
+  t: (key: string) => string,
+) {
+  if (!status) return `${t("providerReadiness")}: --`;
+  const readiness = status.providers[provider];
+  if (!readiness) return `${t("providerReadiness")}: --`;
+  const state = readiness.configured
+    ? t("providerReady")
+    : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
+  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode} / ${state}`;
 }
 
 function renderYoloCheck(check: YoloDatasetCheck | null) {

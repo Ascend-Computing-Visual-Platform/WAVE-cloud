@@ -1,6 +1,6 @@
 # TrainStudio 低代码训练配置
 
-TrainStudio 是 WAVE-cloud 的项目内低代码训练配置能力，入口为项目侧栏的 **模型 / 训练**，路由为 `/projects/:projectSlug/train`。当前已经打通训练任务规格、YOLO 数据集结构校验、Pipeline Preview、Provider dry-run、从 TrainStudio 直接创建 `TrainingJob`，以及模拟算力市场的询价、余额冻结和开机会话。
+TrainStudio 是 WAVE-cloud 的项目内低代码训练配置能力，入口为项目侧栏的 **模型 / 训练**，路由为 `/projects/:projectSlug/train`。当前已经打通训练任务规格、YOLO 数据集结构校验、Pipeline Preview、Provider dry-run、命名自定义配置保存、从 TrainStudio 直接创建 `TrainingJob`，以及模拟算力市场的询价、余额冻结和开机会话。
 
 当前边界：创建任务会把 `task_spec`、Pipeline Preview、dry-run 命令和 warnings 固化到 `training_jobs.config_json`，状态为 `queued`；算力市场会创建 `ComputeSession(status=running)` 模拟实例并冻结余额；它不会自动启动本地训练进程，也不会真实调用 SSH、AutoDL、华为云、ModelArts 或 PAI。
 
@@ -29,6 +29,7 @@ docker compose up --build
 
 | 动作 | 后端接口 | 结果 |
 |------|----------|------|
+| 保存/载入自定义配置 | 浏览器 localStorage | 按项目保存命名配置，便于复用不同模型、训练参数、云平台和芯片组合 |
 | 校验 YOLO | `POST /api/task-specs/validate-yolo` | 读取本地路径结构、`data.yaml`、图片/标签计数 |
 | 生成 Pipeline | `POST /api/pipelines/preview` | 返回 dataset/train/evaluate/export 等步骤预览 |
 | 生成 dry-run | `POST /api/pipelines/dry-run` | 返回可复制命令，不执行训练 |
@@ -51,6 +52,7 @@ docker compose up --build
 
 - `autodl`：AutoDL 模拟目录
 - `huawei_cloud`：华为云模拟目录
+- `aliyun_cloud`：阿里云模拟目录
 
 支持的显卡：`RTX 3080`、`RTX 3090`、`RTX 4080`、`RTX 4090`、`RTX 5090`、`RTX 5090D`。
 
@@ -72,7 +74,9 @@ docker compose up --build
 
 ### 真实云接入边界
 
-当前开机返回的 `provider_payload` 明确标记 `mode=simulation`，不会向 AutoDL 或华为云发送真实创建实例请求。后续接真实 Provider 时，应把 AutoDL / 华为云 Token 放在服务端环境变量或密钥管理系统中，由后端代表平台统一账号调用 Provider API；不要让用户在聊天或前端输入平台主账号密钥。
+当前开机返回的 `provider_payload` 明确标记 `mode=simulation`，不会向 AutoDL、华为云或阿里云发送真实创建实例请求。后续接真实 Provider 时，应把 AutoDL / 华为云 / 阿里云 Token 放在服务端环境变量或密钥管理系统中，由后端代表平台统一账号调用 Provider API；不要让用户在聊天或前端输入平台主账号密钥。
+
+真实接入的后端 adapter、云账号配置和验收标准见 [cloud-compute-integration.md](cloud-compute-integration.md)。
 
 ## YOLO 数据集结构
 

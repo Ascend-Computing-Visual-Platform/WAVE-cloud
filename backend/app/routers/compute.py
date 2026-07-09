@@ -30,6 +30,10 @@ from app.services.compute_market import (
     list_skus,
     quote_compute,
 )
+from app.services.compute_providers.live_preflight import (
+    build_live_provider_payload,
+    compute_provider_status,
+)
 
 router = APIRouter()
 
@@ -53,6 +57,14 @@ def get_compute_account(
     db.commit()
     db.refresh(account)
     return {"ok": True, "data": _account_to_out(account).model_dump()}
+
+
+@router.get("/providers/status")
+def get_compute_provider_status(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": compute_provider_status()}
 
 
 @router.post("/account/dev-grant")
@@ -151,7 +163,12 @@ def create_compute_session(
             quote.runtime_plan.model_dump(mode="json"), ensure_ascii=False
         ),
         provider_payload_json=json.dumps(
-            _provider_payload(sku.provider, sku.id, quote.runtime_plan.model_dump()),
+            build_live_provider_payload(
+                provider=sku.provider,
+                sku=sku,
+                task_spec=body.task_spec,
+                runtime_plan=quote.runtime_plan.model_dump(),
+            ),
             ensure_ascii=False,
         ),
         started_at=now,
@@ -314,17 +331,6 @@ def _session_to_out(session: ComputeSession) -> ComputeSessionOut:
         started_at=_iso(session.started_at),
         stopped_at=_iso(session.stopped_at),
     )
-
-
-def _provider_payload(provider: str, sku_id: str, runtime_plan: dict) -> dict:
-    return {
-        "mode": "simulation",
-        "provider": provider,
-        "sku_id": sku_id,
-        "runtime": runtime_plan,
-        "start_command": "python tools/wave_train.py --help",
-        "secret_required_later": f"{provider.upper()}_API_TOKEN",
-    }
 
 
 def _iso(value: datetime | None) -> str | None:

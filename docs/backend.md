@@ -17,7 +17,7 @@
 | `backend/app/models/` | ORM 按领域拆分（user / project / workspace 等） |
 | `backend/app/services/augmentation_registry.py` | 数据增强步骤注册表 |
 | `backend/app/services/preprocessing_registry.py` | 预处理步骤注册表 |
-| `backend/app/services/compute_market.py` | 模拟算力市场 SKU、库存、价格、运行环境估算 |
+| `backend/app/services/compute_market.py` | 模拟算力市场 SKU、库存、价格、运行环境估算，覆盖 AutoDL / 华为云 / 阿里云 |
 | `backend/app/db_migrate.py` | 数据库迁移辅助脚本 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
@@ -137,7 +137,7 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | POST | `/api/pipelines/preview` | Bearer | 生成 Pipeline Preview |
 | POST | `/api/pipelines/dry-run` | Bearer | 生成 Provider dry-run 命令，不执行训练 |
 | POST | `/api/pipelines/jobs` | Bearer | 从 TrainStudio spec 创建 queued TrainingJob，并保存 spec/preview/dry-run 快照 |
-| GET | `/api/compute/skus` | Bearer | 模拟算力 SKU 列表，可按 `provider` / `chip` 过滤 |
+| GET | `/api/compute/skus` | Bearer | 模拟算力 SKU 列表，可按 `provider` / `chip` 过滤；`provider` 支持 `autodl`、`huawei_cloud`、`aliyun_cloud` |
 | GET | `/api/compute/account` | Bearer | 查询当前用户模拟余额；首次访问创建 100 CNY 初始余额 |
 | POST | `/api/compute/account/dev-grant` | Bearer | 开发用模拟充值，body: `{ amount_cny }` |
 | POST | `/api/compute/quote` | Bearer | 按 TrainStudio task spec、Provider、显卡和时长返回 SKU、运行环境、预估费用、替代 SKU |
@@ -266,7 +266,7 @@ erDiagram
 - **级联删除**：删除 Dataset 时自动删除关联的 DatasetImage 和 AnnotationTask。
 - **1:1 关系**：每个 DatasetImage 最多对应一个 AnnotationTask（`image_id` 有 unique 约束）。
 - **数据隔离**：所有业务查询均校验 `owner_id == current_user.id`，非所有者返回 404。
-- **算力市场第一版**：`billing_accounts`、`billing_ledgers`、`compute_sessions` 仅服务模拟余额和模拟开机，不代表真实支付或真实云实例。真实 AutoDL / 华为云 Token 后续应只保存在服务端环境变量或密钥管理系统。
+- **算力市场第一版**：`billing_accounts`、`billing_ledgers`、`compute_sessions` 仅服务模拟余额和模拟开机，不代表真实支付或真实云实例。真实 AutoDL / 华为云 / 阿里云 Token 后续应只保存在服务端环境变量或密钥管理系统。
 
 ### AnnotationTask 状态机
 

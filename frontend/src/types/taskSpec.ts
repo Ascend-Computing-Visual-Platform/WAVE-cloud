@@ -7,7 +7,7 @@ export type ComputeProviderName =
   | "ssh_gpu"
   | "huawei_modelarts"
   | "aliyun_pai";
-export type ComputeMarketProvider = "autodl" | "huawei_cloud";
+export type ComputeMarketProvider = "autodl" | "huawei_cloud" | "aliyun_cloud";
 export type ComputeChip =
   | "RTX 3080"
   | "RTX 3090"
@@ -205,6 +205,22 @@ export type ComputeSession = {
   created_at: string | null;
   started_at: string | null;
   stopped_at: string | null;
+};
+
+export type ComputeProviderReadiness = {
+  label: string;
+  configured: boolean;
+  required: string[];
+  configured_keys: string[];
+  missing: string[];
+  docs_url: string;
+  next_steps: string[];
+};
+
+export type ComputeProviderStatus = {
+  mode: "simulation" | "live";
+  live_execution_enabled: boolean;
+  providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 
 export type YoloSplitCheck = {
