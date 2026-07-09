@@ -18,7 +18,9 @@ def test_cloud_status_does_not_expose_secrets(client, auth_headers) -> None:
 def test_integration_status_contains_backend_b_targets() -> None:
     data = huawei_cloud.integration_status()
 
-    assert set(data) == {"obs", "modelarts", "swr", "functiongraph"}
+    assert set(data) == {"obs", "sts", "modelarts", "swr", "functiongraph"}
+    assert data["sts"]["required"] == ["HW_AK", "HW_SK", "OBS_URL", "IAM_STS_ADAPTER"]
+    assert data["sts"]["policy_scope"] == "wave/jobs/{job_id}/checkpoints/"
     assert data["modelarts"]["required"] == [
         "MODELARTS_PROJECT_ID",
         "MODELARTS_ENDPOINT",
@@ -28,3 +30,19 @@ def test_integration_status_contains_backend_b_targets() -> None:
         "FUNCTIONGRAPH_ENDPOINT",
         "FUNCTIONGRAPH_URN",
     ]
+
+
+def test_cloud_sts_contract_is_safe_failure(client, auth_headers) -> None:
+    res = client.post(
+        "/api/deploy/cloud/sts",
+        headers=auth_headers,
+        json={"job_id": "job-123", "expires_seconds": 7200},
+    )
+
+    assert res.status_code == 501
+    detail = res.json()["detail"]
+    contract = detail["contract"]
+    assert contract["object_prefix"] == "wave/jobs/job-123/checkpoints/"
+    assert contract["ttl_seconds"] == 3600
+    assert contract["credential_mode"] == "sts"
+    assert "secret" not in str(res.json()).lower()
