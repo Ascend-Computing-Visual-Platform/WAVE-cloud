@@ -35,6 +35,32 @@ def write_local_file(rel_key: str, data: bytes, content_type: str | None) -> str
     return rel_key
 
 
+def list_local_files(prefix: str) -> list[dict]:
+    ensure_data_dirs()
+    base_path = local_path_for_key(prefix)
+    if not base_path.exists():
+        return []
+    if base_path.is_file():
+        files = [base_path]
+    else:
+        files = [p for p in base_path.rglob("*") if p.is_file()]
+
+    settings = get_settings()
+    base = Path(settings.data_dir).resolve()
+    rows: list[dict] = []
+    for path in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
+        stat = path.stat()
+        storage_key = path.resolve().relative_to(base).as_posix()
+        rows.append(
+            {
+                "key": storage_key,
+                "size": stat.st_size,
+                "last_modified": stat.st_mtime,
+            }
+        )
+    return rows
+
+
 def new_storage_key(prefix: str, filename: str) -> str:
     safe = "".join(c for c in filename if c.isalnum() or c in "._-")[:200] or "file"
     uid = uuid.uuid4().hex[:12]

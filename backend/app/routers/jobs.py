@@ -111,6 +111,16 @@ def get_job(
     return {"ok": True, "data": jobs_service.job_to_dict(job)}
 
 
+@router.get("/{job_id}/checkpoints")
+def list_job_checkpoints(
+    job_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    job = _get_owned_job(db, user, job_id)
+    return {"ok": True, "data": jobs_service.list_checkpoints_for_job(job)}
+
+
 @router.patch("/{job_id}")
 def patch_job(
     job_id: str,

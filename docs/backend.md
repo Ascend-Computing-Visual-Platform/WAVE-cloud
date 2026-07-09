@@ -13,10 +13,7 @@
 | `backend/app/realtime.py` | Socket.IO 服务、房间广播、`job:metrics` / `job:log` |
 | `backend/app/config.py` | `Settings` 与环境变量 |
 | `backend/app/database.py` | Engine、Session、`get_db` |
-| `backend/app/db_models.py` | ORM 模型 facade（实现位于 `app/models/`） |
-| `backend/app/models/` | ORM 按领域拆分（user / project / workspace 等） |
-| `backend/app/services/augmentation_registry.py` | 数据增强步骤注册表 |
-| `backend/app/services/preprocessing_registry.py` | 预处理步骤注册表 |
+| `backend/app/db_models.py` | ORM 模型 |
 | `backend/app/db_migrate.py` | 数据库迁移辅助脚本 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
@@ -49,7 +46,7 @@ backend/
 │   ├── logging.py        # structlog 结构化日志初始化（文件滚动 + DB 批量写入）
 │   ├── slug_utils.py     # slug 规范化与工作区内唯一随机后缀
 │   ├── storage_local.py  # 本地 data/files
-| `backend/app/routers/`          # auth, datasets, datasets_analytics, datasets_bulk, detect, editor, jobs, media, models, train, copilot, workspaces, projects, workflows_api, workflow_runs, activity, teams, custom_roles, trash, versions, deploy, preferences, logs, pipelines, task_specs
+│   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
 │   └── services/         # oidc, obs, codearts, jobs, workspaces, projects
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
@@ -130,11 +127,14 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
 | POST | `/api/jobs/` | Bearer | 创建训练任务 |
 | GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
+| GET | `/api/jobs/{job_id}/checkpoints` | Bearer | 列出该任务 checkpoint 对象（OBS 前缀或本地 fallback） |
 | PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
 | POST | `/api/jobs/{job_id}/start` | Bearer | 控制面：标记本地任务 `running`（不启训练进程） |
 | POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
 | POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
 | POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |
+| GET | `/api/deploy/cloud/status` | Bearer | 后端 B 华为云 OBS / STS / ModelArts / SWR / FunctionGraph 就绪状态 |
+| POST | `/api/deploy/cloud/sts` | Bearer | STS 临时凭证契约；当前安全返回 `501`，不下发 AK/SK |
 | POST | `/api/model/dsl/translate` | **无** | DSL → stub PyTorch |
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
@@ -172,27 +172,6 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
 | DELETE | `/api/workflows/{url_slug}` | Bearer | 软删除工作流（进入回收站） |
 | GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
-| GET | `/api/datasets/{id}/analytics` | Bearer | 数据集分析（散点/热力/直方图/尺寸洞察） |
-| POST | `/api/datasets/{id}/images/tags` | Bearer | 批量标签更新 |
-| POST | `/api/datasets/{id}/images/split` | Bearer | 批量划分 train/val/test |
-| POST | `/api/datasets/{id}/images/empty` | Bearer | 批量标记空图 |
-| DELETE | `/api/datasets/{id}/images` | Bearer | 批量删除图片 |
-| POST | `/api/datasets/{id}/annotation-status` | Bearer | 标注状态查询 |
-| POST | `/api/preferences` | Bearer | 写入用户偏好 |
-| GET | `/api/preferences/{key}` | Bearer | 读取用户偏好 |
-| DELETE | `/api/preferences/{key}` | Bearer | 删除用户偏好 |
-| GET | `/api/logs/` | Bearer | 前端错误日志查询 |
-| GET | `/api/logs/stats` | Bearer | 日志统计 |
-| POST | `/api/task-templates` | Bearer | 列出可用训练任务模板 |
-| POST | `/api/task-specs/validate` | Bearer | 校验任务规格 |
-| POST | `/api/task-specs/validate-yolo` | Bearer | YOLO 数据集结构校验 |
-| POST | `/api/pipelines/preview` | Bearer | Pipeline 配置预览 |
-| POST | `/api/pipelines/dry-run` | Bearer | 生成训练命令（不执行） |
-| GET | `/api/workspaces/{slug}/projects/{slug}/versions` | Bearer | 项目版本列表 |
-| POST | `/api/workspaces/{slug}/projects/{slug}/versions` | Bearer | 创建版本 |
-| GET/PATCH/DELETE | `/api/versions/{id}` | Bearer | 单个版本读写删 |
-| POST | `/api/workflows/{slug}/runs` | Bearer | 提交工作流运行 |
-| GET | `/api/workflows/{slug}/runs` | Bearer | 运行历史 |
 
 > **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
 
