@@ -1,13 +1,20 @@
 """ORM 模型按领域拆分；通过 app.db_models facade 保持向后兼容。"""
 
+from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
+from app.models.compute import BillingAccount, BillingLedger, ComputeSession
 from app.models.copilot import (
     CopilotMessage,
     CopilotPendingAction,
     CopilotSession,
 )
-from app.models.compute import BillingAccount, BillingLedger, ComputeSession
 from app.models.dataset import AnnotationTask, Dataset, DatasetImage
+from app.models.marketplace import (
+    CommunityReply,
+    CommunityThread,
+    MarketplaceAsset,
+    MarketplaceSave,
+)
 from app.models.ml import CodeArtsBinding, ModelFile, TrainingJob
 from app.models.project import (
     FolderPermission,
@@ -32,10 +39,14 @@ from app.models.workspace import (
 
 __all__ = [
     "_uuid",
+    "AgentActionProposal",
+    "AgentSession",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",
     "CodeArtsBinding",
+    "CommunityReply",
+    "CommunityThread",
     "ComputeSession",
     "CopilotMessage",
     "CopilotPendingAction",
@@ -43,8 +54,11 @@ __all__ = [
     "CustomRole",
     "Dataset",
     "DatasetImage",
+    "ExecutorRegistration",
     "FolderPermission",
     "LLMProvider",
+    "MarketplaceAsset",
+    "MarketplaceSave",
     "ModelFile",
     "OAuthAccount",
     "Project",
