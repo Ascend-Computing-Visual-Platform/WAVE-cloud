@@ -35,6 +35,7 @@
 | [configuration.md](configuration.md) | 环境变量分层、Settings 字段、Compose |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、pytest、Vitest、CI、前端无障碍 ESLint |
 | [ascend-310-poc.md](ascend-310-poc.md) | Atlas 200I DK A2 / Ascend 310B4 模型兼容性 POC、ATC 转换、OM 推理性能 |
+| [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) | 8 类视觉模型昇腾 310 可行性验证汇总，覆盖检测、分类、跟踪和分割 |
 | [train-studio.md](train-studio.md) | 低代码训练配置页面、YOLO 数据集校验、Pipeline Preview、创建训练任务、Provider dry-run、模拟算力市场/余额/开机与 Docker/Conda 本地 runner |
 | [deploy-network.md](deploy-network.md) | 远程无法访问 `:5000` 的网络排查 |
 | [copilot.md](copilot.md) | LangGraph Copilot 助手、审批流、Tool、联调 |

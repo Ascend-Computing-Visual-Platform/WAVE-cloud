@@ -128,7 +128,7 @@ pie title 四层能力加权完成度（估算）
 | 云端 GPU / ModelArts 拉起 | 🟡 | `migrate` 仅 DB：`mode=cloud`, `status=queued`；TrainStudio 云 provider 保存 dry-run payload；新增 AutoDL/华为云模拟 SKU、库存、价格、余额冻结与 `ComputeSession`，但不调用真实云 API |
 | Docker 镜像统一 (本地/云) | 🟡 | 本地训练镜像 `docker/trainer.Dockerfile` 可用；模拟算力市场会根据模型/数据集需求估算镜像和资源；云端镜像/SWR/ModelArts job 尚未打通 |
 | 演示 / 联调探针 | 🟢 | `backend/scripts/agent_ingest_demo.py` |
-| Ascend 310 边缘推理 POC | 🟡 | Atlas 200I DK A2 上完成 YOLOv5n、AlexNet、ResNet50、YOLO26n 的 `ONNX -> OM -> ACLLite` 验证；见 [ascend-310-poc.md](ascend-310-poc.md) |
+| Ascend 310 边缘推理 POC | 🟡 | Atlas 200I DK A2 上完成 YOLOv5n、AlexNet、ResNet50、YOLO26n、SiamFC++、ByteTrack、UNET、UNET++ 的可行性验证；见 [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) |
 
 ---
 
@@ -178,7 +178,7 @@ flowchart LR
 | Docker 训练 + 日志/指标 | 🟡 | 手动脚本可运行本地 YOLO 训练并输出 artifacts/summary；日志/指标还未由 runner 自动上报到 API |
 | 指标/日志 → 网页 | 🟢 | HTTP 上报 → Socket；监控页选任务过滤；`agent_ingest_demo.py` 可演示 |
 | checkpoint 异步上传 OBS | 🔴 | 迁移时仅生成 checkpoint **URI 字段**，无实际上传 |
-| 边缘推理原理验证 | 🟡 | 已在 Ascend 310B4 上验证 4 个视觉模型 OM 推理性能；尚未接入后端任务 API 或桌面 Agent |
+| 边缘推理原理验证 | 🟡 | 已在 Ascend 310B4 上验证 8 类视觉模型/算法链路，其中检测、分类、SiamFC++、UNET、UNET++ 覆盖 OM 推理，ByteTrack 覆盖跟踪后处理可视化；尚未接入后端任务 API 或桌面 Agent |
 
 **完成度：~48%**
 

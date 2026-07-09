@@ -5,6 +5,7 @@ import type {
   ComputeChip,
   ComputeMarketProvider,
   ComputeQuote,
+  ComputeProviderStatus,
   ComputeSession,
   ComputeSku,
   DryRunCommand,
@@ -65,6 +66,10 @@ export async function listComputeSkus(params?: {
 
 export async function getComputeAccount(): Promise<BillingAccount> {
   return unwrapApi(api.get<ApiEnvelope<BillingAccount>>("/compute/account"));
+}
+
+export async function getComputeProviderStatus(): Promise<ComputeProviderStatus> {
+  return unwrapApi(api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status"));
 }
 
 export async function grantMockBalance(amountCny: number): Promise<BillingAccount> {

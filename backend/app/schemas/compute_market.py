@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.task_spec import TaskSpec
 
-ComputeMarketProvider = Literal["autodl", "huawei_cloud"]
+ComputeMarketProvider = Literal["autodl", "huawei_cloud", "aliyun_cloud"]
 ComputeChip = Literal[
     "RTX 3080",
     "RTX 3090",

@@ -4,6 +4,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.config import get_settings
+
 
 def test_compute_market_quote_account_and_session_lifecycle(
     client: TestClient, auth_headers: dict[str, str]
@@ -85,6 +87,35 @@ def test_compute_market_returns_alternatives_when_chip_has_no_inventory(
     assert any("没有满足条件的空闲实例" in item for item in data["warnings"])
 
 
+def test_compute_market_includes_aliyun_cloud_skus(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    skus = client.get(
+        "/api/compute/skus?provider=aliyun_cloud",
+        headers=auth_headers,
+    )
+    assert skus.status_code == 200
+    data = skus.json()["data"]
+    assert data
+    assert {item["provider"] for item in data} == {"aliyun_cloud"}
+    assert any(item["id"] == "aliyun-rtx-4090" for item in data)
+
+    quote = client.post(
+        "/api/compute/quote",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=1024),
+            "provider": "aliyun_cloud",
+            "chip": "RTX 4090",
+            "max_hours": 2,
+        },
+    )
+    assert quote.status_code == 200
+    quote_data = quote.json()["data"]
+    assert quote_data["selected_sku"]["id"] == "aliyun-rtx-4090"
+    assert quote_data["selected_sku"]["provider_label"] == "阿里云"
+
+
 def test_compute_market_dev_grant_adds_mock_balance(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
@@ -97,6 +128,49 @@ def test_compute_market_dev_grant_adds_mock_balance(
     data = res.json()["data"]
     assert data["balance_cents"] == 12500
     assert data["mock"] is True
+
+
+def test_compute_provider_status_reports_missing_live_config_without_secrets(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    res = client.get("/api/compute/providers/status", headers=auth_headers)
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["mode"] == "simulation"
+    assert data["live_execution_enabled"] is False
+    assert set(data["providers"]) == {"autodl", "huawei_cloud", "aliyun_cloud"}
+    assert "AUTODL_TOKEN" in data["providers"]["autodl"]["missing"]
+    assert "autodl-secret-token" not in str(data)
+
+
+def test_live_preflight_payload_is_redacted_and_non_executing(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setenv("AUTODL_IMAGE_UUID", "image-test")
+    monkeypatch.setenv("AUTODL_GPU_SPEC_UUID_RTX_4090", "v-48g")
+    get_settings.cache_clear()
+    try:
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=1024),
+                "sku_id": "autodl-rtx-4090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200
+        payload = created.json()["data"]["provider_payload"]
+        assert payload["mode"] == "live_preflight_ready"
+        assert payload["live_ready"] is True
+        assert payload["request_preview"]["headers"]["Authorization"] == "***"
+        assert "autodl-secret-token" not in str(payload)
+        assert payload["request_preview"]["body"]["gpu_spec_uuid"] == "v-48g"
+    finally:
+        get_settings.cache_clear()
 
 
 def _detect_spec(imgsz: int) -> dict[str, Any]:

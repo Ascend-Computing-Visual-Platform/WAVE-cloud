@@ -11,6 +11,7 @@ import type {
 } from "@/types/taskSpec";
 
 export const TRAIN_STUDIO_STORAGE_KEY = "wave.trainStudio.form.v1";
+export const TRAIN_STUDIO_CONFIGS_STORAGE_KEY = "wave.trainStudio.savedConfigs.v1";
 export const DEFAULT_LOCAL_DATASET_PATH = "E:\\test_drone_data";
 
 export const TASK_LABELS: Record<TaskType, string> = {
@@ -44,9 +45,14 @@ export const PROVIDERS: ComputeProviderName[] = [
 export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, string> = {
   autodl: "AutoDL",
   huawei_cloud: "华为云",
+  aliyun_cloud: "阿里云",
 };
 
-export const COMPUTE_MARKET_PROVIDERS: ComputeMarketProvider[] = ["autodl", "huawei_cloud"];
+export const COMPUTE_MARKET_PROVIDERS: ComputeMarketProvider[] = [
+  "autodl",
+  "huawei_cloud",
+  "aliyun_cloud",
+];
 
 export const COMPUTE_CHIPS: ComputeChip[] = [
   "RTX 3080",
@@ -83,6 +89,14 @@ export type TrainStudioFormState = {
   gpuType: string;
   exportFormats: ExportFormat[];
   benchmark: boolean;
+};
+
+export type SavedTrainStudioConfig = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  form: TrainStudioFormState;
 };
 
 export function defaultTrainStudioForm(): TrainStudioFormState {
@@ -212,4 +226,62 @@ export function saveTrainStudioForm(
 ): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(storageKey, JSON.stringify(form));
+}
+
+export function loadSavedTrainStudioConfigs(
+  storageKey = TRAIN_STUDIO_CONFIGS_STORAGE_KEY,
+): SavedTrainStudioConfig[] {
+  if (typeof window === "undefined") return [];
+  const raw = window.localStorage.getItem(storageKey);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as SavedTrainStudioConfig[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.id === "string" && typeof item.name === "string")
+      .map((item) => ({
+        ...item,
+        form: { ...defaultTrainStudioForm(), ...item.form },
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveNamedTrainStudioConfig(
+  name: string,
+  form: TrainStudioFormState,
+  storageKey = TRAIN_STUDIO_CONFIGS_STORAGE_KEY,
+): SavedTrainStudioConfig[] {
+  if (typeof window === "undefined") return [];
+  const now = new Date().toISOString();
+  const trimmedName = name.trim() || `训练配置 ${new Date().toLocaleString()}`;
+  const existing = loadSavedTrainStudioConfigs(storageKey);
+  const match = existing.find((item) => item.name === trimmedName);
+  const next = match
+    ? existing.map((item) =>
+        item.id === match.id ? { ...item, form, updatedAt: now } : item,
+      )
+    : [
+        {
+          id: `cfg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          name: trimmedName,
+          createdAt: now,
+          updatedAt: now,
+          form,
+        },
+        ...existing,
+      ];
+  window.localStorage.setItem(storageKey, JSON.stringify(next));
+  return next;
+}
+
+export function deleteSavedTrainStudioConfig(
+  id: string,
+  storageKey = TRAIN_STUDIO_CONFIGS_STORAGE_KEY,
+): SavedTrainStudioConfig[] {
+  if (typeof window === "undefined") return [];
+  const next = loadSavedTrainStudioConfigs(storageKey).filter((item) => item.id !== id);
+  window.localStorage.setItem(storageKey, JSON.stringify(next));
+  return next;
 }
