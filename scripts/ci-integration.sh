@@ -3,6 +3,11 @@
 # CI 不在 pre-commit job 内调用本脚本；本地由 pre-push hook 或 ci-local.sh 使用。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CI_TMP_ROOT="${WAVE_CI_TMP_ROOT:-$ROOT/.pytest-tmp-codex/ci-temp}"
+mkdir -p "$CI_TMP_ROOT"
+export TMPDIR="$CI_TMP_ROOT"
+export TMP="$CI_TMP_ROOT"
+export TEMP="$CI_TMP_ROOT"
 
 _venv_python() {
   # WSL 可调用 Windows 下创建的 venv
@@ -102,9 +107,9 @@ echo "✨ [WAVE-CI] 正在使用 Python 解释器: $($PYTHON_EXE --version 2>&1)
 
 # 1. 前端体检
 cd "$ROOT/frontend"
-"$PYTHON_EXE" "$ROOT/scripts/run_npm.py" ci --ignore-scripts
-"$PYTHON_EXE" "$ROOT/scripts/run_npm.py" run test
-"$PYTHON_EXE" "$ROOT/scripts/run_npm.py" run build
+npm ci --ignore-scripts
+npm run test
+npm run build
 test -f "$ROOT/frontend/dist/index.html"
 
 # 2. 后端体检
