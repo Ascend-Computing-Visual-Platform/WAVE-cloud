@@ -21,6 +21,11 @@ services:
         # 海外：
         # PIP_INDEX_URL: https://pypi.org/simple
         # PIP_TRUSTED_HOST: pypi.org
+        # 构建时清除宿主机代理变量（容器内 127.0.0.1:7897 不可达）
+        HTTP_PROXY: ""
+        HTTPS_PROXY: ""
+        http_proxy: ""
+        https_proxy: ""
     ports:
       - "5000:5000"
     env_file:
@@ -53,6 +58,11 @@ services:
         NODE_IMAGE: node:22-bookworm-slim
         NPM_REGISTRY: https://registry.npmmirror.com
         VITE_API_BASE: http://localhost:5000/api
+        # 构建时清除宿主机代理变量（容器内 127.0.0.1:7897 不可达）
+        HTTP_PROXY: ""
+        HTTPS_PROXY: ""
+        http_proxy: ""
+        https_proxy: ""
     ports:
       - "5173:5173"
     depends_on:
