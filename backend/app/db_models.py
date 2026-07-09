@@ -153,6 +153,77 @@ class ModelFile(Base):
     )
 
 
+class MarketplaceAsset(Base):
+    __tablename__ = "marketplace_assets"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    title: Mapped[str] = mapped_column(String(256))
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    license: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    tags_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    source_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    config_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    visibility: Mapped[str] = mapped_column(String(32), default="private", index=True)
+    status: Mapped[str] = mapped_column(String(32), default="draft", index=True)
+    downloads: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MarketplaceSave(Base):
+    __tablename__ = "marketplace_saves"
+    __table_args__ = (
+        UniqueConstraint("user_id", "asset_id", name="uq_marketplace_save"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    asset_id: Mapped[str] = mapped_column(String(128), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class CommunityThread(Base):
+    __tablename__ = "community_threads"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(256))
+    body: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(64), default="general", index=True)
+    asset_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    pinned: Mapped[bool] = mapped_column(default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class CommunityReply(Base):
+    __tablename__ = "community_replies"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    thread_id: Mapped[str] = mapped_column(
+        ForeignKey("community_threads.id"), index=True
+    )
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class CodeArtsBinding(Base):
     __tablename__ = "codearts_bindings"
 
@@ -388,13 +459,28 @@ class WorkspaceInvite(Base):
 
 class ProjectFolder(Base):
     __tablename__ = "project_folders"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "slug", name="uq_project_folder_workspace_slug"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_folders.id"), nullable=True, index=True
+    )
+    slug: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(256))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     position: Mapped[float] = mapped_column(Float, default=0.0)
     created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    deleted_by: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -431,6 +517,7 @@ class Project(Base):
     archived_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    original_folder_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -538,4 +625,36 @@ class SavedWorkflow(Base):
     )
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
+    )
+
+
+class SystemLog(Base):
+    """系统日志持久化 — WARNING 及以上级别写入数据库，支持按时间/级别/来源查询。"""
+
+    __tablename__ = "system_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    level: Mapped[str] = mapped_column(String(16), index=True)  # WARNING|ERROR|CRITICAL
+    logger_name: Mapped[str] = mapped_column(
+        String(256), index=True
+    )  # e.g. app.routers.auth
+    event: Mapped[str] = mapped_column(String(256))  # structlog event key
+    message: Mapped[str] = mapped_column(Text)  # 渲染后的完整消息
+    extra_json: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # 结构化附加字段
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    request_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    request_method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    request_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(
+        String(32), default="backend"
+    )  # backend|frontend
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
     )

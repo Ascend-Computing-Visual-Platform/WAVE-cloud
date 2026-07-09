@@ -7,8 +7,13 @@ from sqlalchemy.engine import Engine
 
 from app.database import Base
 from app.db_models import (
+    CommunityReply,
+    CommunityThread,
+    MarketplaceAsset,
+    MarketplaceSave,
     Project,
     SavedWorkflow,
+    SystemLog,
     Workspace,
     WorkspaceMember,
     WorkspaceTierConfig,
@@ -220,6 +225,64 @@ def ensure_project_preview_schema(engine: Engine) -> None:
     logger.info("project_preview_schema_updated", added_columns=list(missing.keys()))
 
 
+_PROJECT_TRASH_MISSING_COLUMNS = {
+    "original_folder_path": "TEXT",
+}
+
+_PROJECT_FOLDER_TRASH_MISSING_COLUMNS = {
+    "deleted_at": "DATETIME",
+    "deleted_by": "INTEGER",
+}
+
+
+def ensure_project_trash_schema(engine: Engine) -> None:
+    """Add trash/restore columns for projects and project_folders (SQLite dev volumes)."""
+    project_cols = _table_columns(engine, "projects")
+    if project_cols:
+        missing = {
+            col: dtype
+            for col, dtype in _PROJECT_TRASH_MISSING_COLUMNS.items()
+            if col not in project_cols
+        }
+        if missing:
+            with engine.begin() as conn:
+                for col, dtype in missing.items():
+                    logger.warning(
+                        "adding_column",
+                        table="projects",
+                        column=col,
+                        action="ALTER TABLE ADD COLUMN",
+                    )
+                    conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col} {dtype}"))
+            logger.info(
+                "project_trash_schema_updated", added_columns=list(missing.keys())
+            )
+
+    folder_cols = _table_columns(engine, "project_folders")
+    if folder_cols:
+        missing = {
+            col: dtype
+            for col, dtype in _PROJECT_FOLDER_TRASH_MISSING_COLUMNS.items()
+            if col not in folder_cols
+        }
+        if missing:
+            with engine.begin() as conn:
+                for col, dtype in missing.items():
+                    logger.warning(
+                        "adding_column",
+                        table="project_folders",
+                        column=col,
+                        action="ALTER TABLE ADD COLUMN",
+                    )
+                    conn.execute(
+                        text(f"ALTER TABLE project_folders ADD COLUMN {col} {dtype}")
+                    )
+            logger.info(
+                "project_folder_trash_schema_updated",
+                added_columns=list(missing.keys()),
+            )
+
+
 def ensure_tier_schema(engine: Engine) -> None:
     """Add plan_tier to workspaces and create workspace_tier_config if needed."""
     ws_cols = _table_columns(engine, "workspaces")
@@ -277,3 +340,27 @@ def ensure_tier_schema(engine: Engine) -> None:
             )
         )
     logger.info("workspace_tier_config_backfill_done")
+
+
+def ensure_system_logs_schema(engine: Engine) -> None:
+    """Create system_logs table when upgrading an existing Docker volume."""
+    if inspect(engine).has_table("system_logs"):
+        return
+    Base.metadata.create_all(bind=engine, tables=[SystemLog.__table__])
+    logger.info("system_logs_table_created")
+
+
+def ensure_marketplace_schema(engine: Engine) -> None:
+    """Create marketplace and community tables for existing dev volumes."""
+    tables = [
+        MarketplaceAsset.__table__,
+        MarketplaceSave.__table__,
+        CommunityThread.__table__,
+        CommunityReply.__table__,
+    ]
+    insp = inspect(engine)
+    missing = [table for table in tables if not insp.has_table(table.name)]
+    if not missing:
+        return
+    Base.metadata.create_all(bind=engine, tables=missing)
+    logger.info("marketplace_schema_updated", tables=[table.name for table in missing])

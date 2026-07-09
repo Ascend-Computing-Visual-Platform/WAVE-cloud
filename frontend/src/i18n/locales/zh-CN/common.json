@@ -23,12 +23,15 @@
   "share": "分享",
   "restore": "恢复",
   "rename": "重命名",
+  "submit": "提交",
+  "creating": "创建中…",
   "disable": "禁用",
   "info": "信息",
   "docs": "文档",
   "code": "代码",
   "test": "测试",
   "json": "JSON",
+  "readOnly": "只读",
   "feedback": "反馈",
   "notHelpful": "没有帮助",
   "thanksFeedback": "感谢反馈",
@@ -39,5 +42,24 @@
   "themeSystem": "系统",
   "comingSoonDescription": "当前版本可先使用编辑器、保存与部署页进行联调。",
   "linkCopied": "链接已复制到剪贴板",
-  "linkCopyFailed": "复制失败，请手动复制地址栏链接"
+  "linkCopyFailed": "复制失败，请手动复制地址栏链接",
+  "tips": {
+    "viewCreditsUsage": "查看额度使用",
+    "activity": "活动",
+    "yourWorkspaces": "你的工作区"
+  },
+  "requestFailed": "请求失败",
+  "confirm": "确认",
+  "create": "创建",
+  "relativeTime": {
+    "justNow": "刚刚",
+    "minutesAgo": "约 {{count}} 分钟前",
+    "hoursAgo": "约 {{count}} 小时前",
+    "daysAgo": "约 {{count}} 天前",
+    "monthsAgo": "约 {{count}} 个月前",
+    "yearsAgo": "约 {{count}} 年前"
+  },
+  "connectionOnline": "实时通道：在线",
+  "connectionOffline": "实时通道：离线",
+  "connectionReconnecting": "实时通道：重连中"
 }

@@ -1,24 +1,69 @@
-import { useCallback, useEffect, useRef, useState, startTransition } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { listModels, presignModelDownload, uploadModelFile } from "@/api/models";
 import type { ModelFileItem } from "@/types/api";
-import { MyModelsEmptyState } from "./MyModelsEmptyState";
-import { MyModelsList } from "./MyModelsList";
+import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
+import { LineTabs } from "@/components/ui/line-tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { OPEN_SOURCE_MODELS } from "./openSourceCatalog";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
+import { MyModelsEmptyState } from "./MyModelsEmptyState";
+
+type TabId = "myModels" | "openSource" | "monitoring";
+
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest First" },
+  { value: "oldest", label: "Oldest First" },
+  { value: "name", label: "Name" },
+] as const;
+
+function formatDate(iso: string | null | undefined) {
+  if (!iso) return { date: "--", time: "" };
+  const d = new Date(iso);
+  return {
+    date: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+    time: d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+  };
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Copied");
+  } catch {
+    toast.error("Copy failed");
+  }
+}
 
 export function ModelsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const uploadRef = useRef<HTMLInputElement>(null);
-  const [items, setItems] = useState<ModelFileItem[]>([]);
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const { t } = useTranslation("models");
+  const { t: tc } = useTranslation("common");
 
-  useEffect(() => {
-    if (searchParams.has("tab")) {
-      setSearchParams({}, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
+  const [tab, setTab] = useState<TabId>("myModels");
+  const [items, setItems] = useState<ModelFileItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -26,11 +71,11 @@ export function ModelsPage() {
     try {
       setItems(await listModels());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "加载失败");
+      setError(e instanceof Error ? e.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     startTransition(() => {
@@ -38,82 +83,240 @@ export function ModelsPage() {
     });
   }, [refresh]);
 
-  function triggerUpload() {
-    uploadRef.current?.click();
-  }
-
-  async function onPickFile(file: File | undefined) {
-    if (!file) return;
+  async function handleUpload(file: File) {
     setUploading(true);
     setError(undefined);
     try {
       await uploadModelFile(file);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "上传失败");
+      setError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
       setUploading(false);
     }
   }
 
-  async function onDownload(id: string) {
+  async function handleDownload(id: string) {
     try {
       const { url } = await presignModelDownload(id);
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "获取下载链接失败");
+      setError(e instanceof Error ? e.message : t("downloadLinkFailed"));
     }
   }
 
-  const hasMyModels = items.length > 0;
+  function triggerUpload() {
+    fileInputRef.current?.click();
+  }
+
+  const filtered = useMemo(() => {
+    const result = [...items];
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      return result.filter(
+        (m) => m.filename.toLowerCase().includes(q) || m.id.toLowerCase().includes(q),
+      );
+    }
+    if (sortBy === "newest") {
+      result.sort(
+        (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime(),
+      );
+    } else if (sortBy === "oldest") {
+      result.sort(
+        (a, b) => new Date(a.created_at ?? 0).getTime() - new Date(b.created_at ?? 0).getTime(),
+      );
+    } else if (sortBy === "name") {
+      result.sort((a, b) => a.filename.localeCompare(b.filename));
+    }
+    return result;
+  }, [items, searchQuery, sortBy]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/20">
-        <div className="px-4 pb-8 pt-4 md:px-8 md:pt-8">
-          <div className="mb-6">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">模型</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              管理工作区内的所有模型：训练、部署与监控。
-            </p>
-          </div>
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-0 pt-6 sm:px-6 sm:pt-7 md:px-8 md:pt-8 lg:px-10 xl:px-12">
+        <div>
+          <h1 className="text-xl font-medium text-foreground md:text-2xl">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+      </div>
 
+      {/* Tabs */}
+      <div className="px-4 pt-3 sm:px-6 md:px-8 lg:px-10 xl:px-12">
+        <LineTabs<TabId>
+          tabs={[
+            { id: "myModels", label: t("fineTuned"), count: items.length },
+            { id: "openSource", label: t("universe"), count: OPEN_SOURCE_MODELS.length },
+            { id: "monitoring", label: t("monitoring") },
+          ]}
+          active={tab}
+          onChange={setTab}
+          variant="underline"
+        />
+      </div>
+
+      {/* Content */}
+      <ScrollAreaFill className="min-h-0 flex-1">
+        <div className="px-4 pb-8 pt-4 sm:px-6 sm:pb-6 md:px-8 md:pb-8 lg:px-10 lg:pb-10 xl:px-12 xl:pb-12">
           {error ? (
             <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
               {error}
             </div>
           ) : null}
 
-          <input
-            ref={uploadRef}
-            type="file"
-            className="hidden"
-            disabled={uploading}
-            accept=".pt,.pth,.onnx,.ckpt,.bin,.safetensors"
-            onChange={(e) => {
-              void onPickFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
+          {tab === "myModels" ? (
+            <div className="flex flex-col gap-8">
+              {/* Empty state */}
+              {!loading && filtered.length === 0 ? (
+                <MyModelsEmptyState onUpload={triggerUpload} uploading={uploading} />
+              ) : null}
 
-          <div className="flex flex-col gap-8">
-            {loading ? (
-              <p className="py-12 text-center text-sm text-muted-foreground">加载中…</p>
-            ) : hasMyModels ? (
-              <MyModelsList
-                items={items}
-                loading={loading}
-                onDownload={(id) => void onDownload(id)}
-                onUpload={triggerUpload}
-                uploading={uploading}
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                disabled={uploading}
+                accept=".pt,.pth,.onnx,.ckpt,.bin,.safetensors"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleUpload(file);
+                  e.target.value = "";
+                }}
               />
-            ) : (
-              <MyModelsEmptyState onUpload={triggerUpload} uploading={uploading} />
-            )}
-            <OpenSourceModelsSection />
-          </div>
+
+              {/* Filters + Table */}
+              {loading ? (
+                <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
+              ) : filtered.length > 0 ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Input
+                      type="search"
+                      placeholder={t("searchModels")}
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      size="sm"
+                      className="w-56"
+                    />
+                    <M3Select
+                      value={sortBy}
+                      onValueChange={setSortBy}
+                      prefix={<span className="text-xs text-muted-foreground">{t("sortBy")}</span>}
+                      triggerClassName="h-8 text-xs"
+                      options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                    />
+                  </div>
+
+                  <div className="rounded-lg border border-[var(--outline-variant)]">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-0 px-1" />
+                          <TableHead>{t("columns.name")}</TableHead>
+                          <TableHead>{t("columns.updated")}</TableHead>
+                          <TableHead>{t("columns.metrics")}</TableHead>
+                          <TableHead>{t("columns.type")}</TableHead>
+                          <TableHead>{t("columns.version")}</TableHead>
+                          <TableHead className="w-0">{t("columns.license")}</TableHead>
+                          <TableHead className="w-0 whitespace-nowrap" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filtered.map((item) => {
+                          const { date, time } = formatDate(item.created_at);
+                          return (
+                            <TableRow
+                              key={item.id}
+                              className="group/modelrow cursor-pointer"
+                              onClick={() => void handleDownload(item.id)}
+                            >
+                              <TableCell className="w-8 px-1 py-2">
+                                <div className="flex items-center justify-center">
+                                  <i className="far fa-bolt text-base text-muted-foreground" aria-hidden />
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-3">
+                                <div className="flex items-center gap-1">
+                                  <span className="truncate font-medium text-foreground">{item.filename}</span>
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                                  <span className="flex-none font-mono">ID:</span>
+                                  <span className="max-w-[260px] overflow-hidden text-ellipsis whitespace-nowrap">
+                                    {item.id}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="flex size-4 flex-none items-center justify-center rounded text-[9px] transition-colors hover:text-foreground"
+                                    aria-label={tc("copy")}
+                                    title={tc("copy")}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void copyText(item.id);
+                                    }}
+                                  >
+                                    <i className="fal fa-copy" aria-hidden />
+                                  </button>
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex size-5 flex-none items-center justify-center rounded border border-green-600 text-[10px] text-green-600 dark:border-green-400 dark:text-green-400">
+                                    <i className="fas fa-check fa-fw" aria-hidden />
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs text-muted-foreground">{date}</span>
+                                    {time ? (
+                                      <span className="text-[11px] text-muted-foreground/70">{time}</span>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2">
+                                <span className="text-xs text-muted-foreground">--</span>
+                              </TableCell>
+                              <TableCell className="py-2">
+                                <span className="text-xs text-muted-foreground">
+                                  {item.size_bytes ? formatBytes(item.size_bytes) : "Custom"}
+                                </span>
+                              </TableCell>
+                              <TableCell className="py-2">
+                                <span className="text-xs italic text-muted-foreground">{t("trainedOnDataset")}</span>
+                              </TableCell>
+                              <TableCell className="w-16 py-2" />
+                              <TableCell className="w-0 whitespace-nowrap py-2">
+                                <button
+                                  type="button"
+                                  className="flex size-8 items-center justify-center rounded border border-[var(--outline-variant)] bg-card text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted hover:text-foreground"
+                                  aria-label={t("deploy")}
+                                  title={t("deploy")}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toast.info(tc("comingSoonDescription"));
+                                  }}
+                                >
+                                  <i className="far fa-rocket-launch" aria-hidden />
+                                </button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : tab === "openSource" ? (
+            <OpenSourceModelsSection showHeading={false} />
+          ) : (
+            <div className="flex flex-col items-center gap-4 py-20">
+              <i className="far fa-chart-line text-4xl text-muted-foreground" aria-hidden />
+              <p className="text-sm text-muted-foreground">{tc("comingSoonDescription")}</p>
+            </div>
+          )}
         </div>
-      </div>
+      </ScrollAreaFill>
     </div>
   );
 }

@@ -27,7 +27,6 @@ ENV NPM_CONFIG_REGISTRY=${NPM_REGISTRY} \
     NPM_CONFIG_SELENIUM_CDNURL=https://npmmirror.com/mirrors/selenium/ \
     NPM_CONFIG_NODE_INSPECTOR_CDNURL=https://npmmirror.com/mirrors/node-inspector/ \
     NPM_CONFIG_PYTHON_MIRROR=https://npmmirror.com/mirrors/python/
-# postinstall 依赖 scripts/，此时尚未 COPY 全量源码，先跳过生命周期脚本
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --loglevel=verbose --no-audit --ignore-scripts
 
@@ -36,6 +35,15 @@ COPY frontend /app/frontend
 
 RUN node scripts/copy-fontawesome.mjs
 
+# VITE_API_BASE: 嵌入到 import.meta.env（构建时确定，不是运行时）。
+ARG VITE_API_BASE=/api
+ENV VITE_API_BASE=${VITE_API_BASE}
+
+# 静态构建（一次编译，运行时只需 serve，内存从 1.5GB 降到 ~100MB）
+RUN npx vite build
+
 EXPOSE 5173
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+# vite preview serve dist/ 静态文件。stderr 抑制避免容器关闭时
+# "ws proxy error: getaddrinfo ENOTFOUND api" 污染终端。
+CMD npx vite preview --host 0.0.0.0 --port 5173 2>/dev/null

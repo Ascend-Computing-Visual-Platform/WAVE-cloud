@@ -1,0 +1,78 @@
+{
+  "title": "视觉事件",
+  "subtitle": "将模型预测转化为洞察。",
+  "learnMore": "了解更多",
+  "setupButton": "设置视觉事件",
+  "previous": "上一个",
+  "next": "下一个",
+  "pageShell": {
+    "breadcrumb": "视觉事件",
+    "defaultUseCase": "产线",
+    "tabOverview": "概览",
+    "tabSearch": "搜索"
+  },
+  "wireTabs": {
+    "workflow": "工作流",
+    "api": "API",
+    "edge": "边缘设备"
+  },
+  "features": {
+    "save": {
+      "title": "保存事件、图像与更多",
+      "description": "将模型预测、图像、设备信息及其他元数据集中存储。"
+    },
+    "find": {
+      "title": "精准查找特定事件",
+      "description": "查看分布式站点的事件，并按位置、结果及其他变量筛选。"
+    },
+    "improve": {
+      "title": "提升模型性能",
+      "description": "回顾图像并将其加入训练数据，持续改进模型表现。"
+    }
+  },
+  "moduleCard": {
+    "eventType": "事件类型",
+    "useCase": "用例",
+    "qualityCheck": "质量检测"
+  },
+  "guideSteps": {
+    "step1": "打开你的某个工作流。",
+    "step2": "在模块库中搜索 WAVE Vision Events 并拖入画布。",
+    "step3": "选择事件类型，将用例设为产线，再填写该类型所需的字段。"
+  },
+  "animSave": {
+    "listening": "正在监听来自 {{useCase}} 的事件…",
+    "received": "已接收 {{count}} 个事件",
+    "wireUpTitle": "发送第一个事件到 {{useCase}}",
+    "wireUpDesc": "按下方方式接入，也可随时从用例菜单返回此处。",
+    "workflowHint": "将 WAVE Vision Events 模块放入工作流。每次运行都会写入事件，无需编写代码。",
+    "openWorkflow": "打开工作流"
+  },
+  "animFind": {
+    "filter": "筛选",
+    "eventCount": "共 3 条事件",
+    "selectEventHint": "选择事件查看详情",
+    "events": {
+      "lineQc": "产线 QC · 通过",
+      "warehouse": "仓库入口 · 检测到人",
+      "parking": "停车场 · 车辆停留"
+    },
+    "times": {
+      "twoMin": "2 分钟前",
+      "fiveMin": "5 分钟前",
+      "twelveMin": "12 分钟前"
+    }
+  },
+  "animImprove": {
+    "addTrainingImages": "添加训练图片",
+    "frameName": "frame_042.jpg",
+    "pass": "通过",
+    "defect": "缺陷"
+  },
+  "intro": {
+    "filterByLocation": "按位置",
+    "filterByResult": "按结果",
+    "justNow": "刚刚"
+  },
+  "defaultUseCaseDisplayName": "你的用例"
+}

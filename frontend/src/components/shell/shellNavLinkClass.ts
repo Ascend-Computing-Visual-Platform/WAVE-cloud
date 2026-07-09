@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** M3 药丸圆角（与 `button-variants` 的 `rounded-full` / `--radius-full` 一致） */
+/** M3 药丸圆角（与 `buttonVariants` 的 `rounded-full` / `--radius-full` 一致） */
 export const shellPillRadiusClass = "rounded-[var(--menu-list-item-radius)]";
 
 /**
@@ -42,15 +42,15 @@ export const shellNavRailSlotClass = "shell-nav-rail-slot flex w-full justify-ce
 /** 坍缩轨：48dp 图标按钮（M3 Navigation Rail destination） */
 export const shellNavRailItemClass = (isActive?: boolean) =>
   cn(
-    "shell-nav-rail-item relative flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] p-0 text-base font-medium no-underline transition-colors",
-    "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+    "shell-nav-rail-item group/motion isolate relative flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] p-0 text-base font-medium no-underline",
+    "text-muted-foreground hover:text-foreground",
     isActive &&
-      "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] hover:bg-[var(--menu-list-item-active-bg)] hover:text-[var(--menu-list-item-active-fg)]",
+      "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)]",
   );
 
 /** 与 shell-nav-bottom 活动/账户按钮一致的展开态行内图标、标签 */
 export const shellNavItemIconClass = (icon: string) =>
-  cn(shellNavIcon(icon), "fa-fw shrink-0 text-center");
+  cn(shellNavIcon(icon), "fa-fw shrink-0 text-center text-xs md:text-sm");
 
 /** 主导航行内标签（参与标签淡入淡出；勿用于尾部 chevron） */
 export const shellNavItemLabelClass =
@@ -60,23 +60,18 @@ export const shellNavItemLabelClass =
 export const shellNavTrailingIconClass =
   "shell-nav-trailing far fa-chevron-right ml-auto shrink-0 text-xs text-muted-foreground";
 
-export const shellNavLinkClass = (
-  isActive: boolean,
-  extra?: string,
-  collapsed?: boolean,
-) =>
-  collapsed
-    ? cn(shellNavRailItemClass(isActive), extra)
-    : cn(
-        "relative flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-medium no-underline transition-colors",
-        shellPillRadiusClass,
-        "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-        isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
-        extra,
-      );
+/** 展开/收起样式由 `.shell-nav[data-collapsed]` CSS 切换，避免每个导航项订阅 store */
+export const shellNavLinkClass = (isActive: boolean, extra?: string) =>
+  cn(
+    "shell-nav-link group/motion isolate relative flex w-full items-center gap-2.5 px-3 py-2.5 text-sm font-medium no-underline",
+    shellPillRadiusClass,
+    "text-muted-foreground hover:text-foreground",
+    isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
+    extra,
+  );
 
 const shellListItemBase = cn(
-  "relative my-0.5 box-border flex w-full min-w-0 max-w-full cursor-pointer items-center gap-3 border-0 px-4 py-2.5 text-left text-sm font-medium no-underline shadow-none transition-[background-color,color] duration-200 outline-none",
+  "group/motion isolate relative my-0.5 box-border flex w-full min-w-0 max-w-full cursor-pointer items-center gap-3 border-0 px-4 py-2.5 text-left text-sm font-medium no-underline shadow-none outline-none",
   shellPillRadiusClass,
 );
 
@@ -91,14 +86,14 @@ export function shellListItemClass(options?: {
   return cn(
     shellListItemBase,
     "bg-transparent text-[var(--menu-list-item-fg)]",
-    "hover:bg-[var(--menu-list-item-hover-bg)] hover:text-[var(--menu-list-item-hover-fg)]",
+    "hover:bg-[var(--state-hover)] hover:text-[var(--menu-list-item-hover-fg)]",
     "hover:[&_i]:text-[var(--menu-list-item-hover-fg)]",
-    "focus-visible:bg-[var(--menu-list-item-hover-bg)] focus-visible:text-[var(--menu-list-item-hover-fg)]",
+    "focus-visible:text-[var(--menu-list-item-hover-fg)]",
     "focus-visible:[&_i]:text-[var(--menu-list-item-hover-fg)]",
     "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-    "active:bg-[var(--menu-list-item-pressed-bg)]",
+    "group-data-[highlighted]/dropdown-menu-item:text-[var(--menu-list-item-hover-fg)] group-data-[highlighted]/dropdown-menu-item:[&_i]:text-[var(--menu-list-item-hover-fg)]",
     active &&
-      "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] hover:bg-[var(--menu-list-item-active-bg)] hover:text-[var(--menu-list-item-active-fg)] focus-visible:bg-[var(--menu-list-item-active-bg)] [&_i]:text-[var(--menu-list-item-active-fg)]",
+      "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] hover:text-[var(--menu-list-item-active-fg)] focus-visible:text-[var(--menu-list-item-active-fg)] [&_i]:text-[var(--menu-list-item-active-fg)]",
     disabled && "pointer-events-none opacity-[0.38]",
     danger &&
       "text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 [&_i]:text-destructive",
@@ -121,9 +116,8 @@ export function workspaceSwitcherItemClass(selected: boolean) {
     shellListItemBase,
     "block py-2.5",
     selected
-      ? "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] hover:bg-[var(--menu-list-item-active-bg)] focus-visible:bg-[var(--menu-list-item-active-bg)]"
-      : "bg-transparent text-[var(--menu-list-item-fg)] hover:bg-[var(--menu-list-item-hover-bg)] hover:text-[var(--menu-list-item-hover-fg)] focus-visible:bg-[var(--menu-list-item-hover-bg)]",
-    "active:bg-[var(--menu-list-item-pressed-bg)]",
+      ? "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] hover:text-[var(--menu-list-item-active-fg)] focus-visible:text-[var(--menu-list-item-active-fg)]"
+      : "bg-transparent text-[var(--menu-list-item-fg)] hover:text-[var(--menu-list-item-hover-fg)] focus-visible:text-[var(--menu-list-item-hover-fg)]",
   );
 }
 

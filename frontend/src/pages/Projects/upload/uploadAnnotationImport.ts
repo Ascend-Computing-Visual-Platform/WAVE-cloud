@@ -1,0 +1,254 @@
+import { normalizeStem } from "./uploadPageUtils";
+
+export type ImportedAnnotationBoxValue = {
+  label: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+};
+
+export type ImportedBrowseAnnotationPayload = {
+  width: number;
+  height: number;
+  result: Array<{
+    type: "rectanglelabels";
+    id: string;
+    value: ImportedAnnotationBoxValue;
+  }>;
+};
+
+export type ImageNaturalSize = { width: number; height: number };
+
+/** 读取图片原始像素尺寸（用于 YOLO 坐标换算） */
+export async function readImageNaturalSize(file: File): Promise<ImageNaturalSize | null> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const size = { width: bitmap.width, height: bitmap.height };
+      bitmap.close();
+      return size;
+    } catch {
+      // fall through to Image()
+    }
+  }
+
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      resolve({ width: img.naturalWidth, height: img.naturalHeight });
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+function isNormalizedYoloCoord(cx: number, cy: number, w: number, h: number): boolean {
+  return cx >= 0 && cy >= 0 && w >= 0 && h >= 0 && cx <= 1.001 && cy <= 1.001 && w <= 1.001 && h <= 1.001;
+}
+
+function yoloBoxToPixels(
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  imageSize: ImageNaturalSize,
+): { x1: number; y1: number; x2: number; y2: number } {
+  if (isNormalizedYoloCoord(cx, cy, w, h)) {
+    const x1 = (cx - w / 2) * imageSize.width;
+    const y1 = (cy - h / 2) * imageSize.height;
+    const x2 = (cx + w / 2) * imageSize.width;
+    const y2 = (cy + h / 2) * imageSize.height;
+    return { x1, y1, x2, y2 };
+  }
+
+  return {
+    x1: cx - w / 2,
+    y1: cy - h / 2,
+    x2: cx + w / 2,
+    y2: cy + h / 2,
+  };
+}
+
+const CLASS_LIST_NAMES = new Set(["classes.txt", "obj.names", "labels.txt"]);
+
+function isClassListFile(name: string): boolean {
+  return CLASS_LIST_NAMES.has(name.toLowerCase().split(/[/\\]/).pop() ?? "");
+}
+
+/** 从上传文件列表建立 stem → 标注文件索引 */
+export function buildAnnotationFileIndex(
+  list: FileList | File[] | null | undefined,
+): Map<string, File> {
+  const index = new Map<string, File>();
+  if (!list?.length) return index;
+
+  for (const file of Array.from(list)) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".txt") && isClassListFile(file.name)) continue;
+    if (/\.(txt|xml|json|jsonl|csv)$/i.test(lower)) {
+      index.set(normalizeStem(file.name), file);
+    }
+  }
+  return index;
+}
+
+export async function loadClassNamesFromFiles(
+  list: FileList | File[] | null | undefined,
+): Promise<string[] | undefined> {
+  if (!list?.length) return undefined;
+  const classFile = Array.from(list).find((f) => isClassListFile(f.name));
+  if (!classFile) return undefined;
+
+  const lines = (await classFile.text())
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines : undefined;
+}
+
+export function parseYoloAnnotationText(
+  text: string,
+  classNames?: string[],
+  imageSize?: ImageNaturalSize,
+): ImportedBrowseAnnotationPayload | null {
+  const lines = text.trim().split(/\r?\n/).filter((line) => line.trim());
+  const result: ImportedBrowseAnnotationPayload["result"] = [];
+
+  lines.forEach((line, index) => {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length < 4) return;
+
+    let classId: number | null = null;
+    let cx: number;
+    let cy: number;
+    let w: number;
+    let h: number;
+
+    if (parts.length >= 5) {
+      classId = Number.parseInt(parts[0] ?? "", 10);
+      cx = Number.parseFloat(parts[1] ?? "");
+      cy = Number.parseFloat(parts[2] ?? "");
+      w = Number.parseFloat(parts[3] ?? "");
+      h = Number.parseFloat(parts[4] ?? "");
+    } else {
+      cx = Number.parseFloat(parts[0] ?? "");
+      cy = Number.parseFloat(parts[1] ?? "");
+      w = Number.parseFloat(parts[2] ?? "");
+      h = Number.parseFloat(parts[3] ?? "");
+    }
+
+    if (![cx, cy, w, h].every(Number.isFinite)) return;
+
+    const label =
+      classId !== null && Number.isFinite(classId) && classNames?.[classId]
+        ? classNames[classId]
+        : `class_${classId !== null && Number.isFinite(classId) ? classId : index}`;
+
+    if (imageSize && imageSize.width > 0 && imageSize.height > 0) {
+      const box = yoloBoxToPixels(cx, cy, w, h, imageSize);
+      result.push({
+        type: "rectanglelabels",
+        id: `yolo-${index}`,
+        value: {
+          label: label!,
+          x1: box.x1,
+          y1: box.y1,
+          x2: box.x2,
+          y2: box.y2,
+        },
+      });
+      return;
+    }
+
+    result.push({
+      type: "rectanglelabels",
+      id: `yolo-${index}`,
+      value: {
+        label: label!,
+        x: (cx - w / 2) * 100,
+        y: (cy - h / 2) * 100,
+        width: w * 100,
+        height: h * 100,
+      },
+    });
+  });
+
+  if (result.length === 0) return null;
+  return {
+    width: imageSize?.width ?? 0,
+    height: imageSize?.height ?? 0,
+    result,
+  };
+}
+
+function parseVocXml(text: string): ImportedBrowseAnnotationPayload | null {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.querySelector("parsererror")) return null;
+
+  const width = Number.parseFloat(doc.querySelector("size > width")?.textContent ?? "");
+  const height = Number.parseFloat(doc.querySelector("size > height")?.textContent ?? "");
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return null;
+  }
+
+  const result: ImportedBrowseAnnotationPayload["result"] = [];
+  doc.querySelectorAll("object").forEach((objectNode, index) => {
+    const label = objectNode.querySelector("name")?.textContent?.trim() || `object_${index}`;
+    const xmin = Number.parseFloat(objectNode.querySelector("bndbox > xmin")?.textContent ?? "");
+    const ymin = Number.parseFloat(objectNode.querySelector("bndbox > ymin")?.textContent ?? "");
+    const xmax = Number.parseFloat(objectNode.querySelector("bndbox > xmax")?.textContent ?? "");
+    const ymax = Number.parseFloat(objectNode.querySelector("bndbox > ymax")?.textContent ?? "");
+    if (![xmin, ymin, xmax, ymax].every(Number.isFinite)) return;
+
+    result.push({
+      type: "rectanglelabels",
+      id: `voc-${index}`,
+      value: {
+        label,
+        x1: xmin,
+        y1: ymin,
+        x2: xmax,
+        y2: ymax,
+      },
+    });
+  });
+
+  if (result.length === 0) return null;
+  return { width, height, result };
+}
+
+export async function parseAnnotationFile(
+  file: File,
+  classNames?: string[],
+  imageSize?: ImageNaturalSize,
+): Promise<ImportedBrowseAnnotationPayload | null> {
+  const lower = file.name.toLowerCase();
+  const text = await file.text();
+
+  if (lower.endsWith(".txt")) {
+    return parseYoloAnnotationText(text, classNames, imageSize);
+  }
+  if (lower.endsWith(".xml")) {
+    return parseVocXml(text);
+  }
+
+  return null;
+}
+
+export function hasImportedAnnotationPayload(
+  value: unknown,
+): value is ImportedBrowseAnnotationPayload {
+  if (!value || typeof value !== "object") return false;
+  const data = value as ImportedBrowseAnnotationPayload;
+  return Array.isArray(data.result) && data.result.length > 0;
+}

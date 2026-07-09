@@ -1,22 +1,29 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { getWorkspaceUsage } from "@/api/workspaces";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavRailItemClass } from "./shellNavLinkClass";
-import { getActiveWorkspaceId } from "./workspaceActiveStorage";
+import {
+  getActiveWorkspaceId,
+  subscribeActiveWorkspaceId,
+} from "./workspaceActiveStorage";
 import { cn } from "@/lib/utils";
 
 export function CreditsBar() {
+  const { t } = useTranslation("common");
+  const { t: tw } = useTranslation("workflows");
   const [used, setUsed] = useState(0);
   const [limit, setLimit] = useState(15);
   const [resetLabel, setResetLabel] = useState("每月 1 日重置");
 
   useEffect(() => {
-    const wsId = getActiveWorkspaceId();
-    if (!wsId) return;
     let cancelled = false;
-    void (async () => {
+
+    async function loadUsage() {
+      const wsId = getActiveWorkspaceId();
+      if (!wsId) return;
       try {
         const u = await getWorkspaceUsage(wsId);
         if (!cancelled) {
@@ -30,9 +37,15 @@ export function CreditsBar() {
           setLimit(15);
         }
       }
-    })();
+    }
+
+    void loadUsage();
+    const unsub = subscribeActiveWorkspaceId(() => {
+      void loadUsage();
+    });
     return () => {
       cancelled = true;
+      unsub();
     };
   }, []);
 
@@ -49,7 +62,7 @@ export function CreditsBar() {
         <Link
           to="/workspace-settings/members"
           className="flex w-full flex-col gap-2 no-underline"
-          title="查看额度使用"
+          title={t("tips.viewCreditsUsage")}
         >
           <div className="flex items-baseline gap-1.5 font-medium text-foreground">
             <i className="far fa-coins text-sm text-[var(--color-credits-border)]" />
@@ -67,7 +80,7 @@ export function CreditsBar() {
         <Button variant="tonal" size="sm" className="w-full" asChild>
           <Link to="/workspace-settings/members">
             <i className="fas fa-arrow-up text-xs" />
-            升级
+            {tw("tips.upgradePlan")}
           </Link>
         </Button>
       </div>
@@ -82,14 +95,14 @@ export function CreditsBar() {
             <i className="far fa-coins text-xs text-[var(--color-credits-border)]" aria-hidden />
           </Link>
         </ShellNavTooltip>
-        <ShellNavTooltip label="升级">
+        <ShellNavTooltip label={tw("tips.upgradePlan")}>
           <Link
             to="/workspace-settings/members"
             className={cn(
               shellNavRailItemClass(false),
               "rounded-none border-t border-[var(--color-credits-border)]/30 hover:bg-[var(--color-credits-bg)]",
             )}
-            aria-label="升级"
+            aria-label={tw("tips.upgradePlan")}
           >
             <i className="fas fa-arrow-up text-xs text-[var(--color-credits-border)]" aria-hidden />
           </Link>

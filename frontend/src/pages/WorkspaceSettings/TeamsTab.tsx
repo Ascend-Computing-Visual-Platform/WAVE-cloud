@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { useWorkspaceTeams } from "./useWorkspaceTeams";
 
@@ -46,7 +46,7 @@ export function WorkspaceTeamsTab() {
     <div className={settingsPageClass}>
       <WorkspaceSettingsTitle workspaceName={wsSlug} />
 
-      <Card className="gap-6">
+      <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold text-foreground">{t("teams")}</h2>
           <p className="text-sm text-muted-foreground">{t("teamsDesc")}</p>
@@ -74,7 +74,7 @@ export function WorkspaceTeamsTab() {
           ) : teams.length === 0 ? (
             <EmptyState title={t("noTeams")} description={t("noTeamsDesc")} />
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-[var(--divider)] rounded-lg bg-[var(--surface-container)]">
               {teams.map((team) => (
                 <li key={String(team.id)}>
                   <Link

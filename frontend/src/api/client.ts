@@ -1,5 +1,7 @@
-﻿import axios, { type AxiosResponse } from "axios";
+import axios, { type AxiosResponse } from "axios";
 import type { ApiEnvelope } from "@/types/api";
+import i18n from "@/i18n";
+import { logger } from "@/lib/logger";
 import { notifyTierRequired, type TierRequiredPayload } from "@/lib/tierUpgradeStore";
 
 const useMock = import.meta.env.VITE_USE_MOCK === "true";
@@ -12,6 +14,24 @@ export function resolveApiBase(): string {
     return "/api";
   }
   return raw;
+}
+
+/**
+ * Resolve a media URL from the backend to an absolute URL the browser
+ * can load directly.  vite preview does NOT proxy, so relative paths
+ * like "/api/media/dataset-image?tk=..." need the full origin prepended.
+ */
+export function resolveMediaUrl(path: string): string {
+  if (!path || path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:")) {
+    return path;
+  }
+  const base = resolveApiBase();
+  if (base.startsWith("http")) {
+    const origin = new URL(base).origin;
+    return origin + path;
+  }
+  // base is relative (e.g. "/api") — proxy is expected to handle it
+  return path;
 }
 
 /** Parse 402 TIER_REQUIRED body for tests and interceptors. */
@@ -56,12 +76,27 @@ api.interceptors.response.use(
   (err: unknown) => {
     if (axios.isAxiosError(err)) {
       const status = err.response?.status;
+      const url = err.config?.url ?? "";
       if (status === 401) {
         localStorage.removeItem("access_token");
         window.location.assign("/login");
       } else if (status === 402) {
         const payload = extractTierRequiredPayload(status, err.response?.data);
         if (payload) notifyTierRequired(payload);
+      } else if (status && status >= 500) {
+        logger.error("api_server_error", {
+          url,
+          status,
+          method: err.config?.method?.toUpperCase(),
+        }, err);
+      } else if (status && status >= 400) {
+        logger.warn("api_client_error", {
+          url,
+          status,
+          method: err.config?.method?.toUpperCase(),
+        });
+      } else if (!status) {
+        logger.error("api_network_error", { url }, err);
       }
     }
     return Promise.reject(err instanceof Error ? err : new Error(String(err)));
@@ -72,10 +107,34 @@ export function isMockEnabled(): boolean {
   return useMock;
 }
 
+/** FastAPI `detail` 或 ApiEnvelope `error` 等常见错误体 */
+export function apiErrorMessage(
+  err: unknown,
+  fallback = i18n.t("common:requestFailed"),
+): string {
+  if (axios.isAxiosError(err)) {
+    const data: unknown = err.response?.data;
+    if (data && typeof data === "object") {
+      const detail = (data as { detail?: string | { msg?: string }[] }).detail;
+      if (typeof detail === "string" && detail) return detail;
+      if (Array.isArray(detail) && detail.length > 0) {
+        const first = detail[0];
+        if (first && typeof first === "object" && "msg" in first && first.msg) {
+          return String(first.msg);
+        }
+      }
+      const error = (data as { error?: string }).error;
+      if (typeof error === "string" && error) return error;
+    }
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 export async function unwrapApi<T>(promise: Promise<AxiosResponse<ApiEnvelope<T>>>): Promise<T> {
   const { data } = await promise;
   if (!data.ok) {
-    throw new Error(data.error || "请求失败");
+    throw new Error(data.error || i18n.t("common:requestFailed"));
   }
   return data.data;
 }

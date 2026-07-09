@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Node, type NodeProps } from "@xyflow/react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 
@@ -45,7 +45,7 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
 
   return (
     <div className="nodrag nowheel nopan flex w-[576px] flex-col items-center" style={{ pointerEvents: "all", transform: "translateY(-50%)" }}>
-      <div className="workflow-panel w-full rounded-[var(--radius-xl)] p-8 pb-4">
+      <div className="workflow-panel w-full rounded-[var(--radius-xl)] border-2 border-border p-8 pb-4">
         <div className="mb-6 flex items-start justify-between">
           <div className="w-7" aria-hidden />
           <h2 className="text-xl font-semibold text-foreground">
@@ -77,16 +77,17 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
               }
             }}
           />
-          <Button
-            type="button"
-            size="icon-sm"
-            disabled={!draft.trim()}
-            className="absolute bottom-3 right-3"
-            aria-label={t("send")}
-            onClick={() => handleSubmit()}
-          >
-            <i className="fas fa-arrow-up text-sm" />
-          </Button>
+          <span className="absolute bottom-3 right-3">
+            <Button
+              type="button"
+              size="icon-sm"
+              disabled={!draft.trim()}
+              aria-label={t("send")}
+              onClick={() => handleSubmit()}
+            >
+              <i className="fas fa-arrow-up text-sm" />
+            </Button>
+          </span>
         </div>
 
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -131,7 +132,7 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
           variant="ghost"
           size="xs"
           className="gap-1.5"
-          onClick={() => notifyComingSoon(t("templateLibrary"))}
+          onClick={() => toast.info(`${t("templateLibrary")} - 功能开发中`)}
         >
           <i className="far fa-layer-group text-[10px]" />
           {t("loadTemplate")}

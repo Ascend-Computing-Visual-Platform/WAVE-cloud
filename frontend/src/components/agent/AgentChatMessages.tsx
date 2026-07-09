@@ -5,6 +5,7 @@ import { PlanCard } from "@/components/copilot/PlanCard";
 import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
 import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { AgentUserBubble } from "./AgentUserBubble";
 
 function messageText(content: CopilotMessageItem["content"]): string {
@@ -39,7 +40,7 @@ export function AgentChatMessages({
   const { t } = useTranslation("agent");
   const bottomRef = useRef<HTMLDivElement>(null);
   const pending = session?.pending_action;
-  const messages = session?.messages ?? [];
+  const messages = useMemo(() => session?.messages ?? [], [session?.messages]);
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i]?.role !== "user") return messages[i]?.id;
@@ -54,7 +55,7 @@ export function AgentChatMessages({
   }, [session?.messages, streamLog, busy, pending]);
 
   return (
-    <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+    <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-28">
         <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
           {!messages.length && !busy && (
@@ -115,24 +116,20 @@ export function AgentChatMessages({
           )}
 
           {pending && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-1 dark:border-amber-900/50 dark:bg-amber-950/30">
-              <ApprovalCard
-                action={pending}
-                busy={approveBusy}
-                onApprove={onApprove}
-                onReject={onReject}
-              />
-            </div>
+            <ApprovalCard
+              action={pending}
+              busy={approveBusy}
+              onApprove={onApprove}
+              onReject={onReject}
+            />
           )}
 
           {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
-            <div className="rounded-lg border border-border bg-muted/50 p-3">
-              <PlanCard pipelineConfig={session.pipeline_config} />
-            </div>
+            <PlanCard pipelineConfig={session.pipeline_config} />
           )}
 
           {session?.job_id && (
-            <div className="rounded-lg border border-border bg-background p-4 text-sm shadow-none">
+            <div className="rounded-lg bg-background p-4 text-sm shadow-none">
               <div className="font-medium text-foreground">关联训练任务</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
             </div>
@@ -147,7 +144,7 @@ export function AgentChatMessages({
           <div ref={bottomRef} />
         </div>
       </div>
-    </div>
+    </ScrollAreaFill>
   );
 }
 
@@ -167,7 +164,7 @@ export function AgentSimpleChatMessages({
   }, [messages, busy]);
 
   return (
-    <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+    <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-28">
         <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
           {!messages.length && !busy && (
@@ -191,6 +188,6 @@ export function AgentSimpleChatMessages({
           <div ref={bottomRef} />
         </div>
       </div>
-    </div>
+    </ScrollAreaFill>
   );
 }

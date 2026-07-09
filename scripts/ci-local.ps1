@@ -1,4 +1,5 @@
-# 提交前手动跑完整本地 CI（含 pre-commit + 与 GitHub Actions 一致的测试/构建）。
+# 提交前手动跑完整本地 CI（pre-commit lint + 与 GitHub Actions 一致的 test/build/pytest）。
+# 日常 git push 也可依赖：pre-commit install --hook-type pre-push
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $RepoRoot

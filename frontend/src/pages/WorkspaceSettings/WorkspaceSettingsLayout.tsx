@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { WORKSPACE_SETTINGS_SIDEBAR_LINKS } from "@/components/shell/shellNavConfig";
 import type { WorkspaceSummary } from "@/types/workspace";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ShellSecondarySidebar } from "@/components/shell/ShellSecondarySidebar";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const settingsNavHeadingClass =
   "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
@@ -27,17 +28,6 @@ export function WorkspaceSettingsLayout() {
   const activeSlug = getActiveWorkspaceId();
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const isAccountPage = location.pathname.includes("/workspace-settings/account");
-
-  const workspaceSubLinks = [
-    { labelKey: "planBilling", key: "plan" },
-    { labelKey: "usage", key: "usage" },
-    { labelKey: "teamMembers", path: "members" },
-    { labelKey: "apiKeys", key: "api" },
-    { labelKey: "thirdPartyKeys", key: "thirdparty" },
-    { labelKey: "projectSettings", key: "project-settings" },
-    { labelKey: "auditLogs", key: "audit-logs" },
-    { labelKey: "trash", path: "trash" },
-  ] as const;
 
   useEffect(() => {
     let cancelled = false;
@@ -61,10 +51,9 @@ export function WorkspaceSettingsLayout() {
   return (
     <div
       id="content"
-      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] bg-background"
+      className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] overflow-hidden bg-background"
     >
-      <ShellSecondarySidebar>
-      <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border bg-card p-4">
+      <ScrollAreaFill className="h-full min-h-0 bg-[var(--surface-container-low)] p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <h2 className={settingsNavHeadingClass}>{t("userAccount")}</h2>
@@ -84,51 +73,42 @@ export function WorkspaceSettingsLayout() {
               workspaces.map((ws) => {
                 const selected = !isAccountPage && activeSlug === ws.slug;
                 return (
-                  <button
+                  <Button
                     key={ws.id}
                     type="button"
-                    className={settingsNavClass(selected)}
+                    variant={selected ? "secondary" : "ghost"}
+                    size="sm"
+                    className="h-auto w-full justify-start rounded-full px-4 py-2 font-normal shadow-none"
                     onClick={() => openWorkspace(ws.slug)}
                   >
                     <span className="block truncate">{ws.name}</span>
-                  </button>
+                  </Button>
                 );
               })
             )}
           </div>
 
           {activeSlug && !isAccountPage ? (
-            <div className="flex flex-col gap-1 border-t border-border pt-4">
-              {workspaceSubLinks.map((item) => {
-                const label = t(item.labelKey);
-                return "path" in item ? (
-                  <NavLink
-                    key={item.labelKey}
-                    to={`/workspace-settings/${item.path}`}
-                    className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
-                  >
-                    {label}
-                  </NavLink>
-                ) : (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={cn(settingsNavClass(false), "pl-6")}
-                    onClick={() => notifyComingSoon(label)}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-col gap-1 border-t border-[var(--divider)] pt-4">
+              {WORKSPACE_SETTINGS_SIDEBAR_LINKS.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.to}
+                  className={({ isActive }) => cn(settingsNavClass(isActive), "pl-6")}
+                >
+                  {t(item.workspaceLabelKey)}
+                </NavLink>
+              ))}
             </div>
           ) : null}
         </nav>
-      </aside>
-      </ShellSecondarySidebar>
+      </ScrollAreaFill>
 
-      <main className="min-h-0 min-w-0 overflow-y-auto">
-        <Outlet />
-      </main>
+      <ScrollAreaFill className="h-full min-h-0 min-w-0 bg-background">
+        <main className="mx-auto min-h-full max-w-[900px]">
+          <Outlet />
+        </main>
+      </ScrollAreaFill>
     </div>
   );
 }

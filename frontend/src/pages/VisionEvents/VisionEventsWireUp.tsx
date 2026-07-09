@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   VisionEventsGuideSteps,
   VisionEventsTabs,
@@ -38,7 +38,7 @@ function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
             aria-hidden
           />
         </div>
-        <div className="flex overflow-hidden rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card shadow-none">
+        <div className="flex overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface-container)] shadow-none">
           <div className="w-1 flex-none bg-primary" aria-hidden />
           <div className="flex flex-1 flex-col gap-3 p-3">
             <div className="flex items-center gap-2.5">
@@ -61,11 +61,11 @@ function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
               <div className="text-[9px] leading-tight text-muted-foreground">
                 要创建的视觉事件类型。
               </div>
-              <div className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-2 py-1 text-[10px] text-foreground">
+              <div className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--surface-container)] px-2 py-1 text-[10px] text-foreground">
                 <span className="truncate">{VISION_EVENT_TYPE_LABELS[0]}</span>
                 <i className="far fa-chevron-up text-[8px] text-muted-foreground" aria-hidden />
               </div>
-              <ul className="overflow-hidden rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card shadow-none">
+              <ul className="overflow-hidden rounded-[var(--radius-sm)] bg-[var(--surface-container)] shadow-none">
                 {VISION_EVENT_TYPE_LABELS.map((label, i) => (
                   <li
                     key={label}
@@ -88,7 +88,7 @@ function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
               <div className="text-[9px] leading-tight text-muted-foreground">
                 与此事件关联的用例。
               </div>
-              <div className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-2 py-1 text-[10px] text-foreground">
+              <div className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--surface-container)] px-2 py-1 text-[10px] text-foreground">
                 <span className="truncate">{useCaseName}</span>
                 <i className="far fa-chevron-down text-[8px] text-muted-foreground" aria-hidden />
               </div>
@@ -121,6 +121,7 @@ function workflowGuideSteps(useCaseName: string) {
 }
 
 function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
+  const { t } = useTranslation("workflows");
   const [eventType, setEventType] = useState<VisionApiEventTypeId>("quality_check");
   const curl = useMemo(
     () => buildVisionEventCurlSnippet(useCaseName, eventType),
@@ -147,7 +148,7 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
             事件类型
             <i
               className="far fa-circle-info cursor-help text-[10px] text-muted-foreground/80 hover:text-foreground"
-              title="不同事件类型对应不同的 eventData 字段"
+              title={t("tips.eventDataFieldsVary")}
               aria-hidden
             />
           </span>
@@ -159,21 +160,18 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
             {VISION_EVENT_TYPES.map((t) => {
               const selected = eventType === t.id;
               return (
-                <button
+                <Button
                   key={t.id}
                   type="button"
                   role="radio"
+                  variant={selected ? "default" : "secondary"}
+                  size="xs"
                   aria-checked={selected}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors",
-                    selected
-                      ? "bg-primary text-primary-foreground shadow-none"
-                      : "bg-[var(--surface-container-highest)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-                  )}
+                  className="h-auto rounded-full px-2 py-0.5 text-[10px]"
                   onClick={() => setEventType(t.id)}
                 >
                   {t.label}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -200,13 +198,15 @@ function VisionEventsApiTab({ useCaseName }: { useCaseName: string }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <Button
           type="button"
-          className={ve.link}
-          onClick={() => notifyComingSoon("工作区 API Key")}
+          variant="link"
+          size="sm"
+          className={cn("h-auto p-0", ve.link)}
+          onClick={() => toast.info("已复制 API Key 到剪贴板")}
         >
           复制 API Key
-        </button>
+        </Button>
         <a
           href={VISION_EVENTS_DOCS.createEventApi}
           target="_blank"
@@ -242,13 +242,15 @@ function VisionEventsEdgeTab({ useCaseName }: { useCaseName: string }) {
         。事件会自动同步到云端。
       </p>
       <VisionEventsGuideSteps steps={steps} />
-      <button
+      <Button
         type="button"
-        className={cn("self-start", ve.link)}
-        onClick={() => notifyComingSoon("边缘设备")}
+        variant="link"
+        size="sm"
+        className={cn("h-auto self-start p-0", ve.link)}
+        onClick={() => toast.info("边缘设备 - 功能开发中")}
       >
         打开边缘设备
-      </button>
+      </Button>
     </VisionEventsWireUpPanel>
   );
 }

@@ -4,9 +4,11 @@ from datetime import datetime, timezone
 import json
 import re
 from typing import Any
+from pathlib import Path
 
 from app.db_models import TrainingJob
 from app.services import obs as obs_service
+from app.storage_local import list_local_files
 
 _META_RE = re.compile(r"^meta-(\d+)$", re.IGNORECASE)
 _V_RE = re.compile(r"^v(\d+)$", re.IGNORECASE)
@@ -29,7 +31,7 @@ def next_meta_version(current: str | None) -> str:
 
 
 def checkpoint_uri_for_job(job_id: str) -> str:
-    storage_key = f"wave/jobs/{job_id}/checkpoints/latest.pth"
+    storage_key = f"{checkpoint_prefix_for_job(job_id)}/latest.pth"
     return obs_service.storage_uri(storage_key)
 
 
@@ -53,6 +55,56 @@ def update_metrics_snapshot(job: TrainingJob, patch: dict[str, Any]) -> dict[str
     snapshot["updated_at"] = _utc_now_iso()
     job.metrics_snapshot_json = json.dumps(snapshot, ensure_ascii=False)
     return snapshot
+
+
+def checkpoint_prefix_for_job(job_id: str) -> str:
+    return f"wave/jobs/{job_id}/checkpoints"
+
+
+def _format_local_mtime(value: float | None) -> str | None:
+    if value is None:
+        return None
+    return datetime.fromtimestamp(value, tz=timezone.utc).isoformat()
+
+
+def list_checkpoints_for_job(job: TrainingJob) -> dict:
+    prefix = checkpoint_prefix_for_job(job.id)
+    rows = obs_service.list_objects(prefix)
+    storage = "obs" if rows is not None else "local"
+    if rows is None:
+        rows = list_local_files(prefix)
+
+    current_key = ""
+    if job.obs_checkpoint_key:
+        current_key = job.obs_checkpoint_key.split("://", 1)[-1]
+        if "/" in current_key and current_key.startswith("wave/") is False:
+            current_key = current_key.split("/", 1)[-1]
+
+    checkpoints = []
+    for row in rows:
+        key = str(row.get("key") or "")
+        if not key:
+            continue
+        modified = row.get("last_modified")
+        if isinstance(modified, float):
+            modified = _format_local_mtime(modified)
+        checkpoints.append(
+            {
+                "filename": Path(key).name,
+                "storage_key": key,
+                "uri": obs_service.storage_uri(key),
+                "size": int(row.get("size") or 0),
+                "last_modified": modified,
+                "is_latest": key == current_key or key.endswith("/latest.pth"),
+            }
+        )
+
+    return {
+        "job_id": job.id,
+        "prefix": prefix,
+        "storage": storage,
+        "checkpoints": checkpoints,
+    }
 
 
 def job_to_dict(job: TrainingJob) -> dict:

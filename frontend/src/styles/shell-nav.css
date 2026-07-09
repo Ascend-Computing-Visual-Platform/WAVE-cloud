@@ -1,0 +1,421 @@
+/* M3 Navigation Drawer / Rail shell — tonal surface, no border */
+.shell-nav {
+  --shell-nav-width-expanded: 12.5rem;
+  --shell-nav-width-collapsed: 3.25rem;
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+  isolation: isolate;
+  contain: layout style;
+}
+
+/* Desktop sidebar: tonal separation without border-right */
+@media (min-width: 768px) {
+  .shell-nav {
+    border-right: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .shell-nav {
+    width: var(--shell-nav-width-expanded);
+  }
+
+  .shell-nav[data-collapsed="true"] {
+    width: var(--shell-nav-width-collapsed);
+  }
+
+  /* 提升合成层，切换时不做 width 动画 */
+  .shell-nav-panel {
+    transform: translateZ(0);
+  }
+}
+
+/* Navigation Rail（收缩，52px 宽 + 40dp 图标区） */
+.shell-nav[data-collapsed="true"] {
+  --shell-rail-item-size: 2.5rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-rail-item {
+  width: var(--shell-rail-item-size);
+  height: var(--shell-rail-item-size);
+  min-height: var(--shell-rail-item-size);
+  min-width: var(--shell-rail-item-size);
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-header {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem 0 0.5rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-rail-group {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-scroll {
+  align-items: center;
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+  gap: 0.125rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-bottom {
+  align-items: center;
+  gap: 0.125rem;
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-rail-slot {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-rail-slot {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+}
+
+/* 标签：收起时立即隐藏，避免与 width 动画叠加造成卡顿 */
+.shell-nav .shell-nav-item-label,
+.shell-nav .shell-nav-link-text:not(.shell-nav-trailing) {
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-item-label,
+.shell-nav[data-collapsed="true"] .shell-nav-link-text:not(.shell-nav-trailing) {
+  display: none;
+}
+
+/* 尾部 chevron：收起时不占位，避免把主图标挤偏 */
+.shell-nav .shell-nav-trailing {
+  flex: 0 0 auto;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-trailing {
+  display: none;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 展开态：导航 slot 占满行宽，避免图标居中错位 */
+.shell-nav:not([data-collapsed="true"]) .shell-nav-rail-slot {
+  display: flex;
+  width: 100%;
+  justify-content: stretch;
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-nav-rail-slot > a,
+.shell-nav:not([data-collapsed="true"]) .shell-nav-rail-slot > button {
+  width: 100%;
+}
+
+/* 工作区切换：展开时占满行宽，收起时收缩为 rail 图标 */
+.shell-nav:not([data-collapsed="true"]) .shell-workspace-group {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-workspace-group .shell-nav-rail-slot {
+  width: 100%;
+  justify-content: stretch;
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-workspace-group .shell-nav-rail-slot > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.shell-nav .shell-workspace-switcher-body {
+  white-space: normal;
+  overflow: hidden;
+}
+
+/* 工作区切换：折叠为单图标 rail 按钮 */
+.shell-nav[data-collapsed="true"] .shell-workspace-switcher {
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  width: var(--shell-rail-item-size);
+  height: var(--shell-rail-item-size);
+  min-height: var(--shell-rail-item-size);
+  max-width: var(--shell-rail-item-size);
+  min-width: var(--shell-rail-item-size);
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  align-items: center;
+}
+
+.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-workspace-switcher-body,
+.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-nav-trailing {
+  display: none;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-rail-item {
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-rail-item > .shell-nav-item-label,
+.shell-nav[data-collapsed="true"] .shell-nav-rail-item > .shell-nav-link-text {
+  display: none;
+}
+
+/* 收起态：统一 rail 按钮（纯 CSS，避免 JS 切换 className 触发整树重渲染） */
+.shell-nav[data-collapsed="true"] .shell-nav-link,
+.shell-nav[data-collapsed="true"] .shell-nav-logo-link {
+  box-sizing: border-box;
+  width: var(--shell-rail-item-size);
+  height: var(--shell-rail-item-size);
+  min-width: var(--shell-rail-item-size);
+  min-height: var(--shell-rail-item-size);
+  max-width: var(--shell-rail-item-size);
+  flex: 0 0 auto;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-link.bg-sidebar-accent,
+.shell-nav[data-collapsed="true"] .shell-nav-link.text-sidebar-accent-foreground {
+  background-color: var(--menu-list-item-active-bg);
+  color: var(--menu-list-item-active-fg);
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-link.bg-sidebar-accent:hover,
+.shell-nav[data-collapsed="true"] .shell-nav-link.text-sidebar-accent-foreground:hover {
+  background-color: var(--menu-list-item-active-bg);
+  color: var(--menu-list-item-active-fg);
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-section-label {
+  display: none;
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-nav-activity-wrap {
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-account-trigger {
+  height: auto;
+  width: calc(100% - 0.75rem);
+  justify-content: space-between;
+}
+
+.shell-nav[data-collapsed="true"] .shell-account-trigger {
+  margin-left: auto;
+  margin-right: auto;
+  width: var(--shell-rail-item-size);
+  height: var(--shell-rail-item-size);
+  min-width: var(--shell-rail-item-size);
+  min-height: var(--shell-rail-item-size);
+  padding: 0;
+  justify-content: center;
+}
+
+.shell-nav-scroll {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 展开态：主导航与底部按钮同一行内结构（图标 + 标签直连父级） */
+.shell-nav .shell-nav-rail-group > *:not(.shell-nav-rail-slot) {
+  position: relative;
+}
+
+.shell-nav[data-collapsed="true"] .logo-container {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0 0.75rem;
+}
+
+.shell-nav:not([data-collapsed="true"]) .logo-container {
+  flex-direction: row;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem 0.625rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-collapse-toggle {
+  margin-left: 0;
+  width: var(--shell-rail-item-size);
+  height: var(--shell-rail-item-size);
+  min-width: var(--shell-rail-item-size);
+  min-height: var(--shell-rail-item-size);
+  border-radius: var(--radius-md);
+}
+
+.shell-nav-collapse-icon {
+  display: block;
+  transform: rotate(0deg);
+  transition: transform var(--motion-duration-short) var(--motion-easing-standard);
+  will-change: transform;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-collapse-icon {
+  transform: rotate(180deg);
+}
+
+.shell-nav-logo-mark {
+  flex-shrink: 0;
+}
+
+/* Sheet 挂到 body，不在 .shell-nav 内，需单独限定尺寸 */
+.shell-mobile-drawer .shell-nav-logo-mark {
+  width: 1rem;
+  height: 1rem;
+}
+
+.shell-nav .shell-nav-logo-mark {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-logo-mark {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-credits-expanded {
+  display: none;
+}
+
+.shell-nav[data-collapsed="true"] .shell-nav-credits-rail {
+  display: flex;
+  width: 100%;
+  gap: 0;
+  padding: 0;
+  border-radius: var(--radius-md);
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-nav-credits-rail {
+  display: none;
+}
+
+.shell-nav[data-collapsed="true"] .shell-account-expanded {
+  display: none;
+}
+
+.shell-nav[data-collapsed="true"] .shell-account-avatar-collapsed {
+  display: flex;
+}
+
+.shell-nav:not([data-collapsed="true"]) .shell-account-avatar-collapsed {
+  display: none;
+}
+
+/* 可滚动区域隐藏滚动条 */
+.shell-nav-scroll,
+.scrollbar-hidden {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.shell-nav-scroll::-webkit-scrollbar,
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* M3 shell 列表容器（明暗随 --menu-list-*；无阴影无边框） */
+.menu-container {
+  --menu-panel-radius: var(--radius-xl);
+  --menu-panel-padding: 6px;
+  --menu-panel-item-radius: calc(var(--menu-panel-radius) - var(--menu-panel-padding));
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--menu-panel-radius);
+  padding: var(--menu-panel-padding);
+  background-color: var(--menu-list-surface);
+  color: var(--foreground);
+  box-shadow: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.menu-container--wide {
+  width: 20rem;
+  max-width: min(20rem, calc(100vw - 2rem));
+}
+
+.menu-container--account {
+  width: 250px;
+  max-width: min(250px, calc(100vw - 2rem));
+}
+
+.menu-container__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.menu-container--compact {
+  min-width: 8rem;
+}
+
+/* 壳层侧栏弹出的菜单：与 .shell-nav 同色 */
+.menu-container--shell {
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+
+.menu-container header {
+  border-color: var(--menu-list-border);
+  background-color: var(--menu-list-surface);
+  color: var(--menu-list-header-fg);
+}
+
+.menu-container--shell header {
+  border-color: var(--sidebar-border);
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+
+.menu-container--shell .dividers {
+  background-color: var(--sidebar-border);
+}
+
+.menu-container .dividers {
+  margin: 0.375rem 0.75rem;
+  height: 1px;
+  flex-shrink: 0;
+  background-color: var(--divider);
+}
+
+.menu-container [role="menuitem"],
+.menu-container .theme-toggle-segment {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0;
+  margin-bottom: 0;
+  border-radius: var(--menu-panel-item-radius);
+}
+
+.menu-container .theme-toggle-track {
+  border-radius: var(--menu-panel-item-radius);
+}

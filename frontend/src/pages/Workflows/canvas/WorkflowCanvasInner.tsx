@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Background,
-  MiniMap,
   Panel,
   ReactFlow,
   applyEdgeChanges,
@@ -38,6 +38,7 @@ import {
 import { WorkflowConnectionLine } from "./edges/WorkflowConnectionLine";
 import { WorkflowHistoryPanel } from "./panels/WorkflowHistoryPanel";
 import { WorkflowJsonPanel } from "./panels/WorkflowJsonPanel";
+import { WorkflowJsonInspectorPanel } from "./panels/WorkflowJsonInspectorPanel";
 import { countWorkflowStepIssues, createStepNodeData } from "./workflowStepSchemas";
 import { WorkflowRunSidebar } from "../run/WorkflowRunSidebar";
 import { WorkflowCanvasProvider } from "./WorkflowCanvasProvider";
@@ -54,14 +55,18 @@ import {
 } from "./workflowCanvasFlowTypes";
 import { useWorkflowCanvasBlockActions } from "./useWorkflowCanvasBlockActions";
 import { useWorkflowCanvasConnect } from "./useWorkflowCanvasConnect";
+import { selectSingleWorkflowNode } from "./workflowCanvasConnection";
 
 export function WorkflowCanvasInner({
   workflowUrl,
   onOpenConfigure,
+  minimap,
 }: {
   workflowUrl: string;
   onOpenConfigure?: () => void;
+  minimap?: React.ReactNode;
 }) {
+  const { t } = useTranslation("workflows");
   const resolvedTheme = useResolvedTheme();
   const nodes = useWorkflowStore((s) => s.nodes);
   const edges = useWorkflowStore((s) => s.edges);
@@ -83,6 +88,10 @@ export function WorkflowCanvasInner({
   const [showMinimap, setShowMinimap] = useState(true);
   const [assistMode, setAssistMode] = useState<BuilderAssistMode>(loadBuilderAssistMode);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [jsonInspector, setJsonInspector] = useState<{
+    title: string;
+    value: string;
+  } | null>(null);
 
   const { past, future, commitFlow, undo, redo, clearHistory } =
     useWorkflowCanvasHistory(nodes, edges, syncFromFlow);
@@ -108,27 +117,46 @@ export function WorkflowCanvasInner({
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
-      commitFlow(applyNodeChanges(changes, nodes) as Node<RFNodeData>[], edges);
+      const { nodes, edges } = useWorkflowStore.getState();
+      const isActiveDrag = changes.some(
+        (change) => change.type === "position" && change.dragging === true,
+      );
+      // 拖拽过程中跳过 store 更新 — ReactFlow 内部管理拖拽位置，
+      // 避免每次鼠标移动触发所有节点重渲染导致卡顿
+      if (isActiveDrag) return;
+      const nextNodes = applyNodeChanges(changes, nodes) as Node<RFNodeData>[];
+      commitFlow(nextNodes, edges);
     },
-    [nodes, edges, commitFlow],
+    [commitFlow],
   );
 
   const onEdgesChange = useCallback(
     (changes: Parameters<typeof applyEdgeChanges>[0]) => {
+      const { nodes, edges } = useWorkflowStore.getState();
       commitFlow(nodes, applyEdgeChanges(changes, edges));
     },
-    [nodes, edges, commitFlow],
+    [commitFlow],
   );
 
-  const { canvasActions, dismissGhost, nodeIdSeqRef } = useWorkflowCanvasBlockActions({
-    nodes,
-    edges,
-    locked,
-    assistMode,
-    commitFlow,
-    applyAssistEdges,
-    suppressPaneClickRef,
-  });
+  const { canvasActions: blockCanvasActions, dismissGhost, nodeIdSeqRef } =
+    useWorkflowCanvasBlockActions({
+      locked,
+      assistMode,
+      commitFlow,
+      applyAssistEdges,
+      suppressPaneClickRef,
+    });
+
+  const canvasActions = useMemo(
+    () => ({
+      ...blockCanvasActions,
+      openJsonInspector: (value: string, title: string) => {
+        setJsonInspector({ value, title });
+      },
+      closeJsonInspector: () => setJsonInspector(null),
+    }),
+    [blockCanvasActions],
+  );
 
   const {
     onConnectStart,
@@ -149,9 +177,10 @@ export function WorkflowCanvasInner({
   });
 
   const addBlock = (type: string, label: string) => {
+    const { nodes: currentNodes, edges: currentEdges } = useWorkflowStore.getState();
     nodeIdSeqRef.current += 1;
     const id = `step-${nodeIdSeqRef.current}`;
-    const nextNodes = nodes.filter((n) => n.id !== EMPTY_ID);
+    const nextNodes = currentNodes.filter((n) => n.id !== EMPTY_ID);
     const block = { type, label };
     nextNodes.push({
       id,
@@ -159,13 +188,13 @@ export function WorkflowCanvasInner({
       position: { x: -80 + nextNodes.length * 40, y: 100 },
       data: createStepNodeData(block),
     });
-    const nextEdges = [...edges];
+    const nextEdges = [...currentEdges];
     const lastStep = nextNodes.filter((n) => isWorkflowStepNode(n)).pop();
     if (lastStep) {
       nextEdges.push({ id: `e-in-${id}`, source: INPUT_ID, target: id });
       nextEdges.push({ id: `e-out-${id}`, source: id, target: OUTPUT_ID });
     }
-    commitFlow(nextNodes, nextEdges);
+    commitFlow(selectSingleWorkflowNode(nextNodes, id), nextEdges);
   };
 
   const handleAutoLayout = () => {
@@ -273,11 +302,13 @@ export function WorkflowCanvasInner({
             nodesDraggable={!flowLocked}
             nodesConnectable={!flowLocked}
             elementsSelectable={!flowLocked}
+            nodeDragThreshold={5}
             panOnDrag={!flowLocked}
             zoomOnScroll={!flowLocked}
             fitView
             proOptions={{ hideAttribution: true }}
             colorMode={resolvedTheme}
+            onlyRenderVisibleElements
           >
             <Background color="var(--border)" gap={16} />
 
@@ -295,7 +326,7 @@ export function WorkflowCanvasInner({
                     <button
                       type="button"
                       className="ml-1.5 text-destructive"
-                      title="复制推理端点"
+                      title={t("tips.copyInferenceEndpoint")}
                       onClick={handleCopyApiHint}
                     >
                       <i className="far fa-exclamation-triangle text-sm" aria-hidden />
@@ -373,9 +404,7 @@ export function WorkflowCanvasInner({
               onAutoLayout={handleAutoLayout}
             />
 
-            {showMinimap ? (
-              <MiniMap position="bottom-right" className="mb-4! mr-4! rounded-lg!" />
-            ) : null}
+            {showMinimap && minimap ? minimap : null}
           </ReactFlow>
         </WorkflowCanvasProvider>
 
@@ -394,6 +423,13 @@ export function WorkflowCanvasInner({
             setWorkflow={setWorkflow}
             syncFromFlow={syncFromFlow}
             onClose={() => setShowJson(false)}
+          />
+        ) : null}
+        {jsonInspector ? (
+          <WorkflowJsonInspectorPanel
+            title={jsonInspector.title}
+            value={jsonInspector.value}
+            onClose={() => setJsonInspector(null)}
           />
         ) : null}
       </div>

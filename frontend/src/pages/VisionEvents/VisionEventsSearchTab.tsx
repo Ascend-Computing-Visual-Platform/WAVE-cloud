@@ -1,9 +1,10 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { EmptyStateHero } from "@/components/ui/EmptyStateHero";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { VisionEventsChipFilter } from "./VisionEventsM3";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ve } from "./visionEventsUiClasses";
 
 export function VisionEventsSearchTab({
@@ -13,21 +14,19 @@ export function VisionEventsSearchTab({
   useCase: VisionUseCase;
   onSendEvents: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const eventCount = useCase.eventCount;
   const hasEvents = eventCount > 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
-        className={cn(
-          "flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3 md:px-6",
-          ve.outline,
-        )}
+        className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-3 md:px-6"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <VisionEventsChipFilter
-            label="添加筛选"
-            onClick={() => notifyComingSoon("事件筛选")}
+            label="筛选"
+            onClick={() => {}}
           />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -36,8 +35,8 @@ export function VisionEventsSearchTab({
             variant="tonal"
             size="icon-sm"
             className="rounded-full text-muted-foreground"
-            title="刷新事件"
-            onClick={() => notifyComingSoon("刷新事件")}
+            title={t("tips.refresh")}
+            onClick={() => {}}
           >
             <i className="far fa-arrows-rotate text-xs" aria-hidden />
           </Button>
@@ -52,26 +51,28 @@ export function VisionEventsSearchTab({
           )}
         >
           <div className={cn("shrink-0 border-b px-4 py-2", ve.outline)}>
-            <span className={ve.label}>约 {eventCount} 条事件</span>
+            <span className={ve.label}>共 {eventCount} 条事件</span>
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
             {hasEvents ? (
-              <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+              <ScrollAreaFill className="min-h-0 flex-1">
+                <ul className="p-2">
                 <li
                   className={cn(
                     "rounded-[var(--radius-sm)] px-3 py-2 text-sm text-muted-foreground",
                     "hover:bg-[var(--state-hover)]",
                   )}
                 >
-                  事件列表待 API 对接
+                  通过 API 发送的事件
                 </li>
               </ul>
+              </ScrollAreaFill>
             ) : (
               <EmptyStateHero
                 icon="far fa-inbox"
-                title="尚无事件"
+                title={t("tips.noEventsYet")}
                 titleClassName={ve.titleSm}
-                description="向此用例发送事件后，它们会显示在左侧列表中。"
+                description="通过 API 发送事件后将在此处显示"
                 descriptionClassName={ve.body}
                 className="flex-1"
                 action={
@@ -94,7 +95,7 @@ export function VisionEventsSearchTab({
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-background">
           <EmptyStateHero
             icon="far fa-hand-pointer"
-            title="选择一条事件以查看详情"
+            title={t("tips.selectEventForDetail")}
             titleClassName={ve.body}
             className="py-12"
           />

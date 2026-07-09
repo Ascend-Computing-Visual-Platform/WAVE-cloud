@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { openProductFeedback } from "@/lib/uiFeedback";
 import { PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/stores/chatStore";
 import { useWorkflowStore } from "@/stores/workflowStore";
@@ -29,7 +29,7 @@ export function WorkflowEditorPage() {
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const clearMessages = useChatStore((s) => s.clearMessages);
 
-  const { loading, workflowName, setWorkflowName } = useWorkflowEditorLoad(workflowUrl);
+  const { loading, workflowName, setWorkflowName, folderId } = useWorkflowEditorLoad(workflowUrl);
 
   const [mobileTab, setMobileTab] = useState<"chat" | "assets">("assets");
   const [configureOpen, setConfigureOpen] = useState(false);
@@ -62,7 +62,7 @@ export function WorkflowEditorPage() {
     <div className="h-[100dvh] w-full overflow-hidden bg-background md:h-full">
       <div className="flex h-full w-full flex-col md:flex-row">
         {/* Mobile top sticky bar */}
-        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between border-b border-border bg-background px-3 py-2">
+        <div className="sticky top-0 z-20 hidden flex-shrink-0 items-center justify-between bg-background px-3 py-2">
           <div className="flex items-center gap-3">
             <Button
               type="button"
@@ -100,19 +100,7 @@ export function WorkflowEditorPage() {
             className="mb-4 flex-shrink-0"
             aria-label={`${PRODUCT_NAME} Home`}
           >
-            <img
-              src="/images/logomark-purple.svg"
-              alt={PRODUCT_NAME}
-              className="h-6 w-6"
-              onError={(e) => {
-                const t = e.currentTarget;
-                t.style.display = "none";
-                const fallback = document.createElement("span");
-                fallback.className = "text-sm font-bold text-primary";
-                fallback.textContent = PRODUCT_NAME.charAt(0);
-                t.parentElement?.appendChild(fallback);
-              }}
-            />
+            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
           <div className="flex flex-col items-center gap-4">
             <Button
@@ -146,7 +134,7 @@ export function WorkflowEditorPage() {
         {/* Chat sidebar (collapsible) */}
         <div
           className={cn(
-            "relative flex min-h-0 flex-col border-gray-200 bg-white md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
+            "relative flex min-h-0 flex-col border-[var(--outline-variant)] bg-card md:transition-[width,opacity] md:duration-300 md:ease-in-out dark:border-border dark:bg-background",
             sidebarOpen
               ? "hidden min-h-0 opacity-100 md:flex md:w-[420px] md:shrink-0 md:border-r"
               : "hidden overflow-hidden opacity-0 md:flex md:w-0 md:min-w-0",
@@ -188,64 +176,57 @@ export function WorkflowEditorPage() {
             aria-label={t("home")}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
           >
-            <img
-              src="/images/logomark-purple.svg"
-              alt={PRODUCT_NAME}
-              className="h-6 w-6"
-              onError={(e) => {
-                const t = e.currentTarget;
-                t.style.display = "none";
-                const fallback = document.createElement("span");
-                fallback.className = "text-sm font-bold text-primary";
-                fallback.textContent = PRODUCT_NAME.charAt(0);
-                t.parentElement?.appendChild(fallback);
-              }}
-            />
+            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-lg"
             aria-label={t("newChat")}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={handleNewChat}
           >
             <i className="far fa-plus text-base" />
-          </button>
+          </Button>
           <div className="flex min-w-0 flex-1 items-center rounded-[var(--radius-lg)] bg-muted p-1">
-            <button
+            <Button
               type="button"
+              variant={mobileTab === "chat" ? "secondary" : "ghost"}
+              size="sm"
               className={cn(
-                "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
-                mobileTab === "chat"
-                  ? "workflow-segment-active"
-                  : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                "h-10 min-w-0 flex-1 rounded-[var(--radius-md)] px-3",
+                mobileTab !== "chat" && "text-muted-foreground",
               )}
               onClick={() => setMobileTab("chat")}
             >
               <i className="far fa-message shrink-0 text-xs" />
               {t("chat")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={mobileTab === "assets" ? "secondary" : "ghost"}
+              size="sm"
               className={cn(
-                "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
-                mobileTab === "assets"
-                  ? "workflow-segment-active"
-                  : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                "h-10 min-w-0 flex-1 rounded-[var(--radius-md)] px-3",
+                mobileTab !== "assets" && "text-muted-foreground",
               )}
               onClick={() => setMobileTab("assets")}
             >
               <i className="far fa-table-cells shrink-0 text-xs" />
               {t("assets")}
-            </button>
+            </Button>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-lg"
               aria-label={t("chatHistory")}
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               onClick={handleConversationHistory}
             >
               <i className="far fa-clock-rotate-left text-base" />
-            </button>
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -266,6 +247,7 @@ export function WorkflowEditorPage() {
         urlSlug={workflowUrl}
         workflowName={workflowName}
         workspaceUrlPrefix={`${window.location.origin}/workflows/`}
+        currentFolderId={folderId}
         onSaved={({ name }) => setWorkflowName(name)}
       />
 

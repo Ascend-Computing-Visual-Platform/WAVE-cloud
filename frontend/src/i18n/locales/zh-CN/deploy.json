@@ -1,0 +1,76 @@
+{
+  "title": "部署",
+  "tabs": {
+    "overview": "概览",
+    "dedicated": "专属部署",
+    "batch": "批处理",
+    "edge": "边缘设备"
+  },
+  "columns": {
+    "name": "名称",
+    "status": "状态",
+    "editedAt": "编辑时间",
+    "type": "类型",
+    "container": "容器",
+    "version": "版本",
+    "updatedAt": "更新时间",
+    "notify": "通知",
+    "workflow": "工作流",
+    "actions": "操作"
+  },
+  "status": {
+    "running": "运行中",
+    "paused": "已暂停",
+    "stopped": "已停止"
+  },
+  "editedAt": {
+    "today": "今天",
+    "oneDayAgo": "约 1 天前",
+    "daysAgo": "约 {{count}} 天前"
+  },
+  "overview": {
+    "hourlyUpdate": "每小时更新",
+    "successRuns": "成功运行次数",
+    "noData": "暂无数据",
+    "helpBanner": "不确定该选哪种部署方式？",
+    "askAgent": "询问 WAVE Agent",
+    "serverlessTitle": "Serverless API",
+    "serverlessDesc": "GPU 推理，一次 API 调用即可运行所有模型与工作流。",
+    "dedicatedTitle": "专属部署",
+    "dedicatedDesc": "为你的工作负载提供私有云服务器。",
+    "batchTitle": "批处理",
+    "batchDesc": "通过应用、CLI 或代码处理大批量数据。",
+    "deployed": "已部署",
+    "notDeployed": "尚未部署",
+    "docs": "文档",
+    "newDeploy": "新建部署",
+    "deployAction": "部署",
+    "loading": "加载中…",
+    "noWorkflows": "暂无工作流，请先创建工作流",
+    "noDeployedProjects": "暂无已部署项目（后端尚未记录部署状态）",
+    "loadFailed": "加载部署数据失败",
+    "keyCreated": "API Key 已创建并复制到剪贴板",
+    "keyCreateFailed": "创建 Key 失败"
+  },
+  "dedicated": {
+    "description": "在专用云基础设施上运行你的模型：",
+    "feature1": "为高吞吐量工作负载提供全托管云机器",
+    "feature2": "专属于你的计算资源分配",
+    "notice": "专属部署可在 Premium 试用版中使用，免费试用 14 天。",
+    "startTrial": "开始 14 天试用",
+    "viewPricing": "查看定价"
+  },
+  "batch": {
+    "title": "批处理",
+    "description": "通过工作流对大批量图像或视频进行高性价比批量推理。",
+    "comingSoon": "批处理部署即将推出",
+    "comingSoonDesc": "批量推理功能正在开发中，届时可通过 API / CLI / 界面提交大批量任务。敬请期待。"
+  },
+  "edge": {
+    "title": "边缘设备",
+    "description": "将模型部署到 NVIDIA Jetson，在边缘运行推理。",
+    "comingSoon": "边缘设备部署即将推出",
+    "comingSoonDesc": "边缘设备管理功能正在开发中，敬请期待。"
+  },
+  "contactSales": "联系销售"
+}

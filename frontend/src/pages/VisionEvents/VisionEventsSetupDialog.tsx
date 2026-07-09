@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { createVisionUseCase, type VisionUseCase } from "./visionEventsStorage";
 import { VisionEventsSendEventsStep } from "./VisionEventsSendEventsStep";
@@ -91,7 +92,7 @@ export function VisionEventsSetupDialog({
           <i className="fas fa-times text-sm" aria-hidden />
         </Button>
 
-        <div className="flex shrink-0 items-center gap-3 border-b border-border py-4 pl-6 pr-12">
+        <div className="flex shrink-0 items-center gap-3 py-4 pl-6 pr-12">
           <div className="flex items-center gap-1.5" aria-hidden>
             {STEPS.map((_, i) => (
               <span
@@ -108,7 +109,7 @@ export function VisionEventsSetupDialog({
           </DialogTitle>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <ScrollAreaFill className="min-h-0 flex-1">
           <div className="flex flex-col gap-4 px-6 pb-6 pt-4">
             {step === 0 ? (
               <>
@@ -135,7 +136,7 @@ export function VisionEventsSetupDialog({
               <VisionEventsSendEventsStep useCaseName={useCaseName} />
             )}
           </div>
-        </div>
+        </ScrollAreaFill>
 
         <div className="flex w-full shrink-0 items-center gap-2 border-t border-border px-6 py-4">
           {step > 0 ? (

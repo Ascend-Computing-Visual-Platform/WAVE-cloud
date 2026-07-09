@@ -1,20 +1,22 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/Chip";
+import { Chip } from "@/components/ui/chip";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { notifyComingSoon } from "@/lib/uiFeedback";
 import {
   deleteWorkflowVersion,
   formatDraftSavedDetail,
   formatDraftSavedTitle,
   getWorkflowVersions,
+  hydrateWorkflowVersions,
   WORKFLOW_HISTORY_VISIBLE_LIMIT,
   type WorkflowVersionEntry,
 } from "./workflowVersionHistory";
@@ -36,6 +38,13 @@ export function WorkflowHistoryPanel({
   const { t: tc } = useTranslation("common");
   const [tab, setTab] = useState<TabId>("versions");
   const [versionTick, setVersionTick] = useState(0);
+
+  // Hydrate workflow versions from backend on mount
+  useEffect(() => {
+    void hydrateWorkflowVersions(workflowUrl).then(() => {
+      setVersionTick((n) => n + 1);
+    });
+  }, [workflowUrl]);
 
   const allVersions = useMemo(
     () => getWorkflowVersions(workflowUrl),
@@ -68,7 +77,7 @@ export function WorkflowHistoryPanel({
           <button
             type="button"
             className="ml-2 cursor-pointer"
-            onClick={() => notifyComingSoon(t("upgradePlan"))}
+            onClick={() => toast.info(`${t("upgradePlan")} - 功能开发中`)}
           >
             <Chip
               color="muted"
@@ -90,7 +99,7 @@ export function WorkflowHistoryPanel({
       </div>
 
       <div
-        className="flex border-b border-border px-4"
+        className="flex px-4"
         role="tablist"
         aria-orientation="horizontal"
       >
@@ -113,7 +122,8 @@ export function WorkflowHistoryPanel({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {tab === "versions" ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4" role="tabpanel">
+          <ScrollAreaFill className="flex min-h-0 flex-1 flex-col" role="tabpanel">
+            <div className="flex flex-col p-4">
             {visibleVersions.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noSavedVersions")}</p>
             ) : (
@@ -160,14 +170,15 @@ export function WorkflowHistoryPanel({
                   type="button"
                   size="sm"
                   className="gap-1.5"
-                  onClick={() => notifyComingSoon(t("upgradePlan"))}
+                  onClick={() => toast.info(`${t("upgradePlan")} - 功能开发中`)}
                 >
                   <i className="far fa-arrow-up text-xs" aria-hidden />
                   {tc("upgrade")}
                 </Button>
               </div>
             </div>
-          </div>
+            </div>
+          </ScrollAreaFill>
         ) : null}
       </div>
     </div>

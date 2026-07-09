@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.storage_local import write_local_file
+
 
 def test_jobs_require_auth(client: TestClient) -> None:
     assert client.get("/api/jobs").status_code == 401
@@ -57,6 +59,38 @@ def test_create_list_migrate_job(
         json={},
     )
     assert again.status_code == 409
+
+
+def test_list_job_checkpoints_local_fallback(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "cloud checkpoints"},
+    )
+    job_id = created.json()["data"]["id"]
+
+    empty = client.get(f"/api/jobs/{job_id}/checkpoints", headers=auth_headers)
+    assert empty.status_code == 200
+    empty_data = empty.json()["data"]
+    assert empty_data["prefix"] == f"wave/jobs/{job_id}/checkpoints"
+    assert empty_data["storage"] == "local"
+    assert empty_data["checkpoints"] == []
+
+    write_local_file(
+        f"wave/jobs/{job_id}/checkpoints/latest.pth",
+        b"checkpoint",
+        "application/octet-stream",
+    )
+    listed = client.get(f"/api/jobs/{job_id}/checkpoints", headers=auth_headers)
+    assert listed.status_code == 200
+    checkpoints = listed.json()["data"]["checkpoints"]
+    assert len(checkpoints) == 1
+    assert checkpoints[0]["filename"] == "latest.pth"
+    assert checkpoints[0]["uri"] == f"local://wave/jobs/{job_id}/checkpoints/latest.pth"
+    assert checkpoints[0]["size"] == len(b"checkpoint")
+    assert checkpoints[0]["is_latest"] is True
 
 
 def test_patch_job_status(client: TestClient, auth_headers: dict[str, str]) -> None:
@@ -129,6 +163,10 @@ def test_jobs_isolated_per_user(client: TestClient) -> None:
         client.post(
             f"/api/jobs/{job_id}/migrate", headers=b_headers, json={}
         ).status_code
+        == 404
+    )
+    assert (
+        client.get(f"/api/jobs/{job_id}/checkpoints", headers=b_headers).status_code
         == 404
     )
 

@@ -43,10 +43,11 @@ backend/
 │   ├── db_models.py      # ORM
 │   ├── dependencies.py   # Bearer → User、Agent 令牌校验
 │   ├── auth_utils.py
-│   ├── logging.py        # structlog 结构化日志初始化
+│   ├── logging.py        # structlog 结构化日志初始化（文件滚动 + DB 批量写入）
+│   ├── slug_utils.py     # slug 规范化与工作区内唯一随机后缀
 │   ├── storage_local.py  # 本地 data/files
 │   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
-│   └── services/         # oidc, obs, codearts, jobs
+│   └── services/         # oidc, obs, codearts, jobs, workspaces, projects
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
 ├── Dockerfile            # 开发用（uvicorn）
@@ -95,7 +96,7 @@ backend/
 | GET | `/api/workflows/{url_slug}` | 返回 JSON spec；无记录时默认 inputs/steps/outputs |
 | POST | `/api/workflows/{url_slug}` | Body: `{ spec, name? }` 持久化到 `saved_workflows` |
 
-ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_models.py`）。lifespan 中 `create_all` + `ensure_saved_workflows_schema`；生产建议 W8 起 Alembic。
+ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWorkflow`（见 `db_models.py`）。lifespan 中 `create_all` + `ensure_saved_workflows_schema`；生产建议 W8 起 Alembic（含 `project_folders` 嵌套文件夹迁移）。
 
 ## 完整端点表
 
@@ -126,11 +127,14 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
 | POST | `/api/jobs/` | Bearer | 创建训练任务 |
 | GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
+| GET | `/api/jobs/{job_id}/checkpoints` | Bearer | 列出该任务 checkpoint 对象（OBS 前缀或本地 fallback） |
 | PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
 | POST | `/api/jobs/{job_id}/start` | Bearer | 控制面：标记本地任务 `running`（不启训练进程） |
 | POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
 | POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
 | POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |
+| GET | `/api/deploy/cloud/status` | Bearer | 后端 B 华为云 OBS / STS / ModelArts / SWR / FunctionGraph 就绪状态 |
+| POST | `/api/deploy/cloud/sts` | Bearer | STS 临时凭证契约；当前安全返回 `501`，不下发 AK/SK |
 | POST | `/api/model/dsl/translate` | **无** | DSL → stub PyTorch |
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
@@ -138,9 +142,13 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | GET | `/api/copilot/sessions` | Bearer | Copilot 会话列表 |
 | POST | `/api/copilot/sessions` | Bearer | 创建会话（可选 `goal`） |
 | GET | `/api/copilot/sessions/{id}` | Bearer | 会话详情（含 `pipeline_config`、待审批） |
+| PATCH | `/api/copilot/sessions/{id}` | Bearer | 重命名会话（`goal_text`） |
+| DELETE | `/api/copilot/sessions/{id}` | Bearer | 删除会话 |
 | POST | `/api/copilot/sessions/{id}/messages` | Bearer | 发送消息，运行 LangGraph 一轮 |
 | POST | `/api/copilot/sessions/{id}/messages/stream` | Bearer | 同上，SSE 流式事件 |
 | POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
+| GET | `/api/copilot/llm/status` | Bearer | LLM 配置与 Provider 列表 |
+| POST | `/api/copilot/llm/test` | Bearer | 探测 LLM 连通性 |
 | GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认）；含 `plan_tier` |
 | GET | `/api/workspaces/{slug}/tier` | Bearer | 档位 + `workspace_tier_config` + `upgrade_url` |
 | PATCH | `/api/workspaces/{slug}/tier` | Bearer admin | 切换 `standard` / `business`（降级冲突 409） |
@@ -148,8 +156,17 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`SavedWorkflow`（见 `db_mo
 | GET | `/api/workspaces/{slug}/usage` | Bearer | 本月额度用量（Copilot 会话 + 训练任务计数） |
 | GET | `/api/workspaces/{slug}/members` | Bearer | 成员列表 |
 | POST | `/api/workspaces/{slug}/members` | Bearer | 按用户名邀请成员 |
-| GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站（软删除的工作流） |
-| POST | `/api/workspaces/{slug}/trash/{type}/{id}/restore` | Bearer | 从回收站恢复 |
+| DELETE | `/api/workspaces/{slug}` | Bearer admin | 永久删除工作区及 scoped 资源 |
+| GET | `/api/workspaces/{slug}/trash` | Bearer | 回收站：`type` 为 `workflow`（`deleted_at`）或 `project`（`archived_at`），按删除时间倒序 |
+| POST | `/api/workspaces/{slug}/trash/{item_type}/{item_id}/restore` | Bearer | 恢复回收站项；`item_type` 支持 `workflow`、`project` |
+| DELETE | `/api/workspaces/{slug}/trash/{item_type}/{item_id}` | Bearer | 永久删除回收站项（purge） |
+| GET | `/api/workspaces/{slug}/projects/folders` | Bearer | 列出文件夹（`?parent=` 按父 slug 过滤，缺省为根级） |
+| GET | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 文件夹详情 |
+| POST | `/api/workspaces/{slug}/projects/folders` | Bearer | 创建文件夹（支持 `parent_slug` / `parent_id`） |
+| PUT | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 更新文件夹名称/描述/排序 |
+| DELETE | `/api/workspaces/{slug}/projects/folders/{folder_slug}` | Bearer | 删除文件夹；body `project_action`: `move_to_parent`（项目与子文件夹上移）或 `archive`（归档子树内全部项目并删除子文件夹） |
+| GET | `/api/workspaces/{slug}/projects` | Bearer | 项目列表；无 `group` 时仅根级（`folder_id IS NULL`）；`?group={folder_slug}` 为文件夹内项目 |
+| POST | `/api/logs/report` | 无 / Bearer | 前端错误上报；查询见 `GET /api/logs/`（需登录） |
 | GET | `/api/workspaces/{slug}/teams/{team_slug}` | Bearer | 团队详情 |
 | GET/POST | `/api/workspaces/{slug}/teams/{team_slug}/members` | Bearer | 团队成员 |
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
@@ -367,6 +384,8 @@ logger.info("user_login", user_id=123, provider="local")
 ```
 
 **请求日志中间件**自动记录每个请求的方法、路径、状态码和耗时（ms）。轮询端点（如 `GET /api/jobs`）的日志被过滤。
+
+**持久化**：`data/logs/` 下 `app.log` / `error.log` / `access.log`（按大小滚动）；WARNING+ 异步写入 `system_logs` 表（`ensure_system_logs_schema`）。项目/团队 slug 冲突时使用 `{base}-{12位随机}`，不再使用 `-1`、`-2` 序号后缀。
 
 ## 生产部署
 

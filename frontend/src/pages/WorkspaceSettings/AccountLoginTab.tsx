@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
+import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -34,6 +35,8 @@ export function AccountLoginTab() {
   const [avatarUrl, setAvatarUrl] = useState(localStorage.getItem("avatar_url"));
   const [email, setEmail] = useState(localStorage.getItem("user_email"));
   const provider = authProviderLabel();
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,14 +86,14 @@ export function AccountLoginTab() {
 
   return (
     <div className="w-full p-6 pb-10 md:px-8">
-      <Card className="gap-6">
+      <Card>
         <CardHeader>
           <h2 className="text-lg font-semibold text-foreground">{t("yourProfile")}</h2>
           <p className="text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-6">
-          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] border border-border bg-muted p-4 md:px-5">
+          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container)]  p-4 md:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {avatarUrl ? (
                 <img
@@ -118,7 +121,7 @@ export function AccountLoginTab() {
             </Button>
           </div>
 
-          <section className="flex flex-col gap-3 border-t border-border pt-4">
+          <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
             <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("modifyAccount")}</h3>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -126,7 +129,7 @@ export function AccountLoginTab() {
                 variant="outline"
                 size="sm"
                 className="gap-2"
-                onClick={() => notifyComingSoon(t("changeEmail"))}
+                onClick={() => setChangeEmailOpen(true)}
               >
                 <i className="far fa-envelope" aria-hidden />
                 {t("changeEmail")}
@@ -136,7 +139,7 @@ export function AccountLoginTab() {
                 variant="outline"
                 size="sm"
                 className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => notifyComingSoon(t("deleteAccount"))}
+                onClick={() => setDeleteAccountOpen(true)}
               >
                 <i className="far fa-user-slash" aria-hidden />
                 {t("deleteAccount")}
@@ -144,7 +147,7 @@ export function AccountLoginTab() {
             </div>
           </section>
 
-          <section className="flex flex-col gap-3 border-t border-border pt-4">
+          <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
             <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
             <div className="flex items-start gap-3">
               <input
@@ -162,6 +165,9 @@ export function AccountLoginTab() {
           </section>
         </CardContent>
       </Card>
+
+      <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
+      <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
     </div>
   );
 }

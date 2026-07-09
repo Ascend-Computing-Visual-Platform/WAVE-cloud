@@ -11,6 +11,11 @@
 |------|------|
 | `backend/app/copilot/` | LangGraph 图、节点、checkpointer、runner |
 | `backend/app/copilot/graph.py` | `StateGraph` 定义与 `compile` |
+| `backend/app/copilot/llm.py` | 统一 LLM 接口（OpenAI 兼容） |
+| `backend/app/copilot/llm_providers.py` | Provider 预设（openai / mimo / mimo_cn / custom） |
+| `backend/app/copilot/intent_keywords.py` | 工作流/流水线意图关键词共享表 |
+| `backend/app/copilot/nodes/chat.py` | 通用对话节点 |
+| `backend/app/copilot/nodes/workflow.py` | 工作流创建/列表/执行节点 |
 | `backend/app/copilot/runner.py` | 消息轮次、审批恢复、SSE 事件 |
 | `backend/app/copilot/tools/registry.py` | Tool 风险分级 |
 | `backend/app/copilot/tools/scripts.py` | 白名单脚本执行 |
@@ -21,7 +26,10 @@
 | `backend/app/db_models.py` | `CopilotSession` / `CopilotMessage` / `CopilotPendingAction` |
 | `backend/scripts/copilot/` | 白名单脚本与 `manifest.yaml` |
 | `backend/tests/test_copilot_api.py` | Copilot API pytest |
+| `backend/tests/test_copilot_intent.py` | 意图分类与图路由 pytest |
+| `backend/tests/test_copilot_llm.py` | LLM Provider pytest |
 | `backend/tests/test_copilot_tools.py` | Tool / 脚本 pytest |
+| `backend/scripts/copilot/test_llm.py` | LLM 连接 CLI 自检 |
 | `frontend/src/pages/Copilot.tsx` | AI 助手页面 |
 | `frontend/src/api/copilot.ts` | 前端 API + SSE |
 | `frontend/src/components/copilot/` | `ApprovalCard`、`PlanCard` |
@@ -75,21 +83,29 @@ flowchart TB
 Copilot 运行在 **FastAPI 控制面进程内**（不单独拆微服务）。一次用户消息触发 LangGraph 一轮遍历；高风险步骤在节点内 `interrupt()`，持久化 `copilot_pending_actions`，用户 `approve` 后 `Command(resume=...)` 继续。
 
 ```mermaid
-flowchart LR
+flowchart TB
   Intent[intent_parser]
   Plan[planner]
+  Chat[chat]
+  WF[workflow]
   DS[dataset]
   MC[model_config]
   CP[compression]
   TR[train]
   DP[deploy]
-  Intent --> Plan --> DS --> MC --> CP --> TR --> DP
+  Intent --> Plan
+  Plan -->|chat| Chat
+  Plan -->|workflow| WF
+  Plan -->|pipeline| DS
+  DS --> MC --> CP --> TR --> DP
 ```
 
 | 节点 | 文件 | 行为（当前实现） |
 |------|------|------------------|
-| `intent_parser` | `nodes/intent.py` | 启发式解析用户句：epoch、是否云端/压缩关键词 |
-| `planner` | `nodes/planner.py` | 生成步骤列表 `dataset → model_config → compression? → train → deploy?` |
+| `intent_parser` | `nodes/intent.py` | 分类 `chat` / `pipeline` / `workflow`；解析 epoch、云端/压缩关键词 |
+| `planner` | `nodes/planner.py` | 按 `intent_type` 生成步骤：对话无步骤；工作流仅 `workflow`；流水线 `dataset → … → train → deploy?` |
+| `chat` | `nodes/chat.py` | LLM 通用对话；无 LLM 时返回引导文案 |
+| `workflow` | `nodes/workflow.py` | 列出/创建/执行工作流；创建时可 LLM 生成 WorkflowSpec |
 | `dataset` | `nodes/dataset.py` | `list_datasets`，默认选最新数据集 |
 | `model_config` | `nodes/model_config.py` | 生成最小 DSL → `validate_workflow` / `translate_dsl`（stub） |
 | `compression` | `nodes/compression.py` | 写入 `CompressionConfig` 占位（不执行真实压缩） |
@@ -98,7 +114,7 @@ flowchart LR
 
 **Checkpointer**：`langgraph.checkpoint.sqlite.SqliteSaver`，默认文件 `backend/data/copilot_checkpoints.db`（`Settings.copilot_checkpoint_path()`）。线程 ID 使用 `CopilotSession.graph_thread_id`。
 
-**LLM**：`copilot/llm.py` 提供 OpenAI 兼容 `ChatOpenAI`；未配置 `OPENAI_API_KEY` 时返回 `None`，各节点仍可用规则逻辑跑通演示闭环。
+**LLM**：`copilot/llm.py` + `llm_providers.py` 提供 OpenAI 兼容多 Provider（`COPILOT_LLM_PROVIDER`：`openai` \| `mimo` \| `mimo_cn` \| `custom`）。未配置 `OPENAI_API_KEY` 时 `llm_available()` 为 false，流水线/工作流节点仍可用规则逻辑跑通演示闭环。诊断：`GET /api/copilot/llm/status`、`POST /api/copilot/llm/test`。
 
 ---
 
@@ -138,9 +154,13 @@ flowchart LR
 | GET | `/api/copilot/sessions` | 当前用户会话列表 |
 | POST | `/api/copilot/sessions` | 创建会话，body: `{ "goal": "可选首句" }` |
 | GET | `/api/copilot/sessions/{id}` | 详情：消息、`pipeline_config`、`pending_action` |
+| PATCH | `/api/copilot/sessions/{id}` | 重命名会话（`goal_text`） |
+| DELETE | `/api/copilot/sessions/{id}` | 删除会话 |
 | POST | `/api/copilot/sessions/{id}/messages` | 发送消息，同步跑图一轮 |
 | POST | `/api/copilot/sessions/{id}/messages/stream` | 同上，**SSE** 推送 `plan` / `tool` / `interrupt` / `done` |
 | POST | `/api/copilot/sessions/{id}/approve` | 审批，body: `{ "action_id", "approved", "comment?" }` |
+| GET | `/api/copilot/llm/status` | LLM 配置与 Provider 列表（无密钥） |
+| POST | `/api/copilot/llm/test` | 发送探测 prompt 验证第三方 API 连通性 |
 
 响应仍遵循全局信封 `{ "ok": true, "data": ... }`（见 [backend.md](backend.md)）。
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   Popover,
@@ -7,7 +8,6 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { listActivity, type ActivityItem } from "@/api/activity";
-import { useShellNavStore } from "@/stores/shellNavStore";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
 import { cn, truncateChars } from "@/lib/utils";
@@ -16,7 +16,7 @@ const ACTIVITY_TITLE_MAX = 36;
 const ACTIVITY_STATUS_MAX = 10;
 
 export function ActivityPanel({ compact }: { compact?: boolean }) {
-  const collapsed = useShellNavStore((s) => s.collapsed);
+  const { t } = useTranslation("common");
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -38,7 +38,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   }, []);
 
   const panelClass =
-    "z-50 w-72 rounded-[var(--radius-md)] border border-border bg-popover p-3 text-popover-foreground ";
+    "z-50 w-72 rounded-[var(--radius-md)] bg-[var(--surface-container-highest)] p-3 text-popover-foreground ";
 
   if (compact) {
     return (
@@ -49,35 +49,35 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
             variant="ghost"
             size="icon"
             className="text-muted-foreground"
-            aria-label="活动"
+            aria-label={t("tips.activity")}
           >
             <i className="far fa-bell text-sm" aria-hidden />
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
-          <ActivityList items={items} loading={loading} />
+            <ActivityList items={items} loading={loading} />
         </PopoverContent>
       </Popover>
     );
   }
 
   return (
-    <div className={cn("w-full", !collapsed && "px-1.5")}>
+    <div className="shell-nav-activity-wrap w-full">
       <Popover>
-        <ShellNavTooltip label="活动">
+        <ShellNavTooltip label={t("tips.activity")}>
           <PopoverTrigger asChild>
             <button
               type="button"
-              className={shellNavLinkClass(false, undefined, collapsed)}
-              aria-label="活动"
+              className={shellNavLinkClass(false)}
+              aria-label={t("tips.activity")}
             >
               <i className={shellNavItemIconClass("fa-bell")} aria-hidden />
-              <span className={shellNavItemLabelClass}>活动</span>
+              <span className={shellNavItemLabelClass}>{t("tips.activity")}</span>
             </button>
           </PopoverTrigger>
         </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
-          <ActivityList items={items} loading={loading} />
+            <ActivityList items={items} loading={loading} />
         </PopoverContent>
       </Popover>
     </div>

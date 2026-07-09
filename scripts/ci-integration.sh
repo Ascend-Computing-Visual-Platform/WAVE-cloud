@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 与 .github/workflows/ci.yml 中 frontend / backend-test job 对齐（不含 pre-commit 自身）。
+# 与 .github/workflows/ci.yml 中 frontend / backend-test job 对齐。
+# CI 不在 pre-commit job 内调用本脚本；本地由 pre-push hook 或 ci-local.sh 使用。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

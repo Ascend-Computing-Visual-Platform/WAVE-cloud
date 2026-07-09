@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
 import type { Edge, Node } from "@xyflow/react";
+import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 
 export type FlowSnapshot = { nodes: Node<RFNodeData>[]; edges: Edge[] };
 
 export function useWorkflowCanvasHistory(
-  nodes: Node<RFNodeData>[],
-  edges: Edge[],
+  _nodes: Node<RFNodeData>[],
+  _edges: Edge[],
   syncFromFlow: (nodes: Node<RFNodeData>[], edges: Edge[]) => void,
 ) {
   const [past, setPast] = useState<FlowSnapshot[]>([]);
@@ -14,11 +15,12 @@ export function useWorkflowCanvasHistory(
 
   const commitFlow = useCallback(
     (nextNodes: Node<RFNodeData>[], nextEdges: Edge[]) => {
-      setPast((p) => [...p.slice(-49), { nodes, edges }]);
+      const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
+      setPast((p) => [...p.slice(-49), { nodes: curNodes, edges: curEdges }]);
       setFuture([]);
       syncFromFlow(nextNodes, nextEdges);
     },
-    [nodes, edges, syncFromFlow],
+    [syncFromFlow],
   );
 
   const restoreFlow = useCallback(
@@ -31,18 +33,20 @@ export function useWorkflowCanvasHistory(
   const undo = useCallback(() => {
     if (!past.length) return;
     const prev = past[past.length - 1];
+    const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
     setPast((p) => p.slice(0, -1));
-    setFuture((f) => [{ nodes, edges }, ...f]);
-    restoreFlow(prev);
-  }, [past, nodes, edges, restoreFlow]);
+    setFuture((f) => [{ nodes: curNodes, edges: curEdges }, ...f]);
+    restoreFlow(prev!);
+  }, [past, restoreFlow]);
 
   const redo = useCallback(() => {
     if (!future.length) return;
     const next = future[0];
+    const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
     setFuture((f) => f.slice(1));
-    setPast((p) => [...p, { nodes, edges }]);
-    restoreFlow(next);
-  }, [future, nodes, edges, restoreFlow]);
+    setPast((p) => [...p, { nodes: curNodes, edges: curEdges }]);
+    restoreFlow(next!);
+  }, [future, restoreFlow]);
 
   const clearHistory = useCallback(() => {
     setPast([]);

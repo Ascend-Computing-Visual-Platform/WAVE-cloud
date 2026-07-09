@@ -1,0 +1,67 @@
+"""ORM 模型按领域拆分；通过 app.db_models facade 保持向后兼容。"""
+
+from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
+from app.models._base import _uuid
+from app.models.copilot import (
+    CopilotMessage,
+    CopilotPendingAction,
+    CopilotSession,
+)
+from app.models.dataset import AnnotationTask, Dataset, DatasetImage
+from app.models.ml import CodeArtsBinding, ModelFile, TrainingJob
+from app.models.project import (
+    FolderPermission,
+    Project,
+    ProjectCollaborator,
+    ProjectFolder,
+    ProjectVersion,
+)
+from app.models.system import SystemLog, UserPreference
+from app.models.team import Team, TeamMember, TeamProjectPermission
+from app.models.user import OAuthAccount, User
+from app.models.workflow import SavedWorkflow
+from app.models.workspace import (
+    CustomRole,
+    LLMProvider,
+    Workspace,
+    WorkspaceInvite,
+    WorkspaceMember,
+    WorkspaceTier,
+    WorkspaceTierConfig,
+)
+
+__all__ = [
+    "_uuid",
+    "AgentActionProposal",
+    "AgentSession",
+    "AnnotationTask",
+    "CodeArtsBinding",
+    "CopilotMessage",
+    "CopilotPendingAction",
+    "CopilotSession",
+    "CustomRole",
+    "Dataset",
+    "DatasetImage",
+    "ExecutorRegistration",
+    "FolderPermission",
+    "LLMProvider",
+    "ModelFile",
+    "OAuthAccount",
+    "Project",
+    "ProjectCollaborator",
+    "ProjectFolder",
+    "ProjectVersion",
+    "SavedWorkflow",
+    "SystemLog",
+    "Team",
+    "TeamMember",
+    "TeamProjectPermission",
+    "TrainingJob",
+    "User",
+    "UserPreference",
+    "Workspace",
+    "WorkspaceInvite",
+    "WorkspaceMember",
+    "WorkspaceTier",
+    "WorkspaceTierConfig",
+]

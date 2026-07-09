@@ -79,6 +79,22 @@ export async function approveCopilotAction(
   );
 }
 
+export async function renameCopilotSession(sessionId: string, goalText: string): Promise<CopilotSessionSummary> {
+  if (isMockEnabled()) {
+    return { id: sessionId, status: "active", goal_text: goalText, updated_at: new Date().toISOString() };
+  }
+  return unwrapApi(
+    api.patch<ApiEnvelope<CopilotSessionSummary>>(`/copilot/sessions/${sessionId}`, { goal_text: goalText }),
+  );
+}
+
+export async function deleteCopilotSession(sessionId: string): Promise<void> {
+  if (isMockEnabled()) {
+    return;
+  }
+  await unwrapApi(api.delete<ApiEnvelope<{ deleted: true }>>(`/copilot/sessions/${sessionId}`));
+}
+
 export function streamCopilotMessage(
   sessionId: string,
   content: string,

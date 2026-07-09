@@ -1,16 +1,16 @@
+"""工作区 CRUD、套餐、成员与邀请路由。"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.db_models import (
-    Project,
-    SavedWorkflow,
     User,
     Workspace,
     WorkspaceInvite,
@@ -22,12 +22,15 @@ from app.routers._workspace_utils import (
     normalize_slug,
     require_workspace_admin,
     require_workspace_member,
+    require_workspace_owner,
     workspace_counts,
 )
 from app.schemas.workspace import (
     InviteCreate,
     MemberAdd,
+    MemberRoleUpdate,
     WorkspaceCreate,
+    WorkspaceDelete,
     WorkspaceUpdate,
 )
 from app.schemas.workspace_tier import WorkspaceTierConfigUpdate, WorkspaceTierUpdate
@@ -166,6 +169,25 @@ def update_workspace(
     return {"ok": True, "data": _workspace_dict(ws)}
 
 
+@router.delete("/{slug}")
+def delete_workspace_route(
+    slug: str,
+    body: WorkspaceDelete,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_owner(db, ws, user.id)
+    if workspace_service.count_user_workspaces(db, user.id) <= 1:
+        raise HTTPException(status_code=400, detail="无法删除您唯一的工作区")
+    confirmed = body.confirm_name.strip().casefold()
+    if not confirmed or confirmed != ws.display_name.strip().casefold():
+        raise HTTPException(status_code=400, detail="工作区名称不匹配，请重新输入")
+    workspace_service.delete_workspace(db, ws)
+    db.commit()
+    return {"ok": True, "data": {"deleted": True, "slug": slug}}
+
+
 @router.get("/{slug}/tier")
 def get_workspace_tier(
     slug: str,
@@ -295,6 +317,37 @@ def add_member(
     return {"ok": True, "data": added}
 
 
+@router.patch("/{slug}/members/{user_id}")
+def update_member_role(
+    slug: str,
+    user_id: int,
+    body: MemberRoleUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    result = workspace_service.update_member_role(db, ws.id, user_id, body.role)
+    return {"ok": True, "data": result}
+
+
+@router.delete("/{slug}/members/{user_id}")
+def remove_member(
+    slug: str,
+    user_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    if user_id == user.id:
+        raise HTTPException(
+            status_code=400, detail="不能移除自己，请使用离开工作区功能"
+        )
+    workspace_service.remove_member(db, ws.id, user_id)
+    return {"ok": True, "data": {"removed": True, "user_id": user_id}}
+
+
 @router.get("/{slug}/invites")
 def get_invite_link(
     slug: str,
@@ -362,76 +415,3 @@ def join_workspace(
     inv.used_by = user.id
     db.commit()
     return {"ok": True, "data": _workspace_dict(ws)}
-
-
-def _workspace_project_ids(db: Session, workspace_id: int) -> list[int]:
-    rows = (
-        db.execute(select(Project.id).where(Project.workspace_id == workspace_id))
-        .scalars()
-        .all()
-    )
-    return list(rows)
-
-
-@router.get("/{slug}/trash")
-def list_workspace_trash(
-    slug: str,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    ws = get_workspace_by_slug(db, slug)
-    require_workspace_member(db, ws, user.id)
-    project_ids = _workspace_project_ids(db, ws.id)
-    scope = [SavedWorkflow.project_id.is_(None)]
-    if project_ids:
-        scope.append(SavedWorkflow.project_id.in_(project_ids))
-    rows = db.scalars(
-        select(SavedWorkflow)
-        .where(
-            SavedWorkflow.owner_id == user.id,
-            SavedWorkflow.deleted_at.isnot(None),
-            or_(*scope),
-        )
-        .order_by(SavedWorkflow.deleted_at.desc())
-    ).all()
-    items = [
-        {
-            "type": "workflow",
-            "id": r.id,
-            "url_slug": r.url_slug,
-            "name": r.name,
-            "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
-        }
-        for r in rows
-    ]
-    return {"ok": True, "data": {"items": items, "count": len(items)}}
-
-
-@router.post("/{slug}/trash/{item_type}/{item_id}/restore")
-def restore_trash_item(
-    slug: str,
-    item_type: str,
-    item_id: str,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict:
-    ws = get_workspace_by_slug(db, slug)
-    require_workspace_member(db, ws, user.id)
-    if item_type != "workflow":
-        raise HTTPException(status_code=400, detail="不支持的资源类型")
-    row = db.scalar(
-        select(SavedWorkflow).where(
-            SavedWorkflow.id == item_id,
-            SavedWorkflow.owner_id == user.id,
-            SavedWorkflow.deleted_at.isnot(None),
-        )
-    )
-    if not row:
-        raise HTTPException(status_code=404, detail="回收站中未找到该项")
-    project_ids = _workspace_project_ids(db, ws.id)
-    scope = row.project_id is None or row.project_id in project_ids
-    if not scope:
-        raise HTTPException(status_code=403, detail="无权恢复该项")
-    row.deleted_at = None
-    db.commit()
-    return {"ok": True, "data": {"restored": True, "type": item_type, "id": item_id}}

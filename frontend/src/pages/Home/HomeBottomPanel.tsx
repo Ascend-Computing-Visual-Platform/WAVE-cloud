@@ -9,6 +9,49 @@ import { EXAMPLE_SOLUTIONS } from "./exampleSolutions";
 
 type Tab = "conversations" | "examples";
 
+function ExampleCard({
+  example,
+  onSelect,
+}: {
+  example: (typeof EXAMPLE_SOLUTIONS)[number];
+  onSelect: (prompt: string) => void;
+}) {
+  const [imageError, setImageError] = useState(!example.poster);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
+      onClick={() => onSelect(example.prompt)}
+    >
+      <div className="relative aspect-video min-h-0 w-full shrink-0 overflow-hidden rounded-md bg-muted/50">
+        {imageError ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <i className="far fa-image text-3xl text-muted-foreground/40" aria-hidden />
+          </div>
+        ) : (
+          <img
+            src={example.poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+            onError={() => setImageError(true)}
+          />
+        )}
+      </div>
+
+      <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
+        <p className="truncate text-sm font-medium text-foreground">
+          {example.title}
+        </p>
+        <p className="line-clamp-2 break-all text-xs text-muted-foreground">
+          {example.description}
+        </p>
+      </div>
+    </Button>
+  );
+}
+
 export function HomeBottomPanel({
   onExampleSelect,
 }: {
@@ -18,6 +61,8 @@ export function HomeBottomPanel({
   const [tab, setTab] = useState<Tab>("conversations");
   const [sessions, setSessions] = useState<CopilotSessionSummary[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [animKey, setAnimKey] = useState(0);
+  const [animDir, setAnimDir] = useState<1 | -1>(1);
 
   useEffect(() => {
     if (tab !== "conversations") return;
@@ -48,10 +93,19 @@ export function HomeBottomPanel({
     void navigate(`/copilot?session=${encodeURIComponent(id)}`);
   }
 
+  function switchTab(next: Tab) {
+    if (next === tab) return;
+    const tabOrder: Tab[] = ["conversations", "examples"];
+    const dir = tabOrder.indexOf(next) > tabOrder.indexOf(tab) ? 1 : -1;
+    setAnimDir(dir);
+    setAnimKey((k) => k + 1);
+    setTab(next);
+  }
+
   return (
     <div
       className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-[var(--radius-xl)] border border-b-0 border-border/80 bg-card p-4",
+        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-xl bg-card p-4 shadow-[0_-4px_24px_-4px_var(--border)]",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -61,7 +115,7 @@ export function HomeBottomPanel({
             size="xs"
             variant={tab === "conversations" ? "tonal" : "ghost"}
             className="rounded-full px-4"
-            onClick={() => setTab("conversations")}
+            onClick={() => switchTab("conversations")}
           >
             对话记录
           </Button>
@@ -70,7 +124,7 @@ export function HomeBottomPanel({
             size="xs"
             variant={tab === "examples" ? "tonal" : "ghost"}
             className="rounded-full px-4"
-            onClick={() => setTab("examples")}
+            onClick={() => switchTab("examples")}
           >
             示例
           </Button>
@@ -89,66 +143,59 @@ export function HomeBottomPanel({
         ) : null}
       </div>
 
-      <div className="flex min-h-48 flex-col sm:min-h-64">
-        {tab === "examples" && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {EXAMPLE_SOLUTIONS.map((ex) => (
-              <button
-                key={ex.id}
-                type="button"
-                className={cn(
-                  "group flex min-h-0 w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border border-border bg-card p-2 text-left transition-all duration-200",
-                  "hover:bg-[var(--state-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                )}
-                onClick={() => onExampleSelect(ex.prompt)}
-              >
-                <div className="relative aspect-video min-h-0 shrink-0 overflow-hidden rounded-md bg-muted">
-                  <img
-                    src={ex.poster}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                  />
-                </div>
-                <div className="flex flex-col gap-0.5 px-2 py-1">
-                  <p className="truncate text-sm font-medium text-foreground">{ex.title}</p>
-                  <p className="text-xs text-muted-foreground">{ex.description}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+      <div className="relative flex min-h-48 flex-col overflow-hidden sm:min-h-64">
+        <div
+          key={animKey}
+          className={cn(
+            "flex min-h-48 flex-1 flex-col sm:min-h-64",
+            "animate-[tabSlideIn_0.35s_cubic-bezier(0.16,1,0.3,1)_both]",
+          )}
+          style={{ "--tab-dir": animDir } as React.CSSProperties}
+        >
+          {tab === "examples" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {EXAMPLE_SOLUTIONS.map((ex) => (
+                <ExampleCard
+                  key={ex.id}
+                  example={ex}
+                  onSelect={onExampleSelect}
+                />
+              ))}
+            </div>
+          )}
 
-        {tab === "conversations" && (
-          <div className="flex min-h-48 flex-col sm:min-h-64">
-            {loadingSessions && (
-              <p className="py-8 text-center text-sm text-muted-foreground">加载对话记录…</p>
-            )}
-            {sessionsError && (
-              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
-                  <>
-                    Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
-                    <code>OPENAI_API_KEY</code>（见项目文档 copilot.md）。
-                  </>
-                ) : (
-                  sessionsError
-                )}
-              </div>
-            )}
-            {!loadingSessions && !sessionsError && sessions?.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                暂无历史对话，在上方输入框开始构建。
-              </p>
-            )}
-            {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {sessions.map((s) => (
-                  <ConversationCard key={s.id} session={s} onOpen={openSession} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          {tab === "conversations" && (
+            <div className="flex min-h-48 flex-col sm:min-h-64">
+              {loadingSessions && (
+                <p className="py-8 text-center text-sm text-muted-foreground">加载对话记录…</p>
+              )}
+              {sessionsError && (
+                <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
+                    <>
+                      Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
+                      <code>OPENAI_API_KEY</code>（见项目文档 copilot.md）。
+                    </>
+                  ) : (
+                    sessionsError
+                  )}
+                </div>
+              )}
+              {!loadingSessions && !sessionsError && sessions?.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  暂无历史对话，在上方输入框开始构建。
+                </p>
+              )}
+              {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {sessions.map((s) => (
+                    <ConversationCard key={s.id} session={s} onOpen={openSession} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

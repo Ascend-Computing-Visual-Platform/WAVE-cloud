@@ -1,0 +1,49 @@
+{
+  "title": "模型",
+  "subtitle": "管理工作区内的所有模型：训练、部署与监控。",
+  "trainModel": "训练模型",
+  "fineTuned": "我的模型",
+  "universe": "开源模型",
+  "monitoring": "模型监控",
+  "searchModels": "搜索模型…",
+  "modelType": "模型类型",
+  "sortBy": "排序",
+  "deploy": "部署",
+  "trainedOnDataset": "基于数据集精调。",
+  "nasTip": "使用神经架构搜索获得更好的结果。NAS 自动探索架构，为您的数据集找到最优模型。",
+  "loadFailed": "加载失败",
+  "uploadFailed": "上传失败",
+  "downloadLinkFailed": "获取下载链接失败",
+  "loading": "加载中…",
+  "uploading": "上传中…",
+  "uploadWeights": "上传权重",
+  "uploadedWeights": "已上传权重",
+  "noWeights": "暂无权重文件",
+  "download": "下载",
+  "columns": {
+    "name": "名称",
+    "filename": "文件名",
+    "size": "大小",
+    "updated": "更新时间",
+    "metrics": "评估指标",
+    "type": "类型",
+    "version": "数据集版本",
+    "license": "许可",
+    "createdAt": "创建时间",
+    "actions": "操作"
+  },
+  "empty": {
+    "title": "尚无训练模型",
+    "description": "创建项目并训练模型后，将在此显示。你也可以上传自定义模型权重。",
+    "createProject": "创建项目"
+  },
+  "openSource": {
+    "title": "开源模型",
+    "subtitle": "由 WAVE 托管，可通过 API 直接调用。",
+    "searchPlaceholder": "搜索模型…",
+    "taskPrefix": "任务",
+    "noMatch": "没有匹配的模型",
+    "useModel": "使用模型",
+    "selected": "已选择 {{name}}{{variant}}"
+  }
+}

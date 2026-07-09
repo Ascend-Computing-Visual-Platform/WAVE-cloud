@@ -5,7 +5,7 @@ import { useWorkflowCanvasActions } from "../useWorkflowCanvasActions";
 function GhostBlockSkeleton() {
   return (
     <div className="ghost-node-drag-handle w-[280px] cursor-grab overflow-hidden rounded-lg border border-border bg-card shadow-none active:cursor-grabbing">
-      <div className="border-b border-border p-3">
+      <div className="p-3">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-muted">
             <i className="far fa-plus text-lg text-muted-foreground" aria-hidden />
@@ -31,13 +31,18 @@ export function ConnectionGhostNode() {
         className="!h-3 !w-3 !border-0 !bg-transparent opacity-0"
         isConnectable={false}
       />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!h-3 !w-3 !border-0 !bg-transparent opacity-0"
+        isConnectable={false}
+      />
       <GhostBlockSkeleton />
-      <div className="absolute top-1/2 left-full ml-4 -translate-y-1/2">
-        <AddBlockPicker
-          onSelect={(block) => addBlockFromPicker(block)}
-          onClose={dismissGhost}
-        />
-      </div>
+      <AddBlockPicker
+        onSelect={(block) => addBlockFromPicker(block)}
+        onClose={dismissGhost}
+        className="nodrag nowheel nopan pointer-events-auto absolute top-1/2 left-full z-50 ml-4 -translate-y-1/2"
+      />
     </div>
   );
 }

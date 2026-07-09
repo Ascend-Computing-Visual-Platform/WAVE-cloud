@@ -6,11 +6,12 @@ import { openProductFeedback } from "@/lib/uiFeedback";
 import { sendWorkflowChat } from "@/api/workflowChat";
 import { useChatStore } from "@/stores/chatStore";
 import { useWorkflowStore } from "@/stores/workflowStore";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessageList } from "./ChatMessageList";
 
 export function ChatPanel({
-  workflowTitle = "Untitled Solution",
+  workflowTitle,
 }: {
   workflowTitle?: string;
 }) {
@@ -87,7 +88,7 @@ export function ChatPanel({
   }, [send]);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col border-gray-200 bg-white dark:border-border dark:bg-background">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-[var(--surface-container)] dark:bg-[var(--surface-container)]">
       <div className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex dark:bg-background">
         <p className="flex-1 truncate text-sm font-normal text-gray-900 dark:text-foreground">
           {workflowTitle}
@@ -106,7 +107,7 @@ export function ChatPanel({
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="absolute inset-0 overflow-y-auto [scrollbar-gutter:stable]">
+        <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
           <ChatMessageList
             messages={messages}
             busy={busy}
@@ -116,7 +117,7 @@ export function ChatPanel({
             }}
           />
           <div ref={scrollEndRef} className="h-0" />
-        </div>
+        </ScrollAreaFill>
 
         <ChatComposer
           value={input}

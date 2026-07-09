@@ -12,6 +12,7 @@ import {
   type OnConnectEnd,
   type XYPosition,
 } from "@xyflow/react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
@@ -27,6 +28,7 @@ import {
   stripGhostFromFlow,
   type PendingConnectionSource,
 } from "./workflowCanvasConnection";
+import { commitFlowWithEdgeBinding } from "./workflowPortBinding";
 
 type CommitFlow = (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
 
@@ -51,6 +53,7 @@ export function useWorkflowCanvasConnect({
   suppressPaneClickRef: MutableRefObject<boolean>;
   dismissGhost: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const { screenToFlowPosition } = useReactFlow();
 
   const placeGhost = useCallback(
@@ -95,46 +98,91 @@ export function useWorkflowCanvasConnect({
     [placeGhost, screenToFlowPosition, suppressPaneClickRef],
   );
 
+  const finalizeStepConnection = useCallback(
+    (
+      nextNodes: Node<RFNodeData>[],
+      nextEdges: Edge[],
+      source: string | null | undefined,
+      target: string | null | undefined,
+    ) => {
+      if (!source || !target) {
+        commitFlow(nextNodes, nextEdges);
+        return;
+      }
+      const result = commitFlowWithEdgeBinding(nextNodes, nextEdges, {
+        source,
+        target,
+      });
+      commitFlow(result.nodes, result.edges);
+      if (result.boundCount > 0) {
+        toast.success(t("bindSuccess", { count: result.boundCount }));
+      }
+      if (result.validationErrors.length > 0) {
+        toast.error(result.validationErrors.join("；"));
+      }
+    },
+    [commitFlow, t],
+  );
+
   const onConnect: OnConnect = useCallback(
     (conn: Connection) => {
       if (isGhostConnection(conn)) return;
       const stripped = stripGhostFromFlow(nodes, edges);
       const rawEdges = addEdge(conn, stripped.edges);
-      if (assistMode === "quick") {
+
+      if (assistMode === "manual") {
+        // Manual: no automatic field wiring, just add the edge
         commitFlow(stripped.nodes, rawEdges);
-        toast.info("已连接；切换到 Auto 可一键串联各步骤");
         return;
       }
-      commitFlow(
-        stripped.nodes,
-        applyAssistEdges(stripped.nodes, rawEdges, assistMode),
-      );
+
+      if (assistMode === "quick") {
+        // Quick: auto-wire fields and notify what was bound
+        const result = commitFlowWithEdgeBinding(stripped.nodes, rawEdges, {
+          source: conn.source,
+          target: conn.target,
+        });
+        commitFlow(result.nodes, result.edges);
+        if (result.boundCount > 0) {
+          toast.success(t("bindSuccess", { count: result.boundCount }));
+        }
+        return;
+      }
+
+      // Auto: auto-connect edges + silently wire fields
+      const assistedEdges = applyAssistEdges(stripped.nodes, rawEdges, assistMode);
+      finalizeStepConnection(stripped.nodes, assistedEdges, conn.source, conn.target);
     },
-    [nodes, edges, commitFlow, assistMode, applyAssistEdges],
+    [nodes, edges, finalizeStepConnection, assistMode, applyAssistEdges, commitFlow, t],
   );
 
   const onReconnect = useCallback(
     (oldEdge: Edge, newConnection: Connection) => {
       const stripped = stripGhostFromFlow(nodes, edges);
+      const nextEdges = reconnectEdge(oldEdge, newConnection, stripped.edges);
       if (
         oldEdge.id === GHOST_EDGE_ID &&
         newConnection.target &&
         !isGhostConnection(newConnection)
       ) {
-        commitFlow(
+        finalizeStepConnection(
           stripped.nodes,
-          reconnectEdge(oldEdge, newConnection, stripped.edges),
+          nextEdges,
+          newConnection.source,
+          newConnection.target,
         );
         return;
       }
       if (oldEdge.id !== GHOST_EDGE_ID) {
-        commitFlow(
+        finalizeStepConnection(
           stripped.nodes,
-          reconnectEdge(oldEdge, newConnection, stripped.edges),
+          nextEdges,
+          newConnection.source,
+          newConnection.target,
         );
       }
     },
-    [nodes, edges, commitFlow],
+    [nodes, edges, finalizeStepConnection],
   );
 
   const onReconnectEnd = useCallback(

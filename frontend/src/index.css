@@ -1,6 +1,9 @@
 @import "tailwindcss";
+/* 让 dark: 前缀跟随 html.dark 而不是系统 prefers-color-scheme */
+@custom-variant dark (&:where(.dark, .dark *));
 @import "tw-animate-css";
 @import "./styles/tokens.css";
+@import "./styles/shell-nav.css";
 @import "@fontsource/roboto/400.css";
 @import "@fontsource/roboto/500.css";
 @import "@fontsource/roboto/700.css";
@@ -63,294 +66,6 @@
   h3 {
     @apply text-base font-medium leading-6;
   }
-}
-
-/* M3 Navigation Drawer / Rail shell */
-.shell-nav {
-  background-color: var(--sidebar);
-  color: var(--sidebar-foreground);
-  isolation: isolate;
-}
-
-/* Navigation Rail（坍缩，52px 宽 + 40dp 图标区） */
-.shell-nav[data-collapsed="true"] {
-  --shell-rail-item-size: 2.5rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-item {
-  width: var(--shell-rail-item-size);
-  height: var(--shell-rail-item-size);
-  min-height: var(--shell-rail-item-size);
-  min-width: var(--shell-rail-item-size);
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-header {
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.375rem 0 0.5rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-group {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  padding-left: 0.375rem;
-  padding-right: 0.375rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-scroll {
-  align-items: center;
-  padding-left: 0.375rem;
-  padding-right: 0.375rem;
-  gap: 0.125rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-bottom {
-  align-items: center;
-  gap: 0.125rem;
-  padding-left: 0.375rem;
-  padding-right: 0.375rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-slot {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-slot {
-  display: flex;
-  width: 100%;
-  justify-content: center;
-}
-
-/* 标签淡入淡出（避免 width 动画时文字换行挤压；不含尾部 chevron） */
-.shell-nav .shell-nav-item-label,
-.shell-nav .shell-nav-link-text:not(.shell-nav-trailing) {
-  overflow: hidden;
-  white-space: nowrap;
-  opacity: 1;
-  max-width: 10rem;
-  flex: 1 1 auto;
-  min-width: 0;
-  transition:
-    opacity 120ms cubic-bezier(0.2, 0, 0, 1),
-    max-width 200ms cubic-bezier(0.2, 0, 0, 1),
-    flex 200ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.shell-nav[data-labels-visible="false"] .shell-nav-item-label,
-.shell-nav[data-labels-visible="false"] .shell-nav-link-text:not(.shell-nav-trailing) {
-  max-width: 0;
-  flex: 0 0 auto;
-  opacity: 0;
-  margin: 0;
-  padding: 0;
-  pointer-events: none;
-}
-
-/* 尾部 chevron：坍缩/过渡时不占位，避免把主图标挤偏 */
-.shell-nav .shell-nav-trailing {
-  flex: 0 0 auto;
-}
-
-.shell-nav[data-labels-visible="false"] .shell-nav-trailing,
-.shell-nav[data-collapsed="true"] .shell-nav-trailing {
-  display: none;
-  width: 0;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-/* 工作区切换：坍缩为单图标 rail 按钮 */
-.shell-nav[data-collapsed="true"] .shell-workspace-switcher {
-  margin-left: auto;
-  margin-right: auto;
-  box-sizing: border-box;
-  width: var(--shell-rail-item-size);
-  height: var(--shell-rail-item-size);
-  min-height: var(--shell-rail-item-size);
-  max-width: var(--shell-rail-item-size);
-  padding: 0;
-  gap: 0;
-  justify-content: center;
-  align-items: center;
-}
-
-.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-workspace-switcher-body,
-.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-nav-trailing {
-  display: none;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-item {
-  justify-content: center;
-  align-items: center;
-  gap: 0;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-item > .shell-nav-item-label,
-.shell-nav[data-collapsed="true"] .shell-nav-rail-item > .shell-nav-link-text {
-  display: none;
-}
-
-/* 展开态：主导航与底部按钮同一行内结构（图标 + 标签直连父级） */
-.shell-nav .shell-nav-rail-group > *:not(.shell-nav-rail-slot) {
-  position: relative;
-}
-
-.shell-nav[data-collapsed="true"] .logo-container {
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.375rem 0 0.75rem;
-}
-
-.shell-nav:not([data-collapsed="true"]) .logo-container {
-  flex-direction: row;
-  gap: 0.25rem;
-  padding: 0.5rem 0.625rem 0.625rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-collapse-toggle {
-  margin-left: 0;
-}
-
-.shell-nav .shell-nav-logo-mark {
-  width: 1.5rem;
-  height: 1.5rem;
-  transition: width 200ms, height 200ms;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-logo-mark {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-credits-expanded {
-  display: none;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-credits-rail {
-  display: flex;
-  width: 100%;
-  gap: 0;
-  padding: 0;
-  border-radius: var(--radius-md);
-}
-
-.shell-nav:not([data-collapsed="true"]) .shell-nav-credits-rail {
-  display: none;
-}
-
-.shell-nav[data-collapsed="true"] .shell-account-expanded {
-  display: none;
-}
-
-.shell-nav[data-collapsed="true"] .shell-account-avatar-collapsed {
-  display: flex;
-}
-
-.shell-nav:not([data-collapsed="true"]) .shell-account-avatar-collapsed {
-  display: none;
-}
-
-/* 可滚动区域隐藏滚动条 */
-.shell-nav-scroll,
-.scrollbar-hidden {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.shell-nav-scroll::-webkit-scrollbar,
-.scrollbar-hidden::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-/* M3 shell 列表容器（明暗随 --menu-list-*；无阴影） */
-.menu-container {
-  --menu-panel-radius: var(--radius-xl);
-  --menu-panel-padding: 6px;
-  --menu-panel-item-radius: calc(var(--menu-panel-radius) - var(--menu-panel-padding));
-
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden;
-  border: none;
-  border-radius: var(--menu-panel-radius);
-  padding: var(--menu-panel-padding);
-  background-color: var(--menu-list-surface);
-  color: var(--foreground);
-  box-shadow: none;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.menu-container--wide {
-  width: 20rem;
-  max-width: min(20rem, calc(100vw - 2rem));
-}
-
-.menu-container--account {
-  width: 250px;
-  max-width: min(250px, calc(100vw - 2rem));
-}
-
-.menu-container__body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.menu-container--compact {
-  min-width: 8rem;
-}
-
-/* 壳层侧栏弹出的菜单：与 .shell-nav 同色 */
-.menu-container--shell {
-  background-color: var(--sidebar);
-  color: var(--sidebar-foreground);
-}
-
-.menu-container header {
-  border-color: var(--menu-list-border);
-  background-color: var(--menu-list-surface);
-  color: var(--menu-list-header-fg);
-}
-
-.menu-container--shell header {
-  border-color: var(--sidebar-border);
-  background-color: var(--sidebar);
-  color: var(--sidebar-foreground);
-}
-
-.menu-container--shell .dividers {
-  background-color: var(--sidebar-border);
-}
-
-.menu-container .dividers {
-  margin: 0.375rem 0.75rem;
-  height: 1px;
-  flex-shrink: 0;
-  background-color: var(--menu-list-border);
-  opacity: 0.6;
-}
-
-.menu-container [role="menuitem"],
-.menu-container .theme-toggle-segment {
-  width: 100%;
-  max-width: 100%;
-  margin-top: 0;
-  margin-bottom: 0;
-  border-radius: var(--menu-panel-item-radius);
-}
-
-.menu-container .theme-toggle-track {
-  border-radius: var(--menu-panel-item-radius);
 }
 
 html,
@@ -447,38 +162,146 @@ i.fa-solid,
   animation: conveyor-up 60s linear infinite;
 }
 
-/* Workflow editor — M3 surfaces */
+/* M3 全局浮层入场：淡入 + 位移（与 lib/motionClasses.ts 配套）*/
+@layer utilities {
+  .motion-enter-from-bottom {
+    @apply animate-in fade-in-0 slide-in-from-bottom-10 duration-300;
+  }
+  .motion-enter-from-top {
+    @apply animate-in fade-in-0 slide-in-from-top-10 duration-300;
+  }
+  .motion-enter-from-left {
+    @apply animate-in fade-in-0 slide-in-from-left-10 duration-300;
+  }
+  .motion-enter-from-right {
+    @apply animate-in fade-in-0 slide-in-from-right-10 duration-300;
+  }
+
+  .motion-pressable-transform {
+    transition-duration: var(--motion-duration-short);
+    transition-timing-function: var(--motion-easing-standard);
+  }
+}
+
+@keyframes motion-ripple-expand {
+  from {
+    transform: scale(0);
+    opacity: var(--motion-ripple-opacity);
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes tabSlideIn {
+  from {
+    transform: translateY(calc(var(--tab-dir) * 24px));
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-3%, 2%) scale(1.03); }
+  50% { transform: translate(2%, -3%) scale(0.97); }
+  75% { transform: translate(3%, 1%) scale(1.02); }
+}
+
+@keyframes panelSlideIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes panelSlideOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlayFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .motion-ripple {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: motion-ripple-expand var(--motion-duration-medium) var(--motion-easing-standard);
+  }
+
+  html.motion-route-enter [data-slot="motion-state-layer"] {
+    transition-duration: 0ms;
+  }
+}
+
+/* Workflow editor — M3 surfaces (tonal elevation, no borders) */
 @layer components {
   .workflow-surface {
-    @apply rounded-lg border border-border bg-card text-card-foreground shadow-none;
+    @apply rounded-lg bg-[var(--surface-container)] text-card-foreground shadow-none;
   }
   .workflow-surface-interactive {
-    @apply rounded-lg border border-border bg-card text-card-foreground shadow-none transition-colors duration-200 hover:border-primary/30 hover:bg-[var(--state-hover)];
+    @apply rounded-lg bg-[var(--surface-container)] text-card-foreground shadow-none transition-colors duration-200 hover:bg-[var(--state-hover)];
   }
   .workflow-panel {
-    @apply overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card/95 shadow-none backdrop-blur-md;
+    @apply overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)]/95 shadow-none backdrop-blur-md;
   }
   .workflow-toolbar {
-    @apply flex items-center gap-1 rounded-[var(--radius-lg)] border border-border bg-card px-2 py-1.5 shadow-none;
+    @apply flex items-center gap-1 rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] px-2 py-1.5 shadow-none;
   }
   .workflow-icon-btn {
     @apply flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--state-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40;
   }
   .workflow-toolbar-divider {
-    @apply mx-1 h-5 w-px shrink-0 bg-border;
+    @apply mx-1 h-5 w-px shrink-0 bg-[var(--divider)];
   }
   .workflow-canvas-shell {
     @apply relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-row overflow-hidden bg-background;
   }
   .workflow-canvas-area {
-    @apply relative min-h-0 min-w-0 flex-1 border-t border-border bg-muted;
+    @apply relative min-h-0 min-w-0 flex-1 bg-[var(--surface-container)];
+    /* Clip nodes outside viewport — reduces paint area during pan/drag */
+    overflow: hidden;
   }
   .workflow-canvas-area .react-flow {
     width: 100%;
     height: 100%;
   }
+  /* Hint GPU acceleration for the viewport layer — reduces jank during pan/drag */
+  .workflow-canvas-area .react-flow__viewport {
+    will-change: transform;
+  }
   .workflow-canvas-area .react-flow__node-connectionGhost {
     pointer-events: all !important;
+  }
+  .workflow-canvas-area .react-flow__node {
+    overflow: visible;
   }
   .workflow-preview-bg {
     background: radial-gradient(
@@ -540,10 +363,10 @@ i.fa-solid,
       );
   }
   .workflow-segment-active {
-    @apply bg-card text-foreground shadow-none ring-1 ring-border;
+    @apply bg-[var(--surface-container)] text-foreground shadow-none;
   }
   .chip.text.purple {
-    @apply inline-flex items-center rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-violet-200/80 dark:bg-secondary dark:text-secondary-foreground dark:ring-border;
+    @apply inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground;
   }
   .workflow-preview-scroll {
     scrollbar-color: rgb(196 181 253) rgb(241 245 249);
@@ -601,10 +424,39 @@ i.fa-solid,
   .dark .project-sidebar-scroll:hover::-webkit-scrollbar-thumb {
     background: var(--muted-foreground);
   }
+
+  .add-block-picker-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--border) 90%, transparent) transparent;
+  }
+  .add-block-picker-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .add-block-picker-scroll::-webkit-scrollbar-track {
+    margin-block: 0.25rem;
+    border-radius: 9999px;
+    background: transparent;
+  }
+  .add-block-picker-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--border) 85%, transparent);
+  }
+  .add-block-picker-scroll:hover::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted-foreground) 55%, var(--border));
+  }
+  .dark .add-block-picker-scroll {
+    scrollbar-color: color-mix(in srgb, var(--border) 90%, transparent) transparent;
+  }
+  .dark .add-block-picker-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--border) 80%, transparent);
+  }
+  .dark .add-block-picker-scroll:hover::-webkit-scrollbar-thumb {
+    background: var(--muted-foreground);
+  }
 }
 
 /* Touch-friendly interaction styles */
-/* Ensure minimum tap target size of 44×44px */
+/* Ensure minimum tap target size of 44脳44px */
 @layer components {
   .touch-target {
     @apply min-h-11 min-w-11;
@@ -664,4 +516,18 @@ i.fa-solid,
   .responsive-gap-md {
     @apply gap-3 sm:gap-4 md:gap-6;
   }
+}
+
+/* Fix G2Plot canvas baseline gap to align charts with surrounding containers */
+[data-chart-source-type="G2Plot"] canvas,
+.g2plot canvas {
+  display: block;
+}
+
+/* Models empty-state gradient — matches Roboflow purple/blue radial */
+.models-empty-gradient {
+  background:
+    radial-gradient(circle at center top, color-mix(in srgb, var(--primary) 22%, transparent), transparent 38%),
+    radial-gradient(circle at left bottom, color-mix(in srgb, #3b82f6 15%, transparent), transparent 30%),
+    linear-gradient(var(--background) 0%, var(--card) 100%);
 }

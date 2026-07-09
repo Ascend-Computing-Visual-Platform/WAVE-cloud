@@ -1,6 +1,7 @@
 import { Panel, useReactFlow } from "@xyflow/react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export function WorkflowCanvasControls({
   locked,
@@ -23,96 +24,107 @@ export function WorkflowCanvasControls({
   onRedo: () => void;
   onAutoLayout: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const { zoomIn, zoomOut, fitView } = useReactFlow();
 
   const handleLockToggle = () => {
     const next = !locked;
     onLockedChange(next);
-    toast.info(next ? "画布已锁定" : "画布已解锁");
+    toast.info(next ? t("toast.canvasLocked") : t("toast.canvasUnlocked"));
   };
 
   return (
     <Panel position="bottom-center" className="mb-4!">
       <div className="workflow-toolbar">
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
-          aria-label="撤销"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={t("canvas.undo")}
           disabled={!canUndo}
           onClick={onUndo}
         >
           <i className="far fa-undo text-sm" aria-hidden />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="workflow-icon-btn"
-          aria-label="重做"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={t("canvas.redo")}
           disabled={!canRedo}
           onClick={onRedo}
         >
           <i className="far fa-redo text-sm" aria-hidden />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
-          aria-label="自动布局连线"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={t("canvas.autoLayout")}
           onClick={onAutoLayout}
         >
           <i className="far fa-sitemap text-sm" aria-hidden />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
-          aria-label="缩小"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={t("canvas.zoomOut")}
           onClick={() => void zoomOut()}
         >
           <i className="far fa-minus text-sm" aria-hidden />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="workflow-icon-btn"
-          aria-label="放大"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={t("canvas.zoomIn")}
           onClick={() => void zoomIn()}
         >
           <i className="far fa-plus text-sm" aria-hidden />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className={cn(
-            "workflow-icon-btn",
-            locked && "bg-secondary text-secondary-foreground",
-          )}
-          aria-label={locked ? "解锁画布" : "锁定画布"}
+          variant={locked ? "secondary" : "ghost"}
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={locked ? t("canvas.unlockCanvas") : t("canvas.lockCanvas")}
           onClick={handleLockToggle}
         >
           <i
-            className={cn("far text-sm", locked ? "fa-lock" : "fa-lock-open")}
+            className={`far text-sm ${locked ? "fa-lock" : "fa-lock-open"}`}
             aria-hidden
           />
-        </button>
+        </Button>
         <div className="workflow-toolbar-divider" />
-        <button
+        <Button
           type="button"
-          className="workflow-icon-btn"
-          aria-label="适应视图"
+          variant="ghost"
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={t("canvas.fitView")}
           onClick={() => void fitView()}
         >
           <i className="far fa-expand text-sm" aria-hidden />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={cn(
-            "workflow-icon-btn",
-            showMinimap && "bg-secondary text-secondary-foreground",
-          )}
-          aria-label={showMinimap ? "隐藏小地图" : "显示小地图"}
+          variant={showMinimap ? "secondary" : "ghost"}
+          size="icon-xs"
+          className="rounded-md"
+          aria-label={showMinimap ? t("canvas.hideMinimap") : t("canvas.showMinimap")}
           onClick={() => onShowMinimapChange(!showMinimap)}
         >
           <i className="far fa-map text-sm" aria-hidden />
-        </button>
+        </Button>
       </div>
     </Panel>
   );

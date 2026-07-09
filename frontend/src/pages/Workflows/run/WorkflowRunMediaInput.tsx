@@ -2,21 +2,19 @@ import type { ChangeEvent, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
-  WORKFLOW_RUN_MEDIA_TABS,
   type WorkflowRunMediaTab,
 } from "./useWorkflowRun";
 
 export function WorkflowRunMediaInput({
-  tab,
   url,
   setUrl,
   selectedFile,
   previewUrl,
   fileInputId,
   fileInputRef,
-  onTabChange,
   onDropzoneClick,
   onFileSelect,
   onUrlSubmit,
@@ -36,18 +34,19 @@ export function WorkflowRunMediaInput({
   variant?: "sidebar" | "preview";
 }) {
   const { t } = useTranslation("workflows");
-  const tabBtnClass =
-    variant === "preview"
-      ? "flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors duration-150 md:min-h-[34px] md:py-1.5 md:text-xs"
-      : "flex flex-1 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-all";
 
   return (
-    <div
+    <ScrollAreaFill
       className={cn(
-        "min-h-0 flex-1 overflow-y-auto",
-        variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
+        "min-h-0 flex-1",
+        variant === "sidebar" ? "" : "flex w-full min-w-0 flex-1 flex-col",
       )}
     >
+      <div
+        className={cn(
+          variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
+        )}
+      >
       <div
         className={cn(
           "flex flex-col gap-2",
@@ -57,89 +56,54 @@ export function WorkflowRunMediaInput({
         {variant === "sidebar" ? (
           <div className="text-xs font-medium text-muted-foreground">{t("media")}</div>
         ) : null}
+
         <div
           className={cn(
-            "flex w-full shrink-0 gap-1 overflow-x-auto p-1",
+            "group relative overflow-hidden transition-colors",
             variant === "preview"
-              ? "rounded-[var(--radius-md)] bg-muted"
-              : "rounded-lg bg-muted",
+              ? "flex min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-[var(--outline-variant)] bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
+              : "rounded-lg border-2 border-dashed border-[var(--outline-variant)] bg-gradient-to-br from-muted/50 to-muted p-6 hover:border-primary/50",
           )}
+          onClick={onDropzoneClick}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") onDropzoneClick();
+          }}
+          role="button"
+          tabIndex={0}
         >
-          {WORKFLOW_RUN_MEDIA_TABS.map((tabItem) => (
-            <button
-              key={tabItem.id}
-              type="button"
-              data-walkthrough={`media-type-${tabItem.id}`}
-              className={cn(
-                tabBtnClass,
-                tab === tabItem.id
-                  ? variant === "preview"
-                    ? "workflow-segment-active"
-                    : "border-border bg-card text-foreground shadow-none"
-                  : variant === "preview"
-                    ? "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground"
-                    : "border-transparent bg-transparent text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => onTabChange(tabItem.id)}
-            >
-              <i className={cn("far", tabItem.icon, variant === "preview" && "shrink-0 text-xs md:text-[10px]")} aria-hidden />
-              <span>{t(`mediaTabs.${tabItem.id}`)}</span>
-            </button>
-          ))}
+          {variant === "sidebar" ? (
+            <SidebarFileDropzone
+              previewUrl={previewUrl}
+              selectedFile={selectedFile}
+              fileInputId={fileInputId}
+              url={url}
+              setUrl={setUrl}
+              fileInputRef={fileInputRef}
+              onFileSelect={onFileSelect}
+              onUrlSubmit={onUrlSubmit}
+            />
+          ) : (
+            <PreviewFileDropzone
+              previewUrl={previewUrl}
+              selectedFile={selectedFile}
+              url={url}
+              setUrl={setUrl}
+              fileInputRef={fileInputRef}
+              onFileSelect={onFileSelect}
+              onUrlSubmit={onUrlSubmit}
+            />
+          )}
         </div>
-
-        {tab === "file" ? (
-          <div
-            className={cn(
-              "group relative overflow-hidden transition-colors",
-              variant === "preview"
-                ? "flex min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-border bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
-                : "rounded-lg border-2 border-dashed border-border bg-gradient-to-br from-muted/50 to-muted p-6 hover:border-primary/50",
-            )}
-            onClick={onDropzoneClick}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") onDropzoneClick();
-            }}
-            role="button"
-            tabIndex={0}
-          >
-            {variant === "sidebar" ? (
-              <SidebarFileDropzone
-                previewUrl={previewUrl}
-                selectedFile={selectedFile}
-                fileInputId={fileInputId}
-                url={url}
-                setUrl={setUrl}
-                fileInputRef={fileInputRef}
-                onFileSelect={onFileSelect}
-                onUrlSubmit={onUrlSubmit}
-              />
-            ) : (
-              <PreviewFileDropzone
-                previewUrl={previewUrl}
-                selectedFile={selectedFile}
-                url={url}
-                setUrl={setUrl}
-                fileInputRef={fileInputRef}
-                onFileSelect={onFileSelect}
-                onUrlSubmit={onUrlSubmit}
-              />
-            )}
-          </div>
-        ) : (
-          <p
-            className={cn(
-              "rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground",
-              variant === "preview" && "flex min-h-0 flex-1 items-center justify-center",
-            )}
-          >
-            {tab === "webcam"
-              ? t("webcamNotAvailable")
-              : t("streamConnectHint")}
-          </p>
-        )}
       </div>
-    </div>
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,video/*"
+        className="hidden"
+        onChange={onFileSelect}
+      />
+    </ScrollAreaFill>
   );
 }
 

@@ -43,6 +43,18 @@ _TOOLS: dict[str, ToolSpec] = {
     "run_copilot_script": ToolSpec(
         "run_copilot_script", "high", "运行白名单脚本", requires_approval=True
     ),
+    # Workflow tools
+    "list_workflows": ToolSpec("list_workflows", "low", "列出用户工作流"),
+    "get_workflow": ToolSpec("get_workflow", "low", "获取工作流详情"),
+    "create_workflow": ToolSpec(
+        "create_workflow", "medium", "创建新工作流", requires_approval=True
+    ),
+    "update_workflow": ToolSpec(
+        "update_workflow", "medium", "更新工作流定义", requires_approval=True
+    ),
+    "run_workflow": ToolSpec(
+        "run_workflow", "high", "执行工作流", requires_approval=True
+    ),
 }
 
 

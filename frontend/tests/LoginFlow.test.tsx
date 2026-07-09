@@ -117,7 +117,7 @@ describe("home login flow", () => {
   it("redirects anonymous home visits to login and returns home after login", async () => {
     const { unmount } = render(<App />);
 
-    expect(await screen.findByText("快捷登录")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "WAVE" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
 
     fireEvent.change(screen.getByLabelText("用户名"), {

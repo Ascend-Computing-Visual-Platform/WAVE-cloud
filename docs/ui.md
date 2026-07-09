@@ -54,6 +54,31 @@
 
 页面级壳层与列表可使用 **framer-motion** 做透明度 / 小幅位移（见 `lib/motion.ts`），仍禁止 `box-shadow` elevation；须尊重系统「减少动态效果」。
 
+### 1.3.1 动画组件（`components/ui/motion/`）
+
+统一从 `@/components/ui/motion` 导入可复用 M3 动效：
+
+| 组件 | 用途 |
+|------|------|
+| `MotionRipple` | 点击水波纹（`Button`、侧栏导航项默认启用） |
+| `MotionPressable` | 可点击容器：Ripple + 按压缩放 |
+| `MotionFade` / `MotionSlide` | 内容入场（替代手写 `animate-in` / 错误类名 `animate-fade-in`） |
+| `MotionCollapse` | 高度展开/收起 |
+| `PageTransition` / `StaggerList` | 路由切换、列表交错入场 |
+| `motionOverlayContent` 等常量 | Dialog / Popover 浮层类名（自 `lib/motionClasses` re-export） |
+
+**Design tokens**（`styles/tokens.css`）：`--motion-duration-short`（200ms）、`--motion-duration-medium`（300ms）、`--motion-easing-standard`、`--motion-ripple-opacity`。
+
+**默认策略**：`Button`（非 `link` / 非 `asChild`）与 Shell 药丸导航项启用 Ripple；`useMotionEnabled()` / `prefers-reduced-motion` 时自动降级为静态渲染。
+
+**页面迁移对照**（Phase 2，按需替换）：
+
+- 列表卡片 → `StaggerList` + `MotionPressable`
+- 手写 `transition-colors` 可点击块 → `Card interactive` 或 `MotionPressable`
+- `motionEnterFromBottom` 类名 → `<MotionSlide direction="bottom">`
+
+请统一从 `@/components/ui/motion` 导入（`PageTransition`、`StaggerList` 等）。
+
 ### 1.4 字体与色
 
 - 字体：**Roboto**（`@fontsource/roboto` 400/500/700）
@@ -92,9 +117,9 @@
 
 | 模式 | 实现 | 示例 |
 |------|------|------|
-| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`LineTabs`](../frontend/src/components/ui/LineTabs.tsx) `variant="underline"`；Vision Events 经 [`VisionEventsTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx) |
+| 线型导航 Tab | 底边 `after:` 指示条 + `text-primary` | [`LineTabs`](../frontend/src/components/ui/line-tabs/LineTabs.tsx) `variant="underline"`；Vision Events 经 [`VisionEventsTabs`](../frontend/src/pages/VisionEvents/VisionEventsM3.tsx) |
 | 分段 Tab | `surface-container-highest` 轨道 + 选中项 `bg-card` | `LineTabs` `variant="segmented"`（工作流 / API / 边缘接入） |
-| 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/EmptyState.tsx) |
+| 图标空状态 | 圆形容器 + 标题/说明/操作 | [`EmptyStateHero`](../frontend/src/components/ui/empty-state/EmptyStateHero.tsx)（搜索 Tab 等）；简单虚线框仍用 [`EmptyState`](../frontend/src/components/ui/empty-state/EmptyState.tsx) |
 
 排版与表面 class 常量：[`visionEventsUiClasses.ts`](../frontend/src/pages/VisionEvents/visionEventsUiClasses.ts)（`ve` 对象；`--outline-variant`、`--surface-container-*`、`--radius-*`，无 shadow）。
 
@@ -113,20 +138,21 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ### 2.4 侧栏 Navigation Rail
 
-- 组件：[`RoboflowNav`](../frontend/src/components/shell/RoboflowNav.tsx)、[`NavLinkItem`](../frontend/src/components/shell/NavLinkItem.tsx)、[`NavMenuItem`](../frontend/src/components/shell/NavMenuItem.tsx)
-- 宽度：展开 **200px**、坍缩 **52px**（[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) + `data-collapsed` / `data-labels-visible`）
-- 坍缩交互：先藏标签（120ms）再改宽度（200ms）；展开相反；用户偏好存 `wave.shellNav.collapsed`
+- 组件：[`ShellNav`](../frontend/src/components/shell/ShellNav.tsx)、[`ShellNavLinks`](../frontend/src/components/shell/ShellNavLinks.tsx)、[`ShellNavLinkItem`](../frontend/src/components/shell/ShellNavLinkItem.tsx)、[`ShellNavMenuItem`](../frontend/src/components/shell/ShellNavMenuItem.tsx)、[`ShellNavSectionLabel`](../frontend/src/components/shell/ShellNavSectionLabel.tsx)
+- 样式：[`styles/shell-nav.css`](../frontend/src/styles/shell-nav.css)（`.shell-nav`、`data-collapsed`、`.menu-container`）
+- 宽度：展开 **200px**、坍缩 **52px**（CSS 变量 + `data-collapsed`，[`shellNavStore`](../frontend/src/stores/shellNavStore.ts) 同步布尔态）
+- 分区标题：`.shell-nav-section-label` 在坍缩时 `display: none`
 - Rail 辅助：[`ShellNavRailUi`](../frontend/src/components/shell/ShellNavRailUi.tsx)（`ShellNavTooltip`、`ShellNavCollapseToggle`）
 - 行内结构：图标 + `shell-nav-item-label`（勿给尾部 chevron 加 `flex-1`，用 `shellNavTrailingIconClass`）
 - 底：`bg-sidebar`；选中：`bg-sidebar-accent` + `text-sidebar-accent-foreground`（与 `--secondary` 同系药丸）
-- 子菜单/账户下拉：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx) `menu-container--shell` 与侧栏同色（`bg-sidebar`）
-- 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)
+- 子菜单/账户下拉：[`ShellMenuPanel`](../frontend/src/components/shell/ShellMenuPanel.tsx) `menu-container--shell` 与侧栏同色（`bg-sidebar`）；小屏 `side=bottom`、面板宽 `min(20rem, 100vw-2rem)`
+- 移动端：[`MobileNavDrawer`](../frontend/src/components/shell/MobileNavDrawer.tsx)；工作区 [`WorkspaceSwitcherPanel`](../frontend/src/components/shell/WorkspaceSwitcherPanel.tsx) 内联展开；Logo 用 `.shell-mobile-drawer`（Sheet Portal 不在 `.shell-nav` 内）
 
 ---
 
 ## 3. 按钮（M3 × shadcn）
 
-[`button-variants.ts`](../frontend/src/components/ui/button-variants.ts)：`rounded-full`，`shadow-none`。
+[`button-variants.ts`](../frontend/src/components/ui/button/button-variants.ts)：`rounded-full`，`shadow-none`。
 
 | `variant` | M3 形态 |
 |-----------|---------|
@@ -136,6 +162,10 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | `ghost` | Text |
 | `destructive` | Error filled |
 
+| `size` | 用途 |
+|--------|------|
+| `toolbar` | 工具栏 / 页顶操作（`h-9`；勿再叠 `rounded-full` / `shadow-none`） |
+
 遗留 [`Btn.tsx`](../frontend/src/components/ui/Btn.tsx)：`primary`→`default`，`secondary`→`outline`，`ghost`→`ghost`。
 
 ---
@@ -144,14 +174,42 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 | 用途 | 路径 |
 |------|------|
-| 按钮 | `@/components/ui/button` |
+| 按钮 | `@/components/ui/button`（`size="toolbar"` 用于工具栏） |
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
-| 表单 | `Input`、`Textarea`、`Select`（outlined） |
+| 共享 M3 表面/排版 | `@/lib/m3SurfaceClasses`（`m3`）；域模块 `pe` / `ve` spread 后扩展 |
+| M3 Select | `@/components/ui/select`（`M3Select`）+ `@/lib/m3SelectClasses` |
+| 表单输入 | `Input` `variant="outlined"`（[`m3InputClasses`](../frontend/src/lib/m3InputClasses.ts)）；`Textarea`；裸 `Select` 或 `M3Select` |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
 | 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
 | 页面 Tab | `LineTabs`（underline / segmented） |
 | 插图空状态 | `EmptyStateHero` |
 | 通知 | `sonner` |
+
+### 4.1 MUI X 风格（无 `@mui` 依赖）
+
+MD3 未覆盖的**数据密集组件**采用与 [@mui/x](https://mui.com/x/) 对齐的 **API 命名与组合方式**，实现仍为 Radix + Tailwind + 项目令牌（见 [`m3DataGridClasses.ts`](../frontend/src/lib/m3DataGridClasses.ts)）。
+
+| 能力 | 导入路径 | 对齐的 MUI X 概念 |
+|------|----------|-------------------|
+| 数据表格 | `@/components/ui/datagrid` | `DataGrid`、`GridColDef`、`renderCell`、`pagination` |
+| 树形列表 | `@/components/ui/treeview` | `SimpleTreeView` / `TreeViewBaseItem` |
+| 虚拟滚动 | `@/components/ui/virtualizer` | 固定行高列表/网格窗口化 |
+| 图表 | `@/components/ui/charts` | `LineChart` / `BarChart` / `PieChart` + `dataset` / `series` |
+| 日期 | `@/components/ui/datepicker` | `DatePicker` / `DateRangePicker` |
+
+**DataGrid 示例**（列定义与官方相同思路，样式走 M3 surface）：
+
+```tsx
+const columns: GridColDef<Row>[] = [
+  { field: "name", headerName: "名称", flex: 1 },
+  { field: "updated_at", headerName: "更新", width: 160, valueFormatter: (v) => formatTime(String(v)) },
+  { field: "id", type: "actions", width: 48, renderCell: ({ row }) => <RowMenu row={row} /> },
+];
+
+<DataGrid rows={rows} columns={columns} getRowId={(r) => r.id} onRowClick={({ row }) => open(row)} />
+```
+
+仍使用 `table.tsx` 仅作 DataGrid 内部实现；页面列表应优先 `DataGrid`，避免手写 `<table>`。
 
 添加 shadcn 组件：
 

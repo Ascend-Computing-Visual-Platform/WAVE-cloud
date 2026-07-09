@@ -1,14 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { cn } from "@/lib/utils";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { eventTypesLabel } from "./visionEventsStorage";
 import { VisionEventsUseCaseRowMenu } from "./VisionEventsUseCaseRowMenu";
@@ -16,7 +9,6 @@ import {
   VisionEventsBackButton,
   VisionEventsListTitle,
   VisionEventsPageShell,
-  VisionEventsTableWrap,
 } from "./VisionEventsM3";
 import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
 import { ve } from "./visionEventsUiClasses";
@@ -38,6 +30,10 @@ function ColumnLabel({ children }: { children: ReactNode }) {
       />
     </span>
   );
+}
+
+function headerWithLabel(name: string) {
+  return () => <ColumnLabel>{name}</ColumnLabel>;
 }
 
 function VisionEventsArchivedEmpty() {
@@ -62,7 +58,78 @@ function VisionEventsArchivedEmpty() {
   );
 }
 
-function UseCasesTable({
+function buildColumns(
+  archivedView: boolean,
+  handlers: {
+    onArchive: (row: VisionUseCase) => void;
+    onUnarchive: (row: VisionUseCase) => void;
+    onDelete: (row: VisionUseCase) => void;
+    onConfigure: (row: VisionUseCase) => void;
+  },
+): GridColDef<VisionUseCase>[] {
+  return [
+    {
+      field: "name",
+      headerName: "用例",
+      flex: 1,
+      minWidth: 140,
+      renderHeader: headerWithLabel("用例"),
+    },
+    {
+      field: "eventCount",
+      headerName: "事件",
+      width: 88,
+      align: "right",
+      headerAlign: "right",
+      renderHeader: headerWithLabel("事件"),
+    },
+    {
+      field: "deviceCount",
+      headerName: "设备",
+      width: 88,
+      align: "right",
+      headerAlign: "right",
+      valueFormatter: (v) => (Number(v) > 0 ? String(v) : "—"),
+      renderHeader: headerWithLabel("设备"),
+    },
+    {
+      field: "lastEventAt",
+      headerName: "最后事件",
+      width: 180,
+      valueFormatter: (v) => formatLastEvent(v as string | null),
+      renderHeader: headerWithLabel("最后事件"),
+    },
+    {
+      field: "eventTypes",
+      headerName: "事件类型",
+      flex: 1,
+      minWidth: 120,
+      renderCell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">{eventTypesLabel(row)}</span>
+      ),
+      renderHeader: headerWithLabel("事件类型"),
+    },
+    {
+      field: "id",
+      headerName: "",
+      type: "actions",
+      width: 48,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <VisionEventsUseCaseRowMenu
+          useCase={row}
+          archived={archivedView}
+          onArchive={() => handlers.onArchive(row)}
+          onUnarchive={() => handlers.onUnarchive(row)}
+          onDelete={() => handlers.onDelete(row)}
+          onConfigure={() => handlers.onConfigure(row)}
+        />
+      ),
+    },
+  ];
+}
+
+function UseCasesGrid({
   rows,
   archivedView,
   onOpenUseCase,
@@ -77,66 +144,30 @@ function UseCasesTable({
   onUnarchive: (row: VisionUseCase) => void;
   onDelete: (row: VisionUseCase) => void;
 }) {
+  const columns = useMemo(
+    () =>
+      buildColumns(archivedView, {
+        onArchive,
+        onUnarchive,
+        onDelete,
+        onConfigure: onOpenUseCase,
+      }),
+    [archivedView, onArchive, onUnarchive, onDelete, onOpenUseCase],
+  );
+
   if (rows.length === 0) {
     return archivedView ? <VisionEventsArchivedEmpty /> : null;
   }
 
   return (
-    <VisionEventsTableWrap>
-      <Table>
-        <TableHeader className="bg-[var(--surface-container-high)]">
-          <TableRow className="border-[var(--outline-variant)] hover:bg-transparent">
-            <TableHead>
-              <ColumnLabel>用例</ColumnLabel>
-            </TableHead>
-            <TableHead className="text-right">
-              <ColumnLabel>事件</ColumnLabel>
-            </TableHead>
-            <TableHead className="text-right">
-              <ColumnLabel>设备</ColumnLabel>
-            </TableHead>
-            <TableHead>
-              <ColumnLabel>最后事件</ColumnLabel>
-            </TableHead>
-            <TableHead>
-              <ColumnLabel>事件类型</ColumnLabel>
-            </TableHead>
-            <TableHead className="w-12" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={row.id}
-              className="cursor-pointer hover:bg-[var(--state-hover)]"
-              onClick={() => onOpenUseCase(row)}
-            >
-              <TableCell className="font-medium text-foreground">{row.name}</TableCell>
-              <TableCell className="text-right text-foreground">{row.eventCount}</TableCell>
-              <TableCell className="text-right text-muted-foreground">
-                {row.deviceCount > 0 ? row.deviceCount : "—"}
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {formatLastEvent(row.lastEventAt)}
-              </TableCell>
-              <TableCell className="text-xs text-muted-foreground">
-                {eventTypesLabel(row)}
-              </TableCell>
-              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                <VisionEventsUseCaseRowMenu
-                  useCase={row}
-                  archived={archivedView}
-                  onArchive={() => onArchive(row)}
-                  onUnarchive={() => onUnarchive(row)}
-                  onDelete={() => onDelete(row)}
-                  onConfigure={() => onOpenUseCase(row)}
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </VisionEventsTableWrap>
+    <DataGrid
+      rows={rows}
+      columns={columns}
+      getRowId={(row) => row.id}
+      onRowClick={({ row }) => onOpenUseCase(row)}
+      autoHeight
+      hideFooter
+    />
   );
 }
 
@@ -160,7 +191,7 @@ export function VisionEventsUseCasesList({
   const activeRows = useMemo(() => useCases.filter((u) => !u.archived), [useCases]);
   const archivedRows = useMemo(() => useCases.filter((u) => u.archived), [useCases]);
 
-  const tableProps = {
+  const tableHandlers = {
     onOpenUseCase,
     onArchive,
     onUnarchive,
@@ -180,7 +211,7 @@ export function VisionEventsUseCasesList({
           </div>
         }
       >
-        <UseCasesTable rows={archivedRows} archivedView {...tableProps} />
+        <UseCasesGrid rows={archivedRows} archivedView {...tableHandlers} />
       </VisionEventsPageShell>
     );
   }
@@ -211,7 +242,7 @@ export function VisionEventsUseCasesList({
         </>
       }
     >
-      <UseCasesTable rows={activeRows} archivedView={false} {...tableProps} />
+      <UseCasesGrid rows={activeRows} archivedView={false} {...tableHandlers} />
 
       {activeRows.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">暂无用例</p>

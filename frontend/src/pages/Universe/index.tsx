@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { listDatasets } from "@/api/datasets";
 import type { DatasetItem } from "@/types/api";
 import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/Chip";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { PageContainer } from "@/components/ui/PageContainer";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageContainer } from "@/components/ui/layout";
+import { PageHeader } from "@/components/ui/layout";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function UniversePage() {
+  const { t } = useTranslation("projects");
   const [items, setItems] = useState<DatasetItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -33,8 +35,8 @@ export function UniversePage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Universe"
-        description="浏览你可访问的数据集（与标注 API 同步）"
+        title={t("universe.title")}
+        description={t("universe.comingSoonDesc")}
       />
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -42,7 +44,10 @@ export function UniversePage() {
           <Skeleton className="h-36 w-full" />
         </div>
       ) : items.length === 0 ? (
-        <EmptyState title="暂无数据集" description="创建数据集后将显示在此" />
+        <EmptyState
+          title={t("universe.comingSoonTitle")}
+          description={t("universe.comingSoonDesc")}
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
@@ -52,7 +57,7 @@ export function UniversePage() {
                 <h3 className="font-medium text-foreground">{item.name}</h3>
                 <div className="mt-2 flex gap-2">
                   <Chip>dataset</Chip>
-                  <span className="text-xs text-muted-foreground">{item.image_count} 张图片</span>
+                  <span className="text-xs text-muted-foreground">{item.image_count} ???</span>
                 </div>
               </Card>
             </Link>

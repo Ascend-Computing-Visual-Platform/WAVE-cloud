@@ -9,6 +9,7 @@ from app.auth_utils import decode_token_safe
 from app.config import get_settings
 from app.database import get_db
 from app.db_models import User
+from app.logging import set_request_context
 
 
 def get_current_user(
@@ -28,6 +29,7 @@ def get_current_user(
     user = db.get(User, uid)
     if not user:
         raise HTTPException(status_code=401, detail="用户不存在")
+    set_request_context(user_id=user.id)
     return user
 
 

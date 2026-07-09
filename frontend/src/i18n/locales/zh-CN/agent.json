@@ -10,5 +10,18 @@
   "generatingTemplate": "正在生成模板…",
   "contextUsage": "上下文用量",
   "thoughtBriefly": "简要推理",
-  "templateEmptyHint": "描述标注模板需求，Agent 将生成 Label Studio XML，你可继续追问以细化配置。"
+  "templateEmptyHint": "描述标注模板需求，Agent 将生成 Label Studio XML，你可继续追问以细化配置。",
+  "chatHistoryTitle": "对话历史",
+  "tips": {
+    "sortNewestFirst": "最新优先",
+    "sortOldestFirst": "最早优先",
+    "sortNewestAria": "当前：最新优先",
+    "sortOldestAria": "当前：最早优先"
+  },
+  "newConversation": {
+    "title": "开始新对话？",
+    "description": "这将开启与 Agent 的全新对话。当前工作流不会发生改变。",
+    "keep": "保留当前对话",
+    "confirm": "开始新对话"
+  }
 }

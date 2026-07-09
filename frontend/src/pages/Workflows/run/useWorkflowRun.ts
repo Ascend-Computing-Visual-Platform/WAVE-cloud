@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { runInference } from "@/api/deploy";
 import { validateWorkflow } from "@/api/workflow";
 import { workflowSpecToValidateBody } from "@/lib/workflowRunBody";
-import { getWorkflowSnapshot } from "@/stores/workflowStore";
-import { notifyComingSoon } from "@/lib/uiFeedback";
+import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
 
 export const WORKFLOW_RUN_MEDIA_TABS = [
   { id: "file" as const, label: "File", icon: "fa-file" },
@@ -15,6 +15,7 @@ export const WORKFLOW_RUN_MEDIA_TABS = [
 export type WorkflowRunMediaTab = (typeof WORKFLOW_RUN_MEDIA_TABS)[number]["id"];
 
 export function useWorkflowRun() {
+  const { t } = useTranslation("workflows");
   const [tab, setTab] = useState<WorkflowRunMediaTab>("file");
   const [debugMode, setDebugMode] = useState(false);
   const [url, setUrl] = useState("");
@@ -31,11 +32,13 @@ export function useWorkflowRun() {
     const file = e.target.files?.[0];
     if (!file) return;
     setSelectedFile(file);
+    const nextPreview = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
     if (file.type.startsWith("image/")) {
-      setPreviewUrl(URL.createObjectURL(file));
+      setPreviewUrl(nextPreview);
     } else {
       setPreviewUrl(null);
     }
+    useWorkflowStore.getState().setRunMedia(file, nextPreview);
   };
 
   const handleDropzoneClick = () => {
@@ -44,22 +47,24 @@ export function useWorkflowRun() {
 
   const handleUrlSubmit = () => {
     if (!url.trim()) {
-      toast.error("请输入图片 URL");
+      toast.error(t("toast.imageUrlRequired"));
       return;
     }
-    setPreviewUrl(url.trim());
-    toast.success("已加载 URL 图片");
+    const trimmed = url.trim();
+    setPreviewUrl(trimmed);
+    useWorkflowStore.getState().setRunMedia(null, trimmed);
+    toast.success(t("toast.imageUrlLoaded"));
   };
 
   const handleTabChange = (id: WorkflowRunMediaTab) => {
     setTab(id);
-    if (id === "webcam") notifyComingSoon("摄像头预览");
-    if (id === "stream") notifyComingSoon("Stream");
+    if (id === "webcam") toast.info(t("toast.webcamUnavailable"));
+    if (id === "stream") toast.info(t("toast.streamUnavailable"));
   };
 
   const handleRun = async () => {
     if (!selectedFile && !previewUrl && !url.trim()) {
-      toast.error("请先上传图片或输入 URL");
+      toast.error(t("toast.uploadFirst"));
       return;
     }
 
@@ -72,22 +77,22 @@ export function useWorkflowRun() {
         toast.error(
           validation.errors?.length
             ? validation.errors.join("；")
-            : "工作流校验未通过",
+            : t("toast.workflowValidationFailed"),
         );
         return;
       }
       if (debugMode) {
-        toast.info("Debug 模式：将返回所有中间块输出");
+        toast.info(t("toast.debugModeHint"));
       }
       if (selectedFile) {
         const res = await runInference(selectedFile);
         setLastResult(res.predictions);
-        toast.success(`运行完成（${res.predictions.length} 条结果）`);
+        toast.success(t("toast.runComplete", { count: res.predictions.length }));
       } else {
-        toast.success("工作流校验通过（URL 预览模式暂无推理执行）");
+        toast.success(t("toast.runValidationPassed"));
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "运行失败");
+      toast.error(e instanceof Error ? e.message : t("toast.runFailed"));
     } finally {
       setRunning(false);
     }
