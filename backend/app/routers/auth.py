@@ -12,6 +12,9 @@ from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.db_models import (
+    BillingAccount,
+    BillingLedger,
+    ComputeSession,
     CopilotSession,
     Dataset,
     ModelFile,
@@ -131,31 +134,8 @@ def _user_dict(u: User) -> dict:
 
 
 @router.get("/me")
-def get_me(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> dict:
-    """获取当前登录用户信息（含关联的 OAuth 账户）。"""
-    accounts = (
-        db.execute(select(OAuthAccount).where(OAuthAccount.user_id == user.id))
-        .scalars()
-        .all()
-    )
-    return {
-        "ok": True,
-        "data": {
-            **_user_dict(user),
-            "oauth_accounts": [
-                {
-                    "provider": a.provider,
-                    "provider_user_id": a.provider_user_id,
-                    "email": a.email,
-                    "display_name": a.display_name,
-                }
-                for a in accounts
-            ],
-        },
-    }
+def get_me(user: User = Depends(get_current_user)) -> dict:
+    return {"ok": True, "data": _user_dict(user)}
 
 
 @router.delete("/me")
@@ -171,6 +151,11 @@ def delete_me(
 
     # 删除用户的 Copilot 会话（包含 messages 和 pending_actions，通过 cascade 自动删除）
     db.execute(delete(CopilotSession).where(CopilotSession.owner_id == user_id))
+
+    # 删除用户的算力会话和模拟账务记录
+    db.execute(delete(BillingLedger).where(BillingLedger.owner_id == user_id))
+    db.execute(delete(ComputeSession).where(ComputeSession.owner_id == user_id))
+    db.execute(delete(BillingAccount).where(BillingAccount.owner_id == user_id))
 
     # 删除用户的训练任务
     db.execute(delete(TrainingJob).where(TrainingJob.owner_id == user_id))

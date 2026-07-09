@@ -40,6 +40,7 @@ from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
     activity,
     auth,
+    compute,
     copilot,
     custom_roles,
     datasets,
@@ -253,6 +254,7 @@ api.include_router(editor.router, prefix="/model", tags=["model"])
 api.include_router(media.router, prefix="/media", tags=["media"])
 api.include_router(agent_router, prefix="/agent", tags=["agent"])
 api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+api.include_router(compute.router, prefix="/compute", tags=["compute"])
 api.include_router(task_specs.router, tags=["task-specs"])
 api.include_router(pipelines.router, tags=["pipelines"])
 api.include_router(preferences.router, prefix="/preferences", tags=["preferences"])

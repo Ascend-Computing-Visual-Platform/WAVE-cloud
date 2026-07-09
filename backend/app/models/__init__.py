@@ -2,6 +2,7 @@
 
 from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
+from app.models.compute import BillingAccount, BillingLedger, ComputeSession
 from app.models.copilot import (
     CopilotMessage,
     CopilotPendingAction,
@@ -41,9 +42,12 @@ __all__ = [
     "AgentActionProposal",
     "AgentSession",
     "AnnotationTask",
+    "BillingAccount",
+    "BillingLedger",
     "CodeArtsBinding",
     "CommunityReply",
     "CommunityThread",
+    "ComputeSession",
     "CopilotMessage",
     "CopilotPendingAction",
     "CopilotSession",

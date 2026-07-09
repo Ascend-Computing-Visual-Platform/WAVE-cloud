@@ -1,0 +1,345 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.db_models import (
+    BillingAccount,
+    BillingLedger,
+    ComputeSession,
+    TrainingJob,
+    User,
+)
+from app.dependencies import get_current_user
+from app.schemas.compute_market import (
+    BillingAccountOut,
+    BillingGrantRequest,
+    ComputeQuoteRequest,
+    ComputeSessionCreate,
+    ComputeSessionOut,
+)
+from app.services.compute_market import (
+    estimate_cost_cents,
+    get_sku,
+    list_skus,
+    quote_compute,
+)
+from app.services.compute_providers.live_preflight import (
+    build_live_provider_payload,
+    compute_provider_status,
+)
+
+router = APIRouter()
+
+
+@router.get("/skus")
+def get_compute_skus(
+    user: Annotated[User, Depends(get_current_user)],
+    provider: str | None = Query(default=None),
+    chip: str | None = Query(default=None),
+) -> dict:
+    _ = user
+    return {"ok": True, "data": list_skus(provider=provider, chip=chip)}
+
+
+@router.get("/account")
+def get_compute_account(
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    account = _get_or_create_account(db, user.id)
+    db.commit()
+    db.refresh(account)
+    return {"ok": True, "data": _account_to_out(account).model_dump()}
+
+
+@router.get("/providers/status")
+def get_compute_provider_status(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": compute_provider_status()}
+
+
+@router.post("/account/dev-grant")
+def grant_mock_balance(
+    body: BillingGrantRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    account = _get_or_create_account(db, user.id)
+    cents = int(round(body.amount_cny * 100))
+    account.balance_cents += cents
+    _add_ledger(
+        db,
+        user.id,
+        account,
+        "grant",
+        cents,
+        None,
+        "模拟充值，仅用于开发和演示，不代表真实支付。",
+    )
+    db.commit()
+    db.refresh(account)
+    return {"ok": True, "data": _account_to_out(account).model_dump()}
+
+
+@router.post("/quote")
+def quote_compute_session(
+    body: ComputeQuoteRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    account = _get_or_create_account(db, user.id)
+    quote = quote_compute(
+        body.task_spec,
+        provider=body.provider,
+        chip=body.chip,
+        max_hours=body.max_hours,
+        available_balance_cents=_available_cents(account),
+    )
+    db.commit()
+    return {"ok": True, "data": quote.model_dump()}
+
+
+@router.post("/sessions")
+def create_compute_session(
+    body: ComputeSessionCreate,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    sku = get_sku(body.sku_id)
+    if not sku:
+        raise HTTPException(
+            status_code=409, detail="所选算力规格当前没有空闲实例，请切换芯片或平台。"
+        )
+
+    if body.job_id:
+        job = db.get(TrainingJob, body.job_id)
+        if not job or job.owner_id != user.id:
+            raise HTTPException(status_code=404, detail="训练任务不存在或无权访问")
+
+    account = _get_or_create_account(db, user.id)
+    quote = quote_compute(
+        body.task_spec,
+        provider=sku.provider,
+        chip=sku.chip,
+        max_hours=body.max_hours,
+        available_balance_cents=_available_cents(account),
+    )
+    if not quote.selected_sku or quote.selected_sku.id != sku.id:
+        raise HTTPException(
+            status_code=409, detail="所选算力规格不满足当前模型和数据集需求。"
+        )
+
+    hold_cents = quote.estimated_cost_cents
+    if _available_cents(account) < hold_cents:
+        raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
+
+    now = datetime.now(timezone.utc)
+    account.frozen_cents += hold_cents
+    session = ComputeSession(
+        owner_id=user.id,
+        job_id=body.job_id,
+        provider=sku.provider,
+        sku_id=sku.id,
+        chip=sku.chip,
+        status="running",
+        instance_id=f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}",
+        max_hours=body.max_hours,
+        price_cents_per_hour=sku.price_cents_per_hour,
+        estimated_hold_cents=hold_cents,
+        actual_cost_cents=0,
+        sku_snapshot_json=json.dumps(
+            sku.to_out().model_dump(mode="json"), ensure_ascii=False
+        ),
+        runtime_plan_json=json.dumps(
+            quote.runtime_plan.model_dump(mode="json"), ensure_ascii=False
+        ),
+        provider_payload_json=json.dumps(
+            build_live_provider_payload(
+                provider=sku.provider,
+                sku=sku,
+                task_spec=body.task_spec,
+                runtime_plan=quote.runtime_plan.model_dump(),
+            ),
+            ensure_ascii=False,
+        ),
+        started_at=now,
+    )
+    db.add(session)
+    db.flush()
+    _add_ledger(
+        db,
+        user.id,
+        account,
+        "hold",
+        0,
+        session.id,
+        f"冻结 {hold_cents / 100:.2f} CNY 用于 {sku.provider_label} {sku.chip} 模拟会话。",
+    )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+@router.get("/sessions/{session_id}")
+def get_compute_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    session = _get_owned_session(db, user.id, session_id)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+@router.post("/sessions/{session_id}/stop")
+def stop_compute_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    session = _get_owned_session(db, user.id, session_id)
+    if session.status != "running":
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+    account = _get_or_create_account(db, user.id)
+    now = datetime.now(timezone.utc)
+    started_at = session.started_at or session.created_at or now
+    elapsed_seconds = max(1.0, (now - _as_aware(started_at)).total_seconds())
+    elapsed_hours = elapsed_seconds / 3600
+    actual = min(
+        session.estimated_hold_cents,
+        max(1, estimate_cost_cents(session.price_cents_per_hour, elapsed_hours)),
+    )
+    release = session.estimated_hold_cents - actual
+
+    account.frozen_cents = max(0, account.frozen_cents - session.estimated_hold_cents)
+    account.balance_cents = max(0, account.balance_cents - actual)
+    session.status = "stopped"
+    session.stopped_at = now
+    session.actual_cost_cents = actual
+    _add_ledger(
+        db,
+        user.id,
+        account,
+        "capture",
+        -actual,
+        session.id,
+        f"停止模拟算力会话，按实际运行时长扣费 {actual / 100:.2f} CNY。",
+    )
+    if release > 0:
+        _add_ledger(
+            db,
+            user.id,
+            account,
+            "release",
+            0,
+            session.id,
+            f"释放未使用冻结余额 {release / 100:.2f} CNY。",
+        )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+def _get_or_create_account(db: Session, owner_id: int) -> BillingAccount:
+    account = db.execute(
+        select(BillingAccount).where(BillingAccount.owner_id == owner_id)
+    ).scalar_one_or_none()
+    if account:
+        return account
+    account = BillingAccount(owner_id=owner_id, balance_cents=10000, frozen_cents=0)
+    db.add(account)
+    db.flush()
+    _add_ledger(
+        db,
+        owner_id,
+        account,
+        "grant",
+        10000,
+        None,
+        "首次进入算力市场赠送 100.00 CNY 模拟余额。",
+    )
+    return account
+
+
+def _get_owned_session(db: Session, owner_id: int, session_id: str) -> ComputeSession:
+    session = db.get(ComputeSession, session_id)
+    if not session or session.owner_id != owner_id:
+        raise HTTPException(status_code=404, detail="算力会话不存在或无权访问")
+    return session
+
+
+def _add_ledger(
+    db: Session,
+    owner_id: int,
+    account: BillingAccount,
+    entry_type: str,
+    amount_cents: int,
+    session_id: str | None,
+    description: str,
+) -> None:
+    db.add(
+        BillingLedger(
+            owner_id=owner_id,
+            session_id=session_id,
+            entry_type=entry_type,
+            amount_cents=amount_cents,
+            balance_after_cents=account.balance_cents,
+            frozen_after_cents=account.frozen_cents,
+            description=description,
+        )
+    )
+
+
+def _account_to_out(account: BillingAccount) -> BillingAccountOut:
+    return BillingAccountOut(
+        currency=account.currency,
+        balance_cents=account.balance_cents,
+        frozen_cents=account.frozen_cents,
+        available_cents=_available_cents(account),
+    )
+
+
+def _available_cents(account: BillingAccount) -> int:
+    return max(0, account.balance_cents - account.frozen_cents)
+
+
+def _session_to_out(session: ComputeSession) -> ComputeSessionOut:
+    return ComputeSessionOut(
+        id=session.id,
+        provider=session.provider,  # type: ignore[arg-type]
+        sku_id=session.sku_id,
+        chip=session.chip,  # type: ignore[arg-type]
+        status=session.status,
+        instance_id=session.instance_id,
+        job_id=session.job_id,
+        max_hours=session.max_hours,
+        price_cents_per_hour=session.price_cents_per_hour,
+        estimated_hold_cents=session.estimated_hold_cents,
+        actual_cost_cents=session.actual_cost_cents,
+        runtime_plan=json.loads(session.runtime_plan_json),
+        provider_payload=json.loads(session.provider_payload_json),
+        created_at=_iso(session.created_at),
+        started_at=_iso(session.started_at),
+        stopped_at=_iso(session.stopped_at),
+    )
+
+
+def _iso(value: datetime | None) -> str | None:
+    if not value:
+        return None
+    return _as_aware(value).isoformat()
+
+
+def _as_aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
