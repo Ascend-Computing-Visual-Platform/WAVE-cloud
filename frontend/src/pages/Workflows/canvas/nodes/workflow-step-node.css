@@ -253,6 +253,6 @@
 
 .workflow-step-node .output-chip[data-activation="inactive"] {
   opacity: 0.45;
-  filter: grayscale(0.35);
+  /* opacity cheaper than filter: avoids per-chip GPU layer during drag */
   border-style: dashed;
 }
