@@ -90,6 +90,10 @@ const ModelsPage = lazy(async () => {
   const m = await import("@/pages/Models");
   return { default: m.ModelsPage };
 });
+const MarketplacePage = lazy(async () => {
+  const m = await import("@/pages/Marketplace");
+  return { default: m.MarketplacePage };
+});
 const DeployPage = lazy(async () => {
   const m = await import("@/pages/Deploy/index");
   return { default: m.DeployPage };
@@ -176,6 +180,7 @@ export default function App() {
                 />
               </Route>
               <Route path="models" element={<ModelsPage />} />
+              <Route path="marketplace" element={<MarketplacePage />} />
               <Route path="copilot" element={<CopilotPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />
