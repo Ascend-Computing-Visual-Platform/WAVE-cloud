@@ -8,6 +8,12 @@ from app.models.copilot import (
     CopilotSession,
 )
 from app.models.dataset import AnnotationTask, Dataset, DatasetImage
+from app.models.marketplace import (
+    CommunityReply,
+    CommunityThread,
+    MarketplaceAsset,
+    MarketplaceSave,
+)
 from app.models.ml import CodeArtsBinding, ModelFile, TrainingJob
 from app.models.project import (
     FolderPermission,
@@ -36,6 +42,8 @@ __all__ = [
     "AgentSession",
     "AnnotationTask",
     "CodeArtsBinding",
+    "CommunityReply",
+    "CommunityThread",
     "CopilotMessage",
     "CopilotPendingAction",
     "CopilotSession",
@@ -45,6 +53,8 @@ __all__ = [
     "ExecutorRegistration",
     "FolderPermission",
     "LLMProvider",
+    "MarketplaceAsset",
+    "MarketplaceSave",
     "ModelFile",
     "OAuthAccount",
     "Project",

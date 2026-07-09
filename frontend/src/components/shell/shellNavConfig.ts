@@ -64,9 +64,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [
-  { to: "/universe", labelKey: "explore", icon: "fa-globe" },
-];
+export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [];
 
 /** 工作区设置（Roboflow Settings 下拉） */
 export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
