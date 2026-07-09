@@ -7,6 +7,10 @@ from sqlalchemy.engine import Engine
 
 from app.database import Base
 from app.db_models import (
+    CommunityReply,
+    CommunityThread,
+    MarketplaceAsset,
+    MarketplaceSave,
     Project,
     SavedWorkflow,
     SystemLog,
@@ -344,3 +348,19 @@ def ensure_system_logs_schema(engine: Engine) -> None:
         return
     Base.metadata.create_all(bind=engine, tables=[SystemLog.__table__])
     logger.info("system_logs_table_created")
+
+
+def ensure_marketplace_schema(engine: Engine) -> None:
+    """Create marketplace and community tables for existing dev volumes."""
+    tables = [
+        MarketplaceAsset.__table__,
+        MarketplaceSave.__table__,
+        CommunityThread.__table__,
+        CommunityReply.__table__,
+    ]
+    insp = inspect(engine)
+    missing = [table for table in tables if not insp.has_table(table.name)]
+    if not missing:
+        return
+    Base.metadata.create_all(bind=engine, tables=missing)
+    logger.info("marketplace_schema_updated", tables=[table.name for table in missing])

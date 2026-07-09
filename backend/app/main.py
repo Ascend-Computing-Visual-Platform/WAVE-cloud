@@ -15,6 +15,7 @@ from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
+    ensure_marketplace_schema,
     ensure_project_collaborators_schema,
     ensure_project_preview_schema,
     ensure_project_trash_schema,
@@ -44,6 +45,7 @@ from app.routers import (
     editor,
     jobs,
     logs,
+    marketplace,
     media,
     models,
     projects,
@@ -93,6 +95,7 @@ async def lifespan(_: FastAPI):
     ensure_project_trash_schema(engine)
     ensure_tier_schema(engine)
     ensure_system_logs_schema(engine)
+    ensure_marketplace_schema(engine)
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:
@@ -236,6 +239,7 @@ api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])
 api.include_router(logs.router, prefix="/logs", tags=["logs"])
+api.include_router(marketplace.router, prefix="/marketplace", tags=["marketplace"])
 api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
 api.include_router(workflow_runs.router, prefix="/workflows", tags=["workflow-runs"])
 api.include_router(
