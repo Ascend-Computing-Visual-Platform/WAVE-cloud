@@ -38,6 +38,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
       { to: "/home", labelKey: "agent", icon: "fa-bolt", end: true },
       { to: "/projects", labelKey: "projects", icon: "fa-inbox" },
       { to: "/models", labelKey: "models", icon: "fa-cubes" },
+      { to: "/marketplace", labelKey: "marketplace", icon: "fa-store" },
       {
         labelKey: "deploy",
         icon: "fa-rocket",
@@ -63,7 +64,9 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [];
+export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [
+  { to: "/universe", labelKey: "explore", icon: "fa-globe" },
+];
 
 /** 工作区设置（Roboflow Settings 下拉） */
 export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
