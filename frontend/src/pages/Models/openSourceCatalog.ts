@@ -1,10 +1,8 @@
 export type ModelTask =
-  | "Instance Segmentation"
-  | "Text Prompting"
   | "Classification"
   | "Object Detection"
-  | "OCR"
-  | "Gaze Detection";
+  | "Object Tracking"
+  | "Semantic Segmentation";
 
 export type OpenSourceModel = {
   id: string;
@@ -19,92 +17,85 @@ export type OpenSourceModel = {
 
 export const MODEL_TASKS: Array<ModelTask | "all"> = [
   "all",
-  "Instance Segmentation",
-  "Text Prompting",
   "Classification",
   "Object Detection",
-  "OCR",
-  "Gaze Detection",
+  "Object Tracking",
+  "Semantic Segmentation",
 ];
 
 export const OPEN_SOURCE_MODELS: OpenSourceModel[] = [
   {
-    id: "sam3",
-    name: "SAM3",
-    vendor: "Meta AI",
-    task: "Instance Segmentation",
-    description: "Segment Anything Model 3 — 零样本分割任意物体",
-    icon: "fa-meta",
-    iconBrand: true,
-  },
-  {
-    id: "sam2",
-    name: "SAM2",
-    vendor: "Meta AI",
-    task: "Instance Segmentation",
-    description: "Segment Anything Model 2 — 框提示图像分割",
-    icon: "fa-meta",
-    iconBrand: true,
-  },
-  {
-    id: "florence-2",
-    name: "Florence-2",
-    vendor: "Microsoft",
-    task: "Text Prompting",
-    description: "统一视觉基础模型，支持描述、检测与分割",
-    icon: "fa-microsoft",
-    iconBrand: true,
-    variants: ["Base"],
-  },
-  {
-    id: "clip",
-    name: "CLIP",
-    vendor: "OpenAI",
+    id: "alexnet",
+    name: "Alexnet",
+    vendor: "University of Toronto",
     task: "Classification",
-    description: "基于自然语言的零样本分类与嵌入",
+    description: "经典卷积神经网络，ImageNet 先驱架构",
     icon: "fa-wand-magic-sparkles",
   },
   {
-    id: "yolo-world",
-    name: "YOLO-World",
-    vendor: "Tencent AI Lab",
+    id: "resnet50",
+    name: "Resnet50",
+    vendor: "Microsoft Research",
+    task: "Classification",
+    description: "50 层残差网络，跨时代的深度模型",
+    icon: "fa-wand-magic-sparkles",
+  },
+  {
+    id: "yolov8",
+    name: "Yolov8",
+    vendor: "Ultralytics",
     task: "Object Detection",
-    description: "实时开放词汇目标检测，支持文本提示",
+    description: "实时目标检测与实例分割一体模型",
     icon: "fa-wand-magic-sparkles",
-    variants: ["Small"],
+    variants: ["Nano", "Small", "Medium", "Large", "XLarge"],
   },
   {
-    id: "doctr",
-    name: "DocTR",
-    vendor: "Mindee",
-    task: "OCR",
-    description: "基于深度学习的文档文字识别",
+    id: "yolo26",
+    name: "Yolo26",
+    vendor: "Ultralytics",
+    task: "Object Detection",
+    description: "下一代 YOLO，端到端实时检测架构",
+    icon: "fa-wand-magic-sparkles",
+    variants: ["Nano", "Small", "Medium", "Large"],
+  },
+  {
+    id: "siamfcpp",
+    name: "SiamFC++",
+    vendor: "CASIA",
+    task: "Object Tracking",
+    description: "孪生网络跟踪器，高精度实时单目标跟踪",
     icon: "fa-wand-magic-sparkles",
   },
   {
-    id: "easyocr",
-    name: "EasyOCR",
-    vendor: "JaidedAI",
-    task: "OCR",
-    description: "开箱即用 OCR，支持 80+ 语言",
+    id: "bytetrack",
+    name: "ByteTrack",
+    vendor: "Huazhong Univ.",
+    task: "Object Tracking",
+    description: "多目标跟踪算法，低分检测框关联",
     icon: "fa-wand-magic-sparkles",
   },
   {
-    id: "gaze-detection",
-    name: "Gaze Detection",
-    vendor: "WAVE",
-    task: "Gaze Detection",
-    description: "检测人脸并估计视线方向",
+    id: "unet",
+    name: "UNET",
+    vendor: "Univ. of Freiburg",
+    task: "Semantic Segmentation",
+    description: "生物医学分割经典模型，编码器-解码器架构",
+    icon: "fa-wand-magic-sparkles",
+  },
+  {
+    id: "unetpp",
+    name: "UNET++",
+    vendor: "ASU",
+    task: "Semantic Segmentation",
+    description: "嵌套密集跳跃连接，提升分割精度",
     icon: "fa-wand-magic-sparkles",
   },
 ];
 
 export const TASK_LABELS: Record<ModelTask | "all", string> = {
   all: "全部任务",
-  "Instance Segmentation": "实例分割",
-  "Text Prompting": "文本提示",
   Classification: "分类",
   "Object Detection": "目标检测",
-  OCR: "OCR",
-  "Gaze Detection": "视线检测",
+  "Object Tracking": "目标跟踪",
+  "Semantic Segmentation": "语义分割",
 };

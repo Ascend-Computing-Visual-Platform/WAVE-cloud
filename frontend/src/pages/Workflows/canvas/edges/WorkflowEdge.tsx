@@ -1,4 +1,4 @@
-import { useCallback, useState, type MouseEvent } from "react";
+import { memo, useCallback, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BaseEdge,
@@ -26,7 +26,7 @@ function edgeBundleLabel(edgeId: string, edges: Edge[]): string {
   return String(Math.max(1, index + 1));
 }
 
-export function WorkflowEdge({
+function WorkflowEdgeInner({
   id,
   source,
   target,
@@ -42,9 +42,7 @@ export function WorkflowEdge({
 }: EdgeProps) {
   const { t } = useTranslation("workflows");
   const [hovered, setHovered] = useState(false);
-  const edges = useWorkflowStore((s) => s.edges);
-  const nodes = useWorkflowStore((s) => s.nodes);
-  const syncFromFlow = useWorkflowStore((s) => s.syncFromFlow);
+  // Use getState() for non-reactive reads — edges/nodes only needed on user action, not during drag
   const { insertBlockOnEdge } = useWorkflowCanvasActions();
 
   const [edgePath, labelX, labelY] = getBezierPath({
@@ -58,7 +56,8 @@ export function WorkflowEdge({
 
   const hideEdgeControls = isTransientWorkflowEdge({ id, source, target });
   const showControls = (hovered || selected) && !hideEdgeControls;
-  const bundle = edgeBundleLabel(id, edges);
+  // bundle label is only visible on hover, read lazily
+  const bundle = showControls ? edgeBundleLabel(id, useWorkflowStore.getState().edges) : "1";
 
   const stopEdgeControlEvent = useCallback((e: MouseEvent) => {
     e.stopPropagation();
@@ -68,11 +67,12 @@ export function WorkflowEdge({
   const handleDelete = useCallback(
     (e: MouseEvent) => {
       stopEdgeControlEvent(e);
+      const { nodes, edges, syncFromFlow } = useWorkflowStore.getState();
       const stripped = stripGhostFromFlow(nodes, edges);
       const nextEdges = stripped.edges.filter((edge) => edge.id !== id);
       syncFromFlow(stripped.nodes, nextEdges);
     },
-    [id, nodes, edges, syncFromFlow, stopEdgeControlEvent],
+    [id, stopEdgeControlEvent],
   );
 
   const handleInsert = useCallback(
@@ -167,3 +167,5 @@ export function WorkflowEdge({
     </>
   );
 }
+
+export const WorkflowEdge = memo(WorkflowEdgeInner);

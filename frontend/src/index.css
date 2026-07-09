@@ -286,10 +286,16 @@ i.fa-solid,
   }
   .workflow-canvas-area {
     @apply relative min-h-0 min-w-0 flex-1 bg-[var(--surface-container)];
+    /* Clip nodes outside viewport — reduces paint area during pan/drag */
+    overflow: hidden;
   }
   .workflow-canvas-area .react-flow {
     width: 100%;
     height: 100%;
+  }
+  /* Hint GPU acceleration for the viewport layer — reduces jank during pan/drag */
+  .workflow-canvas-area .react-flow__viewport {
+    will-change: transform;
   }
   .workflow-canvas-area .react-flow__node-connectionGhost {
     pointer-events: all !important;
