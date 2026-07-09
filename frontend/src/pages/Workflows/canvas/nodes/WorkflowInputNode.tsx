@@ -146,8 +146,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
   return (
     <div
       className={cn(
-        "workflow-input-node group relative min-w-[280px] rounded-lg bg-[var(--surface-container)] shadow-none",
-        "",
+        "workflow-input-node group relative w-[280px] overflow-visible rounded-lg border-2 border-border bg-gradient-to-b from-muted/30 to-card shadow-sm transition-shadow hover:shadow-md",
       )}
     >
       <div className={WORKFLOW_NODE_HEADER}>

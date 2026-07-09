@@ -45,7 +45,7 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
 
   return (
     <div className="nodrag nowheel nopan flex w-[576px] flex-col items-center" style={{ pointerEvents: "all", transform: "translateY(-50%)" }}>
-      <div className="workflow-panel w-full rounded-[var(--radius-xl)] p-8 pb-4">
+      <div className="workflow-panel w-full rounded-[var(--radius-xl)] border-2 border-border p-8 pb-4">
         <div className="mb-6 flex items-start justify-between">
           <div className="w-7" aria-hidden />
           <h2 className="text-xl font-semibold text-foreground">
