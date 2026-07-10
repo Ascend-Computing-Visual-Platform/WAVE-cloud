@@ -91,10 +91,14 @@ def _extract_annotation_details(annotation: dict[str, Any] | None) -> dict[str, 
                     if isinstance(pt, (list, tuple)) and len(pt) >= 2:
                         x = (float(pt[0]) / 100) * w
                         y = (float(pt[1]) / 100) * h
-                        if x < min_x: min_x = x
-                        if y < min_y: min_y = y
-                        if x > max_x: max_x = x
-                        if y > max_y: max_y = y
+                        if x < min_x:
+                            min_x = x
+                        if y < min_y:
+                            min_y = y
+                        if x > max_x:
+                            max_x = x
+                        if y > max_y:
+                            max_y = y
                         valid = True
                 if valid:
                     bboxes.append((min_x, min_y, max_x, max_y))
@@ -236,7 +240,7 @@ def get_dataset_analytics(
             img_h = float(ann_h)
             GRID = 50
             seen_cells: set[str] = set()  # deduplicate per image
-            for (bx1, by1, bx2, by2) in bboxes:
+            for bx1, by1, bx2, by2 in bboxes:
                 col_min = max(0, int((bx1 / img_w) * GRID))
                 col_max = min(GRID - 1, int((bx2 / img_w) * GRID))
                 row_min = max(0, int((by1 / img_h) * GRID))
