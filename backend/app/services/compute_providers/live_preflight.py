@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shlex
 from typing import Any
 
 from app.config import Settings, get_settings
@@ -27,6 +28,7 @@ def compute_provider_status(settings: Settings | None = None) -> dict[str, Any]:
                 "完成 AutoDL 实名认证",
                 "在控制台生成开发者 Token",
                 "确定镜像 UUID 和 GPU 规格 UUID",
+                "无需预租服务器；SSH 信息由实例创建后的详情接口返回",
             ],
         ),
         "huawei_cloud": _provider_status(
@@ -84,7 +86,7 @@ def build_live_provider_payload(
 ) -> dict[str, Any]:
     s = settings or get_settings()
     mode = _mode(s)
-    readiness = compute_provider_status(s)["providers"][provider]
+    readiness = _task_provider_readiness(provider, task_spec, s)
     base = {
         "mode": "simulation" if mode != "live" else "live_preflight",
         "provider": provider,
@@ -200,6 +202,25 @@ def _request_preview(
     return {}
 
 
+def autodl_create_payload(
+    sku: ComputeSku, task_spec: TaskSpec, settings: Settings | None = None
+) -> dict[str, Any]:
+    s = settings or get_settings()
+    return {
+        "data_center_list": _csv(s.autodl_default_data_centers),
+        "req_gpu_amount": 1,
+        "expand_system_disk_by_gb": max(0, sku.system_disk_gb - 30),
+        "gpu_spec_uuid": _autodl_gpu_spec_uuid(sku.chip, s) or "<missing>",
+        "image_uuid": _autodl_image_uuid(task_spec, s) or "<missing>",
+        "cuda_v_from": 118,
+        "instance_name": _job_display_name(task_spec),
+        "start_command": _linux_train_command(
+            task_spec,
+            smoke_training=s.autodl_smoke_training,
+        ),
+    }
+
+
 def _autodl_preview(
     sku: ComputeSku, task_spec: TaskSpec, settings: Settings
 ) -> dict[str, Any]:
@@ -207,16 +228,13 @@ def _autodl_preview(
         "method": "POST",
         "url": f"{settings.autodl_api_base.rstrip('/')}/api/v1/dev/instance/pro/create",
         "headers": {"Authorization": "***"},
-        "body": {
-            "data_center_list": _csv(settings.autodl_default_data_centers),
-            "req_gpu_amount": 1,
-            "expand_system_disk_by_gb": max(0, sku.system_disk_gb - 30),
-            "gpu_spec_uuid": _autodl_gpu_spec_uuid(sku.chip, settings) or "<missing>",
-            "image_uuid": settings.autodl_image_uuid or "<missing>",
-            "cuda_v_from": 118,
-            "instance_name": _job_display_name(task_spec),
-            "start_command": _linux_train_command(task_spec),
-        },
+        "body": autodl_create_payload(sku, task_spec, settings),
+        "follow_up": [
+            "GET /api/v1/dev/instance/pro/status 轮询实例状态",
+            "GET /api/v1/dev/instance/pro/snapshot 读取 SSH/Jupyter 等连接信息",
+            "POST /api/v1/dev/instance/pro/power_off 训练结束后关机",
+            "POST /api/v1/dev/instance/pro/release 确认产物回写后释放实例",
+        ],
     }
 
 
@@ -296,7 +314,52 @@ def _autodl_gpu_spec_uuid(chip: str, settings: Settings) -> str | None:
     return getattr(settings, f"autodl_gpu_spec_uuid_{key}", None)
 
 
-def _linux_train_command(task_spec: TaskSpec) -> str:
+def _autodl_image_uuid(task_spec: TaskSpec, settings: Settings) -> str | None:
+    return task_spec.compute.image_id or settings.autodl_image_uuid
+
+
+def _task_provider_readiness(
+    provider: ComputeMarketProvider, task_spec: TaskSpec, settings: Settings
+) -> dict[str, Any]:
+    status = compute_provider_status(settings)["providers"][provider]
+    if provider != "autodl" or task_spec.compute.image_id is None:
+        return status
+    missing = [item for item in status["missing"] if item != "AUTODL_IMAGE_UUID"]
+    configured_keys = list(status["configured_keys"])
+    if "AUTODL_IMAGE_UUID" not in configured_keys:
+        configured_keys.append("TASK_SPEC_COMPUTE_IMAGE_ID")
+    return {
+        **status,
+        "configured": not missing,
+        "configured_keys": configured_keys,
+        "missing": missing,
+    }
+
+
+def _linux_train_command(
+    task_spec: TaskSpec,
+    *,
+    smoke_training: bool = False,
+) -> str:
+    if smoke_training:
+        epochs = max(1, min(task_spec.train.epochs, 3))
+        batch = _smoke_batch(task_spec.train.batch)
+        imgsz = max(64, min(task_spec.train.imgsz, 640))
+        workers = max(0, min(task_spec.train.workers, 4))
+        command = (
+            "set -euo pipefail; "
+            "mkdir -p /root/autodl-tmp/wave-runs; "
+            "python -m pip install --disable-pip-version-check --quiet 'ultralytics>=8.3,<9'; "
+            'python -c "from ultralytics import YOLO; '
+            "YOLO('yolo11n.pt').train("
+            "data='coco8.yaml', "
+            f"epochs={epochs}, batch={batch}, imgsz={imgsz}, workers={workers}, "
+            "device=0, project='/root/autodl-tmp/wave-runs', "
+            "name='trainstudio-smoke', exist_ok=True)\" "
+            "> /root/autodl-tmp/trainstudio-smoke.log 2>&1"
+        )
+        return f"bash -lc {shlex.quote(command)}"
+
     export_formats = ",".join(task_spec.export.formats)
     return (
         "python tools/wave_train.py "
@@ -314,6 +377,15 @@ def _linux_train_command(task_spec: TaskSpec) -> str:
         f"--seed {task_spec.train.seed} "
         f"--export {export_formats}"
     )
+
+
+def _smoke_batch(value: int | float | str) -> int:
+    if str(value).lower() == "auto":
+        return 4
+    try:
+        return max(1, min(int(float(value)), 16))
+    except (TypeError, ValueError):
+        return 4
 
 
 def _job_display_name(task_spec: TaskSpec) -> str:
@@ -336,7 +408,16 @@ def _csv(value: str | None) -> list[str]:
 
 
 def _present(value: str | None) -> bool:
-    return bool(value and value.strip())
+    if not value or not value.strip():
+        return False
+    normalized = value.strip().lower()
+    return not (
+        normalized.startswith("paste_")
+        or normalized.startswith("<")
+        or normalized in {"todo", "changeme", "change-me", "replace-me"}
+        or "paste" in normalized
+        or "your_" in normalized
+    )
 
 
 def _redacted_presence(value: str | None) -> str:

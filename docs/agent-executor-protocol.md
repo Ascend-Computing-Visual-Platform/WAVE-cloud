@@ -1,59 +1,73 @@
-# Agent Executor 协议规范
+# WAVE Agent 与 Executor 协议
 
-本地客户端（Executor）与 WAVE-cloud 服务器之间的通信协议。
+本文记录 `backend/app/agent/` 和本地 Executor 的**当前实现**与**目标协议**。该模块仍属实验性能力，不应与已经接入前端的 [Copilot](copilot.md) 或 Training Agent HTTP 上报混为一谈。
 
-## 概述
+## 当前状态
 
-本地 Executor 是运行在用户机器上的独立进程，负责：
-- 接收并执行来自云端 Agent 的命令（Shell、文件读写、训练启动等）
-- 上报设备状态（GPU/CPU/磁盘）
-- 执行已审批的操作提案
+| 能力 | 状态 | 代码/边界 |
+|---|---|---|
+| `/api/agent/status` | 已实现 | 返回工具分级统计，无需登录 |
+| `/api/agent/sessions`、`proposals` | 部分实现 | ORM、查询、批准/拒绝接口存在 |
+| `/api/agent/chat` | 未闭环 | `runner.py` 读取 `Settings.llm_api_key`，但当前 `Settings` 未定义该字段；认证后的对话路径需先修复配置契约 |
+| 规则只读路由 | 代码存在 | 可按关键词选择平台只读工具，但受上述配置错误阻断 |
+| LangGraph | 框架存在 | `agent_node` 尚未注入实际 LLM 调用，不能视为完整智能体 |
+| Executor 服务端 | 部分实现 | 注册、心跳、命令分发、结果广播已写入 Socket.IO 服务端 |
+| Executor 客户端 | 未交付 | 仓库没有可安装/运行的独立客户端；旧文档中的 Python 代码只是示意骨架 |
+| Executor 鉴权 | 未闭环 | Socket 连接当前只验证用户 JWT；`executor_token` 校验函数未接入 `connect` |
 
-## 认证
+## 与另外两套机制的区别
 
-Executor 使用 **Executor Token** 认证（区别于用户 JWT 和 `JOB_AGENT_SECRET`）。
+| 机制 | API | 用途 |
+|---|---|---|
+| Copilot | `/api/copilot` | 已接前端的会话、工具和审批控制面 |
+| WAVE Agent | `/api/agent` | 实验性平台工具与 Executor 调度框架 |
+| Training Agent | `/api/jobs/agent/claim`、`/metrics`、`/logs`、`/finish` | 训练进程领取任务并回传状态 |
 
-| 环境变量 | 说明 |
-|----------|------|
-| `WAVE_API_URL` | WAVE-cloud 服务器地址（如 `http://127.0.0.1:5000`） |
-| `EXECUTOR_TOKEN` | Executor 认证令牌（由服务器签发或预配置） |
-| `WORKSPACE_ROOT` | 沙箱工作空间根目录（命令执行的默认 cwd） |
+## 当前 Socket.IO 认证
 
-## 连接方式
-
-通过 Socket.IO 连接到 `WAVE_API_URL`，连接时携带认证信息：
+`app/realtime.py` 的 `connect` 只接受应用 JWT：
 
 ```python
-import socketio
-
-sio = socketio.Client()
-
 sio.connect(
     WAVE_API_URL,
-    auth={"token": user_jwt, "executor_token": EXECUTOR_TOKEN},
+    auth={"token": user_jwt},
 )
 ```
 
-## Socket.IO 事件
+连接成功后，服务端把 Socket 加入 `user:{user_id}` 房间。Executor 再发送 `executor_register`，服务端创建或更新 `ExecutorRegistration`，并加入 `executor:{device_id}` 房间。
 
-### Executor → 服务器
+> `EXECUTOR_TOKEN` / `EXECUTOR_TOKEN_SECRET` 目前不是有效配置契约。正式上线前必须把设备凭据签发、轮换、吊销和 Socket 握手校验接入服务端。
 
-| 事件 | 载荷 | 说明 |
-|------|------|------|
-| `executor_register` | `{ device_id, device_name, capabilities }` | 注册设备 |
-| `executor_heartbeat` | `{ device_id, capabilities }` | 心跳（每 30s） |
-| `executor_command_result` | `{ command_id, success, stdout, stderr, exit_code, data }` | 命令执行结果 |
+## 已注册事件
 
-### 服务器 → Executor
+### Executor -> 服务端
 
-| 事件 | 载荷 | 说明 |
-|------|------|------|
-| `executor.register_ack` | `{ ok, registration_id?, error? }` | 注册确认 |
-| `command.exec` | `{ command_id, command_type, payload, requires_approval, timeout_seconds }` | 执行命令 |
+| 事件 | 载荷 | 当前行为 |
+|---|---|---|
+| `executor_register` | `{ device_id, device_name, capabilities }` | 注册设备并加入设备房间 |
+| `executor_heartbeat` | `{ device_id, capabilities }` | 更新在线时间和设备能力 |
+| `executor_command_result` | `{ command_id, success, stdout, stderr, exit_code, data }` | 广播为 `agent:command_result` |
 
-## 命令类型
+### 服务端 -> Executor
 
-### `exec` — 执行 Shell 命令
+| 事件 | 载荷 | 当前行为 |
+|---|---|---|
+| `executor.register_ack` | `{ ok, registration_id?, device_id?, error? }` | 注册结果 |
+| `command.exec` | `{ command_id, command_type, payload, requires_approval, timeout_seconds }` | 向 `executor:{device_id}` 房间下发命令 |
+
+服务端 60 秒未收到心跳时，命令分发会把设备视为离线；当前没有后台任务主动把数据库状态改为 `offline`。
+
+## 目标命令类型
+
+| 类型 | 用途 | 当前客户端实现 |
+|---|---|---|
+| `status` | 查询 GPU/CPU/磁盘和运行环境 | 仅文档骨架 |
+| `exec` | 执行白名单命令或已审批训练命令 | 仅文档骨架 |
+| `read_file` | 读取工作区文件 | 未实现 |
+| `write_file` | 写入已审批文件 | 未实现 |
+| `patch_code` | 应用已审批补丁 | 未实现 |
+
+示例命令信封：
 
 ```json
 {
@@ -61,282 +75,38 @@ sio.connect(
   "command_type": "exec",
   "payload": {
     "command": "nvidia-smi",
-    "cwd": ".",
-    "env": {}
+    "cwd": "."
   },
   "requires_approval": false,
   "timeout_seconds": 60
 }
 ```
 
-**响应：**
+示例结果：
 
 ```json
 {
   "command_id": "uuid",
   "success": true,
-  "stdout": "Wed May 20 16:00:00 2026\n+-----------------------------+...",
+  "stdout": "...",
   "stderr": "",
-  "exit_code": 0
+  "exit_code": 0,
+  "data": {}
 }
 ```
 
-### `read_file` — 读取文件
+## 审批与安全边界
 
-```json
-{
-  "command_id": "uuid",
-  "command_type": "read_file",
-  "payload": {
-    "path": "src/train.py",
-    "max_bytes": 65536
-  }
-}
-```
+服务端已经定义 Tier 0/1/2 工具分级和 `AgentActionProposal`。写文件、改代码、启动训练等提案获批后，`dispatch_approved_proposal` 可以生成 Executor 命令。
 
-**响应：**
+仍需补齐：
 
-```json
-{
-  "command_id": "uuid",
-  "success": true,
-  "data": {
-    "content": "import torch\n...",
-    "size_bytes": 1234,
-    "truncated": false
-  }
-}
-```
+1. 独立 Executor 客户端及安装/升级机制。
+2. 设备级 token 或证书认证，禁止仅凭用户 JWT 冒充 Executor。
+3. 客户端工作区路径解析与防穿越。
+4. Shell 参数化执行；避免把未校验字符串交给 `shell=True`。
+5. `read_file`、`write_file`、`patch_code` 的真实实现与审计日志。
+6. 命令结果持久化、超时、取消、重试和断线恢复。
+7. 针对注册、越权设备 ID、心跳、命令分发和审批执行的集成测试。
 
-### `write_file` — 写入文件（已审批）
-
-```json
-{
-  "command_id": "uuid",
-  "command_type": "write_file",
-  "payload": {
-    "path": "configs/train.yaml",
-    "content": "batch_size: 32\n..."
-  },
-  "requires_approval": false
-}
-```
-
-### `patch_code` — 应用 diff（已审批）
-
-```json
-{
-  "command_id": "uuid",
-  "command_type": "patch_code",
-  "payload": {
-    "path": "src/train.py",
-    "unified_diff": "--- a/src/train.py\n+++ b/src/train.py\n..."
-  },
-  "requires_approval": false
-}
-```
-
-### `status` — 查询设备状态
-
-```json
-{
-  "command_id": "uuid",
-  "command_type": "status",
-  "payload": {}
-}
-```
-
-**响应：**
-
-```json
-{
-  "command_id": "uuid",
-  "success": true,
-  "data": {
-    "hostname": "my-workstation",
-    "os": "Linux 5.15.0",
-    "gpus": [
-      { "name": "NVIDIA GeForce RTX 4090", "memory_total": 24564, "memory_used": 1024, "utilization": 15 }
-    ],
-    "cpu_count": 16,
-    "memory_total_gb": 64,
-    "memory_used_gb": 12,
-    "disk_total_gb": 1000,
-    "disk_used_gb": 256,
-    "workspace_root": "/home/user/wave-workspace",
-    "python_version": "3.12.0"
-  }
-}
-```
-
-## Capabilities 格式
-
-注册时上报的 `capabilities` 字段：
-
-```json
-{
-  "hostname": "my-workstation",
-  "os": "Linux 5.15.0",
-  "gpus": [
-    { "name": "NVIDIA GeForce RTX 4090", "memory_mb": 24564 }
-  ],
-  "cpu_count": 16,
-  "memory_gb": 64,
-  "python_versions": ["3.12.0"],
-  "docker_available": true,
-  "conda_available": false
-}
-```
-
-## 安全约束
-
-1. **白名单命令**：Tier 1 的 `execute_shell_readonly` 仅允许安全的只读命令（`nvidia-smi`、`ls`、`df` 等）。
-2. **敏感命令需审批**：任何文件写入、代码修改、训练启动等操作，必须经过用户在 Web 端审批后才下发。
-3. **路径限制**：文件操作限制在 `WORKSPACE_ROOT` 内，禁止路径穿越。
-4. **超时**：命令执行超时后自动终止（默认 60s，可按命令指定）。
-
-## 心跳与重连
-
-- Executor 每 **30 秒** 发送一次 `executor_heartbeat`。
-- 服务器 **60 秒** 未收到心跳则标记为 offline。
-- Socket.IO 自动重连（指数退避）。
-
-## 错误处理
-
-命令执行失败时：
-
-```json
-{
-  "command_id": "uuid",
-  "success": false,
-  "stdout": "",
-  "stderr": "Permission denied: /root/secret.txt",
-  "exit_code": 1
-}
-```
-
-## Python Executor 骨架
-
-```python
-"""WAVE-cloud 本地 Executor 骨架。"""
-
-import os
-import platform
-import subprocess
-import uuid
-
-import socketio
-
-WAVE_API_URL = os.environ.get("WAVE_API_URL", "http://127.0.0.1:5000")
-EXECUTOR_TOKEN = os.environ.get("EXECUTOR_TOKEN", "")
-WORKSPACE_ROOT = os.environ.get("WORKSPACE_ROOT", os.path.expanduser("~"))
-DEVICE_ID = os.environ.get("DEVICE_ID", str(uuid.getnode()))
-DEVICE_NAME = os.environ.get("DEVICE_NAME", platform.node())
-
-sio = socketio.Client(reconnection=True, reconnection_delay_max=30)
-
-
-def get_capabilities() -> dict:
-    """收集设备能力信息。"""
-    caps = {
-        "hostname": platform.node(),
-        "os": f"{platform.system()} {platform.release()}",
-        "cpu_count": os.cpu_count() or 1,
-    }
-    try:
-        result = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
-            capture_output=True, text=True, timeout=5,
-        )
-        if result.returncode == 0:
-            caps["gpus"] = []
-            for line in result.stdout.strip().split("\n"):
-                parts = line.split(", ")
-                if len(parts) == 2:
-                    caps["gpus"].append({"name": parts[0], "memory": parts[1]})
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        caps["gpus"] = []
-    return caps
-
-
-@sio.event
-def connect():
-    print(f"[Executor] 已连接到 {WAVE_API_URL}")
-    sio.emit("executor_register", {
-        "device_id": DEVICE_ID,
-        "device_name": DEVICE_NAME,
-        "capabilities": get_capabilities(),
-    })
-
-
-@sio.event
-def disconnect():
-    print("[Executor] 已断开连接")
-
-
-@sio.on("executor.register_ack")
-def on_register_ack(data):
-    if data.get("ok"):
-        print(f"[Executor] 注册成功: {data.get('registration_id')}")
-    else:
-        print(f"[Executor] 注册失败: {data.get('error')}")
-
-
-@sio.on("command.exec")
-def on_command_exec(data):
-    command_id = data.get("command_id", "")
-    command_type = data.get("command_type", "")
-    payload = data.get("payload", {})
-    timeout = data.get("timeout_seconds", 60)
-
-    print(f"[Executor] 收到命令: {command_type} (id={command_id[:8]})")
-
-    if command_type == "exec":
-        cmd = payload.get("command", "")
-        cwd = payload.get("cwd", WORKSPACE_ROOT)
-        try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True,
-                timeout=timeout, cwd=cwd,
-            )
-            sio.emit("executor_command_result", {
-                "command_id": command_id,
-                "success": result.returncode == 0,
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-                "exit_code": result.returncode,
-            })
-        except subprocess.TimeoutExpired:
-            sio.emit("executor_command_result", {
-                "command_id": command_id,
-                "success": False,
-                "stderr": f"命令超时 ({timeout}s)",
-                "exit_code": -1,
-            })
-    elif command_type == "status":
-        sio.emit("executor_command_result", {
-            "command_id": command_id,
-            "success": True,
-            "data": get_capabilities(),
-        })
-    else:
-        sio.emit("executor_command_result", {
-            "command_id": command_id,
-            "success": False,
-            "stderr": f"不支持的命令类型: {command_type}",
-        })
-
-
-def main():
-    print(f"[Executor] 连接到 {WAVE_API_URL}...")
-    print(f"[Executor] 设备: {DEVICE_NAME} (ID: {DEVICE_ID})")
-    sio.connect(
-        WAVE_API_URL,
-        auth={"executor_token": EXECUTOR_TOKEN},
-    )
-    sio.wait()
-
-
-if __name__ == "__main__":
-    main()
-```
+在这些项目完成前，本协议只能作为服务端开发契约，不能作为已通过安全验收的远程执行方案。

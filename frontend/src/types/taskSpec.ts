@@ -1,3 +1,5 @@
+import type { JobItem } from "@/types/api";
+
 export type TaskType = "classify" | "detect" | "track" | "segment";
 export type DatasetFormat = "imagefolder" | "yolo" | "coco" | "coco-seg" | "mot";
 export type ComputeProviderName =
@@ -5,6 +7,14 @@ export type ComputeProviderName =
   | "ssh_gpu"
   | "huawei_modelarts"
   | "aliyun_pai";
+export type ComputeMarketProvider = "autodl" | "huawei_cloud" | "aliyun_cloud";
+export type ComputeChip =
+  | "RTX 3080"
+  | "RTX 3090"
+  | "RTX 4080"
+  | "RTX 4090"
+  | "RTX 5090"
+  | "RTX 5090D";
 export type ExportFormat = "torchscript" | "onnx" | "tensorrt" | "ascend_om";
 
 export type TaskModel = {
@@ -78,6 +88,8 @@ export type TaskSpecPayload = {
     max_budget: number | null;
     max_hours: number | null;
     gpu_type: string | null;
+    image_id: string | null;
+    image_label: string | null;
   };
   export: {
     formats: ExportFormat[];
@@ -119,6 +131,98 @@ export type DryRunCommand = {
   required_profile_fields: string[];
   safety_notes: string[];
   submit_payload_preview: Record<string, unknown>;
+};
+
+export type PipelineJobCreateResult = {
+  job: JobItem;
+  pipeline: PipelinePreview;
+  dry_run: DryRunCommand;
+  warnings: string[];
+};
+
+export type ComputeSku = {
+  id: string;
+  provider: ComputeMarketProvider;
+  provider_label: string;
+  chip: ComputeChip;
+  gpu_memory_gb: number;
+  cpu_cores: number;
+  memory_gb: number;
+  system_disk_gb: number;
+  data_disk_gb: number;
+  region: string;
+  image: string;
+  price_cents_per_hour: number;
+  currency: string;
+  available_count: number;
+  enabled: boolean;
+  mock_price: boolean;
+  notes: string[];
+};
+
+export type RuntimePlan = {
+  min_vram_gb: number;
+  recommended_vram_gb: number;
+  cpu_cores: number;
+  memory_gb: number;
+  system_disk_gb: number;
+  data_disk_gb: number;
+  image: string;
+  reason: string[];
+};
+
+export type ComputeQuote = {
+  selected_sku: ComputeSku | null;
+  alternatives: ComputeSku[];
+  runtime_plan: RuntimePlan;
+  estimated_cost_cents: number;
+  currency: string;
+  max_hours: number;
+  enough_balance: boolean | null;
+  warnings: string[];
+};
+
+export type BillingAccount = {
+  currency: string;
+  balance_cents: number;
+  frozen_cents: number;
+  available_cents: number;
+  mock: boolean;
+};
+
+export type ComputeSession = {
+  id: string;
+  provider: ComputeMarketProvider;
+  sku_id: string;
+  chip: ComputeChip;
+  status: string;
+  instance_id: string | null;
+  job_id: string | null;
+  max_hours: number;
+  price_cents_per_hour: number;
+  estimated_hold_cents: number;
+  actual_cost_cents: number;
+  runtime_plan: RuntimePlan;
+  provider_payload: Record<string, unknown>;
+  created_at: string | null;
+  started_at: string | null;
+  stopped_at: string | null;
+};
+
+export type ComputeProviderReadiness = {
+  label: string;
+  configured: boolean;
+  required: string[];
+  configured_keys: string[];
+  missing: string[];
+  docs_url: string;
+  next_steps: string[];
+};
+
+export type ComputeProviderStatus = {
+  mode: "simulation" | "live";
+  live_execution_enabled: boolean;
+  providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 
 export type YoloSplitCheck = {

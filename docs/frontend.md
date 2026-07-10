@@ -115,12 +115,11 @@
 | `/projects/:projectSlug/dataset` | 数据集浏览 | `ProjectDatasetPage` |
 | `/projects/:projectSlug/versions` | 版本管理 | `ProjectVersionsPage` |
 | `/projects/:projectSlug/analytics` | 数据分析 | `ProjectAnalyticsPage` |
-| `/projects/:projectSlug/classes` | 类别管理 | `ProjectClassesPage` |
-| `/projects/:projectSlug/train` | 训练配置 | `ProjectTrainPage` |
 | `/workflows` | 工作流列表 | `WorkflowsListPage` |
 | `/workflows/:urlSlug` | 工作流编辑器 | Chat + Canvas + Run |
 | `/deploy` | 部署 | 推理 API Key + 分段面板 |
 | `/models` | 模型库 | 我的模型 / 开源模型目录 |
+| `/marketplace` | 资源市场与社区 | 资源草稿/发布/收藏、主题和回复 |
 | `/vision-events` | 视觉事件 | 用例列表 / 空状态引导；数据暂存 `localStorage` |
 | `/vision-events/:useCaseId` | 视觉事件详情 | 概览（接入指引）/ 搜索 |
 | `/universe`、`/universe/:id` | Universe | 对接 `api/datasets` 列表与详情 |
@@ -134,8 +133,9 @@
 | `/workspace-settings/roles` | 自定义角色 | 编辑权限模板 |
 | `/workspace-settings/trash` | 回收站 | 恢复 / 永久删除工作流与项目 |
 | `/workspace-settings/plan` | 方案与账单 | Standard / Business |
+| `/workspace-settings/usage`、`audit-logs`、`api`、`datasources` | 设置占位页 | 当前显示即将推出 |
 
-> 另有 [`TrainStudio`](../frontend/src/pages/TrainStudio/)（低代码训练配置页，通过项目侧栏 `/train` 进入）及 `ProjectSettingsPlaceholderTabs` 待扩展。
+> 当前项目侧栏还会链接 `classes`、`train`、`models`、`nas`，但 `App.tsx` 未注册这些项目级路由。对应页面文件存在不等于用户入口可用；恢复路由后需补浏览器验证。
 > 已移除的 ML 专页：独立 Datasets、Jobs、Monitor 页面；对应 REST API 仍保留供 Copilot / Mock 调用。
 
 ### 动效与目录
@@ -164,6 +164,8 @@
 | `api/workflow.ts` | 工作流 spec 读写、校验 | 编辑器 |
 | `api/workflowChat.ts` | `POST /workflows/chat` AI 对话 | 编辑器 Chat |
 | `api/copilot.ts` | Copilot 会话/消息/SSE/审批 | Home、Copilot |
+| `api/agent.ts` | 实验性 WAVE Agent 会话/提案 | 当前无独立已挂载页面 |
+| `api/marketplace.ts` | 市场资源、收藏、社区 | Marketplace |
 | `api/teams.ts` | 团队 CRUD、成员、项目权限 | Workspace Settings |
 | `api/roles.ts` | 自定义角色 | Workspace Settings |
 | `api/deploy.ts` | 推理 Key、部署面板 | Deploy |
@@ -177,7 +179,6 @@
 | `api/activity.ts` | 活动流（动态） | Shell ActivityPanel |
 | `api/editor.ts` | DSL → 代码翻译 stub | 图编辑器 |
 | `api/projectPreview.ts` | 标注模板预览 | 模板编辑器 |
-| `api/folders.ts` | 文件夹 CRUD（嵌套） | 项目列表 |
 
 ## Workflows（Solutions 布局）
 
@@ -320,7 +321,7 @@ pages/VisionEvents/
 
 - 创建用例：`VisionEventsSetupDialog` 完成后跳转 `/vision-events/:id` 概览；详情与向导共用 `VisionEventsWireUpTabs`（`header` 区分文案）。
 - 接入说明：见 `VisionEventsWireUp.tsx`；文档 URL 与 curl 见 `visionEventsConfig.ts`。
-- UI：页面 Tab 使用 `VisionEventsTabs`（[`LineTabs`](../frontend/src/components/ui/LineTabs.tsx)）；空状态使用 [`EmptyStateHero`](../frontend/src/components/ui/EmptyStateHero.tsx)。
+- UI：页面 Tab 使用 `VisionEventsTabs`（[`LineTabs`](../frontend/src/components/ui/line-tabs/LineTabs.tsx)）；空状态使用 [`EmptyStateHero`](../frontend/src/components/ui/empty-state/EmptyStateHero.tsx)。
 
 ## Agent 组件（`components/agent/`）
 
@@ -508,4 +509,4 @@ python -m pytest backend/tests/ -q
 
 ## 与学期排期
 
-- Roboflow UI + Workflows 壳层在 **W1 提前交付**（见 [daily-schedule.md](daily-schedule.md)），不替代 **α（6/14）** 的标注联调签字。
+- Roboflow UI + Workflows 壳层已经入库；里程碑是否验收应以当前路由、测试和实际联调结果为准。

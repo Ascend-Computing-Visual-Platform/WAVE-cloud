@@ -128,6 +128,8 @@ class Settings(BaseSettings):
     # local demos never create billable resources by accident.
     wave_compute_provider_mode: str = "simulation"
     autodl_api_base: str = "https://api.autodl.com"
+    autodl_enable_real_create: bool = False
+    autodl_smoke_training: bool = False
     autodl_token: str | None = None
     autodl_default_data_centers: str | None = None
     autodl_image_uuid: str | None = None

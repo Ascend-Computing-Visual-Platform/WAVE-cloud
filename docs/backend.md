@@ -18,6 +18,8 @@
 | `backend/app/services/augmentation_registry.py` | 数据增强步骤注册表 |
 | `backend/app/services/preprocessing_registry.py` | 预处理步骤注册表 |
 | `backend/app/services/compute_market.py` | 模拟算力市场 SKU、库存、价格、运行环境估算，覆盖 AutoDL / 华为云 / 阿里云 |
+| `backend/app/services/compute_providers/` | Provider readiness、payload 预览与受控 AutoDL client |
+| `backend/app/agent/` | 实验性 WAVE Agent 工具、提案与 Executor 服务端 |
 | `backend/app/db_migrate.py` | 数据库迁移辅助脚本 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
@@ -84,7 +86,9 @@ backend/
 | `/api/compute/*` | `routers/compute.py` | compute |
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
+| `/api/agent` | `agent/api.py` | agent（实验性，见协议文档） |
 | `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
+| `/api/marketplace` | `routers/marketplace.py` | marketplace / community |
 | `/api/workspaces` | `routers/workspaces.py` | 工作区列表/创建、成员、额度 |
 | `/api/activity` | `routers/activity.py` | 活动流（任务 + Copilot 会话） |
 | `/api/workflows` | `routers/workflows_api.py` | 工作流列表、`/chat`、按 `url_slug` 读写 spec |
@@ -138,20 +142,23 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | POST | `/api/pipelines/dry-run` | Bearer | 生成 Provider dry-run 命令，不执行训练 |
 | POST | `/api/pipelines/jobs` | Bearer | 从 TrainStudio spec 创建 queued TrainingJob，并保存 spec/preview/dry-run 快照 |
 | GET | `/api/compute/skus` | Bearer | 模拟算力 SKU 列表，可按 `provider` / `chip` 过滤；`provider` 支持 `autodl`、`huawei_cloud`、`aliyun_cloud` |
+| GET | `/api/compute/providers/status` | Bearer | Provider 模式、就绪项与缺失项；不返回密钥值 |
 | GET | `/api/compute/account` | Bearer | 查询当前用户模拟余额；首次访问创建 100 CNY 初始余额 |
 | POST | `/api/compute/account/dev-grant` | Bearer | 开发用模拟充值，body: `{ amount_cny }` |
 | POST | `/api/compute/quote` | Bearer | 按 TrainStudio task spec、Provider、显卡和时长返回 SKU、运行环境、预估费用、替代 SKU |
-| POST | `/api/compute/sessions` | Bearer | 创建模拟开机会话，冻结预估费用，写入 `compute_sessions` |
-| GET | `/api/compute/sessions/{session_id}` | Bearer | 查询模拟算力会话 |
-| POST | `/api/compute/sessions/{session_id}/stop` | Bearer | 停止模拟会话，扣减实际费用并释放剩余冻结金额 |
+| POST | `/api/compute/sessions` | Bearer | 默认创建模拟会话；双开关开启且配置完整时可提交 AutoDL create |
+| GET | `/api/compute/sessions/{session_id}` | Bearer | 查询算力会话 |
+| POST | `/api/compute/sessions/{session_id}/stop` | Bearer | 只结算模拟 `running` 会话；当前不会调用真实 Provider stop/release |
 | GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
 | POST | `/api/jobs/` | Bearer | 创建训练任务 |
 | GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
 | PATCH | `/api/jobs/{job_id}` | Bearer | 更新状态 / commit / checkpoint |
 | POST | `/api/jobs/{job_id}/start` | Bearer | 控制面：标记本地任务 `running`（不启训练进程） |
 | POST | `/api/jobs/{job_id}/migrate` | Bearer | 本地 → 云端（`mode=cloud`, `status=queued`） |
+| POST | `/api/jobs/agent/claim` | Agent | 领取下一条 queued 任务并标记 running |
 | POST | `/api/jobs/{job_id}/metrics` | Agent | 上报指标 → Socket `job:metrics` |
 | POST | `/api/jobs/{job_id}/logs` | Agent | 上报日志 → Socket `job:log` |
+| POST | `/api/jobs/{job_id}/finish` | Agent | 写入成功/失败终态、摘要与可选 checkpoint |
 | POST | `/api/model/dsl/translate` | **无** | DSL → stub PyTorch |
 | POST | `/api/model/workflow/validate` | **无** | 工作流图校验 |
 | GET | `/api/media/dataset-image?tk=` | 媒体 JWT | 本地图片流 |
@@ -166,6 +173,11 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | POST | `/api/copilot/sessions/{id}/approve` | Bearer | 批准/拒绝敏感工具（`action_id`, `approved`） |
 | GET | `/api/copilot/llm/status` | Bearer | LLM 配置与 Provider 列表 |
 | POST | `/api/copilot/llm/test` | Bearer | 探测 LLM 连通性 |
+| GET | `/api/agent/status` | 无 | 实验性 WAVE Agent 工具统计 |
+| POST | `/api/agent/chat` | Bearer | 实验性对话入口；当前配置契约未闭环 |
+| GET/POST | `/api/agent/proposals/*` | Bearer | 提案查询、批准与拒绝 |
+| GET/POST/PATCH | `/api/marketplace/assets*` | Bearer | 市场资源列表、草稿、更新、发布与收藏 |
+| GET/POST | `/api/marketplace/community/threads*` | Bearer | 社区主题与回复 |
 | GET | `/api/workspaces/` | Bearer | 工作区列表（无则自动创建默认）；含 `plan_tier` |
 | GET | `/api/workspaces/{slug}/tier` | Bearer | 档位 + `workspace_tier_config` + `upgrade_url` |
 | PATCH | `/api/workspaces/{slug}/tier` | Bearer admin | 切换 `standard` / `business`（降级冲突 409） |
@@ -190,7 +202,7 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | DELETE | `/api/workflows/{url_slug}` | Bearer | 软删除工作流（进入回收站） |
 | GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
 
-> **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
+> **命名**：仓库同时存在 **Copilot**（`/api/copilot`）、实验性 **WAVE Agent**（`/api/agent`）和 **Training Agent**（`X-Agent-Token` 领取/上报/完成）三套机制。边界见 [project-progress.md](project-progress.md) 和 [agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ## 统一响应约定
 
@@ -243,7 +255,10 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version`, `config_json`（TrainStudio spec/preview/dry-run 快照） |
 | `billing_accounts` | `BillingAccount` | 用户模拟 CNY 余额与冻结金额 |
 | `billing_ledgers` | `BillingLedger` | 模拟充值、冻结、扣费、释放等账变流水 |
-| `compute_sessions` | `ComputeSession` | Provider、SKU、显卡、状态、模拟实例 ID、运行环境快照、Provider payload、费用快照 |
+| `compute_sessions` | `ComputeSession` | Provider、SKU、状态、实例 ID、运行环境快照、Provider payload、费用快照 |
+| `marketplace_assets` 等 | `MarketplaceAsset` 等 | 市场资源、收藏、社区主题与回复 |
+| `agent_sessions` / `agent_action_proposals` | `AgentSession` / `AgentActionProposal` | 实验性 Agent 会话与审批提案 |
+| `executor_registrations` | `ExecutorRegistration` | Executor 设备注册、能力与心跳 |
 
 ### ORM 关系与约束
 
@@ -266,7 +281,7 @@ erDiagram
 - **级联删除**：删除 Dataset 时自动删除关联的 DatasetImage 和 AnnotationTask。
 - **1:1 关系**：每个 DatasetImage 最多对应一个 AnnotationTask（`image_id` 有 unique 约束）。
 - **数据隔离**：所有业务查询均校验 `owner_id == current_user.id`，非所有者返回 404。
-- **算力市场第一版**：`billing_accounts`、`billing_ledgers`、`compute_sessions` 仅服务模拟余额和模拟开机，不代表真实支付或真实云实例。真实 AutoDL / 华为云 / 阿里云 Token 后续应只保存在服务端环境变量或密钥管理系统。
+- **算力市场第一版**：余额、计费、SKU 与库存仍是模拟数据。AutoDL create 只有在 live 模式和显式 real-create 开关同时开启时才会发送；其余生命周期与华为云/阿里云创建未接。所有 Provider 密钥只允许保存在服务端。
 
 ### AnnotationTask 状态机
 
