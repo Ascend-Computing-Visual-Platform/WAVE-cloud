@@ -1,0 +1,58 @@
+name: Resolve feature-cpy merge conflict
+
+on:
+  push:
+    branches:
+      - feature/cpy
+
+permissions:
+  contents: write
+
+jobs:
+  merge-dev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/cpy
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Merge dev and resolve overlapping edits
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin dev
+
+          if git merge-base --is-ancestor origin/dev HEAD; then
+            echo "dev is already contained in feature/cpy"
+            exit 0
+          fi
+
+          set +e
+          git merge --no-ff --no-commit origin/dev
+          merge_status=$?
+          set -e
+
+          if [ "$merge_status" -ne 0 ]; then
+            mapfile -d '' conflicts < <(git diff --name-only --diff-filter=U -z)
+            if [ "${#conflicts[@]}" -eq 0 ]; then
+              echo "Merge failed without ordinary file conflicts"
+              git status --short
+              exit "$merge_status"
+            fi
+
+            printf 'Resolving conflicts with feature/cpy versions:\n'
+            printf ' - %s\n' "${conflicts[@]}"
+            for path in "${conflicts[@]}"; do
+              git checkout --ours -- "$path"
+              git add -- "$path"
+            done
+          fi
+
+          git add -A
+          git commit -m "Merge dev into feature/cpy and resolve conflicts"
+          git push origin HEAD:feature/cpy
