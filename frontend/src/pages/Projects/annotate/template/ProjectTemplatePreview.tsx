@@ -244,11 +244,6 @@ export function ProjectTemplatePreview({
     imageWrapRef,
   });
 
-  const handleImageLoadStart = useCallback(() => {
-    setImageSize({ w: 0, h: 0 });
-    setLoadedImageUrl(null);
-  }, []);
-
   const handleImageLoad = useCallback(
     (e: React.SyntheticEvent<HTMLImageElement>) => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);

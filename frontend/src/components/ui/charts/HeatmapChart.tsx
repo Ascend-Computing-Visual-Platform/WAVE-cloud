@@ -123,7 +123,9 @@ export function HeatmapChart({
 
   // Track grid dimensions in a ref so mouse handlers always read the latest values
   const gridRef = useRef({ cols, rows, dataset });
-  gridRef.current = { cols, rows, dataset };
+  useEffect(() => {
+    gridRef.current = { cols, rows, dataset };
+  });
 
   const finishBrush = useCallback(
     (endX: number, endY: number, containerRect: DOMRect) => {
@@ -242,10 +244,11 @@ export function HeatmapChart({
       : undefined;
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- heatmap brush selection
     <div
       style={{ position: "relative", height, width: "100%" }}
       className={cn(className)}
-      role="img"
+      role="application"
       aria-label="标注热力图"
       onMouseDown={onBrushSelect ? handleMouseDown : undefined}
       onMouseMove={onBrushSelect ? handleMouseMove : undefined}
