@@ -15,7 +15,7 @@ describe("m3SelectClasses", () => {
 
   it("m3SelectContentClassName contains rounded and bg", () => {
     expect(m3SelectContentClassName).toContain("rounded-");
-    expect(m3SelectContentClassName).toContain("shadow-none");
+    expect(m3SelectContentClassName).toContain("shadow-md");
   });
 
   it("m3SelectItemClassName contains cursor-pointer", () => {
