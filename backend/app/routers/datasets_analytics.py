@@ -44,12 +44,12 @@ def _quantile(sorted_vals: list[float], q: float) -> float:
 
 
 def _extract_annotation_details(annotation: dict[str, Any] | None) -> dict[str, Any]:
-    """从标注 JSON 中提取类名列表、多边形质心、图片尺寸。"""
+    """从标注 JSON 中提取类名列表、标注包围盒、图片尺寸。"""
     if not annotation:
-        return {"classes": [], "centroids": [], "width": None, "height": None}
+        return {"classes": [], "bboxes": [], "width": None, "height": None}
 
     classes: list[str] = []
-    centroids: list[tuple[float, float]] = []
+    bboxes: list[tuple[float, float, float, float]] = []
     width = annotation.get("width")
     height = annotation.get("height")
 
@@ -77,44 +77,47 @@ def _extract_annotation_details(annotation: dict[str, Any] | None) -> dict[str, 
             label = "unknown"
         classes.append(label)
 
-        # 提取质心（支持多边形和矩形）
+        # 提取包围盒（支持多边形和矩形），用于面积型热力图
         if orig_w and orig_h:
-            # 多边形质心
+            w = float(orig_w)
+            h = float(orig_h)
+            # 多边形包围盒
             points = value.get("points")
             if isinstance(points, list) and points:
-                sx, sy = 0.0, 0.0
-                valid_points = 0
+                min_x, min_y = float("inf"), float("inf")
+                max_x, max_y = float("-inf"), float("-inf")
+                valid = False
                 for pt in points:
                     if isinstance(pt, (list, tuple)) and len(pt) >= 2:
-                        sx += (float(pt[0]) / 100) * float(orig_w)
-                        sy += (float(pt[1]) / 100) * float(orig_h)
-                        valid_points += 1
-                if valid_points > 0:
-                    centroids.append((sx / valid_points, sy / valid_points))
-            # 矩形质心（x/y/width/height 格式）
+                        x = (float(pt[0]) / 100) * w
+                        y = (float(pt[1]) / 100) * h
+                        if x < min_x: min_x = x
+                        if y < min_y: min_y = y
+                        if x > max_x: max_x = x
+                        if y > max_y: max_y = y
+                        valid = True
+                if valid:
+                    bboxes.append((min_x, min_y, max_x, max_y))
+            # 矩形包围盒（x/y/width/height 格式）
             elif (
                 "x" in value and "y" in value and "width" in value and "height" in value
             ):
-                cx = (
-                    (float(value["x"]) + float(value["width"]) / 2)
-                    / 100
-                    * float(orig_w)
-                )
-                cy = (
-                    (float(value["y"]) + float(value["height"]) / 2)
-                    / 100
-                    * float(orig_h)
-                )
-                centroids.append((cx, cy))
-            # 矩形质心（x1/y1/x2/y2 格式）
+                rx = (float(value["x"]) / 100) * w
+                ry = (float(value["y"]) / 100) * h
+                rw = (float(value["width"]) / 100) * w
+                rh = (float(value["height"]) / 100) * h
+                bboxes.append((rx, ry, rx + rw, ry + rh))
+            # 矩形包围盒（x1/y1/x2/y2 格式）
             elif "x1" in value and "y1" in value and "x2" in value and "y2" in value:
-                cx = (float(value["x1"]) + float(value["x2"])) / 2 / 100 * float(orig_w)
-                cy = (float(value["y1"]) + float(value["y2"])) / 2 / 100 * float(orig_h)
-                centroids.append((cx, cy))
+                bx1 = (float(value["x1"]) / 100) * w
+                by1 = (float(value["y1"]) / 100) * h
+                bx2 = (float(value["x2"]) / 100) * w
+                by2 = (float(value["y2"]) / 100) * h
+                bboxes.append((bx1, by1, bx2, by2))
 
     return {
         "classes": classes,
-        "centroids": centroids,
+        "bboxes": bboxes,
         "width": width,
         "height": height,
     }
@@ -164,6 +167,7 @@ def get_dataset_analytics(
     class_map: dict[str, dict[str, int]] = {}
     ann_per_image: list[int] = []
     heatmap_cells: dict[str, int] = {}
+    cell_image_map: dict[str, list[str]] = {}
     heatmap_has_data = False
     scatter_points: list[dict[str, Any]] = []
 
@@ -178,7 +182,7 @@ def get_dataset_analytics(
 
         details = _extract_annotation_details(ann_json)
         classes = details["classes"]
-        centroids = details["centroids"]
+        bboxes = details["bboxes"]
         ann_w = details["width"]
         ann_h = details["height"]
 
@@ -225,14 +229,25 @@ def get_dataset_analytics(
                 entry["test"] += 1
             class_map[label] = entry
 
-        # 热力图质心
-        if centroids and ann_w and ann_h:
+        # 热力图 — 面积型：标注包围盒覆盖的所有网格单元都计数
+        if bboxes and ann_w and ann_h:
             heatmap_has_data = True
-            for cx, cy in centroids:
-                col = min(49, max(0, int((cx / float(ann_w)) * 50)))
-                row = min(49, max(0, int((cy / float(ann_h)) * 50)))
-                key = f"{col},{row}"
-                heatmap_cells[key] = heatmap_cells.get(key, 0) + 1
+            img_w = float(ann_w)
+            img_h = float(ann_h)
+            GRID = 50
+            seen_cells: set[str] = set()  # deduplicate per image
+            for (bx1, by1, bx2, by2) in bboxes:
+                col_min = max(0, int((bx1 / img_w) * GRID))
+                col_max = min(GRID - 1, int((bx2 / img_w) * GRID))
+                row_min = max(0, int((by1 / img_h) * GRID))
+                row_max = min(GRID - 1, int((by2 / img_h) * GRID))
+                for col in range(col_min, col_max + 1):
+                    for row in range(row_min, row_max + 1):
+                        key = f"{col},{row}"
+                        heatmap_cells[key] = heatmap_cells.get(key, 0) + 1
+                        seen_cells.add(key)
+            for key in seen_cells:
+                cell_image_map.setdefault(key, []).append(img.id)
 
     # 统计计算
     avg_ann_per_image = annotation_count / image_count if image_count > 0 else 0
@@ -320,6 +335,7 @@ def get_dataset_analytics(
             "cells": cells,
             "cols": 50,
             "rows": 50,
+            "cellImageMap": cell_image_map,
             "legend": {
                 "min": heat_counts[0] if heat_counts else 0,
                 "q1": round(_quantile(heat_counts, 0.25)),
