@@ -61,7 +61,7 @@ function fontAwesomeStylesheet(): Plugin {
 export default defineConfig(({ mode }) => {
   const envDir = path.resolve(__dirname, "..");
   const env = loadEnv(mode, envDir, "");
-  const apiTarget = env.VITE_DEV_PROXY_TARGET ?? "http://127.0.0.1:5000";
+  const apiTarget = env.VITE_DEV_PROXY_TARGET ?? "http://api:5000";
 
   return {
     envDir,

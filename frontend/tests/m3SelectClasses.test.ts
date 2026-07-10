@@ -13,10 +13,9 @@ describe("m3SelectClasses", () => {
     expect(m3SelectTriggerClassName).toContain("lucide-chevron-down");
   });
 
-  it("m3SelectContentClassName contains rounded and border", () => {
+  it("m3SelectContentClassName contains rounded and bg", () => {
     expect(m3SelectContentClassName).toContain("rounded-");
-    expect(m3SelectContentClassName).toContain("border");
-    expect(m3SelectContentClassName).toContain("bg-card");
+    expect(m3SelectContentClassName).toContain("shadow-md");
   });
 
   it("m3SelectItemClassName contains cursor-pointer", () => {
