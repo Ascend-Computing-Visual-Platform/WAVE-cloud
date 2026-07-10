@@ -7,6 +7,7 @@ import { createDeployKey, listDeployKeys } from "@/api/deploy";
 import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import type { DeployTab } from "./deployConfig";
 
@@ -256,7 +257,18 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
           loading ? (
             <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
           ) : workflows.length === 0 ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">{t("overview.noWorkflows")}</p>
+            <EmptyState
+              title={t("overview.noWorkflows")}
+              description={t("overview.noWorkflowsDesc")}
+              action={
+                <Button size="sm" className="gap-2" asChild>
+                  <Link to="/workflows">
+                    <i className="far fa-plus" aria-hidden />
+                    {t("overview.createWorkflow")}
+                  </Link>
+                </Button>
+              }
+            />
           ) : (
             <DataGrid
               rows={workflows}
@@ -267,9 +279,10 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             />
           )
         ) : (
-          <p className="py-12 text-center text-sm text-muted-foreground">
-            {t("overview.noDeployedProjects")}
-          </p>
+          <EmptyState
+            title={t("overview.noDeployedProjects")}
+            description={t("overview.noDeployedDesc")}
+          />
         )}
       </div>
     </div>

@@ -47,7 +47,10 @@
     "deployAction": "部署",
     "loading": "加载中…",
     "noWorkflows": "暂无工作流，请先创建工作流",
-    "noDeployedProjects": "暂无已部署项目（后端尚未记录部署状态）",
+    "noWorkflowsDesc": "创建端到端的视觉 AI 工作流后，可在此选择部署方式。",
+    "createWorkflow": "创建工作流",
+    "noDeployedProjects": "暂无已部署项目",
+    "noDeployedDesc": "选择上方工作流并完成部署配置后，已部署项目将显示在这里。",
     "loadFailed": "加载部署数据失败",
     "keyCreated": "API Key 已创建并复制到剪贴板",
     "keyCreateFailed": "创建 Key 失败"
