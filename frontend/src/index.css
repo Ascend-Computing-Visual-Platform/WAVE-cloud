@@ -519,6 +519,9 @@ i.fa-solid,
 }
 
 /* Fix G2Plot canvas baseline gap to align charts with surrounding containers */
+[data-chart-source-type="G2Plot"] {
+  contain: layout style paint;
+}
 [data-chart-source-type="G2Plot"] canvas,
 .g2plot canvas {
   display: block;
