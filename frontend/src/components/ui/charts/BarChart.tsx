@@ -52,7 +52,7 @@ export function BarChart<T extends Record<string, unknown>>({
   return (
     <div
       ref={containerRef}
-      className={cn("w-full", className)}
+      className={cn("w-full overflow-hidden", className)}
       style={{ height }}
       role="img"
       aria-label="柱状图"

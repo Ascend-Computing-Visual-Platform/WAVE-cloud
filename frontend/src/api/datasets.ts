@@ -311,6 +311,7 @@ export type DatasetAnalyticsResponse = {
     cells: Array<{ col: number; row: number; count: number }>;
     cols: number;
     rows: number;
+    cellImageMap: Record<string, string[]>;
     legend: { min: number; q1: number; median: number; q3: number; max: number };
   } | null;
   scatterPoints: Array<{ width: number; height: number; imageId: string; imageName: string; split: string }>;
