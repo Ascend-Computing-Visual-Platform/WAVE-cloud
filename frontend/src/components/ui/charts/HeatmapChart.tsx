@@ -89,6 +89,8 @@ export function HeatmapChart({
         grid: null,
         tickLine: null,
         line: null,
+        // @ts-expect-error — `reverse` is a G2 scale option, not in G2Plot's AxisCfg types.
+        // Needed so row 0 renders at the top, matching the brush pixel→cell mapping.
         reverse: true,
       },
       tooltip: {
