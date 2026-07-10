@@ -3,14 +3,10 @@ import posixpath
 import sys
 import time
 
-import paramiko
+from atlas_ssh import connect
 
 
 def main() -> int:
-    password = os.environ.get("ATLAS_PWD")
-    if not password:
-        print("ATLAS_PWD is not set", file=sys.stderr)
-        return 2
     if len(sys.argv) != 2:
         print("usage: atlas_run_script.py LOCAL_SCRIPT", file=sys.stderr)
         return 2
@@ -18,18 +14,7 @@ def main() -> int:
     local_script = sys.argv[1]
     remote_script = posixpath.join("/tmp", f"atlas_codex_{int(time.time())}.sh")
 
-    client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    client.connect(
-        "192.168.0.2",
-        username="root",
-        password=password,
-        timeout=60,
-        banner_timeout=60,
-        auth_timeout=60,
-        look_for_keys=False,
-        allow_agent=False,
-    )
+    client = connect(timeout=60)
     try:
         sftp = client.open_sftp()
         sftp.put(local_script, remote_script)

@@ -17,6 +17,7 @@
 | `backend/app/models/` | ORM 按领域拆分（user / project / workspace 等） |
 | `backend/app/services/augmentation_registry.py` | 数据增强步骤注册表 |
 | `backend/app/services/preprocessing_registry.py` | 预处理步骤注册表 |
+| `backend/app/services/compute_market.py` | 模拟算力市场 SKU、库存、价格、运行环境估算，覆盖 AutoDL / 华为云 / 阿里云 |
 | `backend/app/db_migrate.py` | 数据库迁移辅助脚本 |
 | `backend/app/dependencies.py` | `get_current_user` |
 | `backend/app/auth_utils.py` | 密码哈希、JWT、媒体 token |
@@ -49,7 +50,7 @@ backend/
 │   ├── logging.py        # structlog 结构化日志初始化（文件滚动 + DB 批量写入）
 │   ├── slug_utils.py     # slug 规范化与工作区内唯一随机后缀
 │   ├── storage_local.py  # 本地 data/files
-| `backend/app/routers/`          # auth, datasets, datasets_analytics, datasets_bulk, detect, editor, jobs, media, models, train, copilot, workspaces, projects, workflows_api, workflow_runs, activity, teams, custom_roles, trash, versions, deploy, preferences, logs, pipelines, task_specs
+│   ├── routers/          # auth, datasets, models, train, jobs, editor, media, workspaces, projects, workflows_api
 │   └── services/         # oidc, obs, codearts, jobs, workspaces, projects
 ├── scripts/
 │   └── agent_ingest_demo.py  # Agent 上报示例
@@ -78,6 +79,9 @@ backend/
 | `/api/models` | `routers/models.py` | models |
 | `/api/train` | `routers/train.py` | train |
 | `/api/jobs` | `routers/jobs.py` | jobs |
+| `/api/task-templates`, `/api/task-specs/*` | `routers/task_specs.py` | task-specs |
+| `/api/pipelines/*` | `routers/pipelines.py` | pipelines |
+| `/api/compute/*` | `routers/compute.py` | compute |
 | `/api/model` | `routers/editor.py` | model（图编辑，非 models） |
 | `/api/media` | `routers/media.py` | media |
 | `/api/copilot` | `routers/copilot.py` | copilot（LangGraph 全流程助手） |
@@ -127,6 +131,19 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET | `/api/models/{model_id}/presign-download` | Bearer | 下载 URL |
 | GET | `/api/train/repos` | Bearer | CodeArts 绑定列表 |
 | POST | `/api/train/repos` | Bearer | 创建绑定 |
+| GET | `/api/task-templates` | Bearer | TrainStudio 任务模板 |
+| POST | `/api/task-specs/validate` | Bearer | 校验低代码训练任务规格 |
+| POST | `/api/task-specs/validate-yolo` | Bearer | 校验本地 YOLO 数据集结构 |
+| POST | `/api/pipelines/preview` | Bearer | 生成 Pipeline Preview |
+| POST | `/api/pipelines/dry-run` | Bearer | 生成 Provider dry-run 命令，不执行训练 |
+| POST | `/api/pipelines/jobs` | Bearer | 从 TrainStudio spec 创建 queued TrainingJob，并保存 spec/preview/dry-run 快照 |
+| GET | `/api/compute/skus` | Bearer | 模拟算力 SKU 列表，可按 `provider` / `chip` 过滤；`provider` 支持 `autodl`、`huawei_cloud`、`aliyun_cloud` |
+| GET | `/api/compute/account` | Bearer | 查询当前用户模拟余额；首次访问创建 100 CNY 初始余额 |
+| POST | `/api/compute/account/dev-grant` | Bearer | 开发用模拟充值，body: `{ amount_cny }` |
+| POST | `/api/compute/quote` | Bearer | 按 TrainStudio task spec、Provider、显卡和时长返回 SKU、运行环境、预估费用、替代 SKU |
+| POST | `/api/compute/sessions` | Bearer | 创建模拟开机会话，冻结预估费用，写入 `compute_sessions` |
+| GET | `/api/compute/sessions/{session_id}` | Bearer | 查询模拟算力会话 |
+| POST | `/api/compute/sessions/{session_id}/stop` | Bearer | 停止模拟会话，扣减实际费用并释放剩余冻结金额 |
 | GET | `/api/jobs/` | Bearer | 当前用户训练任务列表 |
 | POST | `/api/jobs/` | Bearer | 创建训练任务 |
 | GET | `/api/jobs/{job_id}` | Bearer | 单任务详情 |
@@ -172,27 +189,6 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | GET/PUT | `/api/workspaces/{slug}/teams/{team_slug}/projects/{project_slug}` | Bearer | 团队项目权限 |
 | DELETE | `/api/workflows/{url_slug}` | Bearer | 软删除工作流（进入回收站） |
 | GET | `/api/activity/` | Bearer | 最近动态（`?limit=20`） |
-| GET | `/api/datasets/{id}/analytics` | Bearer | 数据集分析（散点/热力/直方图/尺寸洞察） |
-| POST | `/api/datasets/{id}/images/tags` | Bearer | 批量标签更新 |
-| POST | `/api/datasets/{id}/images/split` | Bearer | 批量划分 train/val/test |
-| POST | `/api/datasets/{id}/images/empty` | Bearer | 批量标记空图 |
-| DELETE | `/api/datasets/{id}/images` | Bearer | 批量删除图片 |
-| POST | `/api/datasets/{id}/annotation-status` | Bearer | 标注状态查询 |
-| POST | `/api/preferences` | Bearer | 写入用户偏好 |
-| GET | `/api/preferences/{key}` | Bearer | 读取用户偏好 |
-| DELETE | `/api/preferences/{key}` | Bearer | 删除用户偏好 |
-| GET | `/api/logs/` | Bearer | 前端错误日志查询 |
-| GET | `/api/logs/stats` | Bearer | 日志统计 |
-| POST | `/api/task-templates` | Bearer | 列出可用训练任务模板 |
-| POST | `/api/task-specs/validate` | Bearer | 校验任务规格 |
-| POST | `/api/task-specs/validate-yolo` | Bearer | YOLO 数据集结构校验 |
-| POST | `/api/pipelines/preview` | Bearer | Pipeline 配置预览 |
-| POST | `/api/pipelines/dry-run` | Bearer | 生成训练命令（不执行） |
-| GET | `/api/workspaces/{slug}/projects/{slug}/versions` | Bearer | 项目版本列表 |
-| POST | `/api/workspaces/{slug}/projects/{slug}/versions` | Bearer | 创建版本 |
-| GET/PATCH/DELETE | `/api/versions/{id}` | Bearer | 单个版本读写删 |
-| POST | `/api/workflows/{slug}/runs` | Bearer | 提交工作流运行 |
-| GET | `/api/workflows/{slug}/runs` | Bearer | 运行历史 |
 
 > **命名**：**Copilot**（LLM 编排）与 **Training Agent**（`X-Agent-Token` 上报 metrics/logs）是两套机制。Copilot 代码在 `backend/app/copilot/`；检查点 SQLite 默认 `backend/data/copilot_checkpoints.db`。
 
@@ -244,7 +240,10 @@ ORM：`Workspace`、`WorkspaceMember`、`Project`、`ProjectFolder`、`SavedWork
 | `annotation_tasks` | `AnnotationTask` | `status`, `annotation_json` |
 | `model_files` | `ModelFile` | 用户上传的模型 artifact |
 | `codearts_bindings` | `CodeArtsBinding` | 训练仓库 URL/分支 |
-| `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version` |
+| `training_jobs` | `TrainingJob` | `status`, `mode`, `git_commit`, `obs_checkpoint_key`, `db_meta_version`, `config_json`（TrainStudio spec/preview/dry-run 快照） |
+| `billing_accounts` | `BillingAccount` | 用户模拟 CNY 余额与冻结金额 |
+| `billing_ledgers` | `BillingLedger` | 模拟充值、冻结、扣费、释放等账变流水 |
+| `compute_sessions` | `ComputeSession` | Provider、SKU、显卡、状态、模拟实例 ID、运行环境快照、Provider payload、费用快照 |
 
 ### ORM 关系与约束
 
@@ -254,6 +253,11 @@ erDiagram
     users ||--o{ model_files : "owner_id"
     users ||--o{ codearts_bindings : "owner_id"
     users ||--o{ training_jobs : "owner_id"
+    users ||--o| billing_accounts : "owner_id"
+    users ||--o{ billing_ledgers : "owner_id"
+    users ||--o{ compute_sessions : "owner_id"
+    training_jobs ||--o{ compute_sessions : "job_id"
+    compute_sessions ||--o{ billing_ledgers : "session_id"
     datasets ||--o{ dataset_images : "dataset_id (cascade delete)"
     datasets ||--o{ annotation_tasks : "dataset_id (cascade delete)"
     dataset_images ||--o| annotation_tasks : "image_id (1:1, unique)"
@@ -262,6 +266,7 @@ erDiagram
 - **级联删除**：删除 Dataset 时自动删除关联的 DatasetImage 和 AnnotationTask。
 - **1:1 关系**：每个 DatasetImage 最多对应一个 AnnotationTask（`image_id` 有 unique 约束）。
 - **数据隔离**：所有业务查询均校验 `owner_id == current_user.id`，非所有者返回 404。
+- **算力市场第一版**：`billing_accounts`、`billing_ledgers`、`compute_sessions` 仅服务模拟余额和模拟开机，不代表真实支付或真实云实例。真实 AutoDL / 华为云 / 阿里云 Token 后续应只保存在服务端环境变量或密钥管理系统。
 
 ### AnnotationTask 状态机
 
@@ -277,7 +282,8 @@ erDiagram
 | 字段 | 取值 | 说明 |
 |------|------|------|
 | `status` | `queued` \| `running` \| `succeeded` \| `failed` \| `paused` | 任务生命周期 |
-| `mode` | `local` \| `cloud` | `migrate` 后变为 `cloud` 并重新 `queued` |
+| `mode` | `local` \| `cloud` | `migrate` 后变为 `cloud` 并重新 `queued`；TrainStudio 云 provider 创建时直接写 `cloud` |
+| `config_json` | JSON 字符串 | 普通 `/api/jobs` 创建时保存 `hyperparams`；`/api/pipelines/jobs` 保存 `source=\"train_studio\"`、`task_spec`、`pipeline_preview`、`dry_run`、`warnings` |
 
 ## Socket.IO 与 Agent 上报
 
