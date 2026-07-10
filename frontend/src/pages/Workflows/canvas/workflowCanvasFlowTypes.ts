@@ -1,6 +1,5 @@
 import { ConnectionGhostNode } from "./nodes/ConnectionGhostNode";
 import { EmptyPromptNode } from "./nodes/EmptyPromptNode";
-import { WorkflowEdge } from "./edges/WorkflowEdge";
 import { WorkflowInputNode } from "./nodes/WorkflowInputNode";
 import { WorkflowOutputNode } from "./nodes/WorkflowOutputNode";
 import { WorkflowStepNode } from "./nodes/WorkflowStepNode";
@@ -14,9 +13,10 @@ export const workflowCanvasNodeTypes = {
   connectionGhost: ConnectionGhostNode,
 };
 
-export const workflowCanvasEdgeTypes = {
-  workflow: WorkflowEdge,
-};
+// Use xyflow's built-in edge types — built-in edges update SVG paths at the
+// DOM level without triggering React re-renders during node drag, unlike
+// custom edge components which re-render every frame.
+export const workflowCanvasEdgeTypes = {};
 
 export const WORKFLOW_CANVAS_PALETTE = [
   { type: "roboflow_core/object_detection@v1", label: "Object Detection" },
