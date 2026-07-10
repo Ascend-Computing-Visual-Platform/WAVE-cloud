@@ -1,86 +1,96 @@
 # 租户分级（Standard / Business）
 
-## Scope
+本文说明 WAVE-cloud 的两档 SaaS 租户模型、策略网关、HTTP 语义和当前实现边界。项目级完成状态统一见 [project-progress.md](project-progress.md)。
 
-- **覆盖**：SaaS 两档租户模型、数据表、策略网关、HTTP 语义、API、前端 402 引导、实施步骤与后续项。
-- **不覆盖**：Job 执行层、Copilot RAG、正式涉密私有化交付（见 [architecture-overview.md](architecture-overview.md)）。
-
-## Key paths
+## 范围与关键路径
 
 | 路径 | 用途 |
-|------|------|
-| `backend/app/db_models.py` | `Workspace.plan_tier`、`WorkspaceTierConfig` |
-| `backend/app/services/workspace_tier.py` | `TierGateway`、tier 默认值、升级/降级 |
-| `backend/app/services/tier_errors.py` | `TierRequiredError` (402)、`FeatureNotEnabledError` (403) |
-| `backend/app/routers/workspaces.py` | `/tier` API |
-| `backend/app/db_migrate.py` | `ensure_tier_schema` 存量迁移 |
-| `frontend/src/api/client.ts` | 402 → 升级 Modal |
+|---|---|
+| `backend/app/models/workspace.py` | `Workspace.plan_tier`、`WorkspaceTierConfig` 完整字段定义 |
+| `backend/app/services/workspace_tier.py` | 默认值、升级/降级、`TierGateway` |
+| `backend/app/services/tier_errors.py` | 402 / 403 / 409 领域异常 |
+| `backend/app/routers/workspaces.py` | `/tier` 与 `/tier/config` API |
+| `backend/app/schemas/workspace_tier.py` | 档位与配置请求模型 |
+| `backend/app/db_migrate.py` | `ensure_tier_schema` 存量数据库迁移 |
+| `frontend/src/api/client.ts` | 402 全局拦截 |
 | `frontend/src/components/shell/UpgradePromptDialog.tsx` | 升级引导 |
+| `frontend/src/pages/WorkspaceSettings/PlanBillingTab.tsx` | 档位展示与切换 UI |
 
-## When to read
-
-- 扩展 Business 能力（审计、STS、confidential）前。
-- 排查 402/403/409 响应或 Copilot LLM 策略时。
-
----
+本文不覆盖训练执行、正式支付、完整审计系统和涉密私有化部署。
 
 ## 两档定位
 
-| 档位 | 用户 | 默认能力 |
-|------|------|----------|
-| **standard** | 个人、开源/科研 | 外部 LLM Copilot（ToS）；基础 RBAC |
-| **business** | 企业、商业数据 | 策略默认 `local` LLM、审计和 OBS STS 标志；具体审计/STS 执行仍需实现 |
+| 档位 | 目标用户 | 当前默认策略 |
+|---|---|---|
+| `standard` | 个人、开源和科研用户 | 外部 LLM 策略、基础 RBAC |
+| `business` | 企业和商业数据场景 | 本地 LLM 策略、审计与 OBS STS 功能标志 |
 
-**正式涉密（政务/军工）**：不进入 SaaS 第三档；交付 **私有化 WAVE 实例**（独立 DB、OBS、内网 LLM）。
-
----
+正式涉密场景不作为 SaaS 第三档处理，应交付独立数据库、对象存储和内网 LLM 的私有化 WAVE 实例。
 
 ## 数据模型
 
 ### `workspaces.plan_tier`
 
-- 类型：`standard` \| `business`
-- 默认：`standard`
-- 启动时 `ensure_tier_schema` 为旧库 `ALTER TABLE` 补列
+- 取值：`standard` 或 `business`。
+- 默认值：`standard`。
+- `ensure_tier_schema` 会为旧数据库补列并回填默认值。
 
-### `workspace_tier_config`（1:1）
+### `workspace_tier_config`
 
-| 字段 | Standard 默认 | Business 默认 |
-|------|---------------|---------------|
-| `copilot_llm_provider` | `external` | `local` |
-| `audit_log_enabled` | `false` | `true` |
-| `obs_sts_enabled` | `false` | `true` |
-| `byok_kms_key_id` | `null` | `null`（可选配置） |
-| `dedicated_queue_enabled` | `false` | `false` |
+该表与 Workspace 为 1:1 关系。
 
----
+| 字段 | Standard 默认 | Business 默认 | 当前作用 |
+|---|---:|---:|---|
+| `copilot_llm_provider` | `external` | `local` | 返回 Copilot LLM 策略；执行点尚未完全闭环 |
+| `audit_log_enabled` | `false` | `true` | 审计能力开关 |
+| `audit_log_retention_days` | `90` | `90` | 审计保留期策略 |
+| `audit_log_immutable` | `true` | `true` | 不可变审计策略标志 |
+| `obs_sts_enabled` | `false` | `true` | OBS STS 功能标志；真实凭据签发尚未实现 |
+| `obs_sts_token_ttl_seconds` | `900` | `900` | 目标 STS 有效期，单位秒 |
+| `byok_kms_key_id` | `null` | `null` | 可选 BYOK 绑定标识 |
+| `dedicated_queue_enabled` | `false` | `false` | 专属队列标志；执行层尚未实现 |
 
-## 策略网关 `TierGateway`
+这些字段是数据库和策略网关的当前契约。配置标志为 `true` 不等于对应审计、STS、BYOK 或专属队列链路已经完成。
 
-[`workspace_tier.py`](../backend/app/services/workspace_tier.py) 提供两层检查：
+切换档位时，`set_workspace_tier()` 会重新应用该档位默认值。因此从 Business 降级到 Standard 后，Business 配置不会继续保留。
 
-1. **`require_tier(workspace, tier)`** → 402 `TIER_REQUIRED`
-2. **`require_feature(workspace, feature)`** → 403 `FEATURE_NOT_ENABLED`
+## 策略网关
 
-Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。
+`TierGateway` 提供以下检查：
 
-**LLM 策略** `get_llm_policy(workspace, sensitivity)`：
+| 方法 | 行为 |
+|---|---|
+| `require_tier(workspace, tier)` | 档位不足时抛出 402 `TIER_REQUIRED` |
+| `require_feature(workspace, feature)` | 功能未启用时抛出 403 `FEATURE_NOT_ENABLED` |
+| `get_llm_policy(workspace, sensitivity)` | 返回 LLM provider、是否允许外部调用及 ToS 要求 |
+| `get_audit_config(workspace)` | 返回审计启用、保留期、不可变和可导出策略 |
 
-- `confidential` 资源：仅 Business，且 `allow_external=false`
-- Business：按 `copilot_llm_provider`
-- Standard：默认 `external` + ToS
+可检查的 feature 键：
 
----
+- `byok`
+- `audit_export`
+- `obs_sts`
+- `dedicated_queue`
+
+其中 `audit_export` 当前只检查 `audit_log_enabled`，并不代表审计导出 API 已经实现。
+
+### LLM 策略
+
+- `confidential`：必须为 Business，并强制 `local`、`allow_external=false`。
+- Business 非涉密资源：按 `copilot_llm_provider` 返回策略。
+- Standard：默认 `external`、允许外部调用，并要求 ToS consent。
+
+当前策略函数存在，但 sensitivity 标签、Consent UI 和所有执行点尚未完整接入。
 
 ## HTTP 语义
 
-| 场景 | 状态码 | `code` |
-|------|--------|--------|
-| tier 不足 | 402 | `TIER_REQUIRED` |
-| feature 未启用 | 403 | `FEATURE_NOT_ENABLED` |
-| 降级冲突 | 409 | `TIER_DOWNGRADE_BLOCKED` |
+| 场景 | HTTP 状态码 | `code` |
+|---|---:|---|
+| 档位不足 | 402 | `TIER_REQUIRED` |
+| 功能未启用 | 403 | `FEATURE_NOT_ENABLED` |
+| 降级存在阻塞项 | 409 | `TIER_DOWNGRADE_BLOCKED` |
 
-402 响应体示例：
+402 示例：
 
 ```json
 {
@@ -95,66 +105,60 @@ Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。
 }
 ```
 
----
-
 ## API
 
 | 方法 | 路径 | 权限 | 说明 |
-|------|------|------|------|
-| GET | `/api/workspaces/{slug}/tier` | 成员 | 档位 + 配置 + `upgrade_url` |
-| PATCH | `/api/workspaces/{slug}/tier` | admin | `{ "plan_tier": "standard"\|"business" }` |
-| PATCH | `/api/workspaces/{slug}/tier/config` | admin | Business 专属配置项 |
+|---|---|---|---|
+| GET | `/api/workspaces/{slug}/tier` | 工作区成员 | 返回档位、完整配置和 `upgrade_url` |
+| PATCH | `/api/workspaces/{slug}/tier` | admin | 切换 `standard` / `business` |
+| PATCH | `/api/workspaces/{slug}/tier/config` | admin，且必须为 Business | 更新允许的 Business 配置 |
 
-工作区列表/详情响应含 `plan_tier` 字段。
+工作区列表和详情响应包含 `plan_tier`。
 
----
+## 降级规则
 
-## 降级规则（Business → Standard）
+Business 降级到 Standard 前会检查：
 
 | 阻塞项 | 行为 |
-|--------|------|
-| `byok_kms_key_id` 已设置 | 409，须先解绑 |
-| `dedicated_queue_enabled` | 409，须先关闭 |
+|---|---|
+| `byok_kms_key_id` 已设置 | 返回 409，需先解绑 |
+| `dedicated_queue_enabled=true` | 返回 409，需先关闭 |
 
----
+`audit_log_enabled` 和 `obs_sts_enabled` 不阻塞降级；降级时会被重置为 Standard 默认值。
 
-## 前端
+## 前端状态
 
-- 全局 axios 拦截 402 → [`UpgradePromptDialog`](../frontend/src/components/shell/UpgradePromptDialog.tsx)
-- API：[`getWorkspaceTier` / `patchWorkspaceTier`](../frontend/src/api/workspaces.ts)
-- `PlanBillingTab` 已接档位查询/切换、方案说明和预付额度 UI；购买与账单入口仍禁用。
+- Axios 全局拦截器会把 402 转换为 `UpgradePromptDialog`。
+- `PlanBillingTab` 已接档位查询、切换、方案说明和模拟预付额度展示。
+- 正式购买、账单、支付、发票和订阅生命周期尚未接入。
+- sensitivity 标签、Business 配置编辑和完整降级检查 UI 尚未闭环。
 
----
+## 当前实现边界
 
-## 实施进度
+| 能力 | 状态 |
+|---|---|
+| Schema、迁移和 tier API | 已实现 |
+| `TierGateway` 与 402/403/409 异常 | 已实现 |
+| 前端 402 升级引导 | 已实现 |
+| PlanBillingTab 档位展示与切换 | 部分实现；支付和账单未接 |
+| 审计日志策略字段 | 已实现 |
+| append-only 审计记录与导出 | 未实现 |
+| OBS STS 配置和契约端点 | 部分实现；端点返回 501，不签发真实凭据 |
+| Copilot confidential 策略 | 部分实现；策略函数存在，执行点和 UI 未闭环 |
+| BYOK 与专属队列执行层 | 未实现 |
 
-| Step | 内容 | 状态 |
-|------|------|------|
-| 1 | Schema + migration + tier API | 已完成 |
-| 2 | TierGateway + 402/403 handlers + Upgrade Modal | 已完成 |
-| 3a | AuditLog append-only | 待做 |
-| 3b | OBS STS 签发 | 部分完成：契约端点存在，但返回 501，未签发真实凭据 |
-| 4 | Copilot Consent + confidential 三执行点 | 部分完成：TierGateway 有策略返回，执行点/UI 未闭环 |
-| 5 | sensitivity 标签 UI + 降级 checklist | 待做 |
-| 6 | PlanBillingTab 改版 | 部分完成：档位切换与展示可用，支付/账单未接 |
-
-**并行前提 W1**：核心资源 `workspace_id` 贯通（Dataset/Job/Model 等）—— Business 全资源隔离依赖此项。
-
----
+Business 的完整资源隔离还依赖 Dataset、Job、Model 等核心资源持续以 `workspace_id` 作为授权边界，不能仅依赖档位字段。
 
 ## 测试
 
-**后端（tier 服务与 API）**
-
 ```bash
-python -m pytest backend/tests/test_workspace_tier_api.py backend/tests/test_workspace_tier.py backend/tests/test_tier_schema_migrate.py -q
-cd backend && pytest tests/ --cov=app --cov-report=term-missing
+python -m pytest \
+  backend/tests/test_workspace_tier_api.py \
+  backend/tests/test_workspace_tier.py \
+  backend/tests/test_tier_schema_migrate.py -q
+
+cd frontend
+npm run test:coverage
 ```
 
-**前端（402 升级链路与相关 lib）**
-
-```bash
-cd frontend && npm run test:coverage
-```
-
-相关用例：`tests/tierUpgradeStore.test.ts`、`tests/client.test.ts`（`extractTierRequiredPayload`）、`tests/UpgradePromptDialog.test.tsx`。
+相关前端用例包括 `tierUpgradeStore.test.ts`、`client.test.ts` 和 `UpgradePromptDialog.test.tsx`。
