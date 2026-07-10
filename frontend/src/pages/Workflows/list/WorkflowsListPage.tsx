@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StaggerItem, StaggerList } from "@/components/ui/motion";
@@ -188,16 +189,19 @@ export function WorkflowsListPage() {
           </div>
         )
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-          <p className="text-sm text-muted-foreground">
-            {query ? "没有匹配的工作流" : "还没有工作流"}
-          </p>
-          {!query && (
-            <Button size="default" disabled={creating} onClick={() => void handleCreate()}>
-              <i className="far fa-plus" aria-hidden />
-              创建工作流
-            </Button>
-          )}
+        <div className="py-16">
+          <EmptyState
+            title={query ? t("listPage.noSearchResults") : t("listPage.emptyTitle")}
+            description={query ? t("listPage.noSearchResultsDesc") : t("listPage.emptyDesc")}
+            action={
+              !query ? (
+                <Button size="default" disabled={creating} onClick={() => void handleCreate()}>
+                  <i className="far fa-plus" aria-hidden />
+                  {t("listPage.createFirst")}
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : view === "grid" ? (
         <StaggerList

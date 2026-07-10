@@ -117,53 +117,54 @@ function WorkflowEdgeInner({
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       />
-      <EdgeLabelRenderer>
-        <div
-          className="nodrag nopan pointer-events-none absolute z-10"
-          style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-          }}
-        >
+      {showControls ? (
+        <EdgeLabelRenderer>
           <div
-            className={cn(
-              "relative -m-4 flex items-center gap-1 p-4 transition-opacity duration-200",
-              showControls ? "pointer-events-auto" : "pointer-events-none",
-            )}
-            style={{ opacity: showControls ? 1 : 0 }}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
+            className="nodrag nopan pointer-events-none absolute z-10"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
           >
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                className="group flex h-5 w-5 items-center justify-center rounded-full border border-primary bg-primary shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)]"
-                aria-label={t("tips.insertBlockAria")}
-                title={t("tips.insertBlockOnEdge")}
-                onMouseDown={stopEdgeControlEvent}
-                onClick={handleInsert}
-              >
-                <i className="fas fa-plus text-[10px] text-primary-foreground" />
-              </button>
-              <button
-                type="button"
-                className="group flex h-5 w-5 items-center justify-center rounded-full border border-destructive bg-destructive shadow-none transition-colors hover:bg-[var(--destructive-interactive-hover)]"
-                aria-label={t("tips.deleteConnectionAria")}
-                title={t("tips.deleteConnection")}
-                onMouseDown={stopEdgeControlEvent}
-                onClick={handleDelete}
-              >
-                <i className="fas fa-times text-[10px] text-destructive-foreground" />
-              </button>
-              <div
-                className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--surface-container)] px-1 text-[9px] leading-none text-destructive shadow-none"
-                title={t("tips.edgeBundle", { bundle })}
-              >
-                {bundle}
+            <div
+              className={cn(
+                "relative -m-4 flex items-center gap-1 p-4 transition-opacity duration-200",
+                "pointer-events-auto",
+              )}
+              onMouseEnter={() => setHovered(true)}
+              onMouseLeave={() => setHovered(false)}
+            >
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="group flex h-5 w-5 items-center justify-center rounded-full border border-primary bg-primary shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)]"
+                  aria-label={t("tips.insertBlockAria")}
+                  title={t("tips.insertBlockOnEdge")}
+                  onMouseDown={stopEdgeControlEvent}
+                  onClick={handleInsert}
+                >
+                  <i className="fas fa-plus text-[10px] text-primary-foreground" />
+                </button>
+                <button
+                  type="button"
+                  className="group flex h-5 w-5 items-center justify-center rounded-full border border-destructive bg-destructive shadow-none transition-colors hover:bg-[var(--destructive-interactive-hover)]"
+                  aria-label={t("tips.deleteConnectionAria")}
+                  title={t("tips.deleteConnection")}
+                  onMouseDown={stopEdgeControlEvent}
+                  onClick={handleDelete}
+                >
+                  <i className="fas fa-times text-[10px] text-destructive-foreground" />
+                </button>
+                <div
+                  className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--surface-container)] px-1 text-[9px] leading-none text-destructive shadow-none"
+                  title={t("tips.edgeBundle", { bundle })}
+                >
+                  {bundle}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </EdgeLabelRenderer>
+        </EdgeLabelRenderer>
+      ) : null}
     </>
   );
 }

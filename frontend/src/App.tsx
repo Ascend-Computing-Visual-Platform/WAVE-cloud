@@ -18,6 +18,10 @@ const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
   return { default: m.ProjectsHomePage };
 });
+const ProjectLayout = lazy(async () => {
+  const m = await import("@/pages/Projects/ProjectLayout");
+  return { default: m.ProjectLayout };
+});
 const CreateProjectPage = lazy(async () => {
   const m = await import("@/pages/Projects/list/CreateProjectPage");
   return { default: m.CreateProjectPage };
@@ -148,12 +152,15 @@ export default function App() {
               <Route path="workspaces" element={<Navigate to="/home" replace />} />
               <Route path="projects" element={<ProjectsHomePage />} />
               <Route path="projects/create" element={<CreateProjectPage />} />
-              <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
-              <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
-              <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
-              <Route path="projects/:projectSlug/versions" element={<ProjectVersionsPage />} />
-              <Route path="projects/:projectSlug/analytics" element={<ProjectAnalyticsPage />} />
-              <Route path="projects/:projectSlug/train" element={<ProjectTrainPage />} />
+              <Route path="projects/:projectSlug" element={<ProjectLayout />}>
+                <Route index element={<Navigate to="upload" replace />} />
+                <Route path="upload" element={<ProjectUploadPage />} />
+                <Route path="annotate" element={<ProjectAnnotatePage />} />
+                <Route path="dataset" element={<ProjectDatasetPage />} />
+                <Route path="versions" element={<ProjectVersionsPage />} />
+                <Route path="train" element={<ProjectTrainPage />} />
+                <Route path="analytics" element={<ProjectAnalyticsPage />} />
+              </Route>
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />

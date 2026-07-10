@@ -6,8 +6,8 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
       args:
-        PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
-        PIP_TRUSTED_HOST: mirrors.aliyun.com
+        PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+        PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
     ports:
       - "5000:5000"
     env_file:
@@ -15,6 +15,8 @@ services:
     volumes:
       - backend_data:/app/backend/data
     restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
       interval: 30s

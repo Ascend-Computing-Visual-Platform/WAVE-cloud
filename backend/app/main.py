@@ -5,11 +5,13 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
+import os
 import socketio
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import db_models  # noqa: F401
 from app.config import get_settings
@@ -285,6 +287,14 @@ app.include_router(api)
 def health() -> dict:
     return {"ok": True}
 
+
+# Serve frontend SPA from the static/dist directory (built into the Docker image)
+_static_dir = os.path.join(os.path.dirname(__file__), "..", "static", "dist")
+logger.info(f"Static dir: {_static_dir} exists={os.path.isdir(_static_dir)}")
+if os.path.isdir(_static_dir):
+    app.mount("/", StaticFiles(directory=_static_dir, html=True), name="static")
+else:
+    logger.warning(f"Static directory not found: {_static_dir}")
 
 # Socket.IO 与 FastAPI 合并 ASGI；生产/Docker 使用 uvicorn app.main:asgi_app
 asgi_app = socketio.ASGIApp(sio, other_asgi_app=app)

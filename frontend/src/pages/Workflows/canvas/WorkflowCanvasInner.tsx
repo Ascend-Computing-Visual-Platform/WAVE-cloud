@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Background,
@@ -6,6 +6,7 @@ import {
   ReactFlow,
   applyEdgeChanges,
   applyNodeChanges,
+  useReactFlow,
   type Edge,
   type Node,
 } from "@xyflow/react";
@@ -14,9 +15,6 @@ import { saveWorkflow } from "@/api/workflowChat";
 import {
   buildAutoConnectedEdges,
   EMPTY_ID,
-  INPUT_ID,
-  OUTPUT_ID,
-  isWorkflowStepNode,
 } from "@/lib/workflowAdapter";
 import { copyWorkflowShareUrl } from "@/lib/uiFeedback";
 import {
@@ -24,7 +22,7 @@ import {
   parseWorkflowSnapshot,
 } from "@/lib/workflowSnapshot";
 import { DiscardUnsavedChangesDialog } from "@/components/dialogs/DiscardUnsavedChangesDialog";
-import { useWorkflowStore, useWorkflowDirty } from "@/stores/workflowStore";
+import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
 import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
@@ -40,6 +38,8 @@ import { WorkflowHistoryPanel } from "./panels/WorkflowHistoryPanel";
 import { WorkflowJsonPanel } from "./panels/WorkflowJsonPanel";
 import { WorkflowJsonInspectorPanel } from "./panels/WorkflowJsonInspectorPanel";
 import { countWorkflowStepIssues, createStepNodeData } from "./workflowStepSchemas";
+import { AddBlockPicker } from "./AddBlockPicker";
+import type { WorkflowBlockItem } from "./workflowBlockCatalog";
 import { WorkflowRunSidebar } from "../run/WorkflowRunSidebar";
 import { WorkflowCanvasProvider } from "./WorkflowCanvasProvider";
 import {
@@ -49,7 +49,6 @@ import {
   type WorkflowVersionEntry,
 } from "./panels/workflowVersionHistory";
 import {
-  WORKFLOW_CANVAS_PALETTE,
   workflowCanvasEdgeTypes,
   workflowCanvasNodeTypes,
 } from "./workflowCanvasFlowTypes";
@@ -76,14 +75,35 @@ export function WorkflowCanvasInner({
   const markWorkflowSaved = useWorkflowStore((s) => s.markWorkflowSaved);
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const discardWorkflowChanges = useWorkflowStore((s) => s.discardWorkflowChanges);
-  const dirty = useWorkflowDirty();
-  const issueCount = useMemo(() => countWorkflowStepIssues(nodes), [nodes]);
+
+  // Track whether a node drag is in progress. State is safe here because
+  // the value only toggles at drag start/end, not on every mousemove.
+  const [isDragging, setDragging] = useState(false);
+
+  // Replicate useWorkflowDirty but skip expensive JSON.stringify while dragging.
+  // During drag we no longer update the Zustand store, so the memo deps below
+  // won't change and this won't recompute — the guard is just a safety net.
+  const dirtySnapshot = useWorkflowStore((s) => s.savedSnapshot);
+  const dirtyWf = useWorkflowStore((s) => s.workflow);
+  const dirtyNodes = useWorkflowStore((s) => s.nodes);
+  const dirtyEdges = useWorkflowStore((s) => s.edges);
+  const dirty = useMemo(() => {
+    if (isDragging) return false;
+    return dirtySnapshot
+      ? captureWorkflowSnapshot(dirtyWf, dirtyNodes, dirtyEdges) !== dirtySnapshot
+      : false;
+  }, [dirtySnapshot, dirtyWf, dirtyNodes, dirtyEdges, isDragging]);
+  const issueCount = useMemo(() => {
+    if (isDragging) return 0;
+    return countWorkflowStepIssues(nodes);
+  }, [nodes, isDragging]);
 
   const suppressPaneClickRef = useRef(false);
 
   const [showJson, setShowJson] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showRun, setShowRun] = useState(false);
+  const [showBlockPicker, setShowBlockPicker] = useState(false);
   const [locked, setLocked] = useState(false);
   const [showMinimap, setShowMinimap] = useState(true);
   const [assistMode, setAssistMode] = useState<BuilderAssistMode>(loadBuilderAssistMode);
@@ -115,30 +135,57 @@ export function WorkflowCanvasInner({
     });
   }, [workflowUrl, workflow, nodes, edges]);
 
+  const rf = useReactFlow();
+
+  // Prevent the Zustand→xyflow sync effect from firing right after we
+  // just synced drag-end positions back to Zustand.
+  const suppressSyncRef = useRef(false);
+
+  // Sync Zustand → xyflow when nodes/edges change from outside (add block,
+  // undo/redo, field edits, etc.). Skipped during active drag and right
+  // after drag-end sync.
+  useEffect(() => {
+    if (isDragging || suppressSyncRef.current) return;
+    rf.setNodes(nodes);
+    rf.setEdges(edges);
+  }, [nodes, edges, rf, isDragging]);
+
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
-      const { nodes, edges, setFlowNodes } = useWorkflowStore.getState();
       const isActiveDrag = changes.some(
         (change) => change.type === "position" && change.dragging === true,
       );
-      const nextNodes = applyNodeChanges(changes, nodes) as Node<RFNodeData>[];
-      // 拖拽过程中仅更新节点坐标，跳过 spec 转换与历史记录，
-      // 避免每次鼠标移动触发所有节点重渲染导致卡顿
+      setDragging(isActiveDrag);
+
       if (isActiveDrag) {
-        setFlowNodes(nextNodes);
+        // xyflow manages positions internally during drag — nothing to do.
         return;
       }
-      commitFlow(nextNodes, edges);
+
+      // Drag ended or non-drag change: sync xyflow's internal state to Zustand.
+      suppressSyncRef.current = true;
+      const { edges: curEdges } = useWorkflowStore.getState();
+      commitFlow(rf.getNodes() as Node<RFNodeData>[], curEdges);
+      // Reset the suppression flag after this render cycle.
+      requestAnimationFrame(() => {
+        suppressSyncRef.current = false;
+      });
     },
-    [commitFlow],
+    [commitFlow, rf],
   );
 
   const onEdgesChange = useCallback(
     (changes: Parameters<typeof applyEdgeChanges>[0]) => {
-      const { nodes, edges } = useWorkflowStore.getState();
-      commitFlow(nodes, applyEdgeChanges(changes, edges));
+      suppressSyncRef.current = true;
+      commitFlow(
+        rf.getNodes() as Node<RFNodeData>[],
+        applyEdgeChanges(changes, rf.getEdges()),
+      );
+      requestAnimationFrame(() => {
+        suppressSyncRef.current = false;
+      });
     },
-    [commitFlow],
+    [commitFlow, rf],
   );
 
   const { canvasActions: blockCanvasActions, dismissGhost, nodeIdSeqRef } =
@@ -192,12 +239,12 @@ export function WorkflowCanvasInner({
       data: createStepNodeData(block),
     });
     const nextEdges = [...currentEdges];
-    const lastStep = nextNodes.filter((n) => isWorkflowStepNode(n)).pop();
-    if (lastStep) {
-      nextEdges.push({ id: `e-in-${id}`, source: INPUT_ID, target: id });
-      nextEdges.push({ id: `e-out-${id}`, source: id, target: OUTPUT_ID });
-    }
     commitFlow(selectSingleWorkflowNode(nextNodes, id), nextEdges);
+  };
+
+  const handlePickBlock = (block: WorkflowBlockItem) => {
+    setShowBlockPicker(false);
+    addBlock(block.type, block.label);
   };
 
   const handleAutoLayout = () => {
@@ -286,11 +333,10 @@ export function WorkflowCanvasInner({
       <div className="workflow-canvas-area relative h-full min-h-0">
         <WorkflowCanvasProvider value={canvasActions}>
           <ReactFlow
-            nodes={nodes}
-            edges={edges}
+            defaultNodes={nodes}
+            defaultEdges={edges}
             nodeTypes={workflowCanvasNodeTypes}
             edgeTypes={workflowCanvasEdgeTypes}
-            defaultEdgeOptions={{ type: "workflow" }}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={flowLocked ? undefined : onConnect}
@@ -361,12 +407,7 @@ export function WorkflowCanvasInner({
                 <button
                   type="button"
                   className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-none ring-1 ring-border transition-colors hover:bg-[var(--primary-interactive-hover)]"
-                  onClick={() =>
-                    addBlock(
-                      WORKFLOW_CANVAS_PALETTE[0].type,
-                      WORKFLOW_CANVAS_PALETTE[0].label,
-                    )
-                  }
+                  onClick={() => setShowBlockPicker((v) => !v)}
                   aria-label="添加块"
                 >
                   <i className="far fa-plus" aria-hidden />
@@ -433,6 +474,13 @@ export function WorkflowCanvasInner({
             title={jsonInspector.title}
             value={jsonInspector.value}
             onClose={() => setJsonInspector(null)}
+          />
+        ) : null}
+        {showBlockPicker ? (
+          <AddBlockPicker
+            onSelect={handlePickBlock}
+            onClose={() => setShowBlockPicker(false)}
+            className="absolute bottom-4 left-4 top-[84px] z-50"
           />
         ) : null}
       </div>

@@ -175,7 +175,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
         </TooltipProvider>
       </div>
 
-      <div className="nodrag nowheel nopan p-3">
+      <div className="p-3">
         <div className="space-y-3">
           {inputs.map((inp, index) => (
             <div key={`${inp.name}-${index}`} className="group/item transition-transform duration-200">

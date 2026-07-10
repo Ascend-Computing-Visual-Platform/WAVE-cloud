@@ -182,9 +182,15 @@ export function HomeBottomPanel({
                 </div>
               )}
               {!loadingSessions && !sessionsError && sessions?.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  暂无历史对话，在上方输入框开始构建。
-                </p>
+                <div className="flex flex-col items-center gap-2 py-8 text-center">
+                  <i className="far fa-comments text-2xl text-muted-foreground/30" aria-hidden />
+                  <p className="text-sm text-muted-foreground">
+                    暂无历史对话
+                  </p>
+                  <p className="text-xs text-muted-foreground/60">
+                    在上方输入框描述你想构建的视觉 AI 应用。
+                  </p>
+                </div>
               )}
               {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
