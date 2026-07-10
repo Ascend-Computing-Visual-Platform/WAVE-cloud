@@ -33,10 +33,8 @@ RUN --mount=type=cache,target=/root/.npm \
 # 应用源码（.dockerignore 排除 node_modules，不覆盖上一步安装结果）
 COPY frontend /app/frontend
 
-RUN node scripts/copy-fontawesome.mjs
-
 # 静态构建（一次编译，运行时只需 serve，内存从 1.5GB 降到 ~100MB）
-RUN npx vite build
+RUN node scripts/copy-fontawesome.mjs && npx vite build
 
 EXPOSE 5173
 
