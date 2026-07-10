@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.config import get_settings
 from app.db_models import (
     BillingAccount,
     BillingLedger,
@@ -31,9 +32,12 @@ from app.services.compute_market import (
     quote_compute,
 )
 from app.services.compute_providers.live_preflight import (
+    autodl_create_payload,
     build_live_provider_payload,
     compute_provider_status,
+    missing_for_provider,
 )
+from app.services.compute_providers.autodl import AutoDLClient, AutoDLError
 
 router = APIRouter()
 
@@ -143,6 +147,27 @@ def create_compute_session(
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
+    provider_payload = build_live_provider_payload(
+        provider=sku.provider,
+        sku=sku,
+        task_spec=body.task_spec,
+        runtime_plan=quote.runtime_plan.model_dump(),
+    )
+    instance_id = f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}"
+    status = "running"
+    if sku.provider == "autodl":
+        live_result = _maybe_create_autodl_instance(sku, body.task_spec)
+        if live_result is not None:
+            instance_id = live_result["instance_id"]
+            status = "starting"
+            provider_payload = {
+                **provider_payload,
+                "mode": "live_create_submitted",
+                "autodl_instance_uuid": instance_id,
+                "autodl_response": live_result["response"],
+                "next_step": "AutoDL 实例创建请求已提交，后续应轮询 status/snapshot 并同步训练日志。",
+            }
+
     account.frozen_cents += hold_cents
     session = ComputeSession(
         owner_id=user.id,
@@ -150,8 +175,8 @@ def create_compute_session(
         provider=sku.provider,
         sku_id=sku.id,
         chip=sku.chip,
-        status="running",
-        instance_id=f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}",
+        status=status,
+        instance_id=instance_id,
         max_hours=body.max_hours,
         price_cents_per_hour=sku.price_cents_per_hour,
         estimated_hold_cents=hold_cents,
@@ -163,12 +188,7 @@ def create_compute_session(
             quote.runtime_plan.model_dump(mode="json"), ensure_ascii=False
         ),
         provider_payload_json=json.dumps(
-            build_live_provider_payload(
-                provider=sku.provider,
-                sku=sku,
-                task_spec=body.task_spec,
-                runtime_plan=quote.runtime_plan.model_dump(),
-            ),
+            provider_payload,
             ensure_ascii=False,
         ),
         started_at=now,
@@ -187,6 +207,35 @@ def create_compute_session(
     db.commit()
     db.refresh(session)
     return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+def _maybe_create_autodl_instance(sku, task_spec) -> dict | None:
+    settings = get_settings()
+    if settings.wave_compute_provider_mode.lower() != "live":
+        return None
+    if not settings.autodl_enable_real_create:
+        return None
+    missing = missing_for_provider("autodl", settings)
+    if task_spec.compute.image_id:
+        missing = [item for item in missing if item != "AUTODL_IMAGE_UUID"]
+    if missing:
+        raise HTTPException(
+            status_code=409,
+            detail=f"AutoDL 真实创建配置不完整：{', '.join(missing)}",
+        )
+    payload = autodl_create_payload(sku, task_spec, settings)
+    if "<missing>" in json.dumps(payload, ensure_ascii=False):
+        raise HTTPException(status_code=409, detail="AutoDL 创建请求缺少镜像或规格配置")
+    try:
+        response = AutoDLClient(settings).create_instance(payload)
+    except AutoDLError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"AutoDL 创建实例失败：{exc}"
+        ) from exc
+    instance_id = response.get("data")
+    if not instance_id:
+        raise HTTPException(status_code=502, detail="AutoDL 创建实例未返回实例 ID")
+    return {"instance_id": str(instance_id), "response": response}
 
 
 @router.get("/sessions/{session_id}")

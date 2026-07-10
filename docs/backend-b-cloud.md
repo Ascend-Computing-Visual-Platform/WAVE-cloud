@@ -1,11 +1,23 @@
-# 后端 B：华为云接入交付说明
+# 后端 B：华为云接入状态与交付记录
 
 ## Scope
 
-- **覆盖**：后端 B 本周交付、OBS 开通记录、配置项、文件上传链路、云服务状态接口、后续 ModelArts / SWR / FunctionGraph 对接边界。
+- **覆盖**：OBS 配置、文件上传链路、云服务 readiness、checkpoint 列表、STS 契约，以及 ModelArts / SWR / FunctionGraph 边界。
 - **不覆盖**：通用后端 API、认证细节、前端页面实现；见 [backend.md](backend.md)、[integrations.md](integrations.md)。
 
-## 本周交付
+## 当前状态
+
+| 能力 | 状态 | 边界 |
+|---|---|---|
+| OBS / 本地文件双模式 | 已实现 | 三项 OBS 配置完整时直传，否则本地回退 |
+| 云集成状态接口 | 已实现 | 只返回 readiness，不返回密钥 |
+| checkpoint 列表 | 已实现 | OBS 或本地 fallback |
+| STS | 部分实现 | 契约端点返回受限前缀和 TTL，但以 501 明确表示尚未签发凭据 |
+| ModelArts / SWR / FunctionGraph | 设计中 | 只有配置与 readiness，没有真实作业/镜像/触发调用 |
+
+真实训练 Provider 的统一规划见 [cloud-compute-integration.md](cloud-compute-integration.md)。
+
+## 历史首轮交付
 
 | 要求 | 当前落地 |
 |------|----------|
@@ -103,17 +115,17 @@ sequenceDiagram
 }
 ```
 
-## 后续拆分建议
+## 后续能力状态
 
-| PR | 内容 |
-|----|------|
-| `feat: add sts credential endpoint` | IAM/STS 临时凭证，限制 OBS 前缀 |
-| `feat: add checkpoint object listing` | `jobs/{id}/checkpoints` 列表与恢复元数据 |
-| `feat: add modelarts job adapter` | ModelArts 训练任务启动与状态查询 |
-| `feat: add swr image registry metadata` | SWR 镜像 namespace/tag 管理 |
-| `feat: add functiongraph trigger client` | 轻量云端事件触发 |
+| 能力 | 状态 |
+|---|---|
+| IAM/STS 临时凭证，限制 OBS 前缀 | 契约已定义，真实签发待做 |
+| `jobs/{id}/checkpoints` 列表与恢复元数据 | 已实现 |
+| ModelArts 训练任务启动与状态查询 | 待做 |
+| SWR 镜像 namespace/tag 管理 | 待做 |
+| FunctionGraph 事件触发 | 待做 |
 
-## 第三周交付：checkpoint 列表与 STS 契约
+## 历史第三周交付：checkpoint 列表与 STS 契约
 
 | 项目 | 落地 |
 |----|------|
@@ -158,20 +170,4 @@ sequenceDiagram
 | 验证 | pre-commit、pytest、Docker compose |
 | 截图 | 群文档链接或截图文件名 |
 
-## 每日工作流
-
-```bash
-git checkout dev
-git pull origin dev
-git checkout feature/backend-cloud-storage
-git merge dev
-```
-
-提交前：
-
-```bash
-pre-commit run --all-files
-docker compose config
-```
-
-禁止直接在 `dev` 或 `main` 分支提交、推送。
+通用分支、pre-commit 与 Docker 验证流程见 [development-and-ci.md](development-and-ci.md)，本文不再重复维护。

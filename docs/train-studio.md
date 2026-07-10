@@ -1,8 +1,10 @@
 # TrainStudio 低代码训练配置
 
-TrainStudio 是 WAVE-cloud 的项目内低代码训练配置能力，入口为项目侧栏的 **模型 / 训练**，路由为 `/projects/:projectSlug/train`。当前已经打通训练任务规格、YOLO 数据集结构校验、Pipeline Preview、Provider dry-run、命名自定义配置保存、从 TrainStudio 直接创建 `TrainingJob`，以及模拟算力市场的询价、余额冻结和开机会话。
+TrainStudio 是 WAVE-cloud 的项目内低代码训练配置模块。组件、状态管理和后端 API 已覆盖训练任务规格、YOLO 数据集校验、Pipeline Preview、Provider dry-run、命名配置、`TrainingJob` 创建、算力询价和会话创建。
 
-当前边界：创建任务会把 `task_spec`、Pipeline Preview、dry-run 命令和 warnings 固化到 `training_jobs.config_json`，状态为 `queued`；算力市场会创建 `ComputeSession(status=running)` 模拟实例并冻结余额；它不会自动启动本地训练进程，也不会真实调用 SSH、AutoDL、华为云、ModelArts 或 PAI。
+用户入口已挂载：项目侧栏和数据集页面可进入 `/projects/:projectSlug/train`，由 `ProjectTrainPage` 把当前项目、数据集和版本信息绑定到 TrainStudio。
+
+执行边界：创建任务会把 `task_spec`、Pipeline Preview、dry-run 和 warnings 固化到 `training_jobs.config_json`，状态为 `queued`；默认算力模式只创建模拟 `ComputeSession` 并冻结模拟余额。当前工作树可在 `WAVE_COMPUTE_PROVIDER_MODE=live` 且 `AUTODL_ENABLE_REAL_CREATE=true` 时提交 AutoDL 实例创建；首次联调可再开启 `AUTODL_SMOKE_TRAINING=true`，用官方 COCO8 执行一次真实 GPU 烟雾训练。当前还不会轮询实例、真实关机/释放、采集日志或回写 checkpoint。华为云 ModelArts 与阿里云 PAI 仍只生成预检和脱敏 payload。
 
 ## 本地 Docker 运行
 
@@ -35,18 +37,19 @@ docker compose up --build
 | 生成 dry-run | `POST /api/pipelines/dry-run` | 返回可复制命令，不执行训练 |
 | 创建训练任务 | `POST /api/pipelines/jobs` | 创建 `TrainingJob(status=queued)`，并返回 job、pipeline、dry-run、warnings |
 | 拉取算力 SKU | `GET /api/compute/skus` | 返回 AutoDL / 华为云模拟 SKU、显卡、价格、库存 |
+| 查询 Provider 就绪状态 | `GET /api/compute/providers/status` | 返回模式、已配置项与缺失项，不返回密钥值 |
 | 查询/充值余额 | `GET /api/compute/account` / `POST /api/compute/account/dev-grant` | 查询模拟 CNY 余额、冻结金额；开发环境模拟充值 |
 | 算力询价 | `POST /api/compute/quote` | 根据任务规格、Provider、显卡和最长运行时间返回推荐运行环境、预估费用、可替代 SKU |
-| 开机/停止算力 | `POST /api/compute/sessions` / `POST /api/compute/sessions/{id}/stop` | 创建或停止模拟算力会话，冻结/扣减/释放模拟余额 |
+| 创建/停止算力会话 | `POST /api/compute/sessions` / `POST /api/compute/sessions/{id}/stop` | 默认处理模拟会话；双开关开启时 AutoDL create 可发真实请求，但 stop 尚未调用 AutoDL |
 
 `POST /api/pipelines/jobs` 会根据 provider 写入任务模式：
 
 - `local_docker` / `ssh_gpu`：`mode=local`
 - `huawei_modelarts` / `aliyun_pai`：`mode=cloud`
 
-## 模拟算力市场
+## 算力市场与受控 AutoDL 创建
 
-第一版算力市场位于 `backend/app/services/compute_market.py` 和 `backend/app/routers/compute.py`，用于先把产品流程跑通：选择 Provider、选择显卡、看价格和库存、估算运行环境、冻结余额、创建开机会话。
+算力市场位于 `backend/app/services/compute_market.py` 和 `backend/app/routers/compute.py`。SKU、价格、库存、余额和计费仍是产品流程模拟；Provider adapter 负责 readiness、请求预览和受控的 AutoDL create。
 
 支持的 Provider：
 
@@ -74,7 +77,12 @@ docker compose up --build
 
 ### 真实云接入边界
 
-当前开机返回的 `provider_payload` 明确标记 `mode=simulation`，不会向 AutoDL、华为云或阿里云发送真实创建实例请求。后续接真实 Provider 时，应把 AutoDL / 华为云 / 阿里云 Token 放在服务端环境变量或密钥管理系统中，由后端代表平台统一账号调用 Provider API；不要让用户在聊天或前端输入平台主账号密钥。
+- 默认 `WAVE_COMPUTE_PROVIDER_MODE=simulation`：`provider_payload.mode=simulation`，不发送真实请求。
+- `WAVE_COMPUTE_PROVIDER_MODE=live`：生成 readiness 和脱敏请求预览。
+- AutoDL 还需显式设置 `AUTODL_ENABLE_REAL_CREATE=true` 才会调用 create。创建成功后会话为 `starting`，当前没有自动轮询和生命周期同步。
+- 首次联调可设置 `AUTODL_SMOKE_TRAINING=true`。启动命令会安装 Ultralytics，用官方 COCO8 和 `yolo11n.pt` 跑真实 GPU 训练，日志位于 `/root/autodl-tmp/trainstudio-smoke.log`，产物位于 `/root/autodl-tmp/wave-runs/trainstudio-smoke/`。
+- 华为云与阿里云没有真实 create adapter。
+- Provider 密钥只允许放在服务端环境变量或密钥管理系统，不能由前端或聊天输入。
 
 真实接入的后端 adapter、云账号配置和验收标准见 [cloud-compute-integration.md](cloud-compute-integration.md)。
 
