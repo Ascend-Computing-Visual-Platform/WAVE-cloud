@@ -2,12 +2,19 @@
 
 from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
+from app.models.compute import BillingAccount, BillingLedger, ComputeSession
 from app.models.copilot import (
     CopilotMessage,
     CopilotPendingAction,
     CopilotSession,
 )
 from app.models.dataset import AnnotationTask, Dataset, DatasetImage
+from app.models.marketplace import (
+    CommunityReply,
+    CommunityThread,
+    MarketplaceAsset,
+    MarketplaceSave,
+)
 from app.models.ml import CodeArtsBinding, ModelFile, TrainingJob
 from app.models.project import (
     FolderPermission,
@@ -35,7 +42,12 @@ __all__ = [
     "AgentActionProposal",
     "AgentSession",
     "AnnotationTask",
+    "BillingAccount",
+    "BillingLedger",
     "CodeArtsBinding",
+    "CommunityReply",
+    "CommunityThread",
+    "ComputeSession",
     "CopilotMessage",
     "CopilotPendingAction",
     "CopilotSession",
@@ -45,6 +57,8 @@ __all__ = [
     "ExecutorRegistration",
     "FolderPermission",
     "LLMProvider",
+    "MarketplaceAsset",
+    "MarketplaceSave",
     "ModelFile",
     "OAuthAccount",
     "Project",

@@ -1,0 +1,52 @@
+[
+  {
+    "model": "SiamFC++",
+    "mode": "minimal_om_score_probe",
+    "output_shape": [
+      1,
+      1,
+      96,
+      96
+    ],
+    "latency_ms": 0.904,
+    "peak_xy": [
+      68,
+      70
+    ],
+    "visual": "/home/HwHiAiUser/wave_tracking_seg_poc/outputs/siamfcpp_score_map.jpg"
+  },
+  {
+    "model": "ByteTrack",
+    "mode": "cpu_tracking_association",
+    "frames": 8,
+    "track_count": 2,
+    "visual": "/home/HwHiAiUser/wave_tracking_seg_poc/outputs/bytetrack_contact_sheet.jpg",
+    "note": "ByteTrack is association/post-processing; it has no standalone OM graph."
+  },
+  {
+    "model": "UNET",
+    "mode": "om_inference",
+    "input": "synthetic",
+    "output_shape": [
+      1,
+      1,
+      96,
+      96
+    ],
+    "latency_ms": 0.721,
+    "visual": "/home/HwHiAiUser/wave_tracking_seg_poc/outputs/unet_mask_overlay.jpg"
+  },
+  {
+    "model": "UNET++",
+    "mode": "om_inference",
+    "input": "sample-compatible synthetic",
+    "output_shape": [
+      1,
+      1,
+      96,
+      96
+    ],
+    "latency_ms": 12.439,
+    "visual": "/home/HwHiAiUser/wave_tracking_seg_poc/outputs/unetplusplus_mask_overlay.jpg"
+  }
+]
