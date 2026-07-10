@@ -4,6 +4,7 @@
 **/__pycache__
 **/*.py[cod]
 .pytest_cache
+**/.pytest-tmp-codex
 **/.venv
 .venv
 backend/.venv

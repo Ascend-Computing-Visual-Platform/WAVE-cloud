@@ -17,7 +17,19 @@ describe("trainStudioState", () => {
     expect(spec.compression.quantize.enabled).toBe(true);
     expect(spec.compression.quantize.backend).toBe("ascend");
     expect(spec.compute.provider).toBe("local_docker");
+    expect(spec.compute.image_id).toBe("base-image-l2t43iu6uk");
+    expect(spec.compute.image_label).toContain("PyTorch 2.0");
     expect(spec.export.formats).toContain("ascend_om");
+  });
+
+  it("uses a custom runtime image UUID when selected", () => {
+    const spec = buildTaskSpec({
+      ...defaultTrainStudioForm(),
+      runtimeImageId: "custom",
+      customRuntimeImageId: "image-custom-123",
+    });
+    expect(spec.compute.image_id).toBe("image-custom-123");
+    expect(spec.compute.image_label).toBe("自定义镜像");
   });
 
   it("applies task templates to model, format, train defaults, and export", () => {

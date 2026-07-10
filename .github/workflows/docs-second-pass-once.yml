@@ -1,0 +1,146 @@
+name: Apply second-pass docs corrections once
+
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - .github/workflows/docs-second-pass-once.yml
+
+permissions:
+  contents: write
+
+jobs:
+  correct-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Correct reviewed documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path_name: str, old: str, new: str) -> None:
+              path = Path(path_name)
+              text = path.read_text(encoding="utf-8")
+              if old not in text:
+                  raise SystemExit(f"expected text not found in {path_name}: {old[:80]!r}")
+              path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+          replace_once(
+              "docs/tenant-tiers.md",
+              "| `backend/app/db_models.py` | `Workspace.plan_tier`、`WorkspaceTierConfig` |",
+              "| `backend/app/models/workspace.py` | `Workspace.plan_tier`、`WorkspaceTierConfig` 与完整字段定义 |",
+          )
+
+          replace_once(
+              "docs/tenant-tiers.md",
+              """| 字段 | Standard 默认 | Business 默认 |
+|------|---------------|---------------|
+| `copilot_llm_provider` | `external` | `local` |
+| `audit_log_enabled` | `false` | `true` |
+| `obs_sts_enabled` | `false` | `true` |
+| `byok_kms_key_id` | `null` | `null`（可选配置） |
+| `dedicated_queue_enabled` | `false` | `false` |
+""",
+              """| 字段 | Standard 默认 | Business 默认 | 当前作用 |
+|---|---|---|---|
+| `copilot_llm_provider` | `external` | `local` | 返回 Copilot LLM 策略；执行点尚未完全闭环 |
+| `audit_log_enabled` | `false` | `true` | 审计能力标志 |
+| `audit_log_retention_days` | `90` | `90` | 审计保留期策略 |
+| `audit_log_immutable` | `true` | `true` | 不可变审计策略标志 |
+| `obs_sts_enabled` | `false` | `true` | OBS STS 功能标志；真实凭据签发尚未实现 |
+| `obs_sts_token_ttl_seconds` | `900` | `900` | 目标 STS 有效期 |
+| `byok_kms_key_id` | `null` | `null`（可选配置） | BYOK 绑定标识 |
+| `dedicated_queue_enabled` | `false` | `false` | 专属队列标志；执行层尚未实现 |
+
+这些字段是数据库与策略网关的当前契约。标志为 `true` 不等于对应审计、STS、BYOK 或专属队列执行链路已经交付；项目级状态以 [project-progress.md](project-progress.md) 为准。
+""",
+          )
+
+          replace_once(
+              "docs/tenant-tiers.md",
+              "Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。",
+              "Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。其中 `audit_export` 当前只检查 `audit_log_enabled`，并不代表导出接口已经实现。",
+          )
+
+          replace_once(
+              "docs/ui.md",
+              "`--motion-duration-medium`（300ms）",
+              "`--motion-duration-medium`（400ms）",
+          )
+
+          replace_once(
+              "docs/MOBILE_GUIDE.md",
+              """- Desktop: Full hover effects
+- Touch devices: Hover effects suppressed using `@media (hover: hover)`
+
+```css
+@media (hover: hover) {
+  button:not(.hover-enabled):hover {
+    @apply bg-white/15;
+  }
+}
+```
+""",
+              """- Desktop / pointer devices: normal hover styles remain available
+- Touch devices: `frontend/src/index.css` neutralizes button and link hover states inside `@media (hover: none)` unless `.hover-enabled` is explicitly present
+
+```css
+@media (hover: none) {
+  button:not(.hover-enabled):hover,
+  a:not(.hover-enabled):hover {
+    @apply opacity-100;
+    background-color: inherit;
+  }
+}
+```
+""",
+          )
+
+          replace_once(
+              "docs/MOBILE_GUIDE.md",
+              "- Don't use `@media (hover: hover)` for critical interactions",
+              "- Don't rely on hover for critical interactions",
+          )
+
+          replace_once(
+              "docs/agent-executor-protocol.md",
+              "| Executor 鉴权 | 未闭环 | Socket 连接当前只验证用户 JWT；`executor_token` 校验函数未接入 `connect` |",
+              "| Executor 鉴权 | 未闭环 | Socket 只验证用户 JWT；注册时写入空 `executor_token`，且没有设备凭据校验或稳定的设备归属校验 |",
+          )
+
+          replace_once(
+              "docs/agent-executor-protocol.md",
+              """连接成功后，服务端把 Socket 加入 `user:{user_id}` 房间。Executor 再发送 `executor_register`，服务端创建或更新 `ExecutorRegistration`，并加入 `executor:{device_id}` 房间。
+
+> `EXECUTOR_TOKEN` / `EXECUTOR_TOKEN_SECRET` 目前不是有效配置契约。正式上线前必须把设备凭据签发、轮换、吊销和 Socket 握手校验接入服务端。
+""",
+              """连接成功后，服务端把 Socket 加入 `user:{user_id}` 房间。Executor 再发送 `executor_register`，服务端创建或更新 `ExecutorRegistration`，并加入 `executor:{device_id}` 房间。
+
+当前注册逻辑按全局唯一 `device_id` 查找记录；若记录已存在，会把 `user_id` 更新为当前 Socket 用户，并把 `executor_token` 留为空字符串。这意味着仅知道某个 `device_id` 的已登录用户可能重新绑定设备归属。该路径不能用于生产环境，也不能视为完成了多租户隔离。
+
+> `EXECUTOR_TOKEN` / `EXECUTOR_TOKEN_SECRET` 目前不是有效配置契约。正式上线前必须把设备凭据签发、轮换、吊销、设备归属校验和 Socket 握手认证接入服务端。
+""",
+          )
+
+          replace_once(
+              "docs/agent-executor-protocol.md",
+              "2. 设备级 token 或证书认证，禁止仅凭用户 JWT 冒充 Executor。",
+              "2. 设备级 token 或证书认证，并在注册时校验设备归属；禁止仅凭用户 JWT 和可猜测的 `device_id` 冒充或重新绑定 Executor。",
+          )
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/docs-second-pass-once.yml
+          git add docs/tenant-tiers.md docs/ui.md docs/MOBILE_GUIDE.md docs/agent-executor-protocol.md
+          git diff --cached --check
+          git commit -m "docs: correct second-pass inconsistencies"
+          git push origin HEAD:dev

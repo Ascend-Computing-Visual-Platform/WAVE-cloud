@@ -46,6 +46,10 @@ const ProjectAnalyticsPage = lazy(async () => {
   const m = await import("@/pages/Projects/analytics/ProjectAnalyticsPage");
   return { default: m.ProjectAnalyticsPage };
 });
+const ProjectTrainPage = lazy(async () => {
+  const m = await import("@/pages/Projects/train/ProjectTrainPage");
+  return { default: m.ProjectTrainPage };
+});
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };

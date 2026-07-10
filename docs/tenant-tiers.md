@@ -29,7 +29,7 @@
 | 档位 | 用户 | 默认能力 |
 |------|------|----------|
 | **standard** | 个人、开源/科研 | 外部 LLM Copilot（ToS）；基础 RBAC |
-| **business** | 企业、商业数据 | 默认 `local` LLM、审计、OBS STS；可选 BYOK |
+| **business** | 企业、商业数据 | 策略默认 `local` LLM、审计和 OBS STS 标志；具体审计/STS 执行仍需实现 |
 
 **正式涉密（政务/军工）**：不进入 SaaS 第三档；交付 **私有化 WAVE 实例**（独立 DB、OBS、内网 LLM）。
 
@@ -122,7 +122,7 @@ Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。
 
 - 全局 axios 拦截 402 → [`UpgradePromptDialog`](../frontend/src/components/shell/UpgradePromptDialog.tsx)
 - API：[`getWorkspaceTier` / `patchWorkspaceTier`](../frontend/src/api/workspaces.ts)
-- PlanBillingTab 完整 Standard/Business 卡片：**Step 6**（待做）
+- `PlanBillingTab` 已接档位查询/切换、方案说明和预付额度 UI；购买与账单入口仍禁用。
 
 ---
 
@@ -133,10 +133,10 @@ Feature 键：`byok`、`audit_export`、`obs_sts`、`dedicated_queue`。
 | 1 | Schema + migration + tier API | 已完成 |
 | 2 | TierGateway + 402/403 handlers + Upgrade Modal | 已完成 |
 | 3a | AuditLog append-only | 待做 |
-| 3b | OBS STS 签发 | 待做 |
-| 4 | Copilot Consent + confidential 三执行点 | 待做 |
+| 3b | OBS STS 签发 | 部分完成：契约端点存在，但返回 501，未签发真实凭据 |
+| 4 | Copilot Consent + confidential 三执行点 | 部分完成：TierGateway 有策略返回，执行点/UI 未闭环 |
 | 5 | sensitivity 标签 UI + 降级 checklist | 待做 |
-| 6 | PlanBillingTab 改版 | 待做 |
+| 6 | PlanBillingTab 改版 | 部分完成：档位切换与展示可用，支付/账单未接 |
 
 **并行前提 W1**：核心资源 `workspace_id` 贯通（Dataset/Job/Model 等）—— Business 全资源隔离依赖此项。
 

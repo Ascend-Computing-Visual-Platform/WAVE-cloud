@@ -1,149 +1,228 @@
-# 云算力真实接入方案
+# 云算力真实接入
 
-本文说明如何把 TrainStudio 的算力市场从模拟 SKU / 模拟开机升级为后端真实可用的云算力执行层。当前代码已经具备控制面基础：`TaskSpec`、Pipeline Preview、dry-run、`TrainingJob`、`ComputeSession`、模拟余额和 provider payload。下一步应增加真实 Provider adapter，而不是把云账号密钥放进前端。
+## 文档范围
+
+本文维护 AutoDL、华为云 ModelArts 和阿里云 PAI 的真实 Provider 接入状态、服务端配置和验收标准。TrainStudio 用户操作见 [train-studio.md](train-studio.md)，华为 OBS/STS 专项见 [backend-b-cloud.md](backend-b-cloud.md)。
+
+所有云账号密钥只能保存在后端环境变量或密钥管理系统中，不能进入浏览器、TaskSpec、聊天消息、数据库 payload 或日志。
 
 ## 当前状态
 
-- 前端：项目训练页 `/projects/:projectSlug/train` 能保存命名自定义配置，选择 AutoDL / 华为云 / 阿里云模拟 SKU，生成报价并创建算力会话。
-- 后端：`backend/app/services/compute_market.py` 提供模拟 SKU、库存、价格和运行环境估算；`backend/app/routers/compute.py` 创建 `ComputeSession(status=running)`。
-- 就绪检查：`GET /api/compute/providers/status` 会返回 AutoDL / 华为云 / 阿里云真实接入缺失项，不暴露密钥值。
-- 提交预览：`WAVE_COMPUTE_PROVIDER_MODE=live` 时，算力会话的 `provider_payload` 会切换为 live preflight，生成真实 API 请求预览和缺失配置清单，但不会实际创建云资源。
-- 边界：`provider_payload.mode` 仍是 `simulation`。真实云资源创建、训练启动、日志采集、checkpoint 回写还没有接入。
-
-## 后端改造目标
-
-第一阶段建议只做三类 adapter：
-
-| Provider | 推荐执行方式 | 原因 |
+| 能力 | 状态 | 当前边界 |
 |---|---|---|
-| AutoDL | 创建容器实例 Pro，开机后用 `start_command` 启动 WAVE 训练 agent | API 明确支持实例创建、状态、开机、关机、释放，适合快速闭环 |
-| 华为云 | OBS + SWR + ModelArts 训练作业 | 更符合华为赛道和 Ascend/ModelArts 展示目标 |
-| 阿里云 | OSS + ACR + PAI-DLC `CreateJob` | PAI-DLC 原生支持镜像、命令、数据源、资源组和最长运行时长 |
+| 模拟 SKU、库存、价格和余额 | 已实现 | 仅用于产品流程，不代表 Provider 实时数据 |
+| Provider readiness | 已实现 | 返回 ready/missing，不返回密钥值 |
+| 脱敏 payload 预览 | 已实现 | `live` 模式生成预览，不等于调用云 API |
+| AutoDL create | 部分实现 | 双开关且配置完整时从 HTTP 请求线程调用 create |
+| AutoDL status/snapshot | 未接路由 | client 已封装，尚未进入生命周期同步 |
+| AutoDL power_off/release | 未接路由 | `/sessions/{id}/stop` 不调用真实 Provider |
+| ModelArts create/status | 未实现 | 只有配置和 payload 预览 |
+| PAI-DLC create/status | 未实现 | 只有配置和 payload 预览 |
+| 云日志/checkpoint/artifact 回写 | 未实现 | 尚无后台 worker 和统一 artifact 同步 |
 
-建议新增目录：
+前端 `/projects/:projectSlug/train` 已可创建报价、TrainingJob 和 ComputeSession，但这不等于真实训练已启动。
+
+## 代码结构
 
 ```text
 backend/app/services/compute_providers/
   base.py
   autodl.py
-  huawei_modelarts.py
-  aliyun_pai.py
   dry_run.py
+  live_preflight.py
 ```
 
-统一接口：
+| 文件 | 当前职责 |
+|---|---|
+| `compute_market.py` | 模拟 SKU、库存、价格和资源估算 |
+| `routers/compute.py` | 报价、模拟账户、会话和受控 AutoDL create |
+| `live_preflight.py` | readiness、missing、脱敏 payload 和 AutoDL create payload |
+| `autodl.py` | AutoDL create/status/snapshot/power_off/release HTTP client |
+| `dry_run.py` | 本地、SSH、ModelArts、PAI 命令或 payload 预览 |
+
+当前还没有统一 adapter registry 和后台生命周期 worker。
+
+## 统一生命周期目标
 
 ```python
 class ComputeProviderAdapter(Protocol):
-    def quote(self, task_spec: TaskSpec, sku: ComputeSku) -> ProviderQuote: ...
-    def start(self, job: TrainingJob, session: ComputeSession, task_spec: TaskSpec) -> ProviderStartResult: ...
-    def status(self, session: ComputeSession) -> ProviderStatus: ...
-    def stop(self, session: ComputeSession) -> ProviderStopResult: ...
+    def quote(self, task_spec, sku): ...
+    def start(self, job, session, task_spec): ...
+    def status(self, session): ...
+    def logs(self, session): ...
+    def stop(self, session): ...
+    def release(self, session): ...
+    def artifacts(self, session): ...
 ```
 
-`compute_sessions.provider_payload_json` 存 provider 返回的实例 ID / job ID / SSH 或控制台入口；密钥只存在环境变量或云密钥管理，不落库、不返回前端。
+Provider 返回的实例 ID、训练 job ID、控制台入口和状态快照可写入 `compute_sessions.provider_payload_json`。密钥不得持久化。
 
-## AutoDL 配置
+## 模式与安全开关
 
-AutoDL 适合作为最快的真实闭环：
+### 默认模拟模式
 
-1. 完成 AutoDL 个人或企业认证。
-2. 在 AutoDL 控制台进入账号设置，生成开发者 Token。
-3. 准备基础镜像：用官方 PyTorch / Miniconda 镜像，或先手工配置一次环境后保存私有镜像。
-4. 查 AutoDL 容器实例 Pro API 附录中的 `gpu_spec_uuid` 与公共/私有 `image_uuid`，把 WAVE 支持的显卡映射到真实规格 ID。
-5. 后端配置环境变量：
+```env
+WAVE_COMPUTE_PROVIDER_MODE=simulation
+AUTODL_ENABLE_REAL_CREATE=false
+AUTODL_SMOKE_TRAINING=false
+```
+
+该模式不应发送真实云资源请求。
+
+### live preflight
 
 ```env
 WAVE_COMPUTE_PROVIDER_MODE=live
+AUTODL_ENABLE_REAL_CREATE=false
+```
+
+该模式只生成 readiness、missing 和脱敏 payload。
+
+### AutoDL 真实 create
+
+```env
+WAVE_COMPUTE_PROVIDER_MODE=live
+AUTODL_ENABLE_REAL_CREATE=true
+```
+
+此时 `/api/compute/sessions` 可能调用 AutoDL create。创建调用目前发生在 HTTP 请求线程中，不是异步队列；网络延迟或失败会直接影响请求。
+
+## AutoDL
+
+### 服务端配置
+
+```env
 AUTODL_API_BASE=https://api.autodl.com
-AUTODL_TOKEN=***
+AUTODL_TOKEN=
 AUTODL_DEFAULT_DATA_CENTERS=beijingDC2,westDC3
-AUTODL_IMAGE_UUID=base-image-l2t43iu6uk
-AUTODL_GPU_SPEC_UUID_RTX_4090=v-48g
-AUTODL_GPU_SPEC_UUID_RTX_3090=v-48g-350w
-AUTODL_GPU_SPEC_UUID_RTX_5090=5090-p
+AUTODL_IMAGE_UUID=
+AUTODL_GPU_SPEC_UUID_RTX_3080=
+AUTODL_GPU_SPEC_UUID_RTX_3090=
+AUTODL_GPU_SPEC_UUID_RTX_4080=
+AUTODL_GPU_SPEC_UUID_RTX_4090=
+AUTODL_GPU_SPEC_UUID_RTX_5090=
+AUTODL_GPU_SPEC_UUID_RTX_5090D=
 ```
 
-后端 `start()` 应调用：
+TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE_UUID`。
 
-- `POST /api/v1/dev/instance/pro/create` 创建实例。
-- `GET /api/v1/dev/instance/pro/status` 轮询状态。
-- `POST /api/v1/dev/instance/pro/power_off` 停机。
-- `POST /api/v1/dev/instance/pro/release` 释放实例。
+### 当前调用链
 
-`start_command` 建议执行一个 WAVE agent bootstrap：拉取代码/训练包，下载数据，运行 `tools/wave_train.py`，把日志和 checkpoint 上传回 WAVE 后端或对象存储。
+1. 用户创建 ComputeSession。
+2. 后端读取模拟 SKU 和 TaskSpec。
+3. `live_preflight.py` 检查 Token、镜像和 GPU 规格 UUID。
+4. 满足双开关后，`AutoDLClient.create_instance()` 发送 create。
+5. 返回实例 ID 后，会话写为 `starting`，`provider_payload.mode=live_create_submitted`。
+6. 后续状态、SSH/Jupyter 信息、日志、关机、释放和产物仍需人工或后续 worker 处理。
 
-## 华为云配置
+### client 已封装但未接生命周期的接口
 
-华为云建议按 ModelArts 原生训练链路接入：
+- create
+- status
+- snapshot
+- power_off
+- release
 
-1. 创建 IAM 子用户或委托，只授予 OBS、SWR、ModelArts 必要权限。
-2. 创建 OBS 桶，例如 `wave-train-datasets`、`wave-train-artifacts`。
-3. 构建训练镜像并推送 SWR，镜像内包含 `tools/wave_train.py`、Ultralytics、CANN/ATC 或必要依赖。
-4. 在 ModelArts 中确认可用资源池、工作空间、项目 ID、区域。
-5. 后端配置环境变量：
+不要因为 client 方法存在，就把功能写成已完成。
+
+### 首次 GPU 烟雾训练
+
+首次联调可临时启用：
 
 ```env
-WAVE_COMPUTE_PROVIDER_MODE=live
-HUAWEI_REGION=cn-north-4
-HUAWEI_PROJECT_ID=***
-HUAWEI_AK=***
-HUAWEI_SK=***
-HUAWEI_OBS_DATA_BUCKET=wave-train-datasets
-HUAWEI_OBS_ARTIFACT_BUCKET=wave-train-artifacts
-HUAWEI_SWR_IMAGE=swr.cn-north-4.myhuaweicloud.com/wave/trainer:latest
-HUAWEI_MODELARTS_WORKSPACE_ID=***
-HUAWEI_MODELARTS_POOL_ID=***
+AUTODL_SMOKE_TRAINING=true
 ```
 
-后端流程：
+当前启动命令使用 Ultralytics 官方 COCO8 和小模型验证真实 GPU 训练。验收至少检查：
 
-1. 把数据集导出成 YOLO/COCO 结构并上传 OBS。
-2. 生成 ModelArts 训练作业 payload：镜像、启动命令、OBS 输入、OBS 输出、资源池、环境变量。
-3. 创建训练作业并把返回的 job ID 写入 `compute_sessions.provider_payload_json`。
-4. 周期性查询状态和日志，把 checkpoint / ONNX / OM 路径写回 `training_jobs.config_json` 或独立 artifacts 表。
+1. create 返回真实实例 ID。
+2. AutoDL 控制台显示实例状态。
+3. 日志中出现 CUDA 设备和训练过程。
+4. `/root/autodl-tmp/wave-runs/trainstudio-smoke/weights/best.pt` 存在。
+5. 人工关机并释放实例，避免持续计费。
 
-## 阿里云配置
+烟雾训练完成后立即关闭 `AUTODL_SMOKE_TRAINING` 和 `AUTODL_ENABLE_REAL_CREATE`。
 
-阿里云建议接 PAI-DLC：
+## 华为云 ModelArts
+
+### 当前 Settings
 
 ```env
-WAVE_COMPUTE_PROVIDER_MODE=live
+MODELARTS_PROJECT_ID=
+MODELARTS_ENDPOINT=
+HUAWEI_MODELARTS_WORKSPACE_ID=
+HUAWEI_MODELARTS_POOL_ID=
+HUAWEI_OBS_DATA_BUCKET=
+HUAWEI_OBS_ARTIFACT_BUCKET=
+HUAWEI_SWR_IMAGE=
+```
+
+OBS 通用访问凭据使用：
+
+```env
+HW_AK=
+HW_SK=
+OBS_URL=
+```
+
+不要使用文档外的 `HUAWEI_AK`、`HUAWEI_SK` 或 `HUAWEI_PROJECT_ID` 名称；它们不是当前 `Settings` 字段。
+
+### 当前边界
+
+- readiness 和 payload 预览存在。
+- 没有 `huawei_modelarts.py` live adapter。
+- 没有创建、查询、停止 ModelArts 作业的路由。
+- 数据集导出到 OBS、SWR 镜像、日志和 artifact 回写未闭环。
+
+### 目标流程
+
+1. 导出项目数据为 YOLO/COCO。
+2. 上传训练数据到 OBS。
+3. 生成镜像、启动命令、OBS 输入输出和资源池配置。
+4. 后台 worker 创建 ModelArts 作业。
+5. 周期同步状态、日志和费用。
+6. 将 checkpoint、ONNX、OM 等 artifact 关联回 TrainingJob/项目版本。
+
+## 阿里云 PAI-DLC
+
+### 当前 Settings
+
+```env
 ALIYUN_REGION=cn-hangzhou
-ALIYUN_ACCESS_KEY_ID=***
-ALIYUN_ACCESS_KEY_SECRET=***
-ALIYUN_PAI_WORKSPACE_ID=***
-ALIYUN_PAI_RESOURCE_ID=***
-ALIYUN_OSS_DATA_URI=oss://bucket/path/
-ALIYUN_ACR_IMAGE=registry.cn-hangzhou.aliyuncs.com/wave/trainer:latest
+ALIYUN_ACCESS_KEY_ID=
+ALIYUN_ACCESS_KEY_SECRET=
+ALIYUN_PAI_WORKSPACE_ID=
+ALIYUN_PAI_RESOURCE_ID=
+ALIYUN_OSS_DATA_URI=
+ALIYUN_ACR_IMAGE=
 ```
 
-PAI-DLC `CreateJob` 需要把 TrainStudio spec 映射为：
+当前只有 readiness 和脱敏 PAI-DLC payload 预览，没有真实 `CreateJob`、状态查询或 artifact 同步。
 
-- `DisplayName`: WAVE job 名称。
-- `JobType`: `PyTorchJob`。
-- `JobSpecs`: 镜像地址、启动命令、资源规格、副本数。
-- `DataSources`: OSS 数据路径和容器挂载路径。
-- `CodeSource`: 可选，代码源或镜像内置代码二选一。
-- `JobMaxRunningTimeMinutes`: TrainStudio 的最长小时数换算为分钟。
-- `WorkspaceId` / `ResourceId`: 工作空间和资源配额。
+## 仍需实现的公共能力
 
-## WAVE 需要补的后端能力
+1. Provider adapter registry。
+2. 后台任务队列，避免在 HTTP 请求线程等待云 API。
+3. 状态轮询和幂等同步。
+4. 真实 stop/release，处理创建中、运行中、失败和已释放状态。
+5. 云端日志流和摘要。
+6. 数据集准备、上传和权限控制。
+7. checkpoint/artifact 上传、索引和下载。
+8. 实际费用同步与模拟账本隔离。
+9. 超时、重试、取消和失败补偿。
+10. Provider 级审计与密钥轮换。
 
-1. `compute_providers` adapter registry：按 `provider` 和 `WAVE_COMPUTE_PROVIDER_MODE` 路由 dry-run 或 live adapter。
-2. 云密钥配置校验接口：只返回 ready/missing，不返回密钥值。
-3. 训练启动 worker：`POST /api/compute/sessions` 不应在请求线程里长时间等待云任务，应该入队后台 worker。
-4. 状态同步任务：定时把云端状态、日志、费用、artifact 路径同步到 `ComputeSession` / `TrainingJob`。
-5. 数据准备层：把项目标注导出成 YOLO/COCO，上传到 OBS/OSS/AutoDL 实例可读位置。
-6. 安全边界：用户只选平台、规格、预算和配置；平台主账号密钥由服务端统一保管。
+## 最小真实闭环验收
 
-## 验收标准
+只有同时满足以下条件，才能把某个 Provider 标记为“真实训练已闭环”：
 
-最小真实闭环不是“页面能点开机”，而是：
+1. 从项目和数据集生成可训练输入。
+2. 后端创建真实实例或训练作业。
+3. 前端显示真实 Provider ID 和状态。
+4. 后台自动同步日志和失败原因。
+5. 可以从 WAVE 发起停止/释放。
+6. 训练结束自动回写 checkpoint 和导出产物。
+7. 账单或实际费用可以追踪。
+8. 异常中断后不会遗留无法发现的计费资源。
 
-1. 项目完成标注并导出训练数据。
-2. TrainStudio 载入或保存自定义配置。
-3. 选择 AutoDL / 华为云 / 阿里云任一真实 provider。
-4. 后端创建真实云实例或云训练作业。
-5. 前端能看到真实 provider job ID、状态、日志摘要。
-6. 训练结束后 checkpoint、导出模型和指标回写到 WAVE 项目。
+当前 AutoDL 只达到第 2 项的受控 create；ModelArts 与 PAI 尚未达到第 2 项。
