@@ -147,6 +147,8 @@ flowchart LR
 | CodeArts 仓库绑定与元数据（可 stub 元数据） | `/api/train` |
 | 训练任务 CRUD、迁移、Agent 领取/上报/完成回写 | `/api/jobs` |
 | Copilot（LangGraph 编排、审批、流水线配置） | `/api/copilot` |
+| 资源市场与社区 MVP | `/api/marketplace` |
+| 算力目录、询价、模拟计费与 Provider 预检 | `/api/compute` |
 | Socket.IO 训练监控推送 | `app/realtime.py` + `asgi_app` |
 | 本地媒体代理 | `/api/media` |
 | 健康检查 | `GET /health` |
@@ -159,8 +161,10 @@ flowchart LR
 | DSL → PyTorch | 返回固定 stub 代码 | `backend/app/routers/editor.py` → `/api/model/dsl/translate` |
 | 工作流校验 | 仅校验边是否指向存在节点 | `/api/model/workflow/validate` |
 | COCO 导出 | `format=coco` 返回带 `stub: true` 的结构 | `datasets.py` `export_annotations` |
-| 真实云训练流水线 / 常驻调度 worker | 未接入；当前为 HTTP claim/ingest/finish 轻量闭环，`migrate` 仅更新 DB 状态 | — |
+| 真实云训练流水线 / 常驻调度 worker | HTTP claim/ingest/finish 已通；AutoDL 仅有受控 create，尚无轮询、真实停止/释放、日志和产物回写 | `routers/jobs.py`, `routers/compute.py`, `services/compute_providers/` |
 | Copilot 真实 LLM / 训练执行 / 部署 | 图与 Tool 框架已接入；DSL/压缩/云 worker 仍为 stub 或控制面 | `app/copilot/` |
+| 实验性 WAVE Agent / Executor | Agent 工具、提案和 Executor 服务端代码存在；chat 配置契约、设备鉴权和可部署客户端未闭环 | `app/agent/`, [agent-executor-protocol.md](agent-executor-protocol.md) |
+| TrainStudio 项目入口 | 页面模块与 API 存在，但当前 `App.tsx` 未注册 `/projects/:projectSlug/train` | `frontend/src/App.tsx` |
 
 ```mermaid
 flowchart LR
@@ -193,6 +197,9 @@ flowchart LR
 
 - [project-progress.md](project-progress.md) — 愿景四层/四流与实现进度对照
 - [copilot.md](copilot.md) — LangGraph Copilot 全流程助手（与 Training Agent 区分）
+- [agent-executor-protocol.md](agent-executor-protocol.md) — 实验性 WAVE Agent / Executor 的当前边界
+- [cloud-compute-integration.md](cloud-compute-integration.md) — 云算力真实接入状态
+- [marketplace-community.md](marketplace-community.md) — 资源市场与社区 MVP
 - [backend.md](backend.md) — API 与模块结构
 - [frontend.md](frontend.md) — 页面与 API 客户端
 - [integrations.md](integrations.md) — 华为云与媒体访问

@@ -1,10 +1,11 @@
 # WAVE-cloud
 
-Web 控制台：React（`frontend/`）+ FastAPI（`backend/`）。对接华为 IAM/OIDC、OBS、云数据库与 CodeArts 的扩展位已预留。
+WAVE 的 Web 控制台 monorepo：React（`frontend/`）+ FastAPI（`backend/`）。当前重点是数据集与标注、工作流、训练配置、任务控制、资源市场和 Agent 辅助；真实训练执行与云端回写仍在补齐。
 
-- **架构文档（Agent 入口）**：[docs/README.md](docs/README.md)
-- 功能与需求分析：`docs/requirements.md`（待补充）
-- 逐日构建排期：`plan.md`（待补充）
+- **文档总索引**：[docs/README.md](docs/README.md)
+- **愿景与当前进度**：[docs/project-progress.md](docs/project-progress.md)
+- **系统边界**：[docs/architecture-overview.md](docs/architecture-overview.md)
+- **开发与测试**：[docs/development-and-ci.md](docs/development-and-ci.md)
 
 ## 运行环境
 

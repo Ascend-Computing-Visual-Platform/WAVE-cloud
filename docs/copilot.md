@@ -343,7 +343,7 @@ python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_to
 
 | 能力 | 说明 |
 |------|------|
-| 真实训练执行 | 无桌面 Agent / Docker worker 拉取 job |
+| 真实训练执行 | Training Agent 的 claim/metrics/logs/finish API 已有；仍缺常驻真实 runner，实验性 Executor 客户端也未交付 |
 | DSL → PyTorch | 仍用 editor **stub** |
 | 蒸馏 / 剪枝 / 量化执行 | 仅写 `pipeline_config.compression` |
 | 一键部署 | `migrate` 仅改 DB；无 ModelArts / 推理端点 API |
