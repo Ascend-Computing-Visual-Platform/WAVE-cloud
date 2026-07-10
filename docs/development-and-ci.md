@@ -331,4 +331,4 @@ npx eslint tests      # 仅测试
 - [configuration.md](configuration.md) — 环境变量
 - [backend.md](backend.md) — 后端架构与生产部署
 - [README.md](README.md) — 文档索引与任务导航
-- [mimo-proxy.md](mimo-proxy.md) — MiMo 代理（非 CI 一部分）
+- [copilot.md](copilot.md) — Copilot LLM 预设与联调（非 CI 一部分）

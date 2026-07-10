@@ -152,7 +152,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ## 3. 按钮（M3 × shadcn）
 
-[`button-variants.ts`](../frontend/src/components/ui/button/button-variants.ts)：`rounded-full`，`shadow-none`。
+[`buttonVariants.ts`](../frontend/src/components/ui/button/buttonVariants.ts)：`rounded-full`，`shadow-none`。
 
 | `variant` | M3 形态 |
 |-----------|---------|
@@ -166,7 +166,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 |--------|------|
 | `toolbar` | 工具栏 / 页顶操作（`h-9`；勿再叠 `rounded-full` / `shadow-none`） |
 
-遗留 [`Btn.tsx`](../frontend/src/components/ui/Btn.tsx)：`primary`→`default`，`secondary`→`outline`，`ghost`→`ghost`。
+旧 `Btn.tsx` 已移除；统一使用 `components/ui/button/Button.tsx`。
 
 ---
 
@@ -178,7 +178,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 | 卡片 | `@/components/ui/card`（无阴影，靠 `bg-card` + `border-border`） |
 | 共享 M3 表面/排版 | `@/lib/m3SurfaceClasses`（`m3`）；域模块 `pe` / `ve` spread 后扩展 |
 | M3 Select | `@/components/ui/select`（`M3Select`）+ `@/lib/m3SelectClasses` |
-| 表单输入 | `Input` `variant="outlined"`（[`m3InputClasses`](../frontend/src/lib/m3InputClasses.ts)）；`Textarea`；裸 `Select` 或 `M3Select` |
+| 表单输入 | `Input` `variant="outlined"`（样式统一见 [`m3Classes.ts`](../frontend/src/lib/m3Classes.ts)）；`Textarea`；裸 `Select` 或 `M3Select` |
 | 弹层 | `Dialog` / `Sheet` / `DropdownMenu`（无阴影；列表用 `.menu-container`） |
 | 行溢出菜单 | `RowOverflowMenu` + `rowMenuPanelClass` |
 | 页面 Tab | `LineTabs`（underline / segmented） |
@@ -187,7 +187,7 @@ Radix 的 `data-highlighted` 在父级 `.shell-menu-dropdown-item` 上，样式�
 
 ### 4.1 MUI X 风格（无 `@mui` 依赖）
 
-MD3 未覆盖的**数据密集组件**采用与 [@mui/x](https://mui.com/x/) 对齐的 **API 命名与组合方式**，实现仍为 Radix + Tailwind + 项目令牌（见 [`m3DataGridClasses.ts`](../frontend/src/lib/m3DataGridClasses.ts)）。
+MD3 未覆盖的**数据密集组件**采用与 [@mui/x](https://mui.com/x/) 对齐的 **API 命名与组合方式**，实现仍为 Radix + Tailwind + 项目令牌（样式统一见 [`m3Classes.ts`](../frontend/src/lib/m3Classes.ts)）。
 
 | 能力 | 导入路径 | 对齐的 MUI X 概念 |
 |------|----------|-------------------|
@@ -242,7 +242,7 @@ cd frontend && npx shadcn@latest add <name> -y
 |------|----------------|------|
 | Preview 输入列表 | `.workflow-preview-scroll`（[`index.css`](../frontend/src/index.css)） | 6px、圆角 track/thumb；hover 加深 |
 | Workflow JSON 编辑器 | `.workflow-json-panel .cm-scroller`（[`workflow-json-panel.css`](../frontend/src/pages/Workflows/canvas/panels/workflow-json-panel.css)） | 透明 track、半透明 thumb；`scrollbar-width: thin`；随 `useResolvedTheme` 深浅色 |
-| 项目模板 XML 编辑器 | `.project-template-editor .cm-scroller`（[`project-template-editor.css`](../frontend/src/pages/Projects/project-template-editor.css)） | 与 JSON 面板同风格的细滚动条 |
+| 项目模板 XML 编辑器 | `.project-template-editor .cm-scroller`（[`project-template-editor.css`](../frontend/src/pages/Projects/annotate/template/project-template-editor.css)） | 与 JSON 面板同风格的细滚动条 |
 | Toast（Sonner） | [`ThemedToaster`](../frontend/src/components/ThemedToaster.tsx) | 随 `light` / `dark` 切换，无 elevation 阴影 |
 | 隐藏滚动条 | `.scrollbar-hidden` | 侧栏步骤面板等 |
 

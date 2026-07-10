@@ -1,4 +1,6 @@
 import type {
+  ComputeChip,
+  ComputeMarketProvider,
   ComputeProviderName,
   DatasetFormat,
   ExportFormat,
@@ -9,6 +11,7 @@ import type {
 } from "@/types/taskSpec";
 
 export const TRAIN_STUDIO_STORAGE_KEY = "wave.trainStudio.form.v1";
+export const TRAIN_STUDIO_CONFIGS_STORAGE_KEY = "wave.trainStudio.savedConfigs.v1";
 export const DEFAULT_LOCAL_DATASET_PATH = "E:\\test_drone_data";
 
 export const TASK_LABELS: Record<TaskType, string> = {
@@ -39,6 +42,46 @@ export const PROVIDERS: ComputeProviderName[] = [
   "aliyun_pai",
 ];
 
+export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, string> = {
+  autodl: "AutoDL",
+  huawei_cloud: "华为云",
+  aliyun_cloud: "阿里云",
+};
+
+export const COMPUTE_MARKET_PROVIDERS: ComputeMarketProvider[] = [
+  "autodl",
+  "huawei_cloud",
+  "aliyun_cloud",
+];
+
+export const COMPUTE_CHIPS: ComputeChip[] = [
+  "RTX 3080",
+  "RTX 3090",
+  "RTX 4080",
+  "RTX 4090",
+  "RTX 5090",
+  "RTX 5090D",
+];
+
+export const AUTODL_IMAGE_ENVIRONMENTS = [
+  {
+    id: "base-image-l2t43iu6uk",
+    label: "PyTorch 2.0 / CUDA 11.8 / Ubuntu 20.04",
+  },
+  {
+    id: "base-image-mbr2n4urrc",
+    label: "Miniconda / CUDA 11.6 / Ubuntu 20.04",
+  },
+  {
+    id: "base-image-u9r24vthlk",
+    label: "PyTorch 1.10 / CUDA 11.3 / Ubuntu 20.04",
+  },
+  {
+    id: "custom",
+    label: "自定义镜像 UUID",
+  },
+] as const;
+
 export type TrainStudioFormState = {
   taskType: TaskType;
   datasetId: string;
@@ -57,12 +100,25 @@ export type TrainStudioFormState = {
   quantizeMethod: "fp16" | "int8_ptq" | "int8_qat";
   quantizeBackend: "torch" | "onnxruntime" | "tensorrt" | "ascend";
   provider: ComputeProviderName;
+  marketProvider: ComputeMarketProvider;
+  computeChip: ComputeChip;
   profileId: string;
   maxBudget: number | "";
   maxHours: number | "";
   gpuType: string;
+  runtimeImageId: string;
+  runtimeImageLabel: string;
+  customRuntimeImageId: string;
   exportFormats: ExportFormat[];
   benchmark: boolean;
+};
+
+export type SavedTrainStudioConfig = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  form: TrainStudioFormState;
 };
 
 export function defaultTrainStudioForm(): TrainStudioFormState {
@@ -92,10 +148,15 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
     quantizeMethod: "int8_ptq",
     quantizeBackend: "ascend",
     provider: "local_docker",
+    marketProvider: "autodl",
+    computeChip: "RTX 4090",
     profileId: "",
     maxBudget: 30,
     maxHours: 2,
     gpuType: "RTX 4090",
+    runtimeImageId: "base-image-l2t43iu6uk",
+    runtimeImageLabel: "PyTorch 2.0 / CUDA 11.8 / Ubuntu 20.04",
+    customRuntimeImageId: "",
     exportFormats: ["onnx", "ascend_om"],
     benchmark: true,
   };
@@ -147,13 +208,29 @@ export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
       profile_id: form.profileId.trim() || null,
       max_budget: form.maxBudget === "" ? null : Number(form.maxBudget),
       max_hours: form.maxHours === "" ? null : Number(form.maxHours),
-      gpu_type: form.gpuType.trim() || null,
+      gpu_type: form.computeChip || form.gpuType.trim() || null,
+      image_id: resolveRuntimeImageId(form),
+      image_label: resolveRuntimeImageLabel(form),
     },
     export: {
       formats: form.exportFormats.length ? form.exportFormats : ["onnx"],
       benchmark: form.benchmark,
     },
   };
+}
+
+export function resolveRuntimeImageId(form: TrainStudioFormState): string | null {
+  const imageId =
+    form.runtimeImageId === "custom" ? form.customRuntimeImageId : form.runtimeImageId;
+  return imageId.trim() || null;
+}
+
+export function resolveRuntimeImageLabel(form: TrainStudioFormState): string | null {
+  if (form.runtimeImageId === "custom") {
+    return form.customRuntimeImageId.trim() ? "自定义镜像" : null;
+  }
+  const preset = AUTODL_IMAGE_ENVIRONMENTS.find((item) => item.id === form.runtimeImageId);
+  return preset?.label ?? (form.runtimeImageLabel.trim() || null);
 }
 
 export function applyTemplate(
@@ -190,4 +267,62 @@ export function saveTrainStudioForm(
 ): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(storageKey, JSON.stringify(form));
+}
+
+export function loadSavedTrainStudioConfigs(
+  storageKey = TRAIN_STUDIO_CONFIGS_STORAGE_KEY,
+): SavedTrainStudioConfig[] {
+  if (typeof window === "undefined") return [];
+  const raw = window.localStorage.getItem(storageKey);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as SavedTrainStudioConfig[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.id === "string" && typeof item.name === "string")
+      .map((item) => ({
+        ...item,
+        form: { ...defaultTrainStudioForm(), ...item.form },
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveNamedTrainStudioConfig(
+  name: string,
+  form: TrainStudioFormState,
+  storageKey = TRAIN_STUDIO_CONFIGS_STORAGE_KEY,
+): SavedTrainStudioConfig[] {
+  if (typeof window === "undefined") return [];
+  const now = new Date().toISOString();
+  const trimmedName = name.trim() || `训练配置 ${new Date().toLocaleString()}`;
+  const existing = loadSavedTrainStudioConfigs(storageKey);
+  const match = existing.find((item) => item.name === trimmedName);
+  const next = match
+    ? existing.map((item) =>
+        item.id === match.id ? { ...item, form, updatedAt: now } : item,
+      )
+    : [
+        {
+          id: `cfg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          name: trimmedName,
+          createdAt: now,
+          updatedAt: now,
+          form,
+        },
+        ...existing,
+      ];
+  window.localStorage.setItem(storageKey, JSON.stringify(next));
+  return next;
+}
+
+export function deleteSavedTrainStudioConfig(
+  id: string,
+  storageKey = TRAIN_STUDIO_CONFIGS_STORAGE_KEY,
+): SavedTrainStudioConfig[] {
+  if (typeof window === "undefined") return [];
+  const next = loadSavedTrainStudioConfigs(storageKey).filter((item) => item.id !== id);
+  window.localStorage.setItem(storageKey, JSON.stringify(next));
+  return next;
 }

@@ -1,37 +1,38 @@
 # 云算力真实接入方案
 
-本文说明如何把 TrainStudio 的算力市场从模拟 SKU / 模拟开机升级为后端真实可用的云算力执行层。当前代码已经具备控制面基础：`TaskSpec`、Pipeline Preview、dry-run、`TrainingJob`、`ComputeSession`、模拟余额和 provider payload。下一步应增加真实 Provider adapter，而不是把云账号密钥放进前端。
+本文说明 TrainStudio 算力市场从模拟控制面升级到真实云执行层的现状、配置和验收边界。云账号密钥只能保存在后端环境变量或密钥管理系统中。
 
 ## 当前状态
 
 - 前端：项目训练页 `/projects/:projectSlug/train` 能保存命名自定义配置，选择 AutoDL / 华为云 / 阿里云模拟 SKU，生成报价并创建算力会话。
-- 后端：`backend/app/services/compute_market.py` 提供模拟 SKU、库存、价格和运行环境估算；`backend/app/routers/compute.py` 创建 `ComputeSession(status=running)`。
+- 后端：`backend/app/services/compute_market.py` 提供模拟 SKU、库存、价格和运行环境估算；模拟模式创建 `ComputeSession(status=running)`。
 - 就绪检查：`GET /api/compute/providers/status` 会返回 AutoDL / 华为云 / 阿里云真实接入缺失项，不暴露密钥值。
-- 提交预览：`WAVE_COMPUTE_PROVIDER_MODE=live` 时，算力会话的 `provider_payload` 会切换为 live preflight，生成真实 API 请求预览和缺失配置清单，但不会实际创建云资源。
-- 边界：`provider_payload.mode` 仍是 `simulation`。真实云资源创建、训练启动、日志采集、checkpoint 回写还没有接入。
+- 提交预览：`WAVE_COMPUTE_PROVIDER_MODE=live` 时，算力会话的 `provider_payload` 会切换为 live preflight，生成真实 API 请求预览和缺失配置清单。
+- AutoDL 创建：只有模式为 `live`、`AUTODL_ENABLE_REAL_CREATE=true` 且配置完整时，`POST /api/compute/sessions` 才会调用 AutoDL create；成功后 `provider_payload.mode=live_create_submitted`，会话状态为 `starting`。
+- 边界：AutoDL 仅接通创建请求，尚未把 status/snapshot/power_off/release 接入会话生命周期；训练状态、日志和 checkpoint 也未回写。华为云与阿里云仍只有预检和请求预览。
+- 前端入口：`/projects/:projectSlug/train` 已挂载 `ProjectTrainPage`，可从项目侧栏或数据集页面进入。
 
-## 后端改造目标
+## Provider 适配器现状
 
-第一阶段建议只做三类 adapter：
-
-| Provider | 推荐执行方式 | 原因 |
-|---|---|---|
-| AutoDL | 创建容器实例 Pro，开机后用 `start_command` 启动 WAVE 训练 agent | API 明确支持实例创建、状态、开机、关机、释放，适合快速闭环 |
-| 华为云 | OBS + SWR + ModelArts 训练作业 | 更符合华为赛道和 Ascend/ModelArts 展示目标 |
-| 阿里云 | OSS + ACR + PAI-DLC `CreateJob` | PAI-DLC 原生支持镜像、命令、数据源、资源组和最长运行时长 |
-
-建议新增目录：
+当前目录：
 
 ```text
 backend/app/services/compute_providers/
   base.py
   autodl.py
-  huawei_modelarts.py
-  aliyun_pai.py
   dry_run.py
+  live_preflight.py
 ```
 
-统一接口：
+三类 Provider 的状态：
+
+| Provider | 推荐执行方式 | 原因 |
+|---|---|---|
+| AutoDL | create 已接路由；client 已封装 status/snapshot/power_off/release | 需后台轮询、真实停止/释放、日志与产物同步 |
+| 华为云 | readiness + ModelArts payload 预览 | 需 `huawei_modelarts.py` 与真实作业 API |
+| 阿里云 | readiness + PAI-DLC payload 预览 | 需 `aliyun_pai.py` 与真实作业 API |
+
+目标统一接口：
 
 ```python
 class ComputeProviderAdapter(Protocol):
@@ -45,17 +46,21 @@ class ComputeProviderAdapter(Protocol):
 
 ## AutoDL 配置
 
-AutoDL 适合作为最快的真实闭环：
+AutoDL 适合作为最快的真实闭环。这里不要按“已有长租服务器 SSH”来设计；正确链路是 WAVE 后端在用户点击训练时调用 AutoDL 容器实例 Pro API 创建按量实例，把训练启动命令作为 `start_command` 传给 AutoDL。实例创建成功后，再用实例详情接口拿到 SSH/Jupyter 等连接信息用于调试或日志兜底。
+
+上线后建议采用平台统一 AutoDL 账号：`AUTODL_TOKEN` 只保存在后端环境变量或密钥管理系统中，普通用户只在 TrainStudio 里选择镜像环境、GPU、训练参数和预算。WAVE 后端负责把这些配置转换为 AutoDL `create` 请求，并把创建成功/失败结果返回给前端。
 
 1. 完成 AutoDL 个人或企业认证。
 2. 在 AutoDL 控制台进入账号设置，生成开发者 Token。
-3. 准备基础镜像：用官方 PyTorch / Miniconda 镜像，或先手工配置一次环境后保存私有镜像。
+3. 准备基础镜像：可以直接用官方公共 PyTorch / Miniconda 镜像；如果要少装依赖，先手工配置一次环境后保存私有镜像。
 4. 查 AutoDL 容器实例 Pro API 附录中的 `gpu_spec_uuid` 与公共/私有 `image_uuid`，把 WAVE 支持的显卡映射到真实规格 ID。
 5. 后端配置环境变量：
 
 ```env
 WAVE_COMPUTE_PROVIDER_MODE=live
 AUTODL_API_BASE=https://api.autodl.com
+AUTODL_ENABLE_REAL_CREATE=false
+AUTODL_SMOKE_TRAINING=false
 AUTODL_TOKEN=***
 AUTODL_DEFAULT_DATA_CENTERS=beijingDC2,westDC3
 AUTODL_IMAGE_UUID=base-image-l2t43iu6uk
@@ -64,14 +69,36 @@ AUTODL_GPU_SPEC_UUID_RTX_3090=v-48g-350w
 AUTODL_GPU_SPEC_UUID_RTX_5090=5090-p
 ```
 
-后端 `start()` 应调用：
+`AutoDLClient` 已封装以下接口，但目前只有 create 从 `/api/compute/sessions` 调用：
 
 - `POST /api/v1/dev/instance/pro/create` 创建实例。
 - `GET /api/v1/dev/instance/pro/status` 轮询状态。
+- `GET /api/v1/dev/instance/pro/snapshot` 获取实例详情和 SSH/Jupyter 信息。
 - `POST /api/v1/dev/instance/pro/power_off` 停机。
 - `POST /api/v1/dev/instance/pro/release` 释放实例。
 
 `start_command` 建议执行一个 WAVE agent bootstrap：拉取代码/训练包，下载数据，运行 `tools/wave_train.py`，把日志和 checkpoint 上传回 WAVE 后端或对象存储。
+
+用户侧不需要提供已有服务器的 SSH 密钥，也不需要提供自己的 AutoDL Token。WAVE 只需要后端环境变量中的平台级 `AUTODL_TOKEN`、GPU 规格 UUID 和可选数据中心；镜像 UUID 可以由 TrainStudio 每次任务选择，也可以从服务端默认 `AUTODL_IMAGE_UUID` 兜底。SSH 信息是 AutoDL 创建实例后的结果，不是创建前置条件。
+
+TrainStudio 当前内置的 AutoDL 镜像选项：
+
+- `base-image-l2t43iu6uk`：PyTorch 2.0 / CUDA 11.8 / Ubuntu 20.04
+- `base-image-mbr2n4urrc`：Miniconda / CUDA 11.6 / Ubuntu 20.04
+- `base-image-u9r24vthlk`：PyTorch 1.10 / CUDA 11.3 / Ubuntu 20.04
+- 自定义镜像 UUID：适合后续保存了 WAVE 训练依赖的私有镜像
+
+### 第一次真实 GPU 训练验收
+
+第一次联调不上传本地测试数据集，使用 Ultralytics 官方 COCO8 小数据集验证真实计费实例和 GPU 训练链路：
+
+1. 在后端 `.env` 设置 `WAVE_COMPUTE_PROVIDER_MODE=live`、`AUTODL_ENABLE_REAL_CREATE=true`、`AUTODL_SMOKE_TRAINING=true`，并填写 `AUTODL_TOKEN` 和对应显卡规格 UUID。
+2. 重建 API 容器后，进入 `/projects/:projectSlug/train`，选择 `detect`、AutoDL、RTX 4090、PyTorch 2.0 / CUDA 11.8 镜像；epochs 设为 1，batch 设为 4，imgsz 设为 320。
+3. 先刷新报价，再创建算力会话。成功响应应包含真实 `pro-...` 实例 ID，状态为 `starting`，且 `provider_payload.mode=live_create_submitted`。
+4. 在 AutoDL 控制台确认实例为运行中，通过 JupyterLab 查看 `/root/autodl-tmp/trainstudio-smoke.log`；日志应出现 CUDA GPU 信息和 1 epoch 训练结果。
+5. 检查 `/root/autodl-tmp/wave-runs/trainstudio-smoke/weights/best.pt`。保存需要的结果后立即在 AutoDL 控制台关机并释放实例，避免持续计费。
+
+`start_command` 的成功与否不影响 AutoDL 实例保持运行，因此第 4 步必须查看日志和产物，不能只凭实例创建成功判断训练成功。烟雾模式只用于首次真实链路验收；完成后把 `AUTODL_SMOKE_TRAINING` 和 `AUTODL_ENABLE_REAL_CREATE` 改回 `false`。
 
 ## 华为云配置
 

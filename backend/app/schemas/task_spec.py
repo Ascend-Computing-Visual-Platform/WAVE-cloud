@@ -213,6 +213,8 @@ class ComputeConfig(BaseModel):
     max_budget: float | None = Field(default=None, ge=0)
     max_hours: float | None = Field(default=None, gt=0)
     gpu_type: str | None = None
+    image_id: str | None = None
+    image_label: str | None = None
 
 
 class ExportConfig(BaseModel):

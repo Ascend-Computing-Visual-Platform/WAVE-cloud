@@ -173,6 +173,61 @@ def test_live_preflight_payload_is_redacted_and_non_executing(
         get_settings.cache_clear()
 
 
+def test_autodl_real_create_uses_server_token_and_task_image(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    created_payloads: list[dict[str, Any]] = []
+
+    class FakeAutoDLClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def create_instance(self, payload):
+            created_payloads.append(payload)
+            return {
+                "code": "Success",
+                "data": "pro-test-instance",
+                "msg": "",
+                "request_id": "req-test",
+            }
+
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "true")
+    monkeypatch.setenv("AUTODL_SMOKE_TRAINING", "true")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setenv("AUTODL_IMAGE_UUID", "")
+    monkeypatch.setenv("AUTODL_GPU_SPEC_UUID_RTX_4090", "v-48g")
+    monkeypatch.setattr("app.routers.compute.AutoDLClient", FakeAutoDLClient)
+    get_settings.cache_clear()
+    try:
+        spec = _detect_spec(imgsz=1024)
+        spec["compute"]["image_id"] = "image-task-selected"
+        spec["compute"]["image_label"] = "Task selected image"
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": spec,
+                "sku_id": "autodl-rtx-4090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200
+        data = created.json()["data"]
+        assert data["status"] == "starting"
+        assert data["instance_id"] == "pro-test-instance"
+        assert data["provider_payload"]["mode"] == "live_create_submitted"
+        assert data["provider_payload"]["autodl_instance_uuid"] == "pro-test-instance"
+        assert "autodl-secret-token" not in str(data)
+        assert created_payloads[0]["image_uuid"] == "image-task-selected"
+        assert created_payloads[0]["gpu_spec_uuid"] == "v-48g"
+        assert "coco8.yaml" in created_payloads[0]["start_command"]
+        assert "trainstudio-smoke.log" in created_payloads[0]["start_command"]
+        assert "ultralytics" in created_payloads[0]["start_command"]
+    finally:
+        get_settings.cache_clear()
+
+
 def _detect_spec(imgsz: int) -> dict[str, Any]:
     return {
         "task_type": "detect",

@@ -31,81 +31,24 @@
 
 说明：
 
-- 前 4 个模型来自第一轮 Ascend 310 模型兼容性 POC，详见 `docs/ascend-310-poc.md` 和 `artifacts/atlas_*`。
+- 前 4 个模型来自第一轮 Ascend 310 模型兼容性 POC，详细记录保存在 `artifacts/atlas_yolov5/RESULTS.md`、`artifacts/atlas_model_matrix/RESULTS.md` 和 `artifacts/atlas_yolo26/RESULTS.md`。
 - SiamFC++ 和 UNET 本轮采用最小结构兼容探针，重点验证 `ONNX -> ATC -> OM -> NPU 推理 -> 可视化` 工程路径，不代表原始论文模型精度。
 - ByteTrack 本身是检测结果关联算法，不是单独的神经网络模型，因此不存在独立 OM 转换。这里验证的是“检测框输入 -> 轨迹 ID 关联 -> 多帧可视化”的跟踪后处理链路。
 - UNET++ 使用 Atlas 200I DK A2 样例目录中已有的 `unetplusplus.om`，验证板端 OM 加载、推理输出和 mask 可视化。
 - 本轮没有在 COCO、ImageNet、MOT、LaSOT 或医学分割验证集上做完整精度统计，因此 mAP、Top-1、MOTA、IoU 等不是板端实测结论。
 
-## 模型可视化结果
-
-### YOLOv5n
-
-验证方式：使用 YOLOv5n ONNX 经 ATC 转换为 OM，在 Ascend 310B4 上完成检测推理，并通过脚本侧后处理/NMS 输出单图检测结果。
-
-![YOLOv5n detection](../artifacts/atlas_yolov5/bus_detect.jpg)
-
-### AlexNet
-
-验证方式：使用 ONNX Model Zoo 的 AlexNet，经 ATC 转换为 OM 后在 Ascend 310B4 上执行 `1x3x224x224 -> 1x1000` 分类推理。下图是基于板端实测结果生成的分类验证结果卡片。
-
-![AlexNet classification summary](../artifacts/atlas_model_matrix/alexnet_classification_summary.jpg)
-
-### ResNet50
-
-验证方式：使用 ONNX Model Zoo 的 ResNet50，经 ATC 转换为 OM 后在 Ascend 310B4 上执行 `1x3x224x224 -> 1x1000` 分类推理。下图是基于板端实测结果生成的分类验证结果卡片。
-
-![ResNet50 classification summary](../artifacts/atlas_model_matrix/resnet50_classification_summary.jpg)
-
-### YOLO26n
-
-验证方式：使用 YOLO26n ONNX 经 ATC 转换为 OM，在 Ascend 310B4 上完成检测推理；模型输出为 NMS 后的 `1x300x6` 检测结果。
-
-![YOLO26n detection](../artifacts/atlas_yolo26/bus_detect.jpg)
-
-### SiamFC++
-
-验证方式：生成最小双输入 score-map ONNX，使用 ATC 转换为 `siamfcpp_minimal.om`，输入 template/search 两张合成图，输出 `1x1x96x96` 得分图，并在搜索图上标记峰值位置。
-
-![SiamFC++ score map](../artifacts/atlas_tracking_segmentation/siamfcpp_score_map.jpg)
-
-### ByteTrack
-
-验证方式：构造 8 帧检测框序列，执行 ByteTrack 风格的 IoU 关联和轨迹 ID 维护，输出多帧 contact sheet。该验证覆盖跟踪算法后处理和可视化，不涉及独立 OM。
-
-![ByteTrack contact sheet](../artifacts/atlas_tracking_segmentation/bytetrack_contact_sheet.jpg)
-
-### UNET
-
-验证方式：生成最小 mask ONNX，使用 ATC 转换为 `unet_minimal.om`，在 Ascend 310B4 上推理得到 `1x1x96x96` mask，并覆盖到合成图上。
-
-![UNET mask overlay](../artifacts/atlas_tracking_segmentation/unet_mask_overlay.jpg)
-
-### UNET++
-
-验证方式：复用板端样例 `07-Unet++/unetplusplus.om`，通过 `ais_bench` 加载 OM，输入样例兼容合成图，得到 `1x1x96x96` mask 并可视化。
-
-![UNET++ mask overlay](../artifacts/atlas_tracking_segmentation/unetplusplus_mask_overlay.jpg)
-
 ## 结果文件
 
-新增跟踪/分割验证结果：
-
-- `artifacts/atlas_tracking_segmentation/tracking_segmentation_results.json`
-- `artifacts/atlas_tracking_segmentation/siamfcpp_score_map.jpg`
-- `artifacts/atlas_tracking_segmentation/bytetrack_contact_sheet.jpg`
-- `artifacts/atlas_tracking_segmentation/unet_mask_overlay.jpg`
-- `artifacts/atlas_tracking_segmentation/unetplusplus_mask_overlay.jpg`
-
-既有检测/分类验证结果：
+仓库当前保留的可复核结果：
 
 - `artifacts/atlas_yolov5/RESULTS.md`
 - `artifacts/atlas_model_matrix/RESULTS.md`
 - `artifacts/atlas_yolo26/RESULTS.md`
+- `artifacts/atlas_tracking_segmentation/tracking_segmentation_results.json`
 - `artifacts/atlas_yolov5/bus_detect.jpg`
-- `artifacts/atlas_model_matrix/alexnet_classification_summary.jpg`
-- `artifacts/atlas_model_matrix/resnet50_classification_summary.jpg`
 - `artifacts/atlas_yolo26/bus_detect.jpg`
+
+分类和跟踪/分割的生成图片已从当前分支移除，因此本文不再嵌入失效图片链接；数值结论以上述 Markdown/JSON 记录为准。
 
 ## 脚本清单
 

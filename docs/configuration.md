@@ -83,6 +83,16 @@ flowchart LR
 | `HUAWEI_IAM_DEMO` | `huawei_iam_demo` | `true` 启用演示登录 |
 | `CODEARTS_BASE_URL` | `codearts_base_url` | |
 | `CODEARTS_TOKEN` | `codearts_token` | |
+| `MODELARTS_PROJECT_ID` / `MODELARTS_ENDPOINT` | `modelarts_project_id` / `modelarts_endpoint` | 华为云训练预检 |
+| `HUAWEI_MODELARTS_WORKSPACE_ID` / `HUAWEI_MODELARTS_POOL_ID` | 同名小写属性 | 可选工作空间与资源池 |
+| `HUAWEI_OBS_DATA_BUCKET` / `HUAWEI_OBS_ARTIFACT_BUCKET` | 同名小写属性 | 训练数据与产物桶 |
+| `HUAWEI_SWR_IMAGE` | `huawei_swr_image` | 训练镜像 |
+| `WAVE_COMPUTE_PROVIDER_MODE` | `wave_compute_provider_mode` | `simulation`（默认）或 `live` 预检 |
+| `AUTODL_ENABLE_REAL_CREATE` | `autodl_enable_real_create` | 默认 `false`；需同时处于 live 才会调用 create |
+| `AUTODL_SMOKE_TRAINING` | `autodl_smoke_training` | 默认 `false`；首次联调时用官方 COCO8 跑真实 GPU 烟雾训练 |
+| `AUTODL_API_BASE` / `AUTODL_TOKEN` | `autodl_api_base` / `autodl_token` | AutoDL 服务端配置 |
+| `AUTODL_IMAGE_UUID` / `AUTODL_GPU_SPEC_UUID_*` | 对应小写属性 | 默认镜像与各 GPU 规格 UUID |
+| `ALIYUN_*` | 对应小写属性 | PAI/OSS/ACR 预检；当前未创建真实作业 |
 | `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
 | `COPILOT_ENABLED` | `copilot_enabled` | 是否启用 Copilot API，默认 `true` |
 | `COPILOT_LLM_PROVIDER` | `copilot_llm_provider` | Provider 预设：`openai` \| `mimo` \| `mimo_cn` \| `custom`，默认 `custom` |
@@ -146,9 +156,11 @@ curl http://<server-ip>:5000/health
 
 ---
 
-## MiMo 代理变量
+## MiMo / OpenAI 兼容 LLM 配置
 
-MiMo 相关变量（`MIMO_API_KEY` 等）**不在** `.env.example` 中，也不进入后端 `Settings`。见 [mimo-proxy.md](mimo-proxy.md)。
+Copilot 的 MiMo 预设通过 `COPILOT_LLM_PROVIDER=mimo` 或 `mimo_cn` 选择，凭据仍使用 `OPENAI_API_KEY`，可用 `OPENAI_BASE_URL` 覆盖端点。仓库没有独立的 `MIMO_API_KEY` Settings 字段。
+
+实验性 `/api/agent` 的 `runner.py` 当前读取尚未定义的 `Settings.llm_api_key`；在配置契约修复前，不要把该路径写成已可配置的 LLM 功能。详见 [agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ---
 

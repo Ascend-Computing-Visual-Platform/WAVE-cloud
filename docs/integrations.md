@@ -109,7 +109,7 @@ sequenceDiagram
 
 ## GitHub OAuth
 
-### 配置项
+### GitHub 配置项
 
 | 变量 | 说明 |
 |------|------|
@@ -117,14 +117,14 @@ sequenceDiagram
 | `GITHUB_CLIENT_SECRET` | GitHub OAuth App Client Secret |
 | `GITHUB_REDIRECT_URI` | 回调地址，如 `http://localhost:5173/auth/callback?provider=github` |
 
-### 申请步骤
+### GitHub 申请步骤
 
 1. 访问 https://github.com/settings/developers
 2. 创建 OAuth App
 3. Homepage URL 填 `http://localhost:5173`
 4. Authorization callback URL 填 `http://localhost:5173/auth/callback?provider=github`
 
-### 授权码流程
+### GitHub 授权码流程
 
 ```mermaid
 sequenceDiagram
@@ -154,7 +154,7 @@ sequenceDiagram
 
 ## 微信开放平台登录
 
-### 配置项
+### 微信配置项
 
 | 变量 | 说明 |
 |------|------|
@@ -162,13 +162,13 @@ sequenceDiagram
 | `WECHAT_APP_SECRET` | 微信开放平台 AppSecret |
 | `WECHAT_REDIRECT_URI` | 回调地址，如 `http://localhost:5173/auth/callback?provider=wechat` |
 
-### 申请步骤
+### 微信申请步骤
 
 1. 访问 https://open.weixin.qq.com
 2. 创建网站应用
 3. 授权回调域填 `localhost:5173`
 
-### 授权码流程
+### 微信授权码流程
 
 ```mermaid
 sequenceDiagram
@@ -188,7 +188,7 @@ sequenceDiagram
   API-->>SPA: access_token 应用 JWT
 ```
 
-### 特殊说明
+### 微信特殊说明
 
 - 微信返回 `openid`（应用唯一）和 `unionid`（开放平台唯一）
 - 优先使用 `unionid` 作为 `provider_user_id`（跨应用稳定）
@@ -198,7 +198,7 @@ sequenceDiagram
 
 ## 华为消费者账号登录
 
-### 配置项
+### 华为消费者账号配置项
 
 | 变量 | 说明 |
 |------|------|
@@ -206,13 +206,13 @@ sequenceDiagram
 | `HUAWEI_CONSUMER_CLIENT_SECRET` | 华为开发者应用 Client Secret |
 | `HUAWEI_CONSUMER_REDIRECT_URI` | 回调地址，如 `http://localhost:5173/auth/callback?provider=huawei-consumer` |
 
-### 申请步骤
+### 华为消费者账号申请步骤
 
 1. 访问 https://developer.huawei.com/consumer
 2. 创建应用并开通「帐号服务」
 3. 配置 OAuth 2.0 授权回调 URL
 
-### 授权码流程
+### 华为消费者账号授权码流程
 
 ```mermaid
 sequenceDiagram
@@ -232,7 +232,7 @@ sequenceDiagram
   API-->>SPA: access_token 应用 JWT
 ```
 
-### 特殊说明
+### 华为消费者账号特殊说明
 
 - 华为消费者账号与华为 IAM 是两套独立系统
 - `openid` 作为 `provider_user_id`
@@ -334,34 +334,28 @@ API 调用：`GET {codearts_base_url}/v4/repos` + `PRIVATE-TOKEN` header。
 
 1. 浏览器 Socket 连接时提交应用 JWT，进入 `user:{owner_id}` 房间。
 2. 桌面/训练进程 Agent 调用 metrics/logs API（无需用户 Cookie，仅需 Agent 密钥与 `job_id`）。
-3. 后端向 `user:{owner_id}` 与 `job:{job_id}` 广播，前端 `MonitorPage` 与 `connectionStore` 消费。
+3. 后端向 `user:{owner_id}` 与 `job:{job_id}` 广播；当前独立 `MonitorPage` 已移除，事件可由已订阅页面和 `connectionStore` 消费。
 
 **云训练调度 worker** 尚未接入；`migrate` 仅更新数据库状态（`mode=cloud`, `status=queued`）。演示上报见 `backend/scripts/agent_ingest_demo.py` 与 [development-and-ci.md](development-and-ci.md)。
 
 ---
 
-## WAVE Agent（平台助手）
+## WAVE Agent（实验性平台助手）
 
 | 能力 | 路径 / 模块 |
 |------|-------------|
 | Agent 对话 | `POST /api/agent/chat`（Bearer） |
 | 审批提案 | `GET/POST /api/agent/proposals/*` |
-| 工具集 | `backend/app/agent/tools/`（Tier 0/1/2 共 36 个） |
+| 工具集 | `backend/app/agent/tools/`（Tier 0/1/2） |
 | LangGraph 编排 | `backend/app/agent/graph.py` |
-| 规则路由（无 LLM） | `backend/app/agent/runner.py` |
-| 本地 Executor | Socket.IO `executor_register` / `command.exec` |
+| 规则路由（无 LLM） | `backend/app/agent/runner.py`；当前受 Settings 字段不匹配阻断 |
+| 本地 Executor | Socket.IO 服务端注册/心跳/分发；独立客户端未交付 |
 
-### 环境变量
-
-| 变量 | 说明 |
-|------|------|
-| `LLM_API_KEY` | 配置后启用 LangGraph + LLM；未配置则用关键词规则调用只读工具 |
-| `LLM_MODEL` | 默认 `gpt-4o` |
-| `EXECUTOR_TOKEN_SECRET` | 本地 Executor 认证（可选） |
+`runner.py` 当前读取 `Settings.llm_api_key`，但 `backend/app/config.py` 未定义该字段；Socket 连接也只校验用户 JWT，尚未校验独立 Executor token。因此本节只记录代码入口，不代表该模块已通过可用性或安全验收。
 
 ### 审批门控（Tier 2）
 
-修改代码、配置文件、启动训练、安装依赖等操作通过 `propose_*` 工具生成 `AgentActionProposal`，用户在 Web **AI Agent** 页或 `POST .../approve` 批准后才执行。详见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+修改代码、配置文件、启动训练、安装依赖等操作可通过 `propose_*` 工具生成 `AgentActionProposal`，再由 `POST .../approve` 批准。当前没有独立挂载的 WAVE Agent 页面，完整边界见 [agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ### Socket 事件（Agent 相关）
 

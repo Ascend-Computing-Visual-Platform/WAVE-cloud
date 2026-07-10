@@ -1,241 +1,123 @@
 # 项目实现进度
 
-**端云一体化 · 低代码 AI 工作站（WAVE-cloud）**
+**端云一体化低代码 AI 工作站（WAVE-cloud）**
 
-| 属性 | 说明 |
-|------|------|
-| 文档类型 | 愿景对齐 + 当前进度快照 |
-| 愿景来源 | 架构设计文档（2025 年 5 月） |
-| 代码仓库 | `wave-cloud` / 产品名 **WAVE** |
-| 最后对齐 | 2026-06-23（以本仓库当前实现为准） |
+| 属性 | 当前值 |
+|---|---|
+| 对齐日期 | 2026-07-10 |
+| 审阅基线 | `feature/cpy`，提交 `b6443f5`，并包含当前未提交工作树 |
+| 判断依据 | 实际路由、后端实现、测试、构建脚本和可复现产物 |
 
-> 实现细节与 API 契约见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md)、[frontend.md](frontend.md)。**逐日排期**见 [daily-schedule.md](daily-schedule.md)。本文侧重「愿景四层 / 四流 / 三脆弱点」与**当前完成度**的对照。
+实现细节见 [architecture-overview.md](architecture-overview.md)、[backend.md](backend.md) 和 [frontend.md](frontend.md)。本文只维护项目级结论，避免复制完整端点表。
 
----
+## 总体结论
 
-## 一、项目愿景（摘要）
+WAVE-cloud 的**控制面已形成较完整的产品骨架，执行面仍未闭环**。
 
-**WAVE** 面向「端云一体化低代码 AI 工作站」：在浏览器完成数据集标注、低代码构图、训练监控与任务迁移；由云端控制面协调本地 Windows Agent 与华为云 GPU，统一 Docker 运行环境，打通 OBS、CodeArts、IAM 等华为云能力。
+- 数据集、标注、工作区、团队、工作流、模型、训练任务、Copilot、资源市场等控制面已有数据库/API 或前端页面。
+- 训练任务已具备 `queued -> claim -> running -> metrics/logs -> finish` 的 HTTP Agent 接口闭环；当前演示脚本仍主要推送模拟指标，尚未直接驱动 `tools/wave_train.py`。
+- 本地 YOLO runner 已产生真实训练权重、指标和 summary，但仍需人工运行 Docker/Conda 脚本。
+- 算力市场默认是模拟 SKU、余额和计费。当前工作树加入了受双开关保护的 AutoDL 实例创建调用，但只覆盖“提交创建”；状态轮询、真实关机/释放、日志和 checkpoint 回写尚未接通。华为云与阿里云仍是配置预检和脱敏 payload 预览。
+- Ascend 310 已有八类模型/算法的工程可行性证据；这些结果属于设备 POC，不代表产品部署或完整精度验收。
 
-### 1.1 系统四层（愿景）
+## 状态口径
 
-| 层级 | 愿景职责 |
-|------|----------|
-| **表现与交互层** | React 标注、React-Flow 图编辑、AntV 监控看板；REST + WebSocket |
-| **控制与路由层** | FastAPI「系统大脑」：鉴权、DSL 翻译、任务调度、云 API 编排 |
-| **资产与存储层** | CodeArts Repo（脚本/版本）+ OBS（数据集/权重/配置） |
-| **计算执行层** | 本地 Agent（PySide/Electron + Docker/WSL2）与云端 GPU 节点对等 |
+| 状态 | 含义 |
+|---|---|
+| 🟢 已实现 | 代码路径存在，并有测试、构建或实际产物证据 |
+| 🟡 部分实现 | 模拟、预检、人工脚本或控制面可用，自动执行链路未闭环 |
+| 🔴 未实现 | 仅设计、占位接口，或关键入口当前不可用 |
 
-### 1.2 四条主线数据流（愿景）
+不再使用主观完成度百分比；百分比容易随分支变化失真，也无法区分页面、模拟和真实执行。
 
-| 编号 | 数据流 | 愿景要点 |
-|------|--------|----------|
-| **3.1** | 数据集准备与标注 | OBS 存图 → 预签名拉流 → 标注 JSON/Manifest 回写 |
-| **3.2** | 模型设计与代码生成 | 画布 DSL → PyTorch → CodeArts AI/Repo + 配置入 OBS |
-| **3.3** | 本地调试与监控 | WebSocket 驱动 Agent → Docker 训练 → 日志/指标回网页，checkpoint 入 OBS |
-| **3.4** | 云端迁移接力 | 迁移云端 → GPU/ModelArts → 同镜像 resume 训练 |
+## 当前能力矩阵
 
-### 1.3 架构攻坚点（愿景）
+### 表现与交互层
 
-| 编号 | 主题 | 愿景要求 |
-|------|------|----------|
-| **4.1** | IAM 权限隔离 | 后端签发短期 Token，Agent 禁止硬编码 AK/SK |
-| **4.2** | 网络状态机 | WebSocket 断线不杀训练进程；心跳 + 重连 + 状态恢复 |
-| **4.3** | 版本三位一体 | DB 元数据 + CodeArts Commit + OBS 权重严格对齐、可回滚 |
+| 能力 | 状态 | 证据与边界 |
+|---|---|---|
+| 登录、工作区与成员管理 | 🟢 | 本地登录、华为 OIDC/demo、成员邀请/角色/移除、团队与回收站均有 API/UI |
+| 数据集上传、浏览与标注 | 🟢 | 项目上传、数据集浏览、矩形框标注和 analytics 路由已挂载；COCO 导出仍是 stub |
+| Workflows 编辑器 | 🟡 | 列表、画布、保存、JSON 检查、运行面板可用；DSL 到 PyTorch 仍返回 stub |
+| 资源市场与社区 | 🟢 | `/marketplace` 与 `/api/marketplace` 已挂载，覆盖草稿、发布、收藏、主题和回复 MVP |
+| TrainStudio | 🔴 入口缺失 | `frontend/src/pages/TrainStudio/`、项目训练包装页和后端 API 均存在，但当前 `frontend/src/App.tsx` 未注册 `/projects/:projectSlug/train`；侧栏链接会落入兜底路由 |
+| 项目类别/项目模型页 | 🔴 入口缺失 | `ProjectClassesPage`、`ProjectModelsPage` 文件和侧栏项存在，但 `App.tsx` 未注册对应路由 |
+| Vision Events | 🟡 | 页面已挂载，业务数据仍保存在 `localStorage`，没有后端 API |
+| Deploy | 🟡 | 页面保留诚实的待接入状态；真实部署服务未闭环 |
 
----
+### 控制与路由层
 
-## 二、总体进度一览
+| 能力 | 状态 | 证据与边界 |
+|---|---|---|
+| FastAPI、JWT、统一响应 | 🟢 | 业务路由集中在 `/api`，用户资源按 owner/workspace 校验 |
+| 工作区、项目、团队、角色 | 🟢 | CRUD、嵌套文件夹、邀请、团队权限和档位网关均已接入 |
+| 训练任务控制 | 🟢 | CRUD、start、migrate、Agent claim/metrics/logs/finish 已有 API 与测试 |
+| 算力市场 | 🟡 | SKU、询价、模拟余额/冻结/扣费、Provider readiness 和 payload 预览可用 |
+| AutoDL 创建 | 🟡 | 工作树中 `WAVE_COMPUTE_PROVIDER_MODE=live` + `AUTODL_ENABLE_REAL_CREATE=true` 可调用 create；缺少轮询、真实 stop/release、后台 worker 和产物回写 |
+| 华为云 / 阿里云训练 | 🔴 | 仅 readiness 与请求预览，没有 ModelArts/PAI 创建调用 |
+| Copilot | 🟡 | `/api/copilot` 的会话、LangGraph、审批和前端入口已接；真实训练仍依赖外部执行层 |
+| 实验性 `/api/agent` | 🔴 | 工具、策略、提案和 Executor 服务端代码存在，但 `runner.py` 使用了 `Settings` 中不存在的 `llm_api_key`；当前认证后的 chat 路径不能视为可用交付 |
 
-```mermaid
-pie title 四层能力加权完成度（估算）
-    "表现与交互层" : 88
-    "控制与路由层" : 72
-    "资产与存储层" : 55
-    "计算执行层" : 38
-```
+### 资产与存储层
 
-| 维度 | 状态 | 完成度（估算） | 说明 |
-|------|------|----------------|------|
-| 表现与交互层 | 🟡 进行中 | **~88%** | Roboflow 壳层 + Workflows Solutions 三栏；zh-CN i18n（7 命名空间）；深浅色主题；`Projects/annotate` 标注看板 + 模板编辑器 + `Projects/dataset` 浏览；TrainStudio 已有任务配置、创建训练任务、模拟算力市场询价/开机 UI；WorkflowCanvas 已拆分为 Inner + hooks |
-| 控制与路由层 | 🟡 进行中 | **~72%** | 新增 workspaces/projects/workflows；任务 GET/start/migrate + Socket；TrainStudio 可创建 queued TrainingJob 并保存 spec/preview/dry-run；`/api/compute` 已支持模拟 SKU、余额、询价、开机会话；**DSL 算法接口未改** |
-| 资产与存储层 | 🟡 进行中 | **~55%** | OBS/本地双模式可用；CodeArts 绑定有，AI 生成/审查未接 |
-| 计算执行层 | 🟡 早期 | **~38%** | 无桌面 Agent；HTTP 上报 + `start` 控制面 + 演示脚本；已有本地 YOLO runner / Docker / Conda 脚本，但未由控制面自动拉起；新增 AutoDL/华为云模拟算力市场与余额冻结，尚未调用真实 Provider API；已完成 Atlas 200I DK A2 / Ascend 310B4 模型兼容性 POC |
-| **四条数据流** | 🟡 | **~56%** | 3.1/3.3 联调路径可演示；TrainStudio 可固化训练配置、生成可执行本地命令，并完成模拟云算力询价/开机；3.2 算法占位；3.4 真实云拉起仍未接 |
-| **三攻坚点** | 🟡 | **~38%** | 三位一体字段可在任务/监控页展示；事务与 STS 未做 |
+| 能力 | 状态 | 证据与边界 |
+|---|---|---|
+| OBS / 本地文件双模式 | 🟢 | 配置 OBS 时直传/预签名；未配置时使用本地文件和媒体 token |
+| 模型与数据集文件 | 🟢 | 上传、列表和下载路径存在 |
+| Marketplace 数据 | 🟢 | 资源、收藏、社区主题与回复已持久化 |
+| CodeArts Repo | 🟡 | 绑定和元数据读取存在；脚本提交、AI 审查和版本事务未完成 |
+| 版本三位一体 | 🟡 | TrainingJob 有 commit/meta/checkpoint 字段；没有 CodeArts + OBS + DB 原子对齐和回滚 |
+| OBS 路径级 STS | 🔴 | 尚未签发给 Agent/Executor |
 
-图例：🟢 基本可用 · 🟡 部分实现/占位 · 🔴 未开始或仅设计
+### 计算执行层
 
----
+| 能力 | 状态 | 证据与边界 |
+|---|---|---|
+| 本地 YOLO runner | 🟡 | `tools/wave_train.py` 与 Docker/Conda 脚本可人工运行，仓库中有训练产物；尚未由任务 Agent 自动拉起 |
+| Training Agent HTTP 闭环 | 🟡 | claim、指标、日志、finish 已通；没有常驻 runner、真实进程守护和断点续训 |
+| 本地 Executor | 🔴 | 服务端注册/心跳/分发代码和协议草案存在；仓库没有可部署客户端，Executor token 也未接入 Socket 鉴权 |
+| AutoDL | 🟡 | 可选真实 create 已进入工作树；实例生命周期、训练状态和 artifact 回写未闭环 |
+| ModelArts / PAI | 🔴 | 未调用真实训练 API |
+| Ascend 310 POC | 🟡 | 八类模型/算法的转换、推理或后处理验证已记录；未接后端任务、Agent 和项目模型管理 |
 
-## 三、分层进度对照
+## 四条主线数据流
 
-### 3.1 表现与交互层 (UI & Interaction Layer)
+| 数据流 | 当前可走到的位置 | 主要缺口 |
+|---|---|---|
+| 数据集准备与标注 | 上传到 OBS/本地、预览、矩形框标注入库 | COCO 正式导出、分片/CDN、云训练数据准备 |
+| 模型设计与代码生成 | 画布生成 DSL、工作流校验与保存 | DSL -> PyTorch、CodeArts 提交与 AI 审查 |
+| 本地调试与监控 | 人工 runner；Agent claim/metrics/logs/finish API；Socket 广播 | 常驻 Executor、真实训练自动拉起、进程守护、checkpoint 上传 |
+| 云端迁移接力 | migrate 更新任务状态；算力询价；AutoDL 可选 create；三云预检 | 后台调度、实例轮询、真实 stop/release、日志、resume 和 artifact 回写 |
 
-| 愿景能力 | 状态 | 本仓库实现 |
-|----------|------|------------|
-| 数据集标注、大图预览 | 🟡 | `/api/datasets` 已通；Universe 列表/详情已对接；[`Projects/annotate`](../frontend/src/pages/Projects/annotate/) 标注看板 + 模板编辑器；[`Projects/dataset`](../frontend/src/pages/Projects/dataset/) Roboflow 风格浏览（内存 store，待持久化 API） |
-| 低代码图元编辑器 (React-Flow) | 🟡 | `GraphEditorPage` + xyflow；DSL 提交有，**翻译为 stub** |
-| 看板监控 (Loss/日志) | 🟡 | Socket `job_subscribe` 已实现；`MonitorPage` UI 已移除 |
-| 任务与迁移 UI | 🟡 | `/api/jobs` 完整；`JobsPage` UI 已移除 |
-| 模型文件管理 | 🟢 | `ModelsPage` + `/api/models` |
-| 训练仓库绑定 | 🟡 | `/api/train/repos`；`TrainReposPage` UI 已移除 |
-| 登录 / IAM 回调 | 🟢 | 本地账号 + 华为 OIDC/demo；GitHub/微信等 OAuth 已预留 |
-| 工作区 / 项目 / Workflows UI | 🟢 | `/workspaces`、`/projects`、`/workflows`；设置 Tab（Teams/Roles/Trash/Plan）已对接后端；回收站支持恢复已归档项目；标注看板含批次团队分配面板；遗留 `/api/chat` 路由已删除 |
-| Vision Events（视觉事件） | 🟡 | `/vision-events`、`/vision-events/:useCaseId`；用例列表 / 概览 / 搜索 / 创建向导 / 工作流·API·边缘接入指引；**数据为 localStorage 占位**（`jsonStorage` + `useVisionUseCases`），待后端 Vision Events API |
-| TrainStudio 训练控制台 | 🟡 | `/projects/:projectSlug/train`；低代码任务配置、YOLO 校验、Pipeline Preview、dry-run、创建 TrainingJob；新增 AutoDL/华为云模拟算力市场，支持显卡选择、价格/库存、余额、询价、模拟开机 |
-| REST + WebSocket 闭环 | 🟡 | REST 完整；Socket 已实现，**无桌面 Agent 长连接** |
+## Agent 名称边界
 
-**前端路由速查**：见 [frontend.md](frontend.md)。**学期排期**：见 [daily-schedule.md](daily-schedule.md)（W1 部分项已提前完成）。
+仓库中有三套容易混淆的机制：
 
-### 3.2 控制与路由层 (Control & Routing Layer)
+| 名称 | 路径 | 当前定位 |
+|---|---|---|
+| Copilot | `/api/copilot`, `backend/app/copilot/` | 已接前端的对话与审批控制面 |
+| WAVE Agent（实验） | `/api/agent`, `backend/app/agent/` | 新工具/提案/Executor 框架，尚未达到可用交付 |
+| Training Agent | `/api/jobs/agent/claim`、metrics/logs/finish | 训练边车 HTTP 协议；当前有 demo，缺常驻真实 runner |
 
-| 愿景能力 | 状态 | 本仓库实现 |
-|----------|------|------------|
-| FastAPI REST | 🟢 | `backend/app/routers/*`，统一 `{ ok, data }` 信封 |
-| IAM / JWT 鉴权 | 🟢 | `get_current_user`、华为 OIDC、`HUAWEI_IAM_DEMO` |
-| DSL → PyTorch | 🔴 | `POST /api/model/dsl/translate` **固定 stub 代码** |
-| 工作流校验 | 🟡 | 仅校验边是否指向存在节点 |
-| 任务调度 / 分发 | 🟡 | CRUD + `POST .../start`（控制面）+ `migrate`；TrainStudio `POST /api/pipelines/jobs` 可从任务规格创建 queued job；`/api/compute/skus|account|quote|sessions` 可完成模拟算力市场流程；**无 worker/GPU 自动拉起，无真实云实例创建** |
-| 实时推送 (Socket.io) | 🟢 | `app/realtime.py` + `asgi_app`；`job:metrics` / `job:log` |
-| Agent 上报入口 | 🟢 | `POST /api/jobs/{id}/metrics|logs` + `JOB_AGENT_SECRET` |
-| 大模型 / CodeArts AI 编排 | 🟡 | **Copilot**（LangGraph）已入库；见 [copilot.md](copilot.md)；CodeArts AI 生成/审查未接 |
-| 工作区 / 项目 API | 🟡 | 工作区 CRUD、嵌套文件夹（`?group=` 列表、删除时 `archive` 归档子树并删子文件夹）、根级列表过滤；`slug_utils` 随机后缀；`services/projects.py` 封装 folder 与模板预览 |
-| 工作流保存 / 规则 Chat | 🟡 | `GET/POST /api/workflows/{slug}`、`POST /api/workflows/chat`（关键词改 steps，非 LLM） |
+Executor 细节与当前安全边界见 [agent-executor-protocol.md](agent-executor-protocol.md)。
 
-**启动要求**：生产与联调须 `uvicorn app.main:asgi_app`（见 [development-and-ci.md](development-and-ci.md)）。
+## 本轮验证结果
 
-### 3.3 资产与存储层 (Storage & Asset Layer)
+2026-07-10 的定向验证：
 
-| 愿景能力 | 状态 | 本仓库实现 |
-|----------|------|------------|
-| OBS 对象存储 | 🟢 | `HW_AK`/`HW_SK`/`OBS_URL` 配置后直传与预签名 |
-| 本地存储回退 | 🟢 | `backend/data/files` + `/api/media?tk=` |
-| 数据集 / 权重上传 | 🟢 | 数据集图片、模型文件上传路径已通 |
-| CodeArts Repo 绑定 | 🟡 | `CodeArtsBinding` + `/api/train/repos` |
-| CodeArts API 拉元数据 | 🟡 | 有 token 调 DevCloud；否则 **stub 分支列表** |
-| 脚本提交 / AI 审查 | 🔴 | 未实现 |
-| Manifest / COCO 导出 | 🟡 | JSON 导出可用；**COCO 为 stub** |
-| GaussDB / RDS | 🟢 | `DATABASE_URL` 支持 SQLite / MySQL / PostgreSQL |
+| 验证 | 结果 | 说明 |
+|---|---|---|
+| 后端 jobs / compute / marketplace / agent | 23 passed，2 failed | 失败来自本地 `.env` 云配置进入测试 Settings，以及 live preflight 用例误触发 AutoDL 请求；测试隔离与 real-create 开关仍需修复 |
+| 前端 TrainStudio state + i18n | 8 passed，1 failed | `trainStudio:yoloCheck.pending` 等旧测试键与当前翻译结构不一致 |
+| 文档链接 | 审阅前存在多处失效 | 本轮已移除不存在的排期、旧 POC、MiMo 文档和已删除图片/源码链接 |
 
-### 3.4 计算执行层 (Compute & Execution Layer)
+测试失败说明当前工作树仍在开发中，不能把 AutoDL 或 TrainStudio 写成已完成上线。
 
-| 愿景能力 | 状态 | 本仓库实现 |
-|----------|------|------------|
-| 本地 Windows Agent (PySide/Electron) | 🔴 | **不在本 monorepo**；需独立桌面端仓库 |
-| Agent ↔ 后端 WebSocket 长连接 | 🔴 | 当前为 **HTTP 上报** + 浏览器 Socket；非三方长连接 |
-| 本地 Docker / WSL2 GPU 训练 | 🟡 | `tools/wave_train.py` + Docker/Conda PowerShell 脚本可手动启动 YOLO 冒烟训练；TrainStudio dry-run 可生成命令；**未接入 Agent 自动执行** |
-| 云端 GPU / ModelArts 拉起 | 🟡 | `migrate` 仅 DB：`mode=cloud`, `status=queued`；TrainStudio 云 provider 保存 dry-run payload；新增 AutoDL/华为云模拟 SKU、库存、价格、余额冻结与 `ComputeSession`，但不调用真实云 API |
-| Docker 镜像统一 (本地/云) | 🟡 | 本地训练镜像 `docker/trainer.Dockerfile` 可用；模拟算力市场会根据模型/数据集需求估算镜像和资源；云端镜像/SWR/ModelArts job 尚未打通 |
-| 演示 / 联调探针 | 🟢 | `backend/scripts/agent_ingest_demo.py` |
-| Ascend 310 边缘推理 POC | 🟡 | Atlas 200I DK A2 上完成 YOLOv5n、AlexNet、ResNet50、YOLO26n、SiamFC++、ByteTrack、UNET、UNET++ 的可行性验证；见 [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) |
+## 下一步优先级
 
----
-
-## 四、四条数据流进度
-
-### 4.1 数据集准备与标注流 (3.1)
-
-```mermaid
-flowchart LR
-  A[上传图片] --> B{OBS 已配置?}
-  B -->|是| C[OBS]
-  B -->|否| D[本地 files]
-  C --> E[预签名 URL]
-  D --> F[媒体 JWT URL]
-  E --> G[前端标注]
-  F --> G
-  G --> H[标注 JSON 入库]
-```
-
-| 步骤 | 状态 | 备注 |
-|------|------|------|
-| 上传 → OBS/本地 | 🟢 | `POST .../images` |
-| 预签名 / 媒体 URL 预览 | 🟢 | `usePresignedImage` |
-| 矩形框标注持久化 | 🟢 | `POST .../annotations`、任务状态机 |
-| Manifest 大规模导出 / CDN | 🔴 | 未做分片/CDN；COCO stub |
-
-**完成度：~75%**
-
-### 4.2 模型设计与代码生成流 (3.2)
-
-| 步骤 | 状态 | 备注 |
-|------|------|------|
-| 画布 → DSL JSON | 🟢 | 前端图编辑导出/导入 DSL |
-| DSL → PyTorch | 🔴 | 后端 stub（**算法接口契约保持不动**） |
-| CodeArts AI 优化/补全 | 🔴 | 未接 |
-| 提交 CodeArts Repo | 🔴 | 仅绑定列表，无 push API 流程 |
-| 超参 JSON → OBS | 🔴 | 未与构图闭环串联 |
-
-**完成度：~25%**
-
-### 4.3 本地调试与监控流 (3.3)
-
-| 步骤 | 状态 | 备注 |
-|------|------|------|
-| 网页「本地运行」→ Agent | 🟡 | `POST /api/jobs/{id}/start` 标记 running + 日志；TrainStudio 可创建 queued job 并展示 dry-run；**无 Agent 拉指令** |
-| Agent 拉 CodeArts / 缓存 OBS | 🔴 | 未实现 |
-| Docker 训练 + 日志/指标 | 🟡 | 手动脚本可运行本地 YOLO 训练并输出 artifacts/summary；日志/指标还未由 runner 自动上报到 API |
-| 指标/日志 → 网页 | 🟢 | HTTP 上报 → Socket；监控页选任务过滤；`agent_ingest_demo.py` 可演示 |
-| checkpoint 异步上传 OBS | 🔴 | 迁移时仅生成 checkpoint **URI 字段**，无实际上传 |
-| 边缘推理原理验证 | 🟡 | 已在 Ascend 310B4 上验证 8 类视觉模型/算法链路，其中检测、分类、SiamFC++、UNET、UNET++ 覆盖 OM 推理，ByteTrack 覆盖跟踪后处理可视化；尚未接入后端任务 API 或桌面 Agent |
-
-**完成度：~48%**
-
-### 4.4 云端迁移接力流 (3.4)
-
-| 步骤 | 状态 | 备注 |
-|------|------|------|
-| 网页「迁移云端」 | 🟢 | `POST /api/jobs/{id}/migrate` |
-| 选择算力 / 询价 / 模拟开机 | 🟡 | `/api/compute/skus`、`/quote`、`/sessions`；支持 AutoDL/华为云模拟目录、常见 RTX 显卡、余额冻结、无库存替代建议 |
-| 拉起 GPU / ModelArts | 🔴 | 暂无真实云 API；仅能生成脱敏 payload 预览和模拟 Provider payload |
-| 同镜像 resume | 🔴 | 无 |
-| obsfs 内网挂载 | 🔴 | 无 |
-
-**完成度：~28%**
-
----
-
-## 五、攻坚点对照
-
-### 5.1 IAM 权限隔离 (4.1)
-
-| 要求 | 状态 | 现状 |
-|------|------|------|
-| 后端统一签发、禁止 Agent 硬编码 AK/SK | 🟡 | 应用 **JWT** + **媒体短期 token**；Agent 使用 **`JOB_AGENT_SECRET`**（非 OBS 临时密钥） |
-| 短期 Token ≤1h、可刷新 | 🟡 | JWT 可配置 `jwt_expire_minutes`；**无 OBS 路径级 STS 下发给 Agent** |
-| 最小权限 OBS 路径 | 🔴 | 未实现细粒度 STS |
-
-### 5.2 网络状态机 (4.2)
-
-| 要求 | 状态 | 现状 |
-|------|------|------|
-| 浏览器 Socket 重连 | 🟢 | `socketClient.ts` 指数退避重连 |
-| 断线不终止训练进程 | 🟡 | **设计原则**已在 `MonitorPage` 文案体现；**无真实 Agent/进程守护** |
-| 在线/离线/恢复中三级状态 | 🟡 | `connectionStore`: online / offline / reconnecting |
-| 30s 心跳、历史日志同步 | 🔴 | 无服务端心跳；无 Agent 重连后日志补发 |
-
-### 5.3 版本三位一体 (4.3)
-
-| 要求 | 状态 | 现状 |
-|------|------|------|
-| DB 元数据 | 🟢 | `TrainingJob.git_commit`, `db_meta_version`, `obs_checkpoint_key` |
-| CodeArts Commit | 🟡 | 字段预留；**无自动写 Repo 与对齐事务** |
-| OBS 权重 | 🟡 | `obs_checkpoint_key` 在 migrate 时生成 URI；**无实际上传与校验** |
-| 写时复制 / 失败回滚 | 🔴 | 未实现 |
-
----
-
-## 六、技术栈愿景 vs 仓库选型
-
-| 模块 | 愿景选型 | 本仓库现状 | 对齐 |
-|------|----------|------------|------|
-| 前端 | React + React-Flow + AntV | React 19 + Vite + @xyflow + G2Plot | ✅ |
-| 后端 | FastAPI 或 Go | **FastAPI** | ✅ |
-| 实时通信 | Socket.io 三方 | Socket.io：**浏览器↔后端**；Agent **HTTP** | 🟡 |
-| 代码/智能体 | CodeArts Repo API | 绑定 + stub 元数据 | 🟡 |
-| 对象存储 | 华为 OBS | 可选 OBS + 本地回退 | ✅ |
-| 本地桌面端 | PySide6 / Electron | **未入库** | ❌ |
-| 容器 | Docker + NVIDIA | 本地训练镜像与脚本可手动运行；模拟算力市场可估算运行环境；真实云端/Agent 编排未接 | 🟡 |
-
----
+1. 恢复并测试项目 `train/classes/models` 路由，确保侧栏入口与 `App.tsx` 一致。
+2. 隔离测试环境中的本地 `.env`，保证预检测试不会读取真实配置或发起外部请求。
+3. 将 Training Agent claim 接到真实 `wave_train.py` runner，补进程守护、日志和 checkpoint 回写。
+4. 完成 AutoDL status/snapshot/stop/release 与后台同步，再进入 ModelArts 主赛道闭环。
+5. 选择并收敛 Copilot 与实验性 WAVE Agent 的产品入口，避免双套助手长期重复。
+6. 完成 DSL -> PyTorch、COCO 导出、OBS STS 与版本事务。

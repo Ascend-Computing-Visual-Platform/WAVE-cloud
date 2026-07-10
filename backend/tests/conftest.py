@@ -16,6 +16,12 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(_test_root / 'test.db').as_posix()}"
 os.environ["DATA_DIR"] = str(_test_root / "files")
 os.environ["JOB_AGENT_SECRET"] = "test-agent-secret"
 os.environ["COPILOT_ENABLED"] = "true"
+os.environ["WAVE_COMPUTE_PROVIDER_MODE"] = "simulation"
+os.environ["AUTODL_ENABLE_REAL_CREATE"] = "false"
+os.environ["AUTODL_SMOKE_TRAINING"] = "false"
+os.environ["AUTODL_TOKEN"] = ""
+os.environ["AUTODL_IMAGE_UUID"] = ""
+os.environ["AUTODL_GPU_SPEC_UUID_RTX_4090"] = ""
 
 from app.config import get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
