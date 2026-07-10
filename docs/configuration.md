@@ -1,172 +1,239 @@
 # 配置与环境变量
 
-## Scope
+## 文档范围
 
-- **覆盖**：`.env` 文件分层、后端 `Settings` 字段、前端 `VITE_*`、Docker Compose 环境传递。
-- **不覆盖**：具体业务逻辑（见 [integrations.md](integrations.md)）。
+本文维护 `.env` 分层、后端 `Settings`、前端 `VITE_*` 和云 Provider 配置。具体业务行为见对应专题文档：
 
-## Key paths
+- 认证、OBS、CodeArts：[integrations.md](integrations.md)
+- TrainStudio：[train-studio.md](train-studio.md)
+- 云算力：[cloud-compute-integration.md](cloud-compute-integration.md)
+- 开发与部署：[development-and-ci.md](development-and-ci.md)
 
-| 路径 | 用途 |
-|------|------|
-| `.env.example` | 环境变量模板（复制为 `.env`） |
-| `.env.development` | Vite 开发默认 |
-| `.env.local.example` | 本地覆盖示例 |
-| `backend/app/config.py` | Pydantic Settings 定义 |
-| `docker-compose.yml` | Compose 服务环境 |
-| `docs/deploy-network.md` | 远程 API 不可达排查 |
-
-## When to read
-
-- 首次部署、切换数据库/OBS/OIDC、Docker 联调代理地址时。
-
----
-
-## 文件分层
+## 配置文件分层
 
 | 文件 | 加载方 | 说明 |
-|------|--------|------|
-| `.env.example` | 人工复制 | 模板，勿提交真实密钥 |
-| `.env` | 后端 + Docker `api` | 仓库根；**覆盖** `backend/.env`（若存在） |
-| `backend/.env` | 后端（可选） | 遗留路径，根 `.env` 优先 |
-| `.env.development` | Vite（development 模式） | 默认 `VITE_USE_MOCK=false` 等 |
-| `.env.local` | Vite | 本地覆盖，不提交 |
+|---|---|---|
+| `.env.example` | 人工复制 | 模板；不得填入并提交真实密钥 |
+| `backend/.env` | 后端，可选 | 遗留路径，先加载 |
+| `.env` | 后端、Docker API | 仓库根，覆盖 `backend/.env` |
+| `.env.development` | Vite | development 默认值 |
+| `.env.local` | Vite | 本机覆盖，不提交 |
+| `.env.local.example` | 人工复制 | 前端本地覆盖示例 |
 
-### 配置优先级
+后端加载顺序由 `backend/app/config.py` 决定：先 `backend/.env`，再仓库根 `.env`。Pydantic Settings 使用 `extra="ignore"`，未声明变量不会自动成为可用配置。
 
-```mermaid
-flowchart LR
-    subgraph Backend["后端 Settings"]
-        direction TB
-        B1["backend/.env"]
-        B2[".env (仓库根)"]
-        B1 -->|被覆盖| B2
-    end
-    subgraph Frontend["前端 Vite"]
-        direction TB
-        F1[".env.development"]
-        F2[".env.local"]
-        F1 -->|被覆盖| F2
-    end
+Vite 的 `envDir` 指向仓库根，只会把 `VITE_*` 暴露给浏览器。
+
+## 最小开发配置
+
+```env
+JWT_SECRET=replace-with-a-long-random-secret
+HUAWEI_IAM_DEMO=true
+VITE_USE_MOCK=false
 ```
 
-**后端加载顺序**（`config.py`）：先 `backend/.env`，再仓库根 `.env`（后者覆盖）。`extra="ignore"` — 未在 `Settings` 声明的变量（如 `MIMO_*`）被忽略。
+需要 Training Agent 演示时补：
 
-**前端**：`vite.config.ts` 的 `envDir` 指向仓库根；仅 `VITE_*` 暴露给 `import.meta.env`。
+```env
+JOB_AGENT_SECRET=replace-with-a-random-agent-secret
+```
 
-### 历史遗留变量
+生产环境必须关闭 IAM demo，并配置明确的 `CORS_ORIGINS`。
 
-`.env.example` 中的 `SILICONFLOW_API_KEY` **未**映射到 `Settings`（历史注释），后端代码不使用此变量。
+## 后端核心 Settings
 
----
+### 数据库与安全
 
-## 后端 Settings 字段
-
-| 环境变量 | Settings 属性 | 默认 / 说明 |
-|----------|---------------|-------------|
-| `DATABASE_URL` | `database_url` | SQLite `backend/data/app.db` |
-| `DATABASE_SSL_CA` | `database_ssl_ca` | 云库 SSL CA 路径 |
-| `DATABASE_POOL_RECYCLE_SECONDS` | `database_pool_recycle_seconds` | `280`；SQLite 可忽略 |
+| 环境变量 | Settings 字段 | 默认/说明 |
+|---|---|---|
+| `DATABASE_URL` | `database_url` | 默认 SQLite `backend/data/app.db` |
+| `DATABASE_SSL_CA` | `database_ssl_ca` | 云数据库 CA 文件 |
+| `DATABASE_POOL_RECYCLE_SECONDS` | `database_pool_recycle_seconds` | 默认 280 秒 |
 | `JWT_SECRET` | `jwt_secret` | 生产必须修改 |
-| — | `jwt_algorithm` | `HS256` |
-| — | `jwt_expire_minutes` | `1440` |
-| `CORS_ORIGINS` | `cors_origins` | `["*"]`；生产应配置具体域名（逗号分隔） |
-| `LOG_LEVEL` | `log_level` | `INFO`；可选 `DEBUG` / `WARNING` / `ERROR` |
-| `HW_AK` | `hw_ak` | OBS Access Key |
-| `HW_SK` | `hw_sk` | OBS Secret Key |
-| `OBS_URL` | `obs_url` | 桶访问域名（一个 URL；与 AK/SK 一并配置） |
-| `OIDC_ISSUER` | `oidc_issuer` | |
-| `OIDC_CLIENT_ID` | `oidc_client_id` | |
-| `OIDC_CLIENT_SECRET` | `oidc_client_secret` | |
-| `OIDC_REDIRECT_URI` | `oidc_redirect_uri` | 与前端回调一致 |
-| `OIDC_AUTHORIZATION_ENDPOINT` 等 | 同名 | 发现文档不可用时的覆盖 |
-| `HUAWEI_IAM_DEMO` | `huawei_iam_demo` | `true` 启用演示登录 |
-| `CODEARTS_BASE_URL` | `codearts_base_url` | |
-| `CODEARTS_TOKEN` | `codearts_token` | |
-| `MODELARTS_PROJECT_ID` / `MODELARTS_ENDPOINT` | `modelarts_project_id` / `modelarts_endpoint` | 华为云训练预检 |
-| `HUAWEI_MODELARTS_WORKSPACE_ID` / `HUAWEI_MODELARTS_POOL_ID` | 同名小写属性 | 可选工作空间与资源池 |
-| `HUAWEI_OBS_DATA_BUCKET` / `HUAWEI_OBS_ARTIFACT_BUCKET` | 同名小写属性 | 训练数据与产物桶 |
-| `HUAWEI_SWR_IMAGE` | `huawei_swr_image` | 训练镜像 |
-| `WAVE_COMPUTE_PROVIDER_MODE` | `wave_compute_provider_mode` | `simulation`（默认）或 `live` 预检 |
-| `AUTODL_ENABLE_REAL_CREATE` | `autodl_enable_real_create` | 默认 `false`；需同时处于 live 才会调用 create |
-| `AUTODL_SMOKE_TRAINING` | `autodl_smoke_training` | 默认 `false`；首次联调时用官方 COCO8 跑真实 GPU 烟雾训练 |
-| `AUTODL_API_BASE` / `AUTODL_TOKEN` | `autodl_api_base` / `autodl_token` | AutoDL 服务端配置 |
-| `AUTODL_IMAGE_UUID` / `AUTODL_GPU_SPEC_UUID_*` | 对应小写属性 | 默认镜像与各 GPU 规格 UUID |
-| `ALIYUN_*` | 对应小写属性 | PAI/OSS/ACR 预检；当前未创建真实作业 |
-| `JOB_AGENT_SECRET` | `job_agent_secret` | 训练 Agent 上报密钥；请求头 `X-Agent-Token` |
-| `COPILOT_ENABLED` | `copilot_enabled` | 是否启用 Copilot API，默认 `true` |
-| `COPILOT_LLM_PROVIDER` | `copilot_llm_provider` | Provider 预设：`openai` \| `mimo` \| `mimo_cn` \| `custom`，默认 `custom` |
-| `OPENAI_API_KEY` | `openai_api_key` | Copilot LLM（OpenAI 兼容） |
-| `OPENAI_BASE_URL` | `openai_base_url` | `custom` 预设必填；其它预设可覆盖默认端点 |
-| `COPILOT_MODEL` | `copilot_model` | 默认 `gpt-4o-mini` |
-| `COPILOT_MAX_STEPS` | `copilot_max_steps` | 图步数上限 |
-| `COPILOT_REQUIRE_APPROVAL` | `copilot_require_approval` | 敏感工具是否必须审批 |
+| `CORS_ORIGINS` | `cors_origins` | 默认 `[*]`；生产应限制来源 |
 | `DATA_DIR` | `data_dir` | 默认 `backend/data/files` |
 
-`.env.example` 中的 `SILICONFLOW_API_KEY` **未**映射到 `Settings`（历史注释）。
+### 日志
 
----
+| 环境变量 | 说明 |
+|---|---|
+| `LOG_LEVEL` | DEBUG / INFO / WARNING / ERROR |
+| `LOG_DIR` | 日志目录 |
+| `LOG_FILE_ENABLED` | 文件日志开关 |
+| `LOG_FILE_MAX_BYTES` | 单文件大小 |
+| `LOG_FILE_BACKUP_COUNT` | 滚动文件数量 |
+| `LOG_DB_ENABLED` | WARNING+ 数据库日志开关 |
+| `LOG_DB_RETENTION_DAYS` | 数据库日志保留天数 |
 
-## 前端 VITE_* 变量
+### OAuth / OIDC
 
-| 变量 | 说明 |
-|------|------|
-| `VITE_API_BASE` | API 根路径，默认 `/api` |
-| `VITE_USE_MOCK` | `true` 启用 `mockApi.ts` |
-| `VITE_DEV_PROXY_TARGET` | Vite 代理目标，默认 `http://127.0.0.1:5000` |
-| `VITE_SOCKET_URL` | Socket.IO 完整 URL（可选）；未设则连当前 origin + `/socket.io` 代理 |
+```env
+OIDC_ISSUER=
+OIDC_CLIENT_ID=
+OIDC_CLIENT_SECRET=
+OIDC_REDIRECT_URI=http://127.0.0.1:5173/auth/callback
+OIDC_AUTHORIZATION_ENDPOINT=
+OIDC_TOKEN_ENDPOINT=
+OIDC_USERINFO_ENDPOINT=
+OIDC_JWKS_URI=
+HUAWEI_IAM_DEMO=false
 
-### Docker Compose（`docker-compose.yml`）
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GITHUB_REDIRECT_URI=http://localhost:5173/auth/callback?provider=github
 
-**api 服务**：
+WECHAT_APP_ID=
+WECHAT_APP_SECRET=
+WECHAT_REDIRECT_URI=http://localhost:5173/auth/callback?provider=wechat
 
-- `env_file: .env`
-- 开发 Compose 绑定 `./backend/data:/app/backend/data`（SQLite 与 `files/datasets/` 在仓库 `backend/data/`）
+HUAWEI_CONSUMER_CLIENT_ID=
+HUAWEI_CONSUMER_CLIENT_SECRET=
+HUAWEI_CONSUMER_REDIRECT_URI=http://localhost:5173/auth/callback?provider=huawei-consumer
+```
 
-**web 服务**：
+### OBS 与 CodeArts
+
+```env
+HW_AK=
+HW_SK=
+OBS_URL=
+CODEARTS_BASE_URL=
+CODEARTS_TOKEN=
+```
+
+OBS 只有在 `HW_AK`、`HW_SK`、`OBS_URL` 都可用时启用；否则自动回退本地文件。
+
+### 华为云训练/部署
+
+```env
+MODELARTS_PROJECT_ID=
+MODELARTS_ENDPOINT=
+HUAWEI_MODELARTS_WORKSPACE_ID=
+HUAWEI_MODELARTS_POOL_ID=
+HUAWEI_OBS_DATA_BUCKET=
+HUAWEI_OBS_ARTIFACT_BUCKET=
+HUAWEI_SWR_IMAGE=
+SWR_ENDPOINT=
+SWR_NAMESPACE=
+FUNCTIONGRAPH_ENDPOINT=
+FUNCTIONGRAPH_URN=
+```
+
+当前代码没有独立的 `HUAWEI_AK`、`HUAWEI_SK` 或 `HUAWEI_PROJECT_ID` Settings 字段。不要使用与代码不一致的旧变量名。
+
+### 算力 Provider
+
+```env
+WAVE_COMPUTE_PROVIDER_MODE=simulation
+AUTODL_API_BASE=https://api.autodl.com
+AUTODL_ENABLE_REAL_CREATE=false
+AUTODL_SMOKE_TRAINING=false
+AUTODL_TOKEN=
+AUTODL_DEFAULT_DATA_CENTERS=
+AUTODL_IMAGE_UUID=
+AUTODL_GPU_SPEC_UUID_RTX_3080=
+AUTODL_GPU_SPEC_UUID_RTX_3090=
+AUTODL_GPU_SPEC_UUID_RTX_4080=
+AUTODL_GPU_SPEC_UUID_RTX_4090=
+AUTODL_GPU_SPEC_UUID_RTX_5090=
+AUTODL_GPU_SPEC_UUID_RTX_5090D=
+
+ALIYUN_REGION=cn-hangzhou
+ALIYUN_ACCESS_KEY_ID=
+ALIYUN_ACCESS_KEY_SECRET=
+ALIYUN_PAI_WORKSPACE_ID=
+ALIYUN_PAI_RESOURCE_ID=
+ALIYUN_OSS_DATA_URI=
+ALIYUN_ACR_IMAGE=
+```
+
+安全默认值：
+
+- `WAVE_COMPUTE_PROVIDER_MODE=simulation`
+- `AUTODL_ENABLE_REAL_CREATE=false`
+- `AUTODL_SMOKE_TRAINING=false`
+
+只有明确进行真实联调时才临时打开开关，完成后应立即关闭。
+
+### Training Agent
+
+```env
+JOB_AGENT_SECRET=
+```
+
+用于 `X-Agent-Token`。它是当前共享密钥，不是完整设备凭据系统。
+
+### Copilot
+
+```env
+COPILOT_ENABLED=true
+COPILOT_LLM_PROVIDER=custom
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+COPILOT_MODEL=gpt-4o-mini
+COPILOT_MAX_STEPS=12
+COPILOT_REQUIRE_APPROVAL=true
+```
+
+Provider 预设：`openai`、`mimo`、`mimo_cn`、`custom`。MiMo 使用 `OPENAI_API_KEY` 和 OpenAI 兼容接口，没有独立 `MIMO_API_KEY` Settings。
+
+实验性 `/api/agent` 与 Copilot 是两套实现。`backend/app/agent/runner.py` 当前读取未定义的 `Settings.llm_api_key`；在修复前，不存在可用的 `LLM_API_KEY` 配置契约。
+
+## 前端 Vite 变量
+
+| 变量 | 默认/用途 |
+|---|---|
+| `VITE_API_BASE` | 默认 `/api` |
+| `VITE_USE_MOCK` | 是否启用前端 Mock |
+| `VITE_DEV_PROXY_TARGET` | 默认本机后端 `http://127.0.0.1:5000` |
+| `VITE_SOCKET_URL` | 可选 Socket.IO 完整 URL；未设时使用当前 origin |
+| `VITE_WAVE_GITHUB_REPO` | 工作流“查看源码”目标仓库 |
+| `VITE_WAVE_GITHUB_BRANCH` | 工作流“查看源码”目标分支 |
+
+当前源码中的 GitHub 跳转默认值仍是历史仓库：
+
+```text
+Vedaru/WAVE-cloud
+main
+```
+
+在组织仓库的 `dev` 环境中应覆盖：
+
+```env
+VITE_WAVE_GITHUB_REPO=Ascend-Computing-Visual-Platform/WAVE-cloud
+VITE_WAVE_GITHUB_BRANCH=dev
+```
+
+否则工作流工具栏的源码链接会跳到旧仓库或错误分支。详见 [workflows-block-source-index.md](workflows-block-source-index.md)。
+
+## Docker Compose
+
+API 服务通过根目录 `.env` 读取后端变量。Web 服务在容器内应使用：
 
 ```yaml
 VITE_DEV_PROXY_TARGET: http://api:5000
 VITE_USE_MOCK: "false"
 ```
 
-容器内 **不可** 将代理指向 `127.0.0.1:5000`（那是 web 容器自身）。
+容器内不能把代理指向 `127.0.0.1:5000`，因为那是 Web 容器自身。
 
-### 构建参数（镜像）
+## 遗留变量
 
-| 服务 | 参数 | 默认 |
-|------|------|------|
-| api | `PIP_INDEX_URL` | 阿里云 PyPI（失败回退清华 tuna） |
-| web | `NPM_REGISTRY` | npmmirror（`frontend/Dockerfile` 内 `NPM_CONFIG_*` 含二进制镜像） |
+`.env.example` 中仍可能包含 `SILICONFLOW_API_KEY` 等历史变量。只要 `backend/app/config.py` 没有对应 Settings 字段，当前 FastAPI 应用就不会读取它。保留此类变量时应明确其使用方；无使用方时应后续从模板移除。
 
-本地非 Docker：安装前设置 `NPM_CONFIG_REGISTRY=https://registry.npmmirror.com`（或运行 [`scripts/ci-local.ps1`](../scripts/ci-local.ps1)）；pip 使用 `pip install -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com`。
+## 安全规则
 
----
+1. `.env`、`.env.local` 和真实密钥不得提交。
+2. Provider readiness 只能返回缺失项，不能返回密钥值。
+3. 前端只能接收 `VITE_*`；任何 secret 都不能使用 `VITE_` 前缀。
+4. 日志和异常不得输出完整 token、AK/SK、OAuth secret 或云请求签名。
+5. 共享 Agent secret 需要定期轮换；正式 Executor 应使用设备级凭据。
+6. 真实云开关应默认关闭，并在测试环境隔离外部请求。
 
-## 远程部署与网络
-
-服务器上 API 需监听 `0.0.0.0:5000`，并开放安全组/防火墙端口。本机可访问但远程不可访问时，按 [deploy-network.md](deploy-network.md) 排查。
-
-快速验证：
+## 快速验证
 
 ```bash
 curl http://127.0.0.1:5000/health
-curl http://<server-ip>:5000/health
 ```
 
----
-
-## MiMo / OpenAI 兼容 LLM 配置
-
-Copilot 的 MiMo 预设通过 `COPILOT_LLM_PROVIDER=mimo` 或 `mimo_cn` 选择，凭据仍使用 `OPENAI_API_KEY`，可用 `OPENAI_BASE_URL` 覆盖端点。仓库没有独立的 `MIMO_API_KEY` Settings 字段。
-
-实验性 `/api/agent` 的 `runner.py` 当前读取尚未定义的 `Settings.llm_api_key`；在配置契约修复前，不要把该路径写成已可配置的 LLM 功能。详见 [agent-executor-protocol.md](agent-executor-protocol.md)。
-
----
-
-## 相关文档
-
-- [copilot.md](copilot.md) — Copilot 环境变量与联调
-- [integrations.md](integrations.md) — OIDC/OBS 行为
-- [development-and-ci.md](development-and-ci.md) — 启动命令
-- [README.md](README.md) — 文档索引
+配置 Provider 后，通过各自 status/readiness API 检查缺失项，而不是在日志中打印 Settings。完整启动与 CI 见 [development-and-ci.md](development-and-ci.md)。
