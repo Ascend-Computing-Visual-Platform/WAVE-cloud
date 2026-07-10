@@ -158,6 +158,7 @@ export default function App() {
                 <Route path="annotate" element={<ProjectAnnotatePage />} />
                 <Route path="dataset" element={<ProjectDatasetPage />} />
                 <Route path="versions" element={<ProjectVersionsPage />} />
+                <Route path="train" element={<ProjectTrainPage />} />
                 <Route path="analytics" element={<ProjectAnalyticsPage />} />
               </Route>
               <Route path="workflows" element={<WorkflowsListPage />} />
