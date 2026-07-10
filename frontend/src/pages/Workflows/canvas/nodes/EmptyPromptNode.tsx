@@ -34,7 +34,7 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
 
   if (minimized) {
     return (
-      <div className="nodrag nowheel nopan flex w-[576px] flex-col items-center" style={{ pointerEvents: "all" }}>
+      <div className="nowheel flex w-[576px] flex-col items-center" style={{ pointerEvents: "all" }}>
         <Button type="button" variant="outline" size="sm" onClick={() => setMinimized(false)}>
           <i className="far fa-plus mr-2 text-xs" />
           {t("expandWorkflowPrompt")}
@@ -44,7 +44,7 @@ export function EmptyPromptNode(props: NodeProps<Node<RFNodeData>>) {
   }
 
   return (
-    <div className="nodrag nowheel nopan flex w-[576px] flex-col items-center" style={{ pointerEvents: "all", transform: "translateY(-50%)" }}>
+    <div className="nowheel flex w-[576px] flex-col items-center" style={{ pointerEvents: "all" }}>
       <div className="workflow-panel w-full rounded-[var(--radius-xl)] border-2 border-border p-8 pb-4">
         <div className="mb-6 flex items-start justify-between">
           <div className="w-7" aria-hidden />

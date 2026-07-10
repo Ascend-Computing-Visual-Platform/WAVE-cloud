@@ -237,7 +237,7 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
           ) : null}
 
           {showSelectedChrome && outputRefs.length > 0 ? (
-            <div className="nodrag flex flex-col gap-1.5 border-t border-[var(--divider)]/60 pt-2">
+            <div className="flex flex-col gap-1.5 border-t border-[var(--divider)]/60 pt-2">
               <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                 {t("outputs")}
               </span>

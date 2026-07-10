@@ -212,7 +212,7 @@ export function WorkflowOutputNode({ id, selected }: NodeProps<Node<RFNodeData>>
 
       <div
         className={cn(
-          "nodrag nowheel nopan space-y-2 p-3 transition-colors",
+          "space-y-2 p-3 transition-colors",
           outputsDropActive && "bg-primary/5 ring-2 ring-inset ring-primary/25",
         )}
         onDragOver={handleOutputsPanelDragOver}
