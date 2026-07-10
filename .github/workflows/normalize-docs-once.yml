@@ -1,0 +1,56 @@
+name: Normalize reviewed docs once
+
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - .github/workflows/normalize-docs-once.yml
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Normalize reviewed Markdown files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+
+          files = [
+              "docs/README.md",
+              "docs/project-progress.md",
+              "docs/architecture-overview.md",
+              "docs/frontend.md",
+              "docs/backend.md",
+              "docs/train-studio.md",
+              "docs/cloud-compute-integration.md",
+              "docs/backend-b-cloud.md",
+              "docs/copilot.md",
+              "docs/integrations.md",
+              "docs/configuration.md",
+              "docs/workflows-block-source-index.md",
+          ]
+          for name in files:
+              path = Path(name)
+              data = path.read_bytes()
+              if not data.endswith(b"\n"):
+                  path.write_bytes(data + b"\n")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git rm .github/workflows/normalize-docs-once.yml
+          git diff --cached --check
+          git commit -m "docs: normalize reviewed Markdown files"
+          git push origin HEAD:dev
