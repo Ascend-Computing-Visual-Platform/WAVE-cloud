@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PYTEST_BASE_TEMP = ROOT / "backend" / ".pytest-tmp-codex" / "ci-integration"
 
 
 def _backend_python() -> str:
@@ -40,7 +41,19 @@ def main() -> int:
         raise SystemExit("frontend build missing dist/index.html")
 
     _run([python_exe, "-m", "pip", "install", "-r", "requirements-dev.txt", "-q"])
-    _run([python_exe, "-m", "pytest", "tests/", "-v", "--tb=short"], cwd=ROOT / "backend")
+    PYTEST_BASE_TEMP.parent.mkdir(parents=True, exist_ok=True)
+    _run(
+        [
+            python_exe,
+            "-m",
+            "pytest",
+            "tests/",
+            "-v",
+            "--tb=short",
+            f"--basetemp={PYTEST_BASE_TEMP}",
+        ],
+        cwd=ROOT / "backend",
+    )
     return 0
 
 
