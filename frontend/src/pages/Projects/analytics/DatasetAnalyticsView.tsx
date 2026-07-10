@@ -16,6 +16,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { SectionHeader } from "@/components/ui/section-header";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import { buildProjectSegmentHref } from "../shared/projectRouteQuery";
+import type { ProjectDataset } from "../shared/projectDatasetStore";
+import { buildAnnotationHeatmap, buildCellImageMap, heatmapToChartRows } from "./annotationAnalyticsGeometry";
 
 export type DatasetAnalyticsData = DatasetAnalyticsResponse;
 
@@ -27,6 +29,7 @@ interface DatasetAnalyticsViewProps {
   datasetId?: string;
   projectSlug?: string;
   workspaceSlug?: string;
+  rawDataset?: ProjectDataset | null;
 }
 
 function sortClasses(
@@ -265,6 +268,7 @@ export function DatasetAnalyticsView({
   onRegenerate,
   datasetId: propDatasetId,
   projectSlug,
+  rawDataset,
 }: DatasetAnalyticsViewProps) {
   const { t } = useTranslation("projects");
   const navigate = useNavigate();
@@ -329,11 +333,24 @@ export function DatasetAnalyticsView({
     return data.classes.reduce((sum, cls) => sum + cls.count, 0);
   }, [data]);
 
-  const heatmapData = data?.heatmap ?? null;
+  // Prefer client-side heatmap (supports dynamic grid size via the selector).
+  // Falls back to the API's area-based heatmap when the raw dataset lacks annotation data.
+  const heatmapData = useMemo(() => {
+    if (rawDataset && rawDataset.images.length > 0) {
+      const clientHeatmap = buildAnnotationHeatmap(rawDataset, selectedClassFilter, gridSize, gridSize);
+      if (clientHeatmap) return clientHeatmap;
+    }
+    return data?.heatmap ?? null;
+  }, [data?.heatmap, rawDataset, selectedClassFilter, gridSize]);
+
+  const cellImageMap = useMemo((): Record<string, string[]> => {
+    if (!rawDataset || rawDataset.images.length === 0) return {};
+    return buildCellImageMap(rawDataset, selectedClassFilter, gridSize, gridSize);
+  }, [rawDataset, selectedClassFilter, gridSize]);
 
   const heatmapChartRows = useMemo((): HeatmapChartRow[] => {
     if (!heatmapData) return [];
-    return heatmapData.cells.map((cell) => ({ x: String(cell.col), y: String(cell.row), value: cell.count }));
+    return heatmapToChartRows(heatmapData);
   }, [heatmapData]);
 
   const scatterChartRows = useMemo((): ScatterChartRow[] => {
@@ -590,112 +607,94 @@ export function DatasetAnalyticsView({
         </div>
 
         {/* ─── Annotation Heat Map ─── */}
-        <div className="itemCard">
-          <div className="header flex !flex-row justify-between">
-            <div className="headerInfo">
-              <div className="headerTitle">
-                <h3 className="heading">
-                  {t("analytics.annotationHeatmap")}
-                  <div className="relative inline-block">
-                    <div className="cursor-pointer">
-                      <div className="iconFrame text-purboflow hover:bg-tint isCircle sm !h-6 !w-6">
-                        <i className="far fa-info-circle" />
-                      </div>
-                    </div>
-                  </div>
-                </h3>
-              </div>
-              <p className="sectionDescription">{t("analytics.heatmapInfo")}</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
-              </div>
-            </div>
-            <div className="flex gap-2" />
+        <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
+            <SectionHeader
+              title={t("analytics.annotationHeatmap")}
+              info={t("analytics.heatmapInfo")}
+              titleClassName="text-base"
+            />
+            <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>
 
-          <div className="flex gap-5 sm:flex-col md:flex-col lg:flex-row xl:flex-row 2xl:flex-row">
-            <div>
-              <div className="flex flex-col gap-2">
-                <div className="overflow-hidden rounded-lg border-1 border-gray-200 bg-white">
-                  {heatmapChartRows.length > 0 ? (
-                    <HeatmapChart
-                      dataset={heatmapChartRows}
-                      height={500}
-                      gridSize={gridSize}
-                      onBrushSelect={(cells) => {
-                        const selectedCells = new Set(cells.map((c) => `${c.x},${c.y}`));
-                        const pts = data.scatterPoints;
-                        if (pts.length === 0 || !heatmapData) { setHeatmapImageIds([]); setHeatmapPresignUrls({}); return; }
-                        const widths = pts.map((p) => p.width);
-                        const heights = pts.map((p) => p.height);
-                        const minW = Math.min(...widths);
-                        const rangeW = (Math.max(...widths) - minW) || 1;
-                        const minH = Math.min(...heights);
-                        const rangeH = (Math.max(...heights) - minH) || 1;
-                        const cols = heatmapData.cols;
-                        const rows = heatmapData.rows;
-                        const matchingIds = pts
-                          .filter((p) => {
-                            const col = Math.min(Math.floor(((p.width - minW) / rangeW) * cols), cols - 1);
-                            const row = Math.min(Math.floor(((p.height - minH) / rangeH) * rows), rows - 1);
-                            return selectedCells.has(`${col},${row}`);
-                          })
-                          .map((p) => p.imageId)
-                          .filter((id): id is string => Boolean(id));
-                        if (matchingIds.length > 0) { void loadPresignUrls(matchingIds, "heatmap"); }
-                        else { setHeatmapImageIds([]); setHeatmapPresignUrls({}); }
-                      }}
-                    />
-                  ) : (
-                    <div className="flex items-center justify-center" style={{ height: 500 }}>
-                      <div className="flex flex-col items-center justify-center gap-4">
-                        <i className="fa-light fa-grid-2 text-4xl text-tertiary" />
-                        <p className="m-0 max-w-sm text-center text-sm text-tertiary">{t("analytics.noAnnotationData")}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {heatmapData && (
-                  <div className="bodyCard !overflow-visible">
-                    <div className="flex flex-col gap-2">
-                      <div className="my-2 text-center text-sm">
-                        <b>{t("analytics.legendTitle")}</b>
-                        <div className="relative inline-block">
-                          <div className="cursor-pointer">
-                            <div className="iconFrame text-purboflow hover:bg-tint isCircle sm ml-2 !h-3 !w-3 text-center">
-                              <i className="far fa-info-circle" />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="labels relative flex h-4 gap-2">
-                        <span className="absolute text-xs text-gray-500" style={{ left: "0%", transform: "translateX(0px)", whiteSpace: "nowrap" }}>Min ({heatmapData.legend.min})</span>
-                        <span className="absolute text-xs text-gray-500" style={{ left: "25%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>Q1 ({heatmapData.legend.q1})</span>
-                        <span className="absolute text-xs text-gray-500" style={{ left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>Median ({heatmapData.legend.median})</span>
-                        <span className="absolute text-xs text-gray-500" style={{ left: "75%", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>Q3 ({heatmapData.legend.q3})</span>
-                        <span className="absolute text-xs text-gray-500" style={{ left: "100%", transform: "translateX(-100%)", whiteSpace: "nowrap" }}>Max ({heatmapData.legend.max})</span>
-                      </div>
-                      <div className="h-5 w-full rounded-lg border-1 border-gray-200" style={{ background: "linear-gradient(90deg, #ffffff 0%, #add8e6 25%, #3084ce 50%, #ff7f0e 75%, #d62728 100%)" }} />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button className="toggle custom-toggle-class" id="headlessui-switch-:r4m:" role="switch" type="button" tabIndex={0} aria-checked="false" data-headlessui-state="">
-                        <span className="sr-only">{t("analytics.showBoxes")}</span>
-                        <span aria-hidden="true" className="switch" />
-                      </button>
-                      <p className="!m-0 text-xs text-secondary">{t("analytics.showBoxes")}</p>
+          <div className="flex flex-col gap-5 p-4 lg:flex-row lg:items-stretch">
+            <div className="flex flex-1 flex-col gap-4 min-w-0">
+              <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)]">
+                {heatmapChartRows.length > 0 ? (
+                  <HeatmapChart
+                    dataset={heatmapChartRows}
+                    cols={heatmapData?.cols ?? 50}
+                    rows={heatmapData?.rows ?? 50}
+                    height={500}
+                    onBrushSelect={(cells) => {
+                      // Prefer client-built cellImageMap; fall back to API-provided one
+                      const imageMap = Object.keys(cellImageMap).length > 0
+                        ? cellImageMap
+                        : heatmapData?.cellImageMap ?? {};
+                      const matchingIds = new Set<string>();
+                      for (const cell of cells) {
+                        const key = `${cell.x},${cell.y}`;
+                        const ids = imageMap[key];
+                        if (ids) {
+                          for (const id of ids) {
+                            matchingIds.add(id);
+                          }
+                        }
+                      }
+                      const idList = [...matchingIds];
+                      if (idList.length > 0) {
+                        void loadPresignUrls(idList, "heatmap");
+                      } else {
+                        setHeatmapImageIds([]);
+                        setHeatmapPresignUrls({});
+                      }
+                    }}
+                  />
+                ) : (
+                  <div className="flex items-center justify-center" style={{ height: 500 }}>
+                    <div className="flex flex-col items-center justify-center gap-4">
+                      <i className="fa-light fa-grid-2 text-4xl text-tertiary" />
+                      <p className="m-0 max-w-sm text-center text-sm text-tertiary">{t("analytics.noAnnotationData")}</p>
                     </div>
                   </div>
                 )}
               </div>
+
+              {heatmapData && (
+                <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] p-3">
+                  <div className="mb-2 text-center text-sm">
+                    <b>{t("analytics.legendTitle")}</b>
+                    <span className="relative inline-block">
+                      <span className="cursor-pointer">
+                        <span className="iconFrame text-purboflow hover:bg-tint isCircle sm ml-2 !h-3 !w-3 text-center">
+                          <i className="far fa-info-circle" />
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 text-xs text-gray-500 mb-1">
+                    <span>Min ({heatmapData.legend.min})</span>
+                    <span className="text-center">Q1 ({heatmapData.legend.q1})</span>
+                    <span className="text-center">Median ({heatmapData.legend.median})</span>
+                    <span className="text-center">Q3 ({heatmapData.legend.q3})</span>
+                    <span className="text-right">Max ({heatmapData.legend.max})</span>
+                  </div>
+                  <div className="h-5 w-full rounded-lg border-1 border-gray-200 mb-3" style={{ background: "linear-gradient(90deg, #ffffff 0%, #add8e6 25%, #3084ce 50%, #ff7f0e 75%, #d62728 100%)" }} />
+                  <div className="flex items-center gap-2 mb-2">
+                    <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button className="toggle custom-toggle-class" id="headlessui-switch-:r4m:" role="switch" type="button" tabIndex={0} aria-checked="false" data-headlessui-state="">
+                      <span className="sr-only">{t("analytics.showBoxes")}</span>
+                      <span aria-hidden="true" className="switch" />
+                    </button>
+                    <p className="!m-0 text-xs text-secondary">{t("analytics.showBoxes")}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="selectedImages bodyCard max-h-[700px] flex-grow bg-white !p-0">
+            <div className="!p-0 flex-1 min-w-0 rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card flex flex-col">
               <ImagePanel
                 imageIds={heatmapImageIds}
                 presignUrls={heatmapPresignUrls}

@@ -5,6 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fetchDatasetAnalytics, type DatasetAnalyticsResponse } from "@/api/datasets";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
+import { useProjectDataset } from "../shared/useProjectDataset";
+import { useHydrateProjectDataset } from "../shared/useHydrateProjectDataset";
 import { DatasetAnalyticsView } from "./DatasetAnalyticsView";
 
 
@@ -14,6 +16,8 @@ export function ProjectAnalyticsPage() {
   const { project, loading, routeQuery } = useResolveProject(projectSlug);
   const resolvedProject = project;
 
+  useHydrateProjectDataset(projectSlug, resolvedProject);
+  const rawDataset = useProjectDataset(projectSlug);
 
   const [analyticsData, setAnalyticsData] = useState<DatasetAnalyticsResponse | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -84,6 +88,7 @@ export function ProjectAnalyticsPage() {
           onRegenerate={handleRegenerate}
           projectSlug={projectSlug}
           datasetId={analyticsData?.datasetId}
+          rawDataset={rawDataset}
         />
     </main>
   );

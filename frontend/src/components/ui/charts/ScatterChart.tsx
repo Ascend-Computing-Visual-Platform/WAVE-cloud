@@ -131,7 +131,7 @@ export function ScatterChart({
   return (
     <div
       ref={containerRef}
-      className={cn("w-full", className)}
+      className={cn("w-full overflow-hidden", className)}
       style={{ height }}
       role="img"
       aria-label="尺寸散点图"

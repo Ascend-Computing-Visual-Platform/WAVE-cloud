@@ -35,15 +35,10 @@ COPY frontend /app/frontend
 
 RUN node scripts/copy-fontawesome.mjs
 
-# VITE_API_BASE: 嵌入到 import.meta.env（构建时确定，不是运行时）。
-ARG VITE_API_BASE=/api
-ENV VITE_API_BASE=${VITE_API_BASE}
-
 # 静态构建（一次编译，运行时只需 serve，内存从 1.5GB 降到 ~100MB）
 RUN npx vite build
 
 EXPOSE 5173
 
-# vite preview serve dist/ 静态文件。stderr 抑制避免容器关闭时
-# "ws proxy error: getaddrinfo ENOTFOUND api" 污染终端。
-CMD npx vite preview --host 0.0.0.0 --port 5173 2>/dev/null
+# 开发模式用 vite preview（支持 vite.config.ts 中的 server.proxy）
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173"]
