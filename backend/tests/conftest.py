@@ -31,7 +31,6 @@ get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)
-@pytest.fixture(autouse=True)
 def _copilot_inmemory_ckpt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[None, None, None]:
