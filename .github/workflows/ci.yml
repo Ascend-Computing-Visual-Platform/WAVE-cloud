@@ -40,9 +40,10 @@ jobs:
         working-directory: frontend
         run: npm ci --ignore-scripts
 
-      - name: Test, build
+      - name: Lint, test, build
         working-directory: frontend
         run: |
+          npm run lint:ci
           npm run test:ci
           npm run build
 
