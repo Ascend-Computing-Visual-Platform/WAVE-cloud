@@ -17,115 +17,191 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-const KIND_META: Record<
-  MarketplaceKind,
-  { label: string; icon: string; empty: string; sourceType: string }
-> = {
-  model: {
-    label: "开源模型",
-    icon: "fa-cubes",
-    empty: "暂无模型资源",
-    sourceType: "model",
-  },
-  compute: {
-    label: "算力市场",
-    icon: "fa-server",
-    empty: "暂无算力资源",
-    sourceType: "compute_pool",
-  },
-  dataset: {
-    label: "开源数据集",
-    icon: "fa-images",
-    empty: "暂无数据集资源",
-    sourceType: "dataset",
-  },
-  config: {
-    label: "配置市场",
-    icon: "fa-sliders",
-    empty: "暂无配置资源",
-    sourceType: "recipe",
-  },
+const KIND_META: Record<MarketplaceKind, { label: string; icon: string; empty: string; emptyHint: string }> = {
+  model:   { label: "开源模型",   icon: "fa-cubes",    empty: "暂无模型资源",   emptyHint: "分享你的第一个模型到市场" },
+  compute: { label: "算力市场",   icon: "fa-server",   empty: "暂无算力资源",   emptyHint: "分享可用的算力资源" },
+  dataset: { label: "开源数据集", icon: "fa-images",   empty: "暂无数据集资源", emptyHint: "上传你的第一个开源数据集" },
+  config:  { label: "配置市场",   icon: "fa-sliders",  empty: "暂无配置资源",   emptyHint: "分享训练配置或配方" },
 };
 
 const KINDS: MarketplaceKind[] = ["model", "compute", "dataset", "config"];
 
 function splitTags(value: string) {
-  return value
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
+  return value.split(",").map((t) => t.trim()).filter(Boolean);
 }
 
-function AssetCard({
-  asset,
-  onToggleSave,
-  onPublish,
-}: {
+/* ── Asset Card ── */
+function AssetCard({ asset, onToggleSave, onPublish }: {
   asset: MarketplaceAsset;
-  onToggleSave: (asset: MarketplaceAsset) => void;
-  onPublish?: (asset: MarketplaceAsset) => void;
+  onToggleSave: (a: MarketplaceAsset) => void;
+  onPublish?: (a: MarketplaceAsset) => void;
 }) {
   const meta = KIND_META[asset.kind];
   return (
-    <article className="rounded-md border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
-            <i className={`far ${meta.icon}`} aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-sm font-semibold text-foreground">{asset.title}</h3>
-              <span className="rounded-sm bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                {meta.label}
-              </span>
-              {asset.status !== "published" ? (
-                <span className="rounded-sm bg-amber-100 px-2 py-0.5 text-[11px] text-amber-700">
-                  草稿
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-              {asset.summary || asset.description || "暂无简介"}
-            </p>
+    <article className="group flex flex-col rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <i className={`far ${meta.icon} text-base`} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="truncate text-sm font-semibold text-foreground">{asset.title}</h3>
+            <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">{meta.label}</span>
+            {asset.status !== "published" && (
+              <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-400">草稿</span>
+            )}
           </div>
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {asset.summary || asset.description || "暂无简介"}
+          </p>
         </div>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
           title={asset.saved ? "取消保存" : "保存"}
+          className="shrink-0 rounded-lg p-1 text-muted-foreground opacity-0 transition-all hover:bg-[var(--state-hover)] hover:text-foreground group-hover:opacity-100"
           onClick={() => onToggleSave(asset)}
         >
-          <i className={`${asset.saved ? "fas" : "far"} fa-bookmark`} aria-hidden />
-        </Button>
+          <i className={`${asset.saved ? "fas" : "far"} fa-bookmark text-sm`} aria-hidden />
+        </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {(asset.tags || []).slice(0, 5).map((tag) => (
-          <span key={tag} className="rounded-sm border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
-            {tag}
-          </span>
-        ))}
-      </div>
+      {(asset.tags || []).length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {asset.tags.slice(0, 5).map((tag) => (
+            <span key={tag} className="rounded-full bg-primary/8 px-2.5 py-0.5 text-[11px] font-medium text-primary/80">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
 
-      <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+      <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs text-muted-foreground">
         <span className="truncate">{asset.publisher}</span>
-        <span>{asset.downloads} saves</span>
+        <span className="shrink-0">{asset.downloads} saves</span>
       </div>
 
-      {onPublish && asset.status !== "published" ? (
-        <Button type="button" className="mt-4 w-full" size="sm" onClick={() => onPublish(asset)}>
-          <i className="far fa-paper-plane" aria-hidden />
-          发布到市场
+      {onPublish && asset.status !== "published" && (
+        <Button type="button" className="mt-3 w-full" size="sm" onClick={() => onPublish(asset)}>
+          <i className="far fa-paper-plane mr-1.5 text-xs" aria-hidden />发布到市场
         </Button>
-      ) : null}
+      )}
     </article>
   );
 }
 
+/* ── Empty State ── */
+function EmptyState({ icon, title, hint, action }: { icon: string; title: string; hint: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+        <i className={`far ${icon} text-xl text-primary/60`} aria-hidden />
+      </span>
+      <div>
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      </div>
+      {action && (
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* ── Create Resource Sheet ── */
+function CreateResourceSheet({ open, onOpenChange, kind, onSubmit }: {
+  open: boolean; onOpenChange: (v: boolean) => void; kind: MarketplaceKind; onSubmit: (data: { title: string; summary: string; license: string; tags: string; config: string }) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+  const [license, setLicense] = useState("MIT");
+  const [tags, setTags] = useState("");
+  const [config, setConfig] = useState("{\n  \"batch_size\": 16,\n  \"epochs\": 50\n}");
+
+  function handleSubmit() {
+    onSubmit({ title, summary, license, tags, config });
+    setTitle(""); setSummary(""); setTags("");
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full max-w-md p-6 gap-5">
+        <SheetHeader>
+          <SheetTitle>上传 / 保存资源</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="res-title" className="text-xs font-medium text-muted-foreground">{KIND_META[kind].label}名称</label>
+            <Input id="res-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${KIND_META[kind].label}名称`} className="h-10 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="res-summary" className="text-xs font-medium text-muted-foreground">简介</label>
+            <Textarea id="res-summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="简介" className="bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="res-license" className="text-xs font-medium text-muted-foreground">许可证</label>
+            <Input id="res-license" value={license} onChange={(e) => setLicense(e.target.value)} placeholder="许可证" className="h-10 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="res-tags" className="text-xs font-medium text-muted-foreground">标签</label>
+            <Input id="res-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="标签，用英文逗号分隔" className="h-10 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+          </div>
+          {kind === "config" && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="res-config" className="text-xs font-medium text-muted-foreground">配置 JSON</label>
+              <Textarea id="res-config" value={config} onChange={(e) => setConfig(e.target.value)} className="min-h-32 font-mono text-xs bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+            </div>
+          )}
+          <Button type="button" onClick={handleSubmit} disabled={!title.trim()} className="mt-2">
+            <i className="far fa-save mr-1.5 text-xs" aria-hidden />保存为草稿
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ── Create Thread Sheet ── */
+function CreateThreadSheet({ open, onOpenChange, onSubmit }: {
+  open: boolean; onOpenChange: (v: boolean) => void; onSubmit: (data: { title: string; body: string }) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+
+  function handleSubmit() {
+    onSubmit({ title, body });
+    setTitle(""); setBody("");
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full max-w-md p-6 gap-5">
+        <SheetHeader>
+          <SheetTitle>发布讨论</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="thread-title" className="text-xs font-medium text-muted-foreground">讨论标题</label>
+            <Input id="thread-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="讨论标题" className="h-10 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="thread-body" className="text-xs font-medium text-muted-foreground">内容</label>
+            <Textarea id="thread-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder="描述问题、经验或资源使用反馈" className="min-h-32 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
+          </div>
+          <Button type="button" onClick={handleSubmit} disabled={!title.trim() || !body.trim()} className="mt-2">
+            <i className="far fa-comment mr-1.5 text-xs" aria-hidden />发布到社区
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ── Main Page ── */
 export function MarketplacePage() {
   const [activeKind, setActiveKind] = useState<MarketplaceKind>("model");
   const [query, setQuery] = useState("");
@@ -133,17 +209,8 @@ export function MarketplacePage() {
   const [mine, setMine] = useState<MarketplaceAsset[]>([]);
   const [threads, setThreads] = useState<CommunityThread[]>([]);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({
-    title: "",
-    summary: "",
-    license: "MIT",
-    tags: "",
-    config: "{\n  \"batch_size\": 16,\n  \"epochs\": 50\n}",
-  });
-  const [threadForm, setThreadForm] = useState({
-    title: "",
-    body: "",
-  });
+  const [resourceSheetOpen, setResourceSheetOpen] = useState(false);
+  const [threadSheetOpen, setThreadSheetOpen] = useState(false);
 
   const filteredMine = useMemo(() => mine.filter((item) => item.kind === activeKind), [activeKind, mine]);
 
@@ -160,277 +227,181 @@ export function MarketplacePage() {
       setThreads(threadRows);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "加载市场失败");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }, [activeKind, query]);
 
-  useEffect(() => {
-    startTransition(() => {
-      void refresh();
-    });
-  }, [refresh]);
+  useEffect(() => { startTransition(() => { void refresh(); }); }, [refresh]);
 
   async function toggleSave(asset: MarketplaceAsset) {
     try {
-      if (asset.saved) {
-        await unsaveMarketplaceAsset(asset.id);
-      } else {
-        await saveMarketplaceAsset(asset.id);
-      }
+      if (asset.saved) { await unsaveMarketplaceAsset(asset.id); }
+      else { await saveMarketplaceAsset(asset.id); }
       await refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "保存失败");
-    }
+    } catch (err) { toast.error(err instanceof Error ? err.message : "保存失败"); }
   }
 
-  async function publish(asset: MarketplaceAsset) {
-    try {
-      await publishMarketplaceAsset(asset.id);
-      toast.success("已发布到市场");
-      await refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "发布失败");
-    }
+  async function publishAsset(asset: MarketplaceAsset) {
+    try { await publishMarketplaceAsset(asset.id); toast.success("已发布到市场"); await refresh(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "发布失败"); }
   }
 
-  async function createAsset() {
+  async function handleCreateResource(data: { title: string; summary: string; license: string; tags: string; config: string }) {
     let config: Record<string, unknown> | undefined;
-    if (activeKind === "config" && form.config.trim()) {
-      try {
-        config = JSON.parse(form.config) as Record<string, unknown>;
-      } catch {
-        toast.error("配置 JSON 格式不正确");
-        return;
-      }
+    if (activeKind === "config" && data.config.trim()) {
+      try { config = JSON.parse(data.config) as Record<string, unknown>; }
+      catch { toast.error("配置 JSON 格式不正确"); return; }
     }
     try {
-      await createMarketplaceAsset({
-        kind: activeKind,
-        title: form.title,
-        summary: form.summary,
-        license: form.license,
-        tags: splitTags(form.tags),
-        source_type: KIND_META[activeKind].sourceType,
-        config,
-      });
+      await createMarketplaceAsset({ kind: activeKind, title: data.title, summary: data.summary, license: data.license, tags: splitTags(data.tags), source_type: "model", config });
       toast.success("已保存为草稿");
-      setForm((prev) => ({ ...prev, title: "", summary: "", tags: "" }));
+      setResourceSheetOpen(false);
       await refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "保存失败");
-    }
+    } catch (err) { toast.error(err instanceof Error ? err.message : "保存失败"); }
   }
 
-  async function createThread() {
+  async function handleCreateThread(data: { title: string; body: string }) {
     try {
-      await createCommunityThread({
-        title: threadForm.title,
-        body: threadForm.body,
-        category: activeKind,
-      });
+      await createCommunityThread({ title: data.title, body: data.body, category: activeKind });
       toast.success("讨论已发布");
-      setThreadForm({ title: "", body: "" });
+      setThreadSheetOpen(false);
       await refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "发布讨论失败");
-    }
+    } catch (err) { toast.error(err instanceof Error ? err.message : "发布讨论失败"); }
   }
+
+  const meta = KIND_META[activeKind];
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <ScrollAreaFill className="min-h-0 flex-1 bg-muted/20">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 md:px-8">
-          <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <ScrollAreaFill className="min-h-0 flex-1">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 md:px-8">
+          {/* ── Header ── */}
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-foreground">资源市场</h1>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 浏览开源模型、算力、数据集和训练配置，也可以保存草稿并发布自己的资源。
               </p>
             </div>
-            <div className="flex min-w-0 gap-2">
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索资源"
-                className="w-56"
-              />
-              <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading}>
-                <i className="far fa-rotate" aria-hidden />
-                刷新
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <i className="far fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none" aria-hidden />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="搜索资源"
+                  className="h-9 w-44 pl-9 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+                />
+              </div>
+              <Button type="button" size="toolbar" onClick={() => setResourceSheetOpen(true)}>
+                <i className="far fa-cloud-upload mr-1.5 text-xs" aria-hidden />上传资源
+              </Button>
+              <Button type="button" variant="outline" size="toolbar" onClick={() => setThreadSheetOpen(true)}>
+                <i className="far fa-comments mr-1.5 text-xs" aria-hidden />发起讨论
               </Button>
             </div>
           </header>
 
+          {/* ── Tab pills ── */}
           <div className="flex flex-wrap gap-2">
             {KINDS.map((kind) => {
-              const meta = KIND_META[kind];
+              const m = KIND_META[kind];
+              const active = activeKind === kind;
               return (
-                <Button
+                <button
                   key={kind}
                   type="button"
-                  variant={activeKind === kind ? "default" : "outline"}
-                  className="gap-2"
                   onClick={() => setActiveKind(kind)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                  )}
                 >
-                  <i className={`far ${meta.icon}`} aria-hidden />
-                  {meta.label}
-                </Button>
+                  <i className={`far ${m.icon} text-xs`} aria-hidden />
+                  {m.label}
+                </button>
               );
             })}
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <main className="flex min-w-0 flex-col gap-6">
-              <section>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-foreground">{KIND_META[activeKind].label}</h2>
-                  <span className="text-xs text-muted-foreground">{assets.length} items</span>
-                </div>
-                {assets.length === 0 ? (
-                  <div className="rounded-md border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                    {KIND_META[activeKind].empty}
-                  </div>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {assets.map((asset) => (
-                      <AssetCard
-                        key={asset.id}
-                        asset={asset}
-                        onToggleSave={(item) => {
-                          void toggleSave(item);
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
+          {/* ── Market Assets Grid ── */}
+          <section>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">{meta.label}</h2>
+              <span className="text-xs text-muted-foreground">{assets.length} items</span>
+            </div>
+            {loading && assets.length === 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="h-44 animate-pulse rounded-xl bg-[var(--surface-container)]" />
+                ))}
+              </div>
+            ) : assets.length === 0 ? (
+              <EmptyState icon={meta.icon} title={meta.empty} hint={meta.emptyHint}
+                action={{ label: "上传资源", onClick: () => setResourceSheetOpen(true) }} />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {assets.map((asset) => (
+                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} />
+                ))}
+              </div>
+            )}
+          </section>
 
-              <section>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-foreground">我的资源</h2>
-                  <span className="text-xs text-muted-foreground">{filteredMine.length} drafts/public</span>
-                </div>
-                {filteredMine.length === 0 ? (
-                  <div className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
-                    当前分区还没有你的资源草稿。
-                  </div>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {filteredMine.map((asset) => (
-                      <AssetCard
-                        key={asset.id}
-                        asset={asset}
-                        onToggleSave={(item) => {
-                          void toggleSave(item);
-                        }}
-                        onPublish={(item) => {
-                          void publish(item);
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
+          {/* ── My Resources ── */}
+          <section>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">我的资源</h2>
+              <span className="text-xs text-muted-foreground">{filteredMine.length} drafts/public</span>
+            </div>
+            {filteredMine.length === 0 ? (
+              <EmptyState icon="fa-box-archive" title="暂无你的资源" hint="上传第一个资源到市场吧"
+                action={{ label: "上传资源", onClick: () => setResourceSheetOpen(true) }} />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredMine.map((asset) => (
+                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} onPublish={(a) => { void publishAsset(a); }} />
+                ))}
+              </div>
+            )}
+          </section>
 
-              <section>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-foreground">用户讨论社区</h2>
-                  <span className="text-xs text-muted-foreground">{threads.length} threads</span>
-                </div>
-                <div className="grid gap-3">
-                  {threads.slice(0, 8).map((thread) => (
-                    <article key={thread.id} className="rounded-md border border-border bg-card p-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            "rounded-sm px-2 py-0.5 text-[11px]",
-                            thread.category === activeKind
-                              ? "bg-primary/10 text-primary"
-                              : "bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {thread.category}
-                        </span>
-                        <h3 className="text-sm font-semibold text-foreground">{thread.title}</h3>
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{thread.body}</p>
-                      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{thread.author}</span>
-                        <span>{thread.reply_count} replies</span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            </main>
-
-            <aside className="flex min-w-0 flex-col gap-4">
-              <section className="rounded-md border border-border bg-card p-4">
-                <h2 className="text-sm font-semibold text-foreground">上传 / 保存资源</h2>
-                <div className="mt-4 grid gap-3">
-                  <Input
-                    value={form.title}
-                    onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                    placeholder={`${KIND_META[activeKind].label}名称`}
-                  />
-                  <Textarea
-                    value={form.summary}
-                    onChange={(event) => setForm((prev) => ({ ...prev, summary: event.target.value }))}
-                    placeholder="简介"
-                  />
-                  <Input
-                    value={form.license}
-                    onChange={(event) => setForm((prev) => ({ ...prev, license: event.target.value }))}
-                    placeholder="许可证"
-                  />
-                  <Input
-                    value={form.tags}
-                    onChange={(event) => setForm((prev) => ({ ...prev, tags: event.target.value }))}
-                    placeholder="标签，用英文逗号分隔"
-                  />
-                  {activeKind === "config" ? (
-                    <Textarea
-                      value={form.config}
-                      className="min-h-32 font-mono text-xs"
-                      onChange={(event) => setForm((prev) => ({ ...prev, config: event.target.value }))}
-                    />
-                  ) : null}
-                  <Button type="button" onClick={() => void createAsset()} disabled={!form.title.trim()}>
-                    <i className="far fa-save" aria-hidden />
-                    保存为草稿
-                  </Button>
-                </div>
-              </section>
-
-              <section className="rounded-md border border-border bg-card p-4">
-                <h2 className="text-sm font-semibold text-foreground">发布讨论</h2>
-                <div className="mt-4 grid gap-3">
-                  <Input
-                    value={threadForm.title}
-                    onChange={(event) => setThreadForm((prev) => ({ ...prev, title: event.target.value }))}
-                    placeholder="讨论标题"
-                  />
-                  <Textarea
-                    value={threadForm.body}
-                    onChange={(event) => setThreadForm((prev) => ({ ...prev, body: event.target.value }))}
-                    placeholder="描述问题、经验或资源使用反馈"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void createThread()}
-                    disabled={!threadForm.title.trim() || !threadForm.body.trim()}
-                  >
-                    <i className="far fa-comment" aria-hidden />
-                    发布到社区
-                  </Button>
-                </div>
-              </section>
-            </aside>
-          </div>
+          {/* ── Community Threads ── */}
+          <section>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">用户讨论社区</h2>
+              <span className="text-xs text-muted-foreground">{threads.length} threads</span>
+            </div>
+            {threads.length === 0 ? (
+              <EmptyState icon="fa-comments" title="暂无讨论" hint="发起第一个社区讨论吧"
+                action={{ label: "发起讨论", onClick: () => setThreadSheetOpen(true) }} />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {threads.slice(0, 8).map((thread) => (
+                  <article key={thread.id} className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={cn(
+                        "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                        thread.category === activeKind ? "bg-primary/15 text-primary" : "bg-[var(--surface-container-high)] text-muted-foreground",
+                      )}>{thread.category}</span>
+                      <h3 className="text-sm font-semibold text-foreground">{thread.title}</h3>
+                    </div>
+                    <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{thread.body}</p>
+                    <div className="mt-auto flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-white/[0.06]">
+                      <span>{thread.author}</span>
+                      <span><i className="far fa-comment mr-1 text-[10px]" aria-hidden />{thread.reply_count} replies</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </ScrollAreaFill>
+
+      <CreateResourceSheet open={resourceSheetOpen} onOpenChange={setResourceSheetOpen} kind={activeKind} onSubmit={(d) => { void handleCreateResource(d); }} />
+      <CreateThreadSheet open={threadSheetOpen} onOpenChange={setThreadSheetOpen} onSubmit={(d) => { void handleCreateThread(d); }} />
     </div>
   );
 }
