@@ -12,8 +12,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.copilot.llm import llm_status, test_llm_connection
-from app.copilot.runner import run_approval_resume, run_message_turn, stream_sse_events
 from app.database import get_db
 from app.db_models import CopilotSession, User
 from app.dependencies import get_current_user
@@ -62,6 +60,8 @@ def get_llm_status(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     _check_enabled()
+    from app.copilot.llm import llm_status  # lazy: langchain +28 MB
+
     return {"ok": True, "data": llm_status()}
 
 
@@ -71,6 +71,8 @@ async def post_llm_test(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     _check_enabled()
+    from app.copilot.llm import test_llm_connection  # lazy: langchain +28 MB
+
     result = await test_llm_connection(provider=body.provider, model=body.model)
     return {"ok": result.get("ok", False), "data": result}
 
@@ -125,6 +127,8 @@ async def post_message(
     if sess.status == "waiting_approval":
         raise HTTPException(status_code=409, detail="请先处理待审批操作")
 
+    from app.copilot.runner import run_message_turn  # lazy: langgraph +28 MB
+
     try:
         result = run_message_turn(db, user, sess, body.content.strip())
     except RuntimeError as exc:
@@ -151,6 +155,8 @@ async def post_message_stream(
 
     def sink(ev: dict) -> None:
         events.append(ev)
+
+    from app.copilot.runner import run_message_turn, stream_sse_events  # lazy
 
     try:
         result = run_message_turn(db, user, sess, body.content.strip(), event_sink=sink)
@@ -183,6 +189,8 @@ async def approve_action(
     pending = sess_service.get_pending_action(db, session_id)
     if not pending or pending.id != body.action_id:
         raise HTTPException(status_code=404, detail="待审批操作不存在")
+
+    from app.copilot.runner import run_approval_resume  # lazy: langgraph +28 MB
 
     try:
         result = await run_approval_resume(
