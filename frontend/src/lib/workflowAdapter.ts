@@ -100,14 +100,14 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
         i === 0
           ? INPUT_ID
           : workflowStepNodeId(
-              spec.steps[i - 1]?.name || String(i - 1),
-              i - 1,
-            );
+            spec.steps[i - 1]?.name || String(i - 1),
+            i - 1,
+          );
       edges.push({ id: `e-${prev}-${id}`, source: prev, target: id });
     });
     const last = workflowStepNodeId(
       spec.steps[spec.steps.length - 1]?.name ||
-        String(spec.steps.length - 1),
+      String(spec.steps.length - 1),
       spec.steps.length - 1,
     );
     edges.push({ id: `e-${last}-out`, source: last, target: OUTPUT_ID });

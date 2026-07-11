@@ -239,30 +239,30 @@ export function ProjectSidebar({
 
       <ScrollAreaFill className={cn(pe.sidebarNav, "p-2.5 md:p-3")}>
         <nav className="flex flex-col gap-4">
-        <NavSection
-          title={t("sidebar.sections.data")}
-          items={DATA_NAV}
-          active={active}
-          projectSlug={projectSlug}
-          routeQuery={routeQuery}
-          datasetImageCount={datasetImageCount}
-        />
-        <NavSection
-          title={t("sidebar.sections.model")}
-          items={MODEL_NAV}
-          active={active}
-          projectSlug={projectSlug}
-          routeQuery={routeQuery}
-          datasetImageCount={datasetImageCount}
-        />
-        <NavSection
-          title={t("sidebar.sections.deploy")}
-          items={DEPLOY_NAV}
-          active={active}
-          projectSlug={projectSlug}
-          routeQuery={routeQuery}
-          datasetImageCount={datasetImageCount}
-        />
+          <NavSection
+            title={t("sidebar.sections.data")}
+            items={DATA_NAV}
+            active={active}
+            projectSlug={projectSlug}
+            routeQuery={routeQuery}
+            datasetImageCount={datasetImageCount}
+          />
+          <NavSection
+            title={t("sidebar.sections.model")}
+            items={MODEL_NAV}
+            active={active}
+            projectSlug={projectSlug}
+            routeQuery={routeQuery}
+            datasetImageCount={datasetImageCount}
+          />
+          <NavSection
+            title={t("sidebar.sections.deploy")}
+            items={DEPLOY_NAV}
+            active={active}
+            projectSlug={projectSlug}
+            routeQuery={routeQuery}
+            datasetImageCount={datasetImageCount}
+          />
         </nav>
       </ScrollAreaFill>
     </>

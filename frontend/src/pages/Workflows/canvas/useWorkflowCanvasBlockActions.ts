@@ -105,12 +105,12 @@ export function useWorkflowCanvasBlockActions({
             newId,
           })
           : addWorkflowBlockAt(n, e, {
-              type: block.type,
-              label: block.label,
-              position,
-              connectFrom: pending.nodeId,
-              newId,
-            });
+            type: block.type,
+            label: block.label,
+            position,
+            connectFrom: pending.nodeId,
+            newId,
+          });
       if (!next) return;
 
       const wiredEdges = isEdgeSplit

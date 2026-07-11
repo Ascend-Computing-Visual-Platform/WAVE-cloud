@@ -415,7 +415,7 @@ export function DatasetAnalyticsView({
             {t("analytics.retry")}
           </M3Button>
         </div>
-      </div>
+      </div >
     );
   }
 
@@ -430,7 +430,7 @@ export function DatasetAnalyticsView({
             {t("analytics.generateReport")}
           </M3Button>
         </div>
-      </div>
+      </div >
     );
   }
 

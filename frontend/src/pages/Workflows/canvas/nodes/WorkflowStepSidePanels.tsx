@@ -47,36 +47,36 @@ export function WorkflowStepInputsSidePanel({
       </div>
       <ScrollAreaFill className="max-h-[400px] min-h-0 flex-1">
         <div className="px-4 pb-4 pt-2">
-        <button
-          type="button"
-          data-walkthrough="inputs-section-$inputs"
-          data-collapsed={inputsCollapsed ? "true" : "false"}
-          className="flex w-full items-center gap-2 py-1 text-left"
-          onClick={() => setInputsCollapsed((v) => !v)}
-        >
-          <i className="far fa-circle-down fa-fw text-xs text-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">inputs</span>
-          <i
-            className={cn(
-              "far fa-chevron-down fa-fw text-xs text-muted-foreground transition-transform",
-              inputsCollapsed && "-rotate-90",
-            )}
-            aria-hidden
-          />
-        </button>
-        {!inputsCollapsed ? (
-          <div className="ml-5 mt-2 flex flex-col gap-3">
-            {grouped.workflow.length > 0 ? (
-              <RefGroup title={t("workflowInputs")} items={grouped.workflow} />
-            ) : null}
-            {grouped.upstream.length > 0 ? (
-              <RefGroup title={t("upstreamOutputs")} items={grouped.upstream} />
-            ) : null}
-            {refs.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">{t("noInputRefs")}</p>
-            ) : null}
-          </div>
-        ) : null}
+          <button
+            type="button"
+            data-walkthrough="inputs-section-$inputs"
+            data-collapsed={inputsCollapsed ? "true" : "false"}
+            className="flex w-full items-center gap-2 py-1 text-left"
+            onClick={() => setInputsCollapsed((v) => !v)}
+          >
+            <i className="far fa-circle-down fa-fw text-xs text-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">inputs</span>
+            <i
+              className={cn(
+                "far fa-chevron-down fa-fw text-xs text-muted-foreground transition-transform",
+                inputsCollapsed && "-rotate-90",
+              )}
+              aria-hidden
+            />
+          </button>
+          {!inputsCollapsed ? (
+            <div className="ml-5 mt-2 flex flex-col gap-3">
+              {grouped.workflow.length > 0 ? (
+                <RefGroup title={t("workflowInputs")} items={grouped.workflow} />
+              ) : null}
+              {grouped.upstream.length > 0 ? (
+                <RefGroup title={t("upstreamOutputs")} items={grouped.upstream} />
+              ) : null}
+              {refs.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">{t("noInputRefs")}</p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </ScrollAreaFill>
     </div>

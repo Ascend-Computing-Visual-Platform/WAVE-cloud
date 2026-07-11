@@ -201,9 +201,9 @@ export function useWorkflowCanvasConnect({
         event instanceof MouseEvent
           ? { x: event.clientX, y: event.clientY }
           : {
-              x: event.changedTouches[0]?.clientX ?? 0,
-              y: event.changedTouches[0]?.clientY ?? 0,
-            };
+            x: event.changedTouches[0]?.clientX ?? 0,
+            y: event.changedTouches[0]?.clientY ?? 0,
+          };
       placeGhost(screenToFlowPosition(client), source);
     },
     [placeGhost, screenToFlowPosition],

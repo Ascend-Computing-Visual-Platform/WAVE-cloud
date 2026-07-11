@@ -79,10 +79,10 @@ export function reassignBatchLabeler(
   const newBatches = current.batches.map((b, i) =>
     i === batchIndex
       ? {
-          ...b,
-          labeler,
-          assignedAt: new Date().toISOString(),
-        }
+        ...b,
+        labeler,
+        assignedAt: new Date().toISOString(),
+      }
       : b,
   );
 
@@ -145,11 +145,11 @@ export function assignBatchToAnnotating(
   const newBatches = current.batches.map((b, i) =>
     i === batchIndex
       ? {
-          ...b,
-          status: "annotating" as const,
-          labeler,
-          assignedAt: new Date().toISOString(),
-        }
+        ...b,
+        status: "annotating" as const,
+        labeler,
+        assignedAt: new Date().toISOString(),
+      }
       : b,
   );
 

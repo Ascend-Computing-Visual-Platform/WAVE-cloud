@@ -68,18 +68,18 @@ export function WorkflowRunOutput({
 
       <ScrollAreaFill className="min-h-0 flex-1">
         <div className="p-4">
-        {lastResult ? (
-          <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
-            {JSON.stringify(lastResult, null, 2)}
-          </pre>
-        ) : (
-          <div className="flex h-full min-h-30 items-center justify-center text-sm text-muted-foreground">
-            <button type="button" className="hover:text-primary hover:underline" onClick={onTestRun}>
-              {t("testWorkflow")}
-            </button>{" "}
-            {t("toSeeOutputHere")}
-          </div>
-        )}
+          {lastResult ? (
+            <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
+              {JSON.stringify(lastResult, null, 2)}
+            </pre>
+          ) : (
+            <div className="flex h-full min-h-30 items-center justify-center text-sm text-muted-foreground">
+              <button type="button" className="hover:text-primary hover:underline" onClick={onTestRun}>
+                {t("testWorkflow")}
+              </button>{" "}
+              {t("toSeeOutputHere")}
+            </div>
+          )}
         </div>
       </ScrollAreaFill>
     </div>

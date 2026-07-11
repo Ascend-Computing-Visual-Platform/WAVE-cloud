@@ -369,295 +369,295 @@ export function VersionsGenerateView({
 
           <div className="min-w-0 flex-1">
             {showWizard ? (
-                <Card className="gap-0 overflow-hidden rounded-lg border-0 p-0 shadow-none">
-                  <CardHeader className="px-4 pt-5 pb-6 sm:px-6 sm:pt-6">
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      {t("versionsPage.createNewVersion")}
-                      <Badge variant="secondary" className="gap-1.5">
-                        <i className="far fa-coins" aria-hidden />
-                        {t("versionsPage.usesCredits")}
-                      </Badge>
-                    </CardTitle>
-                    <InputField
-                      id="versionName"
-                      label={t("versionsPage.versionNameLabel")}
-                      value={versionName}
-                      maxLength={50}
-                      placeholder={defaultVersionName()}
-                      fieldClassName="mt-6 max-w-lg"
-                      onChange={(e) => setVersionName(e.target.value)}
-                    />
-                  </CardHeader>
+              <Card className="gap-0 overflow-hidden rounded-lg border-0 p-0 shadow-none">
+                <CardHeader className="px-4 pt-5 pb-6 sm:px-6 sm:pt-6">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    {t("versionsPage.createNewVersion")}
+                    <Badge variant="secondary" className="gap-1.5">
+                      <i className="far fa-coins" aria-hidden />
+                      {t("versionsPage.usesCredits")}
+                    </Badge>
+                  </CardTitle>
+                  <InputField
+                    id="versionName"
+                    label={t("versionsPage.versionNameLabel")}
+                    value={versionName}
+                    maxLength={50}
+                    placeholder={defaultVersionName()}
+                    fieldClassName="mt-6 max-w-lg"
+                    onChange={(e) => setVersionName(e.target.value)}
+                  />
+                </CardHeader>
 
-                  <VersionWizardSection
-                    step="images"
-                    number={1}
-                    title={t("versionsPage.sourceImages")}
-                    done={confirmedSteps.has("images")}
-                    collapsed={expandedStep !== "images"}
-                    onEdit={() => goToStep("images")}
-                    onCollapse={() => setExpandedStep(null)}
-                    expandable={
-                      hasImages ? (
-                        <>
-                          <WizardSummaryItem label={t("versionsPage.images")} value={imageCount} />
-                          <WizardSummaryItem label={t("versionsPage.classes")} value={classCount} />
-                          {unannotatedCount > 0 ? (
-                            <WizardSummaryItem
-                              label={t("versionsPage.unannotated")}
-                              value={unannotatedCount}
-                              warn
-                            />
-                          ) : null}
-                        </>
-                      ) : undefined
-                    }
-                  >
-                    <div className="mb-3 flex items-center justify-between text-sm">
-                      <span>{t("versionsPage.imageCount", { count: imageCount })}</span>
-                      <Button variant="link" size="xs" className="h-auto p-0" asChild>
-                        <Link to={`${base}/dataset${ws}`}>{t("versionsPage.viewAllImages")}</Link>
-                      </Button>
-                    </div>
-                    <ScrollAreaX>
-                      <div className="flex gap-2 pb-2">
-                        {dataset.images.slice(0, 12).map((img) => (
-                          <span
-                            key={img.id}
-                            className="block size-[4.5rem] shrink-0 overflow-hidden rounded-md border border-border bg-muted"
-                          >
-                            <img src={img.previewUrl} alt={img.name} title={img.name} className="size-full object-cover" />
-                          </span>
-                        ))}
-                      </div>
-                    </ScrollAreaX>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
-                        {t("versionsPage.continue")}
-                      </Button>
-                      <Button type="button" variant="secondary" size="toolbar" className="gap-2" asChild>
-                        <Link to={`${base}/upload${ws}`}>
-                          <i className="far fa-plus" aria-hidden />
-                          {t("versionsPage.addMoreImages")}
-                        </Link>
-                      </Button>
-                    </div>
-                  </VersionWizardSection>
-
-                  <VersionWizardSection
-                    step="splits"
-                    number={2}
-                    title={t("versionsPage.trainTestSplit")}
-                    done={confirmedSteps.has("splits")}
-                    collapsed={expandedStep !== "splits"}
-                    onEdit={() => goToStep("splits")}
-                    onCollapse={() => setExpandedStep(null)}
-                    expandable={
+                <VersionWizardSection
+                  step="images"
+                  number={1}
+                  title={t("versionsPage.sourceImages")}
+                  done={confirmedSteps.has("images")}
+                  collapsed={expandedStep !== "images"}
+                  onEdit={() => goToStep("images")}
+                  onCollapse={() => setExpandedStep(null)}
+                  expandable={
+                    hasImages ? (
                       <>
-                        <WizardSummaryItem
-                          label={t("versionsPage.trainingSet")}
-                          value={t("versionsPage.imageCount", { count: trainCount })}
-                        />
-                        <WizardSummaryItem
-                          label={t("versionsPage.validationSet")}
-                          value={t("versionsPage.imageCount", { count: validCount })}
-                        />
-                        <WizardSummaryItem
-                          label={t("versionsPage.testingSet")}
-                          value={t("versionsPage.imageCount", { count: testCount })}
-                        />
+                        <WizardSummaryItem label={t("versionsPage.images")} value={imageCount} />
+                        <WizardSummaryItem label={t("versionsPage.classes")} value={classCount} />
+                        {unannotatedCount > 0 ? (
+                          <WizardSummaryItem
+                            label={t("versionsPage.unannotated")}
+                            value={unannotatedCount}
+                            warn
+                          />
+                        ) : null}
                       </>
-                    }
-                  >
-                    <SplitDisplay trainCount={trainCount} validCount={validCount} testCount={testCount} />
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("images")}>
-                        {t("versionsPage.back")}
-                      </Button>
-                      <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
-                        {t("versionsPage.continue")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="toolbar"
-                        className="ml-auto gap-2"
-                        onClick={() => setRebalanceOpen(true)}
-                      >
-                        <i className="far fa-balance-scale-right" aria-hidden />
-                        {t("versionsPage.rebalance")}
-                      </Button>
+                    ) : undefined
+                  }
+                >
+                  <div className="mb-3 flex items-center justify-between text-sm">
+                    <span>{t("versionsPage.imageCount", { count: imageCount })}</span>
+                    <Button variant="link" size="xs" className="h-auto p-0" asChild>
+                      <Link to={`${base}/dataset${ws}`}>{t("versionsPage.viewAllImages")}</Link>
+                    </Button>
+                  </div>
+                  <ScrollAreaX>
+                    <div className="flex gap-2 pb-2">
+                      {dataset.images.slice(0, 12).map((img) => (
+                        <span
+                          key={img.id}
+                          className="block size-[4.5rem] shrink-0 overflow-hidden rounded-md border border-border bg-muted"
+                        >
+                          <img src={img.previewUrl} alt={img.name} title={img.name} className="size-full object-cover" />
+                        </span>
+                      ))}
                     </div>
-                  </VersionWizardSection>
+                  </ScrollAreaX>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
+                      {t("versionsPage.continue")}
+                    </Button>
+                    <Button type="button" variant="secondary" size="toolbar" className="gap-2" asChild>
+                      <Link to={`${base}/upload${ws}`}>
+                        <i className="far fa-plus" aria-hidden />
+                        {t("versionsPage.addMoreImages")}
+                      </Link>
+                    </Button>
+                  </div>
+                </VersionWizardSection>
 
-                  <VersionWizardSection
-                    step="preprocessing"
-                    number={3}
-                    title={t("versionsPage.preprocessing")}
-                    done={confirmedSteps.has("preprocessing")}
-                    collapsed={expandedStep !== "preprocessing"}
-                    onEdit={() => goToStep("preprocessing")}
-                    onCollapse={() => setExpandedStep(null)}
-                    expandable={
+                <VersionWizardSection
+                  step="splits"
+                  number={2}
+                  title={t("versionsPage.trainTestSplit")}
+                  done={confirmedSteps.has("splits")}
+                  collapsed={expandedStep !== "splits"}
+                  onEdit={() => goToStep("splits")}
+                  onCollapse={() => setExpandedStep(null)}
+                  expandable={
+                    <>
+                      <WizardSummaryItem
+                        label={t("versionsPage.trainingSet")}
+                        value={t("versionsPage.imageCount", { count: trainCount })}
+                      />
+                      <WizardSummaryItem
+                        label={t("versionsPage.validationSet")}
+                        value={t("versionsPage.imageCount", { count: validCount })}
+                      />
+                      <WizardSummaryItem
+                        label={t("versionsPage.testingSet")}
+                        value={t("versionsPage.imageCount", { count: testCount })}
+                      />
+                    </>
+                  }
+                >
+                  <SplitDisplay trainCount={trainCount} validCount={validCount} testCount={testCount} />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("images")}>
+                      {t("versionsPage.back")}
+                    </Button>
+                    <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
+                      {t("versionsPage.continue")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="toolbar"
+                      className="ml-auto gap-2"
+                      onClick={() => setRebalanceOpen(true)}
+                    >
+                      <i className="far fa-balance-scale-right" aria-hidden />
+                      {t("versionsPage.rebalance")}
+                    </Button>
+                  </div>
+                </VersionWizardSection>
+
+                <VersionWizardSection
+                  step="preprocessing"
+                  number={3}
+                  title={t("versionsPage.preprocessing")}
+                  done={confirmedSteps.has("preprocessing")}
+                  collapsed={expandedStep !== "preprocessing"}
+                  onEdit={() => goToStep("preprocessing")}
+                  onCollapse={() => setExpandedStep(null)}
+                  expandable={
+                    <>
+                      {preprocessingSteps.map((step) => {
+                        const config = getPreprocessingConfig(step.type);
+                        return (
+                          <WizardSummaryItem
+                            key={step.id}
+                            label={config?.label ?? step.type}
+                            value={preprocessingSummary(step)}
+                          />
+                        );
+                      })}
+                    </>
+                  }
+                >
+                  <div className="mb-4 flex flex-col gap-1">
+                    {preprocessingSteps.map((step) => {
+                      const config = getPreprocessingConfig(step.type);
+                      return (
+                        <div key={step.id} className="flex items-center gap-3 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium">{config?.label ?? step.type}</p>
+                            <p className="text-sm text-muted-foreground">{preprocessingSummary(step)}</p>
+                          </div>
+                          <Button type="button" variant="link" size="xs" onClick={openPreprocessingDialog}>
+                            {t("versionsPage.edit")}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="toolbar"
+                      className="w-full gap-2"
+                      onClick={openPreprocessingDialog}
+                    >
+                      <i className="far fa-plus" aria-hidden />
+                      {t("versionsPage.addPreprocessing")}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("splits")}>
+                      {t("versionsPage.back")}
+                    </Button>
+                    <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
+                      {t("versionsPage.continue")}
+                    </Button>
+                  </div>
+                </VersionWizardSection>
+
+                <VersionWizardSection
+                  step="augmentation"
+                  number={4}
+                  title={t("versionsPage.augmentation")}
+                  done={confirmedSteps.has("augmentation")}
+                  collapsed={expandedStep !== "augmentation"}
+                  onEdit={() => goToStep("augmentation")}
+                  onCollapse={() => setExpandedStep(null)}
+                  expandable={
+                    augmentationSteps.length === 0 ? (
+                      <WizardSummaryItem label={t("versionsPage.turnedOff")} value="" />
+                    ) : (
                       <>
-                        {preprocessingSteps.map((step) => {
-                          const config = getPreprocessingConfig(step.type);
+                        {augmentationSteps.map((step) => {
+                          const config = getAugmentationConfig(step.type);
                           return (
                             <WizardSummaryItem
                               key={step.id}
                               label={config?.label ?? step.type}
-                              value={preprocessingSummary(step)}
+                              value={augSummaryText(step)}
                             />
                           );
                         })}
                       </>
-                    }
-                  >
-                    <div className="mb-4 flex flex-col gap-1">
-                      {preprocessingSteps.map((step) => {
-                        const config = getPreprocessingConfig(step.type);
-                        return (
-                          <div key={step.id} className="flex items-center gap-3 py-2">
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium">{config?.label ?? step.type}</p>
-                              <p className="text-sm text-muted-foreground">{preprocessingSummary(step)}</p>
-                            </div>
-                            <Button type="button" variant="link" size="xs" onClick={openPreprocessingDialog}>
-                              {t("versionsPage.edit")}
-                            </Button>
+                    )
+                  }
+                >
+                  <div className="mb-4 flex flex-col gap-1">
+                    {augmentationSteps.map((step) => {
+                      const config = getAugmentationConfig(step.type);
+                      return (
+                        <div key={step.id} className="flex items-center gap-3 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium">{config?.label ?? step.type}</p>
+                            <p className="text-sm text-muted-foreground">{augSummaryText(step)}</p>
                           </div>
-                        );
-                      })}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="toolbar"
-                        className="w-full gap-2"
-                        onClick={openPreprocessingDialog}
-                      >
-                        <i className="far fa-plus" aria-hidden />
-                        {t("versionsPage.addPreprocessing")}
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("splits")}>
-                        {t("versionsPage.back")}
-                      </Button>
-                      <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
-                        {t("versionsPage.continue")}
-                      </Button>
-                    </div>
-                  </VersionWizardSection>
+                          <Button type="button" variant="link" size="xs" onClick={openAugmentationDialog}>
+                            {t("versionsPage.edit")}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="toolbar"
+                      className="w-full gap-2"
+                      onClick={openAugmentationDialog}
+                    >
+                      <i className="far fa-plus" aria-hidden />
+                      {t("versionsPage.addAugmentation")}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("preprocessing")}>
+                      {t("versionsPage.back")}
+                    </Button>
+                    <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
+                      {t("versionsPage.continue")}
+                    </Button>
+                  </div>
+                </VersionWizardSection>
 
-                  <VersionWizardSection
-                    step="augmentation"
-                    number={4}
-                    title={t("versionsPage.augmentation")}
-                    done={confirmedSteps.has("augmentation")}
-                    collapsed={expandedStep !== "augmentation"}
-                    onEdit={() => goToStep("augmentation")}
-                    onCollapse={() => setExpandedStep(null)}
-                    expandable={
-                      augmentationSteps.length === 0 ? (
-                        <WizardSummaryItem label={t("versionsPage.turnedOff")} value="" />
-                      ) : (
-                        <>
-                          {augmentationSteps.map((step) => {
-                            const config = getAugmentationConfig(step.type);
-                            return (
-                              <WizardSummaryItem
-                                key={step.id}
-                                label={config?.label ?? step.type}
-                                value={augSummaryText(step)}
-                              />
-                            );
-                          })}
-                        </>
-                      )
-                    }
-                  >
-                    <div className="mb-4 flex flex-col gap-1">
-                      {augmentationSteps.map((step) => {
-                        const config = getAugmentationConfig(step.type);
-                        return (
-                          <div key={step.id} className="flex items-center gap-3 py-2">
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium">{config?.label ?? step.type}</p>
-                              <p className="text-sm text-muted-foreground">{augSummaryText(step)}</p>
-                            </div>
-                            <Button type="button" variant="link" size="xs" onClick={openAugmentationDialog}>
-                              {t("versionsPage.edit")}
-                            </Button>
-                          </div>
-                        );
-                      })}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="toolbar"
-                        className="w-full gap-2"
-                        onClick={openAugmentationDialog}
-                      >
-                        <i className="far fa-plus" aria-hidden />
-                        {t("versionsPage.addAugmentation")}
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("preprocessing")}>
-                        {t("versionsPage.back")}
-                      </Button>
-                      <Button type="button" size="toolbar" onClick={confirmAndGoNext}>
-                        {t("versionsPage.continue")}
-                      </Button>
-                    </div>
-                  </VersionWizardSection>
-
-                  <VersionWizardSection
-                    step="review"
-                    number={5}
-                    isLast
-                    title={
-                      <>
-                        {t("versionsPage.create")}
-                        <Badge variant="secondary" className="ml-2 gap-1">
-                          <i className="far fa-coins" aria-hidden />
-                        </Badge>
-                      </>
-                    }
-                    done={confirmedSteps.has("review")}
-                    collapsed={expandedStep !== "review"}
-                    onEdit={() => goToStep("review")}
-                    onCollapse={() => setExpandedStep(null)}
-                  >
-                    <div className="mb-6 space-y-2">
-                      <label htmlFor="versionNotes" className="text-sm font-medium">
-                        {t("versionsPage.versionNotesLabel")}
-                      </label>
-                      <Textarea
-                        id="versionNotes"
-                        rows={5}
-                        placeholder={t("versionsPage.versionNotesPlaceholder")}
-                        value={versionNotes}
-                        onChange={(e) => setVersionNotes(e.target.value)}
-                      />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("augmentation")}>
-                        {t("versionsPage.back")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="toolbar"
-                        disabled={!hasImages || !versionName.trim() || creating}
-                        onClick={() => {
-                          void handleCreate();
-                        }}
-                      >
-                        {creating ? t("versionsPage.creating") : t("versionsPage.create")}
-                      </Button>
-                    </div>
-                  </VersionWizardSection>
-                </Card>
+                <VersionWizardSection
+                  step="review"
+                  number={5}
+                  isLast
+                  title={
+                    <>
+                      {t("versionsPage.create")}
+                      <Badge variant="secondary" className="ml-2 gap-1">
+                        <i className="far fa-coins" aria-hidden />
+                      </Badge>
+                    </>
+                  }
+                  done={confirmedSteps.has("review")}
+                  collapsed={expandedStep !== "review"}
+                  onEdit={() => goToStep("review")}
+                  onCollapse={() => setExpandedStep(null)}
+                >
+                  <div className="mb-6 space-y-2">
+                    <label htmlFor="versionNotes" className="text-sm font-medium">
+                      {t("versionsPage.versionNotesLabel")}
+                    </label>
+                    <Textarea
+                      id="versionNotes"
+                      rows={5}
+                      placeholder={t("versionsPage.versionNotesPlaceholder")}
+                      value={versionNotes}
+                      onChange={(e) => setVersionNotes(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="ghost" size="toolbar" onClick={() => goToStep("augmentation")}>
+                      {t("versionsPage.back")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="toolbar"
+                      disabled={!hasImages || !versionName.trim() || creating}
+                      onClick={() => {
+                        void handleCreate();
+                      }}
+                    >
+                      {creating ? t("versionsPage.creating") : t("versionsPage.create")}
+                    </Button>
+                  </div>
+                </VersionWizardSection>
+              </Card>
             ) : selectedVersion ? (
               <VersionDetailView
                 key={selectedVersion.id}
@@ -691,7 +691,7 @@ export function VersionsGenerateView({
             )}
           </div>
         </PageContainer>
-      </ScrollAreaFill>
+      </ScrollAreaFill >
 
       <RebalanceDialog
         key={rebalanceOpen ? "open" : "closed"}
@@ -731,6 +731,6 @@ export function VersionsGenerateView({
           toast.success("数据增强步骤已更新");
         }}
       />
-    </div>
+    </div >
   );
 }

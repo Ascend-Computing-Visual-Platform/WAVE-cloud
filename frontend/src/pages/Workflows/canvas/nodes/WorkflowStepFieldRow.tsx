@@ -211,34 +211,34 @@ export function WorkflowStepFieldRow({
       ) : null}
 
       {field.kind === "select" ? (
-          <M3Select
-            value={value || (field.options[0]?.value ?? "")}
-            onValueChange={onChange}
-            triggerClassName="nodrag nowheel w-full"
-            contentClassName="nodrag nowheel"
-            options={field.options.map((o) => ({ value: o.value, label: o.label }))}
-          />
+        <M3Select
+          value={value || (field.options[0]?.value ?? "")}
+          onValueChange={onChange}
+          triggerClassName="nodrag nowheel w-full"
+          contentClassName="nodrag nowheel"
+          options={field.options.map((o) => ({ value: o.value, label: o.label }))}
+        />
       ) : null}
 
       {field.kind === "text" ? (
-          <Input
-            className="nodrag nowheel h-8 text-xs"
-            value={value}
-            placeholder={"placeholder" in field ? field.placeholder : undefined}
-            onChange={(e) => onChange(e.target.value)}
-          />
+        <Input
+          className="nodrag nowheel h-8 text-xs"
+          value={value}
+          placeholder={"placeholder" in field ? field.placeholder : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
       ) : null}
 
       {field.kind === "number" ? (
-          <Input
-            type="number"
-            className="nodrag nowheel h-8 text-xs"
-            value={value}
-            min={"min" in field ? field.min : undefined}
-            max={"max" in field ? field.max : undefined}
-            step={"step" in field ? field.step : undefined}
-            onChange={(e) => onChange(e.target.value)}
-          />
+        <Input
+          type="number"
+          className="nodrag nowheel h-8 text-xs"
+          value={value}
+          min={"min" in field ? field.min : undefined}
+          max={"max" in field ? field.max : undefined}
+          step={"step" in field ? field.step : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
       ) : null}
     </div>
   );
