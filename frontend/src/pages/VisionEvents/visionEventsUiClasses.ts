@@ -5,8 +5,8 @@ export const ve = {
   ...m3,
   page: "flex h-full min-h-0 flex-col overflow-hidden bg-background",
   scroll: "min-h-0 flex-1",
-  inner: "px-4 pb-8 pt-4 md:px-10 md:pt-6",
-  column: "mx-auto flex w-full max-w-6xl flex-col gap-6",
+  inner: "px-4 py-6 md:px-8",
+  column: "mx-auto flex w-full max-w-7xl flex-col gap-8",
   narrow: "mx-auto flex w-full max-w-2xl flex-col gap-6",
   header: "shrink-0 bg-card",
   stepBadge:

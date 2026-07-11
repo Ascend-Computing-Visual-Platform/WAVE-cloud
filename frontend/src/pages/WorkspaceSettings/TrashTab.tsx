@@ -278,7 +278,7 @@ export function WorkspaceTrashTab() {
           <div className="flex min-w-0 flex-col gap-1">
             <h2 className={pe.titleSm}>{t("trashTitle")}</h2>
             <p className={pe.label}>
-              {itemCount === 0 ? t("trashEmptyCount") : t("trashItemCount", { count: itemCount })}
+              {itemCount === 0 ? t("trashEmptyDesc") : t("trashItemCount", { count: itemCount })}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -304,7 +304,6 @@ export function WorkspaceTrashTab() {
                 <i className="far fa-trash-can" aria-hidden />
               </div>
               <p className="text-sm font-medium text-foreground">{t("trashIsEmpty")}</p>
-              <p className={cn(pe.body, "max-w-sm")}>{t("trashEmptyCount")}</p>
             </div>
           ) : (
             <div className="flex flex-col gap-4">

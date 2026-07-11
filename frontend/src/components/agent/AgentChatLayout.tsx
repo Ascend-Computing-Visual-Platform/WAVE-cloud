@@ -205,6 +205,10 @@ export function AgentChatLayout({
         currentId={session?.id}
         onClose={() => setHistoryOpen(false)}
         onSelect={onSelectSession}
+        onDeleted={(id) => {
+          if (session?.id === id) void navigate("/copilot", { replace: true });
+          setHistoryOpen(false);
+        }}
       />
     </div>
   );

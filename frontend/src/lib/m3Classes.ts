@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 /** 跨模块 M3 表面与排版（对齐 tokens.css / docs/ui.md） */
 export const m3 = {
   outline: "border-[var(--outline-variant)]",
-  card: "overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
+  card: "overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
   panel:
-    "rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-[var(--surface-container-high)] shadow-none",
+    "rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
   surfaceHigh: "bg-[var(--surface-container-high)]",
   surfaceHighest: "bg-[var(--surface-container-highest)]",
   titleLg: "text-2xl font-semibold tracking-tight text-foreground",
@@ -150,10 +150,10 @@ export const m3SelectChevronClassName =
 
 /** M3 表面上的 DataGrid 样式（对齐 docs/ui.md，无 elevation） */
 export const m3Grid = {
-  root: "flex w-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card shadow-none",
+  root: "flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
   main: "relative w-full min-h-0 flex-1",
   columnHeaders:
-    "sticky top-0 z-10 bg-[var(--surface-container-high)]",
+    "sticky top-0 z-10 border-b border-white/[0.06] bg-[var(--surface-container-high)]",
   columnHeader:
     "px-3 py-2.5 text-left text-[11px] font-medium tracking-wide text-foreground",
   columnHeaderAlignCenter: "text-center",
@@ -165,7 +165,7 @@ export const m3Grid = {
   cellAlignCenter: "text-center",
   cellAlignRight: "text-right",
   footer:
-    "flex flex-wrap items-center justify-between gap-3 border-t border-[var(--outline-variant)] bg-card px-3 py-2 text-sm text-muted-foreground",
-  overlay: "absolute inset-0 z-20 flex items-center justify-center bg-card/80",
+    "flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] bg-[var(--surface-container)] px-3 py-2 text-sm text-muted-foreground",
+  overlay: "absolute inset-0 z-20 flex items-center justify-center bg-[var(--surface-container)]/80",
   empty: "px-4 py-12 text-center text-sm text-muted-foreground",
 } as const;

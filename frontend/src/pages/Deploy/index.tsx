@@ -27,9 +27,12 @@ export function DeployPage() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <ScrollAreaFill className="min-h-0 flex-1 bg-background">
-        <div className="px-4 pb-8 pt-4 md:px-10 md:pt-6">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 md:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
+            </div>
             <DeploySegmentNav active={tab} onChange={setTab} />
           </div>
 

@@ -39,17 +39,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
       { to: "/projects", labelKey: "projects", icon: "fa-inbox" },
       { to: "/models", labelKey: "models", icon: "fa-cubes" },
       { to: "/marketplace", labelKey: "marketplace", icon: "fa-store" },
-      {
-        labelKey: "deploy",
-        icon: "fa-rocket",
-        matchPaths: ["/deploy"],
-        items: [
-          { to: "/deploy?tab=overview", labelKey: "deployOverview", icon: "fa-table-cells" },
-          { to: "/deploy?tab=dedicated", labelKey: "deployDedicated", icon: "fa-server" },
-          { to: "/deploy?tab=batch", labelKey: "deployBatch", icon: "fa-layer-group" },
-          { to: "/deploy?tab=edge", labelKey: "deployEdge", icon: "fa-microchip" },
-        ],
-      },
+      { to: "/deploy", labelKey: "deploy", icon: "fa-rocket", matchPaths: ["/deploy"] },
     ],
   },
   {
