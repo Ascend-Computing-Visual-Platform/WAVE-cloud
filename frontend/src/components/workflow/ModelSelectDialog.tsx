@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -16,8 +16,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Chip } from "@/components/ui/chip";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { XIcon, ChartNetworkIcon } from "lucide-react";
+import { listModels } from "@/api/models";
+import type { ModelFileItem } from "@/types/api";
 
 export interface ModelItem {
   id: string;
@@ -37,34 +40,7 @@ interface ModelSelectDialogProps {
   selectedModelId?: string;
 }
 
-const MOCK_WORKSPACE_MODELS: ModelItem[] = [
-  {
-    id: "loner459s-workspace/my-first-project-hjlwt-instant-1",
-    displayName: "loner459s-workspace/my-first-project-hjlwt-instant-1",
-    type: "Instant",
-    version: "v1",
-    project: "All Projects",
-    createdAt: "May 30, 2026, 1:14 PM",
-  },
-  {
-    id: "workspace/object-detection-v2",
-    displayName: "workspace/object-detection-v2",
-    type: "Instant",
-    version: "v2",
-    project: "Object Detection",
-    createdAt: "May 28, 2026, 3:45 PM",
-  },
-  {
-    id: "workspace/segmentation-model",
-    displayName: "workspace/segmentation-model",
-    type: "Core",
-    version: "v1",
-    project: "Segmentation",
-    createdAt: "May 25, 2026, 10:30 AM",
-  },
-];
-
-const MOCK_PUBLIC_MODELS: ModelItem[] = [
+const PUBLIC_MODELS_CATALOG: ModelItem[] = [
   {
     id: "coco/dataset-256x256",
     displayName: "COCO 256x256",
@@ -83,6 +59,19 @@ const MOCK_PUBLIC_MODELS: ModelItem[] = [
   },
 ];
 
+function mapModelFileToItem(m: ModelFileItem): ModelItem {
+  const ext = m.filename.split(".").pop()?.toLowerCase() ?? "";
+  const type = ext === "onnx" ? "ONNX" : ext === "pt" ? "PyTorch" : "Instant";
+  return {
+    id: m.id,
+    displayName: m.filename,
+    type,
+    version: "v1",
+    project: undefined,
+    createdAt: m.created_at ?? undefined,
+  };
+}
+
 export function ModelSelectDialog({
   open,
   onOpenChange,
@@ -97,17 +86,39 @@ export function ModelSelectDialog({
   const [tempSelectedModel, setTempSelectedModel] = useState<string | undefined>(
     selectedModelId,
   );
+  const [workspaceModels, setWorkspaceModels] = useState<ModelItem[]>([]);
+  const [loadingModels, setLoadingModels] = useState(true);
+
+  const fetchWorkspaceModels = useCallback(async () => {
+    setLoadingModels(true);
+    try {
+      const items = await listModels();
+      setWorkspaceModels(items.map(mapModelFileToItem));
+    } catch {
+      setWorkspaceModels([]);
+    } finally {
+      setLoadingModels(false);
+    }
+  }, []);
+
+  // Fetch real workspace models from backend when dialog opens
+  useEffect(() => {
+    if (!open) return;
+    startTransition(() => {
+      void fetchWorkspaceModels();
+    });
+  }, [open, fetchWorkspaceModels]);
 
   const projects = useMemo(() => {
     const projectSet = new Set<string>(["All Projects"]);
-    MOCK_WORKSPACE_MODELS.forEach((m) => {
+    workspaceModels.forEach((m) => {
       if (m.project) projectSet.add(m.project);
     });
     return Array.from(projectSet);
-  }, []);
+  }, [workspaceModels]);
 
   const filteredWorkspaceModels = useMemo(() => {
-    let models = [...MOCK_WORKSPACE_MODELS];
+    let models = [...workspaceModels];
     const query = searchQuery.toLowerCase();
 
     if (query) {
@@ -128,12 +139,12 @@ export function ModelSelectDialog({
       models.sort((a, b) => a.displayName.localeCompare(b.displayName));
     }
     return models;
-  }, [searchQuery, selectedProject, sortBy]);
+  }, [searchQuery, selectedProject, sortBy, workspaceModels]);
 
   const filteredPublicModels = useMemo(() => {
-    if (!searchQuery) return MOCK_PUBLIC_MODELS;
+    if (!searchQuery) return PUBLIC_MODELS_CATALOG;
     const query = searchQuery.toLowerCase();
-    return MOCK_PUBLIC_MODELS.filter(
+    return PUBLIC_MODELS_CATALOG.filter(
       (m) =>
         m.displayName.toLowerCase().includes(query) ||
         m.id.toLowerCase().includes(query),
@@ -258,7 +269,13 @@ export function ModelSelectDialog({
             </div>
 
             <ScrollArea className="min-h-0 flex-1">
-              {models.length === 0 ? (
+              {loadingModels && activeTab === "your-models" ? (
+                <div className="space-y-2 p-1">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-16 w-full rounded-lg" />
+                  ))}
+                </div>
+              ) : models.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
               ) : (
                 <RadioGroup

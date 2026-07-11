@@ -34,7 +34,11 @@ get_settings.cache_clear()
 def _copilot_inmemory_ckpt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[None, None, None]:
-    from langgraph.checkpoint.memory import MemorySaver
+    try:
+        from langgraph.checkpoint.memory import MemorySaver
+    except ImportError:
+        yield
+        return
 
     from app.copilot import graph as copilot_graph
     from app.copilot.checkpointer import get_checkpointer

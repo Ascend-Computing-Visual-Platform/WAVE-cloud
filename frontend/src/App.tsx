@@ -82,9 +82,21 @@ const WorkspaceTrashTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TrashTab");
   return { default: m.WorkspaceTrashTab };
 });
-const WorkspaceSettingsSoonTab = lazy(async () => {
-  const m = await import("@/pages/WorkspaceSettings/WorkspaceSettingsSoonTab");
-  return { default: m.WorkspaceSettingsSoonTab };
+const WorkspaceApiKeysTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceApiKeysTab");
+  return { default: m.WorkspaceApiKeysTab };
+});
+const WorkspaceUsageTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceUsageTab");
+  return { default: m.WorkspaceUsageTab };
+});
+const WorkspaceAuditLogsTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceAuditLogsTab");
+  return { default: m.WorkspaceAuditLogsTab };
+});
+const WorkspaceDatasourcesTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceDatasourcesTab");
+  return { default: m.WorkspaceDatasourcesTab };
 });
 const WorkspacePlanBillingTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/PlanBillingTab");
@@ -178,13 +190,10 @@ export default function App() {
                 <Route path="roles" element={<WorkspaceRolesTab />} />
                 <Route path="trash" element={<WorkspaceTrashTab />} />
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
-                <Route path="usage" element={<WorkspaceSettingsSoonTab pageKey="usage" />} />
-                <Route path="audit-logs" element={<WorkspaceSettingsSoonTab pageKey="auditLogs" />} />
-                <Route path="api" element={<WorkspaceSettingsSoonTab pageKey="apiKeys" />} />
-                <Route
-                  path="datasources"
-                  element={<WorkspaceSettingsSoonTab pageKey="thirdPartyKeys" />}
-                />
+                <Route path="usage" element={<WorkspaceUsageTab />} />
+                <Route path="audit-logs" element={<WorkspaceAuditLogsTab />} />
+                <Route path="api" element={<WorkspaceApiKeysTab />} />
+                <Route path="datasources" element={<WorkspaceDatasourcesTab />} />
               </Route>
               <Route path="models" element={<ModelsPage />} />
               <Route path="marketplace" element={<MarketplacePage />} />
