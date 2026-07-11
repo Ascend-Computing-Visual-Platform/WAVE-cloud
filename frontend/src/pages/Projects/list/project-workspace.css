@@ -150,8 +150,10 @@ button.projectGroup,
 div.projectGroup {
   display: block;
   width: 100%;
-  border-radius: var(--radius-md);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 0.75rem;
   background: var(--surface-container);
+  box-shadow: none;
   color: var(--foreground);
   text-decoration: none;
   transition: background-color 0.15s ease;
@@ -240,9 +242,11 @@ div.projectGroup:active {
 .dataset.tile {
   display: block;
   width: 100%;
-  border-radius: var(--radius-md);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 0.75rem;
   background: var(--surface-container);
   color: var(--foreground);
+  box-shadow: none;
   transition: background-color 0.15s ease;
 }
 

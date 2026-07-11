@@ -9,7 +9,6 @@ import {
 import { useResolveProject } from "../shared/useResolveProject";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -230,36 +229,45 @@ export function ProjectUploadPage() {
                 <Label htmlFor="batch-name" className={pe.label}>
                   批次名称
                 </Label>
-                <Input
+                <input
                   id="batch-name"
                   value={batchName}
                   onChange={(e) => setUploadBatchName(projectSlug, e.target.value)}
-                  variant="outlined"
+                  placeholder={new Date().toLocaleString("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                   disabled={uploadPhase === "uploading"}
+                  className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary disabled:opacity-50"
                 />
               </div>
               <div className="flex min-w-[200px] flex-1 flex-col gap-1.5">
                 <Label htmlFor="upload-tags" className={pe.label}>
                   标签
                 </Label>
-                <Input
+                <input
                   id="upload-tags"
                   value={tags}
                   placeholder="搜索或添加图片标签…"
                   onChange={(e) => setTags(e.target.value)}
-                  variant="outlined"
+                  className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
                 />
               </div>
-              <div className="flex items-center gap-2 pb-0.5">
-                <Checkbox
-                  id="instant-batch"
-                  checked={instantBatch}
-                  disabled={uploadPhase === "uploading"}
-                  onCheckedChange={(v) => setInstantBatch(v === true)}
-                />
-                <Label htmlFor="instant-batch" className="text-sm font-normal text-muted-foreground">
-                  {t("uploadPage.instantBatch")}
-                </Label>
+              <div className="flex items-center gap-4 pb-0.5">
+                <label className="flex items-center gap-2">
+                  <Checkbox
+                    id="instant-batch"
+                    checked={instantBatch}
+                    disabled={uploadPhase === "uploading"}
+                    onCheckedChange={(v) => setInstantBatch(v === true)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    {t("uploadPage.instantBatch")}
+                  </span>
+                </label>
+                {hasFiles && (
+                  <Button type="button" onClick={tryStartUpload} disabled={uploadPhase === "uploading"}>
+                    <i className="far fa-cloud-upload mr-1.5 text-xs" aria-hidden />
+                    立即创建批次
+                  </Button>
+                )}
               </div>
             </div>
 

@@ -117,7 +117,7 @@ describe("home login flow", () => {
   it("redirects anonymous home visits to login and returns home after login", async () => {
     const { unmount } = render(<App />);
 
-    expect(await screen.findByRole("heading", { name: "WAVE" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "登录" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
 
     fireEvent.change(screen.getByLabelText("用户名"), {
@@ -126,7 +126,7 @@ describe("home login flow", () => {
     fireEvent.change(screen.getByLabelText("安全密码"), {
       target: { value: "password1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "登录系统" }));
+    fireEvent.click(screen.getByRole("button", { name: "登录" }));
 
     await waitFor(() => {
       expect(localStorage.getItem("access_token")).toBe("jwt-for-homeuser");

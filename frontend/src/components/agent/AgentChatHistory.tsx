@@ -13,12 +13,14 @@ export function AgentChatHistory({
   currentId,
   onClose,
   onSelect,
+  onDeleted,
 }: {
   open: boolean;
   docked?: boolean;
   currentId?: string | null;
   onClose: () => void;
   onSelect: (id: string) => void;
+  onDeleted?: (id: string) => void;
 }) {
   const { t } = useTranslation("agent");
   const [sessions, setSessions] = useState<CopilotSessionSummary[]>([]);
@@ -55,6 +57,11 @@ export function AgentChatHistory({
   function handleSelect(id: string) {
     onSelect(id);
     onClose();
+  }
+
+  function handleDeleted(id: string) {
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    onDeleted?.(id);
   }
 
   const panel = (
@@ -126,6 +133,7 @@ export function AgentChatHistory({
                   session={s}
                   selected={s.id === currentId}
                   onOpen={handleSelect}
+                  onDeleted={handleDeleted}
                 />
               ))}
             </div>

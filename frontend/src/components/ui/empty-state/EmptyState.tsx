@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { MotionFade } from "@/components/ui/motion";
 
 export function EmptyState({
   title,
@@ -11,10 +10,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <MotionFade className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--outline-variant)] bg-muted/50 px-6 py-12 text-center">
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      {description && <p className="mt-2 max-w-sm text-sm text-muted-foreground">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
-    </MotionFade>
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
+      <div>
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        {description && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{description}</p>}
+      </div>
+      {action && <div className="mt-2">{action}</div>}
+    </div>
   );
 }

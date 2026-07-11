@@ -103,12 +103,8 @@ export function HomeBottomPanel({
   }
 
   return (
-    <div
-      className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-xl bg-card p-4 shadow-[0_-4px_24px_-4px_var(--border)]",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex w-full flex-col gap-4 rounded-t-xl border border-white/[0.08] bg-[var(--surface-container)]/90 p-4 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] backdrop-blur-xl max-h-[50vh]">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex gap-1 rounded-full bg-muted/50 p-0.5">
           <Button
             type="button"
@@ -143,11 +139,11 @@ export function HomeBottomPanel({
         ) : null}
       </div>
 
-      <div className="relative flex min-h-48 flex-col overflow-hidden sm:min-h-64">
+      <div className="relative flex flex-col overflow-y-auto">
         <div
           key={animKey}
           className={cn(
-            "flex min-h-48 flex-1 flex-col sm:min-h-64",
+            "flex flex-1 flex-col",
             "animate-[tabSlideIn_0.35s_cubic-bezier(0.16,1,0.3,1)_both]",
           )}
           style={{ "--tab-dir": animDir } as React.CSSProperties}
