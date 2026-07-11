@@ -12,59 +12,16 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
-  # 按变更路径决定是否需要跑前后端测试（仅改 docs 时跳过）
-  changes:
-    name: Detect changes
+  frontend:
+    name: Frontend
     runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      backend: ${{ steps.filter.outputs.backend }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            frontend:
-              - 'frontend/**'
-              - '.github/workflows/**'
-              - '.pre-commit-config.yaml'
-              - 'scripts/ci-integration.sh'
-              - 'scripts/ci-local.*'
-            backend:
-              - 'backend/**'
-              - 'agent/**'
-              - 'model-service/**'
-              - 'requirements-dev.txt'
-              - 'requirements.txt'
-              - '.python-version'
-              - '.github/workflows/**'
-              - '.pre-commit-config.yaml'
-              - 'scripts/ci-integration.sh'
-              - 'scripts/ci-local.*'
-
-  # 静态检查：pre-commit 仅 lint（SKIP ci-integration，测试由下方 job 负责）
-  pre-commit:
-    name: Code quality
-    runs-on: ubuntu-latest
-    needs: changes
     env:
-      SKIP: ci-integration
-      PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
-      PIP_TRUSTED_HOST: mirrors.aliyun.com
       NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
       NPM_CONFIG_AUDIT: "false"
-      NPM_CONFIG_DISTURL: https://npmmirror.com/mirrors/node/
-      NPM_CONFIG_ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
-      NPM_CONFIG_SASS_BINARY_SITE: https://npmmirror.com/mirrors/node-sass/
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
@@ -72,83 +29,44 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
-          restore-keys: |
-            pre-commit-${{ runner.os }}-
+          path: |
+            frontend/.eslintcache
+            frontend/node_modules/.vite
+            frontend/*.tsbuildinfo
+          key: fe-cache-${{ runner.os }}-${{ github.ref_name }}
+          restore-keys: fe-cache-${{ runner.os }}-
 
-      - name: Install frontend dependencies
+      - name: Install
         working-directory: frontend
         run: npm ci --ignore-scripts
 
-      - name: Run pre-commit (lint only)
-        run: |
-          pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" pre-commit
-          FIRST_EXIT=0
-          pre-commit run --all-files || FIRST_EXIT=$?
-          if [ $FIRST_EXIT -ne 0 ]; then
-            if ! git diff --quiet; then
-              echo "Auto-fix hooks modified files, re-running to verify..."
-              pre-commit run --all-files
-            else
-              exit $FIRST_EXIT
-            fi
-          fi
-
-  # 前端测试 + 构建（与 ci-integration 对齐，不在 pre-commit job 重复）
-  frontend:
-    name: Frontend test & build
-    runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    env:
-      NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
-      NPM_CONFIG_AUDIT: "false"
-      NPM_CONFIG_DISTURL: https://npmmirror.com/mirrors/node/
-      NPM_CONFIG_ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
-      NPM_CONFIG_SASS_BINARY_SITE: https://npmmirror.com/mirrors/node-sass/
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install, test, build
+      - name: Lint, test, build
         working-directory: frontend
         run: |
-          npm ci --ignore-scripts
-          npm run test:coverage
+          npm run lint:ci
+          npm run test:ci
           npm run build
 
-      - name: Verify build
-        run: test -f frontend/dist/index.html
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist/
-          retention-days: 7
-
-  # 后端 Python 测试
-  backend-test:
-    name: Backend tests
+  backend:
+    name: Backend
     runs-on: ubuntu-latest
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
     env:
-      PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
-      PIP_TRUSTED_HOST: mirrors.aliyun.com
+      UV_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-
-      - name: Install dependencies & test
-        run: |
-          pip install --index-url "$PIP_INDEX_URL" --trusted-host "$PIP_TRUSTED_HOST" -r requirements-dev.txt
-          cd backend && pytest tests/ -v --tb=short --cov=app --cov-report=term-missing
+      - name: Install uv
+        run: pip install uv
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('requirements-dev.txt') }}
+          restore-keys: uv-${{ runner.os }}-
+      - name: Install dependencies
+        run: uv pip install --system -r requirements-dev.txt
+      - name: Lint
+        run: flake8 backend/ --config backend/.flake8
+      - name: Run tests
+        run: cd backend && pytest tests/ -n auto --dist worksteal -q --tb=short

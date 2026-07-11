@@ -1052,8 +1052,14 @@ def _handle_training_monitor(
                         metrics["snapshot"] = snapshot
                         # 提取关键指标
                         if isinstance(snapshot, dict):
-                            for k in ("loss", "mAP50", "mAP50-95", "accuracy",
-                                       "duration_sec", "epoch"):
+                            for k in (
+                                "loss",
+                                "mAP50",
+                                "mAP50-95",
+                                "accuracy",
+                                "duration_sec",
+                                "epoch",
+                            ):
                                 if k in snapshot:
                                     metrics[k] = snapshot[k]
                             # 从 exports 提取
