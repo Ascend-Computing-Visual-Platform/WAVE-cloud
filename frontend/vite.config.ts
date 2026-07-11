@@ -97,9 +97,11 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: false,
+      minify: process.env.CI === 'true' ? false : 'esbuild',
     },
     test: {
       environment: "jsdom",
+      pool: "threads",
       setupFiles: ["./tests/setup.ts"],
       include: ["tests/**/*.test.{ts,tsx}"],
       esbuild: {
