@@ -43,18 +43,31 @@ export function buildAutoConnectedEdges(nodes: Node<RFNodeData>[]): Edge[] {
   return edges;
 }
 
+/** Persisted position metadata carried alongside the workflow spec. */
+type PositionMeta = { x: number; y: number };
+
+type SpecWithPositions = WorkflowSpec & {
+  _positions?: {
+    [INPUT_ID]?: PositionMeta;
+    [OUTPUT_ID]?: PositionMeta;
+    [EMPTY_ID]?: PositionMeta;
+    steps?: Record<number, PositionMeta>;
+  };
+};
+
 export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edges: Edge[] } {
+  const pos = (spec as SpecWithPositions)._positions;
   const nodes: Node<RFNodeData>[] = [
     {
       id: INPUT_ID,
       type: "workflowInput",
-      position: { x: 0, y: -250 },
+      position: pos?.[INPUT_ID] ?? { x: 0, y: -250 },
       data: { label: "", blockType: "workflowInput", inputs: {} },
     },
     {
       id: OUTPUT_ID,
       type: "workflowOutput",
-      position: { x: 0, y: 500 },
+      position: pos?.[OUTPUT_ID] ?? { x: 0, y: 500 },
       data: { label: "", blockType: "workflowOutput", outputs: {} },
     },
   ];
@@ -64,16 +77,17 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
     nodes.push({
       id: EMPTY_ID,
       type: "emptyPrompt",
-      position: { x: -148, y: 75 },
+      position: pos?.[EMPTY_ID] ?? { x: -148, y: 75 },
       data: { label: "", blockType: "prompt" },
     });
   } else {
     spec.steps.forEach((step, i) => {
       const id = workflowStepNodeId(step.name || String(i), i);
+      const savedPos = pos?.steps?.[i];
       nodes.push({
         id,
         type: "workflowStep",
-        position: { x: -100 + i * 220, y: 80 },
+        position: savedPos ?? { x: -100 + i * 220, y: 80 },
         data: {
           label: step.name || step.type,
           blockType: step.type,
@@ -119,6 +133,22 @@ export function flowToSpec(
     inputs: n.data.inputs,
     outputs: n.data.outputs,
   }));
+
+  // Persist node positions so the canvas layout survives save/load roundtrips
+  const positions: Record<string, unknown> = {};
+  const nodePositions = new Map(nodes.map((n) => [n.id, n.position]));
+  const inputPos = nodePositions.get(INPUT_ID);
+  const outputPos = nodePositions.get(OUTPUT_ID);
+  const emptyPos = nodePositions.get(EMPTY_ID);
+  if (inputPos) positions[INPUT_ID] = inputPos;
+  if (outputPos) positions[OUTPUT_ID] = outputPos;
+  if (emptyPos) positions[EMPTY_ID] = emptyPos;
+  const stepPositions: Record<number, { x: number; y: number }> = {};
+  stepNodes.forEach((n, i) => {
+    stepPositions[i] = n.position;
+  });
+  if (Object.keys(stepPositions).length > 0) positions["steps"] = stepPositions;
+
   return {
     version: "1.0",
     /** Inputs 仅由 Inputs 节点 UI 维护；画布 sync 时保留已有列表。 */
@@ -126,7 +156,8 @@ export function flowToSpec(
     steps,
     /** Outputs 仅由 Outputs 节点 UI 维护；画布 sync 时保留已有列表。 */
     outputs: existingOutputs,
-  };
+    _positions: positions,
+  } as WorkflowSpec;
 }
 
 export { INPUT_ID, OUTPUT_ID, EMPTY_ID, GHOST_NODE_ID };
