@@ -5,7 +5,7 @@ import { listModels, presignModelDownload, uploadModelFile } from "@/api/models"
 import type { ModelFileItem } from "@/types/api";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
-import { LineTabs } from "@/components/ui/line-tabs";
+import { cn } from "@/lib/utils";
 import {
   Table,
   TableBody,
@@ -132,27 +132,50 @@ export function ModelsPage() {
   }, [items, searchQuery, sortBy]);
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-0 pt-6 sm:px-6 sm:pt-7 md:px-8 md:pt-8 lg:px-10 xl:px-12">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col px-4 py-6 md:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-medium text-foreground md:text-2xl">{t("title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="px-4 pt-3 sm:px-6 md:px-8 lg:px-10 xl:px-12">
-        <LineTabs<TabId>
-          tabs={[
-            { id: "myModels", label: t("fineTuned"), count: items.length },
-            { id: "openSource", label: t("universe"), count: OPEN_SOURCE_MODELS.length },
-            { id: "monitoring", label: t("monitoring") },
-          ]}
-          active={tab}
-          onChange={setTab}
-          variant="underline"
-        />
+      <div className="pt-2">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: "myModels" as const, label: t("fineTuned"), count: items.length },
+              { id: "openSource" as const, label: t("universe"), count: OPEN_SOURCE_MODELS.length },
+              { id: "monitoring" as const, label: t("monitoring") },
+            ] as { id: TabId; label: string; count?: number }[]
+          ).map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                )}
+              >
+                {item.label}
+                {item.count !== undefined && (
+                  <span className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                    active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-[var(--surface-container-highest)] text-muted-foreground",
+                  )}>
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Content */}
@@ -208,7 +231,7 @@ export function ModelsPage() {
                     />
                   </div>
 
-                  <div className="rounded-lg border border-[var(--outline-variant)]">
+                  <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
                     <Table>
                       <TableHeader>
                         <TableRow>

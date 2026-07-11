@@ -148,7 +148,7 @@ export function WorkflowListCard({
   return (
     <div
       className={cn(
-        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl bg-[var(--surface-container)] transition-all duration-300",
+        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
         "hover:border-primary/30 hover:bg-[var(--state-hover)]",
         selected && "border-primary/50 ring-1 ring-primary/30",
       )}
