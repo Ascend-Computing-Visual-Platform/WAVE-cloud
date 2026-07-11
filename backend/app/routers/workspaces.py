@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.db_models import (
+    SystemLog,
     User,
     Workspace,
     WorkspaceInvite,
@@ -247,16 +248,8 @@ def get_workspace_usage(
 ) -> dict:
     ws = get_workspace_by_slug(db, slug)
     require_workspace_member(db, ws, user.id)
-    return {
-        "ok": True,
-        "data": {
-            "workspace_id": ws.id,
-            "used": 0,
-            "limit": 15,
-            "reset_at": None,
-            "reset_label": "每月 1 日重置",
-        },
-    }
+    usage = workspace_service.workspace_usage(db, ws, user.id)
+    return {"ok": True, "data": usage}
 
 
 @router.get("/{slug}/members")
@@ -415,3 +408,44 @@ def join_workspace(
     inv.used_by = user.id
     db.commit()
     return {"ok": True, "data": _workspace_dict(ws)}
+
+
+@router.get("/{slug}/audit-logs")
+def get_workspace_audit_logs(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Return recent audit-relevant activity for this workspace member."""
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    rows = (
+        db.execute(
+            select(SystemLog)
+            .where(SystemLog.user_id == user.id)
+            .order_by(SystemLog.created_at.desc())
+            .limit(50)
+        )
+        .scalars()
+        .all()
+    )
+    logs = []
+    for r in rows:
+        category = "api"
+        if r.request_path:
+            p = r.request_path.lower()
+            if "/workspace" in p or "/plan" in p:
+                category = "workspace"
+            elif "/project" in p:
+                category = "project"
+            elif "/member" in p or "/invite" in p:
+                category = "member"
+        logs.append({
+            "id": f"al-{r.id}",
+            "action": r.event or r.message[:80],
+            "actor": user.username,
+            "target": r.request_path or "",
+            "timestamp": r.created_at.isoformat() if r.created_at else None,
+            "category": category,
+        })
+    return {"ok": True, "data": logs}
