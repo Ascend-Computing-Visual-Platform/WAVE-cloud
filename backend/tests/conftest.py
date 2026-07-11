@@ -52,12 +52,26 @@ def _copilot_inmemory_ckpt(
     get_checkpointer.cache_clear()
 
 
-@pytest.fixture(autouse=True)
-def _reset_db() -> Generator[None, None, None]:
+@pytest.fixture(scope="module", autouse=True)
+def _module_db() -> Generator[None, None, None]:
+    """Create tables once per module — fast. Data cleanup is per-test."""
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_db() -> Generator[None, None, None]:
+    """DELETE all rows between tests — gives clean data without DDL overhead."""
+    yield
+    import sqlalchemy.exc
+    for table in reversed(Base.metadata.sorted_tables):
+        try:
+            with engine.begin() as conn:
+                conn.execute(table.delete())
+        except sqlalchemy.exc.OperationalError:
+            pass  # table missing after schema migration tests
 
 
 @pytest.fixture
