@@ -61,7 +61,7 @@ function fontAwesomeStylesheet(): Plugin {
 export default defineConfig(({ mode }) => {
   const envDir = path.resolve(__dirname, "..");
   const env = loadEnv(mode, envDir, "");
-  const apiTarget = env.VITE_DEV_PROXY_TARGET ?? "http://127.0.0.1:5000";
+  const apiTarget = env.VITE_DEV_PROXY_TARGET ?? "http://api:5000";
 
   return {
     envDir,
@@ -91,8 +91,17 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    // 减少 dev server 内存占用
+    css: {
+      devSourcemap: false,
+    },
+    build: {
+      sourcemap: false,
+      minify: process.env.CI === 'true' ? false : 'esbuild',
+    },
     test: {
       environment: "jsdom",
+      pool: "threads",
       setupFiles: ["./tests/setup.ts"],
       include: ["tests/**/*.test.{ts,tsx}"],
       esbuild: {

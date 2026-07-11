@@ -118,7 +118,7 @@ export function ScatterChart({
     return (
       <div
         className={cn(
-          "flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg border border-[var(--outline-variant)] bg-muted text-sm text-muted-foreground",
           className,
         )}
         style={{ height }}
@@ -131,7 +131,7 @@ export function ScatterChart({
   return (
     <div
       ref={containerRef}
-      className={cn("w-full", className)}
+      className={cn("w-full overflow-hidden", className)}
       style={{ height }}
       role="img"
       aria-label="尺寸散点图"

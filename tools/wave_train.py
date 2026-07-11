@@ -14,6 +14,7 @@ import yaml
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="WAVE local GPU training runner")
+    parser.add_argument("command", nargs="?", choices=["wave-train"], help=argparse.SUPPRESS)
     parser.add_argument("--task", default="detect", choices=["detect"])
     parser.add_argument("--data", required=True, help="YOLO dataset root or data.yaml path")
     parser.add_argument("--output", default="/workspace/artifacts")
@@ -27,7 +28,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fraction", type=float, default=1.0)
     parser.add_argument("--materialize", action="store_true", help="Copy a subset of the YOLO dataset into output dir")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--dataset-format", default="yolo")
+    parser.add_argument("--optimizer", default="adamw")
+    parser.add_argument("--lr", type=float, default=0.001)
     parser.add_argument("--export", default="")
+    parser.add_argument("--distill", action="store_true")
+    parser.add_argument("--teacher", default="")
+    parser.add_argument("--prune", nargs="?", const="magnitude", default="")
+    parser.add_argument("--prune-ratio", type=float, default=0.2)
+    parser.add_argument("--quantize", nargs="?", const="int8_ptq", default="")
+    parser.add_argument("--quant-backend", default="torch")
     return parser.parse_args()
 
 
@@ -199,8 +209,115 @@ def copy_best_artifacts(run_dir: Path, output_dir: Path) -> None:
         shutil.copy2(results, output_dir / "results.csv")
 
 
+def export_formats(value: str) -> list[str]:
+    return [item.strip().lower() for item in value.split(",") if item.strip()]
+
+
+def find_best_weight(output_dir: Path, run_dir: Path) -> Path | None:
+    for path in [output_dir / "best.pt", output_dir / "last.pt", run_dir / "weights" / "best.pt", run_dir / "weights" / "last.pt"]:
+        if path.exists():
+            return path
+    return None
+
+
+def export_trained_model(weight_path: Path | None, formats: list[str], output_dir: Path, imgsz: int, device: str) -> list[dict[str, Any]]:
+    exports: list[dict[str, Any]] = []
+    if not formats:
+        return exports
+    if weight_path is None:
+        return [
+            {
+                "format": format_,
+                "status": "skipped",
+                "reason": "no best.pt or last.pt artifact was found",
+            }
+            for format_ in formats
+        ]
+
+    from ultralytics import YOLO
+
+    for format_ in formats:
+        if format_ == "ascend_om":
+            exports.append(
+                {
+                    "format": format_,
+                    "status": "skipped",
+                    "reason": "Ascend OM conversion requires ATC/CANN on the target machine",
+                }
+            )
+            continue
+        if format_ == "tensorrt":
+            exports.append(
+                {
+                    "format": format_,
+                    "status": "skipped",
+                    "reason": "TensorRT export requires a TensorRT runtime matched to the target GPU",
+                }
+            )
+            continue
+        if format_ not in {"onnx", "torchscript"}:
+            exports.append({"format": format_, "status": "skipped", "reason": "unsupported export format"})
+            continue
+        try:
+            exported = YOLO(str(weight_path)).export(format=format_, imgsz=imgsz, device=device)
+            exported_path = Path(str(exported))
+            if exported_path.exists():
+                target = output_dir / exported_path.name
+                if exported_path.resolve() != target.resolve():
+                    shutil.copy2(exported_path, target)
+                exports.append({"format": format_, "status": "succeeded", "path": str(target)})
+            else:
+                exports.append(
+                    {
+                        "format": format_,
+                        "status": "failed",
+                        "reason": f"export returned missing path: {exported_path}",
+                    }
+                )
+        except Exception as exc:  # noqa: BLE001 - keep long training jobs from failing only on optional export
+            exports.append({"format": format_, "status": "failed", "reason": str(exc)})
+    return exports
+
+
+def compression_summary(args: argparse.Namespace) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if args.distill:
+        items.append(
+            {
+                "strategy": "distill",
+                "status": "skipped",
+                "teacher": args.teacher or None,
+                "reason": "knowledge distillation is not implemented in the local runner yet",
+            }
+        )
+    if args.prune:
+        items.append(
+            {
+                "strategy": "prune",
+                "method": args.prune,
+                "ratio": args.prune_ratio,
+                "status": "skipped",
+                "reason": "pruning is not implemented in the local runner yet",
+            }
+        )
+    if args.quantize:
+        items.append(
+            {
+                "strategy": "quantize",
+                "method": args.quantize,
+                "backend": args.quant_backend,
+                "status": "skipped",
+                "reason": "quantization is not implemented in the local runner yet",
+            }
+        )
+    return items
+
+
 def main() -> int:
     args = parse_args()
+    if args.dataset_format.lower() != "yolo":
+        raise ValueError("tools/wave_train.py currently supports YOLO datasets only")
+
     output_dir = Path(args.output).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("YOLO_CONFIG_DIR", str(output_dir / ".ultralytics"))
@@ -231,6 +348,8 @@ def main() -> int:
         "name": args.name,
         "exist_ok": True,
         "seed": args.seed,
+        "optimizer": args.optimizer,
+        "lr0": args.lr,
         "plots": False,
         "verbose": True,
     }
@@ -242,15 +361,29 @@ def main() -> int:
     run_dir = Path(getattr(result, "save_dir", output_dir / args.name))
     copy_best_artifacts(run_dir, output_dir)
 
+    requested_exports = export_formats(args.export)
+    exports = export_trained_model(
+        find_best_weight(output_dir, run_dir),
+        requested_exports,
+        output_dir,
+        args.imgsz,
+        args.device,
+    )
+    compression = compression_summary(args)
+
     summary = {
         "status": "succeeded",
         "task": args.task,
         "model": model_name,
+        "dataset_format": args.dataset_format,
         "dataset_yaml": str(runtime_yaml),
+        "train_kwargs": train_kwargs,
         "run_dir": str(run_dir),
         "output_dir": str(output_dir),
         "duration_sec": round(time.time() - start, 3),
         "runtime": runtime,
+        "exports": exports,
+        "compression": compression,
         "artifacts": sorted(p.name for p in output_dir.iterdir() if p.is_file()),
     }
     (output_dir / "train_summary.json").write_text(

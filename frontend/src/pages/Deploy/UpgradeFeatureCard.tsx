@@ -32,7 +32,7 @@ export function UpgradeFeatureCard({
           </div>
           <h2 className="text-lg font-semibold text-foreground">{title}</h2>
           <p className="text-sm text-muted-foreground">{description}</p>
-          <div className="w-full rounded-lg border border-border bg-muted/30 p-4 text-left">
+          <div className="w-full rounded-lg bg-[var(--surface-container)] /30 p-4 text-left">
             <ul className="space-y-2">
               {features.map((f) => (
                 <li key={f} className="flex items-start gap-2 text-sm text-foreground">

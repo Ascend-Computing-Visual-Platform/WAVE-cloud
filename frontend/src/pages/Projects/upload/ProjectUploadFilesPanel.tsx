@@ -278,7 +278,7 @@ function UploadProgressBanner({
   remainingMs: number;
 }) {
   return (
-    <div className="border-b border-[var(--outline-variant)] px-4 py-4">
+    <div className="px-4 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="animate-pulse text-sm font-medium text-foreground">正在上传文件…</h2>
         {completedCount < fileCount ? (
@@ -316,7 +316,7 @@ function ImportProgressBanner({
   const isImporting = importingCount > 0;
 
   return (
-    <div className="border-b border-[var(--outline-variant)] px-4 py-4">
+    <div className="px-4 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="animate-pulse text-sm font-medium text-foreground">
           {isImporting ? "正在分批加载文件…" : "正在处理文件…"}
@@ -621,8 +621,8 @@ export function EmptyUploadDropzone({
       className={cn(
         "flex w-full min-h-[320px] flex-1 flex-col items-center justify-center rounded-[var(--radius-lg)] border-2 border-dashed transition-colors",
         dragOver
-          ? "border-primary bg-primary/5"
-          : "border-[var(--outline-variant)] bg-[var(--surface-container-high)]",
+          ? "border-primary bg-primary/10"
+          : "border-white/[0.12] bg-white/[0.02]",
       )}
     >
     <div
@@ -700,7 +700,7 @@ export function EmptyUploadDropzone({
           ].map((f) => (
             <div
               key={f.title}
-              className="flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-3 py-2 text-left"
+              className="flex flex-col gap-1 rounded-[var(--radius-sm)] bg-white/[0.03] px-3 py-2 text-left"
             >
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <i className={cn("far fa-fw text-primary", f.icon)} aria-hidden />

@@ -16,6 +16,12 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(_test_root / 'test.db').as_posix()}"
 os.environ["DATA_DIR"] = str(_test_root / "files")
 os.environ["JOB_AGENT_SECRET"] = "test-agent-secret"
 os.environ["COPILOT_ENABLED"] = "true"
+os.environ["WAVE_COMPUTE_PROVIDER_MODE"] = "simulation"
+os.environ["AUTODL_ENABLE_REAL_CREATE"] = "false"
+os.environ["AUTODL_SMOKE_TRAINING"] = "false"
+os.environ["AUTODL_TOKEN"] = ""
+os.environ["AUTODL_IMAGE_UUID"] = ""
+os.environ["AUTODL_GPU_SPEC_UUID_RTX_4090"] = ""
 
 from app.config import get_settings  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
@@ -28,7 +34,11 @@ get_settings.cache_clear()
 def _copilot_inmemory_ckpt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[None, None, None]:
-    from langgraph.checkpoint.memory import MemorySaver
+    try:
+        from langgraph.checkpoint.memory import MemorySaver
+    except ImportError:
+        yield
+        return
 
     from app.copilot import graph as copilot_graph
     from app.copilot.checkpointer import get_checkpointer
@@ -42,12 +52,26 @@ def _copilot_inmemory_ckpt(
     get_checkpointer.cache_clear()
 
 
-@pytest.fixture(autouse=True)
-def _reset_db() -> Generator[None, None, None]:
+@pytest.fixture(scope="module", autouse=True)
+def _module_db() -> Generator[None, None, None]:
+    """Create tables once per module — fast. Data cleanup is per-test."""
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_db() -> Generator[None, None, None]:
+    """DELETE all rows between tests — gives clean data without DDL overhead."""
+    yield
+    import sqlalchemy.exc
+    for table in reversed(Base.metadata.sorted_tables):
+        try:
+            with engine.begin() as conn:
+                conn.execute(table.delete())
+        except sqlalchemy.exc.OperationalError:
+            pass  # table missing after schema migration tests
 
 
 @pytest.fixture

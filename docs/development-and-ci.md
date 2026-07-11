@@ -80,18 +80,30 @@ python -m alembic upgrade head
 
 ### 训练监控联调（Socket + Agent）
 
-1. 登录前端 → **任务与迁移** 新建任务，记下 `job_id`。
-2. 打开 **训练监控**，确认连接徽标为 **online**。
+1. 登录前端 → 创建训练任务（默认 `queued`）。
+2. 打开消费任务的页面，确认 Socket 连接徽标为 **online**。
 3. 在仓库根配置 `JOB_AGENT_SECRET` 后执行：
 
 ```bash
-# 示例：向后端推送 5 步假指标/日志
+# 示例：自动领取下一条 queued 任务，推送 5 步假指标/日志，并标记 succeeded
 set JOB_AGENT_SECRET=your-secret   # Windows
 export JOB_AGENT_SECRET=your-secret # Linux/macOS
-python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 10
+python backend/scripts/agent_ingest_demo.py --steps 5
 ```
 
-曲线与日志 tail 应随上报更新。详见 [backend.md](backend.md)「Socket.IO 与 Agent 上报」。
+若要指定任务而不走领取队列：
+
+```bash
+python backend/scripts/agent_ingest_demo.py --job-id <UUID> --steps 5
+```
+
+若要演示失败回写：
+
+```bash
+python backend/scripts/agent_ingest_demo.py --steps 5 --fail-at 3
+```
+
+预期链路：`POST /api/jobs/agent/claim` 将任务从 `queued` 置为 `running`；metrics/logs 经 Socket.IO 回到网页；脚本结束后调用 `POST /api/jobs/{id}/finish` 将任务置为 `succeeded` 或 `failed`。详见 [backend.md](backend.md)「TrainingJob 执行闭环」。
 
 ### Copilot（AI 助手）
 
@@ -319,4 +331,4 @@ npx eslint tests      # 仅测试
 - [configuration.md](configuration.md) — 环境变量
 - [backend.md](backend.md) — 后端架构与生产部署
 - [README.md](README.md) — 文档索引与任务导航
-- [mimo-proxy.md](mimo-proxy.md) — MiMo 代理（非 CI 一部分）
+- [copilot.md](copilot.md) — Copilot LLM 预设与联调（非 CI 一部分）

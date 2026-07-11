@@ -16,14 +16,19 @@ export function Switch({ checked, onChange, label, className }: SwitchProps) {
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2",
-          checked ? "bg-primary" : "bg-[var(--outline-variant)]",
+          "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out",
+          "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+          checked
+            ? "bg-primary"
+            : "bg-[var(--outline-variant)]",
         )}
       >
         <span
           className={cn(
-            "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform duration-200 ease-in-out",
-            checked ? "translate-x-6" : "translate-x-1",
+            "pointer-events-none inline-block size-4 rounded-full shadow-sm transition-all duration-200 ease-in-out",
+            checked
+              ? "translate-x-[22px] bg-card"
+              : "translate-x-0.5 bg-card",
           )}
         />
       </button>

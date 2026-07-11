@@ -35,7 +35,7 @@ export function WorkflowStepInputsSidePanel({
         animate && motionEnterFromLeft,
       )}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 p-4 pb-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 p-4 pb-3">
         <div className="text-sm font-semibold text-foreground">
           {t("inputCount", { count: refs.length })}
         </div>

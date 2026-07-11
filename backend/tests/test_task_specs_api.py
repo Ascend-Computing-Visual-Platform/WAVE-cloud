@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -65,7 +66,70 @@ def test_validate_yolo_dataset_structure(
 def test_pipeline_preview_and_dry_run(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
-    spec = {
+    spec = _detect_spec()
+
+    preview = client.post(
+        "/api/pipelines/preview",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert preview.status_code == 200
+    steps = [step["type"] for step in preview.json()["data"]["steps"]]
+    assert steps == [
+        "dataset_check",
+        "dataset_convert",
+        "train",
+        "evaluate",
+        "distill",
+        "prune",
+        "quantize",
+        "export",
+        "benchmark",
+        "deploy_validate",
+    ]
+
+    dry_run = client.post(
+        "/api/pipelines/dry-run",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert dry_run.status_code == 200
+    command = dry_run.json()["data"]["command"]
+    commands = dry_run.json()["data"]["commands"]
+    assert "scripts/run-local-gpu-train.ps1" in command
+    assert "-Model yolo11n.yaml" in command
+    assert any("docker run" in item for item in commands)
+    assert any("--model yolo26" in item for item in commands)
+    assert any("--output /workspace/artifacts" in item for item in commands)
+    assert "E:\\test_drone_data" in command
+
+
+def test_pipeline_job_creation_persists_train_studio_config(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    spec = _detect_spec()
+
+    res = client.post(
+        "/api/pipelines/jobs",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    job = data["job"]
+    assert job["status"] == "queued"
+    assert job["mode"] == "local"
+    assert job["name"].startswith("yolo26 detect training")
+    assert data["pipeline"]["provider"] == "local_docker"
+    assert data["dry_run"]["provider"] == "local_docker"
+    assert data["warnings"]
+    assert job["hyperparams"]["source"] == "train_studio"
+    assert job["hyperparams"]["task_spec"]["model"]["name"] == "yolo26"
+    assert job["hyperparams"]["dry_run"]["commands"]
+
+
+def _detect_spec() -> dict[str, Any]:
+    return {
         "task_type": "detect",
         "dataset": {
             "id": "local-drone-dataset",
@@ -111,37 +175,3 @@ def test_pipeline_preview_and_dry_run(
         },
         "export": {"formats": ["onnx", "ascend_om"], "benchmark": True},
     }
-
-    preview = client.post(
-        "/api/pipelines/preview",
-        headers=auth_headers,
-        json=spec,
-    )
-    assert preview.status_code == 200
-    steps = [step["type"] for step in preview.json()["data"]["steps"]]
-    assert steps == [
-        "dataset_check",
-        "dataset_convert",
-        "train",
-        "evaluate",
-        "distill",
-        "prune",
-        "quantize",
-        "export",
-        "benchmark",
-        "deploy_validate",
-    ]
-
-    dry_run = client.post(
-        "/api/pipelines/dry-run",
-        headers=auth_headers,
-        json=spec,
-    )
-    assert dry_run.status_code == 200
-    command = dry_run.json()["data"]["command"]
-    commands = dry_run.json()["data"]["commands"]
-    assert "scripts/run-local-gpu-train.ps1" in command
-    assert "-Model yolo11n.yaml" in command
-    assert any("docker run" in item for item in commands)
-    assert any("--model yolo26" in item for item in commands)
-    assert "E:\\test_drone_data" in command

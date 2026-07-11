@@ -5,7 +5,7 @@ type Props = {
 export function PlanCard({ pipelineConfig }: Props) {
   return (
     <div className="rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-      <div className="flex items-center gap-2 border-b border-[var(--outline-variant)] px-4 py-3">
+      <div className="flex items-center gap-2 px-4 py-3">
         <i className="far fa-diagram-project text-sm text-primary" aria-hidden />
         <h3 className="text-sm font-medium text-foreground">流水线配置</h3>
       </div>

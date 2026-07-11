@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DEPLOY_TABS, type DeployTab } from "./deployConfig";
 
@@ -12,21 +11,24 @@ export function DeploySegmentNav({
 }) {
   const { t } = useTranslation("deploy");
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex flex-wrap gap-2">
       {DEPLOY_TABS.map((tab) => {
         const selected = tab.id === active;
         return (
-          <Button
+          <button
             key={tab.id}
             type="button"
-            size="sm"
-            variant={selected ? "tonal" : "ghost"}
-            className={cn("gap-2", !selected && "text-muted-foreground")}
             onClick={() => onChange(tab.id)}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+              selected
+                ? "bg-primary text-primary-foreground"
+                : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+            )}
           >
             <i className={cn("far text-xs", tab.icon)} aria-hidden />
             {t(tab.labelKey)}
-          </Button>
+          </button>
         );
       })}
     </div>

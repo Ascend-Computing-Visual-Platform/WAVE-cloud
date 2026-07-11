@@ -51,6 +51,7 @@ export function motionFadeSlideClass(
 export {
   motionDialogContent,
   motionDuration as motionOverlayDurationClass,
+  motionDrawerSheet,
   motionEnterFromBottom,
   motionEnterFromLeft,
   motionOverlayBackdrop,

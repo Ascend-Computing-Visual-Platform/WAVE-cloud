@@ -53,7 +53,7 @@ export function WorkspaceSettingsLayout() {
       id="content"
       className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] overflow-hidden bg-background"
     >
-      <ScrollAreaFill className="h-full min-h-0 border-r border-border bg-card p-4">
+      <ScrollAreaFill className="h-full min-h-0 bg-[var(--surface-container-low)] p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <h2 className={settingsNavHeadingClass}>{t("userAccount")}</h2>
@@ -89,7 +89,7 @@ export function WorkspaceSettingsLayout() {
           </div>
 
           {activeSlug && !isAccountPage ? (
-            <div className="flex flex-col gap-1 border-t border-border pt-4">
+            <div className="flex flex-col gap-1 border-t border-[var(--divider)] pt-4">
               {WORKSPACE_SETTINGS_SIDEBAR_LINKS.map((item) => (
                 <NavLink
                   key={item.path}
@@ -105,7 +105,7 @@ export function WorkspaceSettingsLayout() {
       </ScrollAreaFill>
 
       <ScrollAreaFill className="h-full min-h-0 min-w-0 bg-background">
-        <main className="min-h-full">
+        <main className="mx-auto min-h-full max-w-[900px]">
           <Outlet />
         </main>
       </ScrollAreaFill>

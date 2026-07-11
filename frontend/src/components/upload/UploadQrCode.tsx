@@ -88,7 +88,7 @@ export function UploadQrCode({ url, size = 90 }: UploadQrCodeProps) {
     <img
       src={svgDataUrl}
       alt="扫描二维码上传图片"
-      className="rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-white p-1"
+      className="rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-card p-1"
       style={{ width: size, height: size }}
     />
   );

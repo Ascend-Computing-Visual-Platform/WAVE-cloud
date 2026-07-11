@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StaggerItem, StaggerList } from "@/components/ui/motion";
@@ -42,8 +43,8 @@ export function WorkflowsListPage() {
 
   return (
     <ScrollAreaFill className="flex h-full w-full flex-col gap-2 bg-background">
-      <div className="flex flex-col gap-2 px-6 md:px-8">
-      <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4 pt-5 md:pt-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-6 md:px-8">
+      <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <h1 className="!m-0 text-2xl font-semibold tracking-tight text-foreground">{t("listPage.title")}</h1>
@@ -126,7 +127,7 @@ export function WorkflowsListPage() {
             <span>{creating ? "创建中…" : "创建工作流"}</span>
           </Button>
           <div
-            className="ml-auto inline-flex rounded-full border border-border bg-muted/40 p-0.5"
+            className="ml-auto inline-flex rounded-full bg-[var(--surface-container)] /40 p-0.5"
             role="group"
             aria-label="视图切换"
           >
@@ -188,16 +189,19 @@ export function WorkflowsListPage() {
           </div>
         )
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-          <p className="text-sm text-muted-foreground">
-            {query ? "没有匹配的工作流" : "还没有工作流"}
-          </p>
-          {!query && (
-            <Button size="default" disabled={creating} onClick={() => void handleCreate()}>
-              <i className="far fa-plus" aria-hidden />
-              创建工作流
-            </Button>
-          )}
+        <div className="py-16">
+          <EmptyState
+            title={query ? t("listPage.noSearchResults") : t("listPage.emptyTitle")}
+            description={query ? t("listPage.noSearchResultsDesc") : t("listPage.emptyDesc")}
+            action={
+              !query ? (
+                <Button size="default" disabled={creating} onClick={() => void handleCreate()}>
+                  <i className="far fa-plus" aria-hidden />
+                  {t("listPage.createFirst")}
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : view === "grid" ? (
         <StaggerList

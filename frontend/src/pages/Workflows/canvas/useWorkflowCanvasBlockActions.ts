@@ -69,7 +69,7 @@ export function useWorkflowCanvasBlockActions({
       commitFlow(next.nodes, next.edges);
       toast.success(t("toast.blockDeleted"));
     },
-    [commitFlow, suppressPaneClickRef],
+    [commitFlow, suppressPaneClickRef, t],
   );
 
   const addBlockFromPicker = useCallback(
@@ -124,7 +124,7 @@ export function useWorkflowCanvasBlockActions({
         toast.info(t("toast.blockInserted"));
       }
     },
-    [commitFlow, assistMode, applyAssistEdges, suppressPaneClickRef],
+    [commitFlow, assistMode, applyAssistEdges, suppressPaneClickRef, t],
   );
 
   const insertBlockOnEdge = useCallback(

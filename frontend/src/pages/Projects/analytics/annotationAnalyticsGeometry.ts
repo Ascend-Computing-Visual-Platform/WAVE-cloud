@@ -7,6 +7,8 @@ export type AnnotationHeatmapResult = {
   cols: number;
   rows: number;
   legend: { min: number; q1: number; median: number; q3: number; max: number };
+  /** API-provided cell→image mapping (undefined when built client-side). */
+  cellImageMap?: Record<string, string[]>;
 };
 
 export type DimensionScatterPoint = {
@@ -30,24 +32,51 @@ function polygonLabel(ann: LabelStudioPolygonResult): string {
   return ann.value.polygonlabels?.[0] ?? "unknown";
 }
 
-function polygonCentroidPx(
+function matchesClassFilter(label: string, classFilter: string | null): boolean {
+  return !classFilter || label === classFilter;
+}
+
+/**
+ * Convert a polygon annotation's bounding box to a set of grid cell keys ("col,row").
+ * Returns all cells that the annotation's bounding rect overlaps, so a large
+ * annotation contributes to many cells — producing visible hot zones instead of
+ * isolated dots.
+ */
+function polygonBboxCells(
   ann: LabelStudioPolygonResult,
-): { x: number; y: number } | null {
+  cols: number,
+  rows: number,
+): string[] {
   const w = ann.original_width;
   const h = ann.original_height;
   const pts = ann.value.points;
-  if (!w || !h || !pts?.length) return null;
-  let sx = 0;
-  let sy = 0;
-  for (const [px, py] of pts) {
-    sx += (px / 100) * w;
-    sy += (py / 100) * h;
-  }
-  return { x: sx / pts.length, y: sy / pts.length };
-}
+  if (!w || !h || !pts?.length) return [];
 
-function matchesClassFilter(label: string, classFilter: string | null): boolean {
-  return !classFilter || label === classFilter;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [px, py] of pts) {
+    const x = (px / 100) * w;
+    const y = (py / 100) * h;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+
+  const colMin = Math.max(0, Math.floor((minX / w) * cols));
+  const colMax = Math.min(cols - 1, Math.floor((maxX / w) * cols));
+  const rowMin = Math.max(0, Math.floor((minY / h) * rows));
+  const rowMax = Math.min(rows - 1, Math.floor((maxY / h) * rows));
+
+  const cells: string[] = [];
+  for (let col = colMin; col <= colMax; col++) {
+    for (let row = rowMin; row <= rowMax; row++) {
+      cells.push(`${col},${row}`);
+    }
+  }
+  return cells;
 }
 
 export function buildAnnotationHeatmap(
@@ -63,28 +92,27 @@ export function buildAnnotationHeatmap(
     const annotations = listPolygonAnnotations(dataset.annotationsByImageId[img.id]);
     for (const ann of annotations) {
       if (!matchesClassFilter(polygonLabel(ann), classFilter)) continue;
-      const center = polygonCentroidPx(ann);
-      if (!center) continue;
+      // Count every grid cell the annotation's bounding box covers,
+      // so large annotations create visible hot zones.
+      const cells = polygonBboxCells(ann, cols, rows);
+      if (cells.length === 0) continue;
       hasAnnotation = true;
-      const w = ann.original_width;
-      const h = ann.original_height;
-      const col = Math.min(cols - 1, Math.max(0, Math.floor((center.x / w) * cols)));
-      const row = Math.min(rows - 1, Math.max(0, Math.floor((center.y / h) * rows)));
-      const key = `${col},${row}`;
-      grid.set(key, (grid.get(key) ?? 0) + 1);
+      for (const key of cells) {
+        grid.set(key, (grid.get(key) ?? 0) + 1);
+      }
     }
   }
 
   if (!hasAnnotation) return null;
 
-  const cells = [...grid.entries()].map(([key, count]) => {
+  const cellEntries = [...grid.entries()].map(([key, count]) => {
     const [col, row] = key.split(",").map((n) => parseInt(n, 10));
     return { col: col!, row: row!, count };
   });
 
-  const counts = cells.map((c) => c.count).sort((a, b) => a - b);
+  const counts = cellEntries.map((c) => c.count).sort((a, b) => a - b);
   return {
-    cells,
+    cells: cellEntries,
     cols,
     rows,
     legend: {
@@ -136,4 +164,37 @@ export function scatterToChartRows(
   points: DimensionScatterPoint[],
 ): Array<{ width: number; height: number }> {
   return points.map((p) => ({ width: p.width, height: p.height }));
+}
+
+/**
+ * Build a mapping from heatmap cell key ("col,row") to image IDs.
+ * An image is included in every cell that any of its annotations' bounding
+ * boxes cover, matching the area-based logic of buildAnnotationHeatmap.
+ */
+export function buildCellImageMap(
+  dataset: ProjectDataset,
+  classFilter: string | null,
+  cols: number,
+  rows: number,
+): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+
+  for (const img of dataset.images) {
+    const annotations = listPolygonAnnotations(dataset.annotationsByImageId[img.id]);
+    const cellSet = new Set<string>();
+
+    for (const ann of annotations) {
+      if (!matchesClassFilter(polygonLabel(ann), classFilter)) continue;
+      const cells = polygonBboxCells(ann, cols, rows);
+      for (const key of cells) {
+        cellSet.add(key);
+      }
+    }
+
+    for (const key of cellSet) {
+      (map[key] ??= []).push(img.id);
+    }
+  }
+
+  return map;
 }

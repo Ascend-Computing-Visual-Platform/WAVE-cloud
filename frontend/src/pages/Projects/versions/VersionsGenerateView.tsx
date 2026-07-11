@@ -322,7 +322,7 @@ export function VersionsGenerateView({
                           interactive
                           padding={false}
                           className={cn(
-                            "gap-2 rounded-none border-0 border-b border-border shadow-none last:border-b-0",
+                            "gap-2 rounded-none border-0 shadow-none last:border-b-0",
                             selected && "bg-primary/5",
                           )}
                           onClick={() => handleSelectVersion(ver.id)}

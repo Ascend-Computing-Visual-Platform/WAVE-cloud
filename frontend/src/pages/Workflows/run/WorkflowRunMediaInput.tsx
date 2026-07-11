@@ -49,8 +49,10 @@ export function WorkflowRunMediaInput({
       >
         <div
           className={cn(
-            "flex flex-col gap-2",
-            variant === "preview" && "min-h-0 w-full flex-1",
+            "group relative overflow-hidden transition-colors",
+            variant === "preview"
+              ? "flex min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-[var(--outline-variant)] bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
+              : "rounded-lg border-2 border-dashed border-[var(--outline-variant)] bg-gradient-to-br from-muted/50 to-muted p-6 hover:border-primary/50",
           )}
         >
           {variant === "sidebar" ? (

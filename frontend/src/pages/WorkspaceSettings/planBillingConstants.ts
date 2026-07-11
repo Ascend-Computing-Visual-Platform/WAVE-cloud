@@ -3,7 +3,7 @@ export const sectionClass = "flex flex-col gap-3";
 export const sectionTitleClass =
   "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 export const settingsRowClass =
-  "flex flex-wrap items-center gap-4 rounded-md border border-border bg-card p-4 transition-colors hover:bg-muted/50";
+  "flex flex-wrap items-center gap-4 rounded-lg bg-[var(--surface-container)] p-4";
 export const settingsRowTitleClass = "text-[0.9375rem] font-semibold text-foreground";
 export const settingsRowDescClass = "mt-1 text-sm leading-normal text-muted-foreground";
 

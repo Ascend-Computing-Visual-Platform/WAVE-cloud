@@ -9,6 +9,49 @@ import { EXAMPLE_SOLUTIONS } from "./exampleSolutions";
 
 type Tab = "conversations" | "examples";
 
+function ExampleCard({
+  example,
+  onSelect,
+}: {
+  example: (typeof EXAMPLE_SOLUTIONS)[number];
+  onSelect: (prompt: string) => void;
+}) {
+  const [imageError, setImageError] = useState(!example.poster);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
+      onClick={() => onSelect(example.prompt)}
+    >
+      <div className="relative aspect-video min-h-0 w-full shrink-0 overflow-hidden rounded-md bg-muted/50">
+        {imageError ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <i className="far fa-image text-3xl text-muted-foreground/40" aria-hidden />
+          </div>
+        ) : (
+          <img
+            src={example.poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+            onError={() => setImageError(true)}
+          />
+        )}
+      </div>
+
+      <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
+        <p className="truncate text-sm font-medium text-foreground">
+          {example.title}
+        </p>
+        <p className="line-clamp-2 break-all text-xs text-muted-foreground">
+          {example.description}
+        </p>
+      </div>
+    </Button>
+  );
+}
+
 export function HomeBottomPanel({
   onExampleSelect,
 }: {
@@ -60,12 +103,8 @@ export function HomeBottomPanel({
   }
 
   return (
-    <div
-      className={cn(
-        "relative flex w-full max-w-5xl flex-col gap-4 rounded-t-xl bg-card p-4 shadow-[0_-4px_24px_-4px_var(--border)]",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex w-full flex-col gap-4 rounded-t-xl border border-white/[0.08] bg-[var(--surface-container)]/90 p-4 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] backdrop-blur-xl max-h-[50vh]">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex gap-1 rounded-full bg-muted/50 p-0.5">
           <Button
             type="button"
@@ -100,11 +139,11 @@ export function HomeBottomPanel({
         ) : null}
       </div>
 
-      <div className="relative flex min-h-48 flex-col overflow-hidden sm:min-h-64">
+      <div className="relative flex flex-col overflow-y-auto">
         <div
           key={animKey}
           className={cn(
-            "flex min-h-48 flex-1 flex-col sm:min-h-64",
+            "flex flex-1 flex-col",
             "animate-[tabSlideIn_0.35s_cubic-bezier(0.16,1,0.3,1)_both]",
           )}
           style={{ "--tab-dir": animDir } as React.CSSProperties}
@@ -112,30 +151,11 @@ export function HomeBottomPanel({
           {tab === "examples" && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {EXAMPLE_SOLUTIONS.map((ex) => (
-                <Button
+                <ExampleCard
                   key={ex.id}
-                  type="button"
-                  variant="ghost"
-                  className="group flex h-auto min-h-0 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl bg-muted/40 p-2 text-left transition-colors hover:bg-muted/70"
-                  onClick={() => onExampleSelect(ex.prompt)}
-                >
-                  <div className="relative aspect-video min-h-0 w-full shrink-0 overflow-hidden rounded-md bg-muted/50">
-                    <img
-                      src={ex.poster}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                    />
-                  </div>
-
-                  <div className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {ex.title}
-                    </p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {ex.description}
-                    </p>
-                  </div>
-                </Button>
+                  example={ex}
+                  onSelect={onExampleSelect}
+                />
               ))}
             </div>
           )}
@@ -158,9 +178,15 @@ export function HomeBottomPanel({
                 </div>
               )}
               {!loadingSessions && !sessionsError && sessions?.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  暂无历史对话，在上方输入框开始构建。
-                </p>
+                <div className="flex flex-col items-center gap-2 py-8 text-center">
+                  <i className="far fa-comments text-2xl text-muted-foreground/30" aria-hidden />
+                  <p className="text-sm text-muted-foreground">
+                    暂无历史对话
+                  </p>
+                  <p className="text-xs text-muted-foreground/60">
+                    在上方输入框描述你想构建的视觉 AI 应用。
+                  </p>
+                </div>
               )}
               {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

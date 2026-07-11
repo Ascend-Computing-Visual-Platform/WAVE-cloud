@@ -389,7 +389,12 @@
   "listPage": {
     "title": "工作流",
     "searchPlaceholder": "按名称、ID 或 URL 搜索",
-    "inviteMembers": "邀请成员"
+    "inviteMembers": "邀请成员",
+    "emptyTitle": "还没有工作流",
+    "emptyDesc": "构建端到端的视觉 AI 流水线，从数据导入到模型部署。",
+    "createFirst": "创建工作流",
+    "noSearchResults": "没有匹配的工作流",
+    "noSearchResultsDesc": "尝试使用其他关键词搜索，或调整筛选条件。"
   },
   "toast": {
     "canvasLocked": "画布已锁定",

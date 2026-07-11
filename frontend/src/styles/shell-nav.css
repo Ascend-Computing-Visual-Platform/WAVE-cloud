@@ -1,4 +1,4 @@
-/* M3 Navigation Drawer / Rail shell */
+/* M3 Navigation Drawer / Rail shell — tonal surface, no border */
 .shell-nav {
   --shell-nav-width-expanded: 12.5rem;
   --shell-nav-width-collapsed: 3.25rem;
@@ -6,6 +6,13 @@
   color: var(--sidebar-foreground);
   isolation: isolate;
   contain: layout style;
+}
+
+/* Desktop sidebar: tonal separation without border-right */
+@media (min-width: 768px) {
+  .shell-nav {
+    border-right: none;
+  }
 }
 
 @media (min-width: 768px) {
@@ -333,7 +340,7 @@
   height: 0;
 }
 
-/* M3 shell 列表容器（明暗随 --menu-list-*；无阴影） */
+/* M3 shell 列表容器（明暗随 --menu-list-*；无阴影无边框） */
 .menu-container {
   --menu-panel-radius: var(--radius-xl);
   --menu-panel-padding: 6px;
@@ -397,8 +404,7 @@
   margin: 0.375rem 0.75rem;
   height: 1px;
   flex-shrink: 0;
-  background-color: var(--menu-list-border);
-  opacity: 0.6;
+  background-color: var(--divider);
 }
 
 .menu-container [role="menuitem"],

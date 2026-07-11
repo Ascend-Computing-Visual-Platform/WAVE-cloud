@@ -13,10 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useResolveProject } from "../shared/useResolveProject";
 import { useProjectDataset } from "../shared/useProjectDataset";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import { buildProjectSegmentHref, buildProjectsListHref } from "../shared/projectRouteQuery";
-import type { ProjectSummary } from "@/types/workspace";
-import type { ProjectTypeId } from "../shared/projectTypes";
 
 type SortMode = "alpha" | "count";
 
@@ -40,19 +37,13 @@ function classColor(index: number): string {
 export function ProjectClassesPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const { t } = useTranslation("projects");
-  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
+  const { project, loading, routeQuery } = useResolveProject(projectSlug);
   const dataset = useProjectDataset(projectSlug);
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
   const [selectedClasses, setSelectedClasses] = useState<Set<string>>(new Set());
   const [sortMode, setSortMode] = useState<SortMode>("alpha");
 
-  const resolvedProject = project ? { ...project, ...metaPatch } : null;
-  const projectType = (project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = project?.visibility ?? "private";
+  const resolvedProject = project;
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   const uploadHref = projectSlug
     ? buildProjectSegmentHref(projectSlug, "upload", routeQuery)
@@ -148,22 +139,9 @@ export function ProjectClassesPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="classes"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <div className="shrink-0 border-b border-border px-6 py-5">
+        <div className="shrink-0 px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <i className="far fa-list-ol text-xl text-foreground" aria-hidden />
@@ -235,7 +213,7 @@ export function ProjectClassesPage() {
               <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-border bg-muted/50">
+                    <tr className="bg-muted/50">
                       <th className="w-16 px-4 py-3 text-left">
                         <span className="text-xs font-medium text-muted-foreground">{t("classesPage.color")}</span>
                       </th>
@@ -261,7 +239,7 @@ export function ProjectClassesPage() {
                     {classes.map((cls) => (
                       <tr
                         key={cls.name}
-                        className="border-b border-border transition-colors hover:bg-[var(--state-hover)] last:border-b-0"
+                        className="transition-colors hover:bg-[var(--state-hover)] last:border-b-0"
                       >
                         <td className="px-4 py-3">
                           <div
@@ -312,7 +290,6 @@ export function ProjectClassesPage() {
             )}
           </div>
         </ScrollAreaFill>
-      </div>
-    </div>
+    </main>
   );
 }

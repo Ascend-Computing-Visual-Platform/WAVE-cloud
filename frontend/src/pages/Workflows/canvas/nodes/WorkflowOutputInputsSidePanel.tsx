@@ -29,13 +29,13 @@ export function WorkflowOutputInputsSidePanel({
           "animate-in fade-in-0 slide-in-from-left-10 duration-300 ease-in-out",
       )}
     >
-      <div className="workflow-output-inputs-panel flex w-[280px] max-h-[min(70vh,800px)] flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-border dark:bg-card">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-100 px-3 py-3 pb-2.5 dark:border-border/60">
-          <div className="text-sm font-semibold text-gray-900 dark:text-foreground">
+      <div className="workflow-output-inputs-panel flex w-[280px] max-h-[min(70vh,800px)] flex-col overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-card shadow-lg dark:border-border dark:bg-card">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3 pb-2.5 dark:border-border/60">
+          <div className="text-sm font-semibold text-foreground dark:text-foreground">
             {t("outputNode.sidePanelTitle", { count: totalCount })}
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-muted-foreground">
-            <i className="far fa-arrows-up-down-left-right text-gray-400" aria-hidden />
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground dark:text-muted-foreground">
+            <i className="far fa-arrows-up-down-left-right text-muted-foreground" aria-hidden />
             <span>{t("outputNode.dragOutputsToNode")}</span>
           </div>
         </div>
@@ -49,7 +49,7 @@ export function WorkflowOutputInputsSidePanel({
               />
             ))}
             {sections.length === 0 ? (
-              <p className="py-4 text-center text-[11px] text-gray-500 dark:text-muted-foreground">
+              <p className="py-4 text-center text-[11px] text-muted-foreground dark:text-muted-foreground">
                 {t("noInputRefs")}
               </p>
             ) : null}
@@ -86,12 +86,12 @@ function OutputRefSection({
           )}
           aria-hidden
         />
-        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs font-medium text-gray-700 dark:text-foreground">
+        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs font-medium text-foreground dark:text-foreground">
           {section.label}
         </span>
         <i
           className={cn(
-            "far fa-chevron-down fa-fw shrink-0 text-xs text-gray-400 transition-transform dark:text-muted-foreground",
+            "far fa-chevron-down fa-fw shrink-0 text-xs text-muted-foreground transition-transform dark:text-muted-foreground",
             collapsed && "-rotate-90",
           )}
           aria-hidden

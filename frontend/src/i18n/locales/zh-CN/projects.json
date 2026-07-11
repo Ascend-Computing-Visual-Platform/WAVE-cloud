@@ -625,6 +625,7 @@
     "aspectRatios": "宽高比",
     "legendTitle": "每个网格的标注数量",
     "showBoxes": "显示框",
+    "gridSize": "网格大小",
     "frequency": "频率",
     "annotationCount": "标注数量",
     "numberOfImages": "图片数量",
@@ -751,5 +752,13 @@
     "sortBy": "排序方式",
     "sortAlpha": "按字母",
     "sortCount": "按数量"
+  },
+  "settings": {
+    "collaboratorsTitle": "协作者管理",
+    "collaboratorsDesc": "项目协作者管理功能即将接入完整 API，届时可在此邀请成员并管理权限。",
+    "dangerZoneTitle": "危险区",
+    "dangerZoneDesc": "归档或删除项目「{{project}}」。此操作需要管理员权限，且不可撤销。",
+    "archiveProject": "归档项目",
+    "deleteProject": "删除项目"
   }
 }

@@ -1,15 +1,36 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  createComputeSession,
+  createPipelineJob,
   generateDryRun,
+  getComputeAccount,
+  getComputeProviderStatus,
+  grantMockBalance,
+  listComputeSkus,
   listTaskTemplates,
   previewPipeline,
+  quoteCompute,
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiErrorMessage } from "@/api/client";
+import type { JobItem } from "@/types/api";
 import type {
+  BillingAccount,
+  ComputeChip,
+  ComputeMarketProvider,
+  ComputeProviderStatus,
   ComputeProviderName,
+  ComputeQuote,
+  ComputeSession,
+  ComputeSku,
   DryRunCommand,
   ExportFormat,
   DatasetFormat,
@@ -21,12 +42,19 @@ import type {
 import { cn } from "@/lib/utils";
 import {
   applyTemplate,
+  AUTODL_IMAGE_ENVIRONMENTS,
   buildTaskSpec,
+  COMPUTE_CHIPS,
+  COMPUTE_MARKET_PROVIDER_LABELS,
+  COMPUTE_MARKET_PROVIDERS,
+  deleteSavedTrainStudioConfig,
   DEFAULT_LOCAL_DATASET_PATH,
   EXPORT_LABELS,
+  loadSavedTrainStudioConfigs,
   loadStoredTrainStudioForm,
   PROVIDER_LABELS,
   PROVIDERS,
+  saveNamedTrainStudioConfig,
   saveTrainStudioForm,
   TASK_LABELS,
   type TrainStudioFormState,
@@ -62,15 +90,29 @@ export function TrainStudioPanel({
   const storageKey = project?.projectSlug
     ? `wave.trainStudio.form.project.${project.projectSlug}`
     : undefined;
+  const savedConfigsStorageKey = storageKey ? `${storageKey}.savedConfigs` : undefined;
   const [form, setForm] = useState<TrainStudioFormState>(() => loadStoredTrainStudioForm(storageKey));
+  const [savedConfigsUi, setSavedConfigsUi] = useState({
+    storageKey: savedConfigsStorageKey,
+    configName: "",
+    selectedConfigId: "",
+  });
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
   const [yoloCheck, setYoloCheck] = useState<YoloDatasetCheck | null>(null);
   const [pipeline, setPipeline] = useState<PipelinePreview | null>(null);
   const [dryRun, setDryRun] = useState<DryRunCommand | null>(null);
+  const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
+  const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
+  const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
+  const [computeProviderStatus, setComputeProviderStatus] =
+    useState<ComputeProviderStatus | null>(null);
+  const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
+  const [computeSession, setComputeSession] = useState<ComputeSession | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -87,6 +129,23 @@ export function TrainStudioPanel({
   useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [skus, account, providerStatus] = await Promise.all([
+          listComputeSkus(),
+          getComputeAccount(),
+          getComputeProviderStatus(),
+        ]);
+        setComputeSkus(skus);
+        setComputeAccount(account);
+        setComputeProviderStatus(providerStatus);
+      } catch (err) {
+        setError(apiErrorMessage(err));
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     if (!project) return;
@@ -109,14 +168,39 @@ export function TrainStudioPanel({
   const modelOptions = currentTemplate?.recommended_models ?? [];
   const datasetFormats = currentTemplate?.dataset_formats ?? [form.datasetFormat];
   const exportFormats = currentTemplate?.export_formats ?? EXPORT_ORDER;
+  const savedConfigs = loadSavedTrainStudioConfigs(savedConfigsStorageKey);
+  const activeSavedConfigsUi =
+    savedConfigsUi.storageKey === savedConfigsStorageKey
+      ? savedConfigsUi
+      : { storageKey: savedConfigsStorageKey, configName: "", selectedConfigId: "" };
+  const configName = activeSavedConfigsUi.configName;
+  const selectedConfigId = savedConfigs.some((item) => item.id === activeSavedConfigsUi.selectedConfigId)
+    ? activeSavedConfigsUi.selectedConfigId
+    : "";
+
+  function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
+    setSavedConfigsUi((prev) => {
+      const base =
+        prev.storageKey === savedConfigsStorageKey
+          ? prev
+          : { storageKey: savedConfigsStorageKey, configName: "", selectedConfigId: "" };
+      return { ...base, ...patch };
+    });
+  }
 
   function update(patch: Partial<TrainStudioFormState>) {
     setForm((prev) => ({ ...prev, ...patch }));
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setError(null);
   }
 
   function updateTrain(patch: Partial<TrainStudioFormState["train"]>) {
     setForm((prev) => ({ ...prev, train: { ...prev.train, ...patch } }));
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setError(null);
   }
 
@@ -127,10 +211,39 @@ export function TrainStudioPanel({
     );
     setPipeline(null);
     setDryRun(null);
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
+    setError(null);
+  }
+
+  function saveCurrentConfig() {
+    const next = saveNamedTrainStudioConfig(configName, form, savedConfigsStorageKey);
+    updateSavedConfigsUi({ selectedConfigId: next[0]?.id ?? "", configName: "" });
+    setError(null);
+  }
+
+  function loadSelectedConfig() {
+    const selected = savedConfigs.find((item) => item.id === selectedConfigId);
+    if (!selected) return;
+    setForm(selected.form);
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
+    setError(null);
+  }
+
+  function deleteSelectedConfig() {
+    if (!selectedConfigId) return;
+    const next = deleteSavedTrainStudioConfig(selectedConfigId, savedConfigsStorageKey);
+    updateSavedConfigsUi({ selectedConfigId: next[0]?.id ?? "" });
     setError(null);
   }
 
   function toggleExport(format: ExportFormat) {
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
     setForm((prev) => {
       const has = prev.exportFormats.includes(format);
       const next = has
@@ -179,6 +292,89 @@ export function TrainStudioPanel({
     }
   }
 
+  async function createJobFromSpec() {
+    setBusy("create-job");
+    setError(null);
+    try {
+      const spec = buildTaskSpec(form);
+      const validated = await validateTaskSpec(spec);
+      const result = await createPipelineJob(spec);
+      setWarnings([...validated.warnings, ...result.warnings]);
+      setPipeline(result.pipeline);
+      setDryRun(result.dry_run);
+      setCreatedJob(result.job);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function refreshComputeQuote() {
+    setBusy("quote-compute");
+    setError(null);
+    try {
+      const quote = await quoteCompute(
+        buildTaskSpec(form),
+        form.marketProvider,
+        form.computeChip,
+        form.maxHours === "" ? null : Number(form.maxHours),
+      );
+      setComputeQuote(quote);
+      setWarnings(quote.warnings);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function startComputeSession() {
+    setBusy("start-compute");
+    setError(null);
+    try {
+      const spec = buildTaskSpec(form);
+      const quote =
+        computeQuote ??
+        (await quoteCompute(
+          spec,
+          form.marketProvider,
+          form.computeChip,
+          form.maxHours === "" ? null : Number(form.maxHours),
+        ));
+      setComputeQuote(quote);
+      if (!quote.selected_sku) {
+        setWarnings(quote.warnings);
+        return;
+      }
+      const session = await createComputeSession({
+        taskSpec: spec,
+        skuId: quote.selected_sku.id,
+        maxHours: quote.max_hours,
+        jobId: createdJob?.id ?? null,
+      });
+      setComputeSession(session);
+      setComputeAccount(await getComputeAccount());
+      setWarnings(quote.warnings);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function addMockBalance() {
+    setBusy("grant-balance");
+    setError(null);
+    try {
+      setComputeAccount(await grantMockBalance(100));
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -192,7 +388,7 @@ export function TrainStudioPanel({
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t("eyebrow")}
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            <h1 className="mt-1 text-2xl font-bold tracking-tight">
               {project ? t("projectTitle", { name: project.projectName }) : t("title")}
             </h1>
           </div>
@@ -201,13 +397,21 @@ export function TrainStudioPanel({
               <i className="fa-solid fa-list-check" />
               {busy === "yolo" ? t("checking") : t("validateYolo")}
             </button>
-            <button className={primaryButton} onClick={() => void runPreview()} disabled={busy === "preview"}>
+            <button className={secondaryButton} onClick={() => { void runPreview(); setPreviewOpen(true); }} disabled={busy === "preview"}>
               <i className="fa-solid fa-diagram-project" />
               {busy === "preview" ? t("generating") : t("previewPipeline")}
             </button>
-            <button className={secondaryButton} onClick={() => void runDryRun()} disabled={busy === "dry-run"}>
+            <button className={secondaryButton} onClick={() => { void runDryRun(); setPreviewOpen(true); }} disabled={busy === "dry-run"}>
               <i className="fa-solid fa-terminal" />
               {busy === "dry-run" ? t("generating") : t("dryRun")}
+            </button>
+            <button className={secondaryButton} onClick={() => setPreviewOpen(true)}>
+              <i className="fa-solid fa-magnifying-glass" />
+              预览
+            </button>
+            <button className={primaryButton} onClick={() => void createJobFromSpec()} disabled={busy === "create-job" || !pipeline || !dryRun}>
+              <i className="fa-solid fa-circle-plus" />
+              {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
             </button>
           </div>
         </header>
@@ -215,8 +419,59 @@ export function TrainStudioPanel({
         {error ? <StatusBanner tone="error" lines={[error]} /> : null}
         {warnings.length ? <StatusBanner tone="warn" lines={warnings} /> : null}
 
-        <main className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]">
+        <main className="flex flex-col gap-5">
           <section className="flex flex-col gap-4">
+            <Panel title={t("savedConfigs")} icon="fa-floppy-disk">
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                <Field label={t("configName")}>
+                  <input
+                    className={inputClass}
+                    placeholder={t("configNamePlaceholder")}
+                    value={configName}
+                    onChange={(event) => updateSavedConfigsUi({ configName: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("savedConfigs")}>
+                  <select
+                    className={selectClass}
+                    value={selectedConfigId}
+                    onChange={(event) => updateSavedConfigsUi({ selectedConfigId: event.target.value })}
+                  >
+                    <option value="">{t("noSavedConfig")}</option>
+                    {savedConfigs.map((config) => (
+                      <option key={config.id} value={config.id}>
+                        {config.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button className={`${primaryButton} self-end`} type="button" onClick={saveCurrentConfig}>
+                  <i className="fa-solid fa-floppy-disk" />
+                  {t("saveConfig")}
+                </button>
+                <div className="flex self-end gap-2">
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={loadSelectedConfig}
+                    disabled={!selectedConfigId}
+                  >
+                    <i className="fa-solid fa-upload" />
+                    {t("loadConfig")}
+                  </button>
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={deleteSelectedConfig}
+                    disabled={!selectedConfigId}
+                  >
+                    <i className="fa-solid fa-trash" />
+                    {t("deleteConfig")}
+                  </button>
+                </div>
+              </div>
+            </Panel>
+
             <Panel title={t("taskType")} icon="fa-layer-group">
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {TASK_ORDER.map((taskType) => (
@@ -247,7 +502,7 @@ export function TrainStudioPanel({
                 <Field label={t("datasetVersion")}>
                   {project?.versions?.length ? (
                     <select
-                      className={inputClass}
+                      className={selectClass}
                       value={form.datasetVersionId}
                       onChange={(event) => update({ datasetVersionId: event.target.value })}
                     >
@@ -280,7 +535,7 @@ export function TrainStudioPanel({
                 </Field>
                 <Field label={t("datasetFormat")}>
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={form.datasetFormat}
                     onChange={(event) =>
                       update({ datasetFormat: event.target.value as DatasetFormat })
@@ -293,8 +548,8 @@ export function TrainStudioPanel({
                     ))}
                   </select>
                 </Field>
-                <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
-                  {renderYoloCheck(yoloCheck, t)}
+                <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
+                  {renderYoloCheck(yoloCheck)}
                 </div>
               </div>
             </Panel>
@@ -303,7 +558,7 @@ export function TrainStudioPanel({
               <div className="grid gap-3 md:grid-cols-3">
                 <Field label={t("model")}>
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={form.modelName}
                     disabled={loadingTemplates}
                     onChange={(event) => update({ modelName: event.target.value })}
@@ -326,7 +581,7 @@ export function TrainStudioPanel({
                 </Field>
                 <Field label={t("batch")}>
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={String(form.train.batch)}
                     onChange={(event) =>
                       updateTrain({
@@ -389,7 +644,7 @@ export function TrainStudioPanel({
                   onChange={(checked) => update({ pruneEnabled: checked })}
                 >
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={form.pruneMethod}
                     onChange={(event) =>
                       update({ pruneMethod: event.target.value as TrainStudioFormState["pruneMethod"] })
@@ -416,7 +671,7 @@ export function TrainStudioPanel({
                   onChange={(checked) => update({ quantizeEnabled: checked })}
                 >
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={form.quantizeMethod}
                     onChange={(event) =>
                       update({ quantizeMethod: event.target.value as TrainStudioFormState["quantizeMethod"] })
@@ -427,7 +682,7 @@ export function TrainStudioPanel({
                     <option value="int8_qat">int8_qat</option>
                   </select>
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={form.quantizeBackend}
                     onChange={(event) =>
                       update({ quantizeBackend: event.target.value as TrainStudioFormState["quantizeBackend"] })
@@ -444,9 +699,67 @@ export function TrainStudioPanel({
 
             <Panel title={t("computeAndExport")} icon="fa-cloud">
               <div className="grid gap-3 md:grid-cols-2">
+                <Field label={t("marketProvider")}>
+                  <select
+                    className={selectClass}
+                    value={form.marketProvider}
+                    onChange={(event) =>
+                      update({ marketProvider: event.target.value as ComputeMarketProvider })
+                    }
+                  >
+                    {COMPUTE_MARKET_PROVIDERS.map((provider) => (
+                      <option key={provider} value={provider}>
+                        {COMPUTE_MARKET_PROVIDER_LABELS[provider]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("computeChip")}>
+                  <select
+                    className={selectClass}
+                    value={form.computeChip}
+                    onChange={(event) => update({ computeChip: event.target.value as ComputeChip })}
+                  >
+                    {COMPUTE_CHIPS.map((chip) => (
+                      <option key={chip} value={chip}>
+                        {chip}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("runtimeImage")}>
+                  <select
+                    className={selectClass}
+                    value={form.runtimeImageId}
+                    onChange={(event) => {
+                      const image = AUTODL_IMAGE_ENVIRONMENTS.find(
+                        (item) => item.id === event.target.value,
+                      );
+                      update({
+                        runtimeImageId: event.target.value,
+                        runtimeImageLabel: image?.label ?? "",
+                      });
+                    }}
+                  >
+                    {AUTODL_IMAGE_ENVIRONMENTS.map((image) => (
+                      <option key={image.id} value={image.id}>
+                        {image.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("customRuntimeImage")}>
+                  <input
+                    className={inputClass}
+                    disabled={form.runtimeImageId !== "custom"}
+                    placeholder="image-xxxxxxxxxx"
+                    value={form.customRuntimeImageId}
+                    onChange={(event) => update({ customRuntimeImageId: event.target.value })}
+                  />
+                </Field>
                 <Field label={t("provider")}>
                   <select
-                    className={inputClass}
+                    className={selectClass}
                     value={form.provider}
                     onChange={(event) => update({ provider: event.target.value as ComputeProviderName })}
                   >
@@ -485,6 +798,49 @@ export function TrainStudioPanel({
                   />
                 </Field>
               </div>
+              <div className="mt-3 rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    {t("mockBalance")}: {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
+                    {computeAccount?.frozen_cents ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}` : ""}
+                  </span>
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={() => void addMockBalance()}
+                    disabled={busy === "grant-balance"}
+                  >
+                    <i className="fa-solid fa-coins" />
+                    {t("mockTopUp")}
+                  </button>
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {t("availableInventory")}: {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    className={secondaryButton}
+                    type="button"
+                    onClick={() => void refreshComputeQuote()}
+                    disabled={busy === "quote-compute"}
+                  >
+                    <i className="fa-solid fa-rotate" />
+                    {busy === "quote-compute" ? t("quotingCompute") : t("quoteCompute")}
+                  </button>
+                  <button
+                    className={primaryButton}
+                    type="button"
+                    onClick={() => void startComputeSession()}
+                    disabled={busy === "start-compute" || computeSession?.status === "running"}
+                  >
+                    <i className="fa-solid fa-power-off" />
+                    {busy === "start-compute" ? t("startingCompute") : t("startCompute")}
+                  </button>
+                </div>
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {exportFormats.map((format) => (
                   <label key={format} className={chipClass}>
@@ -508,12 +864,117 @@ export function TrainStudioPanel({
             </Panel>
           </section>
 
-          <aside className="flex flex-col gap-4">
+          <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+            <DialogContent className="max-h-[90vh] !w-[70vw] !max-w-[70vw] overflow-x-hidden overflow-y-auto [&>*]:min-w-0">
+              <DialogHeader>
+                <DialogTitle>训练预览</DialogTitle>
+              </DialogHeader>
+              <div className="flex min-w-0 flex-col gap-4">
+            <Panel title={t("computeQuotePanel")} icon="fa-server">
+              {computeQuote ? (
+                <div className="space-y-3 text-sm">
+                  {computeQuote.selected_sku ? (
+                    <div className="rounded-md border border-[var(--outline-variant)] p-3">
+                      <div className="font-semibold">
+                        {computeQuote.selected_sku.provider_label} / {computeQuote.selected_sku.chip}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {computeQuote.selected_sku.gpu_memory_gb}GB VRAM / {computeQuote.selected_sku.cpu_cores} CPU / {computeQuote.selected_sku.memory_gb}GB RAM
+                      </div>
+                      <div className="mt-2 text-sm">
+                        {t("hourlyPrice")}: {formatCny(computeQuote.selected_sku.price_cents_per_hour)} / h
+                      </div>
+                      <div className="text-sm">
+                        {t("estimatedCost")}: {formatCny(computeQuote.estimated_cost_cents)}
+                      </div>
+                      <div className="mt-2 rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                        {computeQuote.selected_sku.region} / {computeQuote.selected_sku.image}
+                      </div>
+                    </div>
+                  ) : (
+                    <EmptyLine text={t("noAvailableSku")} />
+                  )}
+
+                  <div className="rounded-md border border-[var(--outline-variant)] p-3 text-xs">
+                    <div className="font-semibold text-sm">{t("runtimePlan")}</div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-muted-foreground">
+                      <span>{t("minVram")}</span>
+                      <span className="text-foreground">{computeQuote.runtime_plan.min_vram_gb}GB</span>
+                      <span>CPU / RAM</span>
+                      <span className="text-foreground">
+                        {computeQuote.runtime_plan.cpu_cores} / {computeQuote.runtime_plan.memory_gb}GB
+                      </span>
+                      <span>{t("disk")}</span>
+                      <span className="text-foreground">
+                        {computeQuote.runtime_plan.system_disk_gb}GB + {computeQuote.runtime_plan.data_disk_gb}GB
+                      </span>
+                    </div>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
+                      {computeQuote.runtime_plan.reason.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {computeQuote.alternatives.length ? (
+                    <div className="space-y-1 text-xs text-muted-foreground">
+                      <div className="font-medium text-foreground">{t("alternatives")}</div>
+                      {computeQuote.alternatives.slice(0, 3).map((sku) => (
+                        <div key={sku.id}>
+                          {sku.provider_label} / {sku.chip} / {formatCny(sku.price_cents_per_hour)}/h
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <EmptyLine text={t("noComputeQuote")} />
+              )}
+            </Panel>
+
+            {computeSession ? (
+              <Panel title={t("computeSessionPanel")} icon="fa-power-off">
+                <div className="space-y-2 text-sm">
+                  <div className="font-semibold">{computeSession.instance_id}</div>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                    <span>ID</span>
+                    <span className="break-all text-foreground">{computeSession.id}</span>
+                    <span>{t("jobStatus")}</span>
+                    <span className="text-foreground">{computeSession.status}</span>
+                    <span>{t("estimatedCost")}</span>
+                    <span className="text-foreground">{formatCny(computeSession.estimated_hold_cents)}</span>
+                  </div>
+                  <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                    {t("computeSessionNote")}
+                  </div>
+                </div>
+              </Panel>
+            ) : null}
+
+            {createdJob ? (
+              <Panel title={t("createdTrainingJob")} icon="fa-circle-check">
+                <div className="space-y-2 text-sm">
+                  <div className="font-semibold">{createdJob.name}</div>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                    <span>ID</span>
+                    <span className="break-all text-foreground">{createdJob.id}</span>
+                    <span>{t("jobStatus")}</span>
+                    <span className="text-foreground">{createdJob.status}</span>
+                    <span>{t("jobMode")}</span>
+                    <span className="text-foreground">{createdJob.mode}</span>
+                  </div>
+                  <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                    {t("createdJobNextStep")}
+                  </div>
+                </div>
+              </Panel>
+            ) : null}
+
             <Panel title={t("pipelinePreview")} icon="fa-diagram-project">
               {pipeline ? (
                 <div className="space-y-2">
                   {pipeline.steps.map((step, index) => (
-                    <div key={step.id} className="rounded-md border border-border p-3">
+                    <div key={step.id} className="rounded-md border border-[var(--outline-variant)] p-3">
                       <div className="flex items-center gap-2">
                         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                           {index + 1}
@@ -542,8 +1003,8 @@ export function TrainStudioPanel({
 
             <Panel title={t("dryRunCommand")} icon="fa-terminal">
               {dryRun ? (
-                <div className="space-y-3">
-                  <pre className="max-h-72 overflow-auto rounded-md bg-zinc-950 p-3 text-xs text-zinc-100">
+                <div className="min-w-0 space-y-3">
+                  <pre className="max-h-72 max-w-full overflow-x-auto whitespace-pre rounded-md bg-zinc-950 p-3 text-xs text-zinc-100">
                     {dryRun.commands.join("\n\n")}
                   </pre>
                   {dryRun.required_profile_fields.length ? (
@@ -552,7 +1013,7 @@ export function TrainStudioPanel({
                     </div>
                   ) : null}
                   {dryRun.safety_notes.map((note) => (
-                    <div key={note} className="rounded-md bg-muted px-3 py-2 text-xs">
+                    <div key={note} className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs">
                       {note}
                     </div>
                   ))}
@@ -568,15 +1029,18 @@ export function TrainStudioPanel({
                 <li>{t("dockerStep2")}</li>
                 <li>{t("dockerStep3")}</li>
               </ol>
-              <pre className="mt-3 overflow-auto rounded-md bg-muted p-3 text-xs">
+              <pre className="mt-3 overflow-x-auto rounded-md bg-[var(--surface-container-high)] p-3 text-xs whitespace-pre">
                 docker compose up --build{"\n"}# 前端 http://127.0.0.1:5173{"\n"}# 后端 http://127.0.0.1:5000/health
               </pre>
             </Panel>
-          </aside>
+              </div>
+            </DialogContent>
+          </Dialog>
         </main>
       </div>
     </div>
   );
+
 }
 
 export function TrainStudioPage() {
@@ -593,8 +1057,8 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+    <section className="min-w-0 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+      <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
         <i className={`fa-solid ${icon} text-primary`} />
         {title}
       </h2>
@@ -613,8 +1077,8 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <label className={`flex flex-col gap-1 text-sm ${className ?? ""}`}>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <label className={`flex flex-col gap-1.5 text-sm ${className ?? ""}`}>
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -632,7 +1096,7 @@ function ToggleBox({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border p-3">
+    <div className="rounded-md border border-[var(--outline-variant)] p-3">
       <label className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
         <span>{title}</span>
         <input
@@ -664,20 +1128,48 @@ function StatusBanner({ tone, lines }: { tone: "error" | "warn"; lines: string[]
 
 function EmptyLine({ text }: { text: string }) {
   return (
-    <div className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
+    <div className="rounded-md border border-dashed border-[var(--outline-variant)] p-4 text-sm text-muted-foreground">
       {text}
     </div>
   );
 }
 
-function renderYoloCheck(check: YoloDatasetCheck | null, t: ReturnType<typeof useTranslation>["t"]) {
+function formatCny(cents: number): string {
+  return `¥${(cents / 100).toFixed(2)}`;
+}
+
+function computeInventoryLabel(
+  skus: ComputeSku[],
+  provider: ComputeMarketProvider,
+  chip: ComputeChip,
+): string {
+  const sku = skus.find((item) => item.provider === provider && item.chip === chip);
+  if (!sku) return "--";
+  return `${sku.available_count} / ${formatCny(sku.price_cents_per_hour)}/h / ${sku.gpu_memory_gb}GB`;
+}
+
+function renderProviderReadiness(
+  status: ComputeProviderStatus | null,
+  provider: ComputeMarketProvider,
+  t: (key: string) => string,
+) {
+  if (!status) return `${t("providerReadiness")}: --`;
+  const readiness = status.providers[provider];
+  if (!readiness) return `${t("providerReadiness")}: --`;
+  const state = readiness.configured
+    ? t("providerReady")
+    : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
+  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode} / ${state}`;
+}
+
+function renderYoloCheck(check: YoloDatasetCheck | null) {
   if (!check) {
-    return <span className="text-muted-foreground">{t("yoloCheck.pending")}</span>;
+    return <span className="text-muted-foreground">YOLO 校验结果</span>;
   }
   return (
     <div className="space-y-2">
       <div className={check.valid ? "font-semibold text-emerald-600" : "font-semibold text-destructive"}>
-        {check.valid ? t("yoloCheck.valid") : t("yoloCheck.invalid")}
+        {check.valid ? "YOLO 结构可用" : "YOLO 结构需修复"}
       </div>
       <div className="text-xs text-muted-foreground">{check.root}</div>
       {check.splits.map((split) => (
@@ -696,16 +1188,18 @@ function renderYoloCheck(check: YoloDatasetCheck | null, t: ReturnType<typeof us
 }
 
 const primaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm disabled:opacity-60";
+  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-primary px-6 text-sm font-medium text-primary-foreground shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)] disabled:opacity-50";
 const secondaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium shadow-sm disabled:opacity-60";
+  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-secondary px-6 text-sm font-medium text-secondary-foreground shadow-none transition-colors hover:bg-[var(--secondary-interactive-hover)] disabled:opacity-50";
 const inputClass =
-  "h-10 rounded-md border border-input bg-background px-3 text-sm outline-none focus:border-primary";
+  "h-10 w-full rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-2 focus:border-primary disabled:opacity-50";
+const selectClass =
+  "h-10 w-full appearance-none rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 pr-8 text-sm text-foreground outline-none transition-colors focus:border-2 focus:border-primary disabled:opacity-50";
 const tile =
-  "flex min-h-28 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left transition hover:border-primary/60";
+  "flex min-h-28 flex-col gap-2 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-3 text-left shadow-none transition-colors hover:border-white/[0.12]";
 const selectedTile =
-  "flex min-h-28 flex-col gap-2 rounded-lg border border-primary bg-primary/10 p-3 text-left transition";
+  "flex min-h-28 flex-col gap-2 rounded-xl border border-primary bg-primary/10 p-3 text-left shadow-none transition";
 const chipClass =
-  "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm";
+  "inline-flex h-9 items-center gap-2 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container)] px-3 text-sm";
 const artifactClass =
-  "rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground";
+  "rounded-md bg-[var(--surface-container-high)] px-2 py-1 text-[11px] text-muted-foreground";

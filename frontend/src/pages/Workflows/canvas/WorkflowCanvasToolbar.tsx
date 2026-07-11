@@ -38,7 +38,7 @@ export function WorkflowCanvasToolbar({
   return (
     <Panel position="top-right" className="m-4!">
       <div className="flex shrink-0 flex-col items-end gap-2">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-none">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-xl bg-[var(--surface-container)] px-3 py-2 shadow-none">
           {issueCount > 0 ? (
             <div className="relative">
               <Button

@@ -51,3 +51,16 @@ export type WorkflowSpec = {
   }>;
   outputs: Array<{ type: string; name: string; selector?: string }>;
 };
+
+export type WorkspaceApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  full_key?: string;
+  access: string;
+  scope?: string;
+  created_by?: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+  last_used_at?: string | null;
+};

@@ -93,9 +93,9 @@ export function ProjectTile({
           ) : null}
         </div>
 
-        <div className="rightInfo ml-3 inline-flex min-w-0 flex-1 flex-col gap-1">
+        <div className="rightInfo ml-4 inline-flex min-w-0 flex-1 flex-col gap-2">
           <div className="titletitle inline-flex min-w-0 flex-row items-start justify-between">
-            <div className="titleOk flex min-w-0 flex-col">
+            <div className="titleOk flex min-w-0 flex-col gap-2">
               <div className="emptySelectionIcon" aria-hidden />
               <div className="selectionIcon" aria-hidden>
                 <i className="far fa-code-merge" />
@@ -103,7 +103,7 @@ export function ProjectTile({
               <div className="flex items-center gap-1.5">
                 <div className="chip text gray small">{typeLabel}</div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <i
                   className={cn(
                     "far text-xs text-muted-foreground",
@@ -111,7 +111,7 @@ export function ProjectTile({
                   )}
                   aria-hidden
                 />
-                <span className="flex min-w-0 select-none items-center gap-1.5 text-base font-semibold text-secondary md:text-foreground">
+                <span className="flex min-w-0 select-none items-center gap-1.5 text-base font-semibold text-foreground">
                   <span className="relative flex min-w-0 overflow-hidden">
                     <span className="block truncate">
                       {formatProjectDisplayLabel(project.name)}
@@ -121,12 +121,12 @@ export function ProjectTile({
               </div>
             </div>
           </div>
-          <div className="-mt-1 flex items-center gap-1 font-mono text-xs font-normal text-muted-foreground">
+          <div className="flex items-center gap-1 font-mono text-xs font-normal text-muted-foreground">
             <span className="truncate">
               {t("workspaceList.editedAgo", { time: formatRelativeTime(project.updated_at) })}
             </span>
           </div>
-          <div className="mt-[-2px] flex flex-row items-center gap-1 text-xs font-normal text-muted-foreground/80">
+          <div className="flex flex-row items-center gap-1 text-xs font-normal text-muted-foreground">
             <span className="truncate">
               {isPublic ? t("visibility.public") : t("visibility.private")}
             </span>

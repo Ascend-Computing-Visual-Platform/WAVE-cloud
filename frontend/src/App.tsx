@@ -18,6 +18,10 @@ const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
   return { default: m.ProjectsHomePage };
 });
+const ProjectLayout = lazy(async () => {
+  const m = await import("@/pages/Projects/ProjectLayout");
+  return { default: m.ProjectLayout };
+});
 const CreateProjectPage = lazy(async () => {
   const m = await import("@/pages/Projects/list/CreateProjectPage");
   return { default: m.CreateProjectPage };
@@ -41,10 +45,6 @@ const ProjectVersionsPage = lazy(async () => {
 const ProjectAnalyticsPage = lazy(async () => {
   const m = await import("@/pages/Projects/analytics/ProjectAnalyticsPage");
   return { default: m.ProjectAnalyticsPage };
-});
-const ProjectClassesPage = lazy(async () => {
-  const m = await import("@/pages/Projects/classes/ProjectClassesPage");
-  return { default: m.ProjectClassesPage };
 });
 const ProjectTrainPage = lazy(async () => {
   const m = await import("@/pages/Projects/train/ProjectTrainPage");
@@ -82,9 +82,21 @@ const WorkspaceTrashTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/TrashTab");
   return { default: m.WorkspaceTrashTab };
 });
-const WorkspaceSettingsSoonTab = lazy(async () => {
-  const m = await import("@/pages/WorkspaceSettings/WorkspaceSettingsSoonTab");
-  return { default: m.WorkspaceSettingsSoonTab };
+const WorkspaceApiKeysTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceApiKeysTab");
+  return { default: m.WorkspaceApiKeysTab };
+});
+const WorkspaceUsageTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceUsageTab");
+  return { default: m.WorkspaceUsageTab };
+});
+const WorkspaceAuditLogsTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceAuditLogsTab");
+  return { default: m.WorkspaceAuditLogsTab };
+});
+const WorkspaceDatasourcesTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceDatasourcesTab");
+  return { default: m.WorkspaceDatasourcesTab };
 });
 const WorkspacePlanBillingTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/PlanBillingTab");
@@ -93,6 +105,10 @@ const WorkspacePlanBillingTab = lazy(async () => {
 const ModelsPage = lazy(async () => {
   const m = await import("@/pages/Models");
   return { default: m.ModelsPage };
+});
+const MarketplacePage = lazy(async () => {
+  const m = await import("@/pages/Marketplace");
+  return { default: m.MarketplacePage };
 });
 const DeployPage = lazy(async () => {
   const m = await import("@/pages/Deploy/index");
@@ -148,13 +164,15 @@ export default function App() {
               <Route path="workspaces" element={<Navigate to="/home" replace />} />
               <Route path="projects" element={<ProjectsHomePage />} />
               <Route path="projects/create" element={<CreateProjectPage />} />
-              <Route path="projects/:projectSlug/upload" element={<ProjectUploadPage />} />
-              <Route path="projects/:projectSlug/annotate" element={<ProjectAnnotatePage />} />
-              <Route path="projects/:projectSlug/dataset" element={<ProjectDatasetPage />} />
-              <Route path="projects/:projectSlug/versions" element={<ProjectVersionsPage />} />
-              <Route path="projects/:projectSlug/analytics" element={<ProjectAnalyticsPage />} />
-              <Route path="projects/:projectSlug/classes" element={<ProjectClassesPage />} />
-              <Route path="projects/:projectSlug/train" element={<ProjectTrainPage />} />
+              <Route path="projects/:projectSlug" element={<ProjectLayout />}>
+                <Route index element={<Navigate to="upload" replace />} />
+                <Route path="upload" element={<ProjectUploadPage />} />
+                <Route path="annotate" element={<ProjectAnnotatePage />} />
+                <Route path="dataset" element={<ProjectDatasetPage />} />
+                <Route path="versions" element={<ProjectVersionsPage />} />
+                <Route path="train" element={<ProjectTrainPage />} />
+                <Route path="analytics" element={<ProjectAnalyticsPage />} />
+              </Route>
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
@@ -172,15 +190,13 @@ export default function App() {
                 <Route path="roles" element={<WorkspaceRolesTab />} />
                 <Route path="trash" element={<WorkspaceTrashTab />} />
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
-                <Route path="usage" element={<WorkspaceSettingsSoonTab pageKey="usage" />} />
-                <Route path="audit-logs" element={<WorkspaceSettingsSoonTab pageKey="auditLogs" />} />
-                <Route path="api" element={<WorkspaceSettingsSoonTab pageKey="apiKeys" />} />
-                <Route
-                  path="datasources"
-                  element={<WorkspaceSettingsSoonTab pageKey="thirdPartyKeys" />}
-                />
+                <Route path="usage" element={<WorkspaceUsageTab />} />
+                <Route path="audit-logs" element={<WorkspaceAuditLogsTab />} />
+                <Route path="api" element={<WorkspaceApiKeysTab />} />
+                <Route path="datasources" element={<WorkspaceDatasourcesTab />} />
               </Route>
               <Route path="models" element={<ModelsPage />} />
+              <Route path="marketplace" element={<MarketplacePage />} />
               <Route path="copilot" element={<CopilotPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />

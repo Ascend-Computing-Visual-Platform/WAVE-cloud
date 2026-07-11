@@ -31,7 +31,7 @@ export function LineTabs<const T extends string>({
           ? "flex flex-wrap gap-1 pb-1"
           : isSegmented
             ? "flex gap-1 rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-[var(--surface-container-highest)] p-1"
-            : "flex gap-0 border-b border-[var(--outline-variant)]",
+            : "flex gap-0",
         className,
       )}
     >

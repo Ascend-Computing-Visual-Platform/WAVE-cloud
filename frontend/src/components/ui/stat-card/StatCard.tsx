@@ -17,7 +17,7 @@ export function StatCard({
   return (
     <MotionFade
       className={cn(
-        "flex flex-col gap-2 rounded-lg border border-gray-200 bg-card p-4",
+        "flex flex-col gap-2 rounded-lg bg-[var(--surface-container)] p-4",
         className,
       )}
     >

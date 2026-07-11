@@ -19,8 +19,8 @@ export function Card({
   onClick?: ComponentProps<"div">["onClick"];
 } & Omit<ComponentProps<"div">, "children" | "className" | "onClick">) {
   const cardClassName = cn(
-    "flex flex-col gap-4 rounded-lg border border-border bg-card text-card-foreground shadow-none",
-    padding ? "p-6" : "",
+    "flex flex-col gap-4 rounded-[var(--radius-lg)] bg-[var(--surface-container)] text-card-foreground shadow-none",
+    padding ? "px-6 py-5" : "",
     interactive && "group/motion cursor-pointer",
     className,
   );

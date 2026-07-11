@@ -1,35 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useLocation, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ensureDatasetForProject } from "@/api/datasets";
 import { TrainStudioPanel, type TrainStudioProjectBinding } from "@/pages/TrainStudio";
-import type { ProjectSummary } from "@/types/workspace";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
-import type { ProjectTypeId } from "../shared/projectTypes";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
 import { useHydrateProjectVersions } from "../versions/useHydrateProjectVersions";
 import { useProjectVersions } from "../versions/useProjectVersions";
 
-type LocationState = {
-  visibility?: "public" | "private";
-  projectType?: ProjectTypeId;
-};
 
 export function ProjectTrainPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const location = useLocation();
-  const state = (location.state as LocationState | null) ?? {};
   const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
   const [linkedDatasetId, setLinkedDatasetId] = useState<string | undefined>();
   const resolvedProject = useMemo(
-    () => (project ? { ...project, ...metaPatch } : null),
-    [project, metaPatch],
+    () => (project ? { ...project } : null),
+    [project],
   );
 
-  const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
-  const visibility = state.visibility ?? project?.visibility ?? "private";
   const versionState = useProjectVersions(projectSlug);
 
   useHydrateProjectVersions(projectSlug, workspaceSlug);
@@ -72,9 +60,6 @@ export function ProjectTrainPage() {
     };
   }, [linkedDatasetId, projectSlug, resolvedProject, sortedVersions, versionState.loading]);
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   if (!projectSlug) {
     return <Navigate to={buildProjectsListHref(routeQuery)} replace />;
@@ -93,22 +78,8 @@ export function ProjectTrainPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="train"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <TrainStudioPanel project={trainBinding} embedded />
-      </div>
-    </div>
+    </main>
   );
 }

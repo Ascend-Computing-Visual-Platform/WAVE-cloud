@@ -48,7 +48,7 @@ export function AgentChatComposer({
       <div className="bg-background">
         <div className="mx-auto w-full max-w-[742px]">
           <div className="flex flex-col px-4 pb-4 md:px-6 md:pb-8">
-            <div className="w-full rounded-lg border border-border bg-background transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/20">
+            <div className="w-full rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] transition-all focus-within:ring-2 focus-within:ring-primary/20">
               <div className="flex flex-col gap-3 p-4">
                 <div className="relative">
                   <textarea

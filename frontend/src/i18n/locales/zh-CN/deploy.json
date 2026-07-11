@@ -47,7 +47,10 @@
     "deployAction": "部署",
     "loading": "加载中…",
     "noWorkflows": "暂无工作流，请先创建工作流",
-    "noDeployedProjects": "暂无已部署项目（后端尚未记录部署状态）",
+    "noWorkflowsDesc": "创建端到端的视觉 AI 工作流后，可在此选择部署方式。",
+    "createWorkflow": "创建工作流",
+    "noDeployedProjects": "暂无已部署项目",
+    "noDeployedDesc": "选择上方工作流并完成部署配置后，已部署项目将显示在这里。",
     "loadFailed": "加载部署数据失败",
     "keyCreated": "API Key 已创建并复制到剪贴板",
     "keyCreateFailed": "创建 Key 失败"
@@ -63,18 +66,14 @@
   "batch": {
     "title": "批处理",
     "description": "通过工作流对大批量图像或视频进行高性价比批量推理。",
-    "newJob": "新建批处理任务",
-    "createComingSoon": "批处理任务创建即将上线",
-    "noJobs": "暂无批处理任务"
+    "comingSoon": "批处理部署即将推出",
+    "comingSoonDesc": "批量推理功能正在开发中，届时可通过 API / CLI / 界面提交大批量任务。敬请期待。"
   },
   "edge": {
     "title": "边缘设备",
     "description": "将模型部署到 NVIDIA Jetson，在边缘运行推理。",
-    "upgradeDescription": "集中托管并控制边缘设备的模型版本与部署：",
-    "feature1": "简化部署并提升可观测性",
-    "feature2": "规模化提升硬件利用率",
-    "feature3": "在边缘实时运行推理",
-    "notice": "请联系销售团队为工作区启用边缘设备功能。"
+    "comingSoon": "边缘设备部署即将推出",
+    "comingSoonDesc": "边缘设备管理功能正在开发中，敬请期待。"
   },
   "contactSales": "联系销售"
 }

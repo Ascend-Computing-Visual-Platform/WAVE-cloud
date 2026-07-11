@@ -41,7 +41,7 @@ export function DateRangePicker({
             />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0 shadow-none">
+        <PopoverContent align="start" className="w-auto p-0">
           <Calendar
             selected={pickingEnd ? value.end : value.start}
             onSelect={(d) => {

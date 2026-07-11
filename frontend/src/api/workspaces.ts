@@ -1,6 +1,7 @@
+import axios from "axios";
 import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
-import type { WorkspaceSummary } from "@/types/workspace";
+import type { WorkspaceApiKey, WorkspaceSummary } from "@/types/workspace";
 
 /** Raw workspace row from `/api/workspaces/` (backend uses `display_name`). */
 type WorkspaceApiRow = {
@@ -22,13 +23,28 @@ function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceSummary {
   };
 }
 
+export type UsageBreakdownItem = {
+  label: string;
+  usage: string;
+  credits: string;
+};
+
 export type WorkspaceUsage = {
   workspace_id: string;
   used: number;
   limit: number;
   reset_at: string;
   reset_label: string;
-  breakdown?: { copilot_sessions: number; training_jobs: number };
+  api_calls: number;
+  storage_used_gb: number;
+  storage_limit_gb: number;
+  deployment_hours: number;
+  breakdown?: {
+    inference: UsageBreakdownItem;
+    training: UsageBreakdownItem;
+    deployment: UsageBreakdownItem;
+    storage: UsageBreakdownItem;
+  };
 };
 
 export type WorkspaceMember = {
@@ -86,6 +102,16 @@ export async function getWorkspaceUsage(workspaceId: string): Promise<WorkspaceU
       limit: 15,
       reset_at: new Date().toISOString(),
       reset_label: "每月 1 日重置",
+      api_calls: 0,
+      storage_used_gb: 0,
+      storage_limit_gb: 50,
+      deployment_hours: 0,
+      breakdown: {
+        inference: { label: "推理", usage: "0 calls", credits: "0" },
+        training: { label: "训练", usage: "0 jobs", credits: "0" },
+        deployment: { label: "部署", usage: "0 hours", credits: "0" },
+        storage: { label: "存储", usage: "0 GB", credits: "0" },
+      },
     };
   }
   return unwrapApi(
@@ -404,5 +430,186 @@ export async function deleteWorkspace(slug: string, confirmName: string): Promis
     );
   } catch (e: unknown) {
     throw new Error(apiErrorMessage(e, "删除工作区失败"), { cause: e });
+  }
+}
+
+// ── Workspace API Keys ──
+
+function mockApiKeys(): WorkspaceApiKey[] {
+  return [
+    { id: "k1", name: "Unnamed Key", prefix: "e5kG", access: "full", created_by_name: "Loner459", created_at: "2026-05-15T00:00:00Z" },
+    { id: "k2", name: "Unnamed Key", prefix: "zIfU", access: "full", created_by_name: "Loner459", created_at: "2026-05-20T00:00:00Z" },
+    { id: "k3", name: "Unnamed Key", prefix: "5wpH", access: "full", created_by_name: "Loner459", created_at: "2026-05-22T00:00:00Z" },
+    { id: "k4", name: "Unnamed Key", prefix: "FCOk", access: "full", created_by_name: "Loner459", created_at: "2026-05-24T00:00:00Z" },
+    { id: "k5", name: "Unnamed Key", prefix: "0RxC", access: "full", created_by_name: "Loner459", created_at: "2026-05-25T00:00:00Z" },
+    { id: "k6", name: "Unnamed Key", prefix: "iHNK", access: "full", created_by_name: "Loner459", created_at: "2026-05-25T00:00:00Z" },
+  ];
+}
+
+export async function listWorkspaceApiKeys(workspaceId: string): Promise<WorkspaceApiKey[]> {
+  if (isMockEnabled()) return mockApiKeys();
+  try {
+    const data = await unwrapApi(
+      api.get<ApiEnvelope<{ keys: WorkspaceApiKey[] }>>(`/workspaces/${workspaceId}/api-keys`),
+    );
+    return data.keys ?? [];
+  } catch (e: unknown) {
+    // 404 or endpoint not yet implemented → return empty
+    if (axios.isAxiosError(e) && e.response?.status === 404) return [];
+    throw e;
+  }
+}
+
+export async function createWorkspaceApiKey(
+  workspaceId: string,
+  payload: { name?: string; scope?: string },
+): Promise<WorkspaceApiKey> {
+  if (isMockEnabled()) {
+    const prefix = Math.random().toString(36).slice(2, 6);
+    return {
+      id: `k-${Date.now()}`,
+      name: payload.name ?? "Unnamed Key",
+      prefix,
+      full_key: `${prefix}${"x".repeat(28)}`,
+      access: "full",
+      created_by_name: "Loner459",
+      created_at: new Date().toISOString(),
+    };
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceApiKey>>(`/workspaces/${workspaceId}/api-keys`, payload),
+  );
+}
+
+export async function deleteWorkspaceApiKey(
+  workspaceId: string,
+  keyId: string,
+): Promise<void> {
+  if (isMockEnabled()) return;
+  await unwrapApi(
+    api.delete<ApiEnvelope<{ deleted: boolean }>>(`/workspaces/${workspaceId}/api-keys/${keyId}`),
+  );
+}
+
+export async function regenerateWorkspaceApiKey(
+  workspaceId: string,
+  keyId: string,
+): Promise<WorkspaceApiKey> {
+  if (isMockEnabled()) {
+    const prefix = Math.random().toString(36).slice(2, 6);
+    return {
+      id: keyId,
+      name: "Unnamed Key",
+      prefix,
+      full_key: `${prefix}${"x".repeat(28)}`,
+      access: "full",
+      created_by_name: "Loner459",
+      created_at: new Date().toISOString(),
+    };
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceApiKey>>(`/workspaces/${workspaceId}/api-keys/${keyId}/regenerate`),
+  );
+}
+
+export async function renameWorkspaceApiKey(
+  workspaceId: string,
+  keyId: string,
+  name: string,
+): Promise<WorkspaceApiKey> {
+  if (isMockEnabled()) {
+    return {
+      id: keyId,
+      name,
+      prefix: "xxxx",
+      access: "full",
+      created_at: new Date().toISOString(),
+    };
+  }
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkspaceApiKey>>(`/workspaces/${workspaceId}/api-keys/${keyId}`, { name }),
+  );
+}
+
+// ── Workspace Data Sources ──
+
+export type WorkspaceDataSource = {
+  id: string;
+  name: string;
+  provider: string;
+  status: "connected" | "error" | "pending";
+  last_sync_at: string | null;
+  dataset_count: number;
+};
+
+function mockDataSources(): WorkspaceDataSource[] {
+  return [
+    { id: "ds1", name: "Production S3 Bucket", provider: "AWS S3", status: "connected", last_sync_at: "2026-07-11T08:30:00Z", dataset_count: 3 },
+    { id: "ds2", name: "Label Studio Export", provider: "Label Studio", status: "connected", last_sync_at: "2026-07-10T22:15:00Z", dataset_count: 1 },
+    { id: "ds3", name: "GCS Backup", provider: "Google Cloud Storage", status: "error", last_sync_at: "2026-07-09T14:00:00Z", dataset_count: 2 },
+    { id: "ds4", name: "Azure Blob Archive", provider: "Azure Blob Storage", status: "pending", last_sync_at: null, dataset_count: 0 },
+  ];
+}
+
+export async function listWorkspaceDataSources(workspaceId: string): Promise<WorkspaceDataSource[]> {
+  if (isMockEnabled()) return mockDataSources();
+  try {
+    const data = await unwrapApi(
+      api.get<ApiEnvelope<{ sources: WorkspaceDataSource[] }>>(`/workspaces/${workspaceId}/data-sources`),
+    );
+    return data.sources ?? [];
+  } catch (e: unknown) {
+    if (axios.isAxiosError(e) && e.response?.status === 404) return [];
+    throw e;
+  }
+}
+
+export async function syncWorkspaceDataSource(
+  workspaceId: string,
+  sourceId: string,
+): Promise<WorkspaceDataSource> {
+  if (isMockEnabled()) {
+    const src = mockDataSources().find((s) => s.id === sourceId);
+    if (src) return { ...src, status: "connected", last_sync_at: new Date().toISOString() };
+    // fallback: return a new connected source
+    return { id: sourceId, name: "Unknown", provider: "Unknown", status: "connected", last_sync_at: new Date().toISOString(), dataset_count: 0 };
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceDataSource>>(`/workspaces/${workspaceId}/data-sources/${sourceId}/sync`),
+  );
+}
+
+export async function deleteWorkspaceDataSource(
+  workspaceId: string,
+  sourceId: string,
+): Promise<void> {
+  if (isMockEnabled()) return;
+  await unwrapApi(
+    api.delete<ApiEnvelope<{ deleted: boolean }>>(`/workspaces/${workspaceId}/data-sources/${sourceId}`),
+  );
+}
+
+// ── Audit Logs ──
+
+export type AuditLogEntry = {
+  id: string;
+  action: string;
+  actor: string;
+  target: string;
+  timestamp: string | null;
+  category: "project" | "workspace" | "api" | "member";
+};
+
+export async function getWorkspaceAuditLogs(workspaceId: string): Promise<AuditLogEntry[]> {
+  if (isMockEnabled()) {
+    return [];
+  }
+  try {
+    return await unwrapApi(
+      api.get<ApiEnvelope<AuditLogEntry[]>>(`/workspaces/${workspaceId}/audit-logs`),
+    );
+  } catch (e: unknown) {
+    if (axios.isAxiosError(e) && e.response?.status === 404) return [];
+    throw e;
   }
 }
