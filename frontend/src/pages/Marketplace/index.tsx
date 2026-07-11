@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const KIND_META: Record<MarketplaceKind, { label: string; icon: string; empty: string; emptyHint: string }> = {
@@ -129,10 +129,16 @@ function CreateResourceSheet({ open, onOpenChange, kind, onSubmit }: {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full max-w-md p-6 gap-5">
-        <SheetHeader>
+      <SheetContent side="right" showCloseButton={false} className="w-full max-w-md p-6 gap-5">
+        <div className="flex items-center gap-3 -ml-2">
+          <SheetClose asChild>
+            <Button variant="ghost" size="icon-sm" className="shrink-0">
+              <i className="fas fa-times" aria-hidden />
+              <span className="sr-only">Close</span>
+            </Button>
+          </SheetClose>
           <SheetTitle>上传 / 保存资源</SheetTitle>
-        </SheetHeader>
+        </div>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="res-title" className="text-xs font-medium text-muted-foreground">{KIND_META[kind].label}名称</label>
@@ -179,10 +185,16 @@ function CreateThreadSheet({ open, onOpenChange, onSubmit }: {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full max-w-md p-6 gap-5">
-        <SheetHeader>
+      <SheetContent side="right" showCloseButton={false} className="w-full max-w-md p-6 gap-5">
+        <div className="flex items-center gap-3 -ml-2">
+          <SheetClose asChild>
+            <Button variant="ghost" size="icon-sm" className="shrink-0">
+              <i className="fas fa-times" aria-hidden />
+              <span className="sr-only">Close</span>
+            </Button>
+          </SheetClose>
           <SheetTitle>发布讨论</SheetTitle>
-        </SheetHeader>
+        </div>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="thread-title" className="text-xs font-medium text-muted-foreground">讨论标题</label>
