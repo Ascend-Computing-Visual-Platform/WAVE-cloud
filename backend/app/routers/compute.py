@@ -392,3 +392,28 @@ def _as_aware(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value
+
+
+@router.get("/ssh/check")
+def check_ssh_connectivity(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """测试远程 GPU 服务器 SSH 连通性。"""
+    from app.services.compute_providers.remote_exec import (
+        remote_check_connectivity,
+        remote_docker_present,
+    )
+
+    ok, msg = remote_check_connectivity()
+    docker_ok, docker_msg = (False, "not checked")
+    if ok:
+        docker_ok, docker_msg = remote_docker_present()
+
+    return {
+        "ok": True,
+        "data": {
+            "ssh": {"connected": ok, "message": msg},
+            "docker": {"available": docker_ok, "message": docker_msg},
+            "host": get_settings().wave_ssh_host or "not configured",
+        },
+    }
