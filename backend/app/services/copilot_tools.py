@@ -331,7 +331,7 @@ def run_workflow_by_slug(
     except json.JSONDecodeError:
         spec = DEFAULT_WORKFLOW_SPEC
 
-    result = execute_workflow(spec, input_data or {}, workflow_name=row.name)
+    result = execute_workflow(spec, input_data or {}, workflow_name=row.name, db=db)
     return {
         "run_id": result.run_id,
         "status": result.status,
