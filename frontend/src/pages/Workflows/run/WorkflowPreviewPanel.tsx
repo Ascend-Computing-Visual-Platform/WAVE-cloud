@@ -145,17 +145,45 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                             />
                           </div>
                         </div>
-                      </div>
+                      </>
+                    )}
+                    {selectedFile ? (
+                      <p className="text-xs text-gray-500 dark:text-muted-foreground">
+                        {selectedFile.name}
+                      </p>
+                    ) : null}
+                  </div>
 
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*,video/*"
-                        className="hidden"
-                        onChange={handleFileSelect}
-                      />
+                  <div className="relative w-full shrink-0 px-6 pb-4 pt-0">
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <i
+                          className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300 dark:text-muted-foreground"
+                          aria-hidden
+                        />
+                        <Input
+                          type="text"
+                          placeholder={t("pasteImageUrl")}
+                          value={url}
+                          onChange={(e) => setUrl(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleUrlSubmit();
+                          }}
+                          className="h-9 py-2 pl-7 pr-8 text-sm md:text-xs"
+                        />
+                      </div>
                     </div>
                   </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/*"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+                </div>
+              </div>
 
               <ScrollAreaFill className="workflow-preview-scroll flex w-full min-w-0 flex-1 flex-col gap-2 overscroll-y-contain pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-3">
                 <WorkflowRunOutput

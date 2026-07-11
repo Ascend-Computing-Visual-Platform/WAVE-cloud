@@ -22,7 +22,7 @@ describe("shellNavConfig", () => {
     if (deployLink && !isNavMenu(deployLink)) {
       expect(deployLink.matchPaths).toContain("/deploy");
     }
-    const vision = SHELL_NAV_SECTIONS[1]!.items.find(
+    const vision = SHELL_NAV_SECTIONS[1]?.items.find(
       (i) => !isNavMenu(i) && i.to === "/vision-events",
     );
     const trainStudio = SHELL_NAV_SECTIONS[1]!.items.find(

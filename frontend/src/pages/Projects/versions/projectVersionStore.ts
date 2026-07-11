@@ -137,7 +137,7 @@ export function clearVersionDraft(projectSlug: string): void {
   store.set(projectSlug, { ...current, draft: null });
   emit();
 
-  void deletePreference(draftPrefKey(projectSlug)).catch(() => {});
+  void deletePreference(draftPrefKey(projectSlug)).catch(() => { });
 }
 
 // ---- store mutations ----

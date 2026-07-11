@@ -47,16 +47,6 @@ export function WorkflowRunMediaInput({
           variant === "sidebar" ? "px-4 py-3" : "flex w-full min-w-0 flex-1 flex-col px-0 py-0",
         )}
       >
-      <div
-        className={cn(
-          "flex flex-col gap-2",
-          variant === "preview" && "min-h-0 w-full flex-1",
-        )}
-      >
-        {variant === "sidebar" ? (
-          <div className="text-xs font-medium text-muted-foreground">{t("media")}</div>
-        ) : null}
-
         <div
           className={cn(
             "group relative overflow-hidden transition-colors",
@@ -64,37 +54,49 @@ export function WorkflowRunMediaInput({
               ? "flex min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-[var(--outline-variant)] bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
               : "rounded-lg border-2 border-dashed border-[var(--outline-variant)] bg-gradient-to-br from-muted/50 to-muted p-6 hover:border-primary/50",
           )}
-          onClick={onDropzoneClick}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") onDropzoneClick();
-          }}
-          role="button"
-          tabIndex={0}
         >
           {variant === "sidebar" ? (
-            <SidebarFileDropzone
-              previewUrl={previewUrl}
-              selectedFile={selectedFile}
-              fileInputId={fileInputId}
-              url={url}
-              setUrl={setUrl}
-              fileInputRef={fileInputRef}
-              onFileSelect={onFileSelect}
-              onUrlSubmit={onUrlSubmit}
-            />
-          ) : (
-            <PreviewFileDropzone
-              previewUrl={previewUrl}
-              selectedFile={selectedFile}
-              url={url}
-              setUrl={setUrl}
-              fileInputRef={fileInputRef}
-              onFileSelect={onFileSelect}
-              onUrlSubmit={onUrlSubmit}
-            />
-          )}
+            <div className="text-xs font-medium text-muted-foreground">{t("media")}</div>
+          ) : null}
+
+          <div
+            className={cn(
+              "group relative overflow-hidden transition-colors",
+              variant === "preview"
+                ? "flex min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-md)] border-2 border-dashed border-border bg-background px-6 pb-4 pt-6 hover:border-primary/40 hover:bg-[var(--state-hover)]"
+                : "rounded-lg border-2 border-dashed border-border bg-gradient-to-br from-muted/50 to-muted p-6 hover:border-primary/50",
+            )}
+            onClick={onDropzoneClick}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") onDropzoneClick();
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            {variant === "sidebar" ? (
+              <SidebarFileDropzone
+                previewUrl={previewUrl}
+                selectedFile={selectedFile}
+                fileInputId={fileInputId}
+                url={url}
+                setUrl={setUrl}
+                fileInputRef={fileInputRef}
+                onFileSelect={onFileSelect}
+                onUrlSubmit={onUrlSubmit}
+              />
+            ) : (
+              <PreviewFileDropzone
+                previewUrl={previewUrl}
+                selectedFile={selectedFile}
+                url={url}
+                setUrl={setUrl}
+                fileInputRef={fileInputRef}
+                onFileSelect={onFileSelect}
+                onUrlSubmit={onUrlSubmit}
+              />
+            )}
+          </div>
         </div>
-      </div>
       </div>
       <input
         ref={fileInputRef}

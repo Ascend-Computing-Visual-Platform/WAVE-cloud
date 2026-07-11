@@ -148,7 +148,7 @@ function ModuleCard({ active }: { active?: boolean }) {
     <div className="relative overflow-hidden rounded-md border border-(--outline-variant) bg-(--surface-container-high) px-3 py-3"
       style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--border) 80%, transparent) 1px, transparent 1px)", backgroundSize: "10px 10px" }}
     >
-        <div className="relative mx-auto flex max-w-45 flex-col items-stretch">
+      <div className="relative mx-auto flex max-w-45 flex-col items-stretch">
         {/* 连接点 */}
         <div className="relative h-0">
           <div className="absolute left-1/2 top-0 z-10 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-(--outline-variant) bg-card" aria-hidden />

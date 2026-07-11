@@ -136,8 +136,21 @@ WAVE-cloud
 │   │   ├── database.py
 │   │   ├── db_migrate.py
 │   │   ├── db_models.py
+│   │   ├── models
+│   │   │   ├── __init__.py
+│   │   │   ├── _base.py
+│   │   │   ├── user.py
+│   │   │   ├── dataset.py
+│   │   │   ├── ml.py
+│   │   │   ├── copilot.py
+│   │   │   ├── workspace.py
+│   │   │   ├── project.py
+│   │   │   ├── team.py
+│   │   │   ├── workflow.py
+│   │   │   └── system.py
 │   │   ├── dependencies.py
 │   │   ├── logging.py
+│   │   ├── slug_utils.py
 │   │   ├── main.py
 │   │   ├── realtime.py
 │   │   ├── slug_utils.py
@@ -321,6 +334,7 @@ WAVE-cloud
 │   │   │   │   ├── AccountMenu.tsx
 │   │   │   │   ├── ActivityPanel.tsx
 │   │   │   │   ├── CreditsBar.tsx
+│   │   │   │   ├── isPathPrefixActive.ts
 │   │   │   │   ├── MobileNavDrawer.tsx
 │   │   │   │   ├── RowOverflowMenu.tsx
 │   │   │   │   ├── ShellListMenuItem.tsx
@@ -446,6 +460,7 @@ WAVE-cloud
 │   │   │   │   ├── deployConfig.ts
 │   │   │   │   ├── index.tsx
 │   │   │   │   ├── DeployBatchPanel.tsx
+│   │   │   │   ├── deployConfig.ts
 │   │   │   │   ├── DeployDedicatedPanel.tsx
 │   │   │   │   ├── DeployEdgePanel.tsx
 │   │   │   │   ├── DeployOverviewPanel.tsx

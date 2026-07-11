@@ -136,8 +136,8 @@ export function DatasetBrowseView({
   const hasActiveFilters = splitFilter !== FILTER_ALL || classFilter !== FILTER_ALL || tagFilter !== FILTER_ALL;
   const useRemoteBrowse = Boolean(
     projectSlug &&
-      remoteImages !== null &&
-      (hasActiveFilters || (remoteTotal ?? 0) > 0 || remoteImages.length > 0),
+    remoteImages !== null &&
+    (hasActiveFilters || (remoteTotal ?? 0) > 0 || remoteImages.length > 0),
   );
 
   // 本地过滤

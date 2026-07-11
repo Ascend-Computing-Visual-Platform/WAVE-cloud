@@ -61,30 +61,30 @@ function Button({
 
   const interactionHandlers = showRipple
     ? {
-        ...pressProps,
-        onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
-          pressableOnPointerDown(event)
-          onPointerDown?.(event)
-        },
-        onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => {
-          pressableOnPointerUp(event)
-          onPointerUp?.(event)
-        },
-        onPointerLeave: (event: React.PointerEvent<HTMLButtonElement>) => {
-          pressableOnPointerLeave(event)
-          onPointerLeave?.(event)
-        },
-        onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => {
-          pressableOnPointerCancel(event)
-          onPointerCancel?.(event)
-        },
-      }
+      ...pressProps,
+      onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+        pressableOnPointerDown(event)
+        onPointerDown?.(event)
+      },
+      onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => {
+        pressableOnPointerUp(event)
+        onPointerUp?.(event)
+      },
+      onPointerLeave: (event: React.PointerEvent<HTMLButtonElement>) => {
+        pressableOnPointerLeave(event)
+        onPointerLeave?.(event)
+      },
+      onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => {
+        pressableOnPointerCancel(event)
+        onPointerCancel?.(event)
+      },
+    }
     : {
-        onPointerDown,
-        onPointerUp,
-        onPointerLeave,
-        onPointerCancel,
-      }
+      onPointerDown,
+      onPointerUp,
+      onPointerLeave,
+      onPointerCancel,
+    }
 
   if (asChild) {
     return (

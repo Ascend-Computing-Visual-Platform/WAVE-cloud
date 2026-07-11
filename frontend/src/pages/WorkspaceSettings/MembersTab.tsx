@@ -81,7 +81,7 @@ export function WorkspaceMembersTab() {
                 disabled={isOwner}
                 onValueChange={(v) => {
                   if (v !== row.role) {
-                    onChangeMemberRole(row.user_id, v).catch(() => {});
+                    onChangeMemberRole(row.user_id, v).catch(() => { });
                   }
                 }}
                 options={[
@@ -97,7 +97,7 @@ export function WorkspaceMembersTab() {
                   aria-label={t("removeMember")}
                   onClick={() => {
                     if (confirm(t("confirmRemoveMember", { name: row.display_name || row.username }))) {
-                      onRemoveMember(row.user_id).catch(() => {});
+                      onRemoveMember(row.user_id).catch(() => { });
                     }
                   }}
                 >

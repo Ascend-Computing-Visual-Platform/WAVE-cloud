@@ -9,27 +9,27 @@ export const TEMPLATE_INLINE_SUGGESTIONS: ReadonlyArray<{
   label: string;
   prompt: string;
 }> = [
-  {
-    id: "bbox",
-    label: "矩形框标注",
-    prompt: "添加 RectangleLabels 矩形框标注，包含 Image 和至少一个 Class 标签",
-  },
-  {
-    id: "polygon",
-    label: "多边形分割",
-    prompt: "添加 PolygonLabels 多边形标注，包含 Image 和分割类别标签",
-  },
-  {
-    id: "choices",
-    label: "单选分类",
-    prompt: "添加 Image 与 Choices 单选分类控件",
-  },
-  {
-    id: "keypoint",
-    label: "关键点",
-    prompt: "添加 KeyPointLabels 关键点标注配置",
-  },
-];
+    {
+      id: "bbox",
+      label: "矩形框标注",
+      prompt: "添加 RectangleLabels 矩形框标注，包含 Image 和至少一个 Class 标签",
+    },
+    {
+      id: "polygon",
+      label: "多边形分割",
+      prompt: "添加 PolygonLabels 多边形标注，包含 Image 和分割类别标签",
+    },
+    {
+      id: "choices",
+      label: "单选分类",
+      prompt: "添加 Image 与 Choices 单选分类控件",
+    },
+    {
+      id: "keypoint",
+      label: "关键点",
+      prompt: "添加 KeyPointLabels 关键点标注配置",
+    },
+  ];
 
 export function templateCopilotSessionStorageKey(
   workspaceSlug?: string,
