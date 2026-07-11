@@ -22,7 +22,16 @@ import { PreviewLabelList } from "./preview/PreviewLabelList";
 import "./project-template-preview.css";
 
 const FALLBACK_IMAGE =
-  "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=996&h=668&q=80";
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+      <rect width="800" height="600" fill="#1e1e2e"/>
+      <text x="400" y="300" text-anchor="middle" dominant-baseline="middle"
+            font-family="system-ui,sans-serif" font-size="20" fill="#6c6c8a">
+        图片加载中...
+      </text>
+    </svg>`,
+  );
 
 const IMAGE_TIMEOUT_MS = 15_000;
 const HEALTH_POLL_MS = 60_000;
@@ -235,11 +244,6 @@ export function ProjectTemplatePreview({
     imageWrapRef,
   });
 
-  const handleImageLoadStart = useCallback(() => {
-    setImageSize({ w: 0, h: 0 });
-    setLoadedImageUrl(null);
-  }, []);
-
   const handleImageLoad = useCallback(
     (e: React.SyntheticEvent<HTMLImageElement>) => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -331,7 +335,7 @@ export function ProjectTemplatePreview({
             <span
               className={cn(
                 "inline-block size-2 rounded-full",
-                health.status === "ready" ? "bg-green-500" : "bg-yellow-500",
+                health.status === "ready" ? "bg-green-500 dark:bg-green-400" : "bg-yellow-500 dark:bg-yellow-400",
               )}
               title={t("preview.previewStatus", { status: health.status })}
             />
@@ -365,10 +369,8 @@ export function ProjectTemplatePreview({
               >
                 <img
                   key={taskImageUrl ?? `api-${imageKey}`}
-                  crossOrigin={displayImageUrl.startsWith("blob:") ? undefined : "anonymous"}
                   alt={t("preview.imageAlt")}
                   src={displayImageUrl}
-                  onLoadStart={handleImageLoadStart}
                   onLoad={handleImageLoad}
                   onError={handleImageError}
                   draggable={false}

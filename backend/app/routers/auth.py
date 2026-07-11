@@ -12,6 +12,9 @@ from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.db_models import (
+    BillingAccount,
+    BillingLedger,
+    ComputeSession,
     CopilotSession,
     Dataset,
     ModelFile,
@@ -148,6 +151,11 @@ def delete_me(
 
     # 删除用户的 Copilot 会话（包含 messages 和 pending_actions，通过 cascade 自动删除）
     db.execute(delete(CopilotSession).where(CopilotSession.owner_id == user_id))
+
+    # 删除用户的算力会话和模拟账务记录
+    db.execute(delete(BillingLedger).where(BillingLedger.owner_id == user_id))
+    db.execute(delete(ComputeSession).where(ComputeSession.owner_id == user_id))
+    db.execute(delete(BillingAccount).where(BillingAccount.owner_id == user_id))
 
     # 删除用户的训练任务
     db.execute(delete(TrainingJob).where(TrainingJob.owner_id == user_id))

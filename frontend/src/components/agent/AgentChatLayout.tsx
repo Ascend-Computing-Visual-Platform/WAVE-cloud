@@ -58,7 +58,7 @@ export function AgentChatLayout({
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-background md:h-full">
       {/* 移动端顶栏 */}
-      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-3 py-2 md:hidden">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 bg-background px-3 py-2 md:hidden">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -205,6 +205,10 @@ export function AgentChatLayout({
         currentId={session?.id}
         onClose={() => setHistoryOpen(false)}
         onSelect={onSelectSession}
+        onDeleted={(id) => {
+          if (session?.id === id) void navigate("/copilot", { replace: true });
+          setHistoryOpen(false);
+        }}
       />
     </div>
   );

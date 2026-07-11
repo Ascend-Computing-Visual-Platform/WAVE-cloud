@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { deleteWorkspace, getWorkspace, listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { DeleteWorkspaceDialog } from "./DeleteWorkspaceDialog";
 
 export function DeleteWorkspaceSection() {
@@ -29,17 +28,10 @@ export function DeleteWorkspaceSection() {
         setWorkspaceCount(list.length);
       })
       .catch(() => {
-        if (!cancelled) {
-          setWorkspaceName("");
-          setMyRole(null);
-        }
+        if (!cancelled) { setWorkspaceName(""); setMyRole(null); }
       })
-      .finally(() => {
-        if (!cancelled) setLoaded(true);
-      });
-    return () => {
-      cancelled = true;
-    };
+      .finally(() => { if (!cancelled) setLoaded(true); });
+    return () => { cancelled = true; };
   }, [wsSlug]);
 
   const canDelete = workspaceCount > 1;
@@ -62,37 +54,37 @@ export function DeleteWorkspaceSection() {
     }
   }
 
-  if (!wsSlug || !loaded || myRole !== "owner") {
-    return null;
-  }
+  if (!wsSlug || !loaded || myRole !== "owner") return null;
 
   return (
-    <>
-      <Card className="mt-8 border-destructive/30 shadow-none">
-        <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold text-destructive">{t("deleteWorkspaceTitle")}</h2>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              {t("deleteWorkspaceDesc")}
-            </p>
-            {workspaceCount <= 1 ? (
-              <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">
-                {t("deleteWorkspaceLastOneHint")}
-              </p>
-            ) : null}
-          </div>
+    <section className="mt-8 flex flex-col gap-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-destructive">Danger Zone</h3>
 
-          <Button
-            type="button"
-            variant="destructive"
-            className="w-fit shrink-0 self-end sm:self-start"
-            disabled={!canDelete}
-            onClick={() => setOpen(true)}
-          >
-            {t("deleteWorkspaceButton")}
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-4 rounded-xl border-2 border-destructive/20 bg-destructive/5 p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-foreground">{t("deleteWorkspaceTitle")}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            {t("deleteWorkspaceDesc")}
+          </p>
+          {workspaceCount <= 1 ? (
+            <p className="mt-2 text-sm text-amber-600 dark:text-amber-400">
+              {t("deleteWorkspaceLastOneHint")}
+            </p>
+          ) : null}
+        </div>
+
+        <Button
+          type="button"
+          variant="destructive"
+          size="toolbar"
+          className="shrink-0 self-end sm:self-start"
+          disabled={!canDelete}
+          onClick={() => setOpen(true)}
+        >
+          <i className="far fa-trash-alt mr-1.5 text-xs" aria-hidden />
+          {t("deleteWorkspaceButton")}
+        </Button>
+      </div>
 
       <DeleteWorkspaceDialog
         open={open}
@@ -100,6 +92,6 @@ export function DeleteWorkspaceSection() {
         workspaceName={workspaceName}
         onConfirm={handleDelete}
       />
-    </>
+    </section>
   );
 }

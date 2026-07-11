@@ -1,4 +1,4 @@
-import { useCallback, useState, type MouseEvent } from "react";
+import { memo, useCallback, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BaseEdge,
@@ -26,7 +26,7 @@ function edgeBundleLabel(edgeId: string, edges: Edge[]): string {
   return String(Math.max(1, index + 1));
 }
 
-export function WorkflowEdge({
+function WorkflowEdgeInner({
   id,
   source,
   target,
@@ -42,9 +42,7 @@ export function WorkflowEdge({
 }: EdgeProps) {
   const { t } = useTranslation("workflows");
   const [hovered, setHovered] = useState(false);
-  const edges = useWorkflowStore((s) => s.edges);
-  const nodes = useWorkflowStore((s) => s.nodes);
-  const syncFromFlow = useWorkflowStore((s) => s.syncFromFlow);
+  // Use getState() for non-reactive reads — edges/nodes only needed on user action, not during drag
   const { insertBlockOnEdge } = useWorkflowCanvasActions();
 
   const [edgePath, labelX, labelY] = getBezierPath({
@@ -58,7 +56,8 @@ export function WorkflowEdge({
 
   const hideEdgeControls = isTransientWorkflowEdge({ id, source, target });
   const showControls = (hovered || selected) && !hideEdgeControls;
-  const bundle = edgeBundleLabel(id, edges);
+  // bundle label is only visible on hover, read lazily
+  const bundle = showControls ? edgeBundleLabel(id, useWorkflowStore.getState().edges) : "1";
 
   const stopEdgeControlEvent = useCallback((e: MouseEvent) => {
     e.stopPropagation();
@@ -68,11 +67,12 @@ export function WorkflowEdge({
   const handleDelete = useCallback(
     (e: MouseEvent) => {
       stopEdgeControlEvent(e);
+      const { nodes, edges, syncFromFlow } = useWorkflowStore.getState();
       const stripped = stripGhostFromFlow(nodes, edges);
       const nextEdges = stripped.edges.filter((edge) => edge.id !== id);
       syncFromFlow(stripped.nodes, nextEdges);
     },
-    [id, nodes, edges, syncFromFlow, stopEdgeControlEvent],
+    [id, stopEdgeControlEvent],
   );
 
   const handleInsert = useCallback(
@@ -117,53 +117,56 @@ export function WorkflowEdge({
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       />
-      <EdgeLabelRenderer>
-        <div
-          className="nodrag nopan pointer-events-none absolute z-10"
-          style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-          }}
-        >
+      {showControls ? (
+        <EdgeLabelRenderer>
           <div
-            className={cn(
-              "relative -m-4 flex items-center gap-1 p-4 transition-opacity duration-200",
-              showControls ? "pointer-events-auto" : "pointer-events-none",
-            )}
-            style={{ opacity: showControls ? 1 : 0 }}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
+            className="nodrag nopan pointer-events-none absolute z-10"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
           >
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                className="group flex h-5 w-5 items-center justify-center rounded-full border border-primary bg-primary shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)]"
-                aria-label={t("tips.insertBlockAria")}
-                title={t("tips.insertBlockOnEdge")}
-                onMouseDown={stopEdgeControlEvent}
-                onClick={handleInsert}
-              >
-                <i className="fas fa-plus text-[10px] text-primary-foreground" />
-              </button>
-              <button
-                type="button"
-                className="group flex h-5 w-5 items-center justify-center rounded-full border border-destructive bg-destructive shadow-none transition-colors hover:bg-[var(--destructive-interactive-hover)]"
-                aria-label={t("tips.deleteConnectionAria")}
-                title={t("tips.deleteConnection")}
-                onMouseDown={stopEdgeControlEvent}
-                onClick={handleDelete}
-              >
-                <i className="fas fa-times text-[10px] text-destructive-foreground" />
-              </button>
-              <div
-                className="flex h-4 min-w-[16px] items-center justify-center rounded-full border border-border bg-card px-1 text-[9px] leading-none text-destructive shadow-none"
-                title={t("tips.edgeBundle", { bundle })}
-              >
-                {bundle}
+            <div
+              className={cn(
+                "relative -m-4 flex items-center gap-1 p-4 transition-opacity duration-200",
+                "pointer-events-auto",
+              )}
+              onMouseEnter={() => setHovered(true)}
+              onMouseLeave={() => setHovered(false)}
+            >
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="group flex h-5 w-5 items-center justify-center rounded-full border border-primary bg-primary shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)]"
+                  aria-label={t("tips.insertBlockAria")}
+                  title={t("tips.insertBlockOnEdge")}
+                  onMouseDown={stopEdgeControlEvent}
+                  onClick={handleInsert}
+                >
+                  <i className="fas fa-plus text-[10px] text-primary-foreground" />
+                </button>
+                <button
+                  type="button"
+                  className="group flex h-5 w-5 items-center justify-center rounded-full border border-destructive bg-destructive shadow-none transition-colors hover:bg-[var(--destructive-interactive-hover)]"
+                  aria-label={t("tips.deleteConnectionAria")}
+                  title={t("tips.deleteConnection")}
+                  onMouseDown={stopEdgeControlEvent}
+                  onClick={handleDelete}
+                >
+                  <i className="fas fa-times text-[10px] text-destructive-foreground" />
+                </button>
+                <div
+                  className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--surface-container)] px-1 text-[9px] leading-none text-destructive shadow-none"
+                  title={t("tips.edgeBundle", { bundle })}
+                >
+                  {bundle}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </EdgeLabelRenderer>
+        </EdgeLabelRenderer>
+      ) : null}
     </>
   );
 }
+
+export const WorkflowEdge = memo(WorkflowEdgeInner);

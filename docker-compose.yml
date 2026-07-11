@@ -20,6 +20,11 @@ services:
         # 海外：
         # PIP_INDEX_URL: https://pypi.org/simple
         # PIP_TRUSTED_HOST: pypi.org
+        # 构建时清除宿主机代理变量（容器内 127.0.0.1:7897 不可达）
+        HTTP_PROXY: ""
+        HTTPS_PROXY: ""
+        http_proxy: ""
+        https_proxy: ""
     ports:
       - "5000:5000"
     env_file:
@@ -53,6 +58,11 @@ services:
         # NODE_IMAGE: docker.m.daocloud.io/library/node:22-bookworm-slim
         # npm 国内源（npmmirror，与 frontend/Dockerfile ENV 一致；仅改 registry 时传此 arg）
         NPM_REGISTRY: https://registry.npmmirror.com
+        # 构建时清除宿主机代理变量（容器内 127.0.0.1:7897 不可达）
+        HTTP_PROXY: ""
+        HTTPS_PROXY: ""
+        http_proxy: ""
+        https_proxy: ""
     ports:
       - "5173:5173"
     environment:
@@ -61,7 +71,6 @@ services:
       # 仅 Vite 开发服务器代理目标（容器内服务名）
       VITE_DEV_PROXY_TARGET: http://api:5000
       VITE_USE_MOCK: "false"
-    # 开发：API 容器启动后即可起 Vite；代理会在 API 就绪后自动连通
     depends_on:
       api:
         condition: service_started

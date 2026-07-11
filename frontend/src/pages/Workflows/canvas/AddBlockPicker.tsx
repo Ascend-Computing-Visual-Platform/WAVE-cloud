@@ -85,11 +85,11 @@ export function AddBlockPicker({
   return (
     <div
       className={cn(
-        "add-block-picker relative flex h-[500px] w-96 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl",
+        "add-block-picker relative flex h-[500px] w-96 flex-col overflow-hidden rounded-xl bg-[var(--surface-container)] shadow-xl",
         className,
       )}
     >
-      <div className="sticky top-0 z-10 shrink-0 bg-card p-4">
+      <div className="sticky top-0 z-10 shrink-0 bg-[var(--surface-container)] p-4">
         <div className="ghost-node-drag-handle flex cursor-grab flex-row items-center justify-between gap-1 active:cursor-grabbing">
           <div className="flex flex-1 flex-row items-center justify-start gap-2">
             {pickerView === "section" && activeSection ? (
@@ -229,7 +229,7 @@ export function AddBlockPicker({
       {showCategoryFooter ? (
         <button
           type="button"
-          className="add-block-picker-view-all-footer nodrag shrink-0 border-t border-border px-3 py-3 text-center transition-colors duration-200"
+          className="add-block-picker-view-all-footer nodrag shrink-0 border-t border-[var(--divider)] px-3 py-3 text-center transition-colors duration-200"
           onClick={() => {
             setPickerView("all");
             setActiveSectionId(null);

@@ -360,8 +360,14 @@ def get_preview_image(
             "expires_at": None,
             "source": "default",
             "default_url": (
-                "https://images.unsplash.com/photo-1436491865332-7a61a109cc05"
-                "?auto=format&fit=crop&w=996&h=668&q=80"
+                "data:image/svg+xml,"
+                + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'"
+                " viewBox='0 0 800 600'%3E"
+                "%3Crect width='800' height='600' fill='%231e1e2e'/%3E"
+                "%3Ctext x='400' y='300' text-anchor='middle' dominant-baseline='middle'"
+                " font-family='system-ui,sans-serif' font-size='20' fill='%236c6c8a'%3E"
+                "图片加载中..."
+                "%3C/text%3E%3C/svg%3E"
             ),
         },
     }

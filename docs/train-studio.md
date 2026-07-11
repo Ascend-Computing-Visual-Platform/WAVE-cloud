@@ -1,34 +1,116 @@
 # TrainStudio 低代码训练配置
 
-TrainStudio 是 WAVE-cloud 的项目内低代码训练配置能力，入口为项目侧栏的 **模型 / 训练**，路由为 `/projects/:projectSlug/train`。首期目标是把训练任务规格、数据集结构校验、Pipeline Preview 和 Provider dry-run 命令打通；真实训练、远程 SSH 执行和云资源创建仍需后续审批与执行层实现。
+## 定位
 
-## 本地 Docker 运行
-
-在仓库根目录准备 `.env` 后启动控制台：
-
-```powershell
-docker compose up --build
-```
-
-访问：
-
-- 前端：http://127.0.0.1:5173
-- 后端健康检查：http://127.0.0.1:5000/health
-
-打开前端后进入某个项目，在 **数据集** 页或 **标注** 页点击 **训练模型**，或从项目侧栏进入 **训练**。默认会填入：
-
-- 数据集路径：`E:\test_drone_data`
-- 任务：检测
-- 模型：YOLOv26
-- Provider：本地 Docker
-- 导出：ONNX + Ascend OM
-
-## YOLO 数据集结构
-
-YOLO 校验支持两种常见目录：
+TrainStudio 是项目内的训练配置控制面。用户入口已经挂载：
 
 ```text
-E:\test_drone_data
+/projects/:projectSlug/train
+```
+
+`ProjectTrainPage` 负责注入当前项目、数据集和版本上下文，主模块位于 `frontend/src/pages/TrainStudio/`。
+
+TrainStudio 当前能够完成：
+
+- 保存和恢复命名训练配置。
+- 构建统一 `TaskSpec`。
+- 校验本地 YOLO 数据集结构。
+- 生成 Pipeline Preview 和 Provider dry-run。
+- 创建 `TrainingJob(status=queued)`。
+- 查询模拟算力 SKU、报价、余额和会话。
+- 在严格开关保护下提交 AutoDL create 请求。
+
+它当前不能保证：
+
+- 自动启动本地训练进程。
+- 自动轮询云实例或训练作业。
+- 真实停止/释放云资源。
+- 自动采集日志和回写 checkpoint/artifact。
+- 执行蒸馏、剪枝、量化或 Ascend OM/TensorRT 导出闭环。
+
+项目级状态见 [project-progress.md](project-progress.md)，真实云接入见 [cloud-compute-integration.md](cloud-compute-integration.md)。
+
+## 关键代码
+
+| 路径 | 用途 |
+|---|---|
+| `frontend/src/pages/Projects/train/ProjectTrainPage.tsx` | 项目入口与上下文绑定 |
+| `frontend/src/pages/TrainStudio/index.tsx` | 主页面 |
+| `frontend/src/pages/TrainStudio/trainStudioState.ts` | 默认值、表单状态和 TaskSpec 转换 |
+| `frontend/src/api/trainStudio.ts` | TrainStudio API |
+| `backend/app/routers/task_specs.py` | 模板和规格校验 |
+| `backend/app/routers/pipelines.py` | Preview、dry-run 和 Job 创建 |
+| `backend/app/routers/compute.py` | 算力市场和 ComputeSession |
+| `backend/app/services/compute_market.py` | 模拟 SKU、报价和运行环境估算 |
+| `backend/app/services/compute_providers/` | Provider 预检和 AutoDL client |
+| `tools/wave_train.py` | 本地真实 YOLO runner |
+
+## 默认配置
+
+`defaultTrainStudioForm()` 当前默认：
+
+| 字段 | 默认值 |
+|---|---|
+| 任务 | `detect` |
+| 数据集格式 | `yolo` |
+| 本地路径 | `E:\test_drone_data` |
+| 模型 | `yolo26` |
+| epochs | `50` |
+| batch | `auto` |
+| imgsz | `640` |
+| optimizer | `adamw` |
+| lr | `0.001` |
+| Provider | `local_docker` |
+| 算力市场平台 | `autodl` |
+| GPU | `RTX 4090` |
+| 最长运行 | `2` 小时 |
+| 导出 | `onnx`, `ascend_om` |
+| 量化配置 | 默认勾选 `int8_ptq` + `ascend`，但 runner 尚不执行真实量化 |
+
+默认值只用于表单初始化，不代表相关能力已完成验证。
+
+## 页面动作
+
+| 动作 | 后端接口 | 结果 |
+|---|---|---|
+| 保存/载入配置 | `localStorage` | 按浏览器保存命名配置 |
+| 读取任务模板 | `GET /api/task-templates` | 分类、检测、跟踪、分割模板 |
+| 校验 TaskSpec | `POST /api/task-specs/validate` | 返回规范化配置和 warnings |
+| 校验 YOLO | `POST /api/task-specs/validate-yolo` | 读取目录、`data.yaml` 和文件统计 |
+| 生成 Pipeline | `POST /api/pipelines/preview` | 生成步骤预览 |
+| 生成 dry-run | `POST /api/pipelines/dry-run` | 生成命令或 payload，不执行 |
+| 创建训练任务 | `POST /api/pipelines/jobs` | 创建 queued `TrainingJob` 并保存配置快照 |
+| 查询 SKU | `GET /api/compute/skus` | 模拟目录和库存 |
+| Provider 状态 | `GET /api/compute/providers/status` | readiness/missing，不返回密钥 |
+| 查询/模拟充值 | `GET /api/compute/account`, `POST /api/compute/account/dev-grant` | 模拟 CNY 余额 |
+| 报价 | `POST /api/compute/quote` | 资源建议、费用和替代 SKU |
+| 创建会话 | `POST /api/compute/sessions` | 默认模拟；可选受控 AutoDL create |
+| 查询会话 | `GET /api/compute/sessions/{id}` | 读取数据库快照，不主动轮询 Provider |
+| 停止会话 | `POST /api/compute/sessions/{id}/stop` | 只结算模拟 `running` 会话 |
+
+## TaskSpec 与任务快照
+
+`POST /api/pipelines/jobs` 会把以下内容写入 `training_jobs.config_json`：
+
+- `source="train_studio"`
+- `task_spec`
+- `pipeline_preview`
+- `dry_run`
+- `warnings`
+
+任务模式按执行 Provider 写入：
+
+- `local_docker`、`ssh_gpu` -> `mode=local`
+- `huawei_modelarts`、`aliyun_pai` -> `mode=cloud`
+
+创建 `TrainingJob` 只表示控制面已记录任务，不代表训练已经启动。
+
+## YOLO 数据集校验
+
+支持常见结构：
+
+```text
+dataset/
   data.yaml
   images/
     train/
@@ -41,7 +123,7 @@ E:\test_drone_data
 或：
 
 ```text
-E:\test_drone_data
+dataset/
   data.yaml
   train/
     images/
@@ -51,24 +133,39 @@ E:\test_drone_data
     labels/
 ```
 
-校验只读取目录、`data.yaml` 和文件名统计，不会执行训练脚本。
+校验接口只检查目录结构、配置和文件统计，不运行训练。
 
 ## dry-run 边界
 
-`POST /api/pipelines/dry-run` 只生成命令，不会执行 Docker、SSH、ModelArts 或 PAI 调用。
+| Provider | dry-run 结果 | 是否执行 |
+|---|---|---|
+| `local_docker` | 本地 PowerShell / Docker 命令 | 否 |
+| `ssh_gpu` | `scp` / `ssh` 模板和所需 profile | 否 |
+| `huawei_modelarts` | 脱敏 ModelArts payload | 否 |
+| `aliyun_pai` | 脱敏 PAI-DLC payload | 否 |
 
-- `local_docker`：生成 `scripts/run-local-gpu-train.ps1` 和底层 `docker run` 命令。执行该脚本会构建 `docker/trainer.Dockerfile` 并在本地 GPU 上启动训练。
-- `ssh_gpu`：生成 `scp` / `ssh` 模板，并列出需要的 profile 字段。
-- `huawei_modelarts`：生成脱敏提交 payload 预览，不记录 AK/SK。
-- `aliyun_pai`：生成脱敏 PAI DLC payload 预览，不记录 AccessKey/Secret。
+真实远程执行必须由后续 Agent、worker 或 Provider adapter 完成。
 
-真实训练提交、远程命令执行和云资源创建必须另走人工审批。
+## 本地 GPU runner
 
-## 本地 GPU 冒烟训练
+入口：
 
-仓库提供一个最小真实训练 runner，用于先验证本机 GPU、数据集和 artifacts 链路。
+- `tools/wave_train.py`
+- `scripts/run-local-gpu-train.ps1`
+- `scripts/run-local-gpu-train-conda.ps1`
+- `docker/trainer.Dockerfile`
 
-如果本机已有 `yolo26` Conda 环境，推荐先走 Conda 路径：
+当前 runner 主要支持 YOLO `detect`。可接收模型、数据集、epochs、batch、imgsz、optimizer、lr、export 等参数。
+
+行为边界：
+
+- `onnx` / `torchscript`：训练后 best-effort 导出。
+- `tensorrt` / `ascend_om`：需要目标工具链，当前可记录 skipped。
+- 蒸馏、剪枝、量化：参数会进入 summary，但当前 runner 不执行真实压缩训练。
+- 输出目录：`artifacts/train-runs/<run-name>/`。
+- 训练结束写入 `train_summary.json`。
+
+Conda 示例：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train-conda.ps1 `
@@ -79,10 +176,11 @@ powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train-conda.ps1 `
   -ImgSz 320 `
   -Batch 4 `
   -Workers 0 `
-  -Fraction 0.05
+  -Fraction 0.05 `
+  -Export onnx
 ```
 
-Docker 路径用于验证容器化训练：
+Docker 示例：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 `
@@ -91,8 +189,43 @@ powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 `
   -Epochs 1 `
   -ImgSz 320 `
   -Batch 4 `
-  -Workers 2 `
-  -Fraction 0.2
+  -Export onnx
 ```
 
-输出会写入 `artifacts/train-runs/<run-name>/`。脚本会为训练运行时生成一份 `runtime-data.yaml`，覆盖原始 `data.yaml` 中可能过期的 `path`。
+## 算力市场边界
+
+模拟目录支持：
+
+- 平台：AutoDL、华为云、阿里云。
+- GPU：RTX 3080、3090、4080、4090、5090、5090D。
+- 模拟余额：首次查询创建 100 CNY。
+- 模拟计费：创建会话冻结预算，停止模拟会话后结算。
+
+价格、库存和运行环境均是产品流程 mock，不代表 Provider 实时报价或可用实例。
+
+## AutoDL 受控创建
+
+只有同时满足以下条件才会发送真实 create：
+
+```env
+WAVE_COMPUTE_PROVIDER_MODE=live
+AUTODL_ENABLE_REAL_CREATE=true
+```
+
+并且 `AUTODL_TOKEN`、镜像 UUID、GPU 规格 UUID 等配置完整。创建成功后会话状态为 `starting`；当前不会自动轮询、关机、释放或同步训练结果。
+
+首次真实 GPU 联调和密钥配置见 [cloud-compute-integration.md](cloud-compute-integration.md)。
+
+## 验收建议
+
+分别验证，不要合并为一个“训练成功”结论：
+
+1. 项目训练路由可访问。
+2. TaskSpec 和 Pipeline Preview 正确。
+3. queued TrainingJob 已创建。
+4. 本地 runner 可人工完成真实训练。
+5. Training Agent 能 claim 并回传真实进程日志。
+6. 云 Provider 能创建、轮询、停止、释放并回写 artifact。
+7. 压缩和目标格式导出在真实工具链中完成。
+
+当前已覆盖 1–4 的主要控制面与人工路径，5–7 尚需继续闭环。

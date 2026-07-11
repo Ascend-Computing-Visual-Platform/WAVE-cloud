@@ -114,13 +114,48 @@ class Settings(BaseSettings):
     # Huawei cloud training/deploy integrations (optional; Backend B)
     modelarts_project_id: str | None = None
     modelarts_endpoint: str | None = None
+    huawei_modelarts_workspace_id: str | None = None
+    huawei_modelarts_pool_id: str | None = None
+    huawei_obs_data_bucket: str | None = None
+    huawei_obs_artifact_bucket: str | None = None
+    huawei_swr_image: str | None = None
     swr_endpoint: str | None = None
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None
     functiongraph_urn: str | None = None
 
+    # Compute market live provider preflight. Default remains simulation so
+    # local demos never create billable resources by accident.
+    wave_compute_provider_mode: str = "simulation"
+    autodl_api_base: str = "https://api.autodl.com"
+    autodl_enable_real_create: bool = False
+    autodl_smoke_training: bool = False
+    autodl_token: str | None = None
+    autodl_default_data_centers: str | None = None
+    autodl_image_uuid: str | None = None
+    autodl_gpu_spec_uuid_rtx_3080: str | None = None
+    autodl_gpu_spec_uuid_rtx_3090: str | None = None
+    autodl_gpu_spec_uuid_rtx_4080: str | None = None
+    autodl_gpu_spec_uuid_rtx_4090: str | None = None
+    autodl_gpu_spec_uuid_rtx_5090: str | None = None
+    autodl_gpu_spec_uuid_rtx_5090d: str | None = None
+    aliyun_region: str = "cn-hangzhou"
+    aliyun_access_key_id: str | None = None
+    aliyun_access_key_secret: str | None = None
+    aliyun_pai_workspace_id: str | None = None
+    aliyun_pai_resource_id: str | None = None
+    aliyun_oss_data_uri: str | None = None
+    aliyun_acr_image: str | None = None
+
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
+
+    # Remote GPU server via SSH (for training dispatch)
+    wave_ssh_host: str | None = None
+    wave_ssh_port: int = 22
+    wave_ssh_user: str | None = None
+    wave_ssh_key_path: str | None = None  # path to private key, or use ~/.ssh/id_rsa if unset
+    wave_ssh_remote_root: str = "~/wave-runs"
 
     data_dir: str = Field(default_factory=_default_data_dir)
 

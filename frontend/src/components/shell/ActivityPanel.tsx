@@ -7,7 +7,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { MotionSlide } from "@/components/ui/motion";
 import { listActivity, type ActivityItem } from "@/api/activity";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
@@ -39,7 +38,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
   }, []);
 
   const panelClass =
-    "z-50 w-72 rounded-[var(--radius-md)] border border-border bg-popover p-3 text-popover-foreground ";
+    "z-50 w-72 rounded-[var(--radius-md)] bg-[var(--surface-container-highest)] p-3 text-popover-foreground ";
 
   if (compact) {
     return (
@@ -56,9 +55,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
-          <MotionSlide direction="bottom" duration="short">
             <ActivityList items={items} loading={loading} />
-          </MotionSlide>
         </PopoverContent>
       </Popover>
     );
@@ -80,9 +77,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </PopoverTrigger>
         </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
-          <MotionSlide direction="left" duration="short">
             <ActivityList items={items} loading={loading} />
-          </MotionSlide>
         </PopoverContent>
       </Popover>
     </div>
@@ -103,7 +98,13 @@ function ActivityList({
       </p>
       {loading && <p className="text-xs text-muted-foreground">加载中…</p>}
       {!loading && items.length === 0 && (
-        <p className="text-xs text-muted-foreground">暂无任务或 Copilot 会话</p>
+        <div className="flex flex-col items-center gap-2 py-6 text-center">
+          <i className="far fa-bell text-2xl text-muted-foreground/30" aria-hidden />
+          <p className="text-xs text-muted-foreground">暂无任务或 Copilot 会话</p>
+          <p className="max-w-[16rem] text-[11px] leading-relaxed text-muted-foreground/60">
+            运行训练任务或与 Copilot 对话后，活动将显示在这里。
+          </p>
+        </div>
       )}
       <ul className="flex flex-col gap-1">
         {items.map((item) => (

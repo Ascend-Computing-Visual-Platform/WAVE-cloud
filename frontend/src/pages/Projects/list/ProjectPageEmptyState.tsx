@@ -72,7 +72,7 @@ export function ProjectPageEmptyState({
                   {t("empty.viewTutorial")}
                 </a>
               </Button>
-              <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card p-4">
+              <div className="overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface-container)] p-4">
                 <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
                   <span className="text-center text-sm text-muted-foreground">
                     {t("empty.notSure")}

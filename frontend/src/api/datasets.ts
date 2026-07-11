@@ -1,4 +1,4 @@
-﻿import { api, isMockEnabled, unwrapApi } from "@/api/client";
+﻿import { api, isMockEnabled, resolveMediaUrl, unwrapApi } from "@/api/client";
 import {
   mockCreateDataset,
   mockDatasets,
@@ -135,7 +135,7 @@ export async function batchPresignImages(
       batch.map((id) => presignDatasetImage(datasetId, id)),
     );
     results.forEach((r, j) => {
-      if (r.status === "fulfilled") urls[batch[j]!] = r.value.url;
+      if (r.status === "fulfilled") urls[batch[j]!] = resolveMediaUrl(r.value.url);
     });
   }
   return urls;
@@ -311,6 +311,7 @@ export type DatasetAnalyticsResponse = {
     cells: Array<{ col: number; row: number; count: number }>;
     cols: number;
     rows: number;
+    cellImageMap: Record<string, string[]>;
     legend: { min: number; q1: number; median: number; q3: number; max: number };
   } | null;
   scatterPoints: Array<{ width: number; height: number; imageId: string; imageName: string; split: string }>;

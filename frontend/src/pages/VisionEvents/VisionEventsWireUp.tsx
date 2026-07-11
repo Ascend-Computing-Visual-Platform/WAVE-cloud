@@ -38,7 +38,7 @@ function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
             aria-hidden
           />
         </div>
-        <div className="flex overflow-hidden rounded-[var(--radius-md)] border border-[var(--outline-variant)] bg-card shadow-none">
+        <div className="flex overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface-container)] shadow-none">
           <div className="w-1 flex-none bg-primary" aria-hidden />
           <div className="flex flex-1 flex-col gap-3 p-3">
             <div className="flex items-center gap-2.5">
@@ -61,11 +61,11 @@ function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
               <div className="text-[9px] leading-tight text-muted-foreground">
                 要创建的视觉事件类型。
               </div>
-              <div className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-2 py-1 text-[10px] text-foreground">
+              <div className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--surface-container)] px-2 py-1 text-[10px] text-foreground">
                 <span className="truncate">{VISION_EVENT_TYPE_LABELS[0]}</span>
                 <i className="far fa-chevron-up text-[8px] text-muted-foreground" aria-hidden />
               </div>
-              <ul className="overflow-hidden rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card shadow-none">
+              <ul className="overflow-hidden rounded-[var(--radius-sm)] bg-[var(--surface-container)] shadow-none">
                 {VISION_EVENT_TYPE_LABELS.map((label, i) => (
                   <li
                     key={label}
@@ -88,7 +88,7 @@ function VisionEventsBlockPreview({ useCaseName }: { useCaseName: string }) {
               <div className="text-[9px] leading-tight text-muted-foreground">
                 与此事件关联的用例。
               </div>
-              <div className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-card px-2 py-1 text-[10px] text-foreground">
+              <div className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--surface-container)] px-2 py-1 text-[10px] text-foreground">
                 <span className="truncate">{useCaseName}</span>
                 <i className="far fa-chevron-down text-[8px] text-muted-foreground" aria-hidden />
               </div>

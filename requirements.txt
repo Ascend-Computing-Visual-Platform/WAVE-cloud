@@ -14,9 +14,9 @@ esdk-obs-python==3.24.6.1
 python-socketio==5.11.4
 structlog>=24.1.0,<25
 gunicorn>=22,<24
-langgraph>=0.2.60,<0.4
-langchain-core>=0.3.0,<0.4
-langchain-openai>=0.2.0,<0.4
-langgraph-checkpoint-sqlite>=2.0.0,<3
+langgraph>=0.3.34,<0.4
+langchain-core>=0.3.86,<0.5
+langchain-openai>=0.2.0,<0.5
+langgraph-checkpoint-sqlite>=2.0.11,<3
 PyYAML>=6.0,<7
 Pillow>=10.0,<11

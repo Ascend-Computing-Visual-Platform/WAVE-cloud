@@ -5,15 +5,29 @@
 - 每个步骤类型映射到对应的 handler
 - 收集每步的输出，注入到下游步骤的输入
 - 返回完整的执行结果（含每步状态、耗时、输出）
+
+训练步骤（training_config / hyperparameter_tuning）采用 fire-and-forget 模式：
+- 创建 TrainingJob DB 记录（status=pending）
+- 启动 Docker 容器（subprocess.Popen，后台运行）
+- 容器启动成功后更新 DB 状态为 running
+- 容器失败则更新为 failed
+- training_monitor 通过 DB + docker inspect 交叉验证状态
 """
 
 from __future__ import annotations
 
+import json
+import os
+import shlex
+import subprocess
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
 
@@ -48,9 +62,8 @@ class WorkflowRunResult:
 # Step handler 类型注册
 # ---------------------------------------------------------------------------
 
-StepHandler = (
-    Any  # Callable[[dict, dict], dict] — (step_def, resolved_inputs) -> outputs
-)
+# Handler signature: (step_def, resolved_inputs, *, _db=None) -> outputs
+StepHandler = Any
 
 _STEP_HANDLERS: dict[str, StepHandler] = {}
 
@@ -63,6 +76,86 @@ def register_step_handler(step_type: str):
         return fn
 
     return decorator
+
+
+# ---------------------------------------------------------------------------
+# 数据集路径解析
+# ---------------------------------------------------------------------------
+
+
+def resolve_dataset_path(
+    dataset_ref: Any,
+    *,
+    db: Session | None = None,
+    data_dir: str | None = None,
+) -> str:
+    """将工作流中的 dataset_ref 解析为实际文件系统路径。
+
+    支持三种引用形式：
+    - 字符串：直接的文件系统路径（例如 /data/my_dataset）
+    - dict with 'id'：Dataset DB 记录 ID，通过 storage_key 解析路径
+    - dict with 'path' 或 'local_path'：直接使用
+
+    优先使用 DB 查询，找不到时回退到 data_dir 下的 dataset 目录。
+    """
+    if isinstance(dataset_ref, str) and dataset_ref:
+        return dataset_ref
+
+    if isinstance(dataset_ref, dict):
+        # 直接路径
+        direct = dataset_ref.get("path") or dataset_ref.get("local_path")
+        if direct:
+            return str(direct)
+
+        # DB 记录 ID
+        dataset_id = dataset_ref.get("id")
+        if dataset_id and db:
+            try:
+                from app.db_models import Dataset
+
+                row = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+                if row and row.images:
+                    first_image = row.images[0]
+                    storage_key = first_image.storage_key
+                    # storage_key 通常是相对于 data_dir 的路径
+                    settings = get_settings()
+                    base = data_dir or settings.data_dir
+                    dataset_root = Path(base) / "datasets" / dataset_id
+                    if dataset_root.exists():
+                        return str(dataset_root)
+                    # 回退：从第一张图片推断根目录
+                    img_path = Path(base) / storage_key
+                    if img_path.exists():
+                        return str(img_path.parent.parent)
+            except Exception:
+                pass
+
+        # 通过 name 查找
+        name = dataset_ref.get("name") or dataset_ref.get("label")
+        if name and db:
+            try:
+                from app.db_models import Dataset
+
+                row = db.query(Dataset).filter(Dataset.name == name).first()
+                if row:
+                    settings = get_settings()
+                    base = data_dir or settings.data_dir
+                    candidate = Path(base) / "datasets" / row.id
+                    if candidate.exists():
+                        return str(candidate)
+            except Exception:
+                pass
+
+        # 最后回退：尝试名称直接拼接
+        name = name or dataset_id or "default"
+        settings = get_settings()
+        base = data_dir or settings.data_dir
+        candidate = Path(base) / "datasets" / str(name)
+        if candidate.exists():
+            return str(candidate)
+
+    # 无法解析，返回占位路径供 Docker 侧报错
+    return str(Path(get_settings().data_dir) / "datasets" / "unknown")
 
 
 def _resolve_inputs(
@@ -213,68 +306,835 @@ def _handle_auto_annotation(step_def: dict, inputs: dict) -> dict:
     }
 
 
+# ---------------------------------------------------------------------------
+# Training helpers: TaskSpec 构建 + Docker 后台执行
+# ---------------------------------------------------------------------------
+
+# 全局并发控制：最多同时运行的训练容器数
+_MAX_CONCURRENT_TRAINING_JOBS = 2
+_training_semaphore = threading.BoundedSemaphore(_MAX_CONCURRENT_TRAINING_JOBS)
+
+
+def _build_training_task_spec(
+    inputs: dict[str, Any],
+    *,
+    dataset_path: str = "/workspace/dataset",
+    output_path: str = "/workspace/artifacts",
+) -> dict[str, Any]:
+    """从工作流步骤输入构建 TaskSpec 兼容的配置字典。
+
+    映射前端 training_config@v1 字段 → wave_train.py CLI 参数。
+    未提供的字段使用合理默认值。
+    """
+    architecture = inputs.get("architecture", "yolov8")
+    model_map = {
+        "yolov8": "yolov8",
+        "yolov11": "yolov11",
+        "yolo11": "yolov11",
+        "yolo26": "yolo26",
+        "rtdetr": "rtdetr",
+    }
+    model_name = model_map.get(architecture.lower(), architecture)
+
+    epochs = int(inputs.get("epochs", 100))
+    batch_size = inputs.get("batch_size", 16)
+    imgsz = int(inputs.get("imgsz", 640))
+    optimizer = inputs.get("optimizer", "adamw")
+    lr = float(inputs.get("lr", 0.001))
+    workers = int(inputs.get("workers", 4))
+    seed = int(inputs.get("seed", 42))
+    device = inputs.get("device", "0")
+    export_formats = inputs.get("export_formats", "")
+    fraction = float(inputs.get("fraction", 1.0))
+
+    # 高级字段（可选）
+    task = inputs.get("task", "detect")
+    dataset_format = inputs.get("dataset_format", "yolo")
+    materialize = bool(inputs.get("materialize", False))
+
+    # 压缩字段
+    distill = bool(inputs.get("distill", False))
+    teacher_model = inputs.get("teacher_model", "")
+    prune_method = inputs.get("prune", "")
+    prune_ratio = float(inputs.get("prune_ratio", 0.2))
+    quantize_method = inputs.get("quantize", "")
+    quant_backend = inputs.get("quant_backend", "torch")
+
+    # 模型名称 → 正确的 family 映射（ModelFamily Literal）
+    _MODEL_FAMILY_MAP: dict[str, str] = {
+        "yolov5": "yolo", "yolov8": "yolo", "yolov11": "yolo",
+        "yolov26": "yolo", "yolo26": "yolo", "yolo11": "yolo",
+        "rtdetr": "rtdetr", "resnet50": "resnet", "resnet": "resnet",
+        "mobilenet": "mobilenet", "efficientnet": "efficientnet",
+        "alexnet": "alexnet", "unet": "unet", "unetpp": "unet",
+        "siamfcpp": "siamfcpp", "bytetrack": "bytetrack",
+    }
+    model_family = _MODEL_FAMILY_MAP.get(model_name.lower(), model_name.lower())
+
+    ds_ref = inputs.get("dataset_ref", "")
+    ds_id = (
+        ds_ref.get("id", "workflow-dataset")
+        if isinstance(ds_ref, dict)
+        else (str(ds_ref)[:64] or "workflow-dataset")
+    )
+
+    return {
+        "task_type": task,
+        "dataset": {
+            "id": ds_id,
+            "format": dataset_format,
+            "local_path": dataset_path,
+        },
+        "model": {
+            "name": model_name,
+            "family": model_family,
+            "pretrained": True,
+        },
+        "train": {
+            "epochs": epochs,
+            "batch": batch_size,
+            "imgsz": imgsz,
+            "optimizer": optimizer,
+            "lr": lr,
+            "workers": workers,
+            "seed": seed,
+        },
+        "compression": {
+            "distill": {
+                "enabled": distill,
+                "teacher_model": teacher_model,
+            },
+            "prune": {
+                "enabled": bool(prune_method),
+                "method": prune_method or "magnitude",
+                "ratio": prune_ratio,
+            },
+            "quantize": {
+                "enabled": bool(quantize_method),
+                "method": quantize_method or "fp16",
+                "backend": quant_backend,
+            },
+        },
+        "compute": {
+            "provider": "local_docker",
+        },
+        "export": {
+            "formats": [f.strip() for f in export_formats.split(",") if f.strip()] or ["onnx"],
+            "benchmark": True,
+        },
+        # 透传原始输入，供 wave_train.py CLI 构建使用
+        "_raw_inputs": {
+            "task": task,
+            "model": model_name,
+            "data": dataset_path,
+            "output": output_path,
+            "epochs": epochs,
+            "batch": str(batch_size),
+            "imgsz": imgsz,
+            "workers": workers,
+            "device": device,
+            "optimizer": optimizer,
+            "lr": lr,
+            "seed": seed,
+            "dataset_format": dataset_format,
+            "export": export_formats,
+            "fraction": fraction,
+            "materialize": materialize,
+            "distill": distill,
+            "teacher": teacher_model,
+            "prune": prune_method,
+            "prune_ratio": prune_ratio,
+            "quantize": quantize_method,
+            "quant_backend": quant_backend,
+        },
+    }
+
+
+def _build_train_cli_args(raw: dict[str, Any]) -> list[str]:
+    """从 _raw_inputs 构建 wave_train.py 的 CLI 参数列表。
+
+    使用参数列表（非字符串拼接）防止命令注入。
+    """
+    args = [
+        "wave-train",
+        "--task", str(raw.get("task", "detect")),
+        "--model", str(raw.get("model", "yolo11n.yaml")),
+        "--data", str(raw.get("data", "/workspace/dataset")),
+        "--output", str(raw.get("output", "/workspace/artifacts")),
+        "--epochs", str(raw.get("epochs", 100)),
+        "--batch", str(raw.get("batch", "16")),
+        "--imgsz", str(raw.get("imgsz", 640)),
+        "--workers", str(raw.get("workers", 4)),
+        "--device", str(raw.get("device", "0")),
+        "--optimizer", str(raw.get("optimizer", "adamw")),
+        "--lr", str(raw.get("lr", 0.001)),
+        "--seed", str(raw.get("seed", 42)),
+        "--dataset-format", str(raw.get("dataset_format", "yolo")),
+    ]
+
+    fraction = raw.get("fraction", 1.0)
+    if isinstance(fraction, (int, float)) and 0 < fraction < 1:
+        args.extend(["--fraction", str(fraction)])
+
+    if raw.get("materialize"):
+        args.append("--materialize")
+
+    export_val = raw.get("export", "")
+    if export_val:
+        args.extend(["--export", str(export_val)])
+
+    if raw.get("distill"):
+        args.append("--distill")
+        if raw.get("teacher"):
+            args.extend(["--teacher", str(raw["teacher"])])
+
+    if raw.get("prune"):
+        args.extend(["--prune", str(raw["prune"])])
+        args.extend(["--prune-ratio", str(raw.get("prune_ratio", 0.2))])
+
+    if raw.get("quantize"):
+        args.extend(["--quantize", str(raw["quantize"])])
+        args.extend(["--quant-backend", str(raw.get("quant_backend", "torch"))])
+
+    return args
+
+
+def _run_docker_training_background(
+    *,
+    job_id: str,
+    dataset_path: str,
+    output_dir: str,
+    raw_inputs: dict[str, Any],
+    db_url_override: str | None = None,
+) -> subprocess.Popen:
+    """在后台启动 Docker 训练容器。
+
+    采用参数列表形式构建命令，避免命令注入。
+    容器启动后，由后台线程跟踪完成状态并更新 DB。
+    """
+    cli_args = _build_train_cli_args(raw_inputs)
+
+    docker_cmd = [
+        "docker", "run",
+        "--rm",
+        "--gpus", "all",
+        "--name", f"wave-train-{job_id[:12]}",
+        "--mount", f"type=bind,source={shlex.quote(dataset_path)},target=/workspace/dataset,readonly",
+        "--mount", f"type=bind,source={shlex.quote(output_dir)},target=/workspace/artifacts",
+        "wave-trainer:latest",
+        *cli_args,
+    ]
+
+    # 确保输出目录存在
+    os.makedirs(output_dir, exist_ok=True)
+
+    log_path = os.path.join(output_dir, "train.log")
+
+    proc = subprocess.Popen(
+        docker_cmd,
+        stdout=open(log_path, "w"),
+        stderr=subprocess.STDOUT,
+        # 启动新进程组，避免被父进程信号影响
+        start_new_session=True,
+    )
+
+    # 记录 container_id / pid 到日志
+    with open(log_path, "a") as f:
+        f.write(f"\n[JOB:{job_id}] docker PID={proc.pid}\n")
+
+    # 后台线程：等待容器完成，更新 DB
+    def _track_completion() -> None:
+        exit_code = proc.wait()
+        try:
+            from app.database import SessionLocal
+            from app.db_models import TrainingJob
+
+            db = SessionLocal()
+            try:
+                job = db.query(TrainingJob).filter(TrainingJob.id == job_id).first()
+                if job:
+                    if exit_code == 0:
+                        job.status = "succeeded"
+                    else:
+                        job.status = "failed"
+                    # 尝试解析 train_summary.json
+                    summary_path = os.path.join(output_dir, "train_summary.json")
+                    if os.path.exists(summary_path):
+                        try:
+                            summary = json.loads(
+                                Path(summary_path).read_text(encoding="utf-8")
+                            )
+                            job.metrics_snapshot_json = json.dumps(
+                                summary, ensure_ascii=False
+                            )
+                        except (json.JSONDecodeError, OSError):
+                            job.metrics_snapshot_json = json.dumps(
+                                {"error": "failed to parse train_summary.json",
+                                 "exit_code": exit_code}
+                            )
+                    else:
+                        job.metrics_snapshot_json = json.dumps(
+                            {"exit_code": exit_code, "note": "train_summary.json not found"}
+                        )
+                    db.commit()
+            finally:
+                db.close()
+        finally:
+            _training_semaphore.release()
+
+    thread = threading.Thread(target=_track_completion, daemon=True)
+    thread.start()
+
+    return proc
+
+
+# ---------------------------------------------------------------------------
+# Training step handlers
+# ---------------------------------------------------------------------------
+
+
 @register_step_handler("wave/training_config@v1")
-def _handle_training_config(step_def: dict, inputs: dict) -> dict:
-    """训练配置步骤。"""
+def _handle_training_config(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
+    """训练配置步骤 —— 构建 TaskSpec、创建 TrainingJob、启动 Docker。
+
+    采用两阶段提交：
+    1. 创建 DB 记录（status=pending）
+    2. 启动 Docker 容器
+    3. 启动成功后更新为 running；失败则更新为 failed
+
+    Returns:
+        training_job: {id, status, architecture, ...}
+        model_checkpoint: 预期的 checkpoint 路径
+    """
+    settings = get_settings()
+    data_dir = settings.data_dir
+
+    # 1. 解析数据集路径
+    dataset_ref = inputs.get("dataset_ref", "")
+    dataset_path = resolve_dataset_path(dataset_ref, db=_db, data_dir=data_dir)
+
+    # 2. 构建输出目录
+    job_id = str(uuid.uuid4())
+    output_dir = str(Path(data_dir) / "trainings" / job_id)
+
+    # 3. 构建 TaskSpec 兼容配置
+    task_spec_dict = _build_training_task_spec(
+        inputs, dataset_path=dataset_path, output_path=output_dir
+    )
+    raw_inputs = task_spec_dict["_raw_inputs"]
+
+    # 4. 构建 Pipeline 预览 & Dry-run 命令
+    pipeline_preview: dict[str, Any] = {}
+    dry_run_cmd: dict[str, Any] = {}
+    try:
+        from app.schemas.task_spec import TaskSpec
+        from app.services.pipeline_templates.preview import build_pipeline_preview
+
+        task_spec = TaskSpec(**{
+            k: v for k, v in task_spec_dict.items() if k != "_raw_inputs"
+        })
+        pipeline = build_pipeline_preview(task_spec)
+        pipeline_preview = pipeline.model_dump()
+    except Exception as exc:
+        pipeline_preview = {"error": f"failed to build pipeline preview: {exc}"}
+
+    try:
+        from app.schemas.task_spec import TaskSpec
+        from app.services.compute_providers.dry_run import build_dry_run_command
+
+        task_spec = TaskSpec(**{
+            k: v for k, v in task_spec_dict.items() if k != "_raw_inputs"
+        })
+        dry_run = build_dry_run_command(task_spec)
+        dry_run_cmd = dry_run.model_dump()
+    except Exception as exc:
+        dry_run_cmd = {"error": f"failed to build dry-run command: {exc}"}
+
+    # 5. 创建 DB 记录（status=pending）
+    config_json = json.dumps(
+        {
+            "task_spec": task_spec_dict,
+            "pipeline_preview": pipeline_preview,
+            "dry_run": dry_run_cmd,
+            "dataset_path": dataset_path,
+            "output_dir": output_dir,
+        },
+        ensure_ascii=False,
+    )
+
     architecture = inputs.get("architecture", "yolov8")
     epochs = inputs.get("epochs", 100)
-    batch_size = inputs.get("batch_size", 16)
+
+    db_session: Session | None = _db
+    own_db = False
+    if db_session is None:
+        try:
+            from app.database import SessionLocal
+
+            db_session = SessionLocal()
+            own_db = True
+        except Exception:
+            db_session = None
+
+    if db_session is not None:
+        try:
+            from app.db_models import TrainingJob
+
+            job = TrainingJob(
+                id=job_id,
+                owner_id=1,  # system-owned; workflow runs don't have a user context yet
+                name=f"wf-{architecture}-e{epochs}",
+                status="pending",
+                mode="local",
+                config_json=config_json,
+            )
+            db_session.add(job)
+            db_session.commit()
+        except Exception:
+            if own_db:
+                db_session.rollback()
+            # DB 写入失败不阻塞训练启动
+            pass
+
+    # 6. 启动 Docker（本地或远程，fire-and-forget）
+    docker_started = False
+    error_msg: str | None = None
+    try:
+        _training_semaphore.acquire(blocking=False)
+        cli_args = _build_train_cli_args(raw_inputs)
+
+        # 检测是否配置了远程 SSH GPU 服务器（settings 已在函数开头获取）
+        if getattr(settings, 'wave_ssh_host', None):
+            # 远程执行：SSH → 华为 GPU 服务器运行 Docker
+            from app.services.compute_providers.remote_exec import remote_docker_exec
+
+            remote_docker_exec(
+                dataset_path=dataset_path,
+                output_dir=output_dir,
+                train_args=cli_args,
+                job_id=job_id,
+            )
+        else:
+            # 本地 Docker 执行
+            _run_docker_training_background(
+                job_id=job_id,
+                dataset_path=dataset_path,
+                output_dir=output_dir,
+                raw_inputs=raw_inputs,
+            )
+        docker_started = True
+    except Exception as exc:
+        error_msg = str(exc)
+        _training_semaphore.release()
+
+    # 7. 更新 DB 状态
+    if db_session is not None:
+        try:
+            from app.db_models import TrainingJob
+
+            job = db_session.query(TrainingJob).filter(TrainingJob.id == job_id).first()
+            if job:
+                if docker_started:
+                    job.status = "running"
+                else:
+                    job.status = "failed"
+                    job.metrics_snapshot_json = json.dumps(
+                        {"error": error_msg or "docker failed to start"}
+                    )
+                db_session.commit()
+        except Exception:
+            if own_db:
+                db_session.rollback()
+        finally:
+            if own_db:
+                db_session.close()
+
+    model_checkpoint = str(Path(output_dir) / "best.pt")
+
     return {
         "training_job": {
-            "id": str(uuid.uuid4())[:8],
+            "id": job_id,
             "architecture": architecture,
             "epochs": epochs,
-            "batch_size": batch_size,
-            "status": "configured",
+            "status": "running" if docker_started else "failed",
+            "error": error_msg,
         },
-        "model_checkpoint": f"/checkpoints/{architecture}_e{epochs}.pt",
+        "model_checkpoint": model_checkpoint,
+        "output_dir": output_dir,
+        "pipeline_preview": pipeline_preview,
+        "dry_run": dry_run_cmd,
     }
 
 
 @register_step_handler("wave/data_augmentation@v1")
-def _handle_data_augmentation(step_def: dict, inputs: dict) -> dict:
-    """数据增强步骤。"""
+def _handle_data_augmentation(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
+    """数据增强步骤 —— 配置透传节点。
+
+    不生成物理增强图片。Ultralytics 内置 Mosaic/MixUp/HSV 等增强已足够。
+    此步骤输出 augmentation_config，由下游 training_config@v1 合并至 CLI args。
+    """
     preset = inputs.get("preset", "medium")
-    multipliers = {"light": 2, "medium": 5, "heavy": 10}
+
+    # 增强配置映射 → Ultralytics 参数
+    preset_configs: dict[str, dict[str, Any]] = {
+        "light": {
+            "hsv_h": 0.010,
+            "hsv_s": 0.50,
+            "hsv_v": 0.30,
+            "degrees": 5.0,
+            "translate": 0.05,
+            "scale": 0.30,
+            "shear": 1.0,
+            "flipud": 0.0,
+            "fliplr": 0.5,
+            "mosaic": 0.5,
+            "mixup": 0.0,
+            "copy_paste": 0.0,
+        },
+        "medium": {
+            "hsv_h": 0.015,
+            "hsv_s": 0.70,
+            "hsv_v": 0.40,
+            "degrees": 10.0,
+            "translate": 0.10,
+            "scale": 0.50,
+            "shear": 2.0,
+            "flipud": 0.0,
+            "fliplr": 0.5,
+            "mosaic": 1.0,
+            "mixup": 0.1,
+            "copy_paste": 0.1,
+        },
+        "heavy": {
+            "hsv_h": 0.020,
+            "hsv_s": 0.90,
+            "hsv_v": 0.50,
+            "degrees": 20.0,
+            "translate": 0.20,
+            "scale": 0.70,
+            "shear": 5.0,
+            "flipud": 0.1,
+            "fliplr": 0.5,
+            "mosaic": 1.0,
+            "mixup": 0.3,
+            "copy_paste": 0.3,
+        },
+    }
+
+    aug_config = preset_configs.get(preset, preset_configs["medium"])
+
     return {
         "augmented_dataset": {
             "preset": preset,
-            "multiplier": multipliers.get(preset, 5),
-            "total_images": 100 * multipliers.get(preset, 5),
+            "augmentation_config": aug_config,
+            "dataset_ref": inputs.get("dataset_ref", ""),
+            "note": (
+                "augmentation_config maps to Ultralytics CLI args. "
+                "Pass it to training_config@v1 to include in training."
+            ),
         },
     }
 
 
 @register_step_handler("wave/hyperparameter_tuning@v1")
-def _handle_hyperparameter_tuning(step_def: dict, inputs: dict) -> dict:
-    """超参调优步骤。"""
-    trials = inputs.get("trials", 20)
+def _handle_hyperparameter_tuning(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
+    """超参调优步骤 —— 创建多个 TrainingJob，每个使用不同的超参数。
+
+    并发由 _training_semaphore 控制（默认 max 2）。
+
+    TODO: 生产环境应迁移至 Optuna/Ray Tune 进行真正的 HP 搜索，
+    当前版本为网格搜索原型。
+    """
+    trials = int(inputs.get("trials", 5))
+    training_job_ref = inputs.get("training_job_ref", {})
+
+    # 从引用的 training_job 中提取基础配置
+    base_lr = 0.001
+    base_batch = 16
+    base_optimizer = "adamw"
+    base_architecture = "yolov8"
+    base_dataset_ref = ""
+
+    if isinstance(training_job_ref, dict):
+        base_architecture = training_job_ref.get("architecture", base_architecture)
+        # 尝试从 DB 加载完整配置
+        job_id = training_job_ref.get("id")
+        if job_id and _db:
+            try:
+                from app.db_models import TrainingJob
+
+                row = _db.query(TrainingJob).filter(TrainingJob.id == job_id).first()
+                if row and row.config_json:
+                    stored = json.loads(row.config_json)
+                    raw = stored.get("task_spec", {}).get("_raw_inputs", {})
+                    if raw:
+                        base_lr = float(raw.get("lr", base_lr))
+                        base_batch = int(raw.get("batch", base_batch))
+                        base_optimizer = raw.get("optimizer", base_optimizer)
+                        base_architecture = raw.get("model", base_architecture)
+                    ds = stored.get("task_spec", {}).get("dataset", {})
+                    base_dataset_ref = ds.get("id", "")
+            except Exception:
+                pass
+
+    # 超参搜索空间
+    import random
+
+    random.seed(42)
+
+    lr_options = [base_lr * m for m in [0.5, 1.0, 2.0, 5.0]]
+    batch_options = [max(4, base_batch // 2), base_batch, min(128, base_batch * 2)]
+    optimizer_options = ["adamw", "sgd", "adam"]
+
+    trial_configs: list[dict[str, Any]] = []
+    for i in range(min(trials, 10)):  # 最多 10 个 trial
+        trial_lr = random.choice(lr_options) if i > 0 else base_lr
+        trial_batch = random.choice(batch_options) if i > 0 else base_batch
+        trial_optimizer = random.choice(optimizer_options) if i > 1 else base_optimizer
+
+        trial_configs.append({
+            "trial": i + 1,
+            "lr": round(trial_lr, 6),
+            "batch_size": trial_batch,
+            "optimizer": trial_optimizer,
+        })
+
+    # 去重
+    seen = set()
+    unique_configs = []
+    for cfg in trial_configs:
+        key = (cfg["lr"], cfg["batch_size"], cfg["optimizer"])
+        if key not in seen:
+            seen.add(key)
+            unique_configs.append(cfg)
+
+    # 为每个 trial 创建 TrainingJob（不自动启动，由用户手动触发或后续改进）
+    trial_jobs: list[dict[str, Any]] = []
+    settings = get_settings()
+    data_dir = settings.data_dir
+    dataset_path = resolve_dataset_path(
+        base_dataset_ref or inputs.get("dataset_ref", ""),
+        db=_db,
+        data_dir=data_dir,
+    )
+
+    for cfg in unique_configs:
+        trial_job_id = str(uuid.uuid4())
+
+        # 构建该 trial 的 inputs
+        trial_inputs = {
+            "architecture": base_architecture,
+            "epochs": inputs.get("epochs", 50),
+            "batch_size": cfg["batch_size"],
+            "lr": cfg["lr"],
+            "optimizer": cfg["optimizer"],
+            "dataset_ref": base_dataset_ref or inputs.get("dataset_ref", ""),
+            "imgsz": inputs.get("imgsz", 640),
+        }
+        trial_task = _build_training_task_spec(
+            trial_inputs, dataset_path=dataset_path,
+            output_path=str(Path(data_dir) / "trainings" / trial_job_id),
+        )
+
+        trial_jobs.append({
+            "id": trial_job_id,
+            "trial": cfg["trial"],
+            "lr": cfg["lr"],
+            "batch_size": cfg["batch_size"],
+            "optimizer": cfg["optimizer"],
+            "status": "pending",
+        })
+
+        # 写入 DB
+        if _db is not None:
+            try:
+                from app.db_models import TrainingJob
+
+                config_json = json.dumps(
+                    {
+                        "task_spec": trial_task,
+                        "trial_config": cfg,
+                        "dataset_path": dataset_path,
+                    },
+                    ensure_ascii=False,
+                )
+                job = TrainingJob(
+                    id=trial_job_id,
+                    owner_id=1,
+                    name=f"hpo-{base_architecture}-trial{cfg['trial']}",
+                    status="pending",
+                    mode="local",
+                    config_json=config_json,
+                )
+                _db.add(job)
+                _db.commit()
+            except Exception:
+                _db.rollback()
+                trial_jobs[-1]["status"] = "db_error"
+
     return {
         "best_params": {
-            "lr": 0.0012,
-            "batch_size": 32,
-            "optimizer": "adamw",
-            "trials_run": trials,
-            "best_score": 0.923,
+            "lr": unique_configs[0]["lr"] if unique_configs else base_lr,
+            "batch_size": unique_configs[0]["batch_size"] if unique_configs else base_batch,
+            "optimizer": unique_configs[0]["optimizer"] if unique_configs else base_optimizer,
+            "trials_total": len(unique_configs),
+            "note": "baseline best_params = first trial. Run all trials and compare results.",
+        },
+        "trial_jobs": trial_jobs,
+        "search_space": {
+            "lr": lr_options,
+            "batch_size": batch_options,
+            "optimizer": optimizer_options,
         },
     }
 
 
 @register_step_handler("wave/training_monitor@v1")
-def _handle_training_monitor(step_def: dict, inputs: dict) -> dict:
-    """训练监控步骤。"""
+def _handle_training_monitor(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
+    """训练监控步骤 —— 查询 TrainingJob 的实时状态和指标。
+
+    交叉验证：同时查询 DB 状态和 Docker 容器状态。
+    如果 DB 显示 running 但容器已退出，自动标记为 failed。
+    """
+    training_job_ref = inputs.get("training_job_ref", {})
+    job_id = ""
+
+    if isinstance(training_job_ref, dict):
+        job_id = training_job_ref.get("id", "")
+    elif isinstance(training_job_ref, str):
+        job_id = training_job_ref
+
+    if not job_id:
+        return {
+            "metrics": {"error": "no training_job_ref provided"},
+            "logs": [],
+        }
+
+    # 查询 DB
+    metrics: dict[str, Any] = {"status": "unknown", "job_id": job_id}
+    logs: list[str] = []
+    db_status = "unknown"
+
+    if _db is not None:
+        try:
+            from app.db_models import TrainingJob
+
+            job = _db.query(TrainingJob).filter(TrainingJob.id == job_id).first()
+            if job:
+                db_status = job.status
+                metrics["status"] = job.status
+                metrics["name"] = job.name
+                metrics["created_at"] = job.created_at.isoformat() if job.created_at else None
+
+                if job.metrics_snapshot_json:
+                    try:
+                        snapshot = json.loads(job.metrics_snapshot_json)
+                        metrics["snapshot"] = snapshot
+                        # 提取关键指标
+                        if isinstance(snapshot, dict):
+                            for k in (
+                                "loss",
+                                "mAP50",
+                                "mAP50-95",
+                                "accuracy",
+                                "duration_sec",
+                                "epoch",
+                            ):
+                                if k in snapshot:
+                                    metrics[k] = snapshot[k]
+                            # 从 exports 提取
+                            exports = snapshot.get("exports", [])
+                            if exports:
+                                metrics["exports"] = exports
+                    except json.JSONDecodeError:
+                        pass
+
+                if job.config_json:
+                    try:
+                        config = json.loads(job.config_json)
+                        output_dir = config.get("output_dir", "")
+                        if output_dir:
+                            # 尝试 tail 训练日志
+                            log_path = os.path.join(output_dir, "train.log")
+                            if os.path.exists(log_path):
+                                with open(log_path) as f:
+                                    # 最后 20 行
+                                    lines = f.readlines()
+                                    logs = [line.rstrip() for line in lines[-20:]]
+                    except (json.JSONDecodeError, OSError):
+                        pass
+        except Exception:
+            pass
+
+    # 交叉验证：检查 Docker 容器是否还在运行
+    if db_status == "running":
+        try:
+            container_name = f"wave-train-{job_id[:12]}"
+            result = subprocess.run(
+                ["docker", "inspect", container_name],
+                capture_output=True, text=True, timeout=5,
+            )
+            if result.returncode != 0:
+                # 容器已退出但 DB 仍为 running → 标记为 failed
+                metrics["status"] = "zombie"
+                metrics["warning"] = (
+                    "container not found but DB status is running; "
+                    "training may have crashed"
+                )
+                # 尝试自动修复 DB
+                if _db is not None:
+                    try:
+                        from app.db_models import TrainingJob
+
+                        job = _db.query(TrainingJob).filter(
+                            TrainingJob.id == job_id
+                        ).first()
+                        if job and job.status == "running":
+                            job.status = "failed"
+                            job.metrics_snapshot_json = json.dumps(
+                                {"error": "container disappeared (crashed or OOM)"}
+                            )
+                            _db.commit()
+                            metrics["status"] = "failed"
+                            metrics["auto_fixed"] = True
+                    except Exception:
+                        _db.rollback()
+            else:
+                # 容器还在运行，提取实时状态
+                try:
+                    inspect_data = json.loads(result.stdout)
+                    if inspect_data:
+                        state = inspect_data[0].get("State", {})
+                        metrics["container_status"] = state.get("Status", "unknown")
+                        metrics["container_started"] = state.get("StartedAt", "")
+                except json.JSONDecodeError:
+                    pass
+        except Exception:
+            pass
+
     return {
-        "metrics": {
-            "loss": 0.0342,
-            "accuracy": 0.965,
-            "mAP50": 0.891,
-            "epoch": 50,
-        },
-        "logs": [
-            "[Epoch 48] loss=0.0356 acc=0.962",
-            "[Epoch 49] loss=0.0349 acc=0.964",
-            "[Epoch 50] loss=0.0342 acc=0.965",
-        ],
+        "metrics": metrics,
+        "logs": logs,
     }
 
 
@@ -453,7 +1313,12 @@ def _handle_detections_consensus(step_def: dict, inputs: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _handle_unknown_step(step_def: dict, inputs: dict) -> dict:
+def _handle_unknown_step(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
     """未知步骤类型的通用处理：透传输入并返回占位输出。"""
     step_type = step_def.get("type", "unknown")
     return {
@@ -521,6 +1386,7 @@ def execute_workflow(
     input_data: dict[str, Any] | None = None,
     *,
     workflow_name: str = "Workflow",
+    db: Session | None = None,
 ) -> WorkflowRunResult:
     """同步执行工作流（按步骤顺序）。
 
@@ -528,6 +1394,7 @@ def execute_workflow(
         spec: WorkflowSpec 定义（含 version, inputs, steps, outputs）
         input_data: 运行时输入数据（如文件路径、URL等）
         workflow_name: 工作流名称（用于日志）
+        db: SQLAlchemy Session（训练步骤需要 DB 访问以创建 TrainingJob）
 
     Returns:
         WorkflowRunResult 包含每步执行结果和最终输出
@@ -573,8 +1440,12 @@ def execute_workflow(
             # 查找处理器
             handler = _STEP_HANDLERS.get(step_type, _handle_unknown_step)
 
-            # 执行步骤
-            outputs = handler(step_def, resolved)
+            # 执行步骤（传递 _db 给需要 DB 访问的 handler）
+            try:
+                outputs = handler(step_def, resolved, _db=db)
+            except TypeError:
+                # handler 不接受 _db 参数（旧版签名兼容）
+                outputs = handler(step_def, resolved)
             step_result.outputs = outputs
             step_result.status = "completed"
 

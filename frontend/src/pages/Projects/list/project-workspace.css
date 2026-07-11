@@ -1,4 +1,4 @@
-/* M3 工作区项目列表 — Roboflow 风格布局 */
+/* M3 工作区项目列表 */
 .m3-projects-workspace {
   display: flex;
   min-height: 0;
@@ -44,7 +44,6 @@
   color: var(--foreground);
 }
 
-/* Header — workspace title + pill tabs */
 .m3-projects-workspace-header {
   flex-shrink: 0;
   background: var(--surface-container-low);
@@ -74,18 +73,13 @@
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
-  border: 1px solid transparent;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--muted-foreground);
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .m3-workspace-back-btn:hover {
-  border-color: var(--outline-variant);
   background: var(--state-hover);
   color: var(--foreground);
 }
@@ -116,7 +110,6 @@
   opacity: 0.7;
 }
 
-/* Toolbar — search + sort + actions */
 .m3-projects-workspace-toolbar {
   position: sticky;
   top: 0;
@@ -131,7 +124,6 @@
   overscroll-behavior: contain;
 }
 
-/* Section labels — optional, unused in Roboflow grid */
 .m3-projects-section-label {
   margin-bottom: 0.75rem;
   font-size: 0.6875rem;
@@ -141,37 +133,36 @@
   color: var(--muted-foreground);
 }
 
-/* Roboflow listlist outer grid */
 .listlist {
   align-content: start;
 }
 
-/* Folder group grid (Roboflow groupList) */
 .groupList {
   align-content: start;
+  overflow: visible;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
 }
 
-/* Folder card (Roboflow projectGroup) */
+/* Folder card — M3 tonal surface */
 a.projectGroup,
 button.projectGroup,
 div.projectGroup {
   display: block;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 0.75rem;
+  background: var(--surface-container);
+  box-shadow: none;
   color: var(--foreground);
   text-decoration: none;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 a.projectGroup:hover,
 button.projectGroup:hover,
 div.projectGroup:hover {
   background: var(--state-hover);
-  border-color: color-mix(in srgb, var(--foreground) 12%, var(--border));
 }
 
 a.projectGroup:active,
@@ -186,7 +177,7 @@ div.projectGroup:active {
   flex-direction: row;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  padding: 0.875rem 1rem;
 }
 
 .projectGroup .groupWrapper > .relative:first-child {
@@ -231,12 +222,10 @@ div.projectGroup:active {
 .folder-card-skeleton {
   height: 4.25rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
   background: var(--surface-container-high);
   animation: m3-tile-pulse 1.5s ease-in-out infinite;
 }
 
-/* Project list — 2/3 column grid (matches groupList) */
 .projectList {
   align-content: start;
   grid-auto-rows: min-content;
@@ -249,18 +238,15 @@ div.projectGroup:active {
   align-self: start;
 }
 
-.projectList .dataset.tile + .dataset.tile {
-  margin-top: 0;
-}
-
-/* Shared tile surface (Roboflow dataset.tile) */
+/* Project tile — M3 tonal surface, no border */
 .dataset.tile {
   display: block;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  color: var(--card-foreground, var(--foreground));
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 0.75rem;
+  background: var(--surface-container);
+  color: var(--foreground);
+  box-shadow: none;
   transition: background-color 0.15s ease;
 }
 
@@ -273,7 +259,7 @@ div.projectGroup:active {
 }
 
 .dataset.tile .content {
-  padding: 0.75rem;
+  padding: 1.125rem;
 }
 
 .dataset.tile .icon {
@@ -281,8 +267,8 @@ div.projectGroup:active {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 5rem;
+  height: 5rem;
   border-radius: var(--radius-sm);
   background-color: var(--surface-container-high);
   background-size: cover;
@@ -334,23 +320,16 @@ div.projectGroup:active {
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  border: 1px solid transparent;
   border-radius: 9999px;
   background: transparent;
   color: var(--muted-foreground);
-  box-shadow: none !important;
   cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .project-tile-menu-trigger:hover {
-  border-color: var(--border);
   background: var(--state-hover);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  color: var(--foreground);
 }
 
 .project-tile-menu-trigger i {
@@ -368,21 +347,16 @@ div.projectGroup:active {
 .m3-dataset-tile-skeleton {
   height: 5.75rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
   background: var(--surface-container-high);
   animation: m3-tile-pulse 1.5s ease-in-out infinite;
 }
 
 @keyframes m3-tile-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
+/* Asset library — M3 tonal surface bar */
 .m3-asset-library {
   display: flex;
   height: 100%;
@@ -394,17 +368,14 @@ div.projectGroup:active {
 }
 
 .m3-asset-library-bar {
-  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
   background: var(--surface-container-low);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
 }
 
-/* Project empty state */
 .project-empty-state {
   margin-inline: auto;
 }
-/* Radix ScrollArea 内空状态垂直居中 */
+
 .project-empty-scroll [data-slot="scroll-area-viewport"] > div {
   display: flex !important;
   min-height: 100%;
@@ -412,10 +383,4 @@ div.projectGroup:active {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-
-.groupList {
-  overflow: visible;
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
 }

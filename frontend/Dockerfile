@@ -27,16 +27,16 @@ ENV NPM_CONFIG_REGISTRY=${NPM_REGISTRY} \
     NPM_CONFIG_SELENIUM_CDNURL=https://npmmirror.com/mirrors/selenium/ \
     NPM_CONFIG_NODE_INSPECTOR_CDNURL=https://npmmirror.com/mirrors/node-inspector/ \
     NPM_CONFIG_PYTHON_MIRROR=https://npmmirror.com/mirrors/python/
-# postinstall 依赖 scripts/，此时尚未 COPY 全量源码，先跳过生命周期脚本
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --loglevel=verbose --no-audit --ignore-scripts
 
 # 应用源码（.dockerignore 排除 node_modules，不覆盖上一步安装结果）
 COPY frontend /app/frontend
 
-RUN node scripts/copy-fontawesome.mjs
+# 静态构建（一次编译，运行时只需 serve，内存从 1.5GB 降到 ~100MB）
+RUN node scripts/copy-fontawesome.mjs && npx vite build
 
 EXPOSE 5173
 
-# 直接跑 vite（避免 npm 吞掉 SIGINT，Ctrl+C 更快停）
-CMD ["npx", "vite", "--host", "0.0.0.0", "--port", "5173"]
+# 开发模式用 vite preview（支持 vite.config.ts 中的 server.proxy）
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173"]

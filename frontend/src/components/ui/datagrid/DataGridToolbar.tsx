@@ -12,7 +12,7 @@ export function DataGridToolbar({ children, className }: DataGridToolbarProps) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 border-b border-[var(--outline-variant)] px-3 py-2",
+        "flex flex-wrap items-center justify-between gap-2 px-3 py-2",
         className,
       )}
     >

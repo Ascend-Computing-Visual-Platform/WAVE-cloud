@@ -114,7 +114,7 @@ async def run_workflow(
     elif body and body.input_data:
         input_data = body.input_data
 
-    result = execute_workflow(spec, input_data, workflow_name=row.name)
+    result = execute_workflow(spec, input_data, workflow_name=row.name, db=db)
     return {"ok": True, "data": _result_to_dict(result)}
 
 
@@ -161,7 +161,10 @@ async def run_workflow_step(
         try:
             resolved = _resolve_inputs(prev, context)
             handler = _STEP_HANDLERS.get(prev_type, _handle_unknown_step)
-            outputs = handler(prev, resolved)
+            try:
+                outputs = handler(prev, resolved, _db=db)
+            except TypeError:
+                outputs = handler(prev, resolved)
             context["step_outputs"][prev_name] = outputs
         except Exception:
             pass
@@ -170,7 +173,10 @@ async def run_workflow_step(
     try:
         resolved = _resolve_inputs(target_step, context)
         handler = _STEP_HANDLERS.get(target_step.get("type", ""), _handle_unknown_step)
-        outputs = handler(target_step, resolved)
+        try:
+            outputs = handler(target_step, resolved, _db=db)
+        except TypeError:
+            outputs = handler(target_step, resolved)
         return {
             "ok": True,
             "data": {

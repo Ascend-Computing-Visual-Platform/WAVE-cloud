@@ -13,12 +13,14 @@ export function AgentChatHistory({
   currentId,
   onClose,
   onSelect,
+  onDeleted,
 }: {
   open: boolean;
   docked?: boolean;
   currentId?: string | null;
   onClose: () => void;
   onSelect: (id: string) => void;
+  onDeleted?: (id: string) => void;
 }) {
   const { t } = useTranslation("agent");
   const [sessions, setSessions] = useState<CopilotSessionSummary[]>([]);
@@ -57,6 +59,11 @@ export function AgentChatHistory({
     onClose();
   }
 
+  function handleDeleted(id: string) {
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    onDeleted?.(id);
+  }
+
   const panel = (
     <aside
       data-state={open ? "open" : "closed"}
@@ -70,7 +77,7 @@ export function AgentChatHistory({
       )}
       aria-label="对话历史"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+      <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
         <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
           {t("chatHistoryTitle")}
         </h2>
@@ -126,6 +133,7 @@ export function AgentChatHistory({
                   session={s}
                   selected={s.id === currentId}
                   onOpen={handleSelect}
+                  onDeleted={handleDeleted}
                 />
               ))}
             </div>

@@ -11,6 +11,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.db_models import (
+    ComputeSession,
+    CopilotMessage,
     CopilotSession,
     CustomRole,
     Dataset,
@@ -89,30 +91,97 @@ def _next_month_start_utc() -> datetime:
 
 
 def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]:
-    """Credits usage for shell CreditsBar — counts Copilot turns + job starts this month."""
+    """Credits usage for workspace settings page — counts all usage categories this month."""
     plan_key = (ws.plan_tier or "free").strip().lower()
     limit = PLAN_CREDIT_LIMITS.get(plan_key, 15)
     month_start = _month_start_utc()
 
-    copilot_used = db.scalar(
-        select(func.count())
-        .select_from(CopilotSession)
-        .where(
-            CopilotSession.owner_id == owner_id,
-            CopilotSession.created_at >= month_start,
+    # ── Inference (Copilot sessions + messages) ──
+    inference_sessions = int(
+        db.scalar(
+            select(func.count())
+            .select_from(CopilotSession)
+            .where(
+                CopilotSession.owner_id == owner_id,
+                CopilotSession.created_at >= month_start,
+            )
         )
+        or 0
     )
-    jobs_used = db.scalar(
-        select(func.count())
-        .select_from(TrainingJob)
-        .where(
-            TrainingJob.owner_id == owner_id,
-            TrainingJob.created_at >= month_start,
+    inference_calls = int(
+        db.scalar(
+            select(func.count())
+            .select_from(CopilotMessage)
+            .join(CopilotSession, CopilotMessage.session_id == CopilotSession.id)
+            .where(
+                CopilotSession.owner_id == owner_id,
+                CopilotMessage.created_at >= month_start,
+            )
         )
+        or 0
     )
-    used = int(copilot_used or 0) + int(jobs_used or 0)
+    inference_credits = inference_sessions  # 1 credit per session
+
+    # ── Training jobs ──
+    training_jobs = int(
+        db.scalar(
+            select(func.count())
+            .select_from(TrainingJob)
+            .where(
+                TrainingJob.owner_id == owner_id,
+                TrainingJob.created_at >= month_start,
+            )
+        )
+        or 0
+    )
+    training_credits = training_jobs  # 1 credit per job
+
+    # ── Deployment hours (ComputeSession) ──
+    deployment_sessions = int(
+        db.scalar(
+            select(func.count())
+            .select_from(ComputeSession)
+            .where(
+                ComputeSession.owner_id == owner_id,
+                ComputeSession.created_at >= month_start,
+            )
+        )
+        or 0
+    )
+    # Estimate deployment hours from max_hours of non-stopped or recently-stopped sessions
+    deployment_hours = (
+        db.scalar(
+            select(func.coalesce(func.sum(ComputeSession.max_hours), 0))
+            .select_from(ComputeSession)
+            .where(
+                ComputeSession.owner_id == owner_id,
+                ComputeSession.created_at >= month_start,
+            )
+        )
+        or 0.0
+    )
+    deployment_credits = deployment_sessions  # 1 credit per deploy session
+
+    # ── Storage (datasets count as proxy) ──
+    storage_datasets = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Dataset)
+            .where(
+                Dataset.owner_id == owner_id,
+                Dataset.created_at >= month_start,
+            )
+        )
+        or 0
+    )
+    storage_used_gb = round(storage_datasets * 0.3, 1)  # estimate ~300 MB per dataset
+    storage_limit_gb = 50
+    storage_credits = 1 if storage_datasets > 0 else 0
+
+    # ── Totals ──
+    used = inference_credits + training_credits + deployment_credits + storage_credits
     reset_at = _next_month_start_utc()
-    reset_label = f"重置于 {reset_at.month} 月 {reset_at.day} 日"
+    reset_label = f"每月 {reset_at.month} 月 {reset_at.day} 日重置"
 
     return {
         "workspace_id": ws.id,
@@ -120,9 +189,31 @@ def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]
         "limit": limit,
         "reset_at": reset_at.isoformat(),
         "reset_label": reset_label,
+        "api_calls": inference_calls,
+        "storage_used_gb": storage_used_gb,
+        "storage_limit_gb": storage_limit_gb,
+        "deployment_hours": round(deployment_hours, 1),
         "breakdown": {
-            "copilot_sessions": int(copilot_used or 0),
-            "training_jobs": int(jobs_used or 0),
+            "inference": {
+                "label": "推理",
+                "usage": f"{inference_calls:,} calls",
+                "credits": str(inference_credits),
+            },
+            "training": {
+                "label": "训练",
+                "usage": f"{training_jobs} jobs",
+                "credits": str(training_credits),
+            },
+            "deployment": {
+                "label": "部署",
+                "usage": f"{round(deployment_hours, 1)} hours",
+                "credits": str(deployment_credits),
+            },
+            "storage": {
+                "label": "存储",
+                "usage": f"{storage_used_gb} GB",
+                "credits": str(storage_credits),
+            },
         },
     }
 

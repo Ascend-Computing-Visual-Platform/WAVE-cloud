@@ -9,12 +9,9 @@ import {
 import { useResolveProject } from "../shared/useResolveProject";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { ProjectSummary } from "@/types/workspace";
-import { ProjectSidebar } from "../shared/ProjectSidebar";
 import {
   EmptyUploadDropzone,
   ProjectUploadFilesPanel,
@@ -75,7 +72,7 @@ export function ProjectUploadPage() {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
+  const { project, loading, routeQuery } = useResolveProject(projectSlug);
   const { pendingFiles, importingCount, uploadPhase, batchName } = useProjectUpload(projectSlug);
 
   const [tags, setTags] = useState("");
@@ -88,15 +85,11 @@ export function ProjectUploadPage() {
   const projectType = (state.projectType ?? project?.type ?? "object-detection") as ProjectTypeId;
   const visibility = state.visibility ?? project?.visibility ?? "private";
 
-  const [metaPatch, setMetaPatch] = useState<Partial<ProjectSummary>>({});
   const resolvedProject = useMemo(
-    () => (project ? { ...project, ...metaPatch } : null),
-    [project, metaPatch],
+    () => (project ? { ...project } : null),
+    [project],
   );
 
-  function handleProjectMetaChange(patch: { name?: string; visibility?: "public" | "private" }) {
-    setMetaPatch((prev) => ({ ...prev, ...patch }));
-  }
 
   const hasFiles = pendingFiles.length > 0 || importingCount > 0 || uploadPhase === "uploading";
 
@@ -221,20 +214,7 @@ export function ProjectUploadPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      <ProjectSidebar
-        projectName={resolvedProject.name}
-        projectId={resolvedProject.id}
-        projectType={projectType}
-        visibility={visibility}
-        active="upload"
-        workspaceSlug={workspaceSlug}
-        folderGroupSlug={routeQuery.group}
-        updatedAt={resolvedProject.updated_at}
-        onMetaChange={handleProjectMetaChange}
-      />
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className={pe.pageHeader}>
           <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
             <i className="far fa-upload" aria-hidden />
@@ -249,36 +229,45 @@ export function ProjectUploadPage() {
                 <Label htmlFor="batch-name" className={pe.label}>
                   批次名称
                 </Label>
-                <Input
+                <input
                   id="batch-name"
                   value={batchName}
                   onChange={(e) => setUploadBatchName(projectSlug, e.target.value)}
-                  variant="outlined"
+                  placeholder={new Date().toLocaleString("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                   disabled={uploadPhase === "uploading"}
+                  className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary disabled:opacity-50"
                 />
               </div>
               <div className="flex min-w-[200px] flex-1 flex-col gap-1.5">
                 <Label htmlFor="upload-tags" className={pe.label}>
                   标签
                 </Label>
-                <Input
+                <input
                   id="upload-tags"
                   value={tags}
                   placeholder="搜索或添加图片标签…"
                   onChange={(e) => setTags(e.target.value)}
-                  variant="outlined"
+                  className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
                 />
               </div>
-              <div className="flex items-center gap-2 pb-0.5">
-                <Checkbox
-                  id="instant-batch"
-                  checked={instantBatch}
-                  disabled={uploadPhase === "uploading"}
-                  onCheckedChange={(v) => setInstantBatch(v === true)}
-                />
-                <Label htmlFor="instant-batch" className="text-sm font-normal text-muted-foreground">
-                  {t("uploadPage.instantBatch")}
-                </Label>
+              <div className="flex items-center gap-4 pb-0.5">
+                <label className="flex items-center gap-2">
+                  <Checkbox
+                    id="instant-batch"
+                    checked={instantBatch}
+                    disabled={uploadPhase === "uploading"}
+                    onCheckedChange={(v) => setInstantBatch(v === true)}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    {t("uploadPage.instantBatch")}
+                  </span>
+                </label>
+                {hasFiles && (
+                  <Button type="button" onClick={tryStartUpload} disabled={uploadPhase === "uploading"}>
+                    <i className="far fa-cloud-upload mr-1.5 text-xs" aria-hidden />
+                    立即创建批次
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -374,7 +363,6 @@ export function ProjectUploadPage() {
             </aside>
           ) : null}
         </div>
-      </div>
 
       <UploadAllDuplicatesDialog open={allDuplicatesOpen} onOpenChange={setAllDuplicatesOpen} />
       <BatchUploadDocsDialog
@@ -383,6 +371,6 @@ export function ProjectUploadPage() {
         projectSlug={projectSlug}
         projectName={resolvedProject.name}
       />
-    </div>
+    </main>
   );
 }

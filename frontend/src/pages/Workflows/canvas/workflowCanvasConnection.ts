@@ -268,7 +268,7 @@ export function removeWorkflowStep(
       {
         id: EMPTY_ID,
         type: "emptyPrompt",
-        position: { x: -148, y: 225 },
+        position: { x: -148, y: 75 },
         data: { label: "", blockType: "prompt" },
       },
     ],
