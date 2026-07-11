@@ -1,21 +1,12 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 import uuid
 import warnings
 from contextlib import asynccontextmanager
 
-import os
-
-# langgraph <0.4 calls langchain_core.load.load() without allowed_objects;
-# suppress the PendingDeprecationWarning until langgraph ships a fix.
-warnings.filterwarnings(
-    "ignore",
-    category=DeprecationWarning,
-    message=".*allowed_objects.*",
-    module="langchain_core.load",
-)
 import socketio
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -85,6 +76,7 @@ from app.services.tier_errors import (
 )
 from app.agent.api import router as agent_router
 from app.storage_local import ensure_data_dirs
+
 # langgraph <0.4 calls langchain_core.load.load() without allowed_objects;
 # suppress the PendingDeprecationWarning until langgraph ships a fix.
 warnings.filterwarnings(

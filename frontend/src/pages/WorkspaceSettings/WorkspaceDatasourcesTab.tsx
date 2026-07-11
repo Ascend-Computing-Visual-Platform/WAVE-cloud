@@ -48,8 +48,7 @@ export function WorkspaceDatasourcesTab() {
       setWorkspaceName(ws.name);
       setSources(list);
     } catch {
-      setWorkspaceName(t(defaultWorkspaceName));
-      toast.error(t(datasourcesLoadFailed));
+      setWorkspaceName(t("defaultWorkspaceName"));
     } finally {
       setLoading(false);
     }

@@ -65,8 +65,7 @@ export function WorkspaceApiKeysTab() {
       setWorkspaceName(ws.name);
       setKeys(list);
     } catch {
-      setWorkspaceName(t(defaultWorkspaceName));
-      toast.error(t(apiKeysLoadFailed));
+      setWorkspaceName(t("defaultWorkspaceName"));
     } finally {
       setLoading(false);
     }
