@@ -333,6 +333,10 @@
       "label": "训练监控",
       "description": "实时查看 loss、学习率与训练日志。"
     },
+    "trainingPipeline": {
+      "label": "训练架构",
+      "description": "通过数据集、骨干网络、损失函数、优化器等模块构建模型训练架构。"
+    },
     "accuracyEvaluation": {
       "label": "精度评估",
       "description": "在测试集上计算 mAP、精确率与召回率。"
