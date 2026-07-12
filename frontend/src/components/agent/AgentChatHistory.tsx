@@ -1,11 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listCopilotSessions } from "@/api/copilot";
-import type { CopilotSessionSummary } from "@/types/api";
+import { listAgentSessions } from "@/api/agent";
+import type { AgentSessionItem } from "@/types/agent";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { HistorySessionRow } from "./HistorySessionRow";
+
+function formatRelativeTime(iso: string): string {
+  try {
+    const d = new Date(iso);
+    const now = new Date();
+    const diff = now.getTime() - d.getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "刚刚";
+    if (mins < 60) return `${mins} 分钟前`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} 小时前`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} 天前`;
+    return d.toLocaleDateString("zh-CN");
+  } catch {
+    return "—";
+  }
+}
 
 export function AgentChatHistory({
   open,
@@ -13,17 +30,15 @@ export function AgentChatHistory({
   currentId,
   onClose,
   onSelect,
-  onDeleted,
 }: {
   open: boolean;
   docked?: boolean;
   currentId?: string | null;
   onClose: () => void;
   onSelect: (id: string) => void;
-  onDeleted?: (id: string) => void;
 }) {
   const { t } = useTranslation("agent");
-  const [sessions, setSessions] = useState<CopilotSessionSummary[]>([]);
+  const [sessions, setSessions] = useState<AgentSessionItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
@@ -33,7 +48,7 @@ export function AgentChatHistory({
     void (async () => {
       setLoading(true);
       try {
-        const list = await listCopilotSessions();
+        const list = await listAgentSessions();
         if (!cancelled) setSessions(list);
       } finally {
         if (!cancelled) setLoading(false);
@@ -57,11 +72,6 @@ export function AgentChatHistory({
   function handleSelect(id: string) {
     onSelect(id);
     onClose();
-  }
-
-  function handleDeleted(id: string) {
-    setSessions((prev) => prev.filter((s) => s.id !== id));
-    onDeleted?.(id);
   }
 
   const panel = (
@@ -128,13 +138,36 @@ export function AgentChatHistory({
           {!loading && sortedSessions.length > 0 && (
             <div className="flex flex-col gap-2">
               {sortedSessions.map((s) => (
-                <HistorySessionRow
+                <div
                   key={s.id}
-                  session={s}
-                  selected={s.id === currentId}
-                  onOpen={handleSelect}
-                  onDeleted={handleDeleted}
-                />
+                  role="button"
+                  tabIndex={0}
+                  className={cn(
+                    "group flex w-full min-w-0 cursor-pointer gap-1 rounded-xl p-2 text-left transition-colors",
+                    "hover:bg-[var(--state-hover)]",
+                    "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    s.id === currentId && "bg-secondary ring-1 ring-primary/25",
+                  )}
+                  onClick={() => handleSelect(s.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleSelect(s.id);
+                    }
+                  }}
+                >
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-transparent bg-muted text-muted-foreground transition-colors group-hover:bg-[var(--surface-container-high)]">
+                    <i className="far fa-message text-sm" />
+                  </div>
+                  <div className="ml-2 mt-0.5 flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <span className="line-clamp-1 w-full break-all text-sm font-medium leading-tight text-foreground">
+                      {s.title || "新对话"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {s.updated_at ? formatRelativeTime(s.updated_at) : "—"}
+                    </span>
+                  </div>
+                </div>
               ))}
             </div>
           )}
