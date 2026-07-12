@@ -11,7 +11,7 @@ const CANVAS_ROOT = "frontend/src/pages/Workflows/canvas";
  * 单仓分类路径索引：每个 BlockCategory 的块定义注册文件。
  * 工具栏「代码」→ blob 到该文件（分类 tree URL 见 `getCategorySourceTreeUrl`）。
  */
-export const WORKFLOW_BLOCK_SOURCE_BY_CATEGORY: Record<BlockCategory, string> = {
+export const WORKFLOW_BLOCK_SOURCE_BY_CATEGORY: Record<string, string> = {
   data_input: `${BLOCKS_ROOT}/data-input/index.ts`,
   annotation: `${BLOCKS_ROOT}/annotation/index.ts`,
   model: `${BLOCKS_ROOT}/legacy/model/schemas.ts`,
