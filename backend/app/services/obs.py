@@ -148,6 +148,22 @@ def put_object_bytes(storage_key: str, data: bytes, content_type: str | None) ->
         )
 
 
+def delete_object(storage_key: str) -> bool:
+    if not obs_configured():
+        return False
+    try:
+        from obs import ObsClient  # type: ignore[import-untyped]
+    except ImportError:
+        return False
+
+    s = get_settings()
+    client = ObsClient(
+        access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
+    )
+    resp = client.deleteObject(_obs_bucket(), storage_key)
+    return bool(resp.status < 300 or resp.status == 404)
+
+
 def _object_to_dict(obj: object) -> dict:
     key = getattr(obj, "key", None) or getattr(obj, "objectKey", None)
     size = getattr(obj, "size", None)

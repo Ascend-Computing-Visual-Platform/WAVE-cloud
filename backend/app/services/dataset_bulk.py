@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db_models import Dataset, DatasetImage
+from app.services.resource_files import delete_resource_files
 
 
 def fetch_images_by_ids(
@@ -148,19 +149,17 @@ def bulk_delete_images(
     if not images:
         return 0
 
-    from app.storage_local import local_path_for_key
-
     deleted = 0
     for img in images:
         if img.task:
             db.delete(img.task)
-
-        try:
-            file_path = local_path_for_key(img.storage_key)
-            if file_path.exists():
-                file_path.unlink()
-        except (ValueError, OSError):
-            pass
+        owner = getattr(dataset, "owner", None)
+        delete_resource_files(
+            db,
+            owner=owner,
+            resource_type="dataset_image",
+            resource_id=img.id,
+        )
 
         db.delete(img)
         deleted += 1
