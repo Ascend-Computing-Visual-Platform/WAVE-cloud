@@ -154,7 +154,9 @@ class Settings(BaseSettings):
     wave_ssh_host: str | None = None
     wave_ssh_port: int = 22
     wave_ssh_user: str | None = None
-    wave_ssh_key_path: str | None = None  # path to private key, or use ~/.ssh/id_rsa if unset
+    wave_ssh_key_path: str | None = (
+        None  # path to private key, or use ~/.ssh/id_rsa if unset
+    )
     wave_ssh_remote_root: str = "~/wave-runs"
 
     data_dir: str = Field(default_factory=_default_data_dir)

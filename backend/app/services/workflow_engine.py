@@ -362,12 +362,22 @@ def _build_training_task_spec(
 
     # 模型名称 → 正确的 family 映射（ModelFamily Literal）
     _MODEL_FAMILY_MAP: dict[str, str] = {
-        "yolov5": "yolo", "yolov8": "yolo", "yolov11": "yolo",
-        "yolov26": "yolo", "yolo26": "yolo", "yolo11": "yolo",
-        "rtdetr": "rtdetr", "resnet50": "resnet", "resnet": "resnet",
-        "mobilenet": "mobilenet", "efficientnet": "efficientnet",
-        "alexnet": "alexnet", "unet": "unet", "unetpp": "unet",
-        "siamfcpp": "siamfcpp", "bytetrack": "bytetrack",
+        "yolov5": "yolo",
+        "yolov8": "yolo",
+        "yolov11": "yolo",
+        "yolov26": "yolo",
+        "yolo26": "yolo",
+        "yolo11": "yolo",
+        "rtdetr": "rtdetr",
+        "resnet50": "resnet",
+        "resnet": "resnet",
+        "mobilenet": "mobilenet",
+        "efficientnet": "efficientnet",
+        "alexnet": "alexnet",
+        "unet": "unet",
+        "unetpp": "unet",
+        "siamfcpp": "siamfcpp",
+        "bytetrack": "bytetrack",
     }
     model_family = _MODEL_FAMILY_MAP.get(model_name.lower(), model_name.lower())
 
@@ -419,7 +429,8 @@ def _build_training_task_spec(
             "provider": "local_docker",
         },
         "export": {
-            "formats": [f.strip() for f in export_formats.split(",") if f.strip()] or ["onnx"],
+            "formats": [f.strip() for f in export_formats.split(",") if f.strip()]
+            or ["onnx"],
             "benchmark": True,
         },
         # 透传原始输入，供 wave_train.py CLI 构建使用
@@ -457,19 +468,32 @@ def _build_train_cli_args(raw: dict[str, Any]) -> list[str]:
     """
     args = [
         "wave-train",
-        "--task", str(raw.get("task", "detect")),
-        "--model", str(raw.get("model", "yolo11n.yaml")),
-        "--data", str(raw.get("data", "/workspace/dataset")),
-        "--output", str(raw.get("output", "/workspace/artifacts")),
-        "--epochs", str(raw.get("epochs", 100)),
-        "--batch", str(raw.get("batch", "16")),
-        "--imgsz", str(raw.get("imgsz", 640)),
-        "--workers", str(raw.get("workers", 4)),
-        "--device", str(raw.get("device", "0")),
-        "--optimizer", str(raw.get("optimizer", "adamw")),
-        "--lr", str(raw.get("lr", 0.001)),
-        "--seed", str(raw.get("seed", 42)),
-        "--dataset-format", str(raw.get("dataset_format", "yolo")),
+        "--task",
+        str(raw.get("task", "detect")),
+        "--model",
+        str(raw.get("model", "yolo11n.yaml")),
+        "--data",
+        str(raw.get("data", "/workspace/dataset")),
+        "--output",
+        str(raw.get("output", "/workspace/artifacts")),
+        "--epochs",
+        str(raw.get("epochs", 100)),
+        "--batch",
+        str(raw.get("batch", "16")),
+        "--imgsz",
+        str(raw.get("imgsz", 640)),
+        "--workers",
+        str(raw.get("workers", 4)),
+        "--device",
+        str(raw.get("device", "0")),
+        "--optimizer",
+        str(raw.get("optimizer", "adamw")),
+        "--lr",
+        str(raw.get("lr", 0.001)),
+        "--seed",
+        str(raw.get("seed", 42)),
+        "--dataset-format",
+        str(raw.get("dataset_format", "yolo")),
     ]
 
     fraction = raw.get("fraction", 1.0)
@@ -515,12 +539,17 @@ def _run_docker_training_background(
     cli_args = _build_train_cli_args(raw_inputs)
 
     docker_cmd = [
-        "docker", "run",
+        "docker",
+        "run",
         "--rm",
-        "--gpus", "all",
-        "--name", f"wave-train-{job_id[:12]}",
-        "--mount", f"type=bind,source={shlex.quote(dataset_path)},target=/workspace/dataset,readonly",
-        "--mount", f"type=bind,source={shlex.quote(output_dir)},target=/workspace/artifacts",
+        "--gpus",
+        "all",
+        "--name",
+        f"wave-train-{job_id[:12]}",
+        "--mount",
+        f"type=bind,source={shlex.quote(dataset_path)},target=/workspace/dataset,readonly",
+        "--mount",
+        f"type=bind,source={shlex.quote(output_dir)},target=/workspace/artifacts",
         "wave-trainer:latest",
         *cli_args,
     ]
@@ -569,12 +598,17 @@ def _run_docker_training_background(
                             )
                         except (json.JSONDecodeError, OSError):
                             job.metrics_snapshot_json = json.dumps(
-                                {"error": "failed to parse train_summary.json",
-                                 "exit_code": exit_code}
+                                {
+                                    "error": "failed to parse train_summary.json",
+                                    "exit_code": exit_code,
+                                }
                             )
                     else:
                         job.metrics_snapshot_json = json.dumps(
-                            {"exit_code": exit_code, "note": "train_summary.json not found"}
+                            {
+                                "exit_code": exit_code,
+                                "note": "train_summary.json not found",
+                            }
                         )
                     db.commit()
             finally:
@@ -635,9 +669,9 @@ def _handle_training_config(
         from app.schemas.task_spec import TaskSpec
         from app.services.pipeline_templates.preview import build_pipeline_preview
 
-        task_spec = TaskSpec(**{
-            k: v for k, v in task_spec_dict.items() if k != "_raw_inputs"
-        })
+        task_spec = TaskSpec(
+            **{k: v for k, v in task_spec_dict.items() if k != "_raw_inputs"}
+        )
         pipeline = build_pipeline_preview(task_spec)
         pipeline_preview = pipeline.model_dump()
     except Exception as exc:
@@ -647,9 +681,9 @@ def _handle_training_config(
         from app.schemas.task_spec import TaskSpec
         from app.services.compute_providers.dry_run import build_dry_run_command
 
-        task_spec = TaskSpec(**{
-            k: v for k, v in task_spec_dict.items() if k != "_raw_inputs"
-        })
+        task_spec = TaskSpec(
+            **{k: v for k, v in task_spec_dict.items() if k != "_raw_inputs"}
+        )
         dry_run = build_dry_run_command(task_spec)
         dry_run_cmd = dry_run.model_dump()
     except Exception as exc:
@@ -709,7 +743,7 @@ def _handle_training_config(
         cli_args = _build_train_cli_args(raw_inputs)
 
         # 检测是否配置了远程 SSH GPU 服务器（settings 已在函数开头获取）
-        if getattr(settings, 'wave_ssh_host', None):
+        if getattr(settings, "wave_ssh_host", None):
             # 远程执行：SSH → 华为 GPU 服务器运行 Docker
             from app.services.compute_providers.remote_exec import remote_docker_exec
 
@@ -907,12 +941,14 @@ def _handle_hyperparameter_tuning(
         trial_batch = random.choice(batch_options) if i > 0 else base_batch
         trial_optimizer = random.choice(optimizer_options) if i > 1 else base_optimizer
 
-        trial_configs.append({
-            "trial": i + 1,
-            "lr": round(trial_lr, 6),
-            "batch_size": trial_batch,
-            "optimizer": trial_optimizer,
-        })
+        trial_configs.append(
+            {
+                "trial": i + 1,
+                "lr": round(trial_lr, 6),
+                "batch_size": trial_batch,
+                "optimizer": trial_optimizer,
+            }
+        )
 
     # 去重
     seen = set()
@@ -947,18 +983,21 @@ def _handle_hyperparameter_tuning(
             "imgsz": inputs.get("imgsz", 640),
         }
         trial_task = _build_training_task_spec(
-            trial_inputs, dataset_path=dataset_path,
+            trial_inputs,
+            dataset_path=dataset_path,
             output_path=str(Path(data_dir) / "trainings" / trial_job_id),
         )
 
-        trial_jobs.append({
-            "id": trial_job_id,
-            "trial": cfg["trial"],
-            "lr": cfg["lr"],
-            "batch_size": cfg["batch_size"],
-            "optimizer": cfg["optimizer"],
-            "status": "pending",
-        })
+        trial_jobs.append(
+            {
+                "id": trial_job_id,
+                "trial": cfg["trial"],
+                "lr": cfg["lr"],
+                "batch_size": cfg["batch_size"],
+                "optimizer": cfg["optimizer"],
+                "status": "pending",
+            }
+        )
 
         # 写入 DB
         if _db is not None:
@@ -990,8 +1029,12 @@ def _handle_hyperparameter_tuning(
     return {
         "best_params": {
             "lr": unique_configs[0]["lr"] if unique_configs else base_lr,
-            "batch_size": unique_configs[0]["batch_size"] if unique_configs else base_batch,
-            "optimizer": unique_configs[0]["optimizer"] if unique_configs else base_optimizer,
+            "batch_size": (
+                unique_configs[0]["batch_size"] if unique_configs else base_batch
+            ),
+            "optimizer": (
+                unique_configs[0]["optimizer"] if unique_configs else base_optimizer
+            ),
             "trials_total": len(unique_configs),
             "note": "baseline best_params = first trial. Run all trials and compare results.",
         },
@@ -1044,7 +1087,9 @@ def _handle_training_monitor(
                 db_status = job.status
                 metrics["status"] = job.status
                 metrics["name"] = job.name
-                metrics["created_at"] = job.created_at.isoformat() if job.created_at else None
+                metrics["created_at"] = (
+                    job.created_at.isoformat() if job.created_at else None
+                )
 
                 if job.metrics_snapshot_json:
                     try:
@@ -1092,7 +1137,9 @@ def _handle_training_monitor(
             container_name = f"wave-train-{job_id[:12]}"
             result = subprocess.run(
                 ["docker", "inspect", container_name],
-                capture_output=True, text=True, timeout=5,
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if result.returncode != 0:
                 # 容器已退出但 DB 仍为 running → 标记为 failed
@@ -1106,9 +1153,11 @@ def _handle_training_monitor(
                     try:
                         from app.db_models import TrainingJob
 
-                        job = _db.query(TrainingJob).filter(
-                            TrainingJob.id == job_id
-                        ).first()
+                        job = (
+                            _db.query(TrainingJob)
+                            .filter(TrainingJob.id == job_id)
+                            .first()
+                        )
                         if job and job.status == "running":
                             job.status = "failed"
                             job.metrics_snapshot_json = json.dumps(
