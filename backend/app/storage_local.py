@@ -35,6 +35,16 @@ def write_local_file(rel_key: str, data: bytes, content_type: str | None) -> str
     return rel_key
 
 
+def delete_local_file(rel_key: str) -> bool:
+    path = local_path_for_key(rel_key)
+    if not path.exists():
+        return False
+    if path.is_dir():
+        return False
+    path.unlink()
+    return True
+
+
 def list_local_files(prefix: str) -> list[dict]:
     ensure_data_dirs()
     base_path = local_path_for_key(prefix)
