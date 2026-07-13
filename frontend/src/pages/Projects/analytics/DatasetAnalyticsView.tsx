@@ -436,21 +436,21 @@ export function DatasetAnalyticsView({
 
   return (
     <ScrollArea className="h-full">
-      <div className="sticky top-0 z-10 bg-[var(--surface-container)] px-6 py-4 sm:py-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex items-center gap-3">
-            <i className="far fa-heart-pulse text-xl text-primary" />
-            <h1 className="text-xl font-medium text-foreground md:text-2xl">{t("analytics.datasetAnalytics")}</h1>
+      <header className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-0 px-4 py-4 md:px-6 bg-[var(--surface-container)]">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
+            <i className="far fa-heart-pulse text-lg" />
           </div>
-          <div className="flex items-center gap-2">
-            <p className="text-xs text-muted-foreground">{t("analytics.generatedOn", { date: data.generatedAt })}</p>
-            <M3Button variant="tonal" size="sm" onClick={onRegenerate}>
-              <i className="far fa-sync-alt" />
-              {t("analytics.regenerate")}
-            </M3Button>
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("analytics.datasetAnalytics")}</h1>
         </div>
-      </div>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground">{t("analytics.generatedOn", { date: data.generatedAt })}</p>
+          <M3Button variant="tonal" size="sm" onClick={onRegenerate}>
+            <i className="far fa-sync-alt" />
+            {t("analytics.regenerate")}
+          </M3Button>
+        </div>
+      </header>
 
       <div className="flex flex-col gap-6 p-6">
         <div className="flex flex-row flex-wrap gap-3">

@@ -46,7 +46,6 @@
 
 .m3-projects-workspace-header {
   flex-shrink: 0;
-  background: var(--surface-container-low);
 }
 
 .m3-workspace-title-row {
@@ -115,7 +114,6 @@
   top: 0;
   z-index: 10;
   flex-shrink: 0;
-  background: var(--surface-container-low);
 }
 
 .m3-projects-workspace-scroll,
