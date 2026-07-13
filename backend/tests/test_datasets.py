@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 from io import BytesIO
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -444,3 +446,71 @@ def test_dataset_isolation(client: TestClient, auth_headers: dict[str, str]) -> 
     datasets2 = [d["id"] for d in list_res2.json()["data"]]
     assert dataset_id2 in datasets2
     assert dataset_id1 not in datasets2
+
+
+def test_delete_dataset_removes_images_files_and_resource_records(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Delete Me"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+    upload_res = client.post(
+        f"/api/datasets/{dataset_id}/images",
+        headers=auth_headers,
+        files={"file": ("sample.jpg", BytesIO(b"image bytes"), "image/jpeg")},
+    )
+    image_id = upload_res.json()["data"]["image_id"]
+
+    files_res = client.get(
+        f"/api/resource-files?resource_type=dataset_image&resource_id={image_id}",
+        headers=auth_headers,
+    )
+    files = files_res.json()["data"]
+    assert len(files) == 1
+    storage_key = files[0]["storage_key"]
+    assert (Path(os.environ["DATA_DIR"]) / storage_key).exists()
+
+    deleted = client.delete(f"/api/datasets/{dataset_id}", headers=auth_headers)
+    assert deleted.status_code == 200
+    assert deleted.json()["data"]["images_deleted"] == 1
+    assert deleted.json()["data"]["files_deleted"] == 1
+    assert not (Path(os.environ["DATA_DIR"]) / storage_key).exists()
+
+    files_after = client.get(
+        f"/api/resource-files?resource_type=dataset_image&resource_id={image_id}",
+        headers=auth_headers,
+    )
+    assert files_after.json()["data"] == []
+    assert (
+        client.get(f"/api/datasets/{dataset_id}", headers=auth_headers).status_code
+        == 404
+    )
+
+
+def test_other_user_cannot_delete_dataset(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Private Dataset"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"username": "mallory2", "password": "password1", "display_name": "M"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "mallory2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    res = client.delete(f"/api/datasets/{dataset_id}", headers=other_headers)
+    assert res.status_code == 403

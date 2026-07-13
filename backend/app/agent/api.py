@@ -39,6 +39,50 @@ class ProposalAction(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# 辅助函数
+# ---------------------------------------------------------------------------
+
+
+def _load_messages(session: AgentSession) -> list[dict]:
+    """从 JSON 字段反序列化消息列表。"""
+    if not session.messages_json:
+        return []
+    try:
+        data = json.loads(session.messages_json)
+        return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, TypeError):
+        return []
+
+
+def _save_messages(session: AgentSession, messages: list[dict]) -> None:
+    """序列化消息列表到 JSON 字段。"""
+    session.messages_json = json.dumps(messages, ensure_ascii=False)
+
+
+def _auto_title(messages: list[dict]) -> str | None:
+    """从首条用户消息生成会话标题。"""
+    for m in messages:
+        if m.get("role") == "user":
+            text = str(m.get("content", "")).strip()
+            return text[:48] if text else None
+    return None
+
+
+def _session_to_dict(s: AgentSession, include_messages: bool = False) -> dict:
+    result: dict = {
+        "id": s.id,
+        "compute_target_kind": s.compute_target_kind,
+        "compute_target_id": s.compute_target_id,
+        "title": s.title,
+        "created_at": s.created_at.isoformat() if s.created_at else None,
+        "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+    }
+    if include_messages:
+        result["messages"] = _load_messages(s)
+    return result
+
+
+# ---------------------------------------------------------------------------
 # 对话端点
 # ---------------------------------------------------------------------------
 
@@ -72,7 +116,12 @@ async def agent_chat(
         session.compute_target_kind = body.compute_target_kind
     if body.compute_target_id:
         session.compute_target_id = body.compute_target_id
-    db.commit()
+
+    # 追加用户消息
+    messages = _load_messages(session)
+    messages.append({"role": "user", "content": body.message})
+    if not session.title:
+        session.title = _auto_title(messages)
 
     from app.agent.runner import run_agent_turn
 
@@ -82,6 +131,17 @@ async def agent_chat(
             session_id=session_id,
             message=body.message,
         )
+
+        # 追加助手消息
+        messages.append(
+            {
+                "role": "assistant",
+                "content": reply,
+                "proposal_ids": pending_ids,
+            }
+        )
+        _save_messages(session, messages)
+        db.commit()
 
         proposals = []
         for pid in pending_ids:
@@ -119,6 +179,9 @@ async def agent_chat(
             },
         }
     except Exception as e:
+        # 仍保存用户消息
+        _save_messages(session, messages)
+        db.commit()
         return {
             "ok": False,
             "error": f"Agent 执行失败: {str(e)}",
@@ -147,16 +210,7 @@ def list_sessions(
     )
     return {
         "ok": True,
-        "data": [
-            {
-                "id": s.id,
-                "compute_target_kind": s.compute_target_kind,
-                "compute_target_id": s.compute_target_id,
-                "created_at": s.created_at.isoformat() if s.created_at else None,
-                "updated_at": s.updated_at.isoformat() if s.updated_at else None,
-            }
-            for s in sessions
-        ],
+        "data": [_session_to_dict(s) for s in sessions],
     }
 
 
@@ -166,23 +220,13 @@ def get_session(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    """获取单个 Agent 会话详情。"""
+    """获取单个 Agent 会话详情（含消息列表）。"""
     session = db.get(AgentSession, session_id)
     if not session or session.user_id != user.id:
         raise HTTPException(status_code=404, detail="会话不存在")
     return {
         "ok": True,
-        "data": {
-            "id": session.id,
-            "compute_target_kind": session.compute_target_kind,
-            "compute_target_id": session.compute_target_id,
-            "created_at": (
-                session.created_at.isoformat() if session.created_at else None
-            ),
-            "updated_at": (
-                session.updated_at.isoformat() if session.updated_at else None
-            ),
-        },
+        "data": _session_to_dict(session, include_messages=True),
     }
 
 

@@ -440,12 +440,14 @@ def get_workspace_audit_logs(
                 category = "project"
             elif "/member" in p or "/invite" in p:
                 category = "member"
-        logs.append({
-            "id": f"al-{r.id}",
-            "action": r.event or r.message[:80],
-            "actor": user.username,
-            "target": r.request_path or "",
-            "timestamp": r.created_at.isoformat() if r.created_at else None,
-            "category": category,
-        })
+        logs.append(
+            {
+                "id": f"al-{r.id}",
+                "action": r.event or r.message[:80],
+                "actor": user.username,
+                "target": r.request_path or "",
+                "timestamp": r.created_at.isoformat() if r.created_at else None,
+                "category": category,
+            }
+        )
     return {"ok": True, "data": logs}

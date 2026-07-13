@@ -10,10 +10,11 @@ import json
 from datetime import datetime, timezone
 
 import socketio
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.db_models import ExecutorRegistration
+from app.db_models import AgentActionProposal, ExecutorRegistration
 
 
 async def handle_executor_register(
@@ -145,6 +146,32 @@ async def handle_executor_command_result(
             room=f"user:{user_id}",
         )
 
+        # 回写提案执行结果
+        db: Session = SessionLocal()
+        try:
+            proposal = db.execute(
+                select(AgentActionProposal).where(
+                    AgentActionProposal.command_id == command_id,
+                    AgentActionProposal.status == "executed",
+                )
+            ).scalar_one_or_none()
+            if proposal:
+                proposal.execution_result_json = json.dumps(
+                    {
+                        "success": data.get("success", False),
+                        "stdout": data.get("stdout", ""),
+                        "stderr": data.get("stderr", ""),
+                        "exit_code": data.get("exit_code"),
+                        "data": data.get("data", {}),
+                    },
+                    ensure_ascii=False,
+                )
+                if not data.get("success"):
+                    proposal.status = "failed"
+                db.commit()
+        finally:
+            db.close()
+
 
 # 需要在 main.py 或 realtime.py 中注册这些事件
 # 这里提供注册函数
@@ -165,7 +192,3 @@ def register_executor_events(sio_server: socketio.AsyncServer) -> None:
     async def executor_command_result(sid: str, data: dict | None) -> None:
         if isinstance(data, dict):
             await handle_executor_command_result(sid, data, sio_server)
-
-
-# 为了不循环导入，在底部补充 select 引用
-from sqlalchemy import select  # noqa: E402

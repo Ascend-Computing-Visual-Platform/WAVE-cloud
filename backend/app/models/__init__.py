@@ -23,6 +23,7 @@ from app.models.project import (
     ProjectFolder,
     ProjectVersion,
 )
+from app.models.resource_file import ResourceFile
 from app.models.system import SystemLog, UserPreference
 from app.models.team import Team, TeamMember, TeamProjectPermission
 from app.models.user import OAuthAccount, User
@@ -65,6 +66,7 @@ __all__ = [
     "ProjectCollaborator",
     "ProjectFolder",
     "ProjectVersion",
+    "ResourceFile",
     "SavedWorkflow",
     "SystemLog",
     "Team",

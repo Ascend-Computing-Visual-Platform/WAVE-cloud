@@ -24,6 +24,7 @@ from app.db_migrate import (
     ensure_project_preview_schema,
     ensure_project_trash_schema,
     ensure_project_versions_schema,
+    ensure_resource_files_schema,
     ensure_saved_workflows_schema,
     ensure_system_logs_schema,
     ensure_tier_schema,
@@ -60,6 +61,7 @@ from app.routers import (
     pipelines,
     preferences,
     projects,
+    resource_files,
     task_specs,
     train,
     trash,
@@ -122,6 +124,7 @@ async def lifespan(_: FastAPI):
     ensure_dataset_images_schema(engine)
     ensure_user_preferences_schema(engine)
     ensure_marketplace_schema(engine)
+    ensure_resource_files_schema(engine)
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:
@@ -270,6 +273,9 @@ api.include_router(compute.router, prefix="/compute", tags=["compute"])
 api.include_router(task_specs.router, tags=["task-specs"])
 api.include_router(pipelines.router, tags=["pipelines"])
 api.include_router(preferences.router, prefix="/preferences", tags=["preferences"])
+api.include_router(
+    resource_files.router, prefix="/resource-files", tags=["resource-files"]
+)
 api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
 api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
 api.include_router(activity.router, prefix="/activity", tags=["activity"])

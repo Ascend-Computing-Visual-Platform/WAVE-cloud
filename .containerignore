@@ -1,0 +1,84 @@
+# ============================================
+# WAVE-cloud 构建上下文排除
+# 目标：排除大文件，避免 Podman 构建时内存暴增
+# 注意：Podman 只读取构建上下文根目录的 .containerignore
+# ============================================
+
+# ---- Git ----
+.git
+.gitignore
+.gitattributes
+.github
+
+# ---- Python 缓存 & 虚拟环境（根目录 + 子目录）----
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.venv
+venv/
+env/
+ENV/
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+.tox/
+
+# ---- Node.js（根目录 + 子目录）----
+node_modules/
+.pnpm-store/
+# 关键：Podman 只读根目录 ignore，子目录必须显式写
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/coverage/
+frontend/.vite/
+
+# ---- 数据 & 模型（根目录 + 子目录）----
+data/
+datasets/
+models/
+uploads/
+logs/
+*.log
+*.sqlite
+*.db
+*.h5
+*.pkl
+*.pt
+*.pth
+*.onnx
+*.safetensors
+# 关键：子目录必须显式排除
+backend/data/
+backend/datasets/
+backend/models/
+backend/uploads/
+backend/logs/
+
+# ---- 部署 & 文档 ----
+deploy/*.md
+deploy/*.yml
+deploy/*.yaml
+!deploy/Dockerfile
+!deploy/nginx
+docs/
+tests/
+README.md
+*.md
+
+# ---- IDE & 系统 ----
+.idea/
+.vscode/
+*.swp
+.DS_Store
+.codewhale
+.codex
+.agents
+
+# ---- 其他 ----
+docker/
+tools/
+scripts/
+artifacts/

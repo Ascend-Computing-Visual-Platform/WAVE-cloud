@@ -10,6 +10,7 @@ from app.database import get_db
 from app.db_models import ModelFile, User
 from app.dependencies import get_current_user
 from app.services import obs as obs_service
+from app.services.resource_files import delete_resource_files, record_resource_file
 from app.storage_local import new_storage_key, write_local_file
 
 router = APIRouter()
@@ -64,6 +65,17 @@ async def upload_model(
         owner_id=user.id, filename=fname, storage_key=key, size_bytes=len(raw)
     )
     db.add(mf)
+    db.flush()
+    record_resource_file(
+        db,
+        owner=user,
+        resource_type="model",
+        resource_id=mf.id,
+        storage_key=key,
+        filename=fname,
+        content_type=file.content_type,
+        size_bytes=len(raw),
+    )
     db.commit()
     db.refresh(mf)
     return {
@@ -101,4 +113,27 @@ def presign_download(
             "url": f"/api/media/model-file?tk={tk}",
             "expires_at": obs_service.expires_at_iso(3600),
         },
+    }
+
+
+@router.delete("/{model_id}")
+def delete_model(
+    model_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    mf = db.get(ModelFile, model_id)
+    if not mf or mf.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="model not found")
+    deleted_files = delete_resource_files(
+        db,
+        owner=user,
+        resource_type="model",
+        resource_id=mf.id,
+    )
+    db.delete(mf)
+    db.commit()
+    return {
+        "ok": True,
+        "data": {"id": model_id, "deleted": True, "files_deleted": deleted_files},
     }
