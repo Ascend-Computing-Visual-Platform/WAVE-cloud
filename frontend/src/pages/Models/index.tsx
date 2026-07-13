@@ -132,7 +132,7 @@ export function ModelsPage() {
   }, [items, searchQuery, sortBy]);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col px-4 py-6 md:px-8">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>

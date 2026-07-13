@@ -287,7 +287,7 @@ export function VersionsGenerateView({
     return (
       <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
         <ScrollAreaFill>
-          <VersionsPageHeader iconClassName="fal fa-layer-plus" />
+          <VersionsPageHeader iconClassName="fa-solid fa-code-branch" />
           <PageContainer className="flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-2 sm:px-6">
             <ProjectNoImagesEmptyPanel uploadHref={`${base}/upload${ws}`} />
           </PageContainer>

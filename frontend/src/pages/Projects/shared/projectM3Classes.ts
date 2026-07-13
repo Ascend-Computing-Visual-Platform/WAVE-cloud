@@ -12,7 +12,7 @@ export const pe = {
     "flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary",
   /** 页面顶栏（sticky、无底部分割线；列表分割线见 listItem / m3Grid） */
   pageHeader:
-    "sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-3 border-0 px-4 py-4 md:px-6 bg-card",
+    "sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-3 border-0 px-4 py-4 md:px-6 bg-[var(--surface-container)]",
   segmentedTrack:
     "flex gap-0.5 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] p-1",
   segmentedItem:

@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 import { setProjectServerImageTotal } from "../shared/projectDatasetStore";
@@ -42,16 +40,12 @@ function toProjectImage(item: DatasetImageItem): ProjectImage {
 export function DatasetBrowseView({
   images,
   uploadHref,
-  trainHref,
   projectSlug,
 }: {
   images: ProjectImage[];
   uploadHref: string;
-  trainHref?: string;
   projectSlug?: string;
 }) {
-  const { t } = useTranslation("projects");
-  const navigate = useNavigate();
   const dataset = useProjectDataset(projectSlug);
   const { state, actions, utils } = useImageBrowse(projectSlug);
 
@@ -287,16 +281,6 @@ export function DatasetBrowseView({
     actions.handleExport(images);
   }, [actions, images]);
 
-  const handleTrainModel = useCallback(() => {
-    if (trainHref) {
-      void navigate(trainHref);
-    } else if (projectSlug) {
-      void navigate(`/projects/${projectSlug}/train`);
-    } else {
-      toast.info(t("datasetPage.trainModel") + " - 请先进入项目页面");
-    }
-  }, [projectSlug, trainHref, navigate, t]);
-
   const handleRetry = useCallback(() => {
     setBrowseError(false);
     setBrowseRevision((n: number) => n + 1);
@@ -338,7 +322,6 @@ export function DatasetBrowseView({
       onTagConfirm={handleTagConfirm}
       onSplitConfirm={handleSplitConfirm}
       onDeleteConfirm={handleDeleteConfirm}
-      onTrainModel={handleTrainModel}
       loading={showBrowseLoading}
       error={browseError}
       onRetry={handleRetry}
