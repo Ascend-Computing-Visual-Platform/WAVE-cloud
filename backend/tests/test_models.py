@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 from io import BytesIO
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -178,3 +180,62 @@ def test_model_isolation(client: TestClient, auth_headers: dict[str, str]) -> No
     models2 = [m["id"] for m in list_res2.json()["data"]]
     assert model_id2 in models2
     assert model_id1 not in models2
+
+
+def test_delete_model_removes_file_and_resource_record(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    model_data = b"model bytes"
+    upload_res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("owned.pt", BytesIO(model_data), "application/octet-stream")},
+    )
+    model_id = upload_res.json()["data"]["id"]
+
+    files_res = client.get(
+        f"/api/resource-files?resource_type=model&resource_id={model_id}",
+        headers=auth_headers,
+    )
+    assert files_res.status_code == 200
+    files = files_res.json()["data"]
+    assert len(files) == 1
+    storage_key = files[0]["storage_key"]
+    assert (Path(os.environ["DATA_DIR"]) / storage_key).exists()
+
+    delete_res = client.delete(f"/api/models/{model_id}", headers=auth_headers)
+    assert delete_res.status_code == 200
+    assert delete_res.json()["data"]["files_deleted"] == 1
+    assert not (Path(os.environ["DATA_DIR"]) / storage_key).exists()
+
+    files_after = client.get(
+        f"/api/resource-files?resource_type=model&resource_id={model_id}",
+        headers=auth_headers,
+    )
+    assert files_after.json()["data"] == []
+
+
+def test_other_user_cannot_delete_model(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    upload_res = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("owned.pt", BytesIO(b"model"), "application/octet-stream")},
+    )
+    model_id = upload_res.json()["data"]["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"username": "eve2", "password": "password1", "display_name": "Eve 2"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "eve2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    res = client.delete(f"/api/models/{model_id}", headers=other_headers)
+    assert res.status_code == 404
