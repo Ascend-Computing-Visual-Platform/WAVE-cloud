@@ -48,10 +48,10 @@ export function LineTabs<const T extends string>({
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isPill
                 ? cn(
-                    "rounded-[var(--radius-full)] px-3 py-1.5 shadow-none transition-colors",
+                    "rounded-[var(--radius-full)] px-4 py-2 shadow-none transition-colors",
                     selected
-                      ? "bg-[var(--menu-list-item-active-bg)] text-[var(--menu-list-item-active-fg)] active:bg-[var(--menu-list-item-pressed-bg)]"
-                      : "text-muted-foreground hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)] hover:text-foreground",
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
                   )
                 : isSegmented
                   ? cn(
@@ -76,7 +76,7 @@ export function LineTabs<const T extends string>({
                 className={cn(
                   "rounded-[var(--radius-full)] px-1.5 py-0.5 font-mono text-[10px]",
                   selected
-                    ? "bg-primary/20 text-primary"
+                    ? "bg-primary-foreground/20 text-primary-foreground"
                     : "bg-[var(--surface-container-highest)] text-muted-foreground",
                 )}
               >

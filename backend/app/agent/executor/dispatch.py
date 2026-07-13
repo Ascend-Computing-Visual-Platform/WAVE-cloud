@@ -92,13 +92,18 @@ async def dispatch_approved_proposal(
             "install_dependency": "exec",
         }
         command_type = command_type_map.get(action, "exec")
-        return await dispatch_to_local_executor(
+        result = await dispatch_to_local_executor(
             db,
             device_id=proposal.target_id,
             command_type=command_type,
             payload=payload,
             requires_approval=False,  # 已审批
         )
+        # 记录 command_id 以便回执关联
+        if result.get("ok") and result.get("data", {}).get("command_id"):
+            proposal.command_id = result["data"]["command_id"]
+            db.commit()
+        return result
 
     elif proposal.target_kind == "cloud":
         # 云端执行

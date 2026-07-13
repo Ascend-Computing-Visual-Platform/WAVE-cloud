@@ -12,6 +12,7 @@ from app.db_models import (
     MarketplaceAsset,
     MarketplaceSave,
     Project,
+    ResourceFile,
     SavedWorkflow,
     SystemLog,
     Workspace,
@@ -364,6 +365,14 @@ def ensure_marketplace_schema(engine: Engine) -> None:
         return
     Base.metadata.create_all(bind=engine, tables=missing)
     logger.info("marketplace_schema_updated", tables=[table.name for table in missing])
+
+
+def ensure_resource_files_schema(engine: Engine) -> None:
+    """Create unified resource file ledger for existing dev volumes."""
+    if inspect(engine).has_table("resource_files"):
+        return
+    Base.metadata.create_all(bind=engine, tables=[ResourceFile.__table__])
+    logger.info("resource_files_table_created")
 
 
 def ensure_project_versions_schema(engine: Engine) -> None:

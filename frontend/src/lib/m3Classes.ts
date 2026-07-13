@@ -16,7 +16,7 @@ export const m3 = {
   /** 表单字段标签（M3 Title Small） */
   fieldLabel: "text-sm font-medium text-foreground",
   label: "text-xs font-medium uppercase tracking-wide text-muted-foreground",
-  body: "text-sm text-muted-foreground leading-relaxed",
+  body: "mt-1 max-w-2xl text-sm text-muted-foreground",
   bodyEmphasis: "text-sm text-foreground leading-relaxed",
   link: "font-medium text-primary underline-offset-4 transition-colors hover:text-primary/90 hover:underline",
 } as const;

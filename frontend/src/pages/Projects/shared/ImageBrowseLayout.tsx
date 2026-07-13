@@ -57,7 +57,6 @@ export interface ImageBrowseLayoutProps {
   onTagConfirm: (tags: string[], mode: "add" | "replace" | "remove") => Promise<void>;
   onSplitConfirm: (split: "train" | "val" | "test" | "unlabeled") => Promise<void>;
   onDeleteConfirm: () => Promise<void>;
-  onTrainModel?: () => void;
 
   // 加载状态
   loading?: boolean;
@@ -84,6 +83,9 @@ export interface ImageBrowseLayoutProps {
 
   // 是否显示划分对话框（资产库不需要）
   showSplitDialog?: boolean;
+
+  /** 是否显示顶部标题栏（嵌入场景应设为 false） */
+  showHeader?: boolean;
 }
 
 export function ImageBrowseLayout({
@@ -106,7 +108,6 @@ export function ImageBrowseLayout({
   onTagConfirm,
   onSplitConfirm,
   onDeleteConfirm,
-  onTrainModel,
   loading = false,
   error = false,
   onRetry,
@@ -117,9 +118,9 @@ export function ImageBrowseLayout({
   renderListExtra,
   onSearchSubmit,
   showSplitDialog = true,
+  showHeader = true,
 }: ImageBrowseLayoutProps) {
   const { t } = useTranslation("projects");
-  const [showSearchHelp, setShowSearchHelp] = useState(false);
   const [selectAllLoading, setSelectAllLoading] = useState(false);
 
   const itemKey = useMemo(
@@ -198,64 +199,14 @@ export function ImageBrowseLayout({
 
   return (
     <div className={cn("m3-dataset-browse", className)}>
-      {/* 头部区域 */}
-      <div className="shrink-0 px-6 pb-2 pt-4" />
-
-      <div className="m3-dataset-header-bar">
-        <div className="w-full max-w-5xl py-6 sm:py-7">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
-            <div className="flex flex-row items-center gap-2.5 pt-1">
-              <i className="far fa-images text-xl text-foreground" aria-hidden />
-              <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">{t("datasetPage.title")}</h1>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="relative gap-1.5 px-2 text-[11px] shadow-none"
-                title={t("datasetPage.howToSearch")}
-                onClick={() => setShowSearchHelp((v) => !v)}
-              >
-                <i className="far fa-info-circle" aria-hidden />
-                {t("datasetPage.howToSearch")}
-              </Button>
-              {showSearchHelp ? (
-                <div className="absolute left-0 top-full z-50 mt-1 w-80 rounded-lg bg-[var(--surface-container)] p-4 shadow-lg">
-                  <p className="mb-2 text-sm font-medium">{t("datasetPage.howToSearch")}</p>
-                  <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-                    <li>输入文件名关键词搜索图片</li>
-                    <li>使用筛选器按 Split/Classes/Tags 过滤</li>
-                    <li>切换排序方式：最新/最早/名称</li>
-                    <li>支持以图搜图查找相似图片</li>
-                  </ul>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="mt-2"
-                    onClick={() => setShowSearchHelp(false)}
-                  >
-                    关闭
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-            <div className="flex flex-row flex-wrap items-center gap-2">
-              {onTrainModel && (
-                <Button
-                  type="button"
-                  size="toolbar"
-                  className="gap-2"
-                  onClick={onTrainModel}
-                >
-                  <i className="far fa-bolt" aria-hidden />
-                  {t("datasetPage.trainModel")}
-                  <i className="fas fa-chevron-down text-xs" aria-hidden />
-                </Button>
-              )}
-            </div>
+      {showHeader && (
+        <header className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-3 border-0 px-4 py-4 md:px-6 bg-[var(--surface-container)]">
+          <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
+            <i className="far fa-images" aria-hidden />
           </div>
-        </div>
-      </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("datasetPage.title")}</h1>
+        </header>
+      )}
 
       {/* 控制区域 */}
       <div className="flex h-full min-h-0 w-full flex-col px-4 sm:px-8">

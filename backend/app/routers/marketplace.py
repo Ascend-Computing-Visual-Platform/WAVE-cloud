@@ -123,6 +123,20 @@ class ReplyIn(BaseModel):
     body: str
 
 
+class ThreadPatch(BaseModel):
+    title: str | None = None
+    body: str | None = None
+    category: str | None = None
+
+
+class ReplyPatch(BaseModel):
+    body: str | None = None
+
+
+def _is_platform_admin(user: User) -> bool:
+    return user.username in {"admin", "root"}
+
+
 def _json_list(raw: str | None) -> list[str]:
     if not raw:
         return []
@@ -188,6 +202,33 @@ def _get_owned_asset(db: Session, user: User, asset_id: str) -> MarketplaceAsset
     if not asset or asset.owner_id != user.id:
         raise HTTPException(status_code=404, detail="asset not found")
     return asset
+
+
+def _asset_visible_to_user(db: Session, user: User, asset_id: str) -> bool:
+    if asset_id.startswith("builtin:"):
+        return any(asset["id"] == asset_id for asset in BUILTIN_ASSETS)
+    asset = db.get(MarketplaceAsset, asset_id)
+    return bool(
+        asset
+        and (
+            asset.owner_id == user.id
+            or (asset.status == "published" and asset.visibility == "public")
+        )
+    )
+
+
+def _require_thread_manager(db: Session, user: User, thread_id: str) -> CommunityThread:
+    thread = db.get(CommunityThread, thread_id)
+    if not thread or (thread.owner_id != user.id and not _is_platform_admin(user)):
+        raise HTTPException(status_code=404, detail="thread not found")
+    return thread
+
+
+def _require_reply_manager(db: Session, user: User, reply_id: str) -> CommunityReply:
+    reply = db.get(CommunityReply, reply_id)
+    if not reply or (reply.owner_id != user.id and not _is_platform_admin(user)):
+        raise HTTPException(status_code=404, detail="reply not found")
+    return reply
 
 
 @router.get("/assets")
@@ -319,6 +360,8 @@ def save_asset(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    if not _asset_visible_to_user(db, user, asset_id):
+        raise HTTPException(status_code=404, detail="asset not found")
     exists = db.execute(
         select(MarketplaceSave).where(
             MarketplaceSave.user_id == user.id,
@@ -329,6 +372,25 @@ def save_asset(
         db.add(MarketplaceSave(user_id=user.id, asset_id=asset_id))
         db.commit()
     return {"ok": True, "data": {"asset_id": asset_id, "saved": True}}
+
+
+@router.delete("/assets/{asset_id}")
+def delete_asset(
+    asset_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    asset = _get_owned_asset(db, user, asset_id)
+    saves = (
+        db.execute(select(MarketplaceSave).where(MarketplaceSave.asset_id == asset_id))
+        .scalars()
+        .all()
+    )
+    for save in saves:
+        db.delete(save)
+    db.delete(asset)
+    db.commit()
+    return {"ok": True, "data": {"id": asset_id, "deleted": True}}
 
 
 @router.delete("/assets/{asset_id}/save")
@@ -391,6 +453,8 @@ def create_thread(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    if body.asset_id and not _asset_visible_to_user(db, user, body.asset_id):
+        raise HTTPException(status_code=404, detail="asset not found")
     thread = CommunityThread(
         owner_id=user.id,
         title=body.title.strip() or "Untitled discussion",
@@ -402,6 +466,44 @@ def create_thread(
     db.commit()
     db.refresh(thread)
     return {"ok": True, "data": _thread_to_dict(thread, user)}
+
+
+@router.patch("/community/threads/{thread_id}")
+def update_thread(
+    thread_id: str,
+    body: ThreadPatch,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    thread = _require_thread_manager(db, user, thread_id)
+    if body.title is not None:
+        thread.title = body.title.strip() or "Untitled discussion"
+    if body.body is not None:
+        thread.body = body.body.strip()
+    if body.category is not None:
+        thread.category = body.category.strip() or "general"
+    db.commit()
+    db.refresh(thread)
+    return {"ok": True, "data": _thread_to_dict(thread, user)}
+
+
+@router.delete("/community/threads/{thread_id}")
+def delete_thread(
+    thread_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    thread = _require_thread_manager(db, user, thread_id)
+    replies = (
+        db.execute(select(CommunityReply).where(CommunityReply.thread_id == thread_id))
+        .scalars()
+        .all()
+    )
+    for reply in replies:
+        db.delete(reply)
+    db.delete(thread)
+    db.commit()
+    return {"ok": True, "data": {"id": thread_id, "deleted": True}}
 
 
 @router.get("/community/threads/{thread_id}")
@@ -468,3 +570,38 @@ def create_reply(
             "created_at": reply.created_at.isoformat() if reply.created_at else None,
         },
     }
+
+
+@router.patch("/community/replies/{reply_id}")
+def update_reply(
+    reply_id: str,
+    body: ReplyPatch,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    reply = _require_reply_manager(db, user, reply_id)
+    if body.body is not None:
+        reply.body = body.body.strip()
+    db.commit()
+    db.refresh(reply)
+    return {
+        "ok": True,
+        "data": {
+            "id": reply.id,
+            "body": reply.body,
+            "author": user.display_name or user.username,
+            "created_at": reply.created_at.isoformat() if reply.created_at else None,
+        },
+    }
+
+
+@router.delete("/community/replies/{reply_id}")
+def delete_reply(
+    reply_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    reply = _require_reply_manager(db, user, reply_id)
+    db.delete(reply)
+    db.commit()
+    return {"ok": True, "data": {"id": reply_id, "deleted": True}}

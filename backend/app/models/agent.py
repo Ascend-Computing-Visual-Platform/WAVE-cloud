@@ -24,6 +24,8 @@ class AgentSession(Base):
     compute_target_id: Mapped[str | None] = mapped_column(
         String(128), nullable=True
     )  # device_session_id / binding_id
+    title: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    messages_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -48,6 +50,7 @@ class AgentActionProposal(Base):
     risk_tier: Mapped[int] = mapped_column(Integer, default=2)
     target_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
     target_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    command_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     summary: Mapped[str] = mapped_column(Text, default="")
     payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(

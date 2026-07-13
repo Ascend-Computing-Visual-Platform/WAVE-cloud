@@ -5,6 +5,7 @@ import type {
   AgentChatResponse,
   AgentProposalItem,
   AgentProposalSummary,
+  AgentSessionDetail,
   AgentSessionItem,
   AgentStatusResponse,
 } from "@/types/agent";
@@ -81,17 +82,22 @@ export async function listAgentSessions(): Promise<AgentSessionItem[]> {
   return unwrapApi(api.get<ApiEnvelope<AgentSessionItem[]>>("/agent/sessions"));
 }
 
-export async function getAgentSession(sessionId: string): Promise<AgentSessionItem> {
+export async function getAgentSession(sessionId: string): Promise<AgentSessionDetail> {
   if (isMockEnabled()) {
     return {
       id: sessionId,
       compute_target_kind: "local",
       compute_target_id: "default",
+      title: "Mock Session",
       created_at: new Date().toISOString(),
+      messages: [
+        { role: "user", content: "列出数据集" },
+        { role: "assistant", content: "**数据集列表（Mock）**\n\n```json\n[]\n```" },
+      ],
     };
   }
   return unwrapApi(
-    api.get<ApiEnvelope<AgentSessionItem>>(`/agent/sessions/${sessionId}`),
+    api.get<ApiEnvelope<AgentSessionDetail>>(`/agent/sessions/${sessionId}`),
   );
 }
 

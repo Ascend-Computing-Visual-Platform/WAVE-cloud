@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { ProjectEmptyState } from "../shared/ProjectEmptyState";
 
 export function FolderProjectsEmptyPanel({
   onNewProject,
@@ -15,34 +14,26 @@ export function FolderProjectsEmptyPanel({
   const { t } = useTranslation("projects");
 
   return (
-    <ProjectEmptyState
-      variant="folder"
-      iconClassName="far fa-folder-open"
-      title={t("folder.emptyFolderTitle")}
-      description={t("folder.emptyFolderDescription")}
-      actions={
-        <>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="gap-2 rounded-[var(--radius-sm)] text-xs shadow-none"
-            asChild
-          >
-            <Link to={workspaceHref}>
-              <i className="far fa-arrow-left text-xs" aria-hidden />
-              {backLabel ?? t("folder.backToAllProjects")}
-            </Link>
-          </Button>
-          <Button
-            size="sm"
-            className="gap-2 rounded-[var(--radius-sm)] text-xs shadow-none"
-            onClick={onNewProject}
-          >
-            <i className="far fa-plus text-xs" aria-hidden />
-            {t("workspaceList.newProject")}
-          </Button>
-        </>
-      }
-    />
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+        <i className="far fa-folder-open text-xl text-primary/60" aria-hidden />
+      </span>
+      <div>
+        <p className="text-sm font-medium text-foreground">{t("folder.emptyFolderTitle")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("folder.emptyFolderDescription")}</p>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" asChild>
+          <Link to={workspaceHref}>
+            <i className="far fa-arrow-left mr-1.5 text-xs" aria-hidden />
+            {backLabel ?? t("folder.backToAllProjects")}
+          </Link>
+        </Button>
+        <Button size="sm" onClick={onNewProject}>
+          <i className="far fa-plus mr-1.5 text-xs" aria-hidden />
+          {t("workspaceList.newProject")}
+        </Button>
+      </div>
+    </div>
   );
 }

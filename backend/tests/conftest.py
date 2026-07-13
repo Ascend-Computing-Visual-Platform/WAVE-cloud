@@ -66,6 +66,7 @@ def _cleanup_db() -> Generator[None, None, None]:
     """DELETE all rows between tests — gives clean data without DDL overhead."""
     yield
     import sqlalchemy.exc
+
     for table in reversed(Base.metadata.sorted_tables):
         try:
             with engine.begin() as conn:

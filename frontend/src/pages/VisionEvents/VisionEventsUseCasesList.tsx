@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
-import { cn } from "@/lib/utils";
 import type { VisionUseCase } from "./visionEventsStorage";
 import { eventTypesLabel } from "./visionEventsStorage";
 import { VisionEventsUseCaseRowMenu } from "./VisionEventsUseCaseRowMenu";
@@ -10,7 +9,6 @@ import {
   VisionEventsListTitle,
   VisionEventsPageShell,
 } from "./VisionEventsM3";
-import { VISION_EVENTS_DOCS } from "./visionEventsConfig";
 import { ve } from "./visionEventsUiClasses";
 
 type ListView = "active" | "archived";
@@ -219,7 +217,6 @@ export function VisionEventsUseCasesList({
   return (
     <VisionEventsPageShell
       header={
-        <>
           <VisionEventsListTitle
             action={
               <Button type="button" className="gap-2" onClick={onCreateClick}>
@@ -228,18 +225,6 @@ export function VisionEventsUseCasesList({
               </Button>
             }
           />
-          <p className={ve.body}>
-            汇总并理解各计算机视觉部署中的运行情况。
-            <a
-              href={VISION_EVENTS_DOCS.overview}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn("ml-1", ve.link)}
-            >
-              了解更多
-            </a>
-          </p>
-        </>
       }
     >
       <UseCasesGrid rows={activeRows} archivedView={false} {...tableHandlers} />

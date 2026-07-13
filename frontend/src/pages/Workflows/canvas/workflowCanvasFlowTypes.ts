@@ -3,6 +3,7 @@ import { EmptyPromptNode } from "./nodes/EmptyPromptNode";
 import { WorkflowInputNode } from "./nodes/WorkflowInputNode";
 import { WorkflowOutputNode } from "./nodes/WorkflowOutputNode";
 import { WorkflowStepNode } from "./nodes/WorkflowStepNode";
+import { TrainingPipelineNode } from "./nodes/TrainingPipelineNode";
 
 export const workflowCanvasNodeTypes = {
   workflow: WorkflowStepNode,
@@ -11,6 +12,7 @@ export const workflowCanvasNodeTypes = {
   workflowOutput: WorkflowOutputNode,
   emptyPrompt: EmptyPromptNode,
   connectionGhost: ConnectionGhostNode,
+  trainingPipeline: TrainingPipelineNode,
 };
 
 // Use xyflow's built-in edge types — built-in edges update SVG paths at the
