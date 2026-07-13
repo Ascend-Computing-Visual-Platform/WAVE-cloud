@@ -27,12 +27,17 @@ def _ssh_base_args() -> list[str]:
     key_path = s.wave_ssh_key_path
     if key_path:
         args.extend(["-i", os.path.expanduser(key_path)])
-    args.extend([
-        "-p", str(s.wave_ssh_port),
-        "-o", "StrictHostKeyChecking=accept-new",
-        "-o", "ConnectTimeout=10",
-        f"{s.wave_ssh_user}@{host}" if s.wave_ssh_user else host,
-    ])
+    args.extend(
+        [
+            "-p",
+            str(s.wave_ssh_port),
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-o",
+            "ConnectTimeout=10",
+            f"{s.wave_ssh_user}@{host}" if s.wave_ssh_user else host,
+        ]
+    )
     return args
 
 
@@ -43,11 +48,16 @@ def _scp_base_args() -> list[str]:
     args = ["scp", "-r"]
     if key_path:
         args.extend(["-i", os.path.expanduser(key_path)])
-    args.extend([
-        "-P", str(s.wave_ssh_port),
-        "-o", "StrictHostKeyChecking=accept-new",
-        "-o", "ConnectTimeout=10",
-    ])
+    args.extend(
+        [
+            "-P",
+            str(s.wave_ssh_port),
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-o",
+            "ConnectTimeout=10",
+        ]
+    )
     return args
 
 
@@ -122,9 +132,11 @@ def remote_docker_exec(
         # Fetch train_summary.json back from remote
         try:
             scp_args = _scp_base_args() + [
-                f"{s.wave_ssh_user}@{s.wave_ssh_host}:{remote_output}/train_summary.json"
-                if s.wave_ssh_user
-                else f"{s.wave_ssh_host}:{remote_output}/train_summary.json",
+                (
+                    f"{s.wave_ssh_user}@{s.wave_ssh_host}:{remote_output}/train_summary.json"
+                    if s.wave_ssh_user
+                    else f"{s.wave_ssh_host}:{remote_output}/train_summary.json"
+                ),
                 os.path.join(output_dir, "train_summary.json"),
             ]
             subprocess.run(scp_args, capture_output=True, timeout=30)
@@ -144,9 +156,7 @@ def remote_check_connectivity() -> tuple[bool, str]:
     """Test SSH connectivity to the configured remote server."""
     try:
         ssh_args = _ssh_base_args() + ["echo ok"]
-        result = subprocess.run(
-            ssh_args, capture_output=True, text=True, timeout=15
-        )
+        result = subprocess.run(ssh_args, capture_output=True, text=True, timeout=15)
         if result.returncode == 0 and "ok" in result.stdout:
             return True, "connected"
         return False, result.stderr.strip() or f"exit {result.returncode}"
@@ -160,9 +170,7 @@ def remote_docker_present() -> tuple[bool, str]:
     """Check if Docker is available on the remote server."""
     try:
         ssh_args = _ssh_base_args() + ["docker --version"]
-        result = subprocess.run(
-            ssh_args, capture_output=True, text=True, timeout=15
-        )
+        result = subprocess.run(ssh_args, capture_output=True, text=True, timeout=15)
         if result.returncode == 0:
             return True, result.stdout.strip()
         return False, result.stderr.strip()
