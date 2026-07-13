@@ -43,7 +43,7 @@ export function WorkflowsListPage() {
 
   return (
     <ScrollAreaFill className="flex h-full w-full flex-col gap-2 bg-background">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 md:px-8">
       <div className="sticky top-0 z-30 flex flex-col gap-4 bg-background pb-4">
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">

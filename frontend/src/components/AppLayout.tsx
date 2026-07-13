@@ -23,6 +23,7 @@ function layoutMode(
   | "modelsList"
   | "deployList"
   | "visionEvents"
+  | "marketplaceList"
   | "settings"
   | "default" {
   if (pathname.startsWith("/home")) return "home";
@@ -32,6 +33,7 @@ function layoutMode(
   if (pathname.startsWith("/models")) return "modelsList";
   if (pathname.startsWith("/deploy")) return "deployList";
   if (pathname.startsWith("/vision-events")) return "visionEvents";
+  if (pathname.startsWith("/marketplace")) return "marketplaceList";
   if (pathname === "/copilot" || pathname.startsWith("/copilot")) return "copilot";
   if (pathname === "/agent" || pathname.startsWith("/agent")) return "agent";
   if (pathname.startsWith("/workspace-settings")) return "settings";
@@ -47,6 +49,7 @@ export function AppLayout() {
   const projectsPage = mode === "projects";
   const modelsList = mode === "modelsList";
   const deployList = mode === "deployList";
+  const marketplacePage = mode === "marketplaceList";
   const copilotPage = mode === "copilot";
   const agentPage = mode === "agent";
   const pageTransitionEnabled = mode !== "workflowEditor" && !copilotPage && !agentPage;
@@ -89,7 +92,7 @@ export function AppLayout() {
   const mainClassName =
     fullscreen || projectsPage
       ? "relative isolate z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-      : workflowsList || settingsPage || modelsList || deployList
+      : workflowsList || settingsPage || modelsList || deployList || marketplacePage
         ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background p-0"
         : "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background";
 

@@ -170,6 +170,7 @@ export function AssetLibraryTab({ projects }: { projects: ProjectSummary[] }) {
         getItemKey={(img) => imageKey(img as WorkspaceImage)}
         onSearchSubmit={triggerSearch}
         showSplitDialog={false}
+        showHeader={false}
         renderListExtra={(img) => (
           <p className="truncate text-xs text-muted-foreground">
             {(img as WorkspaceImage).projectName}

@@ -19,9 +19,19 @@ export function VisionEventsPageIcon() {
 export function VisionEventsListTitle({ action }: { action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <VisionEventsPageIcon />
+      <div>
         <h1 className={ve.titleLg}>视觉事件</h1>
+        <p className={ve.body}>
+          汇总并理解各计算机视觉部署中的运行情况。
+          <a
+            href="https://docs.roboflow.com/deploy/vision-events"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ml-1 font-medium text-primary underline-offset-4 hover:underline"
+          >
+            了解更多
+          </a>
+        </p>
       </div>
       {action}
     </div>
@@ -36,13 +46,11 @@ export function VisionEventsPageShell({
   children: ReactNode;
 }) {
   return (
-    <div className={ve.page}>
-      <ScrollAreaFill className={ve.scroll}>
-        <div className={ve.inner}>
-          <div className={ve.column}>
-            {header}
-            {children}
-          </div>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <ScrollAreaFill className="min-h-0 flex-1">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 md:px-8">
+          {header}
+          {children}
         </div>
       </ScrollAreaFill>
     </div>
