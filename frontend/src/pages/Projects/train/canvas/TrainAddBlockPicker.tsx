@@ -3,7 +3,7 @@ import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import type { TrainBlockCategory } from "@/types/trainPipeline";
-import { getCategoryList, getTrainBlock, getTrainBlocksByCategory } from "./trainBlockRegistry";
+import { getCategoryList, getTrainBlocksByCategory } from "./trainBlockRegistry";
 
 type PickerView = "categories" | "section";
 
@@ -192,6 +192,3 @@ export function TrainAddBlockPicker({
     </div>
   );
 }
-
-// Re-export for use by the canvas
-export { getTrainBlock };

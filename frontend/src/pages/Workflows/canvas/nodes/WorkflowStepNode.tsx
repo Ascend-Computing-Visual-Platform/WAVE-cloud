@@ -32,7 +32,7 @@ const STEP_HANDLE =
 function WorkflowStepNodeSwitcher(props: NodeProps<Node<RFNodeData>>) {
   const { data } = props;
   if (data.blockType === "wave/training_pipeline@v1") {
-    return <TrainingPipelineNode {...(props as any)} />;
+    return <TrainingPipelineNode {...props} />;
   }
   return <WorkflowStepNodeInner {...props} />;
 }

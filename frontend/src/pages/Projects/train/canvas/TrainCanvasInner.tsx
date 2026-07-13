@@ -8,7 +8,9 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
+  type EdgeChange,
   type Node,
+  type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { toast } from "sonner";
@@ -76,7 +78,11 @@ export function TrainCanvasInner({
     if (!snap) return;
     const current = JSON.stringify({ nodes, edges });
     redoStackRef.current.push(current);
-    const { nodes: prevNodes, edges: prevEdges } = JSON.parse(snap);
+    const parsed: unknown = JSON.parse(snap);
+    const { nodes: prevNodes, edges: prevEdges } = parsed as {
+      nodes: Node<TrainNodeData>[];
+      edges: Edge[];
+    };
     setNodes(prevNodes);
     setEdges(prevEdges);
     setCanUndo(undoStackRef.current.length > 0);
@@ -88,7 +94,11 @@ export function TrainCanvasInner({
     if (!snap) return;
     const current = JSON.stringify({ nodes, edges });
     undoStackRef.current.push(current);
-    const { nodes: nextNodes, edges: nextEdges } = JSON.parse(snap);
+    const parsed: unknown = JSON.parse(snap);
+    const { nodes: nextNodes, edges: nextEdges } = parsed as {
+      nodes: Node<TrainNodeData>[];
+      edges: Edge[];
+    };
     setNodes(nextNodes);
     setEdges(nextEdges);
     setCanUndo(true);
@@ -96,18 +106,18 @@ export function TrainCanvasInner({
   }, [nodes, edges, setNodes, setEdges]);
 
   const handleNodesChange = useCallback(
-    (changes: any) => {
-      const structural = changes.some((c: any) => c.type !== "position");
+    (changes: NodeChange<Node<TrainNodeData>>[]) => {
+      const structural = changes.some((c) => c.type !== "position");
       if (structural) pushSnapshot();
-      setNodes(applyNodeChanges(changes, nodes) as Node<TrainNodeData>[]);
+      setNodes(applyNodeChanges(changes, nodes));
     },
     [nodes, setNodes, pushSnapshot],
   );
 
   const handleEdgesChange = useCallback(
-    (changes: any) => {
+    (changes: EdgeChange<Edge>[]) => {
       pushSnapshot();
-      setEdges(applyEdgeChanges(changes, edges) as Edge[]);
+      setEdges(applyEdgeChanges(changes, edges));
     },
     [edges, setEdges, pushSnapshot],
   );
@@ -117,10 +127,10 @@ export function TrainCanvasInner({
       pushSnapshot();
       const newEdge: Edge = {
         id: nextEdgeId(),
-        source: connection.source!,
-        target: connection.target!,
-        sourceHandle: connection.sourceHandle ?? null,
-        targetHandle: connection.targetHandle ?? null,
+        source: connection.source,
+        target: connection.target,
+        sourceHandle: connection.sourceHandle ?? undefined,
+        targetHandle: connection.targetHandle ?? undefined,
         type: "trainEdge",
       };
       setEdges([...edges, newEdge]);

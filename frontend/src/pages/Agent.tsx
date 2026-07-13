@@ -42,7 +42,23 @@ export function AgentPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // 加载会话列表
+  // 加载会话列表（初始加载）
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await listAgentSessions();
+        if (!cancelled) setSessions(data);
+      } catch {
+        // 静默失败
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 手动刷新会话列表
   const loadSessions = useCallback(async () => {
     try {
       const data = await listAgentSessions();
@@ -51,10 +67,6 @@ export function AgentPage() {
       // 静默失败
     }
   }, []);
-
-  useEffect(() => {
-    void loadSessions();
-  }, [loadSessions]);
 
   // 选择会话，加载消息历史
   const handleSelectSession = async (id: string) => {

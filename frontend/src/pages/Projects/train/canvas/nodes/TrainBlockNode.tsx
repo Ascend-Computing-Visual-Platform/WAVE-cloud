@@ -93,7 +93,9 @@ function FieldRow({
 
   if (field.kind === "subgroup") return null;
 
-  const val = String(value ?? "");
+  const val = typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : "";
 
   const inputCls =
     "h-8 rounded-full border border-[var(--outline-variant)] bg-[var(--surface-container)] px-3 text-xs text-foreground placeholder:text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary";
@@ -161,7 +163,7 @@ function TrainBlockNodeComponent(props: NodeProps<Node<TrainNodeData>>) {
 
   const blockDef = useMemo(() => getTrainBlock(data.blockType), [data.blockType]);
   const meta = getCategoryMeta(data.category);
-  const config = data.config ?? {};
+  const config = useMemo(() => data.config ?? {}, [data.config]);
   const colorSuffix = CATEGORY_CSS_CLASS[data.category] ?? "";
 
   const updateNodeData = useTrainCanvasStore((s) => s.updateNodeData);

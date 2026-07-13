@@ -5,7 +5,6 @@ import { BaseEdge, getStraightPath, type EdgeProps } from "@xyflow/react";
  * Simple straight edge for training architecture connections.
  */
 function TrainEdgeComponent({
-  id: _id,
   sourceX,
   sourceY,
   targetX,
