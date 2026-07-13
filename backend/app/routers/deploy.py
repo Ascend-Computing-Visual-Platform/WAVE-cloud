@@ -9,7 +9,12 @@ from pydantic import BaseModel
 from app.db_models import User
 from app.dependencies import get_current_user
 from app.services import obs as obs_service
-from app.services.huawei_cloud import integration_status
+from app.services.huawei_cloud import (
+    functiongraph_trigger_contract,
+    integration_status,
+    modelarts_training_contract,
+    swr_image_metadata,
+)
 
 router = APIRouter()
 
@@ -25,6 +30,23 @@ class CloudStsRequest(BaseModel):
     purpose: str = "checkpoint_upload"
     job_id: str | None = None
     expires_seconds: int = 900
+
+
+class ModelArtsTrainingRequest(BaseModel):
+    job_id: str | None = None
+    name: str | None = None
+    image_uri: str | None = None
+    code_dir: str | None = None
+    boot_file: str | None = None
+    obs_output_dir: str | None = None
+    spec_id: str | None = None
+    hyperparameters: dict[str, Any] | None = None
+
+
+class FunctionGraphTriggerRequest(BaseModel):
+    event_type: str = "training_event"
+    job_id: str | None = None
+    payload: dict[str, Any] | None = None
 
 
 @router.get("/keys")
@@ -78,6 +100,65 @@ def create_cloud_sts_contract(
         status_code=501,
         detail={
             "message": "Huawei IAM STS credential issuing is not wired yet",
+            "contract": contract,
+        },
+    )
+
+
+@router.get("/cloud/modelarts/jobs")
+def list_modelarts_jobs_contract(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    status = integration_status()["modelarts"]
+    return {
+        "ok": True,
+        "data": {
+            "configured": status["configured"],
+            "adapter": status["adapter"],
+            "jobs": [],
+            "message": "ModelArts job listing client is not wired yet",
+        },
+    }
+
+
+@router.post("/cloud/modelarts/jobs")
+def create_modelarts_job_contract(
+    body: ModelArtsTrainingRequest,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    contract = modelarts_training_contract(body.model_dump())
+    raise HTTPException(
+        status_code=501,
+        detail={
+            "message": "Huawei ModelArts training job creation is not wired yet",
+            "contract": contract,
+        },
+    )
+
+
+@router.get("/cloud/swr/images")
+def get_swr_image_metadata(
+    user: Annotated[User, Depends(get_current_user)],
+    repository: Annotated[str | None, Query()] = None,
+    tag: Annotated[str | None, Query()] = None,
+) -> dict:
+    _ = user
+    return {"ok": True, "data": swr_image_metadata(repository, tag)}
+
+
+@router.post("/cloud/functiongraph/triggers")
+def create_functiongraph_trigger_contract(
+    body: FunctionGraphTriggerRequest,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    contract = functiongraph_trigger_contract(body.model_dump())
+    raise HTTPException(
+        status_code=501,
+        detail={
+            "message": "Huawei FunctionGraph async invocation is not wired yet",
             "contract": contract,
         },
     )
