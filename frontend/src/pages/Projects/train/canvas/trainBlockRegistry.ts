@@ -343,5 +343,5 @@ export function getTrainBlocksByCategory(): Record<TrainBlockCategory, TrainBloc
   for (const block of TRAIN_BLOCKS) {
     (map[block.category] ??= []).push(block);
   }
-  return map as Record<TrainBlockCategory, TrainBlockDef[]>;
+  return map;
 }

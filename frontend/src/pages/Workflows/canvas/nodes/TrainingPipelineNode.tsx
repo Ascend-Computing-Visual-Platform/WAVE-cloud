@@ -15,8 +15,14 @@ const HANDLE_CLASS =
 function tryParseSpec(raw: string): TrainPipelineSpec | null {
   if (!raw?.trim()) return null;
   try {
-    const parsed = JSON.parse(raw);
-    if (parsed?.version && parsed?.nodes && parsed?.edges) {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "version" in parsed &&
+      "nodes" in parsed &&
+      "edges" in parsed
+    ) {
       return parsed as TrainPipelineSpec;
     }
     return null;

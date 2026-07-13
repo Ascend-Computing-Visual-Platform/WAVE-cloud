@@ -48,7 +48,12 @@ const STORAGE_KEY = "wave.trainPipelines";
 function loadVersions(): PipelineVersion[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed as PipelineVersion[];
+    }
+    return [];
   } catch {
     return [];
   }

@@ -195,8 +195,8 @@ function PipelineCard({
             tabIndex={0}
             className="flex size-6 items-center justify-center rounded-full text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
             onClick={onDelete}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") onDelete(e as any);
+            onKeyDown={(e: React.KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") onDelete(e as unknown as React.MouseEvent);
             }}
             title="Delete architecture"
           >
