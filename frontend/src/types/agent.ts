@@ -37,10 +37,21 @@ export type AgentProposalItem = {
 
 export type AgentSessionItem = {
   id: string;
+  title?: string;
   compute_target_kind?: string;
   compute_target_id?: string;
   created_at?: string;
   updated_at?: string;
+};
+
+export type AgentSessionDetail = AgentSessionItem & {
+  messages: AgentMessage[];
+};
+
+export type AgentMessage = {
+  role: "user" | "assistant" | "system";
+  content: string;
+  proposal_ids?: string[];
 };
 
 export type AgentStatusResponse = {
