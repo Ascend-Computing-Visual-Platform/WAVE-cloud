@@ -17,6 +17,7 @@ from app.services.resource_access import (
     require_dataset_read,
     require_dataset_write,
 )
+from app.services.resource_files import delete_resource_files, record_resource_file
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services import obs as obs_service
 from app.services.annotation_detection import detect_annotations_batch
@@ -363,10 +364,54 @@ async def upload_image(
     )
     db.add(img)
     db.flush()
+    record_resource_file(
+        db,
+        owner=user,
+        resource_type="dataset_image",
+        resource_id=img.id,
+        storage_key=key,
+        filename=fname,
+        content_type=content_type,
+        size_bytes=len(raw),
+    )
     task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
     db.add(task)
     db.commit()
     return {"ok": True, "data": {"image_id": img.id, "task_id": task.id}}
+
+
+@router.delete("/{dataset_id}")
+def delete_dataset(
+    dataset_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    d = _resolve_dataset(db, dataset_id=dataset_id)
+    require_dataset_write(db, user, d)
+    images = (
+        db.execute(select(DatasetImage).where(DatasetImage.dataset_id == d.id))
+        .scalars()
+        .all()
+    )
+    deleted_files = 0
+    for img in images:
+        deleted_files += delete_resource_files(
+            db,
+            owner=user,
+            resource_type="dataset_image",
+            resource_id=img.id,
+        )
+    db.delete(d)
+    db.commit()
+    return {
+        "ok": True,
+        "data": {
+            "id": dataset_id,
+            "deleted": True,
+            "images_deleted": len(images),
+            "files_deleted": deleted_files,
+        },
+    }
 
 
 @router.get("/{dataset_id}/images/{image_id}/presign")

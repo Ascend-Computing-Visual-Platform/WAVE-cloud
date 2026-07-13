@@ -58,6 +58,62 @@ def test_marketplace_assets_publish_and_save(
     assert builtin["saved"] is True
 
 
+def test_private_asset_cannot_be_saved_by_other_user(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/marketplace/assets",
+        headers=auth_headers,
+        json={
+            "kind": "model",
+            "title": "Private Model",
+            "summary": "Not published yet.",
+            "source_type": "model",
+            "source_id": "model-1",
+        },
+    )
+    asset_id = created.json()["data"]["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"username": "market2", "password": "password1", "display_name": "M2"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "market2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    res = client.post(
+        f"/api/marketplace/assets/{asset_id}/save",
+        headers=other_headers,
+    )
+    assert res.status_code == 404
+
+
+def test_owner_can_delete_marketplace_asset(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/marketplace/assets",
+        headers=auth_headers,
+        json={"kind": "config", "title": "Temporary Config"},
+    )
+    asset_id = created.json()["data"]["id"]
+
+    deleted = client.delete(
+        f"/api/marketplace/assets/{asset_id}",
+        headers=auth_headers,
+    )
+    assert deleted.status_code == 200
+    assert deleted.json()["data"]["deleted"] is True
+
+    mine = client.get("/api/marketplace/assets/mine", headers=auth_headers)
+    assert all(item["id"] != asset_id for item in mine.json()["data"])
+
+
 def test_community_threads_and_replies(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
@@ -89,3 +145,63 @@ def test_community_threads_and_replies(
     assert detail.status_code == 200
     assert detail.json()["data"]["reply_count"] == 1
     assert detail.json()["data"]["replies"][0]["body"].startswith("Use a fixed")
+
+
+def test_thread_and_reply_can_only_be_managed_by_author(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/marketplace/community/threads",
+        headers=auth_headers,
+        json={"title": "Owner topic", "body": "Initial body"},
+    )
+    thread_id = created.json()["data"]["id"]
+    reply = client.post(
+        f"/api/marketplace/community/threads/{thread_id}/replies",
+        headers=auth_headers,
+        json={"body": "Owner reply"},
+    )
+    reply_id = reply.json()["data"]["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"username": "community2", "password": "password1", "display_name": "C2"},
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "community2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    assert (
+        client.patch(
+            f"/api/marketplace/community/threads/{thread_id}",
+            headers=other_headers,
+            json={"title": "Hijacked"},
+        ).status_code
+        == 404
+    )
+    assert (
+        client.delete(
+            f"/api/marketplace/community/replies/{reply_id}",
+            headers=other_headers,
+        ).status_code
+        == 404
+    )
+
+    updated = client.patch(
+        f"/api/marketplace/community/threads/{thread_id}",
+        headers=auth_headers,
+        json={"title": "Updated topic"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["data"]["title"] == "Updated topic"
+
+    deleted_reply = client.delete(
+        f"/api/marketplace/community/replies/{reply_id}",
+        headers=auth_headers,
+    )
+    assert deleted_reply.status_code == 200
+    assert deleted_reply.json()["data"]["deleted"] is True
