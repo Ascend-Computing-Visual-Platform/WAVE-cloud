@@ -14,12 +14,6 @@ export type BlockCategory =
   | "flow_control"
   | "visualization"
   | "transformation"
-  | "data_storage"
-  | "notifications"
-  | "video"
-  | "classical_cv"
-  | "advanced"
-  | "industrial"
   | "custom";
 
 export interface BlockDefinition {

@@ -209,7 +209,7 @@ def get_compute_status_tool(user_id: int, target_kind: str, target_id: str) -> s
 
 
 @tool("execute_shell_readonly", args_schema=ShellCommandInput)
-def execute_shell_readonly_tool(
+async def execute_shell_readonly_tool(
     user_id: int, command: str, target_kind: str = "local", target_id: str = ""
 ) -> str:
     """在算力目标上执行白名单内的只读 Shell 命令（如 nvidia-smi、ls、df 等）。
@@ -257,19 +257,28 @@ def execute_shell_readonly_tool(
                     },
                     ensure_ascii=False,
                 )
-            # TODO: 通过 WebSocket 转发 command 到 Executor
-            return json.dumps(
-                {
-                    "ok": True,
-                    "data": {
-                        "note": "命令已接受，需通过 Executor WebSocket 转发执行。",
-                        "command": command,
-                        "target": target_id,
-                        "status": "pending_dispatch",
-                    },
-                },
-                ensure_ascii=False,
+            from app.agent.executor.dispatch import dispatch_to_local_executor
+
+            result = await dispatch_to_local_executor(
+                db,
+                device_id=target_id,
+                command_type="exec",
+                payload={"command": command, "cwd": "."},
             )
+            if result.get("ok"):
+                return json.dumps(
+                    {
+                        "ok": True,
+                        "data": {
+                            "command_id": result["data"]["command_id"],
+                            "command": command,
+                            "target": target_id,
+                            "status": "dispatched",
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+            return json.dumps(result, ensure_ascii=False)
         finally:
             db.close()
     else:
@@ -284,7 +293,7 @@ def execute_shell_readonly_tool(
 
 
 @tool("read_remote_file", args_schema=ReadRemoteFileInput)
-def read_remote_file_tool(
+async def read_remote_file_tool(
     user_id: int,
     path: str,
     max_bytes: int = 65536,
@@ -312,33 +321,30 @@ def read_remote_file_tool(
             ensure_ascii=False,
         )
 
-    if target_kind == "local":
+    if target_kind == "local" and target_id:
         db = _get_db()
         try:
-            executor = db.execute(
-                select(ExecutorRegistration).where(
-                    ExecutorRegistration.user_id == user_id,
-                    ExecutorRegistration.device_id == target_id,
-                )
-            ).scalar_one_or_none()
-            if not executor:
+            from app.agent.executor.dispatch import dispatch_to_local_executor
+
+            result = await dispatch_to_local_executor(
+                db,
+                device_id=target_id,
+                command_type="read_file",
+                payload={"path": path, "max_bytes": max_bytes},
+            )
+            if result.get("ok"):
                 return json.dumps(
-                    {"ok": False, "error": "本地 Executor 未注册"},
+                    {
+                        "ok": True,
+                        "data": {
+                            "command_id": result["data"]["command_id"],
+                            "path": path,
+                            "status": "dispatched",
+                        },
+                    },
                     ensure_ascii=False,
                 )
-            # TODO: 通过 WebSocket 转发读取请求
-            return json.dumps(
-                {
-                    "ok": True,
-                    "data": {
-                        "note": "文件读取请求已接受，需通过 Executor WebSocket 转发。",
-                        "path": path,
-                        "max_bytes": max_bytes,
-                        "status": "pending_dispatch",
-                    },
-                },
-                ensure_ascii=False,
-            )
+            return json.dumps(result, ensure_ascii=False)
         finally:
             db.close()
     else:
@@ -349,7 +355,7 @@ def read_remote_file_tool(
 
 
 @tool("list_remote_directory", args_schema=ListRemoteDirInput)
-def list_remote_directory_tool(
+async def list_remote_directory_tool(
     user_id: int,
     path: str = ".",
     target_kind: str = "local",
@@ -367,32 +373,30 @@ def list_remote_directory_tool(
             ensure_ascii=False,
         )
 
-    if target_kind == "local":
+    if target_kind == "local" and target_id:
         db = _get_db()
         try:
-            executor = db.execute(
-                select(ExecutorRegistration).where(
-                    ExecutorRegistration.user_id == user_id,
-                    ExecutorRegistration.device_id == target_id,
-                )
-            ).scalar_one_or_none()
-            if not executor:
+            from app.agent.executor.dispatch import dispatch_to_local_executor
+
+            result = await dispatch_to_local_executor(
+                db,
+                device_id=target_id,
+                command_type="list_dir",
+                payload={"path": path},
+            )
+            if result.get("ok"):
                 return json.dumps(
-                    {"ok": False, "error": "本地 Executor 未注册"},
+                    {
+                        "ok": True,
+                        "data": {
+                            "command_id": result["data"]["command_id"],
+                            "path": path,
+                            "status": "dispatched",
+                        },
+                    },
                     ensure_ascii=False,
                 )
-            # TODO: 通过 WebSocket 转发
-            return json.dumps(
-                {
-                    "ok": True,
-                    "data": {
-                        "note": "目录列表请求已接受，需通过 Executor WebSocket 转发。",
-                        "path": path,
-                        "status": "pending_dispatch",
-                    },
-                },
-                ensure_ascii=False,
-            )
+            return json.dumps(result, ensure_ascii=False)
         finally:
             db.close()
     else:

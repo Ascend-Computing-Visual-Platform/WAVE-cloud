@@ -22,12 +22,22 @@ import { useNodePointerGesture } from "../useNodePointerGesture";
 import { WorkflowStepFieldRow } from "./WorkflowStepFieldRow";
 import { WorkflowStepToolbar } from "./WorkflowStepToolbar";
 import { WorkflowStepInputsSidePanel, WorkflowStepOutputsSidePanel } from "./WorkflowStepSidePanels";
+import { TrainingPipelineNode } from "./TrainingPipelineNode";
 import "./workflow-step-node.css";
 
 const STEP_HANDLE =
   "react-flow__handle nodrag nopan !h-5 !w-5 !border !border-border !bg-card";
 
-function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
+/** Thin wrapper: dispatches training-architecture blocks to the dedicated node. */
+function WorkflowStepNodeSwitcher(props: NodeProps<Node<RFNodeData>>) {
+  const { data } = props;
+  if (data.blockType === "wave/training_pipeline@v1") {
+    return <TrainingPipelineNode {...props} />;
+  }
+  return <WorkflowStepNodeInner {...props} />;
+}
+
+function WorkflowStepNodeInner(props: NodeProps<Node<RFNodeData>>) {
   const { id, data, selected } = props;
   const { t } = useTranslation("workflows");
   const { deleteWorkflowStep, openJsonInspector } = useWorkflowCanvasActions();
@@ -319,6 +329,6 @@ function WorkflowStepNodeComponent(props: NodeProps<Node<RFNodeData>>) {
 }
 
 export const WorkflowStepNode = memo(
-  WorkflowStepNodeComponent,
+  WorkflowStepNodeSwitcher,
   (prev, next) => prev.id === next.id && prev.selected === next.selected && prev.data === next.data,
 );

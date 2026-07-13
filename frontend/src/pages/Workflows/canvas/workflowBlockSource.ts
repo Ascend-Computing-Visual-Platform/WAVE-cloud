@@ -66,7 +66,7 @@ export function githubRepoRootUrl(): string {
 /** 分类目录在 GitHub 上的 tree 链接 */
 export function getCategorySourceTreeUrl(category: BlockCategory): string {
   const path = WORKFLOW_BLOCK_SOURCE_BY_CATEGORY[category];
-  return githubTreeUrl(path);
+  return githubTreeUrl(path ?? "");
 }
 
 /** 块 schema 源码 blob（工具栏「代码」） */

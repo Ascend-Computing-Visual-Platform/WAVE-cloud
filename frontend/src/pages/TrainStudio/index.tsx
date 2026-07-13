@@ -379,7 +379,7 @@ export function TrainStudioPanel({
     <div
       className={cn(
         "bg-background px-4 py-5 text-foreground md:px-8",
-        embedded ? "h-full min-h-0 overflow-auto" : "min-h-full",
+        embedded ? "h-full min-h-0 overflow-auto" : "",
       )}
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-5">

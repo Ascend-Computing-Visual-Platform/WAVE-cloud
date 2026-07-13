@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   agentChat,
+  getAgentSession,
   listAgentProposals,
+  listAgentSessions,
   approveProposal,
   rejectProposal,
 } from "@/api/agent";
-import type { AgentProposalItem, ComputeTargetItem } from "@/types/agent";
+import type { AgentProposalItem, AgentSessionItem, ComputeTargetItem } from "@/types/agent";
 
 // ---------------------------------------------------------------------------
 // 消息类型
@@ -26,17 +28,75 @@ export function AgentPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<AgentSessionItem[]>([]);
   const [proposals, setProposals] = useState<AgentProposalItem[]>([]);
   const [computeTarget, setComputeTarget] = useState<ComputeTargetItem | null>(
     null,
   );
   const [showProposals, setShowProposals] = useState(true);
+  const [showSessions, setShowSessions] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // 自动滚动到底部
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // 加载会话列表（初始加载）
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await listAgentSessions();
+        if (!cancelled) setSessions(data);
+      } catch {
+        // 静默失败
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 手动刷新会话列表
+  const loadSessions = useCallback(async () => {
+    try {
+      const data = await listAgentSessions();
+      setSessions(data);
+    } catch {
+      // 静默失败
+    }
+  }, []);
+
+  // 选择会话，加载消息历史
+  const handleSelectSession = async (id: string) => {
+    try {
+      const detail = await getAgentSession(id);
+      setSessionId(detail.id);
+      setMessages(
+        detail.messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+      );
+      if (detail.compute_target_kind && detail.compute_target_id) {
+        setComputeTarget({
+          kind: detail.compute_target_kind as "local" | "cloud",
+          id: detail.compute_target_id,
+          label: detail.compute_target_kind,
+          status: "online",
+        });
+      }
+    } catch {
+      // 加载失败
+    }
+  };
+
+  // 新建对话
+  const handleNewChat = () => {
+    setSessionId(null);
+    setMessages([]);
+  };
 
   const loadProposals = useCallback(async () => {
     try {
@@ -160,6 +220,63 @@ export function AgentPage() {
     <div className="flex h-[calc(100vh-7rem)] gap-4">
       {/* 左侧：对话区 */}
       <div className="flex min-w-0 flex-1 flex-col rounded-lg border border-white/10 bg-zinc-900/50">
+        {/* 顶栏 */}
+        <div className="flex shrink-0 items-center justify-between border-b border-white/5 px-4 py-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-white/5 hover:text-zinc-200 transition-colors"
+              onClick={handleNewChat}
+            >
+              <i className="far fa-plus mr-1" aria-hidden />
+              新对话
+            </button>
+            <button
+              type="button"
+              className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-white/5 hover:text-zinc-200 transition-colors"
+              onClick={() => { void loadSessions(); setShowSessions((v) => !v); }}
+            >
+              <i className="far fa-clock-rotate-left mr-1" aria-hidden />
+              历史
+              {sessions.length > 0 && (
+                <span className="ml-1 rounded-full bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                  {sessions.length}
+                </span>
+              )}
+            </button>
+          </div>
+          {sessionId && (
+            <span className="text-[10px] text-zinc-500 font-mono">
+              {sessionId.slice(0, 8)}
+            </span>
+          )}
+        </div>
+
+        {/* 会话列表下拉 */}
+        {showSessions && (
+          <div className="border-b border-white/5 max-h-48 overflow-y-auto">
+            {sessions.length === 0 ? (
+              <div className="px-4 py-4 text-xs text-zinc-500 text-center">暂无历史对话</div>
+            ) : (
+              sessions.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`w-full px-4 py-2 text-left text-sm transition-colors hover:bg-white/5 ${
+                    s.id === sessionId ? "bg-white/10 text-zinc-200" : "text-zinc-400"
+                  }`}
+                  onClick={() => { void handleSelectSession(s.id); setShowSessions(false); }}
+                >
+                  <span className="truncate block">{s.title || "新对话"}</span>
+                  <span className="text-[10px] text-zinc-500">
+                    {s.updated_at ? new Date(s.updated_at).toLocaleDateString("zh-CN") : "—"}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
         {/* 消息列表 */}
         <div className="flex-1 overflow-y-auto p-4">
           {messages.length === 0 && (
