@@ -1,0 +1,274 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{array}
+
+\titleformat{\section}{\Large\bfseries}{}{0pt}{}
+\titleformat{\subsection}{\large\bfseries}{}{0pt}{}
+
+\title{\textbf{WAVE Cloud 前端 M3 设计系统重构报告 — 第二阶段}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{概述}
+
+在第一阶段（设计令牌体系、去边框、动画统一）的基础上，第二阶段聚焦于\textbf{页面级设计语言统一}和\textbf{交互体验优化}。\textbf{本次共涉及 27 个文件}，核心成果包括：登录页完全重写为 premium 动画风格、资源市场页全宽重构、所有页面对齐 Marketplace 设计标准、训练工作室单栏流式布局改造、以及多处交互细节修复。
+
+\section{登录页完全重写}
+
+\subsection{设计语言}
+
+参考 Google / Apple 登录页风格，跳出原有卡片框架：
+
+\begin{itemize}
+    \item 全页开放布局，无卡片约束，单栏 \texttt{max-w-[420px]} 居中
+    \item 渐变品牌图标（紫色实心）+ 发光光晕
+    \item 大号输入框（\texttt{h-14 rounded-xl border-2}），透明背景，focus 态紫色高亮
+    \item 主按钮 \texttt{rounded-full}，hover 时紫色发光，加载态旋转图标淡入
+    \item 社交登录按钮独立 \texttt{SocialButton} 组件，加载态统一旋转图标
+    \item「还没有账户？/ 已有账户？」文字链接，primary 色与 muted 色区分
+\end{itemize}
+
+\subsection{动画背景}
+
+\begin{itemize}
+    \item 4 个径向渐变光球，分布在不同位置
+    \item 使用 \texttt{@keyframes float} 以不同周期循环浮动（$\pm3\%$ 位移，$0.97$--$1.03$ 缩放）
+    \item \texttt{blur-3xl} 大模糊 + 32px 圆点网格纹理叠加
+    \item 表单区域 700ms 淡入 + 上移动画
+\end{itemize}
+
+\subsection{代码优化}
+
+\begin{itemize}
+    \item 删除手动内联 SVG path（GitHub/WeChat/华为图标共约 70 行）
+    \item 改用 Font Awesome: \texttt{fa-github}、\texttt{fa-weixin}、\texttt{fa-cloud}
+    \item 独立 \texttt{Field} 和 \texttt{SocialButton} 组件
+    \item 底部 footer
+\end{itemize}
+
+\section{资源市场页全宽重构}
+
+\subsection{布局变化}
+
+\small
+\begin{longtable}{p{5.5cm}p{7cm}}
+\hline
+\textbf{之前} & \textbf{之后} \\
+\hline
+右侧 360px 常驻侧边栏（上传表单 + 发布讨论） & 右侧表单移除，改为 CTA 按钮 → Sheet 抽屉 \\
+卡片 \texttt{md:grid-cols-2}（2列） & \texttt{sm:2 xl:3}（全宽 3 列） \\
+空状态仅一行文字 & 图标 + 标题 + 提示 + 操作按钮 \\
+\hline
+\end{longtable}
+\normalsize
+
+\subsection{视觉细节}
+
+\begin{itemize}
+    \item 卡片：\texttt{rounded-xl border-white/[0.06] bg-surface-container}
+    \item 标签：\texttt{bg-primary/8 text-primary/80} 淡紫色圆角
+    \item 搜索框内嵌放大镜图标
+    \item 收藏按钮：\texttt{opacity-0 group-hover:opacity-100} 悬停浮现
+    \item Tab pill：\texttt{rounded-full} + 选中态紫色反色
+    \item Sheet 关闭按钮：与标题同行，左上角
+\end{itemize}
+
+\section{全站页面统一对齐 Marketplace 标准}
+
+所有列表/详情页统一以下规范：
+
+\small
+\begin{longtable}{p{2.5cm}p{5.5cm}p{4.5cm}}
+\hline
+\textbf{元素} & \textbf{标准类名} & \textbf{说明} \\
+\hline
+容器 & \texttt{mx-auto max-w-7xl px-4 py-6 md:px-8} & 居中 + 统一间距 \\
+标题 h1 & \texttt{text-2xl font-semibold tracking-tight} & 统一字号字重 \\
+副标题 & \texttt{mt-1 max-w-2xl text-sm text-muted-foreground} & 统一颜色宽度 \\
+卡片 & \texttt{rounded-xl border-white/[0.06] bg-surface-container} & M3 标准卡片 \\
+分区间距 & \texttt{gap-8} & 统一间距 \\
+\hline
+\end{longtable}
+\normalsize
+
+\subsection{具体页面改动}
+
+\small
+\begin{longtable}{p{2.2cm}p{4.5cm}p{5.5cm}}
+\hline
+\textbf{页面} & \textbf{之前} & \textbf{之后} \\
+\hline
+Models & 递增 padding，LineTabs 下划线标签 & Pill 药丸 Tab，统一容器和空状态 \\
+Workflows & 容器无 max-w，卡片无边框 & 加 max-w-7xl，卡片加极淡边框 \\
+Deploy & 无副标题 & 新增副标题，SegmentedNav 改为 Pill \\
+VisionEvents & \texttt{max-w-6xl gap-6} & \texttt{max-w-7xl gap-8} \\
+Analytics & \texttt{border-outline-variant bg-card} & \texttt{border-white/[0.06] bg-surface-container} \\
+Home & 底部面板在文档流中，推挤 hero & 底部面板最多 50vh 内部滚动，不推挤 \\
+\hline
+\end{longtable}
+\normalsize
+
+\section{全局组件统一}
+
+\subsection{空状态组件 (EmptyState)}
+
+\texttt{EmptyState} 全局统一为 M3 标准样式，移除旧的虚线边框和 muted 背景。
+
+\subsection{卡片基础组件 (m3.card / m3.panel / m3Grid)}
+
+三者统一为：
+\begin{verbatim}
+rounded-xl border border-white/[0.06]
+  bg-[var(--surface-container)] shadow-none
+\end{verbatim}
+
+\subsection{CSS 清理}
+
+\begin{itemize}
+    \item \texttt{workspace-settings.css}（100 行）已删除，回收站页全部改用 Tailwind
+    \item \texttt{project-workspace.css}：卡片去边框，menu trigger 去阴影
+    \item 全局 \texttt{html \{ scrollbar-gutter: stable \}}：防止 Sheet 打开时滚动条消失
+\end{itemize}
+
+\section{训练工作室 (TrainStudio) 重构}
+
+\subsection{布局：双栏 → 单栏流式}
+
+\begin{itemize}
+    \item 废除双栏 grid 布局
+    \item 改为单栏垂直流 \texttt{flex flex-col}
+    \item 右侧预览面板（算力报价/Pipeline/干运行/Docker）移至底部
+\end{itemize}
+
+\subsection{预览 Dialog 分离}
+
+\begin{itemize}
+    \item 可编辑表单与只读预览物理分离
+    \item 按钮「生成 Pipeline」「干运行」「预览」→ 弹出 Dialog 展示所有预览
+    \item Dialog：70vw 宽度，仅纵向滚动，代码块内部横向滚动
+    \item「创建训练任务」仅 Pipeline + 干运行都生成后激活
+\end{itemize}
+
+\subsection{控件统一全局 M3 标准}
+
+\small
+\begin{longtable}{p{2cm}p{4.5cm}p{5.5cm}}
+\hline
+\textbf{控件} & \textbf{之前} & \textbf{之后} \\
+\hline
+输入框 & \texttt{rounded-md} + 自定义色 & \texttt{rounded-full border-outline-variant} \\
+下拉框 & 同输入框样式 & 独立 \texttt{selectClass}（appearance-none） \\
+主按钮 & 蓝色 shadow-sm & 紫色 rounded-full + hover 加暗 \\
+次级按钮 & outline 透明背景 & tonal 淡紫背景 \\
+\hline
+\end{longtable}
+\normalsize
+
+\section{项目上传页重构}
+
+\small
+\begin{longtable}{p{2.8cm}p{4.5cm}p{5cm}}
+\hline
+\textbf{元素} & \textbf{之前} & \textbf{之后} \\
+\hline
+批次名称输入 & Input 胶囊白底 & 原生 input: rounded-lg, 暗色透明底 \\
+批次默认值 & 动态时间文字（误导） & 灰色 placeholder \\
+CTA 按钮 & 仅右上角 & 与批次名称同行 + checkbox \\
+Dropzone & 暗色虚线 & 更亮虚线 + 极暗背景 \\
+格式卡片 & 较亮表面色 & 极暗，降低侵略性 \\
+\hline
+\end{longtable}
+\normalsize
+
+\section{Agent 聊天改进}
+
+\subsection{会话删除跳转修复}
+
+\begin{itemize}
+    \item \texttt{HistorySessionRow} 新增 \texttt{onDeleted} prop
+    \item \texttt{AgentChatHistory} 新增 \texttt{handleDeleted}，删除后本地列表移除
+    \item \texttt{AgentChatLayout} 处理：被删的是当前会话时，自动跳转
+\end{itemize}
+
+\subsection{推理区视觉分离}
+
+\begin{itemize}
+    \item 展开容器：\texttt{bg-surface-container-high rounded-md px-3 py-2.5}
+    \item 文字：\texttt{text-muted-foreground}（替代硬编码 \texttt{text-gray-400}）
+    \item 推理与正文间距：\texttt{mb-3}
+    \item 安装 \texttt{remark-breaks}：单换行渲染为 \texttt{<br>}
+    \item 代码块复制按钮：hover 浮现，clipboard API 复制
+\end{itemize}
+
+\section{工作区设置改进}
+
+\subsection{导航简化}
+
+\begin{itemize}
+    \item 设置齿轮：弹出菜单 → 直接链接到设置页
+    \item 部署入口：同样改为直接链接
+\end{itemize}
+
+\subsection{Danger Zone 红色设计}
+
+删除工作区板块改为标准的 Danger Zone：
+\begin{itemize}
+    \item 红色大写标签 \texttt{DANGER ZONE}
+    \item 卡片边框：\texttt{border-2 border-destructive/20}
+    \item 背景：\texttt{bg-destructive/5}
+    \item 按钮：destructive 变体 + 图标
+\end{itemize}
+
+\subsection{回收站修复}
+
+\begin{itemize}
+    \item 空状态文案去重
+    \item 空时空状态只显示一行文字
+    \item 全部恢复/清空按钮联动 disabled 状态
+\end{itemize}
+
+\section{Dropdown 菜单阴影}
+
+所有 DropdownMenu（主菜单和子菜单）从 \texttt{shadow-none} 改为 \texttt{shadow-lg}，增强弹出菜单的物理层级感。
+
+\section{测试修复}
+
+\small
+\begin{longtable}{p{2.5cm}p{5.5cm}p{4.5cm}}
+\hline
+\textbf{测试} & \textbf{问题} & \textbf{修复} \\
+\hline
+LoginFlow & h1 从 "WAVE" 改为 "登录"，按钮文本变更 & 更新断言 \\
+shellNavConfig & Deploy 从菜单改为链接 & 更新 isNavMenu 和查找逻辑 \\
+\hline
+\end{longtable}
+\normalsize
+
+\section{本次改动统计}
+
+\begin{longtable}{p{4cm}p{3cm}}
+\hline
+\textbf{指标} & \textbf{数值} \\
+\hline
+提交数量 & 6 commits \\
+修改文件 & 27 files \\
+新增行数 & $\sim$800 lines \\
+删除行数 & $\sim$500 lines \\
+Vite 构建 & 通过 \\
+ESLint & 零错误 \\
+单元测试 & 199/199 通过 \\
+\hline
+\end{longtable}
+
+\end{document}
