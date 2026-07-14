@@ -8,7 +8,6 @@ import workflowBlockItems from "./locales/zh-CN/workflow-block-items.json";
 import agent from "./locales/zh-CN/agent.json";
 import projects from "./locales/zh-CN/projects.json";
 import auth from "./locales/zh-CN/auth.json";
-import visionEvents from "./locales/zh-CN/visionEvents.json";
 import deploy from "./locales/zh-CN/deploy.json";
 import models from "./locales/zh-CN/models.json";
 import trainStudio from "./locales/zh-CN/trainStudio.json";
@@ -34,7 +33,6 @@ void i18n.use(initReactI18next).init({
       agent,
       projects,
       auth,
-      visionEvents,
       deploy,
       models,
       trainStudio,
