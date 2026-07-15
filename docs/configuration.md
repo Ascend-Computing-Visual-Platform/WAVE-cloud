@@ -132,11 +132,14 @@ AUTODL_TOKEN=
 AUTODL_DEFAULT_DATA_CENTERS=
 AUTODL_IMAGE_UUID=
 AUTODL_GPU_SPEC_UUID_RTX_3080=
-AUTODL_GPU_SPEC_UUID_RTX_3090=
-AUTODL_GPU_SPEC_UUID_RTX_4080=
-AUTODL_GPU_SPEC_UUID_RTX_4090=
-AUTODL_GPU_SPEC_UUID_RTX_5090=
+AUTODL_GPU_SPEC_UUID_RTX_3090=v-48g-350w
+AUTODL_GPU_SPEC_UUID_RTX_4080=v-32g-p
+AUTODL_GPU_SPEC_UUID_RTX_4090=v-48g
+AUTODL_GPU_SPEC_UUID_RTX_5090=5090-p
 AUTODL_GPU_SPEC_UUID_RTX_5090D=
+AUTODL_GPU_SPEC_UUID_H800=h800
+AUTODL_GPU_SPEC_UUID_RTX_PRO_6000=pro6000-p
+AUTODL_GPU_SPEC_UUID_RTX_4090D=4090D
 
 ALIYUN_REGION=cn-hangzhou
 ALIYUN_ACCESS_KEY_ID=
@@ -154,6 +157,15 @@ ALIYUN_ACR_IMAGE=
 - `AUTODL_SMOKE_TRAINING=false`
 
 只有明确进行真实联调时才临时打开开关，完成后应立即关闭。
+
+AutoDL 真实联调边界：
+
+- `AUTODL_TOKEN` 只能放在本机 `.env`、部署密钥或环境变量中，不得写入仓库、前端 `VITE_*` 或请求体。
+- `AUTODL_GPU_SPEC_UUID_*` 按所选 SKU 的 GPU 型号读取。公开规格默认值为：3090-48G=`v-48g-350w`、4080(S)-32G=`v-32g-p`、4090-48G=`v-48g`、5090-32G=`5090-p`、H800-80G=`h800`、RTX PRO 6000-96G=`pro6000-p`、RTX 4090D=`4090D`。
+- AutoDL Pro API 当前未公开 RTX 3080 和 RTX 5090D 的规格 ID，因此这两项在 AutoDL 前端选项中标记为不可用；不要虚构 UUID。其他 Provider 的同名芯片不受此限制。
+- `AUTODL_ENABLE_REAL_CREATE=true` 允许 `/api/compute/sessions` 真实创建实例，也允许 `/api/compute/autodl/instances/{instance_uuid}/power-on` 开机，可能产生费用。
+- `/api/compute/autodl/instances`、`/images/private`、`/status`、`/snapshot` 可用于人工联调；snapshot 响应会对 password、token、secret 等字段递归脱敏。
+- 真实联调结束后应关机并释放实例，然后关闭 `AUTODL_ENABLE_REAL_CREATE` 和 `AUTODL_SMOKE_TRAINING`。
 
 ### Training Agent
 

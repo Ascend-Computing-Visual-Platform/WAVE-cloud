@@ -194,10 +194,15 @@ powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 `
 
 ## 算力市场边界
 
-模拟目录支持：
+算力目录支持：
 
 - 平台：AutoDL、华为云、阿里云。
-- GPU：RTX 3080、3090、4080、4090、5090、5090D。
+- 跨 Provider 芯片键：RTX 3080、3090、4080、4090、4090D、5090、5090D、H800、RTX PRO 6000。
+- AutoDL 当前开放：RTX 3090-48G、RTX 4080(S)-32G、RTX 4090-48G、RTX 5090-32G、H800-80G、RTX PRO 6000-96G、RTX 4090D。
+- AutoDL 当前不开放：RTX 3080、RTX 5090D。前端会标记“不可用”并禁选，因为 AutoDL Pro API 没有公开对应规格 ID；其他 Provider 仍按各自目录判断。
+- AutoDL 标签保留显存信息，内部仍使用稳定芯片键，并按当前芯片读取对应 `AUTODL_GPU_SPEC_UUID_*`。
+- Provider readiness 会携带当前选择的 GPU 芯片查询；选择 3090-48G 时检查 `AUTODL_GPU_SPEC_UUID_RTX_3090`，不再显示默认 4090 的缺失项。
+- 页面同时显示 `AUTODL_ENABLE_REAL_CREATE`；live 模式下该值为 `false` 时禁用创建按钮，避免把本地模拟会话误认为 AutoDL 实例。点击创建时会始终按当前平台和芯片重新报价，不复用切换芯片前的旧报价。
 - 模拟余额：首次查询创建 100 CNY。
 - 模拟计费：创建会话冻结预算，停止模拟会话后结算。
 

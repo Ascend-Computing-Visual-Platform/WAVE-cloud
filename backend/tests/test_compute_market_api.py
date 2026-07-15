@@ -228,6 +228,186 @@ def test_autodl_real_create_uses_server_token_and_task_image(
         get_settings.cache_clear()
 
 
+def test_autodl_preflight_uses_selected_gpu_spec(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "false")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setenv("AUTODL_IMAGE_UUID", "image-test")
+    monkeypatch.setenv("AUTODL_GPU_SPEC_UUID_RTX_4080", "v-32g-test")
+    monkeypatch.delenv("AUTODL_GPU_SPEC_UUID_RTX_4090", raising=False)
+    get_settings.cache_clear()
+    try:
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "autodl-rtx-4080",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200
+        payload = created.json()["data"]["provider_payload"]
+        assert payload["mode"] == "live_preflight_ready"
+        assert payload["live_ready"] is True
+        assert payload["missing"] == []
+        assert payload["request_preview"]["body"]["gpu_spec_uuid"] == "v-32g-test"
+        assert "AUTODL_GPU_SPEC_UUID_RTX_4090" not in str(payload)
+    finally:
+        get_settings.cache_clear()
+
+
+def test_autodl_lifecycle_routes_use_server_token_and_redact(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    class FakeAutoDLClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def list_instances(self, page_index=1, page_size=10):
+            calls.append(("list", (page_index, page_size, self.settings.autodl_token)))
+            return {
+                "code": "Success",
+                "data": {
+                    "list": [
+                        {
+                            "uuid": "pro-test-instance",
+                            "jupyter_token": "jupyter-secret",
+                        }
+                    ]
+                },
+            }
+
+        def list_private_images(self, page_index=1, page_size=10):
+            calls.append(("images", (page_index, page_size)))
+            return {
+                "code": "Success",
+                "data": {"list": [{"image_uuid": "image-test", "name": "wave"}]},
+            }
+
+        def status(self, instance_uuid):
+            calls.append(("status", (instance_uuid,)))
+            return {"code": "Success", "data": "running"}
+
+        def snapshot(self, instance_uuid):
+            calls.append(("snapshot", (instance_uuid,)))
+            return {
+                "code": "Success",
+                "data": {
+                    "instance_uuid": instance_uuid,
+                    "ssh_command": "ssh root@test",
+                    "root_password": "root-secret",
+                    "nested": {"api_token": "nested-secret"},
+                },
+            }
+
+        def power_on(self, instance_uuid, *, start_command=None):
+            calls.append(("power_on", (instance_uuid, start_command)))
+            return {
+                "code": "Success",
+                "data": {
+                    "instance_uuid": instance_uuid,
+                    "start_command": start_command,
+                    "temporary_secret": "power-secret",
+                },
+            }
+
+        def power_off(self, instance_uuid):
+            calls.append(("power_off", (instance_uuid,)))
+            return {"code": "Success", "data": instance_uuid}
+
+        def release(self, instance_uuid):
+            calls.append(("release", (instance_uuid,)))
+            return {"code": "Success", "data": instance_uuid}
+
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "true")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setattr("app.routers.compute.AutoDLClient", FakeAutoDLClient)
+    get_settings.cache_clear()
+    try:
+        instances = client.get(
+            "/api/compute/autodl/instances",
+            headers=auth_headers,
+        )
+        assert instances.status_code == 200
+        assert instances.json()["data"]["data"]["list"][0]["jupyter_token"] == "***"
+
+        images = client.get(
+            "/api/compute/autodl/images/private",
+            headers=auth_headers,
+        )
+        assert images.status_code == 200
+        assert images.json()["data"]["data"]["list"][0]["image_uuid"] == "image-test"
+
+        status = client.get(
+            "/api/compute/autodl/instances/pro-test-instance/status",
+            headers=auth_headers,
+        )
+        assert status.status_code == 200
+        assert status.json()["data"]["data"] == "running"
+
+        snapshot = client.get(
+            "/api/compute/autodl/instances/pro-test-instance/snapshot",
+            headers=auth_headers,
+        )
+        assert snapshot.status_code == 200
+        snapshot_data = snapshot.json()["data"]["data"]
+        assert snapshot_data["root_password"] == "***"
+        assert snapshot_data["nested"]["api_token"] == "***"
+
+        powered_on = client.post(
+            "/api/compute/autodl/instances/pro-test-instance/power-on",
+            headers=auth_headers,
+            json={"start_command": "nvidia-smi && sleep 600"},
+        )
+        assert powered_on.status_code == 200
+        assert powered_on.json()["data"]["data"]["temporary_secret"] == "***"
+
+        powered_off = client.post(
+            "/api/compute/autodl/instances/pro-test-instance/power-off",
+            headers=auth_headers,
+        )
+        assert powered_off.status_code == 200
+
+        released = client.post(
+            "/api/compute/autodl/instances/pro-test-instance/release",
+            headers=auth_headers,
+        )
+        assert released.status_code == 200
+
+        assert ("power_on", ("pro-test-instance", "nvidia-smi && sleep 600")) in calls
+        assert "autodl-secret-token" not in str(instances.json())
+        assert "root-secret" not in str(snapshot.json())
+        assert "jupyter-secret" not in str(instances.json())
+        assert "power-secret" not in str(powered_on.json())
+    finally:
+        get_settings.cache_clear()
+
+
+def test_autodl_power_on_requires_real_create_switch(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "false")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    get_settings.cache_clear()
+    try:
+        res = client.post(
+            "/api/compute/autodl/instances/pro-test-instance/power-on",
+            headers=auth_headers,
+            json={"start_command": "sleep 600"},
+        )
+        assert res.status_code == 409
+        assert "AUTODL_ENABLE_REAL_CREATE" in res.json()["detail"]
+    finally:
+        get_settings.cache_clear()
+
+
 def _detect_spec(imgsz: int) -> dict[str, Any]:
     return {
         "task_type": "detect",

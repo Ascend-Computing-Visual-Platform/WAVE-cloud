@@ -5,6 +5,7 @@ import json
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,6 +22,7 @@ from app.dependencies import get_current_user
 from app.schemas.compute_market import (
     BillingAccountOut,
     BillingGrantRequest,
+    ComputeChip,
     ComputeQuoteRequest,
     ComputeSessionCreate,
     ComputeSessionOut,
@@ -37,9 +39,17 @@ from app.services.compute_providers.live_preflight import (
     compute_provider_status,
     missing_for_provider,
 )
-from app.services.compute_providers.autodl import AutoDLClient, AutoDLError
+from app.services.compute_providers.autodl import (
+    AutoDLClient,
+    AutoDLError,
+    redact_autodl_snapshot,
+)
 
 router = APIRouter()
+
+
+class AutoDLPowerOnRequest(BaseModel):
+    start_command: str | None = None
 
 
 @router.get("/skus")
@@ -66,9 +76,89 @@ def get_compute_account(
 @router.get("/providers/status")
 def get_compute_provider_status(
     user: Annotated[User, Depends(get_current_user)],
+    chip: ComputeChip = Query(default="RTX 4090"),
 ) -> dict:
     _ = user
-    return {"ok": True, "data": compute_provider_status()}
+    return {"ok": True, "data": compute_provider_status(autodl_chip=chip)}
+
+
+@router.get("/autodl/instances")
+def list_autodl_instances(
+    user: Annotated[User, Depends(get_current_user)],
+    page_index: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("list", page_index, page_size)}
+
+
+@router.get("/autodl/images/private")
+def list_autodl_private_images(
+    user: Annotated[User, Depends(get_current_user)],
+    page_index: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("images", page_index, page_size)}
+
+
+@router.get("/autodl/instances/{instance_uuid}/status")
+def get_autodl_instance_status(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("status", instance_uuid)}
+
+
+@router.get("/autodl/instances/{instance_uuid}/snapshot")
+def get_autodl_instance_snapshot(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("snapshot", instance_uuid)}
+
+
+@router.post("/autodl/instances/{instance_uuid}/power-on")
+def power_on_autodl_instance(
+    instance_uuid: str,
+    body: AutoDLPowerOnRequest,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    settings = _require_autodl_live("开机 AutoDL 实例")
+    if not settings.autodl_enable_real_create:
+        raise HTTPException(
+            status_code=409,
+            detail="AutoDL 开机可能产生费用，需设置 AUTODL_ENABLE_REAL_CREATE=true",
+        )
+    return {
+        "ok": True,
+        "data": _autodl_call(
+            "power_on", instance_uuid, start_command=body.start_command
+        ),
+    }
+
+
+@router.post("/autodl/instances/{instance_uuid}/power-off")
+def power_off_autodl_instance(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    _require_autodl_live("关机 AutoDL 实例")
+    return {"ok": True, "data": _autodl_call("power_off", instance_uuid)}
+
+
+@router.post("/autodl/instances/{instance_uuid}/release")
+def release_autodl_instance(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    _require_autodl_live("释放 AutoDL 实例")
+    return {"ok": True, "data": _autodl_call("release", instance_uuid)}
 
 
 @router.post("/account/dev-grant")
@@ -215,7 +305,7 @@ def _maybe_create_autodl_instance(sku, task_spec) -> dict | None:
         return None
     if not settings.autodl_enable_real_create:
         return None
-    missing = missing_for_provider("autodl", settings)
+    missing = missing_for_provider("autodl", settings, sku)
     if task_spec.compute.image_id:
         missing = [item for item in missing if item != "AUTODL_IMAGE_UUID"]
     if missing:
@@ -229,13 +319,63 @@ def _maybe_create_autodl_instance(sku, task_spec) -> dict | None:
     try:
         response = AutoDLClient(settings).create_instance(payload)
     except AutoDLError as exc:
+        message = str(exc)
+        status_code = (
+            409
+            if any(
+                marker in message.lower()
+                for marker in (
+                    "暂无库存",
+                    "库存不足",
+                    "no stock",
+                    "insufficient capacity",
+                )
+            )
+            else 502
+        )
         raise HTTPException(
-            status_code=502, detail=f"AutoDL 创建实例失败：{exc}"
+            status_code=status_code,
+            detail=f"AutoDL 创建实例失败：{message}",
         ) from exc
     instance_id = response.get("data")
     if not instance_id:
         raise HTTPException(status_code=502, detail="AutoDL 创建实例未返回实例 ID")
     return {"instance_id": str(instance_id), "response": response}
+
+
+def _autodl_call(action: str, *args, **kwargs) -> dict:
+    settings = get_settings()
+    if not settings.autodl_token:
+        raise HTTPException(status_code=409, detail="AUTODL_TOKEN 未配置")
+    try:
+        client = AutoDLClient(settings)
+        if action == "list":
+            return redact_autodl_snapshot(client.list_instances(*args))
+        if action == "images":
+            return redact_autodl_snapshot(client.list_private_images(*args))
+        if action == "status":
+            return client.status(*args)
+        if action == "snapshot":
+            return redact_autodl_snapshot(client.snapshot(*args))
+        if action == "power_on":
+            return redact_autodl_snapshot(client.power_on(*args, **kwargs))
+        if action == "power_off":
+            return redact_autodl_snapshot(client.power_off(*args))
+        if action == "release":
+            return redact_autodl_snapshot(client.release(*args))
+    except AutoDLError as exc:
+        raise HTTPException(status_code=502, detail=f"AutoDL 请求失败：{exc}") from exc
+    raise HTTPException(status_code=400, detail=f"未知 AutoDL 操作：{action}")
+
+
+def _require_autodl_live(action: str):
+    settings = get_settings()
+    if settings.wave_compute_provider_mode.lower() != "live":
+        raise HTTPException(
+            status_code=409,
+            detail=f"{action} 需要设置 WAVE_COMPUTE_PROVIDER_MODE=live",
+        )
+    return settings
 
 
 @router.get("/sessions/{session_id}")

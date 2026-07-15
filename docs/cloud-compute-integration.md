@@ -14,8 +14,8 @@
 | Provider readiness | 已实现 | 返回 ready/missing，不返回密钥值 |
 | 脱敏 payload 预览 | 已实现 | `live` 模式生成预览，不等于调用云 API |
 | AutoDL create | 部分实现 | 双开关且配置完整时从 HTTP 请求线程调用 create |
-| AutoDL status/snapshot | 未接路由 | client 已封装，尚未进入生命周期同步 |
-| AutoDL power_off/release | 未接路由 | `/sessions/{id}/stop` 不调用真实 Provider |
+| AutoDL list/status/snapshot | 已实现 | 通过受保护后端路由查询，snapshot 会递归脱敏 |
+| AutoDL power_on/power_off/release | 部分实现 | power_on 仍需双开关；`/sessions/{id}/stop` 不调用真实 Provider |
 | ModelArts create/status | 未实现 | 只有配置和 payload 预览 |
 | PAI-DLC create/status | 未实现 | 只有配置和 payload 预览 |
 | 云日志/checkpoint/artifact 回写 | 未实现 | 尚无后台 worker 和统一 artifact 同步 |
@@ -35,9 +35,9 @@ backend/app/services/compute_providers/
 | 文件 | 当前职责 |
 |---|---|
 | `compute_market.py` | 模拟 SKU、库存、价格和资源估算 |
-| `routers/compute.py` | 报价、模拟账户、会话和受控 AutoDL create |
+| `routers/compute.py` | 报价、模拟账户、会话、受控 AutoDL create 和实例生命周期辅助路由 |
 | `live_preflight.py` | readiness、missing、脱敏 payload 和 AutoDL create payload |
-| `autodl.py` | AutoDL create/status/snapshot/power_off/release HTTP client |
+| `autodl.py` | AutoDL create/list/status/snapshot/power_on/power_off/release/private image HTTP client |
 | `dry_run.py` | 本地、SSH、ModelArts、PAI 命令或 payload 预览 |
 
 当前还没有统一 adapter registry 和后台生命周期 worker。
@@ -94,17 +94,37 @@ AUTODL_ENABLE_REAL_CREATE=true
 ```env
 AUTODL_API_BASE=https://api.autodl.com
 AUTODL_TOKEN=
-AUTODL_DEFAULT_DATA_CENTERS=beijingDC2,westDC3
+AUTODL_DEFAULT_DATA_CENTERS=
 AUTODL_IMAGE_UUID=
 AUTODL_GPU_SPEC_UUID_RTX_3080=
-AUTODL_GPU_SPEC_UUID_RTX_3090=
-AUTODL_GPU_SPEC_UUID_RTX_4080=
-AUTODL_GPU_SPEC_UUID_RTX_4090=
-AUTODL_GPU_SPEC_UUID_RTX_5090=
+AUTODL_GPU_SPEC_UUID_RTX_3090=v-48g-350w
+AUTODL_GPU_SPEC_UUID_RTX_4080=v-32g-p
+AUTODL_GPU_SPEC_UUID_RTX_4090=v-48g
+AUTODL_GPU_SPEC_UUID_RTX_5090=5090-p
 AUTODL_GPU_SPEC_UUID_RTX_5090D=
+AUTODL_GPU_SPEC_UUID_H800=h800
+AUTODL_GPU_SPEC_UUID_RTX_PRO_6000=pro6000-p
+AUTODL_GPU_SPEC_UUID_RTX_4090D=4090D
 ```
 
 TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE_UUID`。
+真实 create 会按所选 SKU 的 GPU 型号读取对应 `AUTODL_GPU_SPEC_UUID_*`，不会要求配置其他 GPU 的规格 UUID。规格 ID 是 AutoDL 公开目录标识，不是密钥，因此项目为当前公开规格提供默认值；环境变量仍可覆盖这些值。
+
+### AutoDL Pro GPU 规格矩阵
+
+| 前端显示 | 内部芯片键 | AutoDL 规格 ID | 当前可选 |
+|---|---|---|---|
+| RTX 3090-48G | `RTX 3090` | `v-48g-350w` | 是 |
+| RTX 4080(S)-32G | `RTX 4080` | `v-32g-p` | 是 |
+| RTX 4090-48G | `RTX 4090` | `v-48g` | 是 |
+| RTX 5090-32G | `RTX 5090` | `5090-p` | 是 |
+| H800-80G | `H800` | `h800` | 是 |
+| RTX PRO 6000-96G | `RTX PRO 6000` | `pro6000-p` | 是 |
+| RTX 4090D | `RTX 4090D` | `4090D` | 是 |
+| RTX 3080 | `RTX 3080` | 未公开 | 否 |
+| RTX 5090D | `RTX 5090D` | 未公开 | 否 |
+
+该矩阵以 AutoDL Pro API 文档的公开规格表为准。RTX 3080 和 RTX 5090D 仍保留为跨 Provider 的内部芯片选项，但 AutoDL 下库存固定为 0，前端显示“不可用”，不会提交无效的真实创建请求。模拟价格和库存不代表 AutoDL 实时报价或实时库存。
 
 ### 当前调用链
 
@@ -113,17 +133,34 @@ TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE
 3. `live_preflight.py` 检查 Token、镜像和 GPU 规格 UUID。
 4. 满足双开关后，`AutoDLClient.create_instance()` 发送 create。
 5. 返回实例 ID 后，会话写为 `starting`，`provider_payload.mode=live_create_submitted`。
-6. 后续状态、SSH/Jupyter 信息、日志、关机、释放和产物仍需人工或后续 worker 处理。
+6. 后续可通过 AutoDL 生命周期辅助路由查询状态、快照、关机和释放；自动日志同步、产物回写和后台 worker 尚未完成。
 
-### client 已封装但未接生命周期的接口
+### 生命周期辅助路由
+
+以下接口均要求用户 JWT；AutoDL Token 只从后端环境变量读取，不允许前端传入。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/api/compute/autodl/instances` | 查询 AutoDL 实例列表 |
+| `GET` | `/api/compute/autodl/images/private` | 查询 AutoDL 私有镜像列表 |
+| `GET` | `/api/compute/autodl/instances/{instance_uuid}/status` | 查询单个实例状态 |
+| `GET` | `/api/compute/autodl/instances/{instance_uuid}/snapshot` | 查询实例 SSH/Jupyter 快照，敏感字段递归脱敏 |
+| `POST` | `/api/compute/autodl/instances/{instance_uuid}/power-on` | 开机，需 `WAVE_COMPUTE_PROVIDER_MODE=live` 且 `AUTODL_ENABLE_REAL_CREATE=true` |
+| `POST` | `/api/compute/autodl/instances/{instance_uuid}/power-off` | 关机，需 `WAVE_COMPUTE_PROVIDER_MODE=live` |
+| `POST` | `/api/compute/autodl/instances/{instance_uuid}/release` | 释放实例，需 `WAVE_COMPUTE_PROVIDER_MODE=live` |
+
+已封装的 AutoDL client 能力：
 
 - create
+- list
 - status
 - snapshot
+- power_on
 - power_off
 - release
+- private image list
 
-不要因为 client 方法存在，就把功能写成已完成。
+不要因为存在生命周期辅助路由，就把“自动训练闭环”写成已完成；当前仍没有后台 worker 自动轮询日志、同步 checkpoint 或把真实训练结果写回项目 artifact。
 
 ### 首次 GPU 烟雾训练
 
@@ -139,7 +176,7 @@ AUTODL_SMOKE_TRAINING=true
 2. AutoDL 控制台显示实例状态。
 3. 日志中出现 CUDA 设备和训练过程。
 4. `/root/autodl-tmp/wave-runs/trainstudio-smoke/weights/best.pt` 存在。
-5. 人工关机并释放实例，避免持续计费。
+5. 通过 AutoDL 控制台或 `/api/compute/autodl/instances/{instance_uuid}/power-off`、`/release` 关机并释放实例，避免持续计费。
 
 烟雾训练完成后立即关闭 `AUTODL_SMOKE_TRAINING` 和 `AUTODL_ENABLE_REAL_CREATE`。
 
@@ -225,4 +262,4 @@ ALIYUN_ACR_IMAGE=
 7. 账单或实际费用可以追踪。
 8. 异常中断后不会遗留无法发现的计费资源。
 
-当前 AutoDL 只达到第 2 项的受控 create；ModelArts 与 PAI 尚未达到第 2 项。
+当前 AutoDL 已具备第 2 项的受控 create 和部分第 5 项的手动生命周期控制；日志、artifact 和费用仍未自动闭环。ModelArts 与 PAI 尚未达到第 2 项。
