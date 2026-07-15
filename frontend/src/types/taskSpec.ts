@@ -14,7 +14,10 @@ export type ComputeChip =
   | "RTX 4080"
   | "RTX 4090"
   | "RTX 5090"
-  | "RTX 5090D";
+  | "RTX 5090D"
+  | "H800"
+  | "RTX PRO 6000"
+  | "RTX 4090D";
 export type ExportFormat = "torchscript" | "onnx" | "tensorrt" | "ascend_om";
 
 export type TaskModel = {
@@ -222,6 +225,7 @@ export type ComputeProviderReadiness = {
 export type ComputeProviderStatus = {
   mode: "simulation" | "live";
   live_execution_enabled: boolean;
+  autodl_real_create_enabled: boolean;
   providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 

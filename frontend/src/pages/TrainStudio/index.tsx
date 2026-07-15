@@ -44,6 +44,7 @@ import {
   applyTemplate,
   AUTODL_IMAGE_ENVIRONMENTS,
   buildTaskSpec,
+  computeChipLabel,
   COMPUTE_CHIPS,
   COMPUTE_MARKET_PROVIDER_LABELS,
   COMPUTE_MARKET_PROVIDERS,
@@ -133,19 +134,27 @@ export function TrainStudioPanel({
   useEffect(() => {
     void (async () => {
       try {
-        const [skus, account, providerStatus] = await Promise.all([
+        const [skus, account] = await Promise.all([
           listComputeSkus(),
           getComputeAccount(),
-          getComputeProviderStatus(),
         ]);
         setComputeSkus(skus);
         setComputeAccount(account);
-        setComputeProviderStatus(providerStatus);
       } catch (err) {
         setError(apiErrorMessage(err));
       }
     })();
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+      } catch (err) {
+        setError(apiErrorMessage(err));
+      }
+    })();
+  }, [form.computeChip]);
 
   useEffect(() => {
     if (!project) return;
@@ -334,14 +343,12 @@ export function TrainStudioPanel({
     setError(null);
     try {
       const spec = buildTaskSpec(form);
-      const quote =
-        computeQuote ??
-        (await quoteCompute(
-          spec,
-          form.marketProvider,
-          form.computeChip,
-          form.maxHours === "" ? null : Number(form.maxHours),
-        ));
+      const quote = await quoteCompute(
+        spec,
+        form.marketProvider,
+        form.computeChip,
+        form.maxHours === "" ? null : Number(form.maxHours),
+      );
       setComputeQuote(quote);
       if (!quote.selected_sku) {
         setWarnings(quote.warnings);
@@ -720,11 +727,18 @@ export function TrainStudioPanel({
                     value={form.computeChip}
                     onChange={(event) => update({ computeChip: event.target.value as ComputeChip })}
                   >
-                    {COMPUTE_CHIPS.map((chip) => (
-                      <option key={chip} value={chip}>
-                        {chip}
-                      </option>
-                    ))}
+                    {COMPUTE_CHIPS.map((chip) => {
+                      const sku = computeSkus.find(
+                        (item) => item.provider === form.marketProvider && item.chip === chip,
+                      );
+                      const unavailable = computeSkus.length > 0 && (!sku || sku.available_count <= 0);
+                      return (
+                        <option key={chip} value={chip} disabled={unavailable}>
+                          {computeChipLabel(form.marketProvider, chip)}
+                          {unavailable ? " (不可用)" : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                 </Field>
                 <Field label={t("runtimeImage")}>
@@ -834,7 +848,13 @@ export function TrainStudioPanel({
                     className={primaryButton}
                     type="button"
                     onClick={() => void startComputeSession()}
-                    disabled={busy === "start-compute" || computeSession?.status === "running"}
+                    disabled={
+                      busy === "start-compute" ||
+                      computeSession?.status === "running" ||
+                      (form.marketProvider === "autodl" &&
+                        computeProviderStatus?.mode === "live" &&
+                        !computeProviderStatus.autodl_real_create_enabled)
+                    }
                   >
                     <i className="fa-solid fa-power-off" />
                     {busy === "start-compute" ? t("startingCompute") : t("startCompute")}
@@ -876,7 +896,11 @@ export function TrainStudioPanel({
                   {computeQuote.selected_sku ? (
                     <div className="rounded-md border border-[var(--outline-variant)] p-3">
                       <div className="font-semibold">
-                        {computeQuote.selected_sku.provider_label} / {computeQuote.selected_sku.chip}
+                        {computeQuote.selected_sku.provider_label} /{" "}
+                        {computeChipLabel(
+                          computeQuote.selected_sku.provider,
+                          computeQuote.selected_sku.chip,
+                        )}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">
                         {computeQuote.selected_sku.gpu_memory_gb}GB VRAM / {computeQuote.selected_sku.cpu_cores} CPU / {computeQuote.selected_sku.memory_gb}GB RAM
@@ -921,7 +945,8 @@ export function TrainStudioPanel({
                       <div className="font-medium text-foreground">{t("alternatives")}</div>
                       {computeQuote.alternatives.slice(0, 3).map((sku) => (
                         <div key={sku.id}>
-                          {sku.provider_label} / {sku.chip} / {formatCny(sku.price_cents_per_hour)}/h
+                          {sku.provider_label} / {computeChipLabel(sku.provider, sku.chip)} /{" "}
+                          {formatCny(sku.price_cents_per_hour)}/h
                         </div>
                       ))}
                     </div>
@@ -1159,7 +1184,11 @@ function renderProviderReadiness(
   const state = readiness.configured
     ? t("providerReady")
     : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
-  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode} / ${state}`;
+  const createState =
+    provider === "autodl"
+      ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}`
+      : "";
+  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode}${createState} / ${state}`;
 }
 
 function renderYoloCheck(check: YoloDatasetCheck | null) {

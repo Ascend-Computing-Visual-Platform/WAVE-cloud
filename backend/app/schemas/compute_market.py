@@ -14,6 +14,9 @@ ComputeChip = Literal[
     "RTX 4090",
     "RTX 5090",
     "RTX 5090D",
+    "H800",
+    "RTX PRO 6000",
+    "RTX 4090D",
 ]
 
 

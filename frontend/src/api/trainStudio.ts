@@ -68,8 +68,12 @@ export async function getComputeAccount(): Promise<BillingAccount> {
   return unwrapApi(api.get<ApiEnvelope<BillingAccount>>("/compute/account"));
 }
 
-export async function getComputeProviderStatus(): Promise<ComputeProviderStatus> {
-  return unwrapApi(api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status"));
+export async function getComputeProviderStatus(chip: ComputeChip): Promise<ComputeProviderStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status", {
+      params: { chip },
+    }),
+  );
 }
 
 export async function grantMockBalance(amountCny: number): Promise<BillingAccount> {
