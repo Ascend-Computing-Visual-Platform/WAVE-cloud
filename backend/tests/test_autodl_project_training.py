@@ -13,6 +13,7 @@ from app.db_models import AnnotationTask, Dataset, DatasetImage
 from app.schemas.task_spec import TaskSpec
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
+    _connect_ssh_with_retry,
     prepare_autodl_yolo_dataset,
 )
 from app.services.compute_providers.autodl import AutoDLClient
@@ -128,3 +129,57 @@ def test_autodl_status_and_snapshot_use_query_parameters() -> None:
         "pro-snapshot",
     ]
     assert all(request.content == b"" for request in requests)
+
+
+def test_connect_ssh_retries_until_port_is_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts: list[FakeSSHClient] = []
+
+    class FakeSSHClient:
+        def __init__(self) -> None:
+            self.closed = False
+            attempts.append(self)
+
+        def set_missing_host_key_policy(self, policy: object) -> None:
+            _ = policy
+
+        def connect(self, **kwargs: object) -> None:
+            _ = kwargs
+            if len(attempts) < 3:
+                raise OSError("port not ready")
+
+        def close(self) -> None:
+            self.closed = True
+
+    class FakeParamiko:
+        SSHException = RuntimeError
+        SSHClient = FakeSSHClient
+
+        @staticmethod
+        def AutoAddPolicy() -> object:
+            return object()
+
+    monkeypatch.setattr(
+        "app.services.autodl_project_training._update_session",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(
+        "app.services.autodl_project_training.time.sleep",
+        lambda seconds: None,
+    )
+    connected = _connect_ssh_with_retry(
+        FakeParamiko,
+        {
+            "proxy_host": "connect.autodl.test",
+            "ssh_port": 12345,
+            "root_password": "secret",
+        },
+        "session-test",
+        30,
+    )
+
+    assert connected is attempts[2]
+    assert attempts[0].closed is True
+    assert attempts[1].closed is True
+    assert attempts[2].closed is False

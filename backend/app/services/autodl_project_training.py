@@ -294,18 +294,13 @@ def _train_over_ssh(
             "Paramiko is not installed; run pip install -r requirements.txt"
         ) from exc
 
-    ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    ssh = _connect_ssh_with_retry(
+        paramiko,
+        snapshot,
+        session_id,
+        settings.autodl_ssh_wait_seconds,
+    )
     try:
-        ssh.connect(
-            hostname=str(snapshot["proxy_host"]),
-            port=int(snapshot["ssh_port"]),
-            username="root",
-            password=str(snapshot["root_password"]),
-            timeout=20,
-            banner_timeout=30,
-            auth_timeout=30,
-        )
         remote_root = f"/root/wave-runs/{session_id}"
         _run_remote_command(
             ssh,
@@ -339,6 +334,48 @@ def _train_over_ssh(
         return log_tail, artifacts
     finally:
         ssh.close()
+
+
+def _connect_ssh_with_retry(
+    paramiko_module: Any,
+    snapshot: dict[str, Any],
+    session_id: str,
+    timeout_seconds: int,
+) -> Any:
+    deadline = time.monotonic() + max(30, timeout_seconds)
+    last_error: Exception | None = None
+    attempt = 0
+    while time.monotonic() < deadline:
+        attempt += 1
+        ssh = paramiko_module.SSHClient()
+        ssh.set_missing_host_key_policy(paramiko_module.AutoAddPolicy())
+        try:
+            ssh.connect(
+                hostname=str(snapshot["proxy_host"]),
+                port=int(snapshot["ssh_port"]),
+                username="root",
+                password=str(snapshot["root_password"]),
+                timeout=15,
+                banner_timeout=30,
+                auth_timeout=30,
+            )
+            return ssh
+        except (OSError, paramiko_module.SSHException) as exc:
+            last_error = exc
+            ssh.close()
+            _update_session(
+                session_id,
+                stage="waiting_for_ssh",
+                message=(
+                    "AutoDL is running; waiting for its SSH port "
+                    f"(attempt {attempt})"
+                ),
+            )
+            time.sleep(5)
+    raise AutoDLProjectTrainingError(
+        "AutoDL reported running but SSH did not become reachable within "
+        f"{max(30, timeout_seconds)} seconds: {last_error}"
+    )
 
 
 def _remote_training_script(remote_root: str, task_spec: TaskSpec) -> str:
