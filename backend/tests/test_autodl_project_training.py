@@ -214,6 +214,8 @@ def test_remote_training_script_avoids_pretrained_download() -> None:
     assert "pypi.tuna.tsinghua.edu.cn" in script
     assert "timeout=600" in script
     assert "yolo11n.pt" not in script
+    assert "data_yaml.write_text" in script
+    assert "path: {root / 'dataset'}" in script
 
 
 def test_watchdog_powers_off_when_deadline_expires(
