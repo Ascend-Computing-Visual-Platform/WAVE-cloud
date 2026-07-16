@@ -115,6 +115,19 @@ AUTODL_MAX_DATASET_BYTES=268435456
 
 此实现使用 FastAPI 进程内后台任务，适合当前本地联调。训练过程中不要关闭或 `--reload` 重启后端；生产环境应迁移到持久化任务队列。
 
+### 2026-07-17 真实验收记录
+
+使用 AutoDL RTX 4090-48G Pro 实例完成 1-epoch YOLO11n 目标检测训练：
+
+- 输入：8 张 320x320 合成图片、8 个 `square` 检测框，6 张训练、2 张验证。
+- 运行环境：Python 3.8.10、PyTorch 2.0.0+cu118、CUDA RTX 4090 48GB。
+- 状态链：`queued -> waiting_for_instance -> waiting_for_ssh -> uploading_dataset -> training -> completed`。
+- 训练日志包含 `Starting training for 1 epochs`、`1/1` 和 `wave_training_complete=true`。
+- 后端成功下载 `best.pt`、`last.pt`、`results.csv`、`args.yaml`；两个权重文件均约 5.4MB。
+- 实例训练后自动关机，人工 release 返回 `Success`，再次查询 AutoDL Pro 实例列表为 0。
+
+该验收只证明真实算力、数据、训练、日志、产物和资源回收链路可用；合成小数据集的 mAP 为 0，不用于证明模型精度。
+
 ### 导入一个小型 YOLO 数据集
 
 推荐准备 6 至 20 张图片，目录内容如下：
