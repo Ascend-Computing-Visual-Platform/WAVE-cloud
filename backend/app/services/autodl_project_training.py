@@ -479,9 +479,17 @@ subprocess.run(
 )
 from ultralytics import YOLO
 
+data_yaml = root / "dataset" / "data.yaml"
+data_yaml.write_text(
+    data_yaml.read_text().replace(
+        "path: .",
+        f"path: {{root / 'dataset'}}",
+        1,
+    )
+)
 model = YOLO("yolo11n.yaml")
 result = model.train(
-    data=str(root / "dataset" / "data.yaml"),
+    data=str(data_yaml),
     epochs={epochs},
     batch={guarded_batch},
     imgsz={imgsz},
