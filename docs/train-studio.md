@@ -217,7 +217,9 @@ WAVE_COMPUTE_PROVIDER_MODE=live
 AUTODL_ENABLE_REAL_CREATE=true
 ```
 
-并且 `AUTODL_TOKEN`、镜像 UUID、GPU 规格 UUID 等配置完整。创建成功后会话状态为 `starting`；当前不会自动轮询、关机、释放或同步训练结果。
+并且 `AUTODL_TOKEN`、镜像 UUID、GPU 规格 UUID 等配置完整。仅创建实例时，会话状态为 `starting`。
+
+启用 `AUTODL_PROJECT_TRAINING_ENABLED=true` 后，页面会每 3 秒轮询 ComputeSession，并展示 `queued`、`waiting_for_instance`、`uploading_dataset`、`training`、`completed`/`failed` 阶段，以及训练日志尾部和已下载产物。后端会在扣费创建前拒绝无效数据集；训练结束默认自动关机，但必须人工确认并释放实例。
 
 首次真实 GPU 联调和密钥配置见 [cloud-compute-integration.md](cloud-compute-integration.md)。
 

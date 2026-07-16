@@ -37,14 +37,14 @@ class AutoDLClient:
         return self._request(
             "GET",
             "/api/v1/dev/instance/pro/status",
-            json={"instance_uuid": instance_uuid},
+            params={"instance_uuid": instance_uuid},
         )
 
     def snapshot(self, instance_uuid: str) -> dict[str, Any]:
         return self._request(
             "GET",
             "/api/v1/dev/instance/pro/snapshot",
-            json={"instance_uuid": instance_uuid},
+            params={"instance_uuid": instance_uuid},
         )
 
     def power_on(
@@ -90,7 +90,12 @@ class AutoDLClient:
         )
 
     def _request(
-        self, method: str, path: str, *, json: dict[str, Any]
+        self,
+        method: str,
+        path: str,
+        *,
+        json: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         token = self.settings.autodl_token
         if not token:
@@ -100,7 +105,13 @@ class AutoDLClient:
         client = self._client or httpx.Client(timeout=30.0)
         close_client = self._client is None
         try:
-            response = client.request(method, url, headers=headers, json=json)
+            response = client.request(
+                method,
+                url,
+                headers=headers,
+                json=json,
+                params=params,
+            )
             response.raise_for_status()
             data = response.json()
         except httpx.HTTPError as exc:

@@ -226,6 +226,7 @@ export type ComputeProviderStatus = {
   mode: "simulation" | "live";
   live_execution_enabled: boolean;
   autodl_real_create_enabled: boolean;
+  autodl_project_training_enabled: boolean;
   providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 

@@ -14,7 +14,7 @@ coverage/
 htmlcov/
 .coverage
 .coverage.*
-.pytest-tmp-codex/
+**/.pytest-tmp-*/
 .tmp/
 .DS_Store
 *.key
