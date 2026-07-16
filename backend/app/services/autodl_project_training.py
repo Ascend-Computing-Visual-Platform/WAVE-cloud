@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import shlex
 import tempfile
 import time
 from typing import Any
@@ -313,6 +314,7 @@ def _train_over_ssh(
         finally:
             sftp.close()
 
+        python_executable = _resolve_remote_python(ssh)
         _update_session(
             session_id,
             stage="training",
@@ -321,7 +323,7 @@ def _train_over_ssh(
         script = _remote_training_script(remote_root, task_spec)
         encoded = base64.b64encode(script.encode("utf-8")).decode("ascii")
         command = (
-            'python -c "import base64;'
+            f'{shlex.quote(python_executable)} -c "import base64;'
             f"exec(compile(base64.b64decode('{encoded}'),"
             "'<wave-autodl-training>','exec'))\""
         )
@@ -334,6 +336,26 @@ def _train_over_ssh(
         return log_tail, artifacts
     finally:
         ssh.close()
+
+
+def _resolve_remote_python(ssh: Any) -> str:
+    command = (
+        "for candidate in "
+        "/root/miniconda3/bin/python "
+        "/root/miniconda3/envs/*/bin/python "
+        "/opt/conda/bin/python "
+        "/usr/local/bin/python3 "
+        "/usr/bin/python3; "
+        'do [ -x "$candidate" ] && printf "%s\\n" "$candidate" && exit 0; '
+        "done; exit 127"
+    )
+    output = _run_remote_command(ssh, command, timeout_seconds=30)
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if not lines or not lines[-1].startswith("/"):
+        raise AutoDLProjectTrainingError(
+            "AutoDL image does not expose a usable Python interpreter"
+        )
+    return lines[-1]
 
 
 def _connect_ssh_with_retry(
