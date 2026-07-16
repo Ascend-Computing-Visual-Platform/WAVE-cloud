@@ -65,6 +65,7 @@ Provider 返回的实例 ID、训练 job ID、控制台入口和状态快照可�
 WAVE_COMPUTE_PROVIDER_MODE=simulation
 AUTODL_ENABLE_REAL_CREATE=false
 AUTODL_SMOKE_TRAINING=false
+AUTODL_PROJECT_TRAINING_ENABLED=false
 ```
 
 该模式不应发送真实云资源请求。
@@ -86,6 +87,54 @@ AUTODL_ENABLE_REAL_CREATE=true
 ```
 
 此时 `/api/compute/sessions` 可能调用 AutoDL create。创建调用目前发生在 HTTP 请求线程中，不是异步队列；网络延迟或失败会直接影响请求。
+
+### 网页项目数据集真实训练
+
+真实创建之外，再显式设置：
+
+```env
+AUTODL_PROJECT_TRAINING_ENABLED=true
+AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true
+AUTODL_SSH_WAIT_SECONDS=300
+AUTODL_TRAINING_TIMEOUT_SECONDS=1800
+AUTODL_MAX_DATASET_IMAGES=100
+AUTODL_MAX_DATASET_BYTES=268435456
+```
+
+完整顺序：
+
+1. `/api/compute/sessions` 在任何付费 create 之前读取当前用户的 Dataset，要求 YOLO 目标检测且至少 2 张已完成矩形框标注的图片。
+2. 后端把项目图片和 AnnotationTask 转成 YOLO `images/`、`labels/`、`data.yaml` 压缩包；没有验证集时固定留出 1 张作为验证集。
+3. AutoDL 返回实例 ID 后，ComputeSession 为 `starting`，后台任务轮询 Pro API status/snapshot。
+4. SSH 可用后，通过 SFTP 上传压缩包，在实例中安装 Ultralytics，并以 YOLO11n、1 至 3 epochs、单卡执行测试训练。
+5. 页面每 3 秒读取 ComputeSession，显示阶段、说明和最终日志尾部。
+6. `best.pt`、`last.pt`、`results.csv`、`args.yaml` 下载到 `DATA_DIR/artifacts/autodl/<session_id>/`，路径写入 `provider_payload.training.artifacts`。
+7. 训练成功或失败后默认调用 power_off。为避免误删数据，release 仍需人工执行。
+
+此实现使用 FastAPI 进程内后台任务，适合当前本地联调。训练过程中不要关闭或 `--reload` 重启后端；生产环境应迁移到持久化任务队列。
+
+### 导入一个小型 YOLO 数据集
+
+推荐准备 6 至 20 张图片，目录内容如下：
+
+```text
+tiny-drone/
+  classes.txt
+  image01.jpg
+  image01.txt
+  image02.jpg
+  image02.txt
+```
+
+`classes.txt` 每行一个类别，例如 `drone`。每个同名 `.txt` 使用标准 YOLO 检测格式：
+
+```text
+0 0.50 0.50 0.25 0.20
+```
+
+五列依次为类别编号、框中心 x/y、框宽/高，后四项都归一化到 0 至 1。进入项目“上传”页面后，同时选择图片、同名 `.txt` 和 `classes.txt`；上传完成后到“数据”或“标注”页面确认至少 2 张图片显示标注框，再进入“训练”页面。
+
+测试配置建议：任务选“目标检测”、模型选 YOLO11、epochs=2、batch=4、imgsz=320、AutoDL RTX 4090-48G、最长 1 小时。点击创建算力会话前确认页面真实接入状态为 live、真实创建开关为 true，且项目数据集 ID 已自动填入 TaskSpec。
 
 ## AutoDL
 

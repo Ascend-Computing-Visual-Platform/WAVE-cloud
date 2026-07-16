@@ -130,6 +130,12 @@ class Settings(BaseSettings):
     autodl_api_base: str = "https://api.autodl.com"
     autodl_enable_real_create: bool = False
     autodl_smoke_training: bool = False
+    autodl_project_training_enabled: bool = False
+    autodl_auto_power_off_after_training: bool = True
+    autodl_ssh_wait_seconds: int = 300
+    autodl_training_timeout_seconds: int = 1800
+    autodl_max_dataset_images: int = 100
+    autodl_max_dataset_bytes: int = 256 * 1024 * 1024
     autodl_token: str | None = None
     autodl_default_data_centers: str | None = None
     autodl_image_uuid: str | None = None

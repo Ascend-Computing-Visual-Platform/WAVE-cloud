@@ -61,6 +61,7 @@ def compute_provider_status(
         "mode": mode,
         "live_execution_enabled": mode == "live",
         "autodl_real_create_enabled": s.autodl_enable_real_create,
+        "autodl_project_training_enabled": s.autodl_project_training_enabled,
         "providers": providers,
     }
 
@@ -211,9 +212,13 @@ def autodl_create_payload(
         "image_uuid": _autodl_image_uuid(task_spec, s) or "<missing>",
         "cuda_v_from": 118,
         "instance_name": _job_display_name(task_spec),
-        "start_command": _linux_train_command(
-            task_spec,
-            smoke_training=s.autodl_smoke_training,
+        "start_command": (
+            "mkdir -p /root/wave-runs"
+            if s.autodl_project_training_enabled
+            else _linux_train_command(
+                task_spec,
+                smoke_training=s.autodl_smoke_training,
+            )
         ),
     }
     data_centers = _csv(s.autodl_default_data_centers)

@@ -6,6 +6,7 @@ import {
   generateDryRun,
   getComputeAccount,
   getComputeProviderStatus,
+  getComputeSession,
   grantMockBalance,
   listComputeSkus,
   listTaskTemplates,
@@ -155,6 +156,27 @@ export function TrainStudioPanel({
       }
     })();
   }, [form.computeChip]);
+
+  useEffect(() => {
+    const sessionId = computeSession?.id;
+    const status = computeSession?.status;
+    if (!sessionId || !["starting", "running"].includes(status ?? "")) return;
+
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const latest = await getComputeSession(sessionId);
+        if (!cancelled) setComputeSession(latest);
+      } catch (err) {
+        if (!cancelled) setError(apiErrorMessage(err));
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [computeSession?.id, computeSession?.status]);
 
   useEffect(() => {
     if (!project) return;
@@ -381,6 +403,8 @@ export function TrainStudioPanel({
       setBusy(null);
     }
   }
+
+  const computeTraining = readComputeTraining(computeSession);
 
   return (
     <div
@@ -850,7 +874,7 @@ export function TrainStudioPanel({
                     onClick={() => void startComputeSession()}
                     disabled={
                       busy === "start-compute" ||
-                      computeSession?.status === "running" ||
+                      ["starting", "running"].includes(computeSession?.status ?? "") ||
                       (form.marketProvider === "autodl" &&
                         computeProviderStatus?.mode === "live" &&
                         !computeProviderStatus.autodl_real_create_enabled)
@@ -972,6 +996,30 @@ export function TrainStudioPanel({
                   <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
                     {t("computeSessionNote")}
                   </div>
+                  {computeTraining ? (
+                    <div className="space-y-2 rounded-md border border-[var(--outline-variant)] p-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+                        <span>训练阶段</span>
+                        <span className="text-foreground">{computeTraining.stage ?? "--"}</span>
+                        <span>进度</span>
+                        <span className="text-foreground">{computeTraining.message ?? "--"}</span>
+                      </div>
+                      {computeTraining.logTail ? (
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-950 p-3 text-[11px] text-zinc-100">
+                          {computeTraining.logTail}
+                        </pre>
+                      ) : null}
+                      {computeTraining.artifacts.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {computeTraining.artifacts.map((artifact) => (
+                            <span key={artifact.path || artifact.name} className={artifactClass}>
+                              {artifact.name || artifact.path}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </Panel>
             ) : null}
@@ -1186,7 +1234,8 @@ function renderProviderReadiness(
     : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
   const createState =
     provider === "autodl"
-      ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}`
+      ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}` +
+        ` / AUTODL_PROJECT_TRAINING_ENABLED=${status.autodl_project_training_enabled}`
       : "";
   return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode}${createState} / ${state}`;
 }
@@ -1214,6 +1263,35 @@ function renderYoloCheck(check: YoloDatasetCheck | null) {
       ))}
     </div>
   );
+}
+
+type ComputeTrainingView = {
+  stage?: string;
+  message?: string;
+  logTail?: string;
+  artifacts: Array<{ name?: string; path?: string }>;
+};
+
+function readComputeTraining(session: ComputeSession | null): ComputeTrainingView | null {
+  if (!session) return null;
+  const value = session.provider_payload.training;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const training = value as Record<string, unknown>;
+  const rawArtifacts = Array.isArray(training.artifacts) ? training.artifacts : [];
+  const artifacts = rawArtifacts.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const artifact = item as Record<string, unknown>;
+    return [{
+      name: typeof artifact.name === "string" ? artifact.name : undefined,
+      path: typeof artifact.path === "string" ? artifact.path : undefined,
+    }];
+  });
+  return {
+    stage: typeof training.stage === "string" ? training.stage : undefined,
+    message: typeof training.message === "string" ? training.message : undefined,
+    logTail: typeof training.log_tail === "string" ? training.log_tail : undefined,
+    artifacts,
+  };
 }
 
 const primaryButton =

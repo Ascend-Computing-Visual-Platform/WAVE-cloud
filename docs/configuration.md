@@ -128,6 +128,12 @@ WAVE_COMPUTE_PROVIDER_MODE=simulation
 AUTODL_API_BASE=https://api.autodl.com
 AUTODL_ENABLE_REAL_CREATE=false
 AUTODL_SMOKE_TRAINING=false
+AUTODL_PROJECT_TRAINING_ENABLED=false
+AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true
+AUTODL_SSH_WAIT_SECONDS=300
+AUTODL_TRAINING_TIMEOUT_SECONDS=1800
+AUTODL_MAX_DATASET_IMAGES=100
+AUTODL_MAX_DATASET_BYTES=268435456
 AUTODL_TOKEN=
 AUTODL_DEFAULT_DATA_CENTERS=
 AUTODL_IMAGE_UUID=
@@ -155,6 +161,7 @@ ALIYUN_ACR_IMAGE=
 - `WAVE_COMPUTE_PROVIDER_MODE=simulation`
 - `AUTODL_ENABLE_REAL_CREATE=false`
 - `AUTODL_SMOKE_TRAINING=false`
+- `AUTODL_PROJECT_TRAINING_ENABLED=false`
 
 只有明确进行真实联调时才临时打开开关，完成后应立即关闭。
 
@@ -164,8 +171,11 @@ AutoDL 真实联调边界：
 - `AUTODL_GPU_SPEC_UUID_*` 按所选 SKU 的 GPU 型号读取。公开规格默认值为：3090-48G=`v-48g-350w`、4080(S)-32G=`v-32g-p`、4090-48G=`v-48g`、5090-32G=`5090-p`、H800-80G=`h800`、RTX PRO 6000-96G=`pro6000-p`、RTX 4090D=`4090D`。
 - AutoDL Pro API 当前未公开 RTX 3080 和 RTX 5090D 的规格 ID，因此这两项在 AutoDL 前端选项中标记为不可用；不要虚构 UUID。其他 Provider 的同名芯片不受此限制。
 - `AUTODL_ENABLE_REAL_CREATE=true` 允许 `/api/compute/sessions` 真实创建实例，也允许 `/api/compute/autodl/instances/{instance_uuid}/power-on` 开机，可能产生费用。
+- `AUTODL_PROJECT_TRAINING_ENABLED=true` 会在扣费创建前校验并导出当前网页项目数据集，实例 SSH 就绪后上传 YOLO 数据、执行受限测试训练，并将阶段、日志尾部和产物路径写回 ComputeSession。
+- 项目测试训练当前仅支持 YOLO 目标检测，要求 2 至 100 张已完成矩形框标注的图片；远程训练强制使用 YOLO11n、最多 3 epochs、单卡，避免误发长任务。
+- `AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true` 会在训练成功或失败后尝试关机，但不会释放实例。确认产物已下载后再人工释放。
 - `/api/compute/autodl/instances`、`/images/private`、`/status`、`/snapshot` 可用于人工联调；snapshot 响应会对 password、token、secret 等字段递归脱敏。
-- 真实联调结束后应关机并释放实例，然后关闭 `AUTODL_ENABLE_REAL_CREATE` 和 `AUTODL_SMOKE_TRAINING`。
+- 真实联调结束后应确认实例已关机并释放，然后关闭所有 `AUTODL_*_TRAINING` 和真实创建开关。
 
 ### Training Agent
 

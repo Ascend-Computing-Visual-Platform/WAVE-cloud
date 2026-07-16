@@ -115,3 +115,9 @@ export async function createComputeSession(body: {
     }),
   );
 }
+
+export async function getComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeSession>>(`/compute/sessions/${sessionId}`),
+  );
+}

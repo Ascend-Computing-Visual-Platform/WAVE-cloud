@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -43,6 +44,12 @@ from app.services.compute_providers.autodl import (
     AutoDLClient,
     AutoDLError,
     redact_autodl_snapshot,
+)
+from app.services.autodl_project_training import (
+    AutoDLProjectTrainingError,
+    PreparedAutoDLDataset,
+    prepare_autodl_yolo_dataset,
+    run_autodl_project_training,
 )
 
 router = APIRouter()
@@ -205,6 +212,7 @@ def quote_compute_session(
 @router.post("/sessions")
 def create_compute_session(
     body: ComputeSessionCreate,
+    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
@@ -237,6 +245,25 @@ def create_compute_session(
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
+    settings = get_settings()
+    prepared_dataset: PreparedAutoDLDataset | None = None
+    project_training_enabled = (
+        sku.provider == "autodl"
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and settings.autodl_enable_real_create
+        and settings.autodl_project_training_enabled
+    )
+    if project_training_enabled:
+        try:
+            prepared_dataset = prepare_autodl_yolo_dataset(
+                db,
+                user.id,
+                body.task_spec,
+                settings,
+            )
+        except AutoDLProjectTrainingError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     provider_payload = build_live_provider_payload(
         provider=sku.provider,
         sku=sku,
@@ -246,7 +273,12 @@ def create_compute_session(
     instance_id = f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}"
     status = "running"
     if sku.provider == "autodl":
-        live_result = _maybe_create_autodl_instance(sku, body.task_spec)
+        try:
+            live_result = _maybe_create_autodl_instance(sku, body.task_spec)
+        except Exception:
+            if prepared_dataset:
+                Path(prepared_dataset.archive_path).unlink(missing_ok=True)
+            raise
         if live_result is not None:
             instance_id = live_result["instance_id"]
             status = "starting"
@@ -257,6 +289,19 @@ def create_compute_session(
                 "autodl_response": live_result["response"],
                 "next_step": "AutoDL 实例创建请求已提交，后续应轮询 status/snapshot 并同步训练日志。",
             }
+
+    if prepared_dataset:
+        provider_payload["training"] = {
+            "mode": "project_dataset_yolo_test",
+            "stage": "queued",
+            "message": "Dataset validated; waiting for background dispatch",
+            "dataset": prepared_dataset.summary(),
+            "guardrails": {
+                "epochs_max": 3,
+                "model": "yolo11n.pt",
+                "auto_power_off": settings.autodl_auto_power_off_after_training,
+            },
+        }
 
     account.frozen_cents += hold_cents
     session = ComputeSession(
@@ -296,6 +341,13 @@ def create_compute_session(
     )
     db.commit()
     db.refresh(session)
+    if prepared_dataset:
+        background_tasks.add_task(
+            run_autodl_project_training,
+            session.id,
+            prepared_dataset.archive_path,
+            body.task_spec.model_dump(mode="json"),
+        )
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
