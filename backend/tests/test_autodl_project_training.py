@@ -14,6 +14,7 @@ from app.schemas.task_spec import TaskSpec
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
     _connect_ssh_with_retry,
+    _resolve_remote_python,
     prepare_autodl_yolo_dataset,
 )
 from app.services.compute_providers.autodl import AutoDLClient
@@ -183,3 +184,14 @@ def test_connect_ssh_retries_until_port_is_ready(
     assert attempts[0].closed is True
     assert attempts[1].closed is True
     assert attempts[2].closed is False
+
+
+def test_resolve_remote_python_uses_discovered_absolute_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.services.autodl_project_training._run_remote_command",
+        lambda *args, **kwargs: "/root/miniconda3/bin/python\n",
+    )
+
+    assert _resolve_remote_python(object()) == "/root/miniconda3/bin/python"

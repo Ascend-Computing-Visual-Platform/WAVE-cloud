@@ -107,7 +107,7 @@ AUTODL_MAX_DATASET_BYTES=268435456
 2. 后端把项目图片和 AnnotationTask 转成 YOLO `images/`、`labels/`、`data.yaml` 压缩包；没有验证集时固定留出 1 张作为验证集。
 3. AutoDL 返回实例 ID 后，ComputeSession 为 `starting`，后台任务轮询 Pro API status/snapshot。
 4. snapshot 返回连接信息后仍会重试 SSH 端口最多 `AUTODL_SSH_WAIT_SECONDS`，避免实例显示 running 但 SSH 尚未监听时误判失败。
-5. SSH 可用后，通过 SFTP 上传压缩包，在实例中安装 Ultralytics，并以 YOLO11n、1 至 3 epochs、单卡执行测试训练。
+5. SSH 可用后，通过 SFTP 上传压缩包；后端自动探测 Miniconda、Conda 环境或系统 `python3` 的绝对路径，再安装 Ultralytics，并以 YOLO11n、1 至 3 epochs、单卡执行测试训练。
 6. 页面每 3 秒读取 ComputeSession，显示阶段、说明和最终日志尾部。
 7. `best.pt`、`last.pt`、`results.csv`、`args.yaml` 下载到 `DATA_DIR/artifacts/autodl/<session_id>/`，路径写入 `provider_payload.training.artifacts`。
 8. 训练成功或失败后默认调用 power_off。为避免误删数据，release 仍需人工执行。
