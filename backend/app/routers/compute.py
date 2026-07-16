@@ -298,7 +298,7 @@ def create_compute_session(
             "dataset": prepared_dataset.summary(),
             "guardrails": {
                 "epochs_max": 3,
-                "model": "yolo11n.pt",
+                "model": "yolo11n.yaml",
                 "auto_power_off": settings.autodl_auto_power_off_after_training,
             },
         }

@@ -107,10 +107,11 @@ AUTODL_MAX_DATASET_BYTES=268435456
 2. 后端把项目图片和 AnnotationTask 转成 YOLO `images/`、`labels/`、`data.yaml` 压缩包；没有验证集时固定留出 1 张作为验证集。
 3. AutoDL 返回实例 ID 后，ComputeSession 为 `starting`，后台任务轮询 Pro API status/snapshot。
 4. snapshot 返回连接信息后仍会重试 SSH 端口最多 `AUTODL_SSH_WAIT_SECONDS`，避免实例显示 running 但 SSH 尚未监听时误判失败。
-5. SSH 可用后，通过 SFTP 上传压缩包；后端自动探测 Miniconda、Conda 环境或系统 `python3` 的绝对路径，再安装 Ultralytics，并以 YOLO11n、1 至 3 epochs、单卡执行测试训练。
+5. SSH 可用后，通过 SFTP 上传压缩包；后端自动探测 Miniconda、Conda 环境或系统 `python3` 的绝对路径，通过清华 PyPI 镜像限时安装固定版本 Ultralytics，并从 `yolo11n.yaml` 随机初始化，避免等待 GitHub 预训练权重。
 6. 页面每 3 秒读取 ComputeSession，显示阶段、说明和最终日志尾部。
 7. `best.pt`、`last.pt`、`results.csv`、`args.yaml` 下载到 `DATA_DIR/artifacts/autodl/<session_id>/`，路径写入 `provider_payload.training.artifacts`。
-8. 训练成功或失败后默认调用 power_off。为避免误删数据，release 仍需人工执行。
+8. 独立看门线程从后台任务开始即计时，到 `AUTODL_TRAINING_TIMEOUT_SECONDS` 会直接调用 AutoDL power_off，不依赖 SSH 命令自行退出。
+9. 训练成功或失败后默认调用 power_off。为避免误删数据，release 仍需人工执行。
 
 此实现使用 FastAPI 进程内后台任务，适合当前本地联调。训练过程中不要关闭或 `--reload` 重启后端；生产环境应迁移到持久化任务队列。
 

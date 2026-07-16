@@ -14,6 +14,8 @@ from app.schemas.task_spec import TaskSpec
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
     _connect_ssh_with_retry,
+    _power_off_after_deadline,
+    _remote_training_script,
     _resolve_remote_python,
     prepare_autodl_yolo_dataset,
 )
@@ -195,3 +197,63 @@ def test_resolve_remote_python_uses_discovered_absolute_path(
     )
 
     assert _resolve_remote_python(object()) == "/root/miniconda3/bin/python"
+
+
+def test_remote_training_script_avoids_pretrained_download() -> None:
+    task_spec = TaskSpec(
+        task_type="detect",
+        dataset={"id": "dataset-test", "format": "yolo"},
+        model={"name": "yolov11"},
+        train={"epochs": 3, "batch": 4, "imgsz": 320},
+    )
+
+    script = _remote_training_script("/root/wave-runs/test", task_spec)
+
+    assert 'YOLO("yolo11n.yaml")' in script
+    assert "ultralytics==8.3.40" in script
+    assert "pypi.tuna.tsinghua.edu.cn" in script
+    assert "timeout=600" in script
+    assert "yolo11n.pt" not in script
+
+
+def test_watchdog_powers_off_when_deadline_expires(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    updates: list[dict[str, object]] = []
+
+    class ExpiredEvent:
+        def wait(self, timeout: float) -> bool:
+            assert timeout == 60
+            return False
+
+    class FakeAutoDLClient:
+        def __init__(self, settings: object) -> None:
+            _ = settings
+
+        def power_off(self, instance_uuid: str) -> dict[str, object]:
+            assert instance_uuid == "pro-test"
+            return {"code": "Success"}
+
+    monkeypatch.setattr(
+        "app.services.autodl_project_training.AutoDLClient",
+        FakeAutoDLClient,
+    )
+    monkeypatch.setattr(
+        "app.services.autodl_project_training._update_session",
+        lambda session_id, **kwargs: updates.append(
+            {"session_id": session_id, **kwargs}
+        ),
+    )
+
+    _power_off_after_deadline(
+        ExpiredEvent(),  # type: ignore[arg-type]
+        "pro-test",
+        "session-test",
+        60,
+    )
+
+    assert updates[0]["stage"] == "stopping"
+    assert updates[0]["watchdog_power_off"] == {
+        "code": "Success",
+        "timeout_seconds": 60,
+    }

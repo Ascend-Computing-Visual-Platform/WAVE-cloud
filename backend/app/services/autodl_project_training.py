@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shlex
 import tempfile
+from threading import Event, Thread
 import time
 from typing import Any
 import zipfile
@@ -196,6 +197,19 @@ def run_autodl_project_training(
     settings = get_settings()
     instance_uuid = _session_instance_uuid(session_id)
     client = AutoDLClient(settings)
+    watchdog_stop = Event()
+    watchdog = Thread(
+        target=_power_off_after_deadline,
+        args=(
+            watchdog_stop,
+            instance_uuid,
+            session_id,
+            settings.autodl_training_timeout_seconds,
+        ),
+        daemon=True,
+        name=f"autodl-watchdog-{session_id[:8]}",
+    )
+    watchdog.start()
     powered_off: dict[str, Any] | None = None
     try:
         task_spec = TaskSpec.model_validate(task_spec_payload)
@@ -239,6 +253,7 @@ def run_autodl_project_training(
             message=_safe_error(exc),
         )
     finally:
+        watchdog_stop.set()
         Path(archive_path).unlink(missing_ok=True)
         if settings.autodl_auto_power_off_after_training:
             try:
@@ -249,6 +264,34 @@ def run_autodl_project_training(
                 session_id,
                 auto_power_off=powered_off,
             )
+
+
+def _power_off_after_deadline(
+    stop_event: Event,
+    instance_uuid: str,
+    session_id: str,
+    timeout_seconds: int,
+) -> None:
+    if stop_event.wait(max(60, timeout_seconds)):
+        return
+    try:
+        response = AutoDLClient(get_settings()).power_off(instance_uuid)
+        result: dict[str, Any] = {
+            "code": response.get("code"),
+            "timeout_seconds": timeout_seconds,
+        }
+    except AutoDLError as exc:
+        result = {
+            "code": "PowerOffFailed",
+            "timeout_seconds": timeout_seconds,
+            "message": _safe_error(exc),
+        }
+    _update_session(
+        session_id,
+        stage="stopping",
+        message=f"Hard {timeout_seconds}-second deadline reached; powering off",
+        watchdog_power_off=result,
+    )
 
 
 def _wait_for_ssh(
@@ -423,13 +466,20 @@ subprocess.run(
         "pip",
         "install",
         "--disable-pip-version-check",
-        "ultralytics>=8.3,<9",
+        "--index-url",
+        "https://pypi.tuna.tsinghua.edu.cn/simple",
+        "--timeout",
+        "60",
+        "--retries",
+        "2",
+        "ultralytics==8.3.40",
     ],
     check=True,
+    timeout=600,
 )
 from ultralytics import YOLO
 
-model = YOLO("yolo11n.pt")
+model = YOLO("yolo11n.yaml")
 result = model.train(
     data=str(root / "dataset" / "data.yaml"),
     epochs={epochs},
@@ -471,9 +521,10 @@ def _run_remote_command(
         if channel.exit_status_ready():
             break
         if time.monotonic() >= deadline:
+            text = b"".join(output).decode("utf-8", errors="replace")
             channel.close()
             raise AutoDLProjectTrainingError(
-                f"Remote command exceeded {timeout_seconds} seconds"
+                f"Remote command exceeded {timeout_seconds} seconds: " f"{text[-4000:]}"
             )
         time.sleep(0.25)
     while channel.recv_ready():
