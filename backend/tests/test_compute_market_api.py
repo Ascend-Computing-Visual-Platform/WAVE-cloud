@@ -220,7 +220,7 @@ def test_compute_provider_status_reports_missing_live_config_without_secrets(
     data = res.json()["data"]
     assert data["mode"] == "simulation"
     assert data["live_execution_enabled"] is False
-    assert set(data["providers"]) == {"autodl", "huawei_cloud", "aliyun_cloud"}
+    assert set(data["providers"]) == {"autodl", "huawei_cloud"}
     assert "AUTODL_TOKEN" in data["providers"]["autodl"]["missing"]
     assert "autodl-secret-token" not in str(data)
 

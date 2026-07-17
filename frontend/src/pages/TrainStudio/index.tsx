@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   createComputeSession,
@@ -13,6 +13,7 @@ import {
   listTaskTemplates,
   previewPipeline,
   quoteCompute,
+  refreshJobStatus,
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
@@ -66,6 +67,8 @@ import {
 
 const TASK_ORDER: TaskType[] = ["classify", "detect", "track", "segment"];
 const EXPORT_ORDER: ExportFormat[] = ["torchscript", "onnx", "tensorrt", "ascend_om"];
+const POLL_INTERVAL_MS = 10_000;
+const TERMINAL_JOB_STATUSES = new Set(["succeeded", "failed", "stopped"]);
 
 export type TrainStudioVersionOption = {
   id: string;
@@ -119,6 +122,77 @@ export function TrainStudioPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // ---- cloud job polling ----
+  const [pollingActive, setPollingActive] = useState(false);
+  const [pollingMeta, setPollingMeta] = useState<{
+    remoteStatus?: string;
+    syncMode?: string;
+    pollErrors?: string[];
+  }>({});
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const jobIdRef = useRef(createdJob?.id);
+
+  // Keep jobIdRef in sync so interval callback never reads stale closure
+  useEffect(() => {
+    jobIdRef.current = createdJob?.id;
+  }, [createdJob?.id]);
+
+  // Manage polling interval lifecycle
+  useEffect(() => {
+    cleanupPolling();
+
+    const shouldPoll =
+      createdJob &&
+      createdJob.mode === "cloud" &&
+      createdJob.id &&
+      !TERMINAL_JOB_STATUSES.has(createdJob.status);
+
+    if (!shouldPoll) {
+      return;
+    }
+
+    // Seed initial meta before first tick
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPollingMeta({ remoteStatus: createdJob.status, syncMode: "polling" });
+
+    pollRef.current = setInterval(() => {
+      const jobId = jobIdRef.current;
+      if (!jobId) return;
+
+      void (async () => {
+        try {
+          const refresh = await refreshJobStatus(jobId);
+          setCreatedJob(refresh.job);
+          setPollingActive(true);
+          setPollingMeta({
+            remoteStatus: refresh.remote_status,
+            syncMode: refresh.mode,
+            pollErrors: refresh.errors?.length ? refresh.errors : undefined,
+          });
+          if (TERMINAL_JOB_STATUSES.has(refresh.job.status)) {
+            cleanupPolling();
+          }
+        } catch {
+          // Keep polling on transient errors
+        }
+      })();
+    }, POLL_INTERVAL_MS);
+
+    return cleanupPolling;
+
+    function cleanupPolling() {
+      if (pollRef.current !== null) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      setPollingActive(false);
+      setPollingMeta((prev) =>
+        prev.remoteStatus ? { remoteStatus: prev.remoteStatus, syncMode: prev.syncMode } : {},
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createdJob?.id, createdJob?.mode, createdJob?.status]);
 
   useEffect(() => {
     void (async () => {
@@ -1136,13 +1210,57 @@ export function TrainStudioPanel({
                     <span>ID</span>
                     <span className="break-all text-foreground">{createdJob.id}</span>
                     <span>{t("jobStatus")}</span>
-                    <span className="text-foreground">{createdJob.status}</span>
+                    <span className="text-foreground">
+                      {createdJob.status}
+                      {pollingActive ? (
+                        <span className="ml-1 inline-block size-2 rounded-full bg-amber-400 align-middle" />
+                      ) : null}
+                    </span>
                     <span>{t("jobMode")}</span>
                     <span className="text-foreground">{createdJob.mode}</span>
+                    {createdJob.remote_job_id ? (
+                      <>
+                        <span>Provider ID</span>
+                        <span className="break-all font-mono text-foreground">
+                          {createdJob.remote_job_id}
+                        </span>
+                      </>
+                    ) : null}
+                    {createdJob.accelerator ? (
+                      <>
+                        <span>Accelerator</span>
+                        <span className="text-foreground">{createdJob.accelerator}</span>
+                      </>
+                    ) : null}
                   </div>
-                  <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
-                    {t("createdJobNextStep")}
-                  </div>
+                  {pollingActive ? (
+                    <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                      {t("syncingCloudStatus", {
+                        defaultValue: `正在同步云状态... (${pollingMeta.remoteStatus || createdJob.status}, ${pollingMeta.syncMode || "polling"})`,
+                      })}
+                    </div>
+                  ) : createdJob.mode === "cloud" && TERMINAL_JOB_STATUSES.has(createdJob.status) ? (
+                    <div className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700 dark:bg-green-950 dark:text-green-300">
+                      {createdJob.status === "succeeded"
+                        ? t("cloudJobSucceeded", { defaultValue: "云作业已完成，状态同步结束。" })
+                        : t("cloudJobTerminal", { defaultValue: `云作业已结束: ${createdJob.status}` })}
+                    </div>
+                  ) : createdJob.mode === "cloud" ? (
+                    <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                      {t("cloudJobQueuedNote", { defaultValue: "云作业已排队，将在下一轮轮询中同步状态。" })}
+                    </div>
+                  ) : (
+                    <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                      {pollingMeta.syncMode === "simulation"
+                        ? t("simulatedJobNote", { defaultValue: "模拟模式 — 任务未在真实云平台运行。设置 WAVE_COMPUTE_PROVIDER_MODE=live 启用真实提交。" })
+                        : t("createdJobNextStep")}
+                    </div>
+                  )}
+                  {pollingMeta.pollErrors?.length ? (
+                    <div className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
+                      {pollingMeta.pollErrors.join("; ")}
+                    </div>
+                  ) : null}
                 </div>
               </Panel>
             ) : null}

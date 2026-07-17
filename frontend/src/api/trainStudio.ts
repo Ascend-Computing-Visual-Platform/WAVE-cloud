@@ -1,5 +1,5 @@
 import { api, unwrapApi } from "@/api/client";
-import type { ApiEnvelope } from "@/types/api";
+import type { ApiEnvelope, JobItem } from "@/types/api";
 import type {
   AutoDLWalletBalance,
   BillingAccount,
@@ -126,5 +126,32 @@ export async function createComputeSession(body: {
 export async function getComputeSession(sessionId: string): Promise<ComputeSession> {
   return unwrapApi(
     api.get<ApiEnvelope<ComputeSession>>(`/compute/sessions/${sessionId}`),
+  );
+}
+
+/** Phase 3: 轮询云 Provider 真实作业状态。
+ *
+ * 仅 cloud 模式任务可用；返回同步后的 job 与 remote status。
+ * 前端应在云作业提交后周期性调用此端点（如每 10s），直到状态变为终态。
+ */
+export async function refreshJobStatus(jobId: string): Promise<{
+  job: JobItem;
+  synced: boolean;
+  remote_status: string;
+  provider: string;
+  mode: string;
+  warnings: string[];
+  errors: string[];
+}> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{
+      job: JobItem;
+      synced: boolean;
+      remote_status: string;
+      provider: string;
+      mode: string;
+      warnings: string[];
+      errors: string[];
+    }>>(`/jobs/${jobId}/refresh`),
   );
 }

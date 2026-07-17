@@ -17,6 +17,9 @@ ComputeChip = Literal[
     "H800",
     "RTX PRO 6000",
     "RTX 4090D",
+    "Ascend 910B",
+    "Ascend 910B2",
+    "Ascend 310P",
 ]
 
 

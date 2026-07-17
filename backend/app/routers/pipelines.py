@@ -11,12 +11,12 @@ from app.db_models import TrainingJob, User
 from app.dependencies import get_current_user
 from app.schemas.task_spec import TaskSpec
 from app.services import jobs as jobs_service
-from app.services.compute_providers import build_dry_run_command
+from app.services.compute_providers import build_dry_run_command, submit_job
 from app.services.pipeline_templates import build_pipeline_preview
 
 router = APIRouter()
 
-CLOUD_PROVIDERS = {"huawei_modelarts", "aliyun_pai"}
+CLOUD_PROVIDERS = {"huawei_modelarts"}
 
 
 @router.post("/pipelines/preview")
@@ -49,11 +49,58 @@ def create_pipeline_job(
     command = build_dry_run_command(body)
     provider = body.compute.provider
     mode = "cloud" if provider in CLOUD_PROVIDERS else "local"
+
+    # Phase 2: 云 Provider 真实提交
+    remote_job_id: str | None = None
+    accelerator: str | None = None
+    submit_result: dict | None = None
+    warnings = _pipeline_job_warnings(body)
+    job_name = _job_name(body)
+
+    if provider in CLOUD_PROVIDERS:
+        # 构建云提交 payload
+        from app.services.compute_providers.huawei_modelarts import (
+            build_modelarts_payload,
+        )
+
+        job_spec = build_modelarts_payload(body, job_name=job_name)
+
+        # 通过 registry 提交 (模拟模式/真实模式自动分发)
+        result = submit_job(provider, job_spec)
+        remote_job_id = result.remote_job_id
+        accelerator = result.accelerator
+        submit_result = result.data
+
+        if not result.ok and result.errors:
+            warnings.append(f"云提交受阻: {'; '.join(result.errors)}")
+        if result.warnings:
+            warnings.extend(result.warnings)
+        if result.mode == "simulation":
+            warnings.append(
+                f"当前为模拟模式; 设置 WAVE_COMPUTE_PROVIDER_MODE=live 可启用真实 {provider} 提交。"
+            )
+        elif result.mode == "live_preflight":
+            warnings.append(
+                f"真实模式已启用，但 {provider} 凭证未完整配置; 作业已排队等待配置就绪。"
+            )
+        elif result.mode == "live" and result.ok:
+            # 真实提交成功时移除此 warning
+            warnings = [
+                w
+                for w in warnings
+                if "尚未调用" not in w and "只保存提交 payload" not in w
+            ]
+            warnings.append(
+                f"真实 {provider} 作业已提交: {remote_job_id}，后续将轮询同步状态。"
+            )
+
     job = TrainingJob(
         owner_id=user.id,
-        name=_job_name(body),
+        name=job_name,
         mode=mode,
         status="queued",
+        remote_job_id=remote_job_id,
+        accelerator=accelerator,
         db_meta_version="meta-1",
         config_json=json.dumps(
             {
@@ -61,7 +108,8 @@ def create_pipeline_job(
                 "task_spec": body.model_dump(mode="json"),
                 "pipeline_preview": preview.model_dump(mode="json"),
                 "dry_run": command.model_dump(mode="json"),
-                "warnings": _pipeline_job_warnings(body),
+                "submit_result": submit_result,
+                "warnings": warnings,
             },
             ensure_ascii=False,
         ),
@@ -75,7 +123,9 @@ def create_pipeline_job(
             "job": jobs_service.job_to_dict(job),
             "pipeline": preview.model_dump(),
             "dry_run": command.model_dump(),
-            "warnings": _pipeline_job_warnings(body),
+            "warnings": warnings,
+            "remote_job_id": remote_job_id,
+            "accelerator": accelerator,
         },
     }
 
@@ -92,7 +142,7 @@ def _pipeline_job_warnings(task_spec: TaskSpec) -> list[str]:
     ]
     if task_spec.compute.provider in CLOUD_PROVIDERS:
         warnings.append(
-            "云端 provider 当前只保存提交 payload 与任务配置，尚未调用 ModelArts/PAI API。"
+            "云端 provider 当前只保存提交 payload 与任务配置，尚未调用 ModelArts API。"
         )
     if any(format_ != "onnx" for format_ in task_spec.export.formats):
         warnings.append(
