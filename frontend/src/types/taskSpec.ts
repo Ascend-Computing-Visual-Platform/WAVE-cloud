@@ -5,8 +5,7 @@ export type DatasetFormat = "imagefolder" | "yolo" | "coco" | "coco-seg" | "mot"
 export type ComputeProviderName =
   | "local_docker"
   | "ssh_gpu"
-  | "huawei_modelarts"
-  | "aliyun_pai";
+  | "huawei_modelarts";
 export type ComputeMarketProvider = "autodl" | "huawei_cloud" | "aliyun_cloud";
 export type ComputeChip =
   | "RTX 3080"
@@ -17,7 +16,10 @@ export type ComputeChip =
   | "RTX 5090D"
   | "H800"
   | "RTX PRO 6000"
-  | "RTX 4090D";
+  | "RTX 4090D"
+  | "Ascend 910B"
+  | "Ascend 910B2"
+  | "Ascend 310P";
 export type ExportFormat = "torchscript" | "onnx" | "tensorrt" | "ascend_om";
 
 export type TaskModel = {
@@ -141,6 +143,8 @@ export type PipelineJobCreateResult = {
   pipeline: PipelinePreview;
   dry_run: DryRunCommand;
   warnings: string[];
+  remote_job_id?: string | null;
+  accelerator?: string | null;
 };
 
 export type ComputeSku = {

@@ -2,7 +2,7 @@
 
 Supports:
 - ssh_gpu: SSH into a self-managed GPU server, run docker, stream logs
-- Future: huawei_modelarts, aliyun_pai via cloud APIs
+- Future: huawei_modelarts via cloud APIs
 """
 
 from __future__ import annotations

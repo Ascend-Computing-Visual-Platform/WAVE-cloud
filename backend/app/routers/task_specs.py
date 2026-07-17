@@ -68,7 +68,7 @@ def _task_spec_warnings(task_spec: TaskSpec) -> list[str]:
     warnings: list[str] = []
     if task_spec.dataset.format == "yolo" and not task_spec.dataset.local_path:
         warnings.append("YOLO 数据集建议提供本地路径以便结构校验")
-    if task_spec.compute.provider in {"huawei_modelarts", "aliyun_pai"}:
+    if task_spec.compute.provider == "huawei_modelarts":
         warnings.append("云 Provider 当前为 dry-run/stub，不会创建真实云资源")
     if task_spec.compute.provider == "ssh_gpu":
         warnings.append("SSH GPU Provider 真实远程执行前必须二次审批")
