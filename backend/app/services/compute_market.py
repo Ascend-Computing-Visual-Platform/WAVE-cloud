@@ -59,14 +59,15 @@ _SKUS: tuple[ComputeSku, ...] = (
         "华北/华东可用区",
         DEFAULT_IMAGE,
         120,
-        2,
+        0,
+        ("AutoDL Pro API 当前未公开 RTX 3080 规格 ID。",),
     ),
     ComputeSku(
         "autodl-rtx-3090",
         "autodl",
         "AutoDL",
         "RTX 3090",
-        24,
+        48,
         8,
         64,
         50,
@@ -81,7 +82,7 @@ _SKUS: tuple[ComputeSku, ...] = (
         "autodl",
         "AutoDL",
         "RTX 4080",
-        16,
+        32,
         8,
         48,
         50,
@@ -96,7 +97,7 @@ _SKUS: tuple[ComputeSku, ...] = (
         "autodl",
         "AutoDL",
         "RTX 4090",
-        24,
+        48,
         12,
         80,
         50,
@@ -136,7 +137,55 @@ _SKUS: tuple[ComputeSku, ...] = (
         DEFAULT_IMAGE,
         300,
         0,
-        ("当前模拟库存为 0，用于测试无空闲芯片提示。",),
+        ("AutoDL Pro API 当前未公开 RTX 5090D 规格 ID。",),
+    ),
+    ComputeSku(
+        "autodl-h800",
+        "autodl",
+        "AutoDL",
+        "H800",
+        80,
+        16,
+        128,
+        80,
+        200,
+        "AutoDL 自动调度",
+        DEFAULT_IMAGE,
+        500,
+        1,
+        ("模拟价格和库存；真实创建使用官方规格 h800。",),
+    ),
+    ComputeSku(
+        "autodl-rtx-pro-6000",
+        "autodl",
+        "AutoDL",
+        "RTX PRO 6000",
+        96,
+        16,
+        128,
+        80,
+        200,
+        "AutoDL 自动调度",
+        DEFAULT_IMAGE,
+        480,
+        1,
+        ("模拟价格和库存；真实创建使用官方规格 pro6000-p。",),
+    ),
+    ComputeSku(
+        "autodl-rtx-4090d",
+        "autodl",
+        "AutoDL",
+        "RTX 4090D",
+        24,
+        12,
+        80,
+        50,
+        160,
+        "AutoDL 自动调度",
+        DEFAULT_IMAGE,
+        240,
+        1,
+        ("模拟价格和库存；真实创建使用官方规格 4090D。",),
     ),
     ComputeSku(
         "huawei-rtx-3080",
@@ -275,8 +324,11 @@ _CHIP_PRIORITY = {
     "RTX 4080": 1,
     "RTX 3090": 2,
     "RTX 4090": 3,
-    "RTX 5090D": 4,
+    "RTX 4090D": 4,
     "RTX 5090": 5,
+    "H800": 6,
+    "RTX PRO 6000": 7,
+    "RTX 5090D": 8,
 }
 
 
@@ -298,12 +350,18 @@ def quote_compute(
     chip: str | None = None,
     max_hours: float | None = None,
     available_balance_cents: int | None = None,
+    real_autodl_balance: bool = False,
 ) -> ComputeQuoteOut:
     runtime_plan = estimate_runtime_plan(task_spec)
     hours = float(max_hours or task_spec.compute.max_hours or 1.0)
-    warnings = [
-        "当前为模拟余额与模拟价格，不会发起真实支付或真实云资源开机。",
-    ]
+    warnings = (
+        [
+            "AutoDL 余额为官方实时数据；规格库存和小时单价仍为本地参考，"
+            "最终以 AutoDL 创建结果与账单为准。"
+        ]
+        if real_autodl_balance
+        else ["当前为模拟余额与模拟价格，不会发起真实支付或真实云资源开机。"]
+    )
 
     matching = _filter_skus(provider=provider, chip=chip)
     eligible = [
@@ -342,7 +400,11 @@ def quote_compute(
         else available_balance_cents >= estimated_cost_cents
     )
     if enough_balance is False:
-        warnings.append("模拟余额不足，需先进行测试充值或降低最长使用时长。")
+        warnings.append(
+            "AutoDL 真实可用余额低于本地费用估算，请前往 AutoDL 充值或降低最长使用时长。"
+            if real_autodl_balance
+            else "模拟余额不足，需先进行测试充值或降低最长使用时长。"
+        )
 
     return ComputeQuoteOut(
         selected_sku=selected.to_out() if selected else None,

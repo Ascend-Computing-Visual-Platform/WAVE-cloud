@@ -7,30 +7,18 @@ from app.config import Settings, get_settings
 from app.schemas.task_spec import TaskSpec
 from app.services.compute_market import ComputeSku
 
-
 ComputeMarketProvider = str
 
 
-def compute_provider_status(settings: Settings | None = None) -> dict[str, Any]:
+def compute_provider_status(
+    settings: Settings | None = None,
+    *,
+    autodl_chip: str = "RTX 4090",
+) -> dict[str, Any]:
     s = settings or get_settings()
     mode = _mode(s)
     providers = {
-        "autodl": _provider_status(
-            label="AutoDL",
-            required=_autodl_required(),
-            values={
-                "AUTODL_TOKEN": s.autodl_token,
-                "AUTODL_IMAGE_UUID": s.autodl_image_uuid,
-                "AUTODL_GPU_SPEC_UUID_RTX_4090": s.autodl_gpu_spec_uuid_rtx_4090,
-            },
-            docs_url="https://www.autodl.com/docs/instance_pro_api/",
-            next_steps=[
-                "完成 AutoDL 实名认证",
-                "在控制台生成开发者 Token",
-                "确定镜像 UUID 和 GPU 规格 UUID",
-                "无需预租服务器；SSH 信息由实例创建后的详情接口返回",
-            ],
-        ),
+        "autodl": _autodl_status(s, autodl_chip),
         "huawei_cloud": _provider_status(
             label="华为云 ModelArts",
             required=_huawei_required(),
@@ -72,6 +60,8 @@ def compute_provider_status(settings: Settings | None = None) -> dict[str, Any]:
     return {
         "mode": mode,
         "live_execution_enabled": mode == "live",
+        "autodl_real_create_enabled": s.autodl_enable_real_create,
+        "autodl_project_training_enabled": s.autodl_project_training_enabled,
         "providers": providers,
     }
 
@@ -86,7 +76,7 @@ def build_live_provider_payload(
 ) -> dict[str, Any]:
     s = settings or get_settings()
     mode = _mode(s)
-    readiness = _task_provider_readiness(provider, task_spec, s)
+    readiness = _task_provider_readiness(provider, task_spec, s, sku)
     base = {
         "mode": "simulation" if mode != "live" else "live_preflight",
         "provider": provider,
@@ -122,8 +112,13 @@ def build_live_provider_payload(
 
 
 def missing_for_provider(
-    provider: ComputeMarketProvider, settings: Settings | None = None
+    provider: ComputeMarketProvider,
+    settings: Settings | None = None,
+    sku: ComputeSku | None = None,
 ) -> list[str]:
+    if provider == "autodl" and sku is not None:
+        status = _autodl_status(settings or get_settings(), sku.chip)
+        return list(status["missing"])
     status = compute_provider_status(settings)
     return list(status["providers"].get(provider, {}).get("missing", []))
 
@@ -158,10 +153,14 @@ def _provider_status(
 
 
 def _autodl_required() -> list[str]:
+    return _autodl_required_for_chip("RTX 4090")
+
+
+def _autodl_required_for_chip(chip: str) -> list[str]:
     return [
         "AUTODL_TOKEN",
         "AUTODL_IMAGE_UUID",
-        "AUTODL_GPU_SPEC_UUID_RTX_4090",
+        _autodl_gpu_spec_env(chip),
     ]
 
 
@@ -206,19 +205,26 @@ def autodl_create_payload(
     sku: ComputeSku, task_spec: TaskSpec, settings: Settings | None = None
 ) -> dict[str, Any]:
     s = settings or get_settings()
-    return {
-        "data_center_list": _csv(s.autodl_default_data_centers),
+    payload = {
         "req_gpu_amount": 1,
         "expand_system_disk_by_gb": max(0, sku.system_disk_gb - 30),
         "gpu_spec_uuid": _autodl_gpu_spec_uuid(sku.chip, s) or "<missing>",
         "image_uuid": _autodl_image_uuid(task_spec, s) or "<missing>",
         "cuda_v_from": 118,
         "instance_name": _job_display_name(task_spec),
-        "start_command": _linux_train_command(
-            task_spec,
-            smoke_training=s.autodl_smoke_training,
+        "start_command": (
+            "mkdir -p /root/wave-runs"
+            if s.autodl_project_training_enabled
+            else _linux_train_command(
+                task_spec,
+                smoke_training=s.autodl_smoke_training,
+            )
         ),
     }
+    data_centers = _csv(s.autodl_default_data_centers)
+    if data_centers:
+        payload["data_center_list"] = data_centers
+    return payload
 
 
 def _autodl_preview(
@@ -314,14 +320,26 @@ def _autodl_gpu_spec_uuid(chip: str, settings: Settings) -> str | None:
     return getattr(settings, f"autodl_gpu_spec_uuid_{key}", None)
 
 
+def _autodl_gpu_spec_env(chip: str) -> str:
+    key = chip.upper().replace(" ", "_").replace("-", "_")
+    return f"AUTODL_GPU_SPEC_UUID_{key}"
+
+
 def _autodl_image_uuid(task_spec: TaskSpec, settings: Settings) -> str | None:
     return task_spec.compute.image_id or settings.autodl_image_uuid
 
 
 def _task_provider_readiness(
-    provider: ComputeMarketProvider, task_spec: TaskSpec, settings: Settings
+    provider: ComputeMarketProvider,
+    task_spec: TaskSpec,
+    settings: Settings,
+    sku: ComputeSku | None = None,
 ) -> dict[str, Any]:
-    status = compute_provider_status(settings)["providers"][provider]
+    status = (
+        _autodl_status(settings, sku.chip)
+        if provider == "autodl" and sku is not None
+        else compute_provider_status(settings)["providers"][provider]
+    )
     if provider != "autodl" or task_spec.compute.image_id is None:
         return status
     missing = [item for item in status["missing"] if item != "AUTODL_IMAGE_UUID"]
@@ -334,6 +352,25 @@ def _task_provider_readiness(
         "configured_keys": configured_keys,
         "missing": missing,
     }
+
+
+def _autodl_status(settings: Settings, chip: str) -> dict[str, Any]:
+    return _provider_status(
+        label="AutoDL",
+        required=_autodl_required_for_chip(chip),
+        values={
+            "AUTODL_TOKEN": settings.autodl_token,
+            "AUTODL_IMAGE_UUID": settings.autodl_image_uuid,
+            _autodl_gpu_spec_env(chip): _autodl_gpu_spec_uuid(chip, settings),
+        },
+        docs_url="https://www.autodl.com/docs/instance_pro_api/",
+        next_steps=[
+            "完成 AutoDL 实名认证",
+            "在控制台生成开发者 Token",
+            "确定镜像 UUID 和 GPU 规格 UUID",
+            "无需预租服务器；SSH 信息由实例创建后的详情接口返回",
+        ],
+    )
 
 
 def _linux_train_command(

@@ -10,17 +10,20 @@
 
 | 能力 | 状态 | 当前边界 |
 |---|---|---|
-| 模拟 SKU、库存、价格和余额 | 已实现 | 仅用于产品流程，不代表 Provider 实时数据 |
+| 算力 SKU、库存和价格 | 部分实现 | 当前仍为本地参考目录；AutoDL 最终库存和费用以 create 响应及账单为准 |
+| AutoDL 真实钱包余额 | 已实现 | 通过官方 wallet/balance API 查询现金、代金券和累计消费 |
+| 其他 Provider 模拟余额 | 已实现 | 仅用于产品流程，不代表 Provider 实时数据 |
 | Provider readiness | 已实现 | 返回 ready/missing，不返回密钥值 |
 | 脱敏 payload 预览 | 已实现 | `live` 模式生成预览，不等于调用云 API |
-| AutoDL create | 部分实现 | 双开关且配置完整时从 HTTP 请求线程调用 create |
-| AutoDL status/snapshot | 未接路由 | client 已封装，尚未进入生命周期同步 |
-| AutoDL power_off/release | 未接路由 | `/sessions/{id}/stop` 不调用真实 Provider |
+| AutoDL create | 已实现 | live、真实创建和配置完整时从 HTTP 请求线程调用 create |
+| AutoDL list/status/snapshot | 已实现 | 通过受保护后端路由查询，snapshot 会递归脱敏 |
+| AutoDL power_on/power_off/release | 部分实现 | power_on 仍需双开关；`/sessions/{id}/stop` 不调用真实 Provider |
 | ModelArts create/status | 未实现 | 只有配置和 payload 预览 |
 | PAI-DLC create/status | 未实现 | 只有配置和 payload 预览 |
-| 云日志/checkpoint/artifact 回写 | 未实现 | 尚无后台 worker 和统一 artifact 同步 |
+| AutoDL 项目训练日志与 artifact 回写 | 已实现 | 进程内后台任务回写日志并下载四类训练产物；生产环境仍需持久化队列 |
 
-前端 `/projects/:projectSlug/train` 已可创建报价、TrainingJob 和 ComputeSession，但这不等于真实训练已启动。
+前端 `/projects/:projectSlug/train` 在 AutoDL live、真实创建、项目训练和所选 GPU
+配置全部就绪时，可创建真实实例并启动项目数据集训练；任一条件不满足时真实创建按钮禁用。
 
 ## 代码结构
 
@@ -35,12 +38,13 @@ backend/app/services/compute_providers/
 | 文件 | 当前职责 |
 |---|---|
 | `compute_market.py` | 模拟 SKU、库存、价格和资源估算 |
-| `routers/compute.py` | 报价、模拟账户、会话和受控 AutoDL create |
+| `routers/compute.py` | 报价、模拟账户、会话、受控 AutoDL create 和实例生命周期辅助路由 |
 | `live_preflight.py` | readiness、missing、脱敏 payload 和 AutoDL create payload |
-| `autodl.py` | AutoDL create/status/snapshot/power_off/release HTTP client |
+| `autodl.py` | AutoDL create/list/status/snapshot/power_on/power_off/release/private image HTTP client |
 | `dry_run.py` | 本地、SSH、ModelArts、PAI 命令或 payload 预览 |
 
-当前还没有统一 adapter registry 和后台生命周期 worker。
+当前还没有统一 adapter registry 和持久化后台生命周期 worker。AutoDL 项目训练目前使用
+FastAPI 进程内后台任务，适合本地验收，不适合多副本生产部署。
 
 ## 统一生命周期目标
 
@@ -65,6 +69,7 @@ Provider 返回的实例 ID、训练 job ID、控制台入口和状态快照可�
 WAVE_COMPUTE_PROVIDER_MODE=simulation
 AUTODL_ENABLE_REAL_CREATE=false
 AUTODL_SMOKE_TRAINING=false
+AUTODL_PROJECT_TRAINING_ENABLED=false
 ```
 
 该模式不应发送真实云资源请求。
@@ -87,6 +92,69 @@ AUTODL_ENABLE_REAL_CREATE=true
 
 此时 `/api/compute/sessions` 可能调用 AutoDL create。创建调用目前发生在 HTTP 请求线程中，不是异步队列；网络延迟或失败会直接影响请求。
 
+### 网页项目数据集真实训练
+
+真实创建之外，再显式设置：
+
+```env
+AUTODL_PROJECT_TRAINING_ENABLED=true
+AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true
+AUTODL_SSH_WAIT_SECONDS=300
+AUTODL_TRAINING_TIMEOUT_SECONDS=1800
+AUTODL_MAX_DATASET_IMAGES=100
+AUTODL_MAX_DATASET_BYTES=268435456
+```
+
+完整顺序：
+
+1. `/api/compute/sessions` 在任何付费 create 之前读取当前用户的 Dataset，要求 YOLO 目标检测且至少 2 张已完成矩形框标注的图片。
+2. 后端把项目图片和 AnnotationTask 转成 YOLO `images/`、`labels/`、`data.yaml` 压缩包；没有验证集时固定留出 1 张作为验证集。
+3. AutoDL 返回实例 ID 后，ComputeSession 为 `starting`，后台任务轮询 Pro API status/snapshot。
+4. snapshot 返回连接信息后仍会重试 SSH 端口最多 `AUTODL_SSH_WAIT_SECONDS`，避免实例显示 running 但 SSH 尚未监听时误判失败。
+5. SSH 可用后，通过 SFTP 上传压缩包；后端自动探测 Miniconda、Conda 环境或系统 `python3` 的绝对路径，通过清华 PyPI 镜像限时安装固定版本 Ultralytics，将 `data.yaml` 的数据根目录改为会话绝对路径，并从 `yolo11n.yaml` 随机初始化，避免等待 GitHub 预训练权重。
+6. 页面每 3 秒读取 ComputeSession，显示阶段、说明和最终日志尾部。
+7. `best.pt`、`last.pt`、`results.csv`、`args.yaml` 下载到 `DATA_DIR/artifacts/autodl/<session_id>/`，路径写入 `provider_payload.training.artifacts`。
+8. 独立看门线程从后台任务开始即计时，到 `AUTODL_TRAINING_TIMEOUT_SECONDS` 会直接调用 AutoDL power_off，不依赖 SSH 命令自行退出。
+9. 训练成功或失败后默认调用 power_off。为避免误删数据，release 仍需人工执行。
+
+此实现使用 FastAPI 进程内后台任务，适合当前本地联调。训练过程中不要关闭或 `--reload` 重启后端；生产环境应迁移到持久化任务队列。
+
+### 2026-07-17 真实验收记录
+
+使用 AutoDL RTX 4090-48G Pro 实例完成 1-epoch YOLO11n 目标检测训练：
+
+- 输入：8 张 320x320 合成图片、8 个 `square` 检测框，6 张训练、2 张验证。
+- 运行环境：Python 3.8.10、PyTorch 2.0.0+cu118、CUDA RTX 4090 48GB。
+- 状态链：`queued -> waiting_for_instance -> waiting_for_ssh -> uploading_dataset -> training -> completed`。
+- 训练日志包含 `Starting training for 1 epochs`、`1/1` 和 `wave_training_complete=true`。
+- 后端成功下载 `best.pt`、`last.pt`、`results.csv`、`args.yaml`；两个权重文件均约 5.4MB。
+- 实例训练后自动关机，人工 release 返回 `Success`，再次查询 AutoDL Pro 实例列表为 0。
+
+该验收只证明真实算力、数据、训练、日志、产物和资源回收链路可用；合成小数据集的 mAP 为 0，不用于证明模型精度。
+
+### 导入一个小型 YOLO 数据集
+
+推荐准备 6 至 20 张图片，目录内容如下：
+
+```text
+tiny-drone/
+  classes.txt
+  image01.jpg
+  image01.txt
+  image02.jpg
+  image02.txt
+```
+
+`classes.txt` 每行一个类别，例如 `drone`。每个同名 `.txt` 使用标准 YOLO 检测格式：
+
+```text
+0 0.50 0.50 0.25 0.20
+```
+
+五列依次为类别编号、框中心 x/y、框宽/高，后四项都归一化到 0 至 1。进入项目“上传”页面后，同时选择图片、同名 `.txt` 和 `classes.txt`；上传完成后到“数据”或“标注”页面确认至少 2 张图片显示标注框，再进入“训练”页面。
+
+测试配置建议：任务选“目标检测”、模型选 YOLO11、epochs=2、batch=4、imgsz=320、AutoDL RTX 4090-48G、最长 1 小时。点击创建算力会话前确认页面真实接入状态为 live、真实创建开关为 true，且项目数据集 ID 已自动填入 TaskSpec。
+
 ## AutoDL
 
 ### 服务端配置
@@ -94,36 +162,99 @@ AUTODL_ENABLE_REAL_CREATE=true
 ```env
 AUTODL_API_BASE=https://api.autodl.com
 AUTODL_TOKEN=
-AUTODL_DEFAULT_DATA_CENTERS=beijingDC2,westDC3
+AUTODL_DEFAULT_DATA_CENTERS=
 AUTODL_IMAGE_UUID=
 AUTODL_GPU_SPEC_UUID_RTX_3080=
-AUTODL_GPU_SPEC_UUID_RTX_3090=
-AUTODL_GPU_SPEC_UUID_RTX_4080=
-AUTODL_GPU_SPEC_UUID_RTX_4090=
-AUTODL_GPU_SPEC_UUID_RTX_5090=
+AUTODL_GPU_SPEC_UUID_RTX_3090=v-48g-350w
+AUTODL_GPU_SPEC_UUID_RTX_4080=v-32g-p
+AUTODL_GPU_SPEC_UUID_RTX_4090=v-48g
+AUTODL_GPU_SPEC_UUID_RTX_5090=5090-p
 AUTODL_GPU_SPEC_UUID_RTX_5090D=
+AUTODL_GPU_SPEC_UUID_H800=h800
+AUTODL_GPU_SPEC_UUID_RTX_PRO_6000=pro6000-p
+AUTODL_GPU_SPEC_UUID_RTX_4090D=4090D
 ```
 
 TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE_UUID`。
+真实 create 会按所选 SKU 的 GPU 型号读取对应 `AUTODL_GPU_SPEC_UUID_*`，不会要求配置其他 GPU 的规格 UUID。规格 ID 是 AutoDL 公开目录标识，不是密钥，因此项目为当前公开规格提供默认值；环境变量仍可覆盖这些值。
+
+### 真实余额与充值
+
+后端 `GET /api/compute/autodl/wallet` 使用服务端 `AUTODL_TOKEN` 调用 AutoDL 官方
+`POST /api/v1/dev/wallet/balance`。官方响应金额单位为千分之一元，WAVE 返回现金余额、
+代金券余额、可用余额和累计消费。Token 不进入浏览器、响应、数据库或日志。
+
+AutoDL 开发者 API 没有充值接口，因此训练页的“前往 AutoDL 充值”只打开 AutoDL
+官方账户页面，支付与实名认证仍由 AutoDL 完成。WAVE 的
+`/compute/account/dev-grant` 只保留给非 AutoDL 模拟流程；真实 AutoDL 会话不会
+检查、冻结或扣减本地模拟账户。
+
+训练页仅在以下条件同时满足时启用“创建真实算力会话”：
+
+1. `WAVE_COMPUTE_PROVIDER_MODE=live`。
+2. `AUTODL_ENABLE_REAL_CREATE=true`。
+3. `AUTODL_PROJECT_TRAINING_ENABLED=true`。
+4. Token、镜像和所选 GPU 规格配置完整。
+
+点击按钮后页面会显示所选 GPU、本地费用估算和最长使用时长，并要求用户再次确认。
+规格库存与小时单价仍是本地参考值，真实库存和实际费用以 AutoDL create 响应及账单为准。
+
+### AutoDL Pro GPU 规格矩阵
+
+| 前端显示 | 内部芯片键 | AutoDL 规格 ID | 当前可选 |
+|---|---|---|---|
+| RTX 3090-48G | `RTX 3090` | `v-48g-350w` | 是 |
+| RTX 4080(S)-32G | `RTX 4080` | `v-32g-p` | 是 |
+| RTX 4090-48G | `RTX 4090` | `v-48g` | 是 |
+| RTX 5090-32G | `RTX 5090` | `5090-p` | 是 |
+| H800-80G | `H800` | `h800` | 是 |
+| RTX PRO 6000-96G | `RTX PRO 6000` | `pro6000-p` | 是 |
+| RTX 4090D | `RTX 4090D` | `4090D` | 是 |
+| RTX 3080 | `RTX 3080` | 未公开 | 否 |
+| RTX 5090D | `RTX 5090D` | 未公开 | 否 |
+
+该矩阵以 AutoDL Pro API 文档的公开规格表为准。RTX 3080 和 RTX 5090D 仍保留为跨 Provider 的内部芯片选项，但 AutoDL 下库存固定为 0，前端显示“不可用”，不会提交无效的真实创建请求。模拟价格和库存不代表 AutoDL 实时报价或实时库存。
 
 ### 当前调用链
 
-1. 用户创建 ComputeSession。
-2. 后端读取模拟 SKU 和 TaskSpec。
-3. `live_preflight.py` 检查 Token、镜像和 GPU 规格 UUID。
-4. 满足双开关后，`AutoDLClient.create_instance()` 发送 create。
-5. 返回实例 ID 后，会话写为 `starting`，`provider_payload.mode=live_create_submitted`。
-6. 后续状态、SSH/Jupyter 信息、日志、关机、释放和产物仍需人工或后续 worker 处理。
+1. 页面读取 AutoDL 真实钱包余额并检查 Provider readiness。
+2. 用户确认真实费用风险后创建 ComputeSession。
+3. 后端读取本地参考 SKU 和 TaskSpec，并在付费 create 前校验项目 YOLO 数据集。
+4. `live_preflight.py` 检查 Token、镜像和所选 GPU 规格 UUID。
+5. `AutoDLClient.create_instance()` 发送 create，返回实例 ID 后会话写为 `starting`。
+6. 进程内后台任务轮询实例与 SSH，上传数据集并执行训练。
+7. 日志和阶段写回 ComputeSession，四类产物下载到本地 artifact 目录。
+8. 训练结束自动关机；release 通过受保护路由人工执行。
 
-### client 已封装但未接生命周期的接口
+### 生命周期辅助路由
 
+以下接口均要求用户 JWT；AutoDL Token 只从后端环境变量读取，不允许前端传入。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/api/compute/autodl/wallet` | 查询官方真实钱包余额，不返回 Token |
+| `GET` | `/api/compute/autodl/instances` | 查询 AutoDL 实例列表 |
+| `GET` | `/api/compute/autodl/images/private` | 查询 AutoDL 私有镜像列表 |
+| `GET` | `/api/compute/autodl/instances/{instance_uuid}/status` | 查询单个实例状态 |
+| `GET` | `/api/compute/autodl/instances/{instance_uuid}/snapshot` | 查询实例 SSH/Jupyter 快照，敏感字段递归脱敏 |
+| `POST` | `/api/compute/autodl/instances/{instance_uuid}/power-on` | 开机，需 `WAVE_COMPUTE_PROVIDER_MODE=live` 且 `AUTODL_ENABLE_REAL_CREATE=true` |
+| `POST` | `/api/compute/autodl/instances/{instance_uuid}/power-off` | 关机，需 `WAVE_COMPUTE_PROVIDER_MODE=live` |
+| `POST` | `/api/compute/autodl/instances/{instance_uuid}/release` | 释放实例，需 `WAVE_COMPUTE_PROVIDER_MODE=live` |
+
+已封装的 AutoDL client 能力：
+
+- wallet balance
 - create
+- list
 - status
 - snapshot
+- power_on
 - power_off
 - release
+- private image list
 
-不要因为 client 方法存在，就把功能写成已完成。
+AutoDL 项目数据集训练已具备进程内自动轮询、日志写回和 artifact 下载。该实现不是
+持久化 worker：训练期间重启后端会中断调度，生产部署仍需迁移到独立任务队列。
 
 ### 首次 GPU 烟雾训练
 
@@ -139,7 +270,7 @@ AUTODL_SMOKE_TRAINING=true
 2. AutoDL 控制台显示实例状态。
 3. 日志中出现 CUDA 设备和训练过程。
 4. `/root/autodl-tmp/wave-runs/trainstudio-smoke/weights/best.pt` 存在。
-5. 人工关机并释放实例，避免持续计费。
+5. 通过 AutoDL 控制台或 `/api/compute/autodl/instances/{instance_uuid}/power-off`、`/release` 关机并释放实例，避免持续计费。
 
 烟雾训练完成后立即关闭 `AUTODL_SMOKE_TRAINING` 和 `AUTODL_ENABLE_REAL_CREATE`。
 
@@ -225,4 +356,4 @@ ALIYUN_ACR_IMAGE=
 7. 账单或实际费用可以追踪。
 8. 异常中断后不会遗留无法发现的计费资源。
 
-当前 AutoDL 只达到第 2 项的受控 create；ModelArts 与 PAI 尚未达到第 2 项。
+当前 AutoDL 已具备第 2 项的受控 create 和部分第 5 项的手动生命周期控制；日志、artifact 和费用仍未自动闭环。ModelArts 与 PAI 尚未达到第 2 项。
