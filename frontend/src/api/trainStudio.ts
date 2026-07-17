@@ -1,6 +1,7 @@
 import { api, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type {
+  AutoDLWalletBalance,
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
@@ -73,6 +74,12 @@ export async function getComputeProviderStatus(chip: ComputeChip): Promise<Compu
     api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status", {
       params: { chip },
     }),
+  );
+}
+
+export async function getAutoDLWalletBalance(): Promise<AutoDLWalletBalance> {
+  return unwrapApi(
+    api.get<ApiEnvelope<AutoDLWalletBalance>>("/compute/autodl/wallet"),
   );
 }
 

@@ -350,12 +350,18 @@ def quote_compute(
     chip: str | None = None,
     max_hours: float | None = None,
     available_balance_cents: int | None = None,
+    real_autodl_balance: bool = False,
 ) -> ComputeQuoteOut:
     runtime_plan = estimate_runtime_plan(task_spec)
     hours = float(max_hours or task_spec.compute.max_hours or 1.0)
-    warnings = [
-        "当前为模拟余额与模拟价格，不会发起真实支付或真实云资源开机。",
-    ]
+    warnings = (
+        [
+            "AutoDL 余额为官方实时数据；规格库存和小时单价仍为本地参考，"
+            "最终以 AutoDL 创建结果与账单为准。"
+        ]
+        if real_autodl_balance
+        else ["当前为模拟余额与模拟价格，不会发起真实支付或真实云资源开机。"]
+    )
 
     matching = _filter_skus(provider=provider, chip=chip)
     eligible = [
@@ -394,7 +400,11 @@ def quote_compute(
         else available_balance_cents >= estimated_cost_cents
     )
     if enough_balance is False:
-        warnings.append("模拟余额不足，需先进行测试充值或降低最长使用时长。")
+        warnings.append(
+            "AutoDL 真实可用余额低于本地费用估算，请前往 AutoDL 充值或降低最长使用时长。"
+            if real_autodl_balance
+            else "模拟余额不足，需先进行测试充值或降低最长使用时长。"
+        )
 
     return ComputeQuoteOut(
         selected_sku=selected.to_out() if selected else None,

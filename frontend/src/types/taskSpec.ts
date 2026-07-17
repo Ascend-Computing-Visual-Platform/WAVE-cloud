@@ -193,6 +193,16 @@ export type BillingAccount = {
   mock: boolean;
 };
 
+export type AutoDLWalletBalance = {
+  currency: string;
+  cash_balance_milli_cny: number;
+  voucher_balance_milli_cny: number;
+  available_milli_cny: number;
+  accumulate_milli_cny: number;
+  source: "autodl";
+  recharge_url: string;
+};
+
 export type ComputeSession = {
   id: string;
   provider: ComputeMarketProvider;

@@ -19,7 +19,8 @@ export function LoginPage() {
   const { t } = useTranslation("auth");
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/home";
+  const requestedFrom = (location.state as { from?: string } | null)?.from;
+  const from = !requestedFrom || requestedFrom === "/" ? "/home" : requestedFrom;
 
   const [tab, setTab] = useState<Tab>("login");
   const [username, setUsername] = useState("");

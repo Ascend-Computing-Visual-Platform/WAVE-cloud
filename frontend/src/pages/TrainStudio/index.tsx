@@ -4,6 +4,7 @@ import {
   createComputeSession,
   createPipelineJob,
   generateDryRun,
+  getAutoDLWalletBalance,
   getComputeAccount,
   getComputeProviderStatus,
   getComputeSession,
@@ -24,6 +25,7 @@ import {
 import { apiErrorMessage } from "@/api/client";
 import type { JobItem } from "@/types/api";
 import type {
+  AutoDLWalletBalance,
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
@@ -107,6 +109,8 @@ export function TrainStudioPanel({
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
   const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
+  const [autodlWallet, setAutoDLWallet] = useState<AutoDLWalletBalance | null>(null);
+  const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
@@ -127,6 +131,19 @@ export function TrainStudioPanel({
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (form.marketProvider !== "autodl") return;
+    void (async () => {
+      try {
+        setAutoDLWallet(await getAutoDLWalletBalance());
+        setAutoDLWalletError(null);
+      } catch (err) {
+        setAutoDLWallet(null);
+        setAutoDLWalletError(apiErrorMessage(err));
+      }
+    })();
+  }, [form.marketProvider]);
 
   useEffect(() => {
     saveTrainStudioForm(form, storageKey);
@@ -208,6 +225,11 @@ export function TrainStudioPanel({
   const selectedConfigId = savedConfigs.some((item) => item.id === activeSavedConfigsUi.selectedConfigId)
     ? activeSavedConfigsUi.selectedConfigId
     : "";
+  const autodlRealTrainingReady =
+    computeProviderStatus?.mode === "live" &&
+    computeProviderStatus.autodl_real_create_enabled &&
+    computeProviderStatus.autodl_project_training_enabled &&
+    computeProviderStatus.providers.autodl?.configured === true;
 
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
@@ -361,6 +383,10 @@ export function TrainStudioPanel({
   }
 
   async function startComputeSession() {
+    if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
+      setError("AutoDL 真实训练尚未就绪，请先完成页面“真实接入状态”列出的配置。");
+      return;
+    }
     setBusy("start-compute");
     setError(null);
     try {
@@ -376,6 +402,16 @@ export function TrainStudioPanel({
         setWarnings(quote.warnings);
         return;
       }
+      if (
+        form.marketProvider === "autodl" &&
+        !window.confirm(
+          `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
+            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+            "实际费用以 AutoDL 账单为准，是否继续？",
+        )
+      ) {
+        return;
+      }
       const session = await createComputeSession({
         taskSpec: spec,
         skuId: quote.selected_sku.id,
@@ -383,7 +419,12 @@ export function TrainStudioPanel({
         jobId: createdJob?.id ?? null,
       });
       setComputeSession(session);
-      setComputeAccount(await getComputeAccount());
+      if (form.marketProvider === "autodl") {
+        setAutoDLWallet(await getAutoDLWalletBalance());
+        setAutoDLWalletError(null);
+      } else {
+        setComputeAccount(await getComputeAccount());
+      }
       setWarnings(quote.warnings);
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -399,6 +440,19 @@ export function TrainStudioPanel({
       setComputeAccount(await grantMockBalance(100));
     } catch (err) {
       setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function refreshAutoDLWallet() {
+    setBusy("refresh-autodl-wallet");
+    setAutoDLWalletError(null);
+    try {
+      setAutoDLWallet(await getAutoDLWalletBalance());
+    } catch (err) {
+      setAutoDLWallet(null);
+      setAutoDLWalletError(apiErrorMessage(err));
     } finally {
       setBusy(null);
     }
@@ -838,22 +892,70 @@ export function TrainStudioPanel({
               </div>
               <div className="mt-3 rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-muted-foreground">
-                    {t("mockBalance")}: {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
-                    {computeAccount?.frozen_cents ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}` : ""}
-                  </span>
-                  <button
-                    className={secondaryButton}
-                    type="button"
-                    onClick={() => void addMockBalance()}
-                    disabled={busy === "grant-balance"}
-                  >
-                    <i className="fa-solid fa-coins" />
-                    {t("mockTopUp")}
-                  </button>
+                  {form.marketProvider === "autodl" ? (
+                    <>
+                      <span className="text-muted-foreground">
+                        {t("autodlRealBalance")}:{" "}
+                        {autodlWallet ? formatMilliCny(autodlWallet.available_milli_cny) : "--"}
+                        {autodlWallet?.voucher_balance_milli_cny
+                          ? ` / ${t("autodlVoucher")}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
+                          : ""}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          className={secondaryButton}
+                          type="button"
+                          onClick={() => void refreshAutoDLWallet()}
+                          disabled={busy === "refresh-autodl-wallet"}
+                        >
+                          <i className="fa-solid fa-rotate" />
+                          {busy === "refresh-autodl-wallet"
+                            ? t("refreshingBalance")
+                            : t("refreshBalance")}
+                        </button>
+                        <a
+                          className={secondaryButton}
+                          href={
+                            autodlWallet?.recharge_url ??
+                            "https://www.autodl.com/console/homepage/personal"
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <i className="fa-solid fa-arrow-up-right-from-square" />
+                          {t("autodlRecharge")}
+                        </a>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-muted-foreground">
+                        {t("mockBalance")}:{" "}
+                        {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
+                        {computeAccount?.frozen_cents
+                          ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}`
+                          : ""}
+                      </span>
+                      <button
+                        className={secondaryButton}
+                        type="button"
+                        onClick={() => void addMockBalance()}
+                        disabled={busy === "grant-balance"}
+                      >
+                        <i className="fa-solid fa-coins" />
+                        {t("mockTopUp")}
+                      </button>
+                    </>
+                  )}
                 </div>
+                {form.marketProvider === "autodl" && autodlWalletError ? (
+                  <div className="mt-2 text-xs text-destructive">{autodlWalletError}</div>
+                ) : null}
                 <div className="mt-2 text-xs text-muted-foreground">
-                  {t("availableInventory")}: {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
+                  {form.marketProvider === "autodl"
+                    ? t("autodlSkuEstimate")
+                    : t("availableInventory")}
+                  : {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground">
                   {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
@@ -875,13 +977,15 @@ export function TrainStudioPanel({
                     disabled={
                       busy === "start-compute" ||
                       ["starting", "running"].includes(computeSession?.status ?? "") ||
-                      (form.marketProvider === "autodl" &&
-                        computeProviderStatus?.mode === "live" &&
-                        !computeProviderStatus.autodl_real_create_enabled)
+                      (form.marketProvider === "autodl" && !autodlRealTrainingReady)
                     }
                   >
                     <i className="fa-solid fa-power-off" />
-                    {busy === "start-compute" ? t("startingCompute") : t("startCompute")}
+                    {busy === "start-compute"
+                      ? t("startingCompute")
+                      : form.marketProvider === "autodl"
+                        ? t("startRealCompute")
+                        : t("startCompute")}
                   </button>
                 </div>
               </div>
@@ -1209,6 +1313,10 @@ function EmptyLine({ text }: { text: string }) {
 
 function formatCny(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
+}
+
+function formatMilliCny(milliCny: number): string {
+  return `¥${(milliCny / 1000).toFixed(2)}`;
 }
 
 function computeInventoryLabel(

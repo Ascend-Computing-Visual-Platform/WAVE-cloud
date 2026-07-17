@@ -21,6 +21,7 @@ from app.db_models import (
 )
 from app.dependencies import get_current_user
 from app.schemas.compute_market import (
+    AutoDLWalletBalanceOut,
     BillingAccountOut,
     BillingGrantRequest,
     ComputeChip,
@@ -87,6 +88,15 @@ def get_compute_provider_status(
 ) -> dict:
     _ = user
     return {"ok": True, "data": compute_provider_status(autodl_chip=chip)}
+
+
+@router.get("/autodl/wallet")
+def get_autodl_wallet_balance(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    wallet = _autodl_wallet_out(_autodl_call("wallet"))
+    return {"ok": True, "data": wallet.model_dump()}
 
 
 @router.get("/autodl/instances")
@@ -198,12 +208,18 @@ def quote_compute_session(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     account = _get_or_create_account(db, user.id)
+    uses_real_autodl_balance = _uses_real_autodl_billing(body.provider)
+    available_balance_cents = _available_cents(account)
+    if uses_real_autodl_balance:
+        wallet = _autodl_wallet_out(_autodl_call("wallet"))
+        available_balance_cents = wallet.available_milli_cny // 10
     quote = quote_compute(
         body.task_spec,
         provider=body.provider,
         chip=body.chip,
         max_hours=body.max_hours,
-        available_balance_cents=_available_cents(account),
+        available_balance_cents=available_balance_cents,
+        real_autodl_balance=uses_real_autodl_balance,
     )
     db.commit()
     return {"ok": True, "data": quote.model_dump()}
@@ -228,12 +244,16 @@ def create_compute_session(
             raise HTTPException(status_code=404, detail="训练任务不存在或无权访问")
 
     account = _get_or_create_account(db, user.id)
+    uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
     quote = quote_compute(
         body.task_spec,
         provider=sku.provider,
         chip=sku.chip,
         max_hours=body.max_hours,
-        available_balance_cents=_available_cents(account),
+        available_balance_cents=(
+            None if uses_real_autodl_billing else _available_cents(account)
+        ),
+        real_autodl_balance=uses_real_autodl_billing,
     )
     if not quote.selected_sku or quote.selected_sku.id != sku.id:
         raise HTTPException(
@@ -241,7 +261,7 @@ def create_compute_session(
         )
 
     hold_cents = quote.estimated_cost_cents
-    if _available_cents(account) < hold_cents:
+    if not uses_real_autodl_billing and _available_cents(account) < hold_cents:
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
@@ -287,6 +307,10 @@ def create_compute_session(
                 "mode": "live_create_submitted",
                 "autodl_instance_uuid": instance_id,
                 "autodl_response": live_result["response"],
+                "billing": {
+                    "source": "autodl_wallet",
+                    "local_mock_hold_applied": False,
+                },
                 "next_step": "AutoDL 实例创建请求已提交，后续应轮询 status/snapshot 并同步训练日志。",
             }
 
@@ -303,7 +327,8 @@ def create_compute_session(
             },
         }
 
-    account.frozen_cents += hold_cents
+    if not uses_real_autodl_billing:
+        account.frozen_cents += hold_cents
     session = ComputeSession(
         owner_id=user.id,
         job_id=body.job_id,
@@ -330,15 +355,16 @@ def create_compute_session(
     )
     db.add(session)
     db.flush()
-    _add_ledger(
-        db,
-        user.id,
-        account,
-        "hold",
-        0,
-        session.id,
-        f"冻结 {hold_cents / 100:.2f} CNY 用于 {sku.provider_label} {sku.chip} 模拟会话。",
-    )
+    if not uses_real_autodl_billing:
+        _add_ledger(
+            db,
+            user.id,
+            account,
+            "hold",
+            0,
+            session.id,
+            f"冻结 {hold_cents / 100:.2f} CNY 用于 {sku.provider_label} {sku.chip} 模拟会话。",
+        )
     db.commit()
     db.refresh(session)
     if prepared_dataset:
@@ -401,6 +427,8 @@ def _autodl_call(action: str, *args, **kwargs) -> dict:
         raise HTTPException(status_code=409, detail="AUTODL_TOKEN 未配置")
     try:
         client = AutoDLClient(settings)
+        if action == "wallet":
+            return client.wallet_balance()
         if action == "list":
             return redact_autodl_snapshot(client.list_instances(*args))
         if action == "images":
@@ -418,6 +446,33 @@ def _autodl_call(action: str, *args, **kwargs) -> dict:
     except AutoDLError as exc:
         raise HTTPException(status_code=502, detail=f"AutoDL 请求失败：{exc}") from exc
     raise HTTPException(status_code=400, detail=f"未知 AutoDL 操作：{action}")
+
+
+def _autodl_wallet_out(response: dict) -> AutoDLWalletBalanceOut:
+    data = response.get("data")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=502, detail="AutoDL 余额响应缺少 data")
+    try:
+        cash = max(0, int(data["assets"]))
+        voucher = max(0, int(data.get("voucher_balance", 0)))
+        accumulate = max(0, int(data.get("accumulate", 0)))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="AutoDL 余额响应格式无效") from exc
+    return AutoDLWalletBalanceOut(
+        cash_balance_milli_cny=cash,
+        voucher_balance_milli_cny=voucher,
+        available_milli_cny=cash + voucher,
+        accumulate_milli_cny=accumulate,
+    )
+
+
+def _uses_real_autodl_billing(provider: str | None) -> bool:
+    settings = get_settings()
+    return (
+        provider == "autodl"
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and settings.autodl_enable_real_create
+    )
 
 
 def _require_autodl_live(action: str):
