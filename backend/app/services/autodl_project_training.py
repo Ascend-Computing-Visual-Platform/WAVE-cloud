@@ -607,6 +607,8 @@ def _update_session(
         session = db.get(ComputeSession, session_id)
         if not session:
             return
+        if session.status in {"stopping", "stopped", "releasing", "released"}:
+            return
         payload = json.loads(session.provider_payload_json)
         training = payload.get("training")
         if not isinstance(training, dict):

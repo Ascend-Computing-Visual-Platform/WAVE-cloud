@@ -348,6 +348,117 @@ def test_autodl_preflight_uses_selected_gpu_spec(
         get_settings.cache_clear()
 
 
+def test_real_compute_session_power_off_then_release(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    calls: list[tuple[str, str]] = []
+    provider_states = iter(["running", "running", "shutdown", "shutdown"])
+
+    class FakeAutoDLClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def create_instance(self, payload):
+            calls.append(("create", payload["gpu_spec_uuid"]))
+            return {"code": "Success", "data": "pro-lifecycle-test", "msg": ""}
+
+        def status(self, instance_uuid):
+            calls.append(("status", instance_uuid))
+            return {"code": "Success", "data": next(provider_states)}
+
+        def power_off(self, instance_uuid):
+            calls.append(("power_off", instance_uuid))
+            return {"code": "Success", "data": instance_uuid}
+
+        def release(self, instance_uuid):
+            calls.append(("release", instance_uuid))
+            return {"code": "Success", "data": instance_uuid}
+
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "true")
+    monkeypatch.setenv("AUTODL_SMOKE_TRAINING", "true")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setenv("AUTODL_IMAGE_UUID", "image-test")
+    monkeypatch.setenv("AUTODL_GPU_SPEC_UUID_RTX_4090", "v-48g")
+    monkeypatch.setattr("app.routers.compute.AutoDLClient", FakeAutoDLClient)
+    get_settings.cache_clear()
+    try:
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "autodl-rtx-4090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200
+        session_id = created.json()["data"]["id"]
+
+        release_while_running = client.post(
+            f"/api/compute/sessions/{session_id}/release",
+            headers=auth_headers,
+        )
+        assert release_while_running.status_code == 409
+        assert "先关闭" in release_while_running.json()["detail"]
+
+        powered_off = client.post(
+            f"/api/compute/sessions/{session_id}/power-off",
+            headers=auth_headers,
+        )
+        assert powered_off.status_code == 200
+        stopped = powered_off.json()["data"]
+        assert stopped["status"] == "stopped"
+        assert stopped["provider_payload"]["lifecycle"]["power_off"]["state"] == (
+            "completed"
+        )
+        assert ("power_off", "pro-lifecycle-test") in calls
+
+        released = client.post(
+            f"/api/compute/sessions/{session_id}/release",
+            headers=auth_headers,
+        )
+        assert released.status_code == 200
+        released_data = released.json()["data"]
+        assert released_data["status"] == "released"
+        assert released_data["provider_payload"]["lifecycle"]["release"]["state"] == (
+            "completed"
+        )
+        assert calls.count(("release", "pro-lifecycle-test")) == 1
+
+        released_again = client.post(
+            f"/api/compute/sessions/{session_id}/release",
+            headers=auth_headers,
+        )
+        assert released_again.status_code == 200
+        assert released_again.json()["data"]["status"] == "released"
+        assert calls.count(("release", "pro-lifecycle-test")) == 1
+    finally:
+        get_settings.cache_clear()
+
+
+def test_real_lifecycle_rejects_simulation_session(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/compute/sessions",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=640),
+            "sku_id": "autodl-rtx-4090",
+            "max_hours": 1,
+        },
+    )
+    assert created.status_code == 200
+    session_id = created.json()["data"]["id"]
+
+    powered_off = client.post(
+        f"/api/compute/sessions/{session_id}/power-off",
+        headers=auth_headers,
+    )
+    assert powered_off.status_code == 409
+
+
 def test_autodl_lifecycle_routes_use_server_token_and_redact(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:

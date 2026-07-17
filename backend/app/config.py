@@ -133,6 +133,7 @@ class Settings(BaseSettings):
     autodl_project_training_enabled: bool = False
     autodl_auto_power_off_after_training: bool = True
     autodl_ssh_wait_seconds: int = 300
+    autodl_lifecycle_wait_seconds: int = 300
     autodl_training_timeout_seconds: int = 1800
     autodl_max_dataset_images: int = 100
     autodl_max_dataset_bytes: int = 256 * 1024 * 1024
