@@ -38,24 +38,6 @@ def compute_provider_status(
                 "确认 ModelArts 工作空间和资源池",
             ],
         ),
-        "aliyun_cloud": _provider_status(
-            label="阿里云 PAI-DLC",
-            required=_aliyun_required(),
-            values={
-                "ALIYUN_ACCESS_KEY_ID": s.aliyun_access_key_id,
-                "ALIYUN_ACCESS_KEY_SECRET": s.aliyun_access_key_secret,
-                "ALIYUN_PAI_WORKSPACE_ID": s.aliyun_pai_workspace_id,
-                "ALIYUN_OSS_DATA_URI": s.aliyun_oss_data_uri,
-                "ALIYUN_ACR_IMAGE": s.aliyun_acr_image,
-            },
-            docs_url="https://help.aliyun.com/zh/pai/developer-reference/api-pai-dlc-2020-12-03-createjob",
-            next_steps=[
-                "创建 RAM 用户或角色",
-                "准备 OSS 数据路径",
-                "推送训练镜像到 ACR",
-                "确认 PAI 工作空间和资源配额",
-            ],
-        ),
     }
     return {
         "mode": mode,
@@ -175,16 +157,6 @@ def _huawei_required() -> list[str]:
     ]
 
 
-def _aliyun_required() -> list[str]:
-    return [
-        "ALIYUN_ACCESS_KEY_ID",
-        "ALIYUN_ACCESS_KEY_SECRET",
-        "ALIYUN_PAI_WORKSPACE_ID",
-        "ALIYUN_OSS_DATA_URI",
-        "ALIYUN_ACR_IMAGE",
-    ]
-
-
 def _request_preview(
     provider: ComputeMarketProvider,
     sku: ComputeSku,
@@ -196,8 +168,6 @@ def _request_preview(
         return _autodl_preview(sku, task_spec, settings)
     if provider == "huawei_cloud":
         return _huawei_preview(sku, task_spec, runtime_plan, settings)
-    if provider == "aliyun_cloud":
-        return _aliyun_preview(sku, task_spec, runtime_plan, settings)
     return {}
 
 
@@ -272,45 +242,6 @@ def _huawei_preview(
                 "artifacts": _obs_uri(settings.huawei_obs_artifact_bucket, task_spec),
             },
             "command": _linux_train_command(task_spec),
-        },
-    }
-
-
-def _aliyun_preview(
-    sku: ComputeSku,
-    task_spec: TaskSpec,
-    runtime_plan: dict[str, Any],
-    settings: Settings,
-) -> dict[str, Any]:
-    return {
-        "method": "POST",
-        "url": f"https://pai-dlc.{settings.aliyun_region}.aliyuncs.com/api/v1/jobs",
-        "body": {
-            "DisplayName": _job_display_name(task_spec),
-            "JobType": "PyTorchJob",
-            "JobSpecs": [
-                {
-                    "Type": "Worker",
-                    "Image": settings.aliyun_acr_image or "<missing>",
-                    "PodCount": 1,
-                    "UserCommand": _linux_train_command(task_spec),
-                    "ResourceConfig": {
-                        "CPU": runtime_plan.get("cpu_cores"),
-                        "Memory": f"{runtime_plan.get('memory_gb')}Gi",
-                        "GPU": 1,
-                        "GPUType": sku.chip,
-                    },
-                }
-            ],
-            "DataSources": [
-                {
-                    "Uri": settings.aliyun_oss_data_uri or "<missing>",
-                    "MountPath": "/workspace/dataset",
-                }
-            ],
-            "WorkspaceId": settings.aliyun_pai_workspace_id or "<missing>",
-            "ResourceId": settings.aliyun_pai_resource_id or "<optional>",
-            "JobMaxRunningTimeMinutes": int((task_spec.compute.max_hours or 1) * 60),
         },
     }
 

@@ -126,6 +126,8 @@ def job_to_dict(job: TrainingJob) -> dict:
         "name": job.name,
         "status": job.status,
         "mode": job.mode,
+        "remote_job_id": job.remote_job_id,
+        "accelerator": job.accelerator,
         "git_commit": job.git_commit,
         "obs_checkpoint_key": job.obs_checkpoint_key,
         "db_meta_version": job.db_meta_version,

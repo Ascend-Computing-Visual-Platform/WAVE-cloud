@@ -357,3 +357,39 @@ ALIYUN_ACR_IMAGE=
 8. 异常中断后不会遗留无法发现的计费资源。
 
 当前 AutoDL 已具备第 2 项的受控 create 和部分第 5 项的手动生命周期控制；日志、artifact 和费用仍未自动闭环。ModelArts 与 PAI 尚未达到第 2 项。
+
+## Frontend-Backend Sync / Truth Debt
+
+前端界面在“算力市场”、“TrainStudio”、“Workflows”、“部署面板”和“监控”五个模块上均已暴露功能完整的 UI，但后端多数云能力仍在模拟状态。本节梳理前端已承诺的能力与后端真实能力的差距，以及由此产生的四种代价和对应的缓解策略。
+
+### 前端已兑现、后端未兑现的清单
+
+| 前端模块 | 前端看起来... | 后端实际状态 |
+|---|---|---|
+| TrainStudio | 完整任务向导：校验、预览、干跑、提交 | `POST /pipelines/jobs` 仅写入 queued 行；banner 警告写明“尚未调用 ModelArts API” |
+| 算力市场 | SKU 选择器、报价、余额、充值、会话管理 | 100% 模拟：硬编码 SKU、dev-grant 模拟余额、假账单、模拟会话 |
+| Workflows 画布 | 完整节点编辑器、运行历史和状态 | 29 个 step handler 均为 stub，返回虚构数据（`image_{i}.jpg`、`count: 100`）；运行“成功”但无实际产出 |
+| 部署面板（批量/专有/边缘） | 部署配置和合约展示 | `deploy.py` 云端点返回假合同字典，无真实部署 |
+| 任务监控 | 指标/日志 UI | 日志上报端点存在，但仅本地 agent 写入；云作业在 Phase 3 poller 就位前无数据 |
+
+### 四种具体风险
+
+1. **契约漂移（最贵的一种）。** 前端类型（`ComputeSku`、`taskSpec.ts`、job 状态联合）基于虚构数据冻结。真实接入后：风味 ID 从 `autodl-rtx-3080` 变成实例型规格 ID、真实价格不匹配假账单模型、提交耗时从毫秒变成数十秒、出现前端从未见过的新失败模式（配额耗尽、凭证过期、Ascend 镜像缺失）。每处不匹配都是返工。
+2. **异步真实现实冲击。** 模拟全部瞬间完成；真实云作业会在 Pending 停留数分钟。`/jobs/{id}/refresh` 轮询端点尚未实现（plan Task 8），首个真实作业会让 UI 看起来卡死。
+3. **错误路径盲区。** UI 主要渲染成功路径 + warnings banner。真实接入后会输出前端从未见过的中文 ProviderError。未测试的错误渲染 = 演示中白屏。
+4. **期望债务。** 队友或评委看到“完整”UI 会认为平台已全功能运转。在演示前一刻发现 29 个 workflow handler 都是假的，远比现在知道代价大。
+
+### 项目已有的诚实机制
+
+代码库已内置两道诚实防线：
+- **warnings 数组**：TrainStudio banner 中渲染，可动态注入“暂未接通”提示。
+- **`integration_status()`**：返回 readiness/missing 等非密钥状态标志。
+
+ModelArts 接入计划有意**扩展现有数据结构，而非改变**：job 字典增加 `remote_job_id`/`accelerator`；真实风味映射进现有 `ComputeSku` 形状，从而避免前端大范围改动。
+
+### 建议的执行顺序
+
+1. **按可见度回填真实能力** — Phase 2（真实提交）→ Phase 3（状态轮询）→ Phase 4（真实风味），正好覆盖 UI 最明显说谎的三个位置。这些完成后才做其他优化。
+2. **现在冻结契约。** 把 plan 中的 payload/status 映射视作 API 契约；前端据此增加 `remote_job_id`、`accelerator` 和 polling/loading 状态——前后端并行，不等。
+3. **对模拟做标记，而非急于消灭。** 账单已标“模拟”，保留即可。对 workflows：要么在 UI 中对 stub 节点打“演示”标签（低成本、诚实），要么只实现演示脚本实际用到的 3–5 个 handler（`dataset_import`、`object_detection`、`model_export` 等），不要试图让全部 29 个都真实。
+4. **在此债务清偿前冻结新前端模块。** 每个基于 mock 的新页面都会增加利息。
