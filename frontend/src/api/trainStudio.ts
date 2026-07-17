@@ -155,3 +155,19 @@ export async function refreshJobStatus(jobId: string): Promise<{
     }>>(`/jobs/${jobId}/refresh`),
   );
 }
+
+export async function powerOffComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.post<ApiEnvelope<ComputeSession>>(
+      `/compute/sessions/${sessionId}/power-off`,
+    ),
+  );
+}
+
+export async function releaseComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.post<ApiEnvelope<ComputeSession>>(
+      `/compute/sessions/${sessionId}/release`,
+    ),
+  );
+}
