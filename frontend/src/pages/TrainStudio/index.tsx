@@ -55,7 +55,6 @@ import {
   COMPUTE_MARKET_PROVIDER_LABELS,
   COMPUTE_MARKET_PROVIDERS,
   deleteSavedTrainStudioConfig,
-  DEFAULT_LOCAL_DATASET_PATH,
   EXPORT_LABELS,
   loadSavedTrainStudioConfigs,
   loadStoredTrainStudioForm,
@@ -760,13 +759,9 @@ export function TrainStudioPanel({
                 <Field label={t("datasetPath")} className="md:col-span-2">
                   <input
                     className={inputClass}
-                    list="train-studio-dataset-paths"
                     value={form.datasetPath}
                     onChange={(event) => update({ datasetPath: event.target.value })}
                   />
-                  <datalist id="train-studio-dataset-paths">
-                    <option value={DEFAULT_LOCAL_DATASET_PATH} />
-                  </datalist>
                 </Field>
                 <Field label={t("datasetFormat")}>
                   <select

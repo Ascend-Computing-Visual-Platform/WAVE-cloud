@@ -222,7 +222,7 @@ export function ImageBrowseLayout({
                         <Input
                           type="search"
                           size="sm"
-                          className="h-full pr-24 font-mono text-xs"
+                          className="h-full pr-24"
                           placeholder={t("datasetPage.searchPlaceholder")}
                           value={searchQuery}
                           onChange={(e) => {
@@ -437,7 +437,7 @@ export function ImageBrowseLayout({
                   return (
                     <li
                       key={key}
-                      className="flex items-center gap-3 rounded-md border border-[var(--outline-variant)] p-2"
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--state-hover)]"
                     >
                       <Checkbox
                         checked={selectedIds.has(key)}

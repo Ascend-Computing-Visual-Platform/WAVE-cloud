@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
@@ -85,13 +85,17 @@ export function AccountLoginTab() {
   }
 
   return (
-    <div className="w-full p-6 pb-10 md:px-8">
+    <div className="mx-auto w-full max-w-[900px] p-6 pb-10 md:px-8">
+      <div className="flex items-center gap-3 pb-6">
+        <Link to="/home" className="flex size-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--state-hover)] text-muted-foreground hover:text-foreground" aria-label="返回首页">
+          <i className="far fa-arrow-left text-lg" aria-hidden />
+        </Link>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("yourProfile")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
+        </div>
+      </div>
       <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("yourProfile")}</h2>
-          <p className="text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
-        </CardHeader>
-
         <CardContent className="flex flex-col gap-6">
           <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container)]  p-4 md:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-3">

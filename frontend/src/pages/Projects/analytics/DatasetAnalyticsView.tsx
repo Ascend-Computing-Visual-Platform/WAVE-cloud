@@ -8,7 +8,6 @@ import type { HeatmapChartRow } from "@/components/ui/charts";
 import { BarChart, HeatmapChart, ScatterChart } from "@/components/ui/charts";
 import type { ScatterChartRow } from "@/components/ui/charts/ScatterChart";
 import { M3Button } from "@/components/ui/m3-button/M3Button";
-import { SegmentedControl } from "@/components/ui/segmented-control/SegmentedControl";
 import { M3Select } from "@/components/ui/select/M3Select";
 import { SearchInput } from "@/components/ui/input/SearchInput";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
@@ -490,7 +489,26 @@ export function DatasetAnalyticsView({
           <div className="flex flex-col gap-3 p-4">
             <SearchInput value={classSearch} onChange={handleClassSearchChange} placeholder={t("analytics.searchByClassName")} />
             <div className="flex items-center justify-between pb-2">
-              <SegmentedControl<"all" | "train" | "valid" | "test"> items={splitItems} value={classSplit} onChange={setClassSplit} />
+              <div className="flex flex-wrap gap-2">
+                {splitItems.map((item) => {
+                  const active = classSplit === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setClassSplit(item.value)}
+                      className={cn(
+                        "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
               <M3Button variant="outlined" size="sm" onClick={() => {
                 const next: Record<string, typeof classSort> = { "count-desc": "count-asc", "count-asc": "name-asc", "name-asc": "name-desc", "name-desc": "count-desc" };
                 setClassSort(next[classSort]!);

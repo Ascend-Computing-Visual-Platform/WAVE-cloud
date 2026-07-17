@@ -18,7 +18,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { pe } from "@/pages/Projects/shared/projectM3Classes";
 import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
-import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { DeleteWorkspaceSection } from "./DeleteWorkspaceSection";
 
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";
@@ -175,7 +174,6 @@ export function WorkspaceTrashTab() {
   const { t } = useTranslation("workspace");
   const { t: tc } = useTranslation("common");
   const wsSlug = getActiveWorkspaceId();
-  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
   const [items, setItems] = useState<TrashItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -200,7 +198,7 @@ export function WorkspaceTrashTab() {
   useEffect(() => {
     if (!wsSlug) return;
     let cancelled = false;
-    void getWorkspace(wsSlug).then((ws) => { if (!cancelled) setWorkspaceName(ws.name); }).catch(() => { if (!cancelled) setWorkspaceName(t("defaultWorkspaceName")); });
+    void getWorkspace(wsSlug).then((ws) => { if (!cancelled) _setWorkspaceName(ws.name); }).catch(() => { if (!cancelled) _setWorkspaceName(t("defaultWorkspaceName")); });
     return () => { cancelled = true; };
   }, [wsSlug, t]);
 
@@ -271,7 +269,6 @@ export function WorkspaceTrashTab() {
 
   return (
     <div className={settingsPageClass}>
-      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
       <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] bg-[var(--surface-container-low)] px-4 py-4 sm:px-6">

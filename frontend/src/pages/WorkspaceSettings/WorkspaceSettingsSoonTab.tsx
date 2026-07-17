@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { getWorkspace } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { EmptyState } from "@/components/ui/empty-state";
-import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 
@@ -19,7 +18,6 @@ const PAGE_I18N: Record<SoonPageKey, { titleKey: string; descKey: string }> = {
 export function WorkspaceSettingsSoonTab({ pageKey }: { pageKey: SoonPageKey }) {
   const { t } = useTranslation("workspace");
   const wsSlug = getActiveWorkspaceId();
-  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
   const { titleKey, descKey } = PAGE_I18N[pageKey];
 
   useEffect(() => {
@@ -27,10 +25,10 @@ export function WorkspaceSettingsSoonTab({ pageKey }: { pageKey: SoonPageKey }) 
     let cancelled = false;
     void getWorkspace(wsSlug)
       .then((ws) => {
-        if (!cancelled) setWorkspaceName(ws.name);
+        if (!cancelled) _setWorkspaceName(ws.name);
       })
       .catch(() => {
-        if (!cancelled) setWorkspaceName(t("defaultWorkspaceName"));
+        if (!cancelled) _setWorkspaceName(t("defaultWorkspaceName"));
       });
     return () => {
       cancelled = true;
@@ -47,7 +45,6 @@ export function WorkspaceSettingsSoonTab({ pageKey }: { pageKey: SoonPageKey }) 
 
   return (
     <div className={settingsPageClass}>
-      <WorkspaceSettingsTitle workspaceName={workspaceName} />
       <EmptyState title={t(titleKey)} description={t(descKey)} />
     </div>
   );
