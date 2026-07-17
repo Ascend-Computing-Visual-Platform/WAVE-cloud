@@ -1,6 +1,7 @@
 import { api, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
 import type {
+  AutoDLWalletBalance,
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
@@ -68,8 +69,18 @@ export async function getComputeAccount(): Promise<BillingAccount> {
   return unwrapApi(api.get<ApiEnvelope<BillingAccount>>("/compute/account"));
 }
 
-export async function getComputeProviderStatus(): Promise<ComputeProviderStatus> {
-  return unwrapApi(api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status"));
+export async function getComputeProviderStatus(chip: ComputeChip): Promise<ComputeProviderStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status", {
+      params: { chip },
+    }),
+  );
+}
+
+export async function getAutoDLWalletBalance(): Promise<AutoDLWalletBalance> {
+  return unwrapApi(
+    api.get<ApiEnvelope<AutoDLWalletBalance>>("/compute/autodl/wallet"),
+  );
 }
 
 export async function grantMockBalance(amountCny: number): Promise<BillingAccount> {
@@ -109,5 +120,11 @@ export async function createComputeSession(body: {
       max_hours: body.maxHours,
       job_id: body.jobId ?? null,
     }),
+  );
+}
+
+export async function getComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeSession>>(`/compute/sessions/${sessionId}`),
   );
 }

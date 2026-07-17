@@ -4,8 +4,10 @@ import {
   createComputeSession,
   createPipelineJob,
   generateDryRun,
+  getAutoDLWalletBalance,
   getComputeAccount,
   getComputeProviderStatus,
+  getComputeSession,
   grantMockBalance,
   listComputeSkus,
   listTaskTemplates,
@@ -23,6 +25,7 @@ import {
 import { apiErrorMessage } from "@/api/client";
 import type { JobItem } from "@/types/api";
 import type {
+  AutoDLWalletBalance,
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
@@ -44,6 +47,7 @@ import {
   applyTemplate,
   AUTODL_IMAGE_ENVIRONMENTS,
   buildTaskSpec,
+  computeChipLabel,
   COMPUTE_CHIPS,
   COMPUTE_MARKET_PROVIDER_LABELS,
   COMPUTE_MARKET_PROVIDERS,
@@ -105,6 +109,8 @@ export function TrainStudioPanel({
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
   const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
+  const [autodlWallet, setAutoDLWallet] = useState<AutoDLWalletBalance | null>(null);
+  const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
@@ -127,25 +133,67 @@ export function TrainStudioPanel({
   }, []);
 
   useEffect(() => {
+    if (form.marketProvider !== "autodl") return;
+    void (async () => {
+      try {
+        setAutoDLWallet(await getAutoDLWalletBalance());
+        setAutoDLWalletError(null);
+      } catch (err) {
+        setAutoDLWallet(null);
+        setAutoDLWalletError(apiErrorMessage(err));
+      }
+    })();
+  }, [form.marketProvider]);
+
+  useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
 
   useEffect(() => {
     void (async () => {
       try {
-        const [skus, account, providerStatus] = await Promise.all([
+        const [skus, account] = await Promise.all([
           listComputeSkus(),
           getComputeAccount(),
-          getComputeProviderStatus(),
         ]);
         setComputeSkus(skus);
         setComputeAccount(account);
-        setComputeProviderStatus(providerStatus);
       } catch (err) {
         setError(apiErrorMessage(err));
       }
     })();
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+      } catch (err) {
+        setError(apiErrorMessage(err));
+      }
+    })();
+  }, [form.computeChip]);
+
+  useEffect(() => {
+    const sessionId = computeSession?.id;
+    const status = computeSession?.status;
+    if (!sessionId || !["starting", "running"].includes(status ?? "")) return;
+
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const latest = await getComputeSession(sessionId);
+        if (!cancelled) setComputeSession(latest);
+      } catch (err) {
+        if (!cancelled) setError(apiErrorMessage(err));
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [computeSession?.id, computeSession?.status]);
 
   useEffect(() => {
     if (!project) return;
@@ -177,6 +225,11 @@ export function TrainStudioPanel({
   const selectedConfigId = savedConfigs.some((item) => item.id === activeSavedConfigsUi.selectedConfigId)
     ? activeSavedConfigsUi.selectedConfigId
     : "";
+  const autodlRealTrainingReady =
+    computeProviderStatus?.mode === "live" &&
+    computeProviderStatus.autodl_real_create_enabled &&
+    computeProviderStatus.autodl_project_training_enabled &&
+    computeProviderStatus.providers.autodl?.configured === true;
 
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
@@ -330,21 +383,33 @@ export function TrainStudioPanel({
   }
 
   async function startComputeSession() {
+    if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
+      setError("AutoDL 真实训练尚未就绪，请先完成页面“真实接入状态”列出的配置。");
+      return;
+    }
     setBusy("start-compute");
     setError(null);
     try {
       const spec = buildTaskSpec(form);
-      const quote =
-        computeQuote ??
-        (await quoteCompute(
-          spec,
-          form.marketProvider,
-          form.computeChip,
-          form.maxHours === "" ? null : Number(form.maxHours),
-        ));
+      const quote = await quoteCompute(
+        spec,
+        form.marketProvider,
+        form.computeChip,
+        form.maxHours === "" ? null : Number(form.maxHours),
+      );
       setComputeQuote(quote);
       if (!quote.selected_sku) {
         setWarnings(quote.warnings);
+        return;
+      }
+      if (
+        form.marketProvider === "autodl" &&
+        !window.confirm(
+          `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
+            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+            "实际费用以 AutoDL 账单为准，是否继续？",
+        )
+      ) {
         return;
       }
       const session = await createComputeSession({
@@ -354,7 +419,12 @@ export function TrainStudioPanel({
         jobId: createdJob?.id ?? null,
       });
       setComputeSession(session);
-      setComputeAccount(await getComputeAccount());
+      if (form.marketProvider === "autodl") {
+        setAutoDLWallet(await getAutoDLWalletBalance());
+        setAutoDLWalletError(null);
+      } else {
+        setComputeAccount(await getComputeAccount());
+      }
       setWarnings(quote.warnings);
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -374,6 +444,21 @@ export function TrainStudioPanel({
       setBusy(null);
     }
   }
+
+  async function refreshAutoDLWallet() {
+    setBusy("refresh-autodl-wallet");
+    setAutoDLWalletError(null);
+    try {
+      setAutoDLWallet(await getAutoDLWalletBalance());
+    } catch (err) {
+      setAutoDLWallet(null);
+      setAutoDLWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const computeTraining = readComputeTraining(computeSession);
 
   return (
     <div
@@ -720,11 +805,18 @@ export function TrainStudioPanel({
                     value={form.computeChip}
                     onChange={(event) => update({ computeChip: event.target.value as ComputeChip })}
                   >
-                    {COMPUTE_CHIPS.map((chip) => (
-                      <option key={chip} value={chip}>
-                        {chip}
-                      </option>
-                    ))}
+                    {COMPUTE_CHIPS.map((chip) => {
+                      const sku = computeSkus.find(
+                        (item) => item.provider === form.marketProvider && item.chip === chip,
+                      );
+                      const unavailable = computeSkus.length > 0 && (!sku || sku.available_count <= 0);
+                      return (
+                        <option key={chip} value={chip} disabled={unavailable}>
+                          {computeChipLabel(form.marketProvider, chip)}
+                          {unavailable ? " (不可用)" : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                 </Field>
                 <Field label={t("runtimeImage")}>
@@ -800,22 +892,70 @@ export function TrainStudioPanel({
               </div>
               <div className="mt-3 rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-muted-foreground">
-                    {t("mockBalance")}: {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
-                    {computeAccount?.frozen_cents ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}` : ""}
-                  </span>
-                  <button
-                    className={secondaryButton}
-                    type="button"
-                    onClick={() => void addMockBalance()}
-                    disabled={busy === "grant-balance"}
-                  >
-                    <i className="fa-solid fa-coins" />
-                    {t("mockTopUp")}
-                  </button>
+                  {form.marketProvider === "autodl" ? (
+                    <>
+                      <span className="text-muted-foreground">
+                        {t("autodlRealBalance")}:{" "}
+                        {autodlWallet ? formatMilliCny(autodlWallet.available_milli_cny) : "--"}
+                        {autodlWallet?.voucher_balance_milli_cny
+                          ? ` / ${t("autodlVoucher")}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
+                          : ""}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          className={secondaryButton}
+                          type="button"
+                          onClick={() => void refreshAutoDLWallet()}
+                          disabled={busy === "refresh-autodl-wallet"}
+                        >
+                          <i className="fa-solid fa-rotate" />
+                          {busy === "refresh-autodl-wallet"
+                            ? t("refreshingBalance")
+                            : t("refreshBalance")}
+                        </button>
+                        <a
+                          className={secondaryButton}
+                          href={
+                            autodlWallet?.recharge_url ??
+                            "https://www.autodl.com/console/homepage/personal"
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <i className="fa-solid fa-arrow-up-right-from-square" />
+                          {t("autodlRecharge")}
+                        </a>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-muted-foreground">
+                        {t("mockBalance")}:{" "}
+                        {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
+                        {computeAccount?.frozen_cents
+                          ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}`
+                          : ""}
+                      </span>
+                      <button
+                        className={secondaryButton}
+                        type="button"
+                        onClick={() => void addMockBalance()}
+                        disabled={busy === "grant-balance"}
+                      >
+                        <i className="fa-solid fa-coins" />
+                        {t("mockTopUp")}
+                      </button>
+                    </>
+                  )}
                 </div>
+                {form.marketProvider === "autodl" && autodlWalletError ? (
+                  <div className="mt-2 text-xs text-destructive">{autodlWalletError}</div>
+                ) : null}
                 <div className="mt-2 text-xs text-muted-foreground">
-                  {t("availableInventory")}: {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
+                  {form.marketProvider === "autodl"
+                    ? t("autodlSkuEstimate")
+                    : t("availableInventory")}
+                  : {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground">
                   {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
@@ -834,10 +974,18 @@ export function TrainStudioPanel({
                     className={primaryButton}
                     type="button"
                     onClick={() => void startComputeSession()}
-                    disabled={busy === "start-compute" || computeSession?.status === "running"}
+                    disabled={
+                      busy === "start-compute" ||
+                      ["starting", "running"].includes(computeSession?.status ?? "") ||
+                      (form.marketProvider === "autodl" && !autodlRealTrainingReady)
+                    }
                   >
                     <i className="fa-solid fa-power-off" />
-                    {busy === "start-compute" ? t("startingCompute") : t("startCompute")}
+                    {busy === "start-compute"
+                      ? t("startingCompute")
+                      : form.marketProvider === "autodl"
+                        ? t("startRealCompute")
+                        : t("startCompute")}
                   </button>
                 </div>
               </div>
@@ -876,7 +1024,11 @@ export function TrainStudioPanel({
                   {computeQuote.selected_sku ? (
                     <div className="rounded-md border border-[var(--outline-variant)] p-3">
                       <div className="font-semibold">
-                        {computeQuote.selected_sku.provider_label} / {computeQuote.selected_sku.chip}
+                        {computeQuote.selected_sku.provider_label} /{" "}
+                        {computeChipLabel(
+                          computeQuote.selected_sku.provider,
+                          computeQuote.selected_sku.chip,
+                        )}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">
                         {computeQuote.selected_sku.gpu_memory_gb}GB VRAM / {computeQuote.selected_sku.cpu_cores} CPU / {computeQuote.selected_sku.memory_gb}GB RAM
@@ -921,7 +1073,8 @@ export function TrainStudioPanel({
                       <div className="font-medium text-foreground">{t("alternatives")}</div>
                       {computeQuote.alternatives.slice(0, 3).map((sku) => (
                         <div key={sku.id}>
-                          {sku.provider_label} / {sku.chip} / {formatCny(sku.price_cents_per_hour)}/h
+                          {sku.provider_label} / {computeChipLabel(sku.provider, sku.chip)} /{" "}
+                          {formatCny(sku.price_cents_per_hour)}/h
                         </div>
                       ))}
                     </div>
@@ -947,6 +1100,30 @@ export function TrainStudioPanel({
                   <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
                     {t("computeSessionNote")}
                   </div>
+                  {computeTraining ? (
+                    <div className="space-y-2 rounded-md border border-[var(--outline-variant)] p-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+                        <span>训练阶段</span>
+                        <span className="text-foreground">{computeTraining.stage ?? "--"}</span>
+                        <span>进度</span>
+                        <span className="text-foreground">{computeTraining.message ?? "--"}</span>
+                      </div>
+                      {computeTraining.logTail ? (
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-950 p-3 text-[11px] text-zinc-100">
+                          {computeTraining.logTail}
+                        </pre>
+                      ) : null}
+                      {computeTraining.artifacts.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {computeTraining.artifacts.map((artifact) => (
+                            <span key={artifact.path || artifact.name} className={artifactClass}>
+                              {artifact.name || artifact.path}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </Panel>
             ) : null}
@@ -1138,6 +1315,10 @@ function formatCny(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
 }
 
+function formatMilliCny(milliCny: number): string {
+  return `¥${(milliCny / 1000).toFixed(2)}`;
+}
+
 function computeInventoryLabel(
   skus: ComputeSku[],
   provider: ComputeMarketProvider,
@@ -1159,7 +1340,12 @@ function renderProviderReadiness(
   const state = readiness.configured
     ? t("providerReady")
     : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
-  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode} / ${state}`;
+  const createState =
+    provider === "autodl"
+      ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}` +
+        ` / AUTODL_PROJECT_TRAINING_ENABLED=${status.autodl_project_training_enabled}`
+      : "";
+  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode}${createState} / ${state}`;
 }
 
 function renderYoloCheck(check: YoloDatasetCheck | null) {
@@ -1185,6 +1371,35 @@ function renderYoloCheck(check: YoloDatasetCheck | null) {
       ))}
     </div>
   );
+}
+
+type ComputeTrainingView = {
+  stage?: string;
+  message?: string;
+  logTail?: string;
+  artifacts: Array<{ name?: string; path?: string }>;
+};
+
+function readComputeTraining(session: ComputeSession | null): ComputeTrainingView | null {
+  if (!session) return null;
+  const value = session.provider_payload.training;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const training = value as Record<string, unknown>;
+  const rawArtifacts = Array.isArray(training.artifacts) ? training.artifacts : [];
+  const artifacts = rawArtifacts.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const artifact = item as Record<string, unknown>;
+    return [{
+      name: typeof artifact.name === "string" ? artifact.name : undefined,
+      path: typeof artifact.path === "string" ? artifact.path : undefined,
+    }];
+  });
+  return {
+    stage: typeof training.stage === "string" ? training.stage : undefined,
+    message: typeof training.message === "string" ? training.message : undefined,
+    logTail: typeof training.log_tail === "string" ? training.log_tail : undefined,
+    artifacts,
+  };
 }
 
 const primaryButton =

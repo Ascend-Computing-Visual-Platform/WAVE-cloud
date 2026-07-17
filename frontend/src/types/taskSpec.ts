@@ -14,7 +14,10 @@ export type ComputeChip =
   | "RTX 4080"
   | "RTX 4090"
   | "RTX 5090"
-  | "RTX 5090D";
+  | "RTX 5090D"
+  | "H800"
+  | "RTX PRO 6000"
+  | "RTX 4090D";
 export type ExportFormat = "torchscript" | "onnx" | "tensorrt" | "ascend_om";
 
 export type TaskModel = {
@@ -190,6 +193,16 @@ export type BillingAccount = {
   mock: boolean;
 };
 
+export type AutoDLWalletBalance = {
+  currency: string;
+  cash_balance_milli_cny: number;
+  voucher_balance_milli_cny: number;
+  available_milli_cny: number;
+  accumulate_milli_cny: number;
+  source: "autodl";
+  recharge_url: string;
+};
+
 export type ComputeSession = {
   id: string;
   provider: ComputeMarketProvider;
@@ -222,6 +235,8 @@ export type ComputeProviderReadiness = {
 export type ComputeProviderStatus = {
   mode: "simulation" | "live";
   live_execution_enabled: boolean;
+  autodl_real_create_enabled: boolean;
+  autodl_project_training_enabled: boolean;
   providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 
