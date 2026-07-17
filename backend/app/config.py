@@ -148,13 +148,6 @@ class Settings(BaseSettings):
     autodl_gpu_spec_uuid_h800: str | None = "h800"
     autodl_gpu_spec_uuid_rtx_pro_6000: str | None = "pro6000-p"
     autodl_gpu_spec_uuid_rtx_4090d: str | None = "4090D"
-    aliyun_region: str = "cn-hangzhou"
-    aliyun_access_key_id: str | None = None
-    aliyun_access_key_secret: str | None = None
-    aliyun_pai_workspace_id: str | None = None
-    aliyun_pai_resource_id: str | None = None
-    aliyun_oss_data_uri: str | None = None
-    aliyun_acr_image: str | None = None
 
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
@@ -167,6 +160,9 @@ class Settings(BaseSettings):
         None  # path to private key, or use ~/.ssh/id_rsa if unset
     )
     wave_ssh_remote_root: str = "~/wave-runs"
+
+    # 后台云作业同步 worker 轮询间隔 (秒)
+    wave_job_sync_interval_seconds: float = 30.0
 
     data_dir: str = Field(default_factory=_default_data_dir)
 

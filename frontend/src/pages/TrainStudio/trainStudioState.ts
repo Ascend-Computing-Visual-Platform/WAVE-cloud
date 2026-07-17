@@ -25,7 +25,6 @@ export const PROVIDER_LABELS: Record<ComputeProviderName, string> = {
   local_docker: "本地 Docker",
   ssh_gpu: "SSH GPU",
   huawei_modelarts: "ModelArts",
-  aliyun_pai: "PAI Provider",
 };
 
 export const EXPORT_LABELS: Record<ExportFormat, string> = {
@@ -39,7 +38,6 @@ export const PROVIDERS: ComputeProviderName[] = [
   "local_docker",
   "ssh_gpu",
   "huawei_modelarts",
-  "aliyun_pai",
 ];
 
 export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, string> = {
@@ -64,6 +62,9 @@ export const COMPUTE_CHIPS: ComputeChip[] = [
   "H800",
   "RTX PRO 6000",
   "RTX 4090D",
+  "Ascend 910B",
+  "Ascend 910B2",
+  "Ascend 310P",
 ];
 
 export function computeChipLabel(

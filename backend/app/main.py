@@ -129,6 +129,13 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     if settings.log_db_enabled:
         configure_db_logging(SessionLocal, db_models.SystemLog)
+    # 启动后台云作业同步 worker (Phase 3)
+    from app.tasks.job_sync_worker import start_sync_worker, stop_sync_worker
+
+    sync_interval = float(
+        getattr(settings, "wave_job_sync_interval_seconds", None) or 30
+    )
+    start_sync_worker(interval_seconds=sync_interval)
     logger.info(
         "app_started",
         database_url=settings.database_url.split("@")[-1],
@@ -136,6 +143,8 @@ async def lifespan(_: FastAPI):
         log_db_enabled=settings.log_db_enabled,
     )
     yield
+    # 停止后台 worker
+    stop_sync_worker()
     # 停止 DB 日志写入线程
     get_db_log_handler().stop()
     logger.info("app_stopping")
