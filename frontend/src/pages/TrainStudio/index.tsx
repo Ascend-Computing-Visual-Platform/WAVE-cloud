@@ -11,9 +11,11 @@ import {
   grantMockBalance,
   listComputeSkus,
   listTaskTemplates,
+  powerOffComputeSession,
   previewPipeline,
   quoteCompute,
   refreshJobStatus,
+  releaseComputeSession,
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
@@ -251,7 +253,12 @@ export function TrainStudioPanel({
   useEffect(() => {
     const sessionId = computeSession?.id;
     const status = computeSession?.status;
-    if (!sessionId || !["starting", "running"].includes(status ?? "")) return;
+    if (
+      !sessionId ||
+      !["starting", "running", "stopping", "releasing"].includes(status ?? "")
+    ) {
+      return;
+    }
 
     let cancelled = false;
     const refresh = async () => {
@@ -507,6 +514,62 @@ export function TrainStudioPanel({
     }
   }
 
+  async function powerOffRealComputeSession() {
+    if (!computeSession?.id || !computeSession.instance_id) return;
+    if (
+      !window.confirm(
+        `将关闭 AutoDL 实例 ${computeSession.instance_id}。实例数据会保留，但关机过程可能中断正在运行的训练，是否继续？`,
+      )
+    ) {
+      return;
+    }
+    setBusy("power-off-compute");
+    setError(null);
+    try {
+      setComputeSession(await powerOffComputeSession(computeSession.id));
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      try {
+        setComputeSession(await getComputeSession(computeSession.id));
+      } catch {
+        // Keep the original lifecycle error visible.
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function releaseRealComputeSession() {
+    if (!computeSession?.id || !computeSession.instance_id) return;
+    if (
+      !window.confirm(
+        `将永久释放 AutoDL 实例 ${computeSession.instance_id}。实例内未下载的数据无法恢复，且必须先完成关机。是否确认释放？`,
+      )
+    ) {
+      return;
+    }
+    setBusy("release-compute");
+    setError(null);
+    try {
+      setComputeSession(await releaseComputeSession(computeSession.id));
+      try {
+        setAutoDLWallet(await getAutoDLWalletBalance());
+        setAutoDLWalletError(null);
+      } catch (err) {
+        setAutoDLWalletError(apiErrorMessage(err));
+      }
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      try {
+        setComputeSession(await getComputeSession(computeSession.id));
+      } catch {
+        // Keep the original lifecycle error visible.
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function addMockBalance() {
     setBusy("grant-balance");
     setError(null);
@@ -533,6 +596,19 @@ export function TrainStudioPanel({
   }
 
   const computeTraining = readComputeTraining(computeSession);
+  const isRealAutoDLSession =
+    computeSession?.provider === "autodl" &&
+    computeSession.instance_id?.startsWith("pro-") === true;
+  const lifecycleBusy =
+    busy === "power-off-compute" || busy === "release-compute";
+  const canPowerOffRealSession =
+    isRealAutoDLSession &&
+    !["stopping", "stopped", "releasing", "released"].includes(
+      computeSession?.status ?? "",
+    );
+  const canReleaseRealSession =
+    isRealAutoDLSession &&
+    ["stopped", "completed", "failed"].includes(computeSession?.status ?? "");
 
   return (
     <div
@@ -1174,6 +1250,40 @@ export function TrainStudioPanel({
                   <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
                     {t("computeSessionNote")}
                   </div>
+                  {isRealAutoDLSession ? (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        className={secondaryButton}
+                        onClick={() => void powerOffRealComputeSession()}
+                        disabled={!canPowerOffRealSession || lifecycleBusy}
+                        aria-label={t("powerOffRealCompute")}
+                        title={t("powerOffRealCompute")}
+                      >
+                        <i className="fa-solid fa-power-off" aria-hidden="true" />
+                        {busy === "power-off-compute"
+                          ? t("poweringOffRealCompute")
+                          : t("powerOffRealCompute")}
+                      </button>
+                      <button
+                        type="button"
+                        className={dangerButton}
+                        onClick={() => void releaseRealComputeSession()}
+                        disabled={!canReleaseRealSession || lifecycleBusy}
+                        aria-label={t("releaseRealCompute")}
+                        title={
+                          canReleaseRealSession
+                            ? t("releaseRealCompute")
+                            : t("releaseRequiresStopped")
+                        }
+                      >
+                        <i className="fa-solid fa-trash-can" aria-hidden="true" />
+                        {busy === "release-compute"
+                          ? t("releasingRealCompute")
+                          : t("releaseRealCompute")}
+                      </button>
+                    </div>
+                  ) : null}
                   {computeTraining ? (
                     <div className="space-y-2 rounded-md border border-[var(--outline-variant)] p-3 text-xs">
                       <div className="grid grid-cols-2 gap-2 text-muted-foreground">
@@ -1524,6 +1634,8 @@ const primaryButton =
   "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-primary px-6 text-sm font-medium text-primary-foreground shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)] disabled:opacity-50";
 const secondaryButton =
   "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-secondary px-6 text-sm font-medium text-secondary-foreground shadow-none transition-colors hover:bg-[var(--secondary-interactive-hover)] disabled:opacity-50";
+const dangerButton =
+  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-destructive px-6 text-sm font-medium text-destructive-foreground shadow-none transition-colors hover:bg-destructive/90 disabled:opacity-50";
 const inputClass =
   "h-10 w-full rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-2 focus:border-primary disabled:opacity-50";
 const selectClass =

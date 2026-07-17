@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
@@ -495,6 +496,130 @@ def get_compute_session(
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
+@router.post("/sessions/{session_id}/power-off")
+def power_off_compute_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    settings = _require_autodl_live("关闭真实算力会话")
+    session = _get_owned_session(db, user.id, session_id)
+    instance_id = _real_autodl_instance_id(session)
+    if session.status == "released":
+        raise HTTPException(status_code=409, detail="AutoDL 实例已经释放，无法再次关机")
+
+    previous_status = session.status
+    session.status = "stopping"
+    _record_session_lifecycle(session, "power_off", "requested")
+    db.commit()
+
+    try:
+        provider_state = _autodl_instance_state(_autodl_call("status", instance_id))
+        response: dict | None = None
+        if provider_state not in _AUTODL_STOPPED_STATES:
+            response = _autodl_call("power_off", instance_id)
+            provider_state = _wait_for_autodl_shutdown(
+                instance_id,
+                settings.autodl_lifecycle_wait_seconds,
+            )
+    except HTTPException as exc:
+        db.refresh(session)
+        session.status = previous_status
+        _record_session_lifecycle(
+            session,
+            "power_off",
+            "failed",
+            error=str(exc.detail),
+        )
+        db.commit()
+        raise
+
+    if provider_state in _AUTODL_RELEASED_STATES:
+        session.status = "released"
+    else:
+        session.status = "stopped"
+    session.stopped_at = datetime.now(timezone.utc)
+    _record_session_lifecycle(
+        session,
+        "power_off",
+        "completed",
+        provider_state=provider_state,
+        response=response,
+    )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+@router.post("/sessions/{session_id}/release")
+def release_compute_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _require_autodl_live("释放真实算力会话")
+    session = _get_owned_session(db, user.id, session_id)
+    instance_id = _real_autodl_instance_id(session)
+    if session.status == "released":
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+    provider_state = _autodl_instance_state(_autodl_call("status", instance_id))
+    if provider_state in _AUTODL_RELEASED_STATES:
+        session.status = "released"
+        session.stopped_at = session.stopped_at or datetime.now(timezone.utc)
+        _record_session_lifecycle(
+            session,
+            "release",
+            "completed",
+            provider_state=provider_state,
+        )
+        db.commit()
+        db.refresh(session)
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+    if provider_state not in _AUTODL_STOPPED_STATES:
+        raise HTTPException(
+            status_code=409,
+            detail="请先关闭真实实例，并等待会话状态变为 stopped 后再释放",
+        )
+
+    previous_status = session.status
+    session.status = "releasing"
+    _record_session_lifecycle(
+        session,
+        "release",
+        "requested",
+        provider_state=provider_state,
+    )
+    db.commit()
+    try:
+        response = _autodl_call("release", instance_id)
+    except HTTPException as exc:
+        db.refresh(session)
+        session.status = previous_status
+        _record_session_lifecycle(
+            session,
+            "release",
+            "failed",
+            provider_state=provider_state,
+            error=str(exc.detail),
+        )
+        db.commit()
+        raise
+
+    session.status = "released"
+    session.stopped_at = session.stopped_at or datetime.now(timezone.utc)
+    _record_session_lifecycle(
+        session,
+        "release",
+        "completed",
+        provider_state="released",
+        response=response,
+    )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
 @router.post("/sessions/{session_id}/stop")
 def stop_compute_session(
     session_id: str,
@@ -571,6 +696,86 @@ def _get_owned_session(db: Session, owner_id: int, session_id: str) -> ComputeSe
     if not session or session.owner_id != owner_id:
         raise HTTPException(status_code=404, detail="算力会话不存在或无权访问")
     return session
+
+
+_AUTODL_STOPPED_STATES = {"shutdown", "stopped", "off", "powered_off"}
+_AUTODL_RELEASED_STATES = {"released", "deleted"}
+_AUTODL_TRANSITIONAL_STATES = {
+    "creating",
+    "starting",
+    "running",
+    "powering_off",
+    "shutting_down",
+    "stopping",
+}
+
+
+def _real_autodl_instance_id(session: ComputeSession) -> str:
+    if (
+        session.provider != "autodl"
+        or not session.instance_id
+        or not session.instance_id.startswith("pro-")
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="该算力会话不是可管理的 AutoDL 真实实例",
+        )
+    return session.instance_id
+
+
+def _autodl_instance_state(response: dict) -> str:
+    state = response.get("data")
+    if not isinstance(state, str) or not state.strip():
+        raise HTTPException(status_code=502, detail="AutoDL 状态响应格式无效")
+    return state.strip().lower()
+
+
+def _wait_for_autodl_shutdown(instance_id: str, timeout_seconds: int) -> str:
+    deadline = monotonic() + max(1, timeout_seconds)
+    while True:
+        state = _autodl_instance_state(_autodl_call("status", instance_id))
+        if state in _AUTODL_STOPPED_STATES | _AUTODL_RELEASED_STATES:
+            return state
+        if state not in _AUTODL_TRANSITIONAL_STATES:
+            raise HTTPException(
+                status_code=409,
+                detail=f"AutoDL 实例处于无法关机的状态：{state}",
+            )
+        if monotonic() >= deadline:
+            raise HTTPException(
+                status_code=504,
+                detail=f"等待 AutoDL 实例关机超时，当前状态：{state}",
+            )
+        sleep(2)
+
+
+def _record_session_lifecycle(
+    session: ComputeSession,
+    action: str,
+    state: str,
+    *,
+    provider_state: str | None = None,
+    response: dict | None = None,
+    error: str | None = None,
+) -> None:
+    payload = json.loads(session.provider_payload_json)
+    lifecycle = payload.get("lifecycle")
+    if not isinstance(lifecycle, dict):
+        lifecycle = {}
+    event: dict[str, object] = {
+        "action": action,
+        "state": state,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if provider_state is not None:
+        event["provider_state"] = provider_state
+    if response is not None:
+        event["response"] = response
+    if error is not None:
+        event["error"] = error
+    lifecycle[action] = event
+    payload["lifecycle"] = lifecycle
+    session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
 
 
 def _add_ledger(

@@ -17,7 +17,7 @@
 | 脱敏 payload 预览 | 已实现 | `live` 模式生成预览，不等于调用云 API |
 | AutoDL create | 已实现 | live、真实创建和配置完整时从 HTTP 请求线程调用 create |
 | AutoDL list/status/snapshot | 已实现 | 通过受保护后端路由查询，snapshot 会递归脱敏 |
-| AutoDL power_on/power_off/release | 部分实现 | power_on 仍需双开关；`/sessions/{id}/stop` 不调用真实 Provider |
+| AutoDL power_on/power_off/release | 已实现 | 训练页按会话归属关闭或释放真实实例；power_on 仍需双开关 |
 | ModelArts create/status | 未实现 | 只有配置和 payload 预览 |
 | PAI-DLC create/status | 未实现 | 只有配置和 payload 预览 |
 | AutoDL 项目训练日志与 artifact 回写 | 已实现 | 进程内后台任务回写日志并下载四类训练产物；生产环境仍需持久化队列 |
@@ -100,6 +100,7 @@ AUTODL_ENABLE_REAL_CREATE=true
 AUTODL_PROJECT_TRAINING_ENABLED=true
 AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true
 AUTODL_SSH_WAIT_SECONDS=300
+AUTODL_LIFECYCLE_WAIT_SECONDS=300
 AUTODL_TRAINING_TIMEOUT_SECONDS=1800
 AUTODL_MAX_DATASET_IMAGES=100
 AUTODL_MAX_DATASET_BYTES=268435456
@@ -115,7 +116,7 @@ AUTODL_MAX_DATASET_BYTES=268435456
 6. 页面每 3 秒读取 ComputeSession，显示阶段、说明和最终日志尾部。
 7. `best.pt`、`last.pt`、`results.csv`、`args.yaml` 下载到 `DATA_DIR/artifacts/autodl/<session_id>/`，路径写入 `provider_payload.training.artifacts`。
 8. 独立看门线程从后台任务开始即计时，到 `AUTODL_TRAINING_TIMEOUT_SECONDS` 会直接调用 AutoDL power_off，不依赖 SSH 命令自行退出。
-9. 训练成功或失败后默认调用 power_off。为避免误删数据，release 仍需人工执行。
+9. 训练成功或失败后默认调用 power_off。训练页提供独立的“关闭真实实例”和“释放真实实例”按钮；释放前必须确认云端已关机，并进行不可恢复操作确认。
 
 此实现使用 FastAPI 进程内后台任务，适合当前本地联调。训练过程中不要关闭或 `--reload` 重启后端；生产环境应迁移到持久化任务队列。
 
@@ -224,7 +225,7 @@ AutoDL 开发者 API 没有充值接口，因此训练页的“前往 AutoDL 充
 5. `AutoDLClient.create_instance()` 发送 create，返回实例 ID 后会话写为 `starting`。
 6. 进程内后台任务轮询实例与 SSH，上传数据集并执行训练。
 7. 日志和阶段写回 ComputeSession，四类产物下载到本地 artifact 目录。
-8. 训练结束自动关机；release 通过受保护路由人工执行。
+8. 训练结束自动关机；用户也可以在算力会话面板手动关闭实例，再单独确认释放。
 
 ### 生命周期辅助路由
 
@@ -240,6 +241,16 @@ AutoDL 开发者 API 没有充值接口，因此训练页的“前往 AutoDL 充
 | `POST` | `/api/compute/autodl/instances/{instance_uuid}/power-on` | 开机，需 `WAVE_COMPUTE_PROVIDER_MODE=live` 且 `AUTODL_ENABLE_REAL_CREATE=true` |
 | `POST` | `/api/compute/autodl/instances/{instance_uuid}/power-off` | 关机，需 `WAVE_COMPUTE_PROVIDER_MODE=live` |
 | `POST` | `/api/compute/autodl/instances/{instance_uuid}/release` | 释放实例，需 `WAVE_COMPUTE_PROVIDER_MODE=live` |
+| `POST` | `/api/compute/sessions/{session_id}/power-off` | 按当前用户会话关闭真实实例，等待云端进入 `shutdown` 后返回 `stopped` |
+| `POST` | `/api/compute/sessions/{session_id}/release` | 按当前用户会话释放已关机实例，成功后返回 `released`，重复调用幂等 |
+
+训练页使用后两条会话级接口，不接受浏览器传入任意实例 UUID。后端先检查 ComputeSession
+归属、AutoDL Provider 和 `pro-*` 实例 ID，再调用服务端 Token。关闭操作保留实例磁盘数据；
+释放操作永久删除实例数据并停止后续计费，运行中或关机中的实例不能直接释放。
+
+`AUTODL_LIFECYCLE_WAIT_SECONDS` 控制手动关机最多等待云端 `shutdown` 的秒数。用户发起
+关闭或释放后，会话进入 `stopping` 或 `releasing`；训练后台任务不会再把这些状态覆盖为
+`running`、`completed` 或 `failed`。
 
 已封装的 AutoDL client 能力：
 
@@ -335,7 +346,7 @@ ALIYUN_ACR_IMAGE=
 1. Provider adapter registry。
 2. 后台任务队列，避免在 HTTP 请求线程等待云 API。
 3. 状态轮询和幂等同步。
-4. 真实 stop/release，处理创建中、运行中、失败和已释放状态。
+4. 将 AutoDL 已有的会话级 stop/release 状态机扩展到 ModelArts 和 PAI。
 5. 云端日志流和摘要。
 6. 数据集准备、上传和权限控制。
 7. checkpoint/artifact 上传、索引和下载。
@@ -356,7 +367,7 @@ ALIYUN_ACR_IMAGE=
 7. 账单或实际费用可以追踪。
 8. 异常中断后不会遗留无法发现的计费资源。
 
-当前 AutoDL 已具备第 2 项的受控 create 和部分第 5 项的手动生命周期控制；日志、artifact 和费用仍未自动闭环。ModelArts 与 PAI 尚未达到第 2 项。
+当前 AutoDL 已具备受控 create、项目训练、日志与 artifact 回写，以及第 5 项的会话级关闭和释放；实际账单同步与持久化后台队列仍未闭环。ModelArts 与 PAI 尚未达到第 2 项。
 
 ## Frontend-Backend Sync / Truth Debt
 
@@ -367,7 +378,7 @@ ALIYUN_ACR_IMAGE=
 | 前端模块 | 前端看起来... | 后端实际状态 |
 |---|---|---|
 | TrainStudio | 完整任务向导：校验、预览、干跑、提交 | `POST /pipelines/jobs` 仅写入 queued 行；banner 警告写明“尚未调用 ModelArts API” |
-| 算力市场 | SKU 选择器、报价、余额、充值、会话管理 | 100% 模拟：硬编码 SKU、dev-grant 模拟余额、假账单、模拟会话 |
+| 算力市场 | SKU 选择器、报价、余额、充值、会话管理 | AutoDL 已接入真实钱包、创建和会话级关闭/释放；SKU 实时库存、实际账单及其他 Provider 仍未闭环 |
 | Workflows 画布 | 完整节点编辑器、运行历史和状态 | 29 个 step handler 均为 stub，返回虚构数据（`image_{i}.jpg`、`count: 100`）；运行“成功”但无实际产出 |
 | 部署面板（批量/专有/边缘） | 部署配置和合约展示 | `deploy.py` 云端点返回假合同字典，无真实部署 |
 | 任务监控 | 指标/日志 UI | 日志上报端点存在，但仅本地 agent 写入；云作业在 Phase 3 poller 就位前无数据 |
@@ -375,7 +386,7 @@ ALIYUN_ACR_IMAGE=
 ### 四种具体风险
 
 1. **契约漂移（最贵的一种）。** 前端类型（`ComputeSku`、`taskSpec.ts`、job 状态联合）基于虚构数据冻结。真实接入后：风味 ID 从 `autodl-rtx-3080` 变成实例型规格 ID、真实价格不匹配假账单模型、提交耗时从毫秒变成数十秒、出现前端从未见过的新失败模式（配额耗尽、凭证过期、Ascend 镜像缺失）。每处不匹配都是返工。
-2. **异步真实现实冲击。** 模拟全部瞬间完成；真实云作业会在 Pending 停留数分钟。`/jobs/{id}/refresh` 轮询端点尚未实现（plan Task 8），首个真实作业会让 UI 看起来卡死。
+2. **异步真实现实冲击。** 真实云作业会在 Pending 停留数分钟。当前已有 `/jobs/{id}/refresh` 和 AutoDL ComputeSession 轮询，但生产环境仍需持久化 worker 承接重启恢复。
 3. **错误路径盲区。** UI 主要渲染成功路径 + warnings banner。真实接入后会输出前端从未见过的中文 ProviderError。未测试的错误渲染 = 演示中白屏。
 4. **期望债务。** 队友或评委看到“完整”UI 会认为平台已全功能运转。在演示前一刻发现 29 个 workflow handler 都是假的，远比现在知道代价大。
 
