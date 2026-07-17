@@ -10,17 +10,20 @@
 
 | 能力 | 状态 | 当前边界 |
 |---|---|---|
-| 模拟 SKU、库存、价格和余额 | 已实现 | 仅用于产品流程，不代表 Provider 实时数据 |
+| 算力 SKU、库存和价格 | 部分实现 | 当前仍为本地参考目录；AutoDL 最终库存和费用以 create 响应及账单为准 |
+| AutoDL 真实钱包余额 | 已实现 | 通过官方 wallet/balance API 查询现金、代金券和累计消费 |
+| 其他 Provider 模拟余额 | 已实现 | 仅用于产品流程，不代表 Provider 实时数据 |
 | Provider readiness | 已实现 | 返回 ready/missing，不返回密钥值 |
 | 脱敏 payload 预览 | 已实现 | `live` 模式生成预览，不等于调用云 API |
-| AutoDL create | 部分实现 | 双开关且配置完整时从 HTTP 请求线程调用 create |
+| AutoDL create | 已实现 | live、真实创建和配置完整时从 HTTP 请求线程调用 create |
 | AutoDL list/status/snapshot | 已实现 | 通过受保护后端路由查询，snapshot 会递归脱敏 |
 | AutoDL power_on/power_off/release | 部分实现 | power_on 仍需双开关；`/sessions/{id}/stop` 不调用真实 Provider |
 | ModelArts create/status | 未实现 | 只有配置和 payload 预览 |
 | PAI-DLC create/status | 未实现 | 只有配置和 payload 预览 |
-| 云日志/checkpoint/artifact 回写 | 未实现 | 尚无后台 worker 和统一 artifact 同步 |
+| AutoDL 项目训练日志与 artifact 回写 | 已实现 | 进程内后台任务回写日志并下载四类训练产物；生产环境仍需持久化队列 |
 
-前端 `/projects/:projectSlug/train` 已可创建报价、TrainingJob 和 ComputeSession，但这不等于真实训练已启动。
+前端 `/projects/:projectSlug/train` 在 AutoDL live、真实创建、项目训练和所选 GPU
+配置全部就绪时，可创建真实实例并启动项目数据集训练；任一条件不满足时真实创建按钮禁用。
 
 ## 代码结构
 
@@ -40,7 +43,8 @@ backend/app/services/compute_providers/
 | `autodl.py` | AutoDL create/list/status/snapshot/power_on/power_off/release/private image HTTP client |
 | `dry_run.py` | 本地、SSH、ModelArts、PAI 命令或 payload 预览 |
 
-当前还没有统一 adapter registry 和后台生命周期 worker。
+当前还没有统一 adapter registry 和持久化后台生命周期 worker。AutoDL 项目训练目前使用
+FastAPI 进程内后台任务，适合本地验收，不适合多副本生产部署。
 
 ## 统一生命周期目标
 
@@ -174,6 +178,27 @@ AUTODL_GPU_SPEC_UUID_RTX_4090D=4090D
 TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE_UUID`。
 真实 create 会按所选 SKU 的 GPU 型号读取对应 `AUTODL_GPU_SPEC_UUID_*`，不会要求配置其他 GPU 的规格 UUID。规格 ID 是 AutoDL 公开目录标识，不是密钥，因此项目为当前公开规格提供默认值；环境变量仍可覆盖这些值。
 
+### 真实余额与充值
+
+后端 `GET /api/compute/autodl/wallet` 使用服务端 `AUTODL_TOKEN` 调用 AutoDL 官方
+`POST /api/v1/dev/wallet/balance`。官方响应金额单位为千分之一元，WAVE 返回现金余额、
+代金券余额、可用余额和累计消费。Token 不进入浏览器、响应、数据库或日志。
+
+AutoDL 开发者 API 没有充值接口，因此训练页的“前往 AutoDL 充值”只打开 AutoDL
+官方账户页面，支付与实名认证仍由 AutoDL 完成。WAVE 的
+`/compute/account/dev-grant` 只保留给非 AutoDL 模拟流程；真实 AutoDL 会话不会
+检查、冻结或扣减本地模拟账户。
+
+训练页仅在以下条件同时满足时启用“创建真实算力会话”：
+
+1. `WAVE_COMPUTE_PROVIDER_MODE=live`。
+2. `AUTODL_ENABLE_REAL_CREATE=true`。
+3. `AUTODL_PROJECT_TRAINING_ENABLED=true`。
+4. Token、镜像和所选 GPU 规格配置完整。
+
+点击按钮后页面会显示所选 GPU、本地费用估算和最长使用时长，并要求用户再次确认。
+规格库存与小时单价仍是本地参考值，真实库存和实际费用以 AutoDL create 响应及账单为准。
+
 ### AutoDL Pro GPU 规格矩阵
 
 | 前端显示 | 内部芯片键 | AutoDL 规格 ID | 当前可选 |
@@ -192,12 +217,14 @@ TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE
 
 ### 当前调用链
 
-1. 用户创建 ComputeSession。
-2. 后端读取模拟 SKU 和 TaskSpec。
-3. `live_preflight.py` 检查 Token、镜像和 GPU 规格 UUID。
-4. 满足双开关后，`AutoDLClient.create_instance()` 发送 create。
-5. 返回实例 ID 后，会话写为 `starting`，`provider_payload.mode=live_create_submitted`。
-6. 后续可通过 AutoDL 生命周期辅助路由查询状态、快照、关机和释放；自动日志同步、产物回写和后台 worker 尚未完成。
+1. 页面读取 AutoDL 真实钱包余额并检查 Provider readiness。
+2. 用户确认真实费用风险后创建 ComputeSession。
+3. 后端读取本地参考 SKU 和 TaskSpec，并在付费 create 前校验项目 YOLO 数据集。
+4. `live_preflight.py` 检查 Token、镜像和所选 GPU 规格 UUID。
+5. `AutoDLClient.create_instance()` 发送 create，返回实例 ID 后会话写为 `starting`。
+6. 进程内后台任务轮询实例与 SSH，上传数据集并执行训练。
+7. 日志和阶段写回 ComputeSession，四类产物下载到本地 artifact 目录。
+8. 训练结束自动关机；release 通过受保护路由人工执行。
 
 ### 生命周期辅助路由
 
@@ -205,6 +232,7 @@ TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| `GET` | `/api/compute/autodl/wallet` | 查询官方真实钱包余额，不返回 Token |
 | `GET` | `/api/compute/autodl/instances` | 查询 AutoDL 实例列表 |
 | `GET` | `/api/compute/autodl/images/private` | 查询 AutoDL 私有镜像列表 |
 | `GET` | `/api/compute/autodl/instances/{instance_uuid}/status` | 查询单个实例状态 |
@@ -215,6 +243,7 @@ TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE
 
 已封装的 AutoDL client 能力：
 
+- wallet balance
 - create
 - list
 - status
@@ -224,7 +253,8 @@ TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE
 - release
 - private image list
 
-不要因为存在生命周期辅助路由，就把“自动训练闭环”写成已完成；当前仍没有后台 worker 自动轮询日志、同步 checkpoint 或把真实训练结果写回项目 artifact。
+AutoDL 项目数据集训练已具备进程内自动轮询、日志写回和 artifact 下载。该实现不是
+持久化 worker：训练期间重启后端会中断调度，生产部署仍需迁移到独立任务队列。
 
 ### 首次 GPU 烟雾训练
 

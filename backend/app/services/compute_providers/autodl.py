@@ -24,6 +24,9 @@ class AutoDLClient:
     def create_instance(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", "/api/v1/dev/instance/pro/create", json=payload)
 
+    def wallet_balance(self) -> dict[str, Any]:
+        return self._request("POST", "/api/v1/dev/wallet/balance")
+
     def list_instances(
         self, page_index: int = 1, page_size: int = 10
     ) -> dict[str, Any]:

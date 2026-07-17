@@ -130,6 +130,87 @@ def test_compute_market_dev_grant_adds_mock_balance(
     assert data["mock"] is True
 
 
+def test_autodl_wallet_returns_normalized_real_balance(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    class FakeAutoDLClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def wallet_balance(self):
+            return {
+                "code": "Success",
+                "data": {
+                    "assets": 7350,
+                    "accumulate": 7650,
+                    "voucher_balance": 500,
+                },
+                "msg": "",
+            }
+
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setattr("app.routers.compute.AutoDLClient", FakeAutoDLClient)
+    get_settings.cache_clear()
+    try:
+        response = client.get("/api/compute/autodl/wallet", headers=auth_headers)
+
+        assert response.status_code == 200
+        data = response.json()["data"]
+        assert data["cash_balance_milli_cny"] == 7350
+        assert data["voucher_balance_milli_cny"] == 500
+        assert data["available_milli_cny"] == 7850
+        assert data["accumulate_milli_cny"] == 7650
+        assert data["source"] == "autodl"
+        assert data["recharge_url"].startswith("https://www.autodl.com/")
+        assert "autodl-secret-token" not in str(data)
+    finally:
+        get_settings.cache_clear()
+
+
+def test_live_autodl_quote_uses_real_wallet_balance(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    class FakeAutoDLClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def wallet_balance(self):
+            return {
+                "code": "Success",
+                "data": {
+                    "assets": 7350,
+                    "accumulate": 7650,
+                    "voucher_balance": 0,
+                },
+                "msg": "",
+            }
+
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "true")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setattr("app.routers.compute.AutoDLClient", FakeAutoDLClient)
+    get_settings.cache_clear()
+    try:
+        response = client.post(
+            "/api/compute/quote",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=1024),
+                "provider": "autodl",
+                "chip": "RTX 4090",
+                "max_hours": 2,
+            },
+        )
+
+        assert response.status_code == 200
+        data = response.json()["data"]
+        assert data["enough_balance"] is True
+        assert any("余额为官方实时数据" in item for item in data["warnings"])
+        assert all("模拟余额" not in item for item in data["warnings"])
+    finally:
+        get_settings.cache_clear()
+
+
 def test_compute_provider_status_reports_missing_live_config_without_secrets(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
@@ -218,12 +299,20 @@ def test_autodl_real_create_uses_server_token_and_task_image(
         assert data["instance_id"] == "pro-test-instance"
         assert data["provider_payload"]["mode"] == "live_create_submitted"
         assert data["provider_payload"]["autodl_instance_uuid"] == "pro-test-instance"
+        assert data["provider_payload"]["billing"] == {
+            "source": "autodl_wallet",
+            "local_mock_hold_applied": False,
+        }
         assert "autodl-secret-token" not in str(data)
         assert created_payloads[0]["image_uuid"] == "image-task-selected"
         assert created_payloads[0]["gpu_spec_uuid"] == "v-48g"
         assert "coco8.yaml" in created_payloads[0]["start_command"]
         assert "trainstudio-smoke.log" in created_payloads[0]["start_command"]
         assert "ultralytics" in created_payloads[0]["start_command"]
+        account = client.get("/api/compute/account", headers=auth_headers).json()[
+            "data"
+        ]
+        assert account["frozen_cents"] == 0
     finally:
         get_settings.cache_clear()
 
