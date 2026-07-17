@@ -25,7 +25,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { settingsPageClass } from "./membersConstants";
 
 // ── helpers ──
@@ -161,7 +160,6 @@ export function WorkspaceApiKeysTab() {
 
   return (
     <div className={settingsPageClass}>
-      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
       <Card className="!gap-8">
         <CardHeader>

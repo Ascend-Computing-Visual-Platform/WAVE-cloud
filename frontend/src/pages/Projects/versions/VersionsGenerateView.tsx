@@ -303,9 +303,6 @@ export function VersionsGenerateView({
 
         <PageContainer className="flex flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 sm:pt-6 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-56" aria-label={t("versionsPage.versionList")}>
-            <div className="flex flex-col gap-1.5 bg-[var(--surface-container-low)] px-4 py-3">
-              <span className="font-medium text-sm">{t("versionsPage.title")}</span>
-            </div>
             <Card padding={false} className="overflow-hidden">
               <CardContent className="p-0">
                 {versionsLoading ? (
@@ -678,7 +675,7 @@ export function VersionsGenerateView({
               </div>
             ) : (
               <EmptyStateHero
-                icon="far fa-layer-plus"
+                icon="far fa-code-branch"
                 title="暂无版本"
                 description="创建数据集版本以开始训练模型或导出数据。"
                 action={

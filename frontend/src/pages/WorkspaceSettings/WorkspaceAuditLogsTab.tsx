@@ -15,13 +15,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { settingsPageClass } from "./membersConstants";
 
 export function WorkspaceAuditLogsTab() {
   const { t } = useTranslation("workspace");
   const wsSlug = getActiveWorkspaceId();
-  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,10 +28,10 @@ export function WorkspaceAuditLogsTab() {
     setLoading(true);
     try {
       const [ws, auditLogs] = await Promise.all([getWorkspace(wsSlug), getWorkspaceAuditLogs(wsSlug)]);
-      setWorkspaceName(ws.name);
+      _setWorkspaceName(ws.name);
       setLogs(auditLogs);
     } catch {
-      setWorkspaceName(t("defaultWorkspaceName"));
+      _setWorkspaceName(t("defaultWorkspaceName"));
       setLogs([]);
     } finally {
       setLoading(false);
@@ -57,7 +55,6 @@ export function WorkspaceAuditLogsTab() {
 
   return (
     <div className={settingsPageClass}>
-      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
       <Card>
         <CardHeader>
