@@ -20,22 +20,41 @@ def compute_provider_status(
     providers = {
         "autodl": _autodl_status(s, autodl_chip),
         "huawei_cloud": _provider_status(
-            label="华为云 ModelArts",
+            label="Huawei Cloud ModelArts",
             required=_huawei_required(),
             values={
                 "HW_AK": s.hw_ak,
                 "HW_SK": s.hw_sk,
-                "OBS_URL": s.obs_url,
+                "HUAWEI_OBS_DATA_BUCKET": s.huawei_obs_data_bucket,
+                "HUAWEI_OBS_ARTIFACT_BUCKET": s.huawei_obs_artifact_bucket,
                 "MODELARTS_PROJECT_ID": s.modelarts_project_id,
                 "MODELARTS_ENDPOINT": s.modelarts_endpoint,
                 "HUAWEI_SWR_IMAGE": s.huawei_swr_image,
             },
-            docs_url="https://support.huaweicloud.com/sdkreference-modelarts/modelarts_04_0001.html",
+            docs_url="https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html",
             next_steps=[
-                "创建 IAM 子用户或委托",
-                "创建 OBS 桶并配置访问域名",
-                "推送训练镜像到 SWR",
-                "确认 ModelArts 工作空间和资源池",
+                "Configure IAM credentials",
+                "Prepare OBS data and artifact buckets",
+                "Push the training image to SWR",
+            ],
+        ),
+        "aliyun_cloud": _provider_status(
+            label="Alibaba Cloud PAI-DLC",
+            required=_aliyun_required(),
+            values={
+                "ALIYUN_ACCESS_KEY_ID": s.aliyun_access_key_id,
+                "ALIYUN_ACCESS_KEY_SECRET": s.aliyun_access_key_secret,
+                "ALIYUN_REGION": s.aliyun_region,
+                "ALIYUN_PAI_WORKSPACE_ID": s.aliyun_pai_workspace_id,
+                "ALIYUN_PAI_ECS_SPEC": s.aliyun_pai_ecs_spec,
+                "ALIYUN_OSS_DATA_URI": s.aliyun_oss_data_uri,
+                "ALIYUN_ACR_IMAGE": s.aliyun_acr_image,
+            },
+            docs_url="https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-createjob",
+            next_steps=[
+                "Create a PAI workspace and resource quota",
+                "Configure an OSS dataset URI",
+                "Configure an ACR image and RAM policy",
             ],
         ),
     }
@@ -146,11 +165,24 @@ def _autodl_required_for_chip(chip: str) -> list[str]:
     ]
 
 
+def _aliyun_required() -> list[str]:
+    return [
+        "ALIYUN_ACCESS_KEY_ID",
+        "ALIYUN_ACCESS_KEY_SECRET",
+        "ALIYUN_REGION",
+        "ALIYUN_PAI_WORKSPACE_ID",
+        "ALIYUN_PAI_ECS_SPEC",
+        "ALIYUN_OSS_DATA_URI",
+        "ALIYUN_ACR_IMAGE",
+    ]
+
+
 def _huawei_required() -> list[str]:
     return [
         "HW_AK",
         "HW_SK",
-        "OBS_URL",
+        "HUAWEI_OBS_DATA_BUCKET",
+        "HUAWEI_OBS_ARTIFACT_BUCKET",
         "MODELARTS_PROJECT_ID",
         "MODELARTS_ENDPOINT",
         "HUAWEI_SWR_IMAGE",
@@ -168,6 +200,8 @@ def _request_preview(
         return _autodl_preview(sku, task_spec, settings)
     if provider == "huawei_cloud":
         return _huawei_preview(sku, task_spec, runtime_plan, settings)
+    if provider == "aliyun_cloud":
+        return _aliyun_preview(sku, task_spec, runtime_plan, settings)
     return {}
 
 
@@ -242,6 +276,32 @@ def _huawei_preview(
                 "artifacts": _obs_uri(settings.huawei_obs_artifact_bucket, task_spec),
             },
             "command": _linux_train_command(task_spec),
+        },
+    }
+
+
+def _aliyun_preview(
+    sku: ComputeSku,
+    task_spec: TaskSpec,
+    runtime_plan: dict[str, Any],
+    settings: Settings,
+) -> dict[str, Any]:
+    return {
+        "action": "pai-dlc.job.create",
+        "endpoint": settings.aliyun_pai_endpoint
+        or f"pai-dlc.{settings.aliyun_region}.aliyuncs.com",
+        "workspace_id": _redacted_presence(settings.aliyun_pai_workspace_id),
+        "resource_id": _redacted_presence(settings.aliyun_pai_resource_id),
+        "body": {
+            "chip": sku.chip,
+            "gpu_memory_gb": sku.gpu_memory_gb,
+            "cpu_cores": runtime_plan.get("cpu_cores"),
+            "memory_gb": runtime_plan.get("memory_gb"),
+            "ecs_spec": _redacted_presence(settings.aliyun_pai_ecs_spec),
+            "image": _redacted_presence(settings.aliyun_acr_image),
+            "dataset": _redacted_presence(settings.aliyun_oss_data_uri),
+            "artifacts": _redacted_presence(settings.aliyun_oss_artifact_uri),
+            "command": "python /opt/wave/tools/wave_train.py ...",
         },
     }
 

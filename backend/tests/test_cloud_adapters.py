@@ -556,3 +556,34 @@ class TestECSCredentials:
 
         client = HuaweiModelArtsClient()
         assert client.configured
+
+
+def test_aliyun_pai_payload_and_status_map():
+    from app.config import Settings
+    from app.schemas.task_spec import TaskSpec
+    from app.services.compute_providers.aliyun_pai import (
+        build_aliyun_pai_payload,
+        map_aliyun_pai_status,
+    )
+
+    settings = Settings(
+        aliyun_pai_workspace_id="ws-test",
+        aliyun_pai_ecs_spec="ecs.gn7i-c8g1.2xlarge",
+        aliyun_oss_data_uri="oss://bucket/data/",
+        aliyun_acr_image="registry/image:tag",
+    )
+    spec = TaskSpec(
+        task_type="detect",
+        model={"name": "yolov11"},
+        dataset={"id": "dataset-1", "format": "yolo"},
+    )
+    payload = build_aliyun_pai_payload(
+        spec, job_name="wave test", max_hours=2, settings=settings
+    )
+    assert payload["DisplayName"] == "wave-test"
+    assert payload["JobType"] == "PyTorchJob"
+    assert payload["JobMaxRunningTimeMinutes"] == 120
+    assert payload["JobSpecs"][0]["EcsSpec"] == "ecs.gn7i-c8g1.2xlarge"
+    assert map_aliyun_pai_status("EnvPreparing") == "queued"
+    assert map_aliyun_pai_status("Succeeded") == "succeeded"
+    assert map_aliyun_pai_status("Failed") == "failed"
