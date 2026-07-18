@@ -108,6 +108,17 @@ def test_autodl_no_stock_is_reported_as_conflict(
         def __init__(self, settings):
             self.settings = settings
 
+        def wallet_balance(self):
+            return {
+                "code": "Success",
+                "data": {
+                    "assets": 1_000_000,
+                    "accumulate": 0,
+                    "voucher_balance": 0,
+                },
+                "msg": "",
+            }
+
         def create_instance(self, payload):
             raise AutoDLError("当前算力规格暂无库存，请修改配置或稍后重试")
 
