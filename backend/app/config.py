@@ -150,6 +150,18 @@ class Settings(BaseSettings):
     autodl_gpu_spec_uuid_rtx_pro_6000: str | None = "pro6000-p"
     autodl_gpu_spec_uuid_rtx_4090d: str | None = "4090D"
 
+    # Alibaba Cloud PAI-DLC managed training (optional)
+    aliyun_region: str = "cn-hangzhou"
+    aliyun_access_key_id: str | None = None
+    aliyun_access_key_secret: str | None = None
+    aliyun_pai_endpoint: str | None = None
+    aliyun_pai_workspace_id: str | None = None
+    aliyun_pai_resource_id: str | None = None
+    aliyun_pai_ecs_spec: str | None = None
+    aliyun_oss_data_uri: str | None = None
+    aliyun_oss_artifact_uri: str | None = None
+    aliyun_acr_image: str | None = None
+
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
 
