@@ -116,6 +116,8 @@ class Settings(BaseSettings):
     modelarts_endpoint: str | None = None
     huawei_modelarts_workspace_id: str | None = None
     huawei_modelarts_pool_id: str | None = None
+    modelarts_flavor_id: str | None = None
+    modelarts_flavor_map: str | None = None
     huawei_obs_data_bucket: str | None = None
     huawei_obs_artifact_bucket: str | None = None
     huawei_swr_image: str | None = None

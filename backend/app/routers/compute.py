@@ -310,11 +310,14 @@ def create_compute_session(
             "huawei_modelarts" if sku.provider == "huawei_cloud" else "aliyun_pai"
         )
         if sku.provider == "huawei_cloud":
-            cloud_payload = build_modelarts_payload(
-                body.task_spec,
-                job_name=f"wave-{body.task_spec.task_type}",
-                settings=settings,
-            )
+            try:
+                cloud_payload = build_modelarts_payload(
+                    body.task_spec,
+                    job_name=f"wave-{body.task_spec.task_type}",
+                    settings=settings,
+                )
+            except (ValueError, RuntimeError) as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             cloud_payload = build_aliyun_pai_payload(
                 body.task_spec,

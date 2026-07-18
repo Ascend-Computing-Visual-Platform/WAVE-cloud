@@ -312,32 +312,63 @@ class HuaweiModelArtsClient:
 # ---------------------------------------------------------------------------
 
 
+def _normalize_flavor_key(value: str) -> str:
+    return "".join(ch for ch in value.lower() if ch.isalnum())
+
+
+def resolve_modelarts_flavor_id(
+    gpu_type: str | None, settings: Settings | None = None
+) -> str:
+    """Resolve an account-specific ModelArts flavor_id without guessing a GPU equivalent."""
+    s = settings or get_settings()
+    requested = (gpu_type or "").strip()
+    raw_map = (s.modelarts_flavor_map or "").strip()
+    if raw_map:
+        try:
+            flavor_map = json.loads(raw_map)
+        except json.JSONDecodeError as exc:
+            raise ModelArtsError("MODELARTS_FLAVOR_MAP must be valid JSON") from exc
+        if not isinstance(flavor_map, dict):
+            raise ModelArtsError("MODELARTS_FLAVOR_MAP must be a JSON object")
+        normalized_requested = _normalize_flavor_key(requested)
+        for key, value in flavor_map.items():
+            if (
+                _normalize_flavor_key(str(key)) == normalized_requested
+                and str(value).strip()
+            ):
+                return str(value).strip()
+
+    configured = (s.modelarts_flavor_id or "").strip()
+    if configured:
+        return configured
+
+    raise ModelArtsError(
+        "No ModelArts flavor_id is configured for "
+        f"{requested or 'the selected GPU'}. Set MODELARTS_FLAVOR_ID or "
+        "MODELARTS_FLAVOR_MAP using the flavor_id returned by ModelArts."
+    )
+
+
 def build_modelarts_payload(
     task_spec: TaskSpec,
     *,
     job_name: str,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
-    """将 WAVE TaskSpec 转换为 ModelArts CreateTrainingJob API payload。
-
-    参数映射:
-      - task_spec.task_type → job_type (detect/segment → 训练)
-      - task_spec.model.name → 训练镜像中的模型参数
-      - task_spec.dataset → OBS 数据路径
-      - task_spec.train → 超参数
-      - task_spec.compute → 资源规格
-    """
+    """Convert a WAVE TaskSpec to the current ModelArts CreateTrainingJob shape."""
     s = settings or get_settings()
+    live = s.wave_compute_provider_mode.lower() == "live"
+    gpu_type = task_spec.compute.gpu_type or "RTX 4090"
+    try:
+        flavor_id = resolve_modelarts_flavor_id(gpu_type, s)
+    except ModelArtsError:
+        if live:
+            raise
+        flavor_id = "<missing:MODELARTS_FLAVOR_ID_OR_MAP>"
 
-    # 资源规格映射
-    pool_id = s.huawei_modelarts_pool_id or ""
-    workspace_id = s.huawei_modelarts_workspace_id or ""
-
-    # OBS 路径
-    data_bucket = s.huawei_obs_data_bucket or ""
-    artifact_bucket = s.huawei_obs_artifact_bucket or data_bucket or ""
-    swr_image = s.huawei_swr_image or ""
-
+    data_bucket = (s.huawei_obs_data_bucket or "").strip()
+    artifact_bucket = (s.huawei_obs_artifact_bucket or data_bucket).strip()
+    swr_image = (s.huawei_swr_image or "").strip()
     version = task_spec.dataset.version_id or "latest"
     obs_data_url = (
         f"obs://{data_bucket}/wave/{task_spec.dataset.id}/{version}/"
@@ -349,14 +380,12 @@ def build_modelarts_payload(
         if artifact_bucket
         else ""
     )
-
-    # 训练命令: python tools/wave_train.py ...
     train_cmd = (
-        f"python tools/wave_train.py "
+        "python tools/wave_train.py "
         f"--task {task_spec.task_type} "
         f"--model {task_spec.model.name or ''} "
-        f"--data /home/ma-user/modelarts/inputs/data/ "
-        f"--output /home/ma-user/modelarts/outputs/ "
+        "--data /home/ma-user/modelarts/inputs/data/ "
+        "--output /home/ma-user/modelarts/outputs/ "
         f"--dataset-format {task_spec.dataset.format or 'yolo'} "
         f"--epochs {task_spec.train.epochs} "
         f"--batch {task_spec.train.batch} "
@@ -367,79 +396,62 @@ def build_modelarts_payload(
         f"--seed {task_spec.train.seed} "
         f"--export {','.join(task_spec.export.formats)}"
     )
-
-    # 资源规格: 映射 GPU 类型到 ModelArts 规格
-    # 参见 https://support.huaweicloud.com/modelarts_faq/modelarts_05_0044.html
-    gpu_spec_mapping: dict[str, str] = {
-        "RTX 3080": "modelarts.vm.gpu.p4",  # TESLA P4 等效
-        "RTX 3090": "modelarts.vm.gpu.v100",  # V100 等效
-        "RTX 4080": "modelarts.vm.gpu.t4",  # T4 等效
-        "RTX 4090": "modelarts.vm.gpu.v100nv32",  # V100-32G 等效
-        "RTX 5090": "modelarts.vm.gpu.a100",  # A100
-        # Ascend NPU — 独立芯片类型，不走 NVIDIA spec
-        "Ascend 910B": "modelarts.vm.npu.ascend910b",
-        "Ascend 910B2": "modelarts.vm.npu.ascend910b2",
-        "Ascend 310P": "modelarts.vm.npu.ascend310p",
+    algorithm: dict[str, Any] = {
+        "command": train_cmd,
+        "parameters": [
+            {"name": "task", "value": task_spec.task_type},
+            {"name": "model", "value": task_spec.model.name or ""},
+            {"name": "epochs", "value": str(task_spec.train.epochs)},
+            {"name": "batch", "value": str(task_spec.train.batch)},
+            {"name": "imgsz", "value": str(task_spec.train.imgsz)},
+            {"name": "dataset_format", "value": task_spec.dataset.format or "yolo"},
+        ],
+        "inputs": (
+            [
+                {
+                    "name": "data",
+                    "local_dir": "/home/ma-user/modelarts/inputs/data/",
+                    "remote": {"obs": {"obs_url": obs_data_url}},
+                }
+            ]
+            if obs_data_url
+            else []
+        ),
+        "outputs": (
+            [
+                {
+                    "name": "output",
+                    "local_dir": "/home/ma-user/modelarts/outputs/",
+                    "remote": {"obs": {"obs_url": obs_output_url}},
+                }
+            ]
+            if obs_output_url
+            else []
+        ),
     }
-    gpu_type = task_spec.compute.gpu_type or "RTX 4090"
-    spec_id = gpu_spec_mapping.get(gpu_type, "modelarts.vm.gpu.v100")
+    if swr_image:
+        algorithm["engine"] = {"image_url": swr_image}
 
-    # 检测是否为 Ascend 芯片 — 用于设置 accelerator 和 CANN 镜像
-    is_ascend = "ascend" in gpu_type.lower() or "npu" in gpu_type.lower()
-
-    # Ascend 场景使用 CANN 镜像而非普通 PyTorch 镜像
-    engine_type = "pytorch"
-    if is_ascend:
-        engine_type = "mindspore"
-        if not swr_image:
-            swr_image = "swr.cn-north-4.myhuaweicloud.com/wave/yolo-trainer-ascend:v1"
+    resource: dict[str, Any] = {"flavor_id": flavor_id, "node_count": 1}
+    if s.huawei_modelarts_pool_id:
+        resource["pool_id"] = s.huawei_modelarts_pool_id.strip()
+    metadata: dict[str, Any] = {
+        "name": job_name.replace(" ", "-")[:64],
+        "description": f"WAVE {task_spec.task_type} training: {task_spec.model.name or 'model'}",
+    }
+    if s.huawei_modelarts_workspace_id:
+        metadata["workspace_id"] = s.huawei_modelarts_workspace_id.strip()
 
     payload: dict[str, Any] = {
-        "job_name": job_name.replace(" ", "-")[:64],
-        "job_desc": f"WAVE {task_spec.task_type} training: {task_spec.model.name or 'model'}",
-        "job_type": "train",
-        "algorithm_type": "general",
-        "engine_type": engine_type,
-        "train_url": obs_data_url,
-        "output_url": obs_output_url,
-        "user_command": train_cmd,
-        "user_image_url": swr_image if swr_image else "",
-        "spec_id": spec_id,
-        "pool_id": pool_id,
-        "workspace_id": workspace_id,
-        "accelerator": "ascend" if is_ascend else "gpu",
-        "parameters": [
-            {"label": "task", "value": task_spec.task_type},
-            {"label": "model", "value": task_spec.model.name or ""},
-            {"label": "epochs", "value": str(task_spec.train.epochs)},
-            {"label": "batch", "value": str(task_spec.train.batch)},
-            {"label": "imgsz", "value": str(task_spec.train.imgsz)},
-            {"label": "dataset_format", "value": task_spec.dataset.format or "yolo"},
-        ],
+        "kind": "job",
+        "metadata": metadata,
+        "algorithm": algorithm,
+        "spec": {"resource": resource},
     }
-
-    # modelarts 需要至少一个 input / output channel 定义
-    if obs_data_url:
-        payload["inputs"] = [
-            {
-                "name": "data",
-                "data_url": obs_data_url,
-            }
-        ]
     if obs_output_url:
-        payload["outputs"] = [
-            {
-                "name": "output",
-                "data_url": obs_output_url.replace("{job_id}", "${job_id}"),
-            }
-        ]
-
+        payload["spec"]["log_export_path"] = {"obs_url": obs_output_url}
     return payload
 
-
-# ---------------------------------------------------------------------------
-# 状态映射
-# ---------------------------------------------------------------------------
 
 _MODELARTS_STATUS_MAP: dict[str, str] = {
     "Creating": "queued",
