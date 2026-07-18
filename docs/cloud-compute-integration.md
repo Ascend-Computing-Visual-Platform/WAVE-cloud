@@ -469,3 +469,41 @@ Official API references:
 - Alibaba Cloud PAI-DLC CreateJob: https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-createjob
 - Alibaba Cloud PAI-DLC GetJob: https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-getjob
 - Alibaba Cloud PAI-DLC StopJob: https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-stopjob
+
+## 2026-07-18 provider configuration hardening
+
+The live Huawei ModelArts adapter now uses the current `CreateTrainingJob` request shape:
+`kind`, `metadata`, `algorithm`, and `spec.resource`. The resource must contain the
+account-specific `flavor_id` returned by ModelArts. WAVE no longer guesses that an
+RTX label is equivalent to a V100/P4/T4/A100 flavor.
+
+Configure one of the following server-side variables:
+
+- `MODELARTS_FLAVOR_ID`: one fixed flavor for a controlled test;
+- `MODELARTS_FLAVOR_MAP`: JSON mapping from the WAVE chip label to the account flavor,
+  for example `{"RTX 4090":"<flavor_id-from-account>"}`.
+
+To obtain valid Huawei values, call `GET /v2/{project_id}/training-job-flavors?flavor_type=GPU`
+or use the ModelArts console. Copy the returned `flavor_id`, not `flavor_name`. If a
+private resource pool is used, also configure `HUAWEI_MODELARTS_POOL_ID`. The live
+preflight requires IAM credentials, project/endpoint, OBS data and artifact buckets,
+SWR image, and a flavor mapping. Missing any item blocks creation before an API request.
+
+Alibaba Cloud uses PAI-DLC through the official SDK. Configure the server only with
+secret environment variables and account-owned resource identifiers:
+`ALIYUN_ACCESS_KEY_ID`, `ALIYUN_ACCESS_KEY_SECRET`, `ALIYUN_REGION`,
+`ALIYUN_PAI_WORKSPACE_ID`, `ALIYUN_PAI_ECS_SPEC`, `ALIYUN_OSS_DATA_URI`, and
+`ALIYUN_ACR_IMAGE`. `ALIYUN_PAI_RESOURCE_ID` and `ALIYUN_OSS_ARTIFACT_URI` are
+optional. The ECS spec should be selected from the account's `ListEcsSpecs` response;
+the WAVE chip label is only a display selection and is not an Alibaba resource ID.
+
+In live mode, WAVE creates a managed training job, stores the returned remote job ID,
+polls its status, and sends the same stop action from the training page. The release
+button releases the WAVE session after the managed provider job is stopped or reaches
+a terminal state. Simulation mode never calls either provider.
+
+Official references:
+
+- Huawei [CreateTrainingJob](https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html)
+  and [ShowTrainingJobFlavors](https://support.huaweicloud.com/api-modelarts/ShowTrainingJobFlavors.html)
+- Alibaba [PAI-DLC training guide](https://help.aliyun.com/en/pai/create-a-training-task)
