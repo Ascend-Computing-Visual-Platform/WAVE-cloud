@@ -167,6 +167,61 @@ def test_autodl_wallet_returns_normalized_real_balance(
         get_settings.cache_clear()
 
 
+def test_autodl_wallet_preserves_negative_cash_balance(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    created_payloads: list[dict[str, Any]] = []
+
+    class FakeAutoDLClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def wallet_balance(self):
+            return {
+                "code": "Success",
+                "data": {
+                    "assets": -1650,
+                    "accumulate": 7650,
+                    "voucher_balance": 0,
+                },
+                "msg": "",
+            }
+
+        def create_instance(self, payload):
+            created_payloads.append(payload)
+            return {"code": "Success", "data": "pro-should-not-exist", "msg": ""}
+
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setenv("AUTODL_ENABLE_REAL_CREATE", "true")
+    monkeypatch.setenv("AUTODL_TOKEN", "autodl-secret-token")
+    monkeypatch.setenv("AUTODL_IMAGE_UUID", "image-test")
+    monkeypatch.setenv("AUTODL_GPU_SPEC_UUID_RTX_4090", "v-48g")
+    monkeypatch.setattr("app.routers.compute.AutoDLClient", FakeAutoDLClient)
+    get_settings.cache_clear()
+    try:
+        response = client.get("/api/compute/autodl/wallet", headers=auth_headers)
+
+        assert response.status_code == 200
+        data = response.json()["data"]
+        assert data["cash_balance_milli_cny"] == -1650
+        assert data["available_milli_cny"] == -1650
+
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "autodl-rtx-4090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 409
+        assert "余额不足" in created.json()["detail"]
+        assert created_payloads == []
+    finally:
+        get_settings.cache_clear()
+
+
 def test_live_autodl_quote_uses_real_wallet_balance(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:
@@ -263,6 +318,17 @@ def test_autodl_real_create_uses_server_token_and_task_image(
         def __init__(self, settings):
             self.settings = settings
 
+        def wallet_balance(self):
+            return {
+                "code": "Success",
+                "data": {
+                    "assets": 1_000_000,
+                    "accumulate": 0,
+                    "voucher_balance": 0,
+                },
+                "msg": "",
+            }
+
         def create_instance(self, payload):
             created_payloads.append(payload)
             return {
@@ -357,6 +423,17 @@ def test_real_compute_session_power_off_then_release(
     class FakeAutoDLClient:
         def __init__(self, settings):
             self.settings = settings
+
+        def wallet_balance(self):
+            return {
+                "code": "Success",
+                "data": {
+                    "assets": 1_000_000,
+                    "accumulate": 0,
+                    "voucher_balance": 0,
+                },
+                "msg": "",
+            }
 
         def create_instance(self, payload):
             calls.append(("create", payload["gpu_spec_uuid"]))

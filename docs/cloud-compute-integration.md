@@ -183,10 +183,14 @@ TrainStudio 可以为单次任务传入镜像 ID；未传时使用 `AUTODL_IMAGE
 
 后端 `GET /api/compute/autodl/wallet` 使用服务端 `AUTODL_TOKEN` 调用 AutoDL 官方
 `POST /api/v1/dev/wallet/balance`。官方响应金额单位为千分之一元，WAVE 返回现金余额、
-代金券余额、可用余额和累计消费。Token 不进入浏览器、响应、数据库或日志。
+代金券余额、可用余额和累计消费；负现金余额也会原样保留，避免把欠款显示成零余额。
+网页明确提示余额、账单和真实实例费用归 Token 所属授权账号，充值和账单由账号所有者管理。
+创建会话接口会在数据集准备和付费 create 之前重新读取真实钱包；余额不足时返回 409，
+即使绕过前端也不会提交 AutoDL 创建请求。
+Token 不进入浏览器、响应、数据库或日志。
 
-AutoDL 开发者 API 没有充值接口，因此训练页的“前往 AutoDL 充值”只打开 AutoDL
-官方账户页面，支付与实名认证仍由 AutoDL 完成。WAVE 的
+AutoDL 开发者 API 没有充值接口，因此训练页的“打开账号充值页面”只打开 AutoDL
+官方账户页面，充值、支付与实名认证仍由账号所有者在 AutoDL 完成。WAVE 的
 `/compute/account/dev-grant` 只保留给非 AutoDL 模拟流程；真实 AutoDL 会话不会
 检查、冻结或扣减本地模拟账户。
 

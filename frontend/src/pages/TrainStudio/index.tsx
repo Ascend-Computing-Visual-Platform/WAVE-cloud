@@ -310,7 +310,8 @@ export function TrainStudioPanel({
     computeProviderStatus?.mode === "live" &&
     computeProviderStatus.autodl_real_create_enabled &&
     computeProviderStatus.autodl_project_training_enabled &&
-    computeProviderStatus.providers.autodl?.configured === true;
+    computeProviderStatus.providers.autodl?.configured === true &&
+    (autodlWallet?.available_milli_cny ?? 0) > 0;
 
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
@@ -481,6 +482,11 @@ export function TrainStudioPanel({
       setComputeQuote(quote);
       if (!quote.selected_sku) {
         setWarnings(quote.warnings);
+        return;
+      }
+      if (form.marketProvider === "autodl" && quote.enough_balance === false) {
+        setWarnings(quote.warnings);
+        setError("授权 AutoDL 账号真实余额不足，无法创建实例。");
         return;
       }
       if (
@@ -1051,6 +1057,15 @@ export function TrainStudioPanel({
                           ? ` / ${t("autodlVoucher")}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
                           : ""}
                       </span>
+                      <div className="w-full text-xs text-muted-foreground">
+                        <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
+                        {t("autodlAccountNotice")}
+                        {autodlWallet && autodlWallet.available_milli_cny <= 0 ? (
+                          <span className="ml-1 text-destructive">
+                            {t("autodlNegativeBalance")}
+                          </span>
+                        ) : null}
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         <button
                           className={secondaryButton}
