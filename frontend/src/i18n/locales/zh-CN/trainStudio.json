@@ -45,7 +45,6 @@
   "refreshBalance": "刷新余额",
   "refreshingBalance": "刷新中",
   "autodlRecharge": "打开账号充值页面",
-  "autodlAccountNotice": "余额、账单和真实实例费用归 AUTODL_TOKEN 所属授权账号；充值和账单由账号所有者管理。",
   "autodlNegativeBalance": "当前授权账号余额不足，不能创建真实实例。",
   "providerReadiness": "真实接入状态",
   "providerReady": "配置已就绪",

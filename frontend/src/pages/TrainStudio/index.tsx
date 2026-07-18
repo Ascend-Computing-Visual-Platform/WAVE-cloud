@@ -1009,15 +1009,11 @@ export function TrainStudioPanel({
                           ? ` / ${t('autodlVoucher')}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
                           : ''}
                       </span>
-                      <div className="w-full text-xs text-muted-foreground">
-                        <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
-                        {t("autodlAccountNotice")}
-                        {autodlWallet && autodlWallet.available_milli_cny <= 0 ? (
-                          <span className="ml-1 text-destructive">
-                            {t("autodlNegativeBalance")}
-                          </span>
-                        ) : null}
-                      </div>
+                      {autodlWallet && autodlWallet.available_milli_cny <= 0 ? (
+                        <div className="w-full text-xs text-destructive">
+                          {t("autodlNegativeBalance")}
+                        </div>
+                      ) : null}
                       <div className="flex flex-wrap gap-2">
                         <Button
                           variant="secondary"
