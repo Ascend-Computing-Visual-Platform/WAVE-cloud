@@ -229,6 +229,7 @@ class TestBuildPayload:
     """TaskSpec → cloud payload 转换的形状验证。"""
 
     def test_modelarts_payload_required_keys(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -239,42 +240,40 @@ class TestBuildPayload:
             model={"name": "yolov11"},
             dataset={"id": "drone-ds", "format": "yolo"},
         )
-        payload = build_modelarts_payload(ts, job_name="wave-test")
+        payload = build_modelarts_payload(
+            ts,
+            job_name="wave-test",
+            settings=Settings(modelarts_flavor_id="modelarts.vm.gpu.test"),
+        )
+        assert {"kind", "metadata", "algorithm", "spec"}.issubset(payload)
+        assert payload["kind"] == "job"
+        assert payload["spec"]["resource"]["flavor_id"] == "modelarts.vm.gpu.test"
+        assert payload["algorithm"]["command"].startswith("python tools/wave_train.py")
 
-        required = {"job_name", "job_type", "spec_id", "user_command", "parameters"}
-        assert required.issubset(set(payload.keys()))
-        assert payload["job_type"] == "train"
-        assert payload["algorithm_type"] == "general"
-        assert "spec_id" in payload
-
-    def test_modelarts_gpu_spec_mapping(self):
-        """GPU 类型正确映射到 ModelArts 规格代码。"""
+    def test_modelarts_flavor_mapping_uses_account_value(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
         from app.schemas.task_spec import TaskSpec
 
-        cases = [
-            ("RTX 3080", "modelarts.vm.gpu.p4"),
-            ("RTX 3090", "modelarts.vm.gpu.v100"),
-            ("RTX 4090", "modelarts.vm.gpu.v100nv32"),
-            ("RTX 5090", "modelarts.vm.gpu.a100"),
-            ("Ascend 910B", "modelarts.vm.npu.ascend910b"),
-        ]
-        for gpu_type, expected_spec in cases:
-            ts = TaskSpec(
-                task_type="detect",
-                model={"name": "yolov11"},
-                dataset={"id": "x"},
-                compute={"gpu_type": gpu_type},
-            )
-            payload = build_modelarts_payload(ts, job_name="test")
-            assert (
-                payload["spec_id"] == expected_spec
-            ), f"{gpu_type} → expected {expected_spec}, got {payload['spec_id']}"
+        ts = TaskSpec(
+            task_type="detect",
+            model={"name": "yolov11"},
+            dataset={"id": "x"},
+            compute={"gpu_type": "RTX 4090"},
+        )
+        payload = build_modelarts_payload(
+            ts,
+            job_name="test",
+            settings=Settings(
+                modelarts_flavor_map='{"RTX 4090":"account-specific-flavor"}'
+            ),
+        )
+        assert payload["spec"]["resource"]["flavor_id"] == "account-specific-flavor"
 
-    def test_ascend_payload_has_correct_accelerator(self):
-        """Ascend 任务: accelerator=ascend, engine=mindspore。"""
+    def test_modelarts_ascend_flavor_is_account_specific(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -286,16 +285,17 @@ class TestBuildPayload:
             dataset={"id": "x"},
             compute={"gpu_type": "Ascend 910B"},
         )
-        payload = build_modelarts_payload(ts, job_name="ascend-test")
-        assert payload["accelerator"] == "ascend", payload
-        assert payload["engine_type"] == "mindspore", payload
-        assert (
-            "ascend" in payload["user_image_url"]
-            or "mindspore" in payload["engine_type"]
+        payload = build_modelarts_payload(
+            ts,
+            job_name="ascend-test",
+            settings=Settings(
+                modelarts_flavor_map='{"Ascend 910B":"account-ascend-flavor"}'
+            ),
         )
+        assert payload["spec"]["resource"]["flavor_id"] == "account-ascend-flavor"
 
-    def test_nvidia_payload_has_gpu_accelerator(self):
-        """NVIDIA 任务: accelerator=gpu, engine=pytorch。"""
+    def test_modelarts_nvidia_flavor_is_account_specific(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -305,11 +305,14 @@ class TestBuildPayload:
             task_type="detect",
             model={"name": "yolov11"},
             dataset={"id": "x"},
-            compute={"gpu_type": "RTX 5090"},
+            compute={"gpu_type": "RTX 4090"},
         )
-        payload = build_modelarts_payload(ts, job_name="gpu-test")
-        assert payload["accelerator"] == "gpu", payload
-        assert payload["engine_type"] == "pytorch", payload
+        payload = build_modelarts_payload(
+            ts,
+            job_name="gpu-test",
+            settings=Settings(modelarts_flavor_map='{"RTX 4090":"account-gpu-flavor"}'),
+        )
+        assert payload["spec"]["resource"]["flavor_id"] == "account-gpu-flavor"
 
     def test_modelarts_payload_no_ak_sk_leaked(self):
         """payload 中不包含 AK/SK 原文。"""
