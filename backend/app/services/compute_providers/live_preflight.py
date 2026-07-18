@@ -30,6 +30,8 @@ def compute_provider_status(
                 "MODELARTS_PROJECT_ID": s.modelarts_project_id,
                 "MODELARTS_ENDPOINT": s.modelarts_endpoint,
                 "HUAWEI_SWR_IMAGE": s.huawei_swr_image,
+                "MODELARTS_FLAVOR_ID_OR_MAP": s.modelarts_flavor_id
+                or s.modelarts_flavor_map,
             },
             docs_url="https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html",
             next_steps=[
@@ -186,6 +188,7 @@ def _huawei_required() -> list[str]:
         "MODELARTS_PROJECT_ID",
         "MODELARTS_ENDPOINT",
         "HUAWEI_SWR_IMAGE",
+        "MODELARTS_FLAVOR_ID_OR_MAP",
     ]
 
 
@@ -262,6 +265,9 @@ def _huawei_preview(
             "name": _job_display_name(task_spec),
             "workspace_id": settings.huawei_modelarts_workspace_id or "<optional>",
             "pool_id": settings.huawei_modelarts_pool_id or "<optional>",
+            "flavor_id": _redacted_presence(
+                settings.modelarts_flavor_id or settings.modelarts_flavor_map
+            ),
             "image": settings.huawei_swr_image or "<missing>",
             "flavor": {
                 "chip": sku.chip,

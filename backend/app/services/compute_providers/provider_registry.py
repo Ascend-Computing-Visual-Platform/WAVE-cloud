@@ -156,7 +156,9 @@ def _live_submit_modelarts(
     try:
         response = client.create_training_job(job_spec)
         remote_job_id = response.get("job_id") or response.get("id", "")
-        accelerator = job_spec.get("spec_id", "unknown")
+        accelerator = (
+            job_spec.get("spec", {}).get("resource", {}).get("flavor_id", "unknown")
+        )
         return ProviderResult(
             ok=True,
             provider="huawei_modelarts",
