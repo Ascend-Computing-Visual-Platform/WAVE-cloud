@@ -29,6 +29,10 @@ MODELARTS_BOOT_FILE=modelarts_smoke_train.py
 
 `HW_AK` 和 `HW_SK` 仅注入后端进程环境。不要把真实值写入 `.env.example`、前端变量、截图或提交记录。
 
+委托或 IAM 用户至少需要允许当前项目中的 `modelarts:trainJob:create`、
+`modelarts:trainJob:get` 和训练任务终止动作权限，并允许访问代码 OBS 桶和产物 OBS 桶。
+`modelarts:trainJob:logExport` 只在启用 ModelArts 日志导出到 OBS 时需要；本项目默认不依赖该权限，网页日志使用日志预览接口。
+
 ## 接口行为
 
 - 创建：`POST /v2/{project_id}/training-jobs`
