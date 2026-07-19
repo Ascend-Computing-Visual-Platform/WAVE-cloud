@@ -302,6 +302,14 @@ class HuaweiModelArtsClient:
             response = client.request(method, url, headers=headers, content=body)
             response.raise_for_status()
             data = response.json()
+        except httpx.HTTPStatusError as exc:
+            try:
+                detail = exc.response.json()
+            except ValueError:
+                detail = exc.response.text[:2000]
+            raise ModelArtsError(
+                f"ModelArts request failed ({exc.response.status_code}): {detail}"
+            ) from exc
         except httpx.HTTPError as exc:
             raise ModelArtsError(f"ModelArts request failed: {exc}") from exc
         finally:
@@ -418,8 +426,7 @@ def build_modelarts_payload(
         "inputs": (
             [
                 {
-                    "name": "data",
-                    "local_dir": "/home/ma-user/modelarts/inputs/data/",
+                    "name": "data_url",
                     "remote": {"obs": {"obs_url": obs_data_url}},
                 }
             ]
@@ -429,8 +436,7 @@ def build_modelarts_payload(
         "outputs": (
             [
                 {
-                    "name": "output",
-                    "local_dir": "/home/ma-user/modelarts/outputs/",
+                    "name": "train_url",
                     "remote": {"obs": {"obs_url": obs_output_url}},
                 }
             ]
@@ -448,16 +454,15 @@ def build_modelarts_payload(
             algorithm["local_code_dir"] = "/home/ma-user/modelarts/user-job-dir"
             boot_file = (s.modelarts_boot_file or "modelarts_smoke_train.py").strip()
             algorithm["boot_file"] = f"{code_uri}/{boot_file}"
-            algorithm["command"] = (
-                f"python /home/ma-user/modelarts/user-job-dir/{boot_file}"
-            )
+            code_folder = code_uri.rsplit("/", 1)[-1]
+            algorithm["command"] = f"python ${{MA_JOB_DIR}}/{code_folder}/{boot_file}"
 
     resource: dict[str, Any] = {"flavor_id": flavor_id, "node_count": 1}
     if s.huawei_modelarts_pool_id:
         resource["pool_id"] = s.huawei_modelarts_pool_id.strip()
     metadata: dict[str, Any] = {
         "name": job_name.replace(" ", "-")[:64],
-        "description": f"WAVE {task_spec.task_type} training: {task_spec.model.name or 'model'}",
+        "description": f"WAVE {task_spec.task_type} training - {task_spec.model.name or 'model'}",
     }
     if s.huawei_modelarts_workspace_id:
         metadata["workspace_id"] = s.huawei_modelarts_workspace_id.strip()
@@ -468,8 +473,6 @@ def build_modelarts_payload(
         "algorithm": algorithm,
         "spec": {"resource": resource},
     }
-    if obs_output_url:
-        payload["spec"]["log_export_path"] = {"obs_url": obs_output_url}
     return payload
 
 
