@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import argparse
 import os
 from pathlib import Path
 
@@ -11,7 +12,10 @@ from torch import nn
 
 
 def main() -> None:
-    output = Path(os.environ.get("MODELARTS_OUTPUT_DIR", "/home/ma-user/modelarts/outputs"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--train_url", default=os.environ.get("train_url", "outputs"))
+    args, _ = parser.parse_known_args()
+    output = Path(args.train_url)
     output.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(7)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
