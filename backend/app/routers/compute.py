@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Annotated
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -56,6 +55,7 @@ from app.services.autodl_project_training import (
 
 from app.services.compute_providers.aliyun_pai import build_aliyun_pai_payload
 from app.services.compute_providers.huawei_modelarts import build_modelarts_payload
+from app.services.obs import list_bucket_objects
 from app.services.compute_providers.provider_registry import (
     query_job_status,
     stop_job,
@@ -332,11 +332,18 @@ def create_compute_session(
             )
             status_code = 409 if cloud_result.mode == "live_preflight" else 502
             raise HTTPException(status_code=status_code, detail=detail)
+        output_uri = ""
+        outputs = cloud_payload.get("algorithm", {}).get("outputs", [])
+        if isinstance(outputs, list) and outputs:
+            remote = outputs[0].get("remote", {})
+            obs = remote.get("obs", {}) if isinstance(remote, dict) else {}
+            output_uri = str(obs.get("obs_url") or "")
         provider_payload = {
             **provider_payload,
             "mode": "live_create_submitted",
             "remote_job_id": cloud_result.remote_job_id,
             "provider_response": cloud_result.data,
+            "artifact_uri": output_uri,
         }
         instance_id = cloud_result.remote_job_id
         status = cloud_result.status
@@ -751,6 +758,42 @@ def _managed_provider_name(session: ComputeSession) -> str | None:
     return None
 
 
+def _extract_modelarts_log_content(log_data: object) -> str:
+    if not isinstance(log_data, dict):
+        return ""
+    content = log_data.get("content")
+    if isinstance(content, str):
+        return content
+    return str(log_data.get("log") or log_data.get("message") or "")
+
+
+def _artifact_listing_from_uri(uri: object) -> list[dict]:
+    if not isinstance(uri, str) or not uri.startswith("obs://"):
+        return []
+    raw = uri[6:]
+    bucket, separator, prefix = raw.partition("/")
+    if not bucket:
+        return []
+    try:
+        objects = list_bucket_objects(
+            bucket,
+            prefix if separator else "",
+            region=get_settings().hw_region,
+        )
+    except RuntimeError:
+        return []
+    if not objects:
+        return []
+    return [
+        {
+            **item,
+            "uri": f"obs://{bucket}/{item['key']}",
+        }
+        for item in objects
+        if item.get("key")
+    ]
+
+
 def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None:
     provider = _managed_provider_name(session)
     if (
@@ -765,6 +808,28 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     if not result.ok:
         return
     session.status = result.status
+    payload = json.loads(session.provider_payload_json)
+    training = payload.get("training")
+    if not isinstance(training, dict):
+        training = {}
+    training["stage"] = result.status
+    training["message"] = (
+        f"ModelArts status: {result.data.get('raw_status', result.status)}"
+    )
+    logs = _extract_modelarts_log_content(result.data.get("modelarts_logs"))
+    if logs:
+        training["logTail"] = logs[-12000:]
+    if result.data.get("task_id"):
+        training["taskId"] = result.data["task_id"]
+    if result.data.get("log_url"):
+        training["logUrlAvailable"] = True
+    artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
+    if artifact_items:
+        training["artifacts"] = artifact_items
+    payload["training"] = training
+    payload["remote_status"] = result.data.get("raw_status", result.status)
+    payload["provider_status_response"] = result.data
+    session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
     _record_session_lifecycle(
         session,
         "status_sync",

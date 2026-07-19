@@ -200,5 +200,79 @@ def list_objects(prefix: str) -> list[dict] | None:
     return [obj for obj in objects if obj["key"]]
 
 
+def _bucket_client(bucket: str, region: str | None = None):
+    """Create an OBS client for a bucket without changing global OBS_URL."""
+    from obs import ObsClient  # type: ignore[import-untyped]
+
+    s = get_settings()
+    if not (s.hw_ak and s.hw_sk):
+        raise RuntimeError("HW_AK/HW_SK are required for bucket-specific OBS access")
+    target_region = (region or s.hw_region or "cn-north-4").strip()
+    return ObsClient(
+        access_key_id=s.hw_ak,
+        secret_access_key=s.hw_sk,
+        server=f"https://obs.{target_region}.myhuaweicloud.com",
+    )
+
+
+def put_bucket_object_bytes(
+    bucket: str,
+    storage_key: str,
+    data: bytes,
+    content_type: str | None = None,
+    *,
+    region: str | None = None,
+) -> None:
+    """Upload bytes to a configured Huawei OBS bucket."""
+    client = _bucket_client(bucket, region)
+    headers: dict[str, str] = {}
+    if content_type:
+        headers["Content-Type"] = content_type
+    resp = client.putObject(bucket, storage_key, data, headers=headers)
+    if resp.status >= 300:
+        raise RuntimeError(
+            f"OBS putObject failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+        )
+
+
+def list_bucket_objects(
+    bucket: str,
+    prefix: str = "",
+    *,
+    region: str | None = None,
+) -> list[dict] | None:
+    """List objects from a bucket used by ModelArts artifacts."""
+    try:
+        client = _bucket_client(bucket, region)
+    except (ImportError, RuntimeError):
+        return None
+    resp = client.listObjects(bucket, prefix=prefix.rstrip("/") + "/" if prefix else "")
+    if resp.status >= 300:
+        raise RuntimeError(
+            f"OBS listObjects failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+        )
+    body = getattr(resp, "body", None)
+    contents = getattr(body, "contents", None) or getattr(body, "Contents", None) or []
+    objects = [_object_to_dict(obj) for obj in contents]
+    return [obj for obj in objects if obj["key"]]
+
+
+def presign_bucket_get_url(
+    bucket: str,
+    storage_key: str,
+    expires_seconds: int = 3600,
+    *,
+    region: str | None = None,
+) -> str | None:
+    try:
+        client = _bucket_client(bucket, region)
+    except (ImportError, RuntimeError):
+        return None
+    resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)
+    if resp.status < 300 and isinstance(resp.body, dict):
+        return str(resp.body.get("signedUrl") or resp.body.get("url"))
+    return None
+
+
 def expires_at_iso(seconds: int) -> str:
     return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
