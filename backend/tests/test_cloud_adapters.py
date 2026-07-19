@@ -41,7 +41,7 @@ class TestHuaweiSignature:
 
         assert "Authorization" in headers
         assert headers["Authorization"].startswith(self.KNOWN_SIGNING_KEY_PREFIX)
-        assert "Credential=AKIDTEST/" in headers["Authorization"]
+        assert "Access=AKIDTEST" in headers["Authorization"]
         assert "SignedHeaders=content-type;host;x-sdk-date" in headers["Authorization"]
         assert "Signature=" in headers["Authorization"]
         assert headers["Content-Type"] == "application/json"
@@ -64,8 +64,8 @@ class TestHuaweiSignature:
 
         assert _sha256_hex("a") != _sha256_hex("b")
 
-    def test_credential_scope_format(self):
-        """Credential scope 格式: {date}/{region}/{service}/sdk_request"""
+    def test_authorization_uses_huawei_access_format(self):
+        """Huawei Authorization uses Access, not the AWS credential scope."""
         from app.services.compute_providers.huawei_modelarts import _sign_request
 
         headers = _sign_request(
@@ -78,7 +78,8 @@ class TestHuaweiSignature:
             service="modelarts",
         )
         auth = headers["Authorization"]
-        assert "cn-east-3/modelarts/sdk_request" in auth
+        assert auth.startswith("SDK-HMAC-SHA256 Access=AK,")
+        assert "Credential=" not in auth
 
     def test_no_credentials_embedded_in_payload(self):
         """AK/SK 不出现在 Authorization 以外的 header 中。"""
@@ -116,6 +117,9 @@ class TestStatusMapping:
             ("Stopping", "running"),
             ("Stopped", "stopped"),
             ("Abnormal", "failed"),
+            ("Succeeded", "succeeded"),
+            ("Terminated", "stopped"),
+            ("CreateFailed", "failed"),
             (None, "queued"),
             ("", "queued"),
             ("UnknownStatus", "queued"),
@@ -250,6 +254,53 @@ class TestBuildPayload:
         assert payload["spec"]["resource"]["flavor_id"] == "modelarts.vm.gpu.test"
         assert payload["algorithm"]["command"].startswith("python tools/wave_train.py")
 
+    def test_modelarts_preset_engine_uses_obs_code(self):
+        from app.config import Settings
+        from app.schemas.task_spec import TaskSpec
+        from app.services.compute_providers.huawei_modelarts import (
+            build_modelarts_payload,
+        )
+
+        payload = build_modelarts_payload(
+            TaskSpec(
+                task_type="detect",
+                model={"name": "yolov11"},
+                dataset={"id": "smoke", "format": "yolo"},
+            ),
+            job_name="wave smoke",
+            settings=Settings(
+                modelarts_flavor_id="modelarts.p3.large.public.free",
+                modelarts_engine_id="pytorch-engine",
+                huawei_obs_code_uri="obs://data/wave/code/smoke/",
+                modelarts_boot_file="modelarts_smoke_train.py",
+                huawei_obs_artifact_bucket="artifacts",
+            ),
+        )
+        algorithm = payload["algorithm"]
+        assert algorithm["engine"] == {"engine_id": "pytorch-engine"}
+        assert algorithm["boot_file"].endswith("/modelarts_smoke_train.py")
+        assert algorithm["command"].endswith("/modelarts_smoke_train.py")
+        output = algorithm["outputs"][0]["remote"]["obs"]["obs_url"]
+        assert output == "obs://artifacts/wave/jobs/wave-smoke/output/"
+
+    def test_modelarts_response_helpers_read_v2_shape(self):
+        from app.services.compute_providers.huawei_modelarts import (
+            modelarts_accelerator,
+            modelarts_job_id,
+            modelarts_status_phase,
+            modelarts_task_id,
+        )
+
+        response = {
+            "metadata": {"id": "job-123"},
+            "spec": {"resource": {"flavor_id": "gpu-flavor"}},
+            "status": {"phase": "Running", "tasks": [{"task_id": "worker-0"}]},
+        }
+        assert modelarts_job_id(response) == "job-123"
+        assert modelarts_status_phase(response) == "Running"
+        assert modelarts_task_id(response) == "worker-0"
+        assert modelarts_accelerator(response) == "gpu-flavor"
+
     def test_modelarts_flavor_mapping_uses_account_value(self):
         from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
@@ -316,6 +367,7 @@ class TestBuildPayload:
 
     def test_modelarts_payload_no_ak_sk_leaked(self):
         """payload 中不包含 AK/SK 原文。"""
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -327,7 +379,11 @@ class TestBuildPayload:
             dataset={"id": "x"},
         )
         payload_str = json.dumps(
-            build_modelarts_payload(ts, job_name="test"),
+            build_modelarts_payload(
+                ts,
+                job_name="test",
+                settings=Settings(modelarts_flavor_id="test-flavor"),
+            ),
             ensure_ascii=False,
         )
         assert "AK" not in payload_str

@@ -121,6 +121,10 @@ class Settings(BaseSettings):
     huawei_obs_data_bucket: str | None = None
     huawei_obs_artifact_bucket: str | None = None
     huawei_swr_image: str | None = None
+    # Preset ModelArts engine + OBS code directory can be used without building SWR.
+    modelarts_engine_id: str | None = None
+    huawei_obs_code_uri: str | None = None
+    modelarts_boot_file: str | None = None
     swr_endpoint: str | None = None
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None

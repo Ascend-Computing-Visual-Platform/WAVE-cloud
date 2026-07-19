@@ -54,6 +54,7 @@
 |---|---|
 | [train-studio.md](train-studio.md) | 项目训练页、任务规格、Pipeline、任务创建和本地 runner |
 | [cloud-compute-integration.md](cloud-compute-integration.md) | AutoDL、ModelArts、PAI 的真实接入边界与验收标准 |
+| [modelarts-live-operations.md](modelarts-live-operations.md) | ModelArts create/status/log/terminate 与 OBS 产物回写操作 |
 | [copilot.md](copilot.md) | 已接前端的 Copilot 会话、LangGraph、审批和工具链 |
 | [agent-executor-protocol.md](agent-executor-protocol.md) | 实验性 WAVE Agent / Executor 服务端协议与安全缺口 |
 | [marketplace-community.md](marketplace-community.md) | 资源市场和社区 MVP |

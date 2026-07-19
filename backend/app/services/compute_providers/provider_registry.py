@@ -119,6 +119,7 @@ def _live_submit_modelarts(
         from app.services.compute_providers.huawei_modelarts import (
             HuaweiModelArtsClient,
             ModelArtsError,
+            modelarts_job_id,
         )
     except ImportError:
         return ProviderResult(
@@ -155,10 +156,12 @@ def _live_submit_modelarts(
 
     try:
         response = client.create_training_job(job_spec)
-        remote_job_id = response.get("job_id") or response.get("id", "")
+        remote_job_id = modelarts_job_id(response)
         accelerator = (
             job_spec.get("spec", {}).get("resource", {}).get("flavor_id", "unknown")
         )
+        if not remote_job_id:
+            raise ModelArtsError("ModelArts create response did not include a job id")
         return ProviderResult(
             ok=True,
             provider="huawei_modelarts",
@@ -202,6 +205,9 @@ def _live_status_modelarts(
         from app.services.compute_providers.huawei_modelarts import (
             HuaweiModelArtsClient,
             ModelArtsError,
+            modelarts_accelerator,
+            modelarts_status_phase,
+            modelarts_task_id,
             map_modelarts_status,
         )
     except ImportError:
@@ -223,19 +229,36 @@ def _live_status_modelarts(
 
     try:
         response = client.get_training_job(remote_job_id)
-        raw_status = response.get("status", "unknown")
+        raw_status = modelarts_status_phase(response)
         mapped_status = map_modelarts_status(raw_status)
+        task_id = modelarts_task_id(response)
+        data: dict[str, Any] = {
+            "raw_status": raw_status,
+            "modelarts_response": response,
+            "task_id": task_id,
+        }
+        # Logs are best-effort: a newly queued job can legitimately return 404
+        # before its worker task exists.
+        try:
+            data["modelarts_logs"] = client.get_training_job_logs(
+                remote_job_id, task_id=task_id
+            )
+        except Exception as log_exc:
+            data["modelarts_logs_error"] = str(log_exc)
+        try:
+            data["log_url"] = client.get_training_job_log_url(
+                remote_job_id, task_id=task_id
+            )
+        except Exception:
+            pass
         return ProviderResult(
             ok=True,
             provider="huawei_modelarts",
             mode="live",
             remote_job_id=remote_job_id,
             status=mapped_status,
-            accelerator=response.get("spec_id"),
-            data={
-                "raw_status": raw_status,
-                "modelarts_response": response,
-            },
+            accelerator=modelarts_accelerator(response),
+            data=data,
         )
     except ModelArtsError as exc:
         return ProviderResult(
