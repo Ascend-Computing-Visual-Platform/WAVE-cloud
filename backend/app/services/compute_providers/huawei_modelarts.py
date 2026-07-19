@@ -13,7 +13,7 @@ import json
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, NamedTuple
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, quote, urlparse
 
 import httpx
 
@@ -112,23 +112,25 @@ def _sign_request(
     region: str = "cn-north-4",
     service: str = "modelarts",
 ) -> dict[str, str]:
-    """Huawei Cloud AK/SK Signature V4.
+    """Create Huawei Cloud SDK-HMAC-SHA256 headers.
 
-    参考: https://support.huaweicloud.com/api-modelarts/modelarts_03_0004.html
-
-    注意: 此为最小实现；生产环境建议使用 huaweicloud-sdk-core 的 Signer。
+    Huawei's AK/SK API signature is not AWS SigV4; the authorization value
+    contains Access=<AK> and signs the canonical request hash directly.
+    region and service remain accepted for adapter compatibility.
     """
+    _ = region, service
     parsed = urlparse(url)
-    host = parsed.hostname or ""
+    host = parsed.netloc
     canonical_uri = parsed.path or "/"
-    canonical_query = parsed.query or ""
+    if not canonical_uri.endswith("/"):
+        canonical_uri += "/"
+    query_items = sorted(parse_qsl(parsed.query, keep_blank_values=True))
+    canonical_query = "&".join(
+        f"{quote(key, safe='-_.~')}={quote(value, safe='-_.~')}"
+        for key, value in query_items
+    )
 
-    # 时间戳
-    t = datetime.now(timezone.utc)
-    timestamp = t.strftime("%Y%m%dT%H%M%SZ")
-    datestamp = t.strftime("%Y%m%d")
-
-    # Step 1: CanonicalRequest
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     content_type = "application/json"
     payload_hash = _sha256_hex(body)
     canonical_headers = (
@@ -143,31 +145,13 @@ def _sign_request(
         f"{signed_headers}\n"
         f"{payload_hash}"
     )
-
-    # Step 2: StringToSign
     algorithm = "SDK-HMAC-SHA256"
-    credential_scope = f"{datestamp}/{region}/{service}/sdk_request"
-    string_to_sign = (
-        f"{algorithm}\n"
-        f"{timestamp}\n"
-        f"{credential_scope}\n"
-        f"{_sha256_hex(canonical_request)}"
-    )
-
-    # Step 3: Signature
-    k_date = _hmac_sha256(sk.encode("utf-8"), datestamp)
-    k_region = _hmac_sha256(k_date, region)
-    k_service = _hmac_sha256(k_region, service)
-    k_signing = _hmac_sha256(k_service, "sdk_request")
+    string_to_sign = f"{algorithm}\n{timestamp}\n{_sha256_hex(canonical_request)}"
     signature = hmac.new(
-        k_signing, string_to_sign.encode("utf-8"), hashlib.sha256
+        sk.encode("utf-8"), string_to_sign.encode("utf-8"), hashlib.sha256
     ).hexdigest()
-
-    # Step 4: Authorization header
     authorization = (
-        f"{algorithm} "
-        f"Credential={ak}/{credential_scope}, "
-        f"SignedHeaders={signed_headers}, "
+        f"{algorithm} Access={ak}, SignedHeaders={signed_headers}, "
         f"Signature={signature}"
     )
 
@@ -250,12 +234,36 @@ class HuaweiModelArtsClient:
         """停止训练作业。
 
         POST https://{endpoint}/v2/{project_id}/training-jobs/{job_id}/actions
-        body: {"action_type": "stop"}
+        body: {"action_type": "terminate"}
         """
         if not self.configured:
             raise ModelArtsError("ModelArts not configured.")
         url = f"{self.endpoint}/v2/{self.project_id}/training-jobs/{job_id}/actions"
-        return self._request("POST", url, json={"action_type": "stop"})
+        return self._request("POST", url, json={"action_type": "terminate"})
+
+    def get_training_job_logs(
+        self, job_id: str, *, task_id: str = "worker-0"
+    ) -> dict[str, Any]:
+        """读取单节点训练任务的日志预览。"""
+        if not self.configured:
+            raise ModelArtsError("ModelArts not configured.")
+        url = (
+            f"{self.endpoint}/v2/{self.project_id}/training-jobs/{job_id}"
+            f"/tasks/{task_id}/logs/preview"
+        )
+        return self._request("GET", url, json={})
+
+    def get_training_job_log_url(
+        self, job_id: str, *, task_id: str = "worker-0"
+    ) -> dict[str, Any]:
+        """获取 ModelArts 生成的日志 OBS 下载地址。"""
+        if not self.configured:
+            raise ModelArtsError("ModelArts not configured.")
+        url = (
+            f"{self.endpoint}/v2/{self.project_id}/training-jobs/{job_id}"
+            f"/tasks/{task_id}/logs/url"
+        )
+        return self._request("GET", url, json={})
 
     # ------------------------------------------------------------------
     # HTTP 层
@@ -375,8 +383,9 @@ def build_modelarts_payload(
         if data_bucket
         else ""
     )
+    safe_job_name = job_name.replace(" ", "-")[:64]
     obs_output_url = (
-        f"obs://{artifact_bucket}/wave/jobs/{{job_id}}/output/"
+        f"obs://{artifact_bucket}/wave/jobs/{safe_job_name}/output/"
         if artifact_bucket
         else ""
     )
@@ -431,6 +440,17 @@ def build_modelarts_payload(
     }
     if swr_image:
         algorithm["engine"] = {"image_url": swr_image}
+    elif s.modelarts_engine_id:
+        algorithm["engine"] = {"engine_id": s.modelarts_engine_id.strip()}
+        if s.huawei_obs_code_uri:
+            code_uri = s.huawei_obs_code_uri.strip().rstrip("/")
+            algorithm["code_dir"] = f"{code_uri}/"
+            algorithm["local_code_dir"] = "/home/ma-user/modelarts/user-job-dir"
+            boot_file = (s.modelarts_boot_file or "modelarts_smoke_train.py").strip()
+            algorithm["boot_file"] = f"{code_uri}/{boot_file}"
+            algorithm["command"] = (
+                f"python /home/ma-user/modelarts/user-job-dir/{boot_file}"
+            )
 
     resource: dict[str, Any] = {"flavor_id": flavor_id, "node_count": 1}
     if s.huawei_modelarts_pool_id:
@@ -462,6 +482,12 @@ _MODELARTS_STATUS_MAP: dict[str, str] = {
     "Stopping": "running",
     "Stopped": "stopped",
     "Abnormal": "failed",
+    "Succeeded": "succeeded",
+    "Terminating": "stopped",
+    "Terminated": "stopped",
+    "CreateFailed": "failed",
+    "TerminatedFailed": "failed",
+    "Lost": "failed",
 }
 
 
@@ -473,6 +499,42 @@ def map_modelarts_status(raw: str | None) -> str:
         if raw.lower().startswith(prefix.lower()):
             return mapped
     return "queued"
+
+
+def modelarts_job_id(response: dict[str, Any]) -> str:
+    metadata = response.get("metadata")
+    if isinstance(metadata, dict) and metadata.get("id"):
+        return str(metadata["id"])
+    return str(response.get("job_id") or response.get("id") or "")
+
+
+def modelarts_status_phase(response: dict[str, Any]) -> str:
+    status = response.get("status")
+    if isinstance(status, dict):
+        return str(
+            status.get("phase")
+            or status.get("secondary_phase")
+            or status.get("state")
+            or "unknown"
+        )
+    return str(status or response.get("phase") or "unknown")
+
+
+def modelarts_task_id(response: dict[str, Any]) -> str:
+    status = response.get("status")
+    tasks = status.get("tasks") if isinstance(status, dict) else None
+    if isinstance(tasks, list) and tasks and isinstance(tasks[0], dict):
+        return str(tasks[0].get("task_id") or tasks[0].get("id") or "worker-0")
+    return "worker-0"
+
+
+def modelarts_accelerator(response: dict[str, Any]) -> str | None:
+    spec = response.get("spec")
+    if isinstance(spec, dict):
+        resource = spec.get("resource")
+        if isinstance(resource, dict) and resource.get("flavor_id"):
+            return str(resource["flavor_id"])
+    return None
 
 
 def _json_dumps(obj: dict[str, Any]) -> str:
