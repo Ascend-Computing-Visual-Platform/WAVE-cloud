@@ -29,7 +29,8 @@ def compute_provider_status(
                 "HUAWEI_OBS_ARTIFACT_BUCKET": s.huawei_obs_artifact_bucket,
                 "MODELARTS_PROJECT_ID": s.modelarts_project_id,
                 "MODELARTS_ENDPOINT": s.modelarts_endpoint,
-                "HUAWEI_SWR_IMAGE": s.huawei_swr_image,
+                "MODELARTS_RUNTIME": s.huawei_swr_image
+                or (s.modelarts_engine_id if s.huawei_obs_code_uri else None),
                 "MODELARTS_FLAVOR_ID_OR_MAP": s.modelarts_flavor_id
                 or s.modelarts_flavor_map,
             },
@@ -37,7 +38,7 @@ def compute_provider_status(
             next_steps=[
                 "Configure IAM credentials",
                 "Prepare OBS data and artifact buckets",
-                "Push the training image to SWR",
+                "Configure an SWR image, or a preset engine with an OBS code directory",
             ],
         ),
         "aliyun_cloud": _provider_status(
@@ -268,7 +269,9 @@ def _huawei_preview(
             "flavor_id": _redacted_presence(
                 settings.modelarts_flavor_id or settings.modelarts_flavor_map
             ),
-            "image": settings.huawei_swr_image or "<missing>",
+            "runtime": settings.huawei_swr_image
+            or settings.modelarts_engine_id
+            or "<missing>",
             "flavor": {
                 "chip": sku.chip,
                 "gpu_memory_gb": sku.gpu_memory_gb,
