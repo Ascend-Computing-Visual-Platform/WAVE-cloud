@@ -46,6 +46,11 @@ import type {
   YoloDatasetCheck,
 } from "@/types/taskSpec";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   applyTemplate,
   AUTODL_IMAGE_ENVIRONMENTS,
@@ -617,38 +622,34 @@ export function TrainStudioPanel({
       )}
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("eyebrow")}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">
-              {project ? t("projectTitle", { name: project.projectName }) : t("title")}
-            </h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button className={secondaryButton} onClick={() => void runYoloCheck()} disabled={busy === "yolo"}>
-              <i className="fa-solid fa-list-check" />
-              {busy === "yolo" ? t("checking") : t("validateYolo")}
-            </button>
-            <button className={secondaryButton} onClick={() => { void runPreview(); setPreviewOpen(true); }} disabled={busy === "preview"}>
-              <i className="fa-solid fa-diagram-project" />
-              {busy === "preview" ? t("generating") : t("previewPipeline")}
-            </button>
-            <button className={secondaryButton} onClick={() => { void runDryRun(); setPreviewOpen(true); }} disabled={busy === "dry-run"}>
-              <i className="fa-solid fa-terminal" />
-              {busy === "dry-run" ? t("generating") : t("dryRun")}
-            </button>
-            <button className={secondaryButton} onClick={() => setPreviewOpen(true)}>
-              <i className="fa-solid fa-magnifying-glass" />
-              预览
-            </button>
-            <button className={primaryButton} onClick={() => void createJobFromSpec()} disabled={busy === "create-job" || !pipeline || !dryRun}>
-              <i className="fa-solid fa-circle-plus" />
-              {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
-            </button>
-          </div>
-        </header>
+        <PageHeader
+          eyebrow={t("eyebrow")}
+          title={project ? t("projectTitle", { name: project.projectName }) : t("title")}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="default" onClick={() => void runYoloCheck()} disabled={busy === "yolo"}>
+                <i className="fa-solid fa-list-check" />
+                {busy === "yolo" ? t("checking") : t("validateYolo")}
+              </Button>
+              <Button variant="secondary" size="default" onClick={() => { void runPreview(); setPreviewOpen(true); }} disabled={busy === "preview"}>
+                <i className="fa-solid fa-diagram-project" />
+                {busy === "preview" ? t("generating") : t("previewPipeline")}
+              </Button>
+              <Button variant="secondary" size="default" onClick={() => { void runDryRun(); setPreviewOpen(true); }} disabled={busy === "dry-run"}>
+                <i className="fa-solid fa-terminal" />
+                {busy === "dry-run" ? t("generating") : t("dryRun")}
+              </Button>
+              <Button variant="secondary" size="default" onClick={() => setPreviewOpen(true)}>
+                <i className="fa-solid fa-magnifying-glass" />
+                预览
+              </Button>
+              <Button variant="default" size="default" onClick={() => void createJobFromSpec()} disabled={busy === "create-job" || !pipeline || !dryRun}>
+                <i className="fa-solid fa-circle-plus" />
+                {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
+              </Button>
+            </div>
+          }
+        />
 
         {error ? <StatusBanner tone="error" lines={[error]} /> : null}
         {warnings.length ? <StatusBanner tone="warn" lines={warnings} /> : null}
@@ -658,50 +659,46 @@ export function TrainStudioPanel({
             <Panel title={t("savedConfigs")} icon="fa-floppy-disk">
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
                 <Field label={t("configName")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     placeholder={t("configNamePlaceholder")}
                     value={configName}
                     onChange={(event) => updateSavedConfigsUi({ configName: event.target.value })}
                   />
                 </Field>
                 <Field label={t("savedConfigs")}>
-                  <select
-                    className={selectClass}
-                    value={selectedConfigId}
-                    onChange={(event) => updateSavedConfigsUi({ selectedConfigId: event.target.value })}
-                  >
-                    <option value="">{t("noSavedConfig")}</option>
-                    {savedConfigs.map((config) => (
-                      <option key={config.id} value={config.id}>
-                        {config.name}
-                      </option>
-                    ))}
-                  </select>
+                  <M3Select
+                        className="w-full"
+                        value={selectedConfigId}
+                    onValueChange={(v) => updateSavedConfigsUi({ selectedConfigId: v })}
+                    placeholder={t("noSavedConfig")}
+                    options={savedConfigs.map((config) => ({ value: config.id, label: config.name }))}
+                  />
                 </Field>
-                <button className={`${primaryButton} self-end`} type="button" onClick={saveCurrentConfig}>
+                <Button variant="default" size="default" className="self-end" type="button" onClick={saveCurrentConfig}>
                   <i className="fa-solid fa-floppy-disk" />
                   {t("saveConfig")}
-                </button>
+                </Button>
                 <div className="flex self-end gap-2">
-                  <button
-                    className={secondaryButton}
+                  <Button
+                    variant="secondary"
+                    size="default"
                     type="button"
                     onClick={loadSelectedConfig}
                     disabled={!selectedConfigId}
                   >
                     <i className="fa-solid fa-upload" />
                     {t("loadConfig")}
-                  </button>
-                  <button
-                    className={secondaryButton}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="default"
                     type="button"
                     onClick={deleteSelectedConfig}
                     disabled={!selectedConfigId}
                   >
                     <i className="fa-solid fa-trash" />
                     {t("deleteConfig")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </Panel>
@@ -727,29 +724,25 @@ export function TrainStudioPanel({
             <Panel title={t("dataset")} icon="fa-database">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label={t("datasetId")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.datasetId}
                     onChange={(event) => update({ datasetId: event.target.value })}
                   />
                 </Field>
                 <Field label={t("datasetVersion")}>
                   {project?.versions?.length ? (
-                    <select
-                      className={selectClass}
-                      value={form.datasetVersionId}
-                      onChange={(event) => update({ datasetVersionId: event.target.value })}
-                    >
-                      <option value="">{t("noDatasetVersion")}</option>
-                      {project.versions.map((version) => (
-                        <option key={version.id} value={version.id}>
-                          {version.label}
-                        </option>
-                      ))}
-                    </select>
+                    <M3Select
+                        className="w-full"
+                          value={form.datasetVersionId}
+                      onValueChange={(v) => update({ datasetVersionId: v })}
+                      placeholder={t("noDatasetVersion")}
+                      options={(project?.versions ?? []).map((version) => ({
+                        value: version.id,
+                        label: version.label,
+                      }))}
+                    />
                   ) : (
-                    <input
-                      className={inputClass}
+                    <Input
                       placeholder={project?.versionsLoading ? t("versionsLoading") : "v1 / optional"}
                       value={form.datasetVersionId}
                       onChange={(event) => update({ datasetVersionId: event.target.value })}
@@ -757,26 +750,23 @@ export function TrainStudioPanel({
                   )}
                 </Field>
                 <Field label={t("datasetPath")} className="md:col-span-2">
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.datasetPath}
                     onChange={(event) => update({ datasetPath: event.target.value })}
                   />
                 </Field>
                 <Field label={t("datasetFormat")}>
-                  <select
-                    className={selectClass}
-                    value={form.datasetFormat}
-                    onChange={(event) =>
-                      update({ datasetFormat: event.target.value as DatasetFormat })
+                  <M3Select
+                        className="w-full"
+                        value={form.datasetFormat}
+                    onValueChange={(v) =>
+                      update({ datasetFormat: v as DatasetFormat })
                     }
-                  >
-                    {datasetFormats.map((format) => (
-                      <option key={format} value={format}>
-                        {format}
-                      </option>
-                    ))}
-                  </select>
+                    options={datasetFormats.map((format) => ({
+                      value: format,
+                      label: format,
+                    }))}
+                  />
                 </Field>
                 <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                   {renderYoloCheck(yoloCheck)}
@@ -787,22 +777,19 @@ export function TrainStudioPanel({
             <Panel title={t("modelAndTrain")} icon="fa-microchip">
               <div className="grid gap-3 md:grid-cols-3">
                 <Field label={t("model")}>
-                  <select
-                    className={selectClass}
-                    value={form.modelName}
+                  <M3Select
+                        className="w-full"
+                        value={form.modelName}
+                    onValueChange={(v) => update({ modelName: v })}
                     disabled={loadingTemplates}
-                    onChange={(event) => update({ modelName: event.target.value })}
-                  >
-                    {modelOptions.map((model) => (
-                      <option key={model.name} value={model.name}>
-                        {model.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={modelOptions.map((model) => ({
+                      value: model.name,
+                      label: model.label,
+                    }))}
+                  />
                 </Field>
                 <Field label={t("epochs")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     min={1}
                     value={form.train.epochs}
@@ -810,26 +797,25 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("batch")}>
-                  <select
-                    className={selectClass}
-                    value={String(form.train.batch)}
-                    onChange={(event) =>
+                  <M3Select
+                        className="w-full"
+                        value={String(form.train.batch)}
+                    onValueChange={(v) =>
                       updateTrain({
-                        batch: event.target.value === "auto" ? "auto" : Number(event.target.value),
+                        batch: v === "auto" ? "auto" : Number(v),
                       })
                     }
-                  >
-                    <option value="auto">auto</option>
-                    {[4, 8, 16, 32, 64].map((batch) => (
-                      <option key={batch} value={batch}>
-                        {batch}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "auto", label: "auto" },
+                      ...[4, 8, 16, 32, 64].map((batch) => ({
+                        value: String(batch),
+                        label: String(batch),
+                      })),
+                    ]}
+                  />
                 </Field>
                 <Field label={t("imageSize")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     min={32}
                     value={form.train.imgsz}
@@ -837,15 +823,13 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("optimizer")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.train.optimizer}
                     onChange={(event) => updateTrain({ optimizer: event.target.value })}
                   />
                 </Field>
                 <Field label={t("learningRate")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     step="0.0001"
                     value={form.train.lr}
@@ -862,8 +846,7 @@ export function TrainStudioPanel({
                   title={t("distill")}
                   onChange={(checked) => update({ distillEnabled: checked })}
                 >
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.distillTeacher}
                     onChange={(event) => update({ distillTeacher: event.target.value })}
                   />
@@ -873,20 +856,20 @@ export function TrainStudioPanel({
                   title={t("prune")}
                   onChange={(checked) => update({ pruneEnabled: checked })}
                 >
-                  <select
-                    className={selectClass}
-                    value={form.pruneMethod}
-                    onChange={(event) =>
-                      update({ pruneMethod: event.target.value as TrainStudioFormState["pruneMethod"] })
+                  <M3Select
+                        className="w-full"
+                        value={form.pruneMethod}
+                    onValueChange={(v) =>
+                      update({ pruneMethod: v as TrainStudioFormState["pruneMethod"] })
                     }
-                  >
-                    <option value="magnitude">magnitude</option>
-                    <option value="structured">structured</option>
-                    <option value="unstructured">unstructured</option>
-                    <option value="bn_channel">bn_channel</option>
-                  </select>
-                  <input
-                    className={inputClass}
+                    options={[
+                      { value: "magnitude", label: "magnitude" },
+                      { value: "structured", label: "structured" },
+                      { value: "unstructured", label: "unstructured" },
+                      { value: "bn_channel", label: "bn_channel" },
+                    ]}
+                  />
+                  <Input
                     type="number"
                     min={0}
                     max={0.95}
@@ -900,29 +883,31 @@ export function TrainStudioPanel({
                   title={t("quantize")}
                   onChange={(checked) => update({ quantizeEnabled: checked })}
                 >
-                  <select
-                    className={selectClass}
-                    value={form.quantizeMethod}
-                    onChange={(event) =>
-                      update({ quantizeMethod: event.target.value as TrainStudioFormState["quantizeMethod"] })
+                  <M3Select
+                        className="w-full"
+                        value={form.quantizeMethod}
+                    onValueChange={(v) =>
+                      update({ quantizeMethod: v as TrainStudioFormState["quantizeMethod"] })
                     }
-                  >
-                    <option value="fp16">fp16</option>
-                    <option value="int8_ptq">int8_ptq</option>
-                    <option value="int8_qat">int8_qat</option>
-                  </select>
-                  <select
-                    className={selectClass}
-                    value={form.quantizeBackend}
-                    onChange={(event) =>
-                      update({ quantizeBackend: event.target.value as TrainStudioFormState["quantizeBackend"] })
+                    options={[
+                      { value: "fp16", label: "fp16" },
+                      { value: "int8_ptq", label: "int8_ptq" },
+                      { value: "int8_qat", label: "int8_qat" },
+                    ]}
+                  />
+                  <M3Select
+                        className="w-full"
+                        value={form.quantizeBackend}
+                    onValueChange={(v) =>
+                      update({ quantizeBackend: v as TrainStudioFormState["quantizeBackend"] })
                     }
-                  >
-                    <option value="torch">torch</option>
-                    <option value="onnxruntime">onnxruntime</option>
-                    <option value="tensorrt">tensorrt</option>
-                    <option value="ascend">ascend</option>
-                  </select>
+                    options={[
+                      { value: "torch", label: "torch" },
+                      { value: "onnxruntime", label: "onnxruntime" },
+                      { value: "tensorrt", label: "tensorrt" },
+                      { value: "ascend", label: "ascend" },
+                    ]}
+                  />
                 </ToggleBox>
               </div>
             </Panel>
@@ -930,64 +915,57 @@ export function TrainStudioPanel({
             <Panel title={t("computeAndExport")} icon="fa-cloud">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label={t("marketProvider")}>
-                  <select
-                    className={selectClass}
-                    value={form.marketProvider}
-                    onChange={(event) =>
-                      update({ marketProvider: event.target.value as ComputeMarketProvider })
+                  <M3Select
+                        className="w-full"
+                        value={form.marketProvider}
+                    onValueChange={(v) =>
+                      update({ marketProvider: v as ComputeMarketProvider })
                     }
-                  >
-                    {COMPUTE_MARKET_PROVIDERS.map((provider) => (
-                      <option key={provider} value={provider}>
-                        {COMPUTE_MARKET_PROVIDER_LABELS[provider]}
-                      </option>
-                    ))}
-                  </select>
+                    options={COMPUTE_MARKET_PROVIDERS.map((provider) => ({
+                      value: provider,
+                      label: COMPUTE_MARKET_PROVIDER_LABELS[provider],
+                    }))}
+                  />
                 </Field>
                 <Field label={t("computeChip")}>
-                  <select
-                    className={selectClass}
-                    value={form.computeChip}
-                    onChange={(event) => update({ computeChip: event.target.value as ComputeChip })}
-                  >
-                    {COMPUTE_CHIPS.map((chip) => {
+                  <M3Select
+                        className="w-full"
+                        value={form.computeChip}
+                    onValueChange={(v) => update({ computeChip: v as ComputeChip })}
+                    options={COMPUTE_CHIPS.map((chip) => {
                       const sku = computeSkus.find(
                         (item) => item.provider === form.marketProvider && item.chip === chip,
                       );
                       const unavailable = computeSkus.length > 0 && (!sku || sku.available_count <= 0);
-                      return (
-                        <option key={chip} value={chip} disabled={unavailable}>
-                          {computeChipLabel(form.marketProvider, chip)}
-                          {unavailable ? " (不可用)" : ""}
-                        </option>
-                      );
+                      return {
+                        value: chip,
+                        label: `${computeChipLabel(form.marketProvider, chip)}${unavailable ? " (不可用)" : ""}`,
+                        disabled: unavailable,
+                      };
                     })}
-                  </select>
+                  />
                 </Field>
                 <Field label={t("runtimeImage")}>
-                  <select
-                    className={selectClass}
-                    value={form.runtimeImageId}
-                    onChange={(event) => {
+                  <M3Select
+                        className="w-full"
+                        value={form.runtimeImageId}
+                    onValueChange={(v) => {
                       const image = AUTODL_IMAGE_ENVIRONMENTS.find(
-                        (item) => item.id === event.target.value,
+                        (item) => item.id === v,
                       );
                       update({
-                        runtimeImageId: event.target.value,
+                        runtimeImageId: v,
                         runtimeImageLabel: image?.label ?? "",
                       });
                     }}
-                  >
-                    {AUTODL_IMAGE_ENVIRONMENTS.map((image) => (
-                      <option key={image.id} value={image.id}>
-                        {image.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={AUTODL_IMAGE_ENVIRONMENTS.map((image) => ({
+                      value: image.id,
+                      label: image.label,
+                    }))}
+                  />
                 </Field>
                 <Field label={t("customRuntimeImage")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     disabled={form.runtimeImageId !== "custom"}
                     placeholder="image-xxxxxxxxxx"
                     value={form.customRuntimeImageId}
@@ -995,28 +973,24 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("provider")}>
-                  <select
-                    className={selectClass}
-                    value={form.provider}
-                    onChange={(event) => update({ provider: event.target.value as ComputeProviderName })}
-                  >
-                    {PROVIDERS.map((provider) => (
-                      <option key={provider} value={provider}>
-                        {PROVIDER_LABELS[provider]}
-                      </option>
-                    ))}
-                  </select>
+                  <M3Select
+                        className="w-full"
+                        value={form.provider}
+                    onValueChange={(v) => update({ provider: v as ComputeProviderName })}
+                    options={PROVIDERS.map((provider) => ({
+                      value: provider,
+                      label: PROVIDER_LABELS[provider],
+                    }))}
+                  />
                 </Field>
                 <Field label={t("profileId")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.profileId}
                     onChange={(event) => update({ profileId: event.target.value })}
                   />
                 </Field>
                 <Field label={t("maxBudget")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     value={form.maxBudget}
                     onChange={(event) =>
@@ -1025,8 +999,7 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("maxHours")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     value={form.maxHours}
                     onChange={(event) =>
@@ -1047,8 +1020,9 @@ export function TrainStudioPanel({
                           : ""}
                       </span>
                       <div className="flex flex-wrap gap-2">
-                        <button
-                          className={secondaryButton}
+                        <Button
+                          variant="secondary"
+                          size="default"
                           type="button"
                           onClick={() => void refreshAutoDLWallet()}
                           disabled={busy === "refresh-autodl-wallet"}
@@ -1057,19 +1031,20 @@ export function TrainStudioPanel({
                           {busy === "refresh-autodl-wallet"
                             ? t("refreshingBalance")
                             : t("refreshBalance")}
-                        </button>
-                        <a
-                          className={secondaryButton}
-                          href={
-                            autodlWallet?.recharge_url ??
-                            "https://www.autodl.com/console/homepage/personal"
-                          }
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <i className="fa-solid fa-arrow-up-right-from-square" />
-                          {t("autodlRecharge")}
-                        </a>
+                        </Button>
+                        <Button variant="secondary" size="default" asChild>
+                          <a
+                            href={
+                              autodlWallet?.recharge_url ??
+                              "https://www.autodl.com/console/homepage/personal"
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <i className="fa-solid fa-arrow-up-right-from-square" />
+                            {t("autodlRecharge")}
+                          </a>
+                        </Button>
                       </div>
                     </>
                   ) : (
@@ -1081,15 +1056,16 @@ export function TrainStudioPanel({
                           ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}`
                           : ""}
                       </span>
-                      <button
-                        className={secondaryButton}
+                      <Button
+                        variant="secondary"
+                        size="default"
                         type="button"
                         onClick={() => void addMockBalance()}
                         disabled={busy === "grant-balance"}
                       >
                         <i className="fa-solid fa-coins" />
                         {t("mockTopUp")}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -1106,17 +1082,19 @@ export function TrainStudioPanel({
                   {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    className={secondaryButton}
+                  <Button
+                    variant="secondary"
+                    size="default"
                     type="button"
                     onClick={() => void refreshComputeQuote()}
                     disabled={busy === "quote-compute"}
                   >
                     <i className="fa-solid fa-rotate" />
                     {busy === "quote-compute" ? t("quotingCompute") : t("quoteCompute")}
-                  </button>
-                  <button
-                    className={primaryButton}
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="default"
                     type="button"
                     onClick={() => void startComputeSession()}
                     disabled={
@@ -1131,28 +1109,26 @@ export function TrainStudioPanel({
                       : form.marketProvider === "autodl"
                         ? t("startRealCompute")
                         : t("startCompute")}
-                  </button>
+                  </Button>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {exportFormats.map((format) => (
-                  <label key={format} className={chipClass}>
-                    <input
-                      type="checkbox"
+                  <span key={format} className={chipClass}>
+                    <Checkbox
                       checked={form.exportFormats.includes(format)}
-                      onChange={() => toggleExport(format)}
+                      onCheckedChange={() => toggleExport(format)}
                     />
                     {EXPORT_LABELS[format]}
-                  </label>
+                  </span>
                 ))}
-                <label className={chipClass}>
-                  <input
-                    type="checkbox"
+                <span className={chipClass}>
+                  <Checkbox
                     checked={form.benchmark}
-                    onChange={(event) => update({ benchmark: event.target.checked })}
+                    onCheckedChange={(checked) => update({ benchmark: checked === true })}
                   />
                   Benchmark
-                </label>
+                </span>
               </div>
             </Panel>
           </section>
@@ -1247,9 +1223,10 @@ export function TrainStudioPanel({
                   </div>
                   {isRealAutoDLSession ? (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <button
+                      <Button
                         type="button"
-                        className={secondaryButton}
+                        variant="secondary"
+                        size="default"
                         onClick={() => void powerOffRealComputeSession()}
                         disabled={!canPowerOffRealSession || lifecycleBusy}
                         aria-label={t("powerOffRealCompute")}
@@ -1259,10 +1236,11 @@ export function TrainStudioPanel({
                         {busy === "power-off-compute"
                           ? t("poweringOffRealCompute")
                           : t("powerOffRealCompute")}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className={dangerButton}
+                        variant="destructive"
+                        size="default"
                         onClick={() => void releaseRealComputeSession()}
                         disabled={!canReleaseRealSession || lifecycleBusy}
                         aria-label={t("releaseRealCompute")}
@@ -1276,7 +1254,7 @@ export function TrainStudioPanel({
                         {busy === "release-compute"
                           ? t("releasingRealCompute")
                           : t("releaseRealCompute")}
-                      </button>
+                      </Button>
                     </div>
                   ) : null}
                   {computeTraining ? (
@@ -1499,11 +1477,7 @@ function ToggleBox({
     <div className="rounded-md border border-[var(--outline-variant)] p-3">
       <label className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
         <span>{title}</span>
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-        />
+        <Checkbox checked={checked} onCheckedChange={onChange} />
       </label>
       <div className={checked ? "grid gap-2" : "pointer-events-none grid gap-2 opacity-45"}>
         {children}
@@ -1625,16 +1599,7 @@ function readComputeTraining(session: ComputeSession | null): ComputeTrainingVie
   };
 }
 
-const primaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-primary px-6 text-sm font-medium text-primary-foreground shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)] disabled:opacity-50";
-const secondaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-secondary px-6 text-sm font-medium text-secondary-foreground shadow-none transition-colors hover:bg-[var(--secondary-interactive-hover)] disabled:opacity-50";
-const dangerButton =
-  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-destructive px-6 text-sm font-medium text-destructive-foreground shadow-none transition-colors hover:bg-destructive/90 disabled:opacity-50";
-const inputClass =
-  "h-10 w-full rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-2 focus:border-primary disabled:opacity-50";
-const selectClass =
-  "h-10 w-full appearance-none rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 pr-8 text-sm text-foreground outline-none transition-colors focus:border-2 focus:border-primary disabled:opacity-50";
+
 const tile =
   "flex min-h-28 flex-col gap-2 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-3 text-left shadow-none transition-colors hover:border-white/[0.12]";
 const selectedTile =

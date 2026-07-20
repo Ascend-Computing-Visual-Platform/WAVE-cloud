@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
-  getWorkspace,
   getWorkspaceTier,
   patchWorkspaceTier,
 } from "@/api/workspaces";
@@ -22,9 +21,8 @@ export function WorkspacePlanBillingTab() {
 
   const refresh = useCallback(async () => {
     if (!wsSlug) return;
-    const [ws, tier] = await Promise.all([getWorkspace(wsSlug), getWorkspaceTier(wsSlug)]);
-    _setWorkspaceName(ws.name);
-    setPlanName(ws.plan ?? tier.plan_tier);
+    const tier = await getWorkspaceTier(wsSlug);
+    setPlanName(wsSlug);
     setPlanTier(tier.plan_tier);
   }, [wsSlug]);
 
@@ -34,7 +32,6 @@ export function WorkspacePlanBillingTab() {
     startTransition(() => {
       void refresh().catch(() => {
         if (!cancelled) {
-          _setWorkspaceName(t("defaultWorkspaceName"));
           setPlanName("Public Plan");
         }
       });

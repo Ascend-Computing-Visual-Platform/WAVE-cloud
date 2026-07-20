@@ -51,7 +51,7 @@ function DropdownMenuContent({
           motionOverlayContent,
           isShellMenu
             ? "w-auto min-w-0 border-0 bg-transparent p-0"
-            : "min-w-32 rounded-xl bg-[var(--surface-container-highest)] p-1 shadow-lg",
+            : "min-w-32 rounded-[var(--radius-md)] bg-[var(--surface-container-highest)] p-1 shadow-none",
           className,
         )}
         {...props}
@@ -254,7 +254,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
-      className={cn("z-50 min-w-24 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg bg-[var(--surface-container-highest)] p-1 text-popover-foreground shadow-lg", motionOverlayContent, className )}
+        className={cn("z-50 min-w-24 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface-container-highest)] p-1 text-popover-foreground shadow-none", motionOverlayContent, className )}
       {...props}
     />
   )

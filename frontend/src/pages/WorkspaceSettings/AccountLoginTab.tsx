@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
@@ -154,12 +155,11 @@ export function AccountLoginTab() {
           <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
             <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
             <div className="flex items-start gap-3">
-              <input
-                type="checkbox"
+              <Checkbox
                 id={privacyId}
                 checked={privacyOptOut}
-                onChange={(e) => onPrivacyChange(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
+                onCheckedChange={(c) => onPrivacyChange(c === true)}
+                className="mt-0.5"
               />
               <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
                 <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>

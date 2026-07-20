@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   deleteWorkspaceDataSource,
-  getWorkspace,
   listWorkspaceDataSources,
   syncWorkspaceDataSource,
 } from "@/api/workspaces";
@@ -42,15 +41,14 @@ export function WorkspaceDatasourcesTab() {
     if (!wsSlug) return;
     setLoading(true);
     try {
-      const [ws, list] = await Promise.all([getWorkspace(wsSlug), listWorkspaceDataSources(wsSlug)]);
-      _setWorkspaceName(ws.name);
+      const list = await listWorkspaceDataSources(wsSlug);
       setSources(list);
     } catch {
-      _setWorkspaceName(t("defaultWorkspaceName"));
+      // fetch error handled silently
     } finally {
       setLoading(false);
     }
-  }, [wsSlug, t]);
+  }, [wsSlug]);
 
   useEffect(() => {
     if (!wsSlug) return;

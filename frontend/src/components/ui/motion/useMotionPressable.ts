@@ -25,7 +25,6 @@ export function useMotionPressable({
 
   const onPointerUp: PointerEventHandler<Element> = (event) => {
     press.onPointerUp(event);
-    ripple.clearRipples();
   };
 
   const onPointerLeave: PointerEventHandler<Element> = () => {
