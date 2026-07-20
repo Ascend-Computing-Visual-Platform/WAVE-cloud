@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getWorkspace } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -19,21 +17,6 @@ export function WorkspaceSettingsSoonTab({ pageKey }: { pageKey: SoonPageKey }) 
   const { t } = useTranslation("workspace");
   const wsSlug = getActiveWorkspaceId();
   const { titleKey, descKey } = PAGE_I18N[pageKey];
-
-  useEffect(() => {
-    if (!wsSlug) return;
-    let cancelled = false;
-    void getWorkspace(wsSlug)
-      .then((ws) => {
-        if (!cancelled) _setWorkspaceName(ws.name);
-      })
-      .catch(() => {
-        if (!cancelled) _setWorkspaceName(t("defaultWorkspaceName"));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [wsSlug, t]);
 
   if (!wsSlug) {
     return (

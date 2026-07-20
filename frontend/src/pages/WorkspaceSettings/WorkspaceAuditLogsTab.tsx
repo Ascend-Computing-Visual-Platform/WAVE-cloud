@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
-import { getWorkspace, getWorkspaceAuditLogs } from "@/api/workspaces";
+import { getWorkspaceAuditLogs } from "@/api/workspaces";
 import type { AuditLogEntry } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -27,16 +27,14 @@ export function WorkspaceAuditLogsTab() {
     if (!wsSlug) return;
     setLoading(true);
     try {
-      const [ws, auditLogs] = await Promise.all([getWorkspace(wsSlug), getWorkspaceAuditLogs(wsSlug)]);
-      _setWorkspaceName(ws.name);
+      const auditLogs = await getWorkspaceAuditLogs(wsSlug);
       setLogs(auditLogs);
     } catch {
-      _setWorkspaceName(t("defaultWorkspaceName"));
       setLogs([]);
     } finally {
       setLoading(false);
     }
-  }, [wsSlug, t]);
+  }, [wsSlug]);
 
   useEffect(() => {
     if (!wsSlug) return;

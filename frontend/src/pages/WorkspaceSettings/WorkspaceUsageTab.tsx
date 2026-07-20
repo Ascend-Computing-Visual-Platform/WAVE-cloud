@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { getWorkspace, getWorkspaceUsage } from "@/api/workspaces";
+import { getWorkspaceUsage } from "@/api/workspaces";
 import type { WorkspaceUsage } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
@@ -20,16 +20,14 @@ export function WorkspaceUsageTab() {
   useEffect(() => {
     if (!wsSlug) return;
     let cancelled = false;
-    Promise.all([getWorkspace(wsSlug), getWorkspaceUsage(wsSlug)])
-      .then(([ws, u]) => {
-        if (!cancelled) { _setWorkspaceName(ws.name); setUsage(u); }
+    getWorkspaceUsage(wsSlug)
+      .then((u) => {
+        if (!cancelled) setUsage(u);
       })
-      .catch(() => {
-        if (!cancelled) _setWorkspaceName(t("defaultWorkspaceName"));
-      })
+      .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [wsSlug, t]);
+  }, [wsSlug]);
 
   if (!wsSlug) {
     return (

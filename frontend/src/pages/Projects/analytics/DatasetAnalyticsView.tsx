@@ -8,10 +8,12 @@ import type { HeatmapChartRow } from "@/components/ui/charts";
 import { BarChart, HeatmapChart, ScatterChart } from "@/components/ui/charts";
 import type { ScatterChartRow } from "@/components/ui/charts/ScatterChart";
 import { M3Button } from "@/components/ui/m3-button/M3Button";
+import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select/M3Select";
 import { SearchInput } from "@/components/ui/input/SearchInput";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 import { SectionHeader } from "@/components/ui/section-header";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import { buildProjectSegmentHref } from "../shared/projectRouteQuery";
@@ -435,21 +437,19 @@ export function DatasetAnalyticsView({
 
   return (
     <ScrollArea className="h-full">
-      <header className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-0 px-4 py-4 md:px-6 bg-[var(--surface-container)]">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
-            <i className="far fa-heart-pulse text-lg" />
+      <ProjectPageHeader
+        icon="far fa-heart-pulse"
+        title={t("analytics.datasetAnalytics")}
+        actions={
+          <div className="flex items-center gap-2">
+            <p className="text-xs text-muted-foreground">{t("analytics.generatedOn", { date: data.generatedAt })}</p>
+            <Button variant="secondary" size="sm" onClick={onRegenerate}>
+              <i className="far fa-sync-alt" />
+              {t("analytics.regenerate")}
+            </Button>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("analytics.datasetAnalytics")}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <p className="text-xs text-muted-foreground">{t("analytics.generatedOn", { date: data.generatedAt })}</p>
-          <M3Button variant="tonal" size="sm" onClick={onRegenerate}>
-            <i className="far fa-sync-alt" />
-            {t("analytics.regenerate")}
-          </M3Button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex flex-col gap-6 p-6">
         <div className="flex flex-row flex-wrap gap-3">

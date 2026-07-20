@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, startTransition } from "reac
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
-  getWorkspace,
   listWorkspaceTrash,
   purgeTrashItem,
   restoreTrashItem,
@@ -193,13 +192,6 @@ export function WorkspaceTrashTab() {
     } finally {
       setLoading(false);
     }
-  }, [wsSlug, t]);
-
-  useEffect(() => {
-    if (!wsSlug) return;
-    let cancelled = false;
-    void getWorkspace(wsSlug).then((ws) => { if (!cancelled) _setWorkspaceName(ws.name); }).catch(() => { if (!cancelled) _setWorkspaceName(t("defaultWorkspaceName")); });
-    return () => { cancelled = true; };
   }, [wsSlug, t]);
 
   useEffect(() => { startTransition(() => { void refresh(); }); }, [refresh]);

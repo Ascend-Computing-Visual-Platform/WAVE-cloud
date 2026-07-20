@@ -40,6 +40,8 @@ export function AgentChatLayout({
   const navigate = useNavigate();
   const [historyOpen, setHistoryOpen] = useState(false);
 
+  const waitingApproval = !!session?.pending_action;
+
 
   if (loading) {
     return (
