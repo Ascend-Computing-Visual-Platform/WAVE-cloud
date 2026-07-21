@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 import {
   EmptyUploadDropzone,
   ProjectUploadFilesPanel,
@@ -215,12 +216,7 @@ export function ProjectUploadPage() {
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className={pe.pageHeader}>
-          <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
-            <i className="far fa-upload" aria-hidden />
-          </div>
-          <h1 className={pe.titleMd}>上传</h1>
-        </header>
+        <ProjectPageHeader icon="far fa-upload" title="上传" />
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4 md:p-6">

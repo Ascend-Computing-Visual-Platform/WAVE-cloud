@@ -10,6 +10,7 @@ import {
   DialogIconCloseButton,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollAreaDialogBody } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { M3Select } from "@/components/ui/select";
@@ -349,16 +350,14 @@ function PreprocessingPreviewView({
                       )}
                       {param.type === "boolean" && (
                         <label className="flex items-center gap-2 text-xs">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={
                               (params[param.key] as boolean) ??
                               (param.default as boolean)
                             }
-                            onChange={(e) =>
-                              handleParamChange(param.key, e.target.checked)
+                            onCheckedChange={(c) =>
+                              handleParamChange(param.key, c === true)
                             }
-                            className="size-3.5"
                           />
                           {param.label}
                         </label>

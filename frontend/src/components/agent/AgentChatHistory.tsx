@@ -50,6 +50,8 @@ export function AgentChatHistory({
       try {
         const list = await listAgentSessions();
         if (!cancelled) setSessions(list);
+      } catch {
+        if (!cancelled) setSessions([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
