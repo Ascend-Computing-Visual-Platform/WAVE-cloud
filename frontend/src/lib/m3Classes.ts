@@ -127,7 +127,7 @@ export const m3SegmentedItemActiveClassName = cn(
 /** M3 outlined select trigger (Font Awesome chevron; hide default Lucide icon). */
 export const m3SelectTriggerClassName = cn(
   m3ButtonControlShellClassName,
-  "h-9 rounded-full px-3 text-sm",
+  "h-10 rounded-full px-3 text-sm",
   "min-w-[7.5rem] justify-between",
   "[&>svg.lucide-chevron-down]:hidden",
 );

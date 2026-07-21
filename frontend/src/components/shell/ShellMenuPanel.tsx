@@ -55,7 +55,7 @@ export function ShellMenuPanel({
       sideOffset={isAccount ? 16 : isMobile ? 6 : 8}
       collisionPadding={16}
       className={cn(
-          "menu-container menu-container--shell flex flex-col border-0 bg-sidebar text-sidebar-foreground shadow-none",
+          "menu-container menu-container--shell flex flex-col border border-[var(--outline-variant)] bg-[var(--surface-container-highest)] text-foreground shadow-none rounded-[var(--radius-md)]",
         isAccount &&
           "menu-container--account z-50 w-[min(250px,calc(100vw-2rem))] max-w-[min(250px,calc(100vw-2rem))]",
         isWide &&
@@ -80,7 +80,7 @@ export function ShellMenuPanelHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar p-2 text-sidebar-foreground">
+    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--outline-variant)] bg-transparent p-2 text-foreground">
       {children ? (
         <div className="min-w-0 flex-1 px-1">{children}</div>
       ) : (

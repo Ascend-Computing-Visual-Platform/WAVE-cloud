@@ -18,7 +18,6 @@ export type ProjectTabId =
   | "dataset"
   | "versions"
   | "analytics"
-  | "classes"
   | "train"
   | "models";
 
@@ -68,7 +67,6 @@ export function ProjectLayout() {
     dataset: "dataset",
     versions: "versions",
     analytics: "analytics",
-    classes: "classes",
   };
   const active: ProjectTabId = segments[segment] ?? "upload";
 

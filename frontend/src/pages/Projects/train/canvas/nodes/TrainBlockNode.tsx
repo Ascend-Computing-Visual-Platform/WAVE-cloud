@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useTrainCanvasStore } from "@/stores/trainCanvasStore";
 import type { TrainNodeData, TrainBlockField } from "@/types/trainPipeline";
 import { getTrainBlock, getCategoryMeta } from "../trainBlockRegistry";
+import { Checkbox } from "@/components/ui/checkbox";
 import "./train-block-node.css";
 
 const HANDLE_CLASS =
@@ -80,11 +81,9 @@ function FieldRow({
     const checked = Boolean(value ?? false);
     return (
       <label className="flex items-center gap-2 text-xs cursor-pointer py-0.5">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={checked}
-          onChange={(e) => onChange(field.name, e.target.checked)}
-          className="size-3.5 rounded accent-primary"
+          onCheckedChange={(c) => onChange(field.name, c === true)}
         />
         <span className="text-foreground">{field.label}</span>
       </label>

@@ -11,6 +11,7 @@ import {
   wechatAuthorize,
 } from "@/api/auth";
 import { PRODUCT_NAME } from "@/brand";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type Tab = "login" | "register";
@@ -163,10 +164,13 @@ export function LoginPage() {
               </button>
             </div>
 
-            <button
+            <Button
               type="submit"
+              variant="default"
+              size="lg"
+              className="w-full"
               disabled={loading || username.length < 3 || password.length < 6}
-              className="group relative h-12 w-full overflow-hidden rounded-[var(--radius-full)] bg-primary font-medium text-primary-foreground transition-all duration-300 hover:shadow-[0_0_32px_-8px_var(--primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:shadow-none"
+              ripple={false}
             >
               <span className={cn("transition-all", loading && "opacity-0")}>
                 {tab === "login" ? t("signIn") : t("registerSystem")}
@@ -176,7 +180,7 @@ export function LoginPage() {
                   <i className="fas fa-circle-notch animate-spin" aria-hidden />
                 </span>
               )}
-            </button>
+            </Button>
           </form>
 
           {/* ── Divider ── */}
@@ -264,14 +268,16 @@ function SocialButton({
 }) {
   const isLoading = busy === id;
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="lg"
+      className="w-full"
       disabled={busy !== null}
-      className="flex h-12 w-full items-center justify-center gap-3 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-transparent text-sm font-medium text-foreground transition-all duration-200 hover:bg-[var(--state-hover)] disabled:cursor-not-allowed disabled:opacity-40"
       onClick={onClick}
     >
       {isLoading ? <i className="fas fa-circle-notch animate-spin text-base" aria-hidden /> : icon}
       <span>{label}</span>
-    </button>
+    </Button>
   );
 }
