@@ -40,12 +40,8 @@ export function AgentChatLayout({
   const navigate = useNavigate();
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const title =
-    session?.goal_text?.trim() ||
-    session?.messages.find((m) => m.role === "user")?.content?.text?.toString().slice(0, 48) ||
-    "未命名对话";
+  const waitingApproval = !!session?.pending_action;
 
-  const waitingApproval = session?.status === "waiting_approval";
 
   if (loading) {
     return (
@@ -122,16 +118,7 @@ export function AgentChatLayout({
           </div>
         </div>
 
-        <section className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
-          <header className="hidden shrink-0 items-center gap-4 bg-background px-4 py-3 md:flex">
-            <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-relaxed tracking-tight text-foreground">{title}</h1>
-            <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
-              <a href="mailto:support@wave.local" aria-label="Feedback">
-                <i className="far fa-comment-smile" aria-hidden />
-                <span>Feedback</span>
-              </a>
-            </Button>
-          </header>
+        <section className="relative flex min-h-0 flex-1 flex-col bg-background">
           <div className="relative flex min-h-0 flex-1 flex-col">
             <AgentChatMessages
               session={session}

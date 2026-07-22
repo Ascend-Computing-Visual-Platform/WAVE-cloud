@@ -253,16 +253,21 @@ def create_compute_session(
             raise HTTPException(status_code=404, detail="训练任务不存在或无权访问")
 
     account = _get_or_create_account(db, user.id)
-    uses_real_autodl_billing = _uses_real_provider_billing(sku.provider)
+    uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
+    uses_real_provider_billing = _uses_real_provider_billing(sku.provider)
+    available_balance_cents = _available_cents(account)
+    if uses_real_autodl_billing:
+        wallet = _autodl_wallet_out(_autodl_call("wallet"))
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_provider_billing:
+        available_balance_cents = None
     quote = quote_compute(
         body.task_spec,
         provider=sku.provider,
         chip=sku.chip,
         max_hours=body.max_hours,
-        available_balance_cents=(
-            None if uses_real_autodl_billing else _available_cents(account)
-        ),
-        real_autodl_balance=(sku.provider == "autodl" and uses_real_autodl_billing),
+        available_balance_cents=available_balance_cents,
+        real_autodl_balance=uses_real_autodl_billing,
     )
     if not quote.selected_sku or quote.selected_sku.id != sku.id:
         raise HTTPException(
@@ -270,7 +275,12 @@ def create_compute_session(
         )
 
     hold_cents = quote.estimated_cost_cents
-    if not uses_real_autodl_billing and _available_cents(account) < hold_cents:
+    if uses_real_autodl_billing and quote.enough_balance is False:
+        raise HTTPException(
+            status_code=409,
+            detail="授权 AutoDL 账号真实余额不足，无法创建实例。",
+        )
+    if not uses_real_provider_billing and _available_cents(account) < hold_cents:
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
@@ -382,7 +392,7 @@ def create_compute_session(
             },
         }
 
-    if not uses_real_autodl_billing:
+    if not uses_real_provider_billing:
         account.frozen_cents += hold_cents
     session = ComputeSession(
         owner_id=user.id,
@@ -410,7 +420,7 @@ def create_compute_session(
     )
     db.add(session)
     db.flush()
-    if not uses_real_autodl_billing:
+    if not uses_real_provider_billing:
         _add_ledger(
             db,
             user.id,
@@ -508,7 +518,9 @@ def _autodl_wallet_out(response: dict) -> AutoDLWalletBalanceOut:
     if not isinstance(data, dict):
         raise HTTPException(status_code=502, detail="AutoDL 余额响应缺少 data")
     try:
-        cash = max(0, int(data["assets"]))
+        # AutoDL may return a negative cash balance after an account debt.
+        # Preserve it so the UI cannot mistake an overdrawn account for zero.
+        cash = int(data["assets"])
         voucher = max(0, int(data.get("voucher_balance", 0)))
         accumulate = max(0, int(data.get("accumulate", 0)))
     except (KeyError, TypeError, ValueError) as exc:

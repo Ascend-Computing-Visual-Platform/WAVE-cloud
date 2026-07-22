@@ -15,7 +15,7 @@ export function useMotionPressable({
   disabled = false,
   releaseFocusOnPointerUp = false,
 }: MotionPressableOptions = {}) {
-  const ripple = useMotionRipple({ color, centered, disabled });
+  const ripple = useMotionRipple({ color, centered: centered ?? true, disabled });
   const press = useMotionPress({ disabled, releaseFocusOnPointerUp });
 
   const onPointerDown: PointerEventHandler<Element> = (event) => {
@@ -25,7 +25,6 @@ export function useMotionPressable({
 
   const onPointerUp: PointerEventHandler<Element> = (event) => {
     press.onPointerUp(event);
-    ripple.clearRipples();
   };
 
   const onPointerLeave: PointerEventHandler<Element> = () => {

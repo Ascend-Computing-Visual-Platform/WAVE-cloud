@@ -8,7 +8,7 @@ export function ProjectNoImagesEmptyPanel({
   titleKey = "versionsPage.emptyTitle",
   descriptionKey = "versionsPage.emptyDescription",
   buttonKey = "versionsPage.uploadImages",
-  iconClassName = "fal fa-layer-plus",
+  iconClassName = "far fa-code-branch",
 }: {
   uploadHref: string;
   titleKey?: string;
