@@ -777,21 +777,28 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
     try:
         objects = list_bucket_objects(
             bucket,
-            prefix if separator else "",
+            prefix.rstrip("/") if separator else "",
             region=get_settings().hw_region,
         )
     except RuntimeError:
         return []
     if not objects:
         return []
-    return [
-        {
-            **item,
-            "uri": f"obs://{bucket}/{item['key']}",
-        }
-        for item in objects
-        if item.get("key")
-    ]
+    artifacts = []
+    for item in objects:
+        key = str(item.get("key") or "")
+        if not key or key.endswith("/"):
+            continue
+        obs_uri = f"obs://{bucket}/{key}"
+        artifacts.append(
+            {
+                **item,
+                "name": key.rsplit("/", 1)[-1],
+                "path": obs_uri,
+                "uri": obs_uri,
+            }
+        )
+    return artifacts
 
 
 def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None:
@@ -818,7 +825,7 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     )
     logs = _extract_modelarts_log_content(result.data.get("modelarts_logs"))
     if logs:
-        training["logTail"] = logs[-12000:]
+        training["log_tail"] = logs[-12000:]
     if result.data.get("task_id"):
         training["taskId"] = result.data["task_id"]
     if result.data.get("log_url"):

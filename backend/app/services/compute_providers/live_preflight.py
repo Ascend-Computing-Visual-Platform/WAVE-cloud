@@ -188,7 +188,7 @@ def _huawei_required() -> list[str]:
         "HUAWEI_OBS_ARTIFACT_BUCKET",
         "MODELARTS_PROJECT_ID",
         "MODELARTS_ENDPOINT",
-        "HUAWEI_SWR_IMAGE",
+        "MODELARTS_RUNTIME",
         "MODELARTS_FLAVOR_ID_OR_MAP",
     ]
 
