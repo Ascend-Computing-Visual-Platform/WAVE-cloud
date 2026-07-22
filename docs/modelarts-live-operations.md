@@ -27,6 +27,11 @@ HUAWEI_OBS_CODE_URI=obs://<数据桶>/wave/code/smoke/
 MODELARTS_BOOT_FILE=modelarts_smoke_train.py
 ```
 
+供应商就绪检查将 `HUAWEI_SWR_IMAGE`，或
+`MODELARTS_ENGINE_ID` 加 `HUAWEI_OBS_CODE_URI`，视为二选一的运行环境。
+使用预置引擎时不需要额外配置 SWR 镜像。网页轮询 ComputeSession 后，日志写入
+`training.log_tail`，OBS 文件以 `name` 和 `path` 写入 `training.artifacts`，供训练页直接展示。
+
 `HW_AK` 和 `HW_SK` 仅注入后端进程环境。不要把真实值写入 `.env.example`、前端变量、截图或提交记录。
 
 委托或 IAM 用户至少需要允许当前项目中的 `modelarts:trainJob:create`、

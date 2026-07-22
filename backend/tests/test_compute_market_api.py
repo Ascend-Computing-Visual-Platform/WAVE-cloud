@@ -225,6 +225,155 @@ def test_compute_provider_status_reports_missing_live_config_without_secrets(
     assert "autodl-secret-token" not in str(data)
 
 
+def test_huawei_provider_status_accepts_preset_engine_runtime(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    values = {
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "HW_AK": "test-ak",
+        "HW_SK": "test-sk",
+        "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
+        "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
+        "MODELARTS_PROJECT_ID": "project-id",
+        "MODELARTS_ENDPOINT": "https://modelarts.example.com",
+        "MODELARTS_ENGINE_ID": "pytorch-engine",
+        "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/",
+        "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("HUAWEI_SWR_IMAGE", raising=False)
+    get_settings.cache_clear()
+    try:
+        response = client.get(
+            "/api/compute/providers/status",
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 200
+        readiness = response.json()["data"]["providers"]["huawei_cloud"]
+        assert readiness["configured"] is True
+        assert readiness["missing"] == []
+        assert "MODELARTS_RUNTIME" in readiness["required"]
+    finally:
+        get_settings.cache_clear()
+
+
+def test_modelarts_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.routers.compute.list_bucket_objects",
+        lambda bucket, prefix, region=None: [
+            {"key": f"{prefix}/", "size": 0},
+            {"key": f"{prefix}/result.csv", "size": 42},
+        ],
+    )
+    from app.routers.compute import _artifact_listing_from_uri
+
+    artifacts = _artifact_listing_from_uri(
+        "obs://artifact-bucket/wave/jobs/test/output/"
+    )
+
+    assert artifacts == [
+        {
+            "key": "wave/jobs/test/output/result.csv",
+            "size": 42,
+            "name": "result.csv",
+            "path": "obs://artifact-bucket/wave/jobs/test/output/result.csv",
+            "uri": "obs://artifact-bucket/wave/jobs/test/output/result.csv",
+        }
+    ]
+
+
+def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from app.services.compute_providers.provider_registry import ProviderResult
+
+    values = {
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "HW_AK": "test-ak",
+        "HW_SK": "test-sk",
+        "MODELARTS_PROJECT_ID": "project-id",
+        "MODELARTS_ENDPOINT": "https://modelarts.example.com",
+        "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
+        "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
+        "HUAWEI_SWR_IMAGE": "swr.example.com/wave/train:test",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        "app.routers.compute.submit_job",
+        lambda provider, payload, settings=None: ProviderResult(
+            ok=True,
+            provider=provider,
+            mode="live",
+            remote_job_id="modelarts-job-1",
+            status="queued",
+        ),
+    )
+    monkeypatch.setattr(
+        "app.routers.compute.query_job_status",
+        lambda provider, job_id: ProviderResult(
+            ok=True,
+            provider=provider,
+            mode="live",
+            remote_job_id=job_id,
+            status="succeeded",
+            data={
+                "raw_status": "Completed",
+                "task_id": "worker-0",
+                "modelarts_logs": {"content": "epoch=1 loss=0.5"},
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        "app.routers.compute.list_bucket_objects",
+        lambda bucket, prefix, region=None: [
+            {"key": f"{prefix}/", "size": 0},
+            {"key": f"{prefix}/result.csv", "size": 42},
+        ],
+    )
+    get_settings.cache_clear()
+    try:
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "huawei-rtx-3080",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200
+
+        refreshed = client.get(
+            f"/api/compute/sessions/{created.json()['data']['id']}",
+            headers=auth_headers,
+        )
+
+        assert refreshed.status_code == 200
+        data = refreshed.json()["data"]
+        assert data["status"] == "succeeded"
+        training = data["provider_payload"]["training"]
+        assert training["log_tail"] == "epoch=1 loss=0.5"
+        assert training["artifacts"] == [
+            {
+                "key": "wave/jobs/wave-detect/output/result.csv",
+                "size": 42,
+                "name": "result.csv",
+                "path": (
+                    "obs://artifact-bucket/wave/jobs/wave-detect/output/result.csv"
+                ),
+                "uri": (
+                    "obs://artifact-bucket/wave/jobs/wave-detect/output/result.csv"
+                ),
+            }
+        ]
+    finally:
+        get_settings.cache_clear()
+
+
 def test_live_preflight_payload_is_redacted_and_non_executing(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:
