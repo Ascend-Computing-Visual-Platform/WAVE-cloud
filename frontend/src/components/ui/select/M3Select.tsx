@@ -15,7 +15,7 @@ import {
 } from "@/lib/m3Classes";
 import { cn } from "@/lib/utils";
 
-export type M3SelectOption = { value: string; label: ReactNode };
+export type M3SelectOption = { value: string; label: ReactNode; disabled?: boolean };
 
 export type M3SelectProps = {
   value: string;
@@ -33,6 +33,7 @@ export type M3SelectProps = {
   size?: "sm" | "default";
   /** Compact toolbar trigger (`h-7`, `text-xs`). */
   compact?: boolean;
+  placeholder?: ReactNode;
   disabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -55,6 +56,7 @@ export function M3Select({
   disabled,
   open,
   onOpenChange,
+  placeholder,
 }: M3SelectProps) {
   return (
     <Select
@@ -75,7 +77,7 @@ export function M3Select({
         )}
       >
         {prefix}
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent
         className={cn(m3SelectContentClassName, contentClassName)}
@@ -86,6 +88,7 @@ export function M3Select({
           <SelectItem
             key={opt.value}
             value={opt.value}
+            disabled={opt.disabled}
             className={cn(m3SelectItemClassName, itemClassName)}
           >
             {opt.label}
