@@ -120,6 +120,9 @@ class Settings(BaseSettings):
     modelarts_flavor_map: str | None = None
     huawei_obs_data_bucket: str | None = None
     huawei_obs_artifact_bucket: str | None = None
+    huawei_billing_enabled: bool = True
+    huawei_bss_endpoint: str = "https://bss.myhuaweicloud.com"
+    huawei_billing_portal_url: str = "https://account.huaweicloud.com/usercenter/"
     huawei_swr_image: str | None = None
     # Preset ModelArts engine + OBS code directory can be used without building SWR.
     modelarts_engine_id: str | None = None
