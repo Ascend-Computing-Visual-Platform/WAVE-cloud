@@ -12,7 +12,8 @@
 |---|---|---|
 | 算力 SKU、库存和价格 | 部分实现 | 当前仍为本地参考目录；AutoDL 最终库存和费用以 create 响应及账单为准 |
 | AutoDL 真实钱包余额 | 已实现 | 通过官方 wallet/balance API 查询现金、代金券和累计消费 |
-| 其他 Provider 模拟余额 | 已实现 | 仅用于产品流程，不代表 Provider 实时数据 |
+| 华为云真实账户余额 | 已实现 | 通过 BSS balance API 查询现金、代金券、保证金、信用额度和欠款 |
+| 阿里云余额 | 未接入 | 页面不得把本地模拟余额展示为阿里云真实余额 |
 | Provider readiness | 已实现 | 返回 ready/missing，不返回密钥值 |
 | 脱敏 payload 预览 | 已实现 | `live` 模式生成预览，不等于调用云 API |
 | AutoDL create | 已实现 | live、真实创建和配置完整时从 HTTP 请求线程调用 create |
@@ -38,9 +39,10 @@ backend/app/services/compute_providers/
 | 文件 | 当前职责 |
 |---|---|
 | `compute_market.py` | 模拟 SKU、库存、价格和资源估算 |
-| `routers/compute.py` | 报价、模拟账户、会话、受控 AutoDL create 和实例生命周期辅助路由 |
+| `routers/compute.py` | 报价、账户余额、会话和云实例/训练任务生命周期辅助路由 |
 | `live_preflight.py` | readiness、missing、脱敏 payload 和 AutoDL create payload |
 | `autodl.py` | AutoDL create/list/status/snapshot/power_on/power_off/release/private image HTTP client |
+| `huawei_billing.py` | 华为云 BSS 账户余额查询；只在服务端读取 AK/SK 并签名 |
 | `dry_run.py` | 本地、SSH、ModelArts、PAI 命令或 payload 预览 |
 
 当前还没有统一 adapter registry 和持久化后台生命周期 worker。AutoDL 项目训练目前使用
@@ -510,3 +512,29 @@ Official references:
 - Huawei [CreateTrainingJob](https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html)
   and [ShowTrainingJobFlavors](https://support.huaweicloud.com/api-modelarts/ShowTrainingJobFlavors.html)
 - Alibaba [PAI-DLC training guide](https://help.aliyun.com/en/pai/create-a-training-task)
+
+## 2026-07-23 Huawei Cloud real billing balance
+
+TrainStudio now shows Huawei Cloud account data from the backend instead of a local
+simulation when the Huawei provider is selected in live mode. The backend endpoint is:
+
+```text
+GET /api/compute/huawei/wallet
+```
+
+It calls the Huawei BSS endpoint
+`GET https://bss.myhuaweicloud.com/v2/accounts/customer-accounts/balances` with a
+server-side AK/SK signature. The response keeps money in milli-CNY to avoid floating
+point rounding. WAVE exposes cash, bonus, deposit, credit limit, debt, and the computed
+available amount. Available amount is cash + bonus + deposit - debt; the credit limit is
+reported separately and is not silently treated as spendable cash.
+
+The IAM identity needs the least privilege required for the account balance read,
+including `billing:balance:view`. `HW_AK` and `HW_SK` stay in the backend environment or
+secret manager. They are never sent to Vite, stored in a task, written to the database,
+or included in logs. The refresh button only re-queries the backend endpoint.
+
+Huawei recharge is deliberately a browser redirect to the official Huawei Cloud account
+portal. WAVE does not implement payment or recharge using AK/SK. A paid session checks
+the latest available amount immediately before submission and returns a conflict when
+the configured budget is insufficient.
