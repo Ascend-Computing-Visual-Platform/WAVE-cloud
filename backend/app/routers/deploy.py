@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-import secrets
+from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
-from app.db_models import User
+from app.database import get_db
+from app.db_models import DeploymentApiKey, DeploymentService, ModelFile, User
 from app.dependencies import get_current_user
 from app.services import obs as obs_service
 from app.services.huawei_cloud import (
@@ -15,15 +19,26 @@ from app.services.huawei_cloud import (
     modelarts_training_contract,
     swr_image_metadata,
 )
+from app.services.model_deployment import (
+    DeploymentRuntimeError,
+    api_key_matches,
+    clear_model_cache,
+    create_api_key,
+    hash_api_key,
+    run_inference as execute_inference,
+)
 
 router = APIRouter()
 
-_api_keys: dict[int, list[dict[str, Any]]] = {}
+
+class DeploymentCreateRequest(BaseModel):
+    model_id: str
+    name: str = Field(min_length=1, max_length=256)
+    confidence_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
 
 
-class InferenceResponse(BaseModel):
-    predictions: list[dict[str, Any]]
-    model_id: str | None = None
+class DeployKeyCreateRequest(BaseModel):
+    label: str = Field(default="Default", min_length=1, max_length=128)
 
 
 class CloudStsRequest(BaseModel):
@@ -51,20 +66,362 @@ class FunctionGraphTriggerRequest(BaseModel):
 
 @router.get("/keys")
 def list_deploy_keys(
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    keys = _api_keys.get(user.id, [])
-    return {"ok": True, "data": keys}
+    rows = (
+        db.execute(
+            select(DeploymentApiKey)
+            .where(DeploymentApiKey.owner_id == user.id)
+            .order_by(DeploymentApiKey.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return {"ok": True, "data": [_serialize_key(row) for row in rows]}
 
 
 @router.post("/keys")
 def create_deploy_key(
+    body: DeployKeyCreateRequest,
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    key = f"wave_{secrets.token_urlsafe(24)}"
-    entry = {"id": secrets.token_hex(8), "key": key, "label": "Default"}
-    _api_keys.setdefault(user.id, []).append(entry)
-    return {"ok": True, "data": entry}
+    plain, prefix, key_hash = create_api_key()
+    row = DeploymentApiKey(
+        owner_id=user.id,
+        label=body.label.strip(),
+        key_prefix=prefix,
+        key_hash=key_hash,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"ok": True, "data": {**_serialize_key(row), "api_key": plain}}
+
+
+@router.delete("/keys/{key_id}")
+def revoke_deploy_key(
+    key_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    row = db.get(DeploymentApiKey, key_id)
+    if not row or row.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="API key not found")
+    row.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "data": _serialize_key(row)}
+
+
+def _serialize_key(row: DeploymentApiKey) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "service_id": row.service_id,
+        "label": row.label,
+        "key_prefix": row.key_prefix,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "last_used_at": row.last_used_at.isoformat() if row.last_used_at else None,
+        "revoked_at": row.revoked_at.isoformat() if row.revoked_at else None,
+    }
+
+
+def _owned_service(db: Session, user: User, service_id: str) -> DeploymentService:
+    service = db.get(DeploymentService, service_id)
+    if not service or service.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Deployment service not found")
+    return service
+
+
+def _serialize_service(db: Session, service: DeploymentService) -> dict[str, Any]:
+    model = db.get(ModelFile, service.model_id)
+    return {
+        "id": service.id,
+        "name": service.name,
+        "model_id": service.model_id,
+        "model_filename": model.filename if model else None,
+        "status": service.status,
+        "endpoint_path": service.endpoint_path,
+        "runtime": service.runtime,
+        "confidence_threshold": service.confidence_threshold,
+        "request_count": service.request_count,
+        "last_request_at": (
+            service.last_request_at.isoformat() if service.last_request_at else None
+        ),
+        "last_error": service.last_error,
+        "created_at": service.created_at.isoformat() if service.created_at else None,
+        "updated_at": service.updated_at.isoformat() if service.updated_at else None,
+        "started_at": service.started_at.isoformat() if service.started_at else None,
+        "stopped_at": service.stopped_at.isoformat() if service.stopped_at else None,
+    }
+
+
+@router.get("/services")
+def list_deployment_services(
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    rows = (
+        db.execute(
+            select(DeploymentService)
+            .where(DeploymentService.owner_id == user.id)
+            .order_by(DeploymentService.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return {"ok": True, "data": [_serialize_service(db, row) for row in rows]}
+
+
+@router.post("/services")
+def create_deployment_service(
+    body: DeploymentCreateRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    model = db.get(ModelFile, body.model_id)
+    if not model or model.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Model not found")
+    if not model.filename.lower().endswith(".onnx"):
+        raise HTTPException(
+            status_code=422,
+            detail="Online deployment supports .onnx models only",
+        )
+    now = datetime.now(timezone.utc)
+    service = DeploymentService(
+        owner_id=user.id,
+        model_id=model.id,
+        name=body.name.strip(),
+        status="running",
+        endpoint_path="pending",
+        runtime="onnxruntime",
+        confidence_threshold=body.confidence_threshold,
+        started_at=now,
+    )
+    db.add(service)
+    db.flush()
+    service.endpoint_path = f"/api/deploy/inference/{service.id}"
+    plain, prefix, key_hash = create_api_key()
+    key = DeploymentApiKey(
+        owner_id=user.id,
+        service_id=service.id,
+        label=f"{service.name} key",
+        key_prefix=prefix,
+        key_hash=key_hash,
+    )
+    db.add(key)
+    db.commit()
+    db.refresh(service)
+    return {
+        "ok": True,
+        "data": {**_serialize_service(db, service), "api_key": plain},
+    }
+
+
+@router.get("/services/{service_id}")
+def get_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    return {
+        "ok": True,
+        "data": _serialize_service(db, _owned_service(db, user, service_id)),
+    }
+
+
+@router.post("/services/{service_id}/stop")
+def stop_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    service = _owned_service(db, user, service_id)
+    service.status = "stopped"
+    service.stopped_at = datetime.now(timezone.utc)
+    clear_model_cache(service.model_id)
+    db.commit()
+    db.refresh(service)
+    return {"ok": True, "data": _serialize_service(db, service)}
+
+
+def _start_service(db: Session, service: DeploymentService) -> dict[str, Any]:
+    service.status = "running"
+    service.started_at = datetime.now(timezone.utc)
+    service.stopped_at = None
+    service.last_error = None
+    clear_model_cache(service.model_id)
+    db.commit()
+    db.refresh(service)
+    return _serialize_service(db, service)
+
+
+@router.post("/services/{service_id}/start")
+def start_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    return {
+        "ok": True,
+        "data": _start_service(db, _owned_service(db, user, service_id)),
+    }
+
+
+@router.post("/services/{service_id}/restart")
+def restart_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    return {
+        "ok": True,
+        "data": _start_service(db, _owned_service(db, user, service_id)),
+    }
+
+
+@router.post("/services/{service_id}/rotate-key")
+def rotate_deployment_key(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    service = _owned_service(db, user, service_id)
+    now = datetime.now(timezone.utc)
+    rows = (
+        db.execute(
+            select(DeploymentApiKey).where(
+                DeploymentApiKey.service_id == service.id,
+                DeploymentApiKey.revoked_at.is_(None),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for row in rows:
+        row.revoked_at = now
+    plain, prefix, key_hash = create_api_key()
+    key = DeploymentApiKey(
+        owner_id=user.id,
+        service_id=service.id,
+        label=f"{service.name} key",
+        key_prefix=prefix,
+        key_hash=key_hash,
+    )
+    db.add(key)
+    db.commit()
+    return {"ok": True, "data": {**_serialize_key(key), "api_key": plain}}
+
+
+@router.delete("/services/{service_id}")
+def delete_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    service = _owned_service(db, user, service_id)
+    model_id = service.model_id
+    db.execute(
+        delete(DeploymentApiKey).where(DeploymentApiKey.service_id == service.id)
+    )
+    db.delete(service)
+    db.commit()
+    clear_model_cache(model_id)
+    return {"ok": True, "data": {"id": service_id, "deleted": True}}
+
+
+def _inference_payload(service: DeploymentService, result: Any) -> dict[str, Any]:
+    return {
+        "service_id": service.id,
+        "model_id": service.model_id,
+        "predictions": result.predictions,
+        "image": result.image,
+        "runtime": result.runtime,
+        "latency_ms": result.latency_ms,
+        "output_shape": result.output_shape,
+    }
+
+
+async def _run_service_inference(
+    db: Session,
+    service: DeploymentService,
+    file: UploadFile,
+) -> dict[str, Any]:
+    if service.status != "running":
+        raise HTTPException(status_code=409, detail="Deployment service is stopped")
+    model = db.get(ModelFile, service.model_id)
+    if not model:
+        raise HTTPException(
+            status_code=404, detail="Deployed model file no longer exists"
+        )
+    raw = await file.read()
+    try:
+        result = await run_in_threadpool(
+            execute_inference,
+            model,
+            raw,
+            service.confidence_threshold,
+        )
+    except DeploymentRuntimeError as exc:
+        service.last_error = str(exc)
+        service.last_request_at = datetime.now(timezone.utc)
+        db.commit()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    service.request_count += 1
+    service.last_request_at = datetime.now(timezone.utc)
+    service.last_error = None
+    db.commit()
+    return _inference_payload(service, result)
+
+
+@router.post("/services/{service_id}/test-inference")
+async def test_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    file: UploadFile = File(...),
+) -> dict:
+    service = _owned_service(db, user, service_id)
+    return {"ok": True, "data": await _run_service_inference(db, service, file)}
+
+
+def _service_from_api_key(
+    db: Session,
+    service_id: str,
+    supplied_key: str | None,
+) -> DeploymentService:
+    service = db.get(DeploymentService, service_id)
+    if not service:
+        raise HTTPException(status_code=404, detail="Deployment service not found")
+    if not supplied_key:
+        raise HTTPException(status_code=401, detail="X-API-Key header is required")
+    key_hash = hash_api_key(supplied_key)
+    key = db.execute(
+        select(DeploymentApiKey).where(
+            DeploymentApiKey.key_hash == key_hash,
+            DeploymentApiKey.owner_id == service.owner_id,
+            DeploymentApiKey.revoked_at.is_(None),
+        )
+    ).scalar_one_or_none()
+    if (
+        not key
+        or key.service_id not in (None, service.id)
+        or not api_key_matches(supplied_key, key)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or revoked API key")
+    key.last_used_at = datetime.now(timezone.utc)
+    return service
+
+
+@router.post("/inference/{service_id}")
+async def invoke_deployment_service(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+    file: UploadFile = File(...),
+) -> dict:
+    service = _service_from_api_key(db, service_id, x_api_key)
+    return {"ok": True, "data": await _run_service_inference(db, service, file)}
 
 
 @router.get("/cloud/status")
@@ -166,27 +523,32 @@ def create_functiongraph_trigger_contract(
 
 @router.post("/inference")
 async def run_inference(
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     model_id: Annotated[str | None, Query()] = None,
     file: UploadFile | None = File(None),
 ) -> dict:
-    _ = user
     if file is None:
         raise HTTPException(status_code=400, detail="请上传图片")
-    await file.read()
+    if not model_id:
+        raise HTTPException(status_code=400, detail="model_id is required")
+    model = db.get(ModelFile, model_id)
+    if not model or model.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Model not found")
+    try:
+        result = await run_in_threadpool(
+            execute_inference, model, await file.read(), 0.25
+        )
+    except DeploymentRuntimeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
         "ok": True,
         "data": {
-            "predictions": [
-                {
-                    "class": "object",
-                    "confidence": 0.92,
-                    "x": 120,
-                    "y": 80,
-                    "width": 200,
-                    "height": 160,
-                }
-            ],
-            "model_id": model_id or "stub",
+            "model_id": model.id,
+            "predictions": result.predictions,
+            "image": result.image,
+            "runtime": result.runtime,
+            "latency_ms": result.latency_ms,
+            "output_shape": result.output_shape,
         },
     }
