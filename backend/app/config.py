@@ -116,9 +116,15 @@ class Settings(BaseSettings):
     modelarts_endpoint: str | None = None
     huawei_modelarts_workspace_id: str | None = None
     huawei_modelarts_pool_id: str | None = None
+    modelarts_flavor_id: str | None = None
+    modelarts_flavor_map: str | None = None
     huawei_obs_data_bucket: str | None = None
     huawei_obs_artifact_bucket: str | None = None
     huawei_swr_image: str | None = None
+    # Preset ModelArts engine + OBS code directory can be used without building SWR.
+    modelarts_engine_id: str | None = None
+    huawei_obs_code_uri: str | None = None
+    modelarts_boot_file: str | None = None
     swr_endpoint: str | None = None
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None
@@ -149,6 +155,18 @@ class Settings(BaseSettings):
     autodl_gpu_spec_uuid_h800: str | None = "h800"
     autodl_gpu_spec_uuid_rtx_pro_6000: str | None = "pro6000-p"
     autodl_gpu_spec_uuid_rtx_4090d: str | None = "4090D"
+
+    # Alibaba Cloud PAI-DLC managed training (optional)
+    aliyun_region: str = "cn-hangzhou"
+    aliyun_access_key_id: str | None = None
+    aliyun_access_key_secret: str | None = None
+    aliyun_pai_endpoint: str | None = None
+    aliyun_pai_workspace_id: str | None = None
+    aliyun_pai_resource_id: str | None = None
+    aliyun_pai_ecs_spec: str | None = None
+    aliyun_oss_data_uri: str | None = None
+    aliyun_oss_artifact_uri: str | None = None
+    aliyun_acr_image: str | None = None
 
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
