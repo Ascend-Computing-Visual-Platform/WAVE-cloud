@@ -646,3 +646,53 @@ def test_aliyun_pai_payload_and_status_map():
     assert map_aliyun_pai_status("EnvPreparing") == "queued"
     assert map_aliyun_pai_status("Succeeded") == "succeeded"
     assert map_aliyun_pai_status("Failed") == "failed"
+
+
+def test_aliyun_client_uses_real_sdk_stop_signature():
+    from app.config import Settings
+    from app.services.compute_providers.aliyun_pai import AliyunPAIClient
+
+    class Response:
+        body = {"RequestId": "request-1"}
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = []
+
+        def stop_job(self, job_id):
+            self.calls.append((job_id,))
+            return Response()
+
+    fake = FakeClient()
+    client = AliyunPAIClient(Settings(), client=fake)
+
+    assert client.stop_training_job("job-1") == {"RequestId": "request-1"}
+    assert fake.calls == [("job-1",)]
+
+
+def test_aliyun_observability_collects_events_and_pod_logs():
+    from app.config import Settings
+    from app.services.compute_providers.aliyun_pai import AliyunPAIClient
+
+    class Response:
+        def __init__(self, body):
+            self.body = body
+
+    class FakeClient:
+        def get_job_events(self, job_id, request):
+            assert job_id == "job-1"
+            return Response({"Events": ["job queued", "job running"]})
+
+        def get_pod_logs(self, job_id, pod_id, request):
+            assert (job_id, pod_id) == ("job-1", "worker-0")
+            return Response({"Logs": ["epoch=1 loss=0.5", "training complete"]})
+
+    client = AliyunPAIClient(Settings(), client=FakeClient())
+    result = client.get_training_job_observability(
+        "job-1", job={"Pods": [{"PodId": "worker-0", "PodUid": "uid-1"}]}
+    )
+
+    assert result == {
+        "events": ["job queued", "job running"],
+        "logs": ["epoch=1 loss=0.5", "training complete"],
+    }

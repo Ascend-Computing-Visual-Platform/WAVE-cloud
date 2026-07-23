@@ -47,10 +47,18 @@ def compute_provider_status(
             values={
                 "ALIYUN_ACCESS_KEY_ID": s.aliyun_access_key_id,
                 "ALIYUN_ACCESS_KEY_SECRET": s.aliyun_access_key_secret,
+                "ALIYUN_ENABLE_REAL_CREATE": (
+                    "true" if s.aliyun_enable_real_create else None
+                ),
+                "ALIYUN_PROJECT_TRAINING_ENABLED": (
+                    "true" if s.aliyun_project_training_enabled else None
+                ),
                 "ALIYUN_REGION": s.aliyun_region,
                 "ALIYUN_PAI_WORKSPACE_ID": s.aliyun_pai_workspace_id,
-                "ALIYUN_PAI_ECS_SPEC": s.aliyun_pai_ecs_spec,
+                "ALIYUN_PAI_ECS_SPEC_OR_MAP": s.aliyun_pai_ecs_spec
+                or s.aliyun_pai_ecs_spec_map,
                 "ALIYUN_OSS_DATA_URI": s.aliyun_oss_data_uri,
+                "ALIYUN_OSS_ARTIFACT_URI": s.aliyun_oss_artifact_uri,
                 "ALIYUN_ACR_IMAGE": s.aliyun_acr_image,
             },
             docs_url="https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-createjob",
@@ -65,6 +73,8 @@ def compute_provider_status(
         "mode": mode,
         "live_execution_enabled": mode == "live",
         "autodl_real_create_enabled": s.autodl_enable_real_create,
+        "aliyun_real_create_enabled": s.aliyun_enable_real_create,
+        "aliyun_project_training_enabled": s.aliyun_project_training_enabled,
         "autodl_project_training_enabled": s.autodl_project_training_enabled,
         "providers": providers,
     }
@@ -172,10 +182,13 @@ def _aliyun_required() -> list[str]:
     return [
         "ALIYUN_ACCESS_KEY_ID",
         "ALIYUN_ACCESS_KEY_SECRET",
+        "ALIYUN_ENABLE_REAL_CREATE",
+        "ALIYUN_PROJECT_TRAINING_ENABLED",
         "ALIYUN_REGION",
         "ALIYUN_PAI_WORKSPACE_ID",
-        "ALIYUN_PAI_ECS_SPEC",
+        "ALIYUN_PAI_ECS_SPEC_OR_MAP",
         "ALIYUN_OSS_DATA_URI",
+        "ALIYUN_OSS_ARTIFACT_URI",
         "ALIYUN_ACR_IMAGE",
     ]
 
@@ -306,7 +319,9 @@ def _aliyun_preview(
             "gpu_memory_gb": sku.gpu_memory_gb,
             "cpu_cores": runtime_plan.get("cpu_cores"),
             "memory_gb": runtime_plan.get("memory_gb"),
-            "ecs_spec": _redacted_presence(settings.aliyun_pai_ecs_spec),
+            "ecs_spec": _redacted_presence(
+                settings.aliyun_pai_ecs_spec or settings.aliyun_pai_ecs_spec_map
+            ),
             "image": _redacted_presence(settings.aliyun_acr_image),
             "dataset": _redacted_presence(settings.aliyun_oss_data_uri),
             "artifacts": _redacted_presence(settings.aliyun_oss_artifact_uri),

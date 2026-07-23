@@ -339,6 +339,132 @@ def test_modelarts_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
     ]
 
 
+def test_aliyun_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.routers.compute.list_oss_objects",
+        lambda uri: [{"key": "wave/jobs/test/result.csv", "size": 21}],
+    )
+    from app.routers.compute import _artifact_listing_from_uri
+
+    artifacts = _artifact_listing_from_uri("oss://artifact-bucket/wave/jobs/test/")
+
+    assert artifacts == [
+        {
+            "key": "wave/jobs/test/result.csv",
+            "size": 21,
+            "name": "result.csv",
+            "path": "oss://artifact-bucket/wave/jobs/test/result.csv",
+            "uri": "oss://artifact-bucket/wave/jobs/test/result.csv",
+        }
+    ]
+
+
+def test_aliyun_session_lifecycle_exposes_logs_events_and_artifacts(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch, tmp_path
+) -> None:
+    from app.services.autodl_project_training import PreparedAutoDLDataset
+    from app.services.compute_providers.provider_registry import ProviderResult
+
+    values = {
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "ALIYUN_ENABLE_REAL_CREATE": "true",
+        "ALIYUN_PROJECT_TRAINING_ENABLED": "true",
+        "ALIYUN_REGION": "cn-hangzhou",
+        "ALIYUN_ACCESS_KEY_ID": "test-ak",
+        "ALIYUN_ACCESS_KEY_SECRET": "test-sk",
+        "ALIYUN_PAI_WORKSPACE_ID": "workspace-1",
+        "ALIYUN_PAI_ECS_SPEC_MAP": ('{"RTX 4090":"ecs.gn7i-c8g1.2xlarge"}'),
+        "ALIYUN_OSS_DATA_URI": "oss://data-bucket/wave/data/",
+        "ALIYUN_OSS_ARTIFACT_URI": "oss://artifact-bucket/wave/output/",
+        "ALIYUN_ACR_IMAGE": "registry.example.com/wave/train:test",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("ALIYUN_PAI_ECS_SPEC", raising=False)
+    submitted: list[dict[str, Any]] = []
+    archive = tmp_path / "dataset.zip"
+    archive.write_bytes(b"test-archive")
+    monkeypatch.setattr(
+        "app.routers.compute.prepare_autodl_yolo_dataset",
+        lambda *args, **kwargs: PreparedAutoDLDataset(
+            archive_path=str(archive),
+            dataset_id="dataset-1",
+            image_count=2,
+            box_count=2,
+            class_names=["object"],
+            archive_bytes=archive.stat().st_size,
+        ),
+    )
+    monkeypatch.setattr(
+        "app.routers.compute.upload_oss_file",
+        lambda local_path, destination_uri, **kwargs: destination_uri,
+    )
+
+    def fake_submit(provider, payload, settings=None):
+        submitted.append(payload)
+        return ProviderResult(
+            ok=True,
+            provider=provider,
+            mode="live",
+            remote_job_id="dlc-job-1",
+            status="queued",
+        )
+
+    monkeypatch.setattr("app.routers.compute.submit_job", fake_submit)
+    monkeypatch.setattr(
+        "app.routers.compute.query_job_status",
+        lambda provider, job_id: ProviderResult(
+            ok=True,
+            provider=provider,
+            mode="live",
+            remote_job_id=job_id,
+            status="succeeded",
+            data={
+                "raw_status": "Succeeded",
+                "aliyun_events": ["job running", "job succeeded"],
+                "aliyun_logs": ["epoch=1 loss=0.5", "training complete"],
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        "app.routers.compute.list_oss_objects",
+        lambda uri: [{"key": "wave/output/wave-detect/result.csv", "size": 21}],
+    )
+    get_settings.cache_clear()
+    try:
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "aliyun-rtx-4090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200
+        assert submitted[0]["JobSpecs"][0]["EcsSpec"] == ("ecs.gn7i-c8g1.2xlarge")
+        assert submitted[0]["DataSources"][0]["Uri"].startswith(
+            "oss://data-bucket/wave/data/wave-detect-"
+        )
+        assert "--data /tmp/wave-dataset/dataset" in submitted[0]["UserCommand"]
+
+        refreshed = client.get(
+            f"/api/compute/sessions/{created.json()['data']['id']}",
+            headers=auth_headers,
+        )
+
+        assert refreshed.status_code == 200
+        data = refreshed.json()["data"]
+        assert data["status"] == "succeeded"
+        training = data["provider_payload"]["training"]
+        assert training["message"] == "PAI-DLC status: Succeeded"
+        assert training["events"] == ["job running", "job succeeded"]
+        assert training["log_tail"].endswith("training complete")
+        assert training["artifacts"][0]["uri"].startswith("oss://artifact-bucket/")
+    finally:
+        get_settings.cache_clear()
+
+
 def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:

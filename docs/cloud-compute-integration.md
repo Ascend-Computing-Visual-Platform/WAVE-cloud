@@ -19,8 +19,8 @@
 | AutoDL create | 已实现 | live、真实创建和配置完整时从 HTTP 请求线程调用 create |
 | AutoDL list/status/snapshot | 已实现 | 通过受保护后端路由查询，snapshot 会递归脱敏 |
 | AutoDL power_on/power_off/release | 已实现 | 训练页按会话归属关闭或释放真实实例；power_on 仍需双开关 |
-| ModelArts create/status | 未实现 | 只有配置和 payload 预览 |
-| PAI-DLC create/status | 未实现 | 只有配置和 payload 预览 |
+| ModelArts create/status/log/stop | 已实现 | live 模式调用真实托管训练 API，并同步日志和 OBS 产物 |
+| PAI-DLC create/status/log/stop | 已实现 | 真实创建需额外打开付费开关；同步事件、Pod 日志和 OSS 产物 |
 | AutoDL 项目训练日志与 artifact 回写 | 已实现 | 进程内后台任务回写日志并下载四类训练产物；生产环境仍需持久化队列 |
 
 前端 `/projects/:projectSlug/train` 在 AutoDL live、真实创建、项目训练和所选 GPU
@@ -338,13 +338,20 @@ OBS_URL=
 ALIYUN_REGION=cn-hangzhou
 ALIYUN_ACCESS_KEY_ID=
 ALIYUN_ACCESS_KEY_SECRET=
+ALIYUN_ENABLE_REAL_CREATE=false
+ALIYUN_PROJECT_TRAINING_ENABLED=false
 ALIYUN_PAI_WORKSPACE_ID=
 ALIYUN_PAI_RESOURCE_ID=
+ALIYUN_PAI_ECS_SPEC=
+ALIYUN_PAI_ECS_SPEC_MAP=
 ALIYUN_OSS_DATA_URI=
+ALIYUN_OSS_ARTIFACT_URI=
 ALIYUN_ACR_IMAGE=
 ```
 
-当前只有 readiness 和脱敏 PAI-DLC payload 预览，没有真实 `CreateJob`、状态查询或 artifact 同步。
+当前已实现真实 `CreateJob`、`GetJob`、`GetJobEvents`、`GetPodLogs` 和 `StopJob`，
+远端作业 ID 保存在 `ComputeSession.instance_id`。训练页刷新会同步状态、事件、Pod 日志和
+OSS 产物；关闭按钮停止 PAI 作业，释放按钮在作业终止后释放 WAVE 会话记录。
 
 ## 仍需实现的公共能力
 
@@ -443,6 +450,7 @@ The IAM identity needs ModelArts create/get/stop permissions and access to the O
 
 ```env
 WAVE_COMPUTE_PROVIDER_MODE=live
+ALIYUN_ENABLE_REAL_CREATE=false
 ALIYUN_REGION=cn-hangzhou
 ALIYUN_ACCESS_KEY_ID=
 ALIYUN_ACCESS_KEY_SECRET=
@@ -450,23 +458,39 @@ ALIYUN_PAI_ENDPOINT=
 ALIYUN_PAI_WORKSPACE_ID=
 ALIYUN_PAI_RESOURCE_ID=
 ALIYUN_PAI_ECS_SPEC=
+ALIYUN_PAI_ECS_SPEC_MAP={"RTX 4090":"<account-ecs-spec>"}
+ALIYUN_OSS_ENDPOINT=https://oss-cn-hangzhou.aliyuncs.com
 ALIYUN_OSS_DATA_URI=oss://<bucket>/<dataset-prefix>/
 ALIYUN_OSS_ARTIFACT_URI=oss://<bucket>/<artifact-prefix>/
 ALIYUN_ACR_IMAGE=<region>.cr.aliyuncs.com/<namespace>/<image>:<tag>
 ```
 
-`ALIYUN_PAI_ECS_SPEC` must be an ECS/DLC specification available in the selected PAI workspace and region; it is not a guessed RTX marketing name. The RAM identity needs at least `paidlc:CreateJob`, `paidlc:GetJob`, and `paidlc:StopJob`, plus the permissions needed to read/write the configured OSS data and artifact paths and pull the ACR image. PAI-DLC is a managed training job service, not a general-purpose container instance API.
+`ALIYUN_PAI_ECS_SPEC` is the fallback specification. For multiple frontend GPU choices,
+configure `ALIYUN_PAI_ECS_SPEC_MAP` as JSON from WAVE chip labels to account-owned DLC
+specifications. `GET /api/compute/aliyun/ecs-specs` queries `ListEcsSpecs` using server-side
+credentials and returns no secret values. `ALIYUN_ENABLE_REAL_CREATE` remains `false` until
+the operator confirms the paid run. The RAM identity needs PAI create/get/stop/spec/log/event
+permissions, read access to the dataset URI, write/list access to the artifact URI, and image
+pull access. PAI-DLC is a managed training job service, not a general-purpose container API.
 
 ### Safe verification
 
 1. Keep `WAVE_COMPUTE_PROVIDER_MODE=simulation` while checking the UI and unit tests. No cloud API is called in this mode.
 2. Open `http://127.0.0.1:5173/projects/my-first-project-345oeqkz7hyc/train?workspace=1-u1` and select Huawei Cloud or Alibaba Cloud.
 3. The readiness line must list the provider and missing configuration keys. A secret value must never appear in the response.
-4. In live mode, the create button remains unavailable until that provider is configured. A successful create response shows the remote ModelArts job ID or PAI-DLC job ID in the compute-session card.
+4. In live mode, the create button remains unavailable until that provider is configured. Alibaba Cloud additionally requires `ALIYUN_ENABLE_REAL_CREATE=true`. A successful create response shows the remote ModelArts job ID or PAI-DLC job ID in the compute-session card.
 5. Refreshing the session moves through `queued` and `running`, then `succeeded`, `failed`, or `stopped`. Use the close button to stop an active managed job, then the release button to release the WAVE session.
 6. Confirm the remote job in the Huawei ModelArts or Alibaba PAI-DLC console. Billing is reported by the cloud provider; WAVE does not display a fake balance or fake recharge for these providers.
 
-This implementation does not upload a local Windows dataset directly to either managed service. The training image must contain `/opt/wave/tools/wave_train.py`, and the dataset/artifact paths must be reachable from the cloud job through OBS or OSS. The account-specific resource flavor, image, storage URI, and permissions are required before a paid end-to-end run can be performed.
+For Alibaba Cloud, setting `ALIYUN_PROJECT_TRAINING_ENABLED=true` makes session creation
+validate and package the selected WAVE YOLO detection dataset, upload the archive to a
+job-specific OSS prefix, and prepend an extraction step to the PAI command. The guarded
+dataset limits currently reuse `AUTODL_MAX_DATASET_IMAGES` and
+`AUTODL_MAX_DATASET_BYTES`. The training image must contain
+`/opt/wave/tools/wave_train.py` and Python's standard `zipfile` module. Huawei ModelArts
+still expects data to be available through its configured OBS path. Account-specific
+resource specifications, images, storage paths, and permissions are required before a
+paid end-to-end run.
 
 Official API references:
 
@@ -497,15 +521,20 @@ SWR image, and a flavor mapping. Missing any item blocks creation before an API 
 Alibaba Cloud uses PAI-DLC through the official SDK. Configure the server only with
 secret environment variables and account-owned resource identifiers:
 `ALIYUN_ACCESS_KEY_ID`, `ALIYUN_ACCESS_KEY_SECRET`, `ALIYUN_REGION`,
-`ALIYUN_PAI_WORKSPACE_ID`, `ALIYUN_PAI_ECS_SPEC`, `ALIYUN_OSS_DATA_URI`, and
-`ALIYUN_ACR_IMAGE`. `ALIYUN_PAI_RESOURCE_ID` and `ALIYUN_OSS_ARTIFACT_URI` are
-optional. The ECS spec should be selected from the account's `ListEcsSpecs` response;
-the WAVE chip label is only a display selection and is not an Alibaba resource ID.
+`ALIYUN_PAI_WORKSPACE_ID`, one of `ALIYUN_PAI_ECS_SPEC` or
+`ALIYUN_PAI_ECS_SPEC_MAP`, `ALIYUN_OSS_DATA_URI`, `ALIYUN_OSS_ARTIFACT_URI`, and
+`ALIYUN_ACR_IMAGE`. `ALIYUN_PAI_RESOURCE_ID` and `ALIYUN_OSS_ENDPOINT` are optional.
+The ECS spec should be selected from the account's `ListEcsSpecs` response; the WAVE chip
+label is mapped server-side and is not itself an Alibaba resource ID.
 
 In live mode, WAVE creates a managed training job, stores the returned remote job ID,
 polls its status, and sends the same stop action from the training page. The release
 button releases the WAVE session after the managed provider job is stopped or reaches
-a terminal state. Simulation mode never calls either provider.
+a terminal state. PAI events and Pod logs are copied into `provider_payload.training`,
+and each submitted job receives isolated OSS data and artifact prefixes. When project
+training is enabled, the selected frontend dataset is packaged and uploaded before
+`CreateJob`; when disabled, PAI reads the pre-staged `ALIYUN_OSS_DATA_URI` directly.
+Simulation mode never calls either provider.
 
 Official references:
 

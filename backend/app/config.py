@@ -1,4 +1,5 @@
 from functools import lru_cache
+import os
 from pathlib import Path
 
 from pydantic import Field
@@ -10,6 +11,8 @@ _REPO_ROOT = _BACKEND_ROOT.parent
 
 def _env_file_paths() -> tuple[str, ...]:
     """先加载 backend/.env，再加载仓库根 .env（后者覆盖前者，便于统一到根目录）。"""
+    if os.getenv("WAVE_IGNORE_ENV_FILE", "").lower() in {"1", "true", "yes"}:
+        return ()
     paths: list[str] = []
     legacy = _BACKEND_ROOT / ".env"
     repo = _REPO_ROOT / ".env"
@@ -160,6 +163,8 @@ class Settings(BaseSettings):
     autodl_gpu_spec_uuid_rtx_4090d: str | None = "4090D"
 
     # Alibaba Cloud PAI-DLC managed training (optional)
+    aliyun_enable_real_create: bool = False
+    aliyun_project_training_enabled: bool = False
     aliyun_region: str = "cn-hangzhou"
     aliyun_access_key_id: str | None = None
     aliyun_access_key_secret: str | None = None
@@ -167,6 +172,8 @@ class Settings(BaseSettings):
     aliyun_pai_workspace_id: str | None = None
     aliyun_pai_resource_id: str | None = None
     aliyun_pai_ecs_spec: str | None = None
+    aliyun_pai_ecs_spec_map: str | None = None
+    aliyun_oss_endpoint: str | None = None
     aliyun_oss_data_uri: str | None = None
     aliyun_oss_artifact_uri: str | None = None
     aliyun_acr_image: str | None = None

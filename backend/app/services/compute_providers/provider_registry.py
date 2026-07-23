@@ -343,7 +343,7 @@ def _live_stop_modelarts(
 # 统一入口
 # ---------------------------------------------------------------------------
 
-CLOUD_PROVIDER_NAMES = frozenset({"huawei_modelarts"})
+CLOUD_PROVIDER_NAMES = frozenset({"huawei_modelarts", "aliyun_pai"})
 
 
 def get_mode(settings: Settings | None = None) -> str:
@@ -444,6 +444,16 @@ def _live_submit_aliyun(
             mode="live_preflight",
             errors=["Alibaba Cloud PAI-DLC is not fully configured"],
         )
+    if not s.aliyun_enable_real_create:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live_preflight",
+            errors=[
+                "Alibaba Cloud real job creation is disabled; set "
+                "ALIYUN_ENABLE_REAL_CREATE=true after confirming billing"
+            ],
+        )
     try:
         response = client.create_training_job(job_spec)
         remote_job_id = str(response.get("JobId") or response.get("job_id") or "")
@@ -489,13 +499,25 @@ def _live_status_aliyun(
     try:
         response = client.get_training_job(remote_job_id)
         raw_status = str(response.get("Status") or response.get("status") or "")
+        data: dict[str, Any] = {
+            "raw_status": raw_status,
+            "aliyun_response": response,
+        }
+        try:
+            observability = client.get_training_job_observability(
+                remote_job_id, job=response
+            )
+            data["aliyun_events"] = observability["events"]
+            data["aliyun_logs"] = observability["logs"]
+        except Exception as log_exc:
+            data["aliyun_logs_error"] = str(log_exc)
         return ProviderResult(
             ok=True,
             provider="aliyun_pai",
             mode="live",
             remote_job_id=remote_job_id,
             status=map_aliyun_pai_status(raw_status),
-            data={"raw_status": raw_status, "aliyun_response": response},
+            data=data,
         )
     except AliyunPAIError as exc:
         return ProviderResult(
