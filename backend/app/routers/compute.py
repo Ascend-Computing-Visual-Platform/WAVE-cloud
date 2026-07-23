@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Annotated
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -52,6 +51,15 @@ from app.services.autodl_project_training import (
     PreparedAutoDLDataset,
     prepare_autodl_yolo_dataset,
     run_autodl_project_training,
+)
+
+from app.services.compute_providers.aliyun_pai import build_aliyun_pai_payload
+from app.services.compute_providers.huawei_modelarts import build_modelarts_payload
+from app.services.obs import list_bucket_objects
+from app.services.compute_providers.provider_registry import (
+    query_job_status,
+    stop_job,
+    submit_job,
 )
 
 router = APIRouter()
@@ -246,10 +254,13 @@ def create_compute_session(
 
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
+    uses_real_provider_billing = _uses_real_provider_billing(sku.provider)
     available_balance_cents = _available_cents(account)
     if uses_real_autodl_billing:
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
         available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_provider_billing:
+        available_balance_cents = None
     quote = quote_compute(
         body.task_spec,
         provider=sku.provider,
@@ -269,7 +280,7 @@ def create_compute_session(
             status_code=409,
             detail="授权 AutoDL 账号真实余额不足，无法创建实例。",
         )
-    if not uses_real_autodl_billing and _available_cents(account) < hold_cents:
+    if not uses_real_provider_billing and _available_cents(account) < hold_cents:
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
@@ -300,6 +311,52 @@ def create_compute_session(
     )
     instance_id = f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}"
     status = "running"
+    cloud_result = None
+    if settings.wave_compute_provider_mode.lower() == "live" and sku.provider in {
+        "huawei_cloud",
+        "aliyun_cloud",
+    }:
+        provider_name = (
+            "huawei_modelarts" if sku.provider == "huawei_cloud" else "aliyun_pai"
+        )
+        if sku.provider == "huawei_cloud":
+            try:
+                cloud_payload = build_modelarts_payload(
+                    body.task_spec,
+                    job_name=f"wave-{body.task_spec.task_type}",
+                    settings=settings,
+                )
+            except (ValueError, RuntimeError) as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+        else:
+            cloud_payload = build_aliyun_pai_payload(
+                body.task_spec,
+                job_name=f"wave-{body.task_spec.task_type}",
+                max_hours=body.max_hours,
+                settings=settings,
+            )
+        cloud_result = submit_job(provider_name, cloud_payload, settings=settings)
+        if not cloud_result.ok or not cloud_result.remote_job_id:
+            detail = (
+                "; ".join(cloud_result.errors) or "cloud provider submission failed"
+            )
+            status_code = 409 if cloud_result.mode == "live_preflight" else 502
+            raise HTTPException(status_code=status_code, detail=detail)
+        output_uri = ""
+        outputs = cloud_payload.get("algorithm", {}).get("outputs", [])
+        if isinstance(outputs, list) and outputs:
+            remote = outputs[0].get("remote", {})
+            obs = remote.get("obs", {}) if isinstance(remote, dict) else {}
+            output_uri = str(obs.get("obs_url") or "")
+        provider_payload = {
+            **provider_payload,
+            "mode": "live_create_submitted",
+            "remote_job_id": cloud_result.remote_job_id,
+            "provider_response": cloud_result.data,
+            "artifact_uri": output_uri,
+        }
+        instance_id = cloud_result.remote_job_id
+        status = cloud_result.status
     if sku.provider == "autodl":
         try:
             live_result = _maybe_create_autodl_instance(sku, body.task_spec)
@@ -335,7 +392,7 @@ def create_compute_session(
             },
         }
 
-    if not uses_real_autodl_billing:
+    if not uses_real_provider_billing:
         account.frozen_cents += hold_cents
     session = ComputeSession(
         owner_id=user.id,
@@ -363,7 +420,7 @@ def create_compute_session(
     )
     db.add(session)
     db.flush()
-    if not uses_real_autodl_billing:
+    if not uses_real_provider_billing:
         _add_ledger(
             db,
             user.id,
@@ -485,6 +542,15 @@ def _uses_real_autodl_billing(provider: str | None) -> bool:
     )
 
 
+def _uses_real_provider_billing(provider: str | None) -> bool:
+    settings = get_settings()
+    if settings.wave_compute_provider_mode.lower() != "live":
+        return False
+    if provider == "autodl":
+        return settings.autodl_enable_real_create
+    return provider in {"huawei_cloud", "aliyun_cloud"}
+
+
 def _require_autodl_live(action: str):
     settings = get_settings()
     if settings.wave_compute_provider_mode.lower() != "live":
@@ -502,6 +568,7 @@ def get_compute_session(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     session = _get_owned_session(db, user.id, session_id)
+    _refresh_managed_cloud_session(db, session)
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
@@ -513,6 +580,8 @@ def power_off_compute_session(
 ) -> dict:
     settings = _require_autodl_live("关闭真实算力会话")
     session = _get_owned_session(db, user.id, session_id)
+    if session.provider in {"huawei_cloud", "aliyun_cloud"}:
+        return _stop_managed_cloud_session(db, session)
     instance_id = _real_autodl_instance_id(session)
     if session.status == "released":
         raise HTTPException(status_code=409, detail="AutoDL 实例已经释放，无法再次关机")
@@ -568,6 +637,20 @@ def release_compute_session(
 ) -> dict:
     _require_autodl_live("释放真实算力会话")
     session = _get_owned_session(db, user.id, session_id)
+    if session.provider in {"huawei_cloud", "aliyun_cloud"}:
+        if session.status not in {"stopped", "succeeded", "failed", "released"}:
+            raise HTTPException(
+                status_code=409,
+                detail="Stop the managed cloud job before releasing the WAVE session",
+            )
+        session.status = "released"
+        session.stopped_at = session.stopped_at or datetime.now(timezone.utc)
+        _record_session_lifecycle(
+            session, "release", "completed", provider_state="released"
+        )
+        db.commit()
+        db.refresh(session)
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
     instance_id = _real_autodl_instance_id(session)
     if session.status == "released":
         return {"ok": True, "data": _session_to_out(session).model_dump()}
@@ -674,6 +757,131 @@ def stop_compute_session(
             session.id,
             f"释放未使用冻结余额 {release / 100:.2f} CNY。",
         )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+def _managed_provider_name(session: ComputeSession) -> str | None:
+    if session.provider == "huawei_cloud":
+        return "huawei_modelarts"
+    if session.provider == "aliyun_cloud":
+        return "aliyun_pai"
+    return None
+
+
+def _extract_modelarts_log_content(log_data: object) -> str:
+    if not isinstance(log_data, dict):
+        return ""
+    content = log_data.get("content")
+    if isinstance(content, str):
+        return content
+    return str(log_data.get("log") or log_data.get("message") or "")
+
+
+def _artifact_listing_from_uri(uri: object) -> list[dict]:
+    if not isinstance(uri, str) or not uri.startswith("obs://"):
+        return []
+    raw = uri[6:]
+    bucket, separator, prefix = raw.partition("/")
+    if not bucket:
+        return []
+    try:
+        objects = list_bucket_objects(
+            bucket,
+            prefix.rstrip("/") if separator else "",
+            region=get_settings().hw_region,
+        )
+    except RuntimeError:
+        return []
+    if not objects:
+        return []
+    artifacts = []
+    for item in objects:
+        key = str(item.get("key") or "")
+        if not key or key.endswith("/"):
+            continue
+        obs_uri = f"obs://{bucket}/{key}"
+        artifacts.append(
+            {
+                **item,
+                "name": key.rsplit("/", 1)[-1],
+                "path": obs_uri,
+                "uri": obs_uri,
+            }
+        )
+    return artifacts
+
+
+def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None:
+    provider = _managed_provider_name(session)
+    if (
+        not provider
+        or not session.instance_id
+        or session.status in {"released", "succeeded", "failed", "stopped"}
+    ):
+        return
+    if get_settings().wave_compute_provider_mode.lower() != "live":
+        return
+    result = query_job_status(provider, session.instance_id)
+    if not result.ok:
+        return
+    session.status = result.status
+    payload = json.loads(session.provider_payload_json)
+    training = payload.get("training")
+    if not isinstance(training, dict):
+        training = {}
+    training["stage"] = result.status
+    training["message"] = (
+        f"ModelArts status: {result.data.get('raw_status', result.status)}"
+    )
+    logs = _extract_modelarts_log_content(result.data.get("modelarts_logs"))
+    if logs:
+        training["log_tail"] = logs[-12000:]
+    if result.data.get("task_id"):
+        training["taskId"] = result.data["task_id"]
+    if result.data.get("log_url"):
+        training["logUrlAvailable"] = True
+    artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
+    if artifact_items:
+        training["artifacts"] = artifact_items
+    payload["training"] = training
+    payload["remote_status"] = result.data.get("raw_status", result.status)
+    payload["provider_status_response"] = result.data
+    session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
+    _record_session_lifecycle(
+        session,
+        "status_sync",
+        "completed",
+        provider_state=result.status,
+        response=result.data,
+    )
+    db.commit()
+    db.refresh(session)
+
+
+def _stop_managed_cloud_session(db: Session, session: ComputeSession) -> dict:
+    provider = _managed_provider_name(session)
+    if not provider or not session.instance_id:
+        raise HTTPException(
+            status_code=409, detail="The session is not a manageable cloud training job"
+        )
+    if session.status in {"stopped", "succeeded", "failed", "released"}:
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+    result = stop_job(provider, session.instance_id)
+    if not result.ok:
+        raise HTTPException(
+            status_code=502, detail="; ".join(result.errors) or "Cloud job stop failed"
+        )
+    session.status = "stopped"
+    session.stopped_at = datetime.now(timezone.utc)
+    _record_session_lifecycle(
+        session,
+        "power_off",
+        "completed",
+        provider_state=result.status,
+        response=result.data,
+    )
     db.commit()
     db.refresh(session)
     return {"ok": True, "data": _session_to_out(session).model_dump()}

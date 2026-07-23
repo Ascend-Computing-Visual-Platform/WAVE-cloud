@@ -41,7 +41,7 @@ class TestHuaweiSignature:
 
         assert "Authorization" in headers
         assert headers["Authorization"].startswith(self.KNOWN_SIGNING_KEY_PREFIX)
-        assert "Credential=AKIDTEST/" in headers["Authorization"]
+        assert "Access=AKIDTEST" in headers["Authorization"]
         assert "SignedHeaders=content-type;host;x-sdk-date" in headers["Authorization"]
         assert "Signature=" in headers["Authorization"]
         assert headers["Content-Type"] == "application/json"
@@ -64,8 +64,8 @@ class TestHuaweiSignature:
 
         assert _sha256_hex("a") != _sha256_hex("b")
 
-    def test_credential_scope_format(self):
-        """Credential scope 格式: {date}/{region}/{service}/sdk_request"""
+    def test_authorization_uses_huawei_access_format(self):
+        """Huawei Authorization uses Access, not the AWS credential scope."""
         from app.services.compute_providers.huawei_modelarts import _sign_request
 
         headers = _sign_request(
@@ -78,7 +78,8 @@ class TestHuaweiSignature:
             service="modelarts",
         )
         auth = headers["Authorization"]
-        assert "cn-east-3/modelarts/sdk_request" in auth
+        assert auth.startswith("SDK-HMAC-SHA256 Access=AK,")
+        assert "Credential=" not in auth
 
     def test_no_credentials_embedded_in_payload(self):
         """AK/SK 不出现在 Authorization 以外的 header 中。"""
@@ -116,6 +117,9 @@ class TestStatusMapping:
             ("Stopping", "running"),
             ("Stopped", "stopped"),
             ("Abnormal", "failed"),
+            ("Succeeded", "succeeded"),
+            ("Terminated", "stopped"),
+            ("CreateFailed", "failed"),
             (None, "queued"),
             ("", "queued"),
             ("UnknownStatus", "queued"),
@@ -229,6 +233,7 @@ class TestBuildPayload:
     """TaskSpec → cloud payload 转换的形状验证。"""
 
     def test_modelarts_payload_required_keys(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -239,42 +244,87 @@ class TestBuildPayload:
             model={"name": "yolov11"},
             dataset={"id": "drone-ds", "format": "yolo"},
         )
-        payload = build_modelarts_payload(ts, job_name="wave-test")
+        payload = build_modelarts_payload(
+            ts,
+            job_name="wave-test",
+            settings=Settings(modelarts_flavor_id="modelarts.vm.gpu.test"),
+        )
+        assert {"kind", "metadata", "algorithm", "spec"}.issubset(payload)
+        assert payload["kind"] == "job"
+        assert payload["spec"]["resource"]["flavor_id"] == "modelarts.vm.gpu.test"
+        assert payload["algorithm"]["command"].startswith("python tools/wave_train.py")
 
-        required = {"job_name", "job_type", "spec_id", "user_command", "parameters"}
-        assert required.issubset(set(payload.keys()))
-        assert payload["job_type"] == "train"
-        assert payload["algorithm_type"] == "general"
-        assert "spec_id" in payload
+    def test_modelarts_preset_engine_uses_obs_code(self):
+        from app.config import Settings
+        from app.schemas.task_spec import TaskSpec
+        from app.services.compute_providers.huawei_modelarts import (
+            build_modelarts_payload,
+        )
 
-    def test_modelarts_gpu_spec_mapping(self):
-        """GPU 类型正确映射到 ModelArts 规格代码。"""
+        payload = build_modelarts_payload(
+            TaskSpec(
+                task_type="detect",
+                model={"name": "yolov11"},
+                dataset={"id": "smoke", "format": "yolo"},
+            ),
+            job_name="wave smoke",
+            settings=Settings(
+                modelarts_flavor_id="modelarts.p3.large.public.free",
+                modelarts_engine_id="pytorch-engine",
+                huawei_obs_code_uri="obs://data/wave/code/smoke/",
+                modelarts_boot_file="modelarts_smoke_train.py",
+                huawei_obs_artifact_bucket="artifacts",
+            ),
+        )
+        algorithm = payload["algorithm"]
+        assert algorithm["engine"] == {"engine_id": "pytorch-engine"}
+        assert algorithm["boot_file"].endswith("/modelarts_smoke_train.py")
+        assert algorithm["command"].endswith("/modelarts_smoke_train.py")
+        output = algorithm["outputs"][0]["remote"]["obs"]["obs_url"]
+        assert output == "obs://artifacts/wave/jobs/wave-smoke/output/"
+
+    def test_modelarts_response_helpers_read_v2_shape(self):
+        from app.services.compute_providers.huawei_modelarts import (
+            modelarts_accelerator,
+            modelarts_job_id,
+            modelarts_status_phase,
+            modelarts_task_id,
+        )
+
+        response = {
+            "metadata": {"id": "job-123"},
+            "spec": {"resource": {"flavor_id": "gpu-flavor"}},
+            "status": {"phase": "Running", "tasks": [{"task_id": "worker-0"}]},
+        }
+        assert modelarts_job_id(response) == "job-123"
+        assert modelarts_status_phase(response) == "Running"
+        assert modelarts_task_id(response) == "worker-0"
+        assert modelarts_accelerator(response) == "gpu-flavor"
+
+    def test_modelarts_flavor_mapping_uses_account_value(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
         from app.schemas.task_spec import TaskSpec
 
-        cases = [
-            ("RTX 3080", "modelarts.vm.gpu.p4"),
-            ("RTX 3090", "modelarts.vm.gpu.v100"),
-            ("RTX 4090", "modelarts.vm.gpu.v100nv32"),
-            ("RTX 5090", "modelarts.vm.gpu.a100"),
-            ("Ascend 910B", "modelarts.vm.npu.ascend910b"),
-        ]
-        for gpu_type, expected_spec in cases:
-            ts = TaskSpec(
-                task_type="detect",
-                model={"name": "yolov11"},
-                dataset={"id": "x"},
-                compute={"gpu_type": gpu_type},
-            )
-            payload = build_modelarts_payload(ts, job_name="test")
-            assert (
-                payload["spec_id"] == expected_spec
-            ), f"{gpu_type} → expected {expected_spec}, got {payload['spec_id']}"
+        ts = TaskSpec(
+            task_type="detect",
+            model={"name": "yolov11"},
+            dataset={"id": "x"},
+            compute={"gpu_type": "RTX 4090"},
+        )
+        payload = build_modelarts_payload(
+            ts,
+            job_name="test",
+            settings=Settings(
+                modelarts_flavor_map='{"RTX 4090":"account-specific-flavor"}'
+            ),
+        )
+        assert payload["spec"]["resource"]["flavor_id"] == "account-specific-flavor"
 
-    def test_ascend_payload_has_correct_accelerator(self):
-        """Ascend 任务: accelerator=ascend, engine=mindspore。"""
+    def test_modelarts_ascend_flavor_is_account_specific(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -286,16 +336,17 @@ class TestBuildPayload:
             dataset={"id": "x"},
             compute={"gpu_type": "Ascend 910B"},
         )
-        payload = build_modelarts_payload(ts, job_name="ascend-test")
-        assert payload["accelerator"] == "ascend", payload
-        assert payload["engine_type"] == "mindspore", payload
-        assert (
-            "ascend" in payload["user_image_url"]
-            or "mindspore" in payload["engine_type"]
+        payload = build_modelarts_payload(
+            ts,
+            job_name="ascend-test",
+            settings=Settings(
+                modelarts_flavor_map='{"Ascend 910B":"account-ascend-flavor"}'
+            ),
         )
+        assert payload["spec"]["resource"]["flavor_id"] == "account-ascend-flavor"
 
-    def test_nvidia_payload_has_gpu_accelerator(self):
-        """NVIDIA 任务: accelerator=gpu, engine=pytorch。"""
+    def test_modelarts_nvidia_flavor_is_account_specific(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -305,14 +356,18 @@ class TestBuildPayload:
             task_type="detect",
             model={"name": "yolov11"},
             dataset={"id": "x"},
-            compute={"gpu_type": "RTX 5090"},
+            compute={"gpu_type": "RTX 4090"},
         )
-        payload = build_modelarts_payload(ts, job_name="gpu-test")
-        assert payload["accelerator"] == "gpu", payload
-        assert payload["engine_type"] == "pytorch", payload
+        payload = build_modelarts_payload(
+            ts,
+            job_name="gpu-test",
+            settings=Settings(modelarts_flavor_map='{"RTX 4090":"account-gpu-flavor"}'),
+        )
+        assert payload["spec"]["resource"]["flavor_id"] == "account-gpu-flavor"
 
     def test_modelarts_payload_no_ak_sk_leaked(self):
         """payload 中不包含 AK/SK 原文。"""
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             build_modelarts_payload,
         )
@@ -324,7 +379,11 @@ class TestBuildPayload:
             dataset={"id": "x"},
         )
         payload_str = json.dumps(
-            build_modelarts_payload(ts, job_name="test"),
+            build_modelarts_payload(
+                ts,
+                job_name="test",
+                settings=Settings(modelarts_flavor_id="test-flavor"),
+            ),
             ensure_ascii=False,
         )
         assert "AK" not in payload_str
@@ -556,3 +615,34 @@ class TestECSCredentials:
 
         client = HuaweiModelArtsClient()
         assert client.configured
+
+
+def test_aliyun_pai_payload_and_status_map():
+    from app.config import Settings
+    from app.schemas.task_spec import TaskSpec
+    from app.services.compute_providers.aliyun_pai import (
+        build_aliyun_pai_payload,
+        map_aliyun_pai_status,
+    )
+
+    settings = Settings(
+        aliyun_pai_workspace_id="ws-test",
+        aliyun_pai_ecs_spec="ecs.gn7i-c8g1.2xlarge",
+        aliyun_oss_data_uri="oss://bucket/data/",
+        aliyun_acr_image="registry/image:tag",
+    )
+    spec = TaskSpec(
+        task_type="detect",
+        model={"name": "yolov11"},
+        dataset={"id": "dataset-1", "format": "yolo"},
+    )
+    payload = build_aliyun_pai_payload(
+        spec, job_name="wave test", max_hours=2, settings=settings
+    )
+    assert payload["DisplayName"] == "wave-test"
+    assert payload["JobType"] == "PyTorchJob"
+    assert payload["JobMaxRunningTimeMinutes"] == 120
+    assert payload["JobSpecs"][0]["EcsSpec"] == "ecs.gn7i-c8g1.2xlarge"
+    assert map_aliyun_pai_status("EnvPreparing") == "queued"
+    assert map_aliyun_pai_status("Succeeded") == "succeeded"
+    assert map_aliyun_pai_status("Failed") == "failed"

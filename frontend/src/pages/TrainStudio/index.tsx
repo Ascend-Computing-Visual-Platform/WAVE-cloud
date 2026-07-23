@@ -5,10 +5,8 @@ import {
   createPipelineJob,
   generateDryRun,
   getAutoDLWalletBalance,
-  getComputeAccount,
   getComputeProviderStatus,
   getComputeSession,
-  grantMockBalance,
   listComputeSkus,
   listTaskTemplates,
   powerOffComputeSession,
@@ -29,7 +27,6 @@ import { apiErrorMessage } from "@/api/client";
 import type { JobItem } from "@/types/api";
 import type {
   AutoDLWalletBalance,
-  BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
   ComputeProviderStatus,
@@ -117,7 +114,6 @@ export function TrainStudioPanel({
   const [dryRun, setDryRun] = useState<DryRunCommand | null>(null);
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
-  const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
   const [autodlWallet, setAutoDLWallet] = useState<AutoDLWalletBalance | null>(null);
   const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
   const [computeProviderStatus, setComputeProviderStatus] =
@@ -232,12 +228,7 @@ export function TrainStudioPanel({
   useEffect(() => {
     void (async () => {
       try {
-        const [skus, account] = await Promise.all([
-          listComputeSkus(),
-          getComputeAccount(),
-        ]);
-        setComputeSkus(skus);
-        setComputeAccount(account);
+        setComputeSkus(await listComputeSkus());
       } catch (err) {
         setError(apiErrorMessage(err));
       }
@@ -259,7 +250,7 @@ export function TrainStudioPanel({
     const status = computeSession?.status;
     if (
       !sessionId ||
-      !["starting", "running", "stopping", "releasing"].includes(status ?? "")
+      !["queued", "starting", "running", "stopping", "releasing"].includes(status ?? "")
     ) {
       return;
     }
@@ -311,12 +302,14 @@ export function TrainStudioPanel({
     ? activeSavedConfigsUi.selectedConfigId
     : "";
   const autodlRealTrainingReady =
-    computeProviderStatus?.mode === "live" &&
+    computeProviderStatus?.mode === 'live' &&
     computeProviderStatus.autodl_real_create_enabled &&
     computeProviderStatus.autodl_project_training_enabled &&
     computeProviderStatus.providers.autodl?.configured === true &&
     (autodlWallet?.available_milli_cny ?? 0) > 0;
-
+  const selectedProviderReady =
+    computeProviderStatus?.mode !== 'live' ||
+    computeProviderStatus.providers[form.marketProvider]?.configured === true;
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
       const base =
@@ -513,8 +506,6 @@ export function TrainStudioPanel({
       if (form.marketProvider === "autodl") {
         setAutoDLWallet(await getAutoDLWalletBalance());
         setAutoDLWalletError(null);
-      } else {
-        setComputeAccount(await getComputeAccount());
       }
       setWarnings(quote.warnings);
     } catch (err) {
@@ -526,14 +517,9 @@ export function TrainStudioPanel({
 
   async function powerOffRealComputeSession() {
     if (!computeSession?.id || !computeSession.instance_id) return;
-    if (
-      !window.confirm(
-        `将关闭 AutoDL 实例 ${computeSession.instance_id}。实例数据会保留，但关机过程可能中断正在运行的训练，是否继续？`,
-      )
-    ) {
-      return;
-    }
-    setBusy("power-off-compute");
+    const provider = COMPUTE_MARKET_PROVIDER_LABELS[computeSession.provider];
+    if (!window.confirm(`确定关闭 ${provider} 会话 ${computeSession.instance_id} 吗？训练任务可能会被中断。`)) return;
+    setBusy('power-off-compute');
     setError(null);
     try {
       setComputeSession(await powerOffComputeSession(computeSession.id));
@@ -551,22 +537,19 @@ export function TrainStudioPanel({
 
   async function releaseRealComputeSession() {
     if (!computeSession?.id || !computeSession.instance_id) return;
-    if (
-      !window.confirm(
-        `将永久释放 AutoDL 实例 ${computeSession.instance_id}。实例内未下载的数据无法恢复，且必须先完成关机。是否确认释放？`,
-      )
-    ) {
-      return;
-    }
-    setBusy("release-compute");
+    const provider = COMPUTE_MARKET_PROVIDER_LABELS[computeSession.provider];
+    if (!window.confirm(`确定释放 ${provider} 会话 ${computeSession.instance_id} 吗？释放后不能恢复。`)) return;
+    setBusy('release-compute');
     setError(null);
     try {
       setComputeSession(await releaseComputeSession(computeSession.id));
-      try {
-        setAutoDLWallet(await getAutoDLWalletBalance());
-        setAutoDLWalletError(null);
-      } catch (err) {
-        setAutoDLWalletError(apiErrorMessage(err));
+      if (computeSession.provider === 'autodl') {
+        try {
+          setAutoDLWallet(await getAutoDLWalletBalance());
+          setAutoDLWalletError(null);
+        } catch (err) {
+          setAutoDLWalletError(apiErrorMessage(err));
+        }
       }
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -579,21 +562,8 @@ export function TrainStudioPanel({
       setBusy(null);
     }
   }
-
-  async function addMockBalance() {
-    setBusy("grant-balance");
-    setError(null);
-    try {
-      setComputeAccount(await grantMockBalance(100));
-    } catch (err) {
-      setError(apiErrorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function refreshAutoDLWallet() {
-    setBusy("refresh-autodl-wallet");
+    setBusy('refresh-autodl-wallet');
     setAutoDLWalletError(null);
     try {
       setAutoDLWallet(await getAutoDLWalletBalance());
@@ -604,22 +574,26 @@ export function TrainStudioPanel({
       setBusy(null);
     }
   }
-
   const computeTraining = readComputeTraining(computeSession);
-  const isRealAutoDLSession =
-    computeSession?.provider === "autodl" &&
-    computeSession.instance_id?.startsWith("pro-") === true;
+  const isManagedCloudSession =
+    computeSession?.provider === 'huawei_cloud' ||
+    computeSession?.provider === 'aliyun_cloud';
+  const isRealCloudSession =
+    Boolean(computeSession?.instance_id) &&
+    computeSession?.instance_id?.startsWith('sim-') === false &&
+    (isManagedCloudSession ||
+      (computeSession?.provider === 'autodl' &&
+        computeSession?.instance_id?.startsWith('pro-') === true));
   const lifecycleBusy =
-    busy === "power-off-compute" || busy === "release-compute";
+    busy === 'power-off-compute' || busy === 'release-compute';
   const canPowerOffRealSession =
-    isRealAutoDLSession &&
-    !["stopping", "stopped", "releasing", "released"].includes(
-      computeSession?.status ?? "",
+    isRealCloudSession &&
+    !['stopping', 'stopped', 'succeeded', 'failed', 'releasing', 'released'].includes(
+      computeSession?.status ?? '',
     );
   const canReleaseRealSession =
-    isRealAutoDLSession &&
-    ["stopped", "completed", "failed"].includes(computeSession?.status ?? "");
-
+    isRealCloudSession &&
+    ['stopped', 'succeeded', 'failed'].includes(computeSession?.status ?? '');
   return (
     <div
       className={cn(
@@ -1019,7 +993,7 @@ export function TrainStudioPanel({
                   {form.marketProvider === "autodl" ? (
                     <>
                       <span className="text-muted-foreground">
-                        {t("autodlRealBalance")}:{" "}
+                        {t("autodlRealBalance")}: {" "}
                         {autodlWallet ? formatMilliCny(autodlWallet.available_milli_cny) : "--"}
                         {autodlWallet?.voucher_balance_milli_cny
                           ? ` / ${t("autodlVoucher")}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
@@ -1061,21 +1035,21 @@ export function TrainStudioPanel({
                   ) : (
                     <>
                       <span className="text-muted-foreground">
-                        {t("mockBalance")}:{" "}
-                        {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
-                        {computeAccount?.frozen_cents
-                          ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}`
-                          : ""}
+                        云平台余额、账单和任务费用由 {COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider]} 管理，请在云控制台查看。
                       </span>
-                      <Button
-                        variant="secondary"
-                        size="default"
-                        type="button"
-                        onClick={() => void addMockBalance()}
-                        disabled={busy === "grant-balance"}
-                      >
-                        <i className="fa-solid fa-coins" />
-                        {t("mockTopUp")}
+                      <Button variant="secondary" size="default" asChild>
+                        <a
+                          href={
+                            form.marketProvider === "huawei_cloud"
+                              ? "https://console.huaweicloud.com/modelarts/"
+                              : "https://pai.console.aliyun.com/"
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <i className="fa-solid fa-arrow-up-right-from-square" />
+                          打开云控制台
+                        </a>
                       </Button>
                     </>
                   )}
@@ -1111,7 +1085,8 @@ export function TrainStudioPanel({
                     disabled={
                       busy === "start-compute" ||
                       ["starting", "running"].includes(computeSession?.status ?? "") ||
-                      (form.marketProvider === "autodl" && !autodlRealTrainingReady)
+                      (form.marketProvider === "autodl" && !autodlRealTrainingReady) ||
+                      !selectedProviderReady
                     }
                   >
                     <i className="fa-solid fa-power-off" />
@@ -1232,7 +1207,7 @@ export function TrainStudioPanel({
                   <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
                     {t("computeSessionNote")}
                   </div>
-                  {isRealAutoDLSession ? (
+                  {isRealCloudSession ? (
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button
                         type="button"

@@ -407,3 +407,106 @@ ModelArts 接入计划有意**扩展现有数据结构，而非改变**：job �
 2. **现在冻结契约。** 把 plan 中的 payload/status 映射视作 API 契约；前端据此增加 `remote_job_id`、`accelerator` 和 polling/loading 状态——前后端并行，不等。
 3. **对模拟做标记，而非急于消灭。** 账单已标“模拟”，保留即可。对 workflows：要么在 UI 中对 stub 节点打“演示”标签（低成本、诚实），要么只实现演示脚本实际用到的 3–5 个 handler（`dataset_import`、`object_detection`、`model_export` 等），不要试图让全部 29 个都真实。
 4. **在此债务清偿前冻结新前端模块。** 每个基于 mock 的新页面都会增加利息。
+
+## 2026-07-18 multi-cloud implementation update
+
+The Train Studio compute market now exposes three provider paths:
+
+- `autodl` uses the existing AutoDL Pro instance lifecycle.
+- `huawei_cloud` submits a managed ModelArts training job through the Huawei adapter.
+- `aliyun_cloud` submits a managed PAI-DLC PyTorch job through the official Alibaba Cloud SDK (`alibabacloud_pai_dlc20201203`).
+
+The frontend provider selector, quote panel, readiness panel, and compute-session panel are shared by all three providers. In live mode, the backend maps Huawei/Alibaba provider names to `huawei_modelarts` and `aliyun_pai`, submits a remote job, stores its remote ID in `ComputeSession.instance_id`, and polls the remote status when the session is read. The same `power-off` endpoint stops the managed job. The `release` endpoint then marks the WAVE session released after the managed job is stopped; managed training platforms release compute when the job stops or reaches a terminal state, so this is not an AutoDL container deletion call.
+
+### Huawei ModelArts configuration
+
+Set these server-side variables only; do not put them in frontend Vite variables:
+
+```env
+WAVE_COMPUTE_PROVIDER_MODE=live
+HW_AK=
+HW_SK=
+MODELARTS_PROJECT_ID=
+MODELARTS_ENDPOINT=https://modelarts.<region>.myhuaweicloud.com
+HUAWEI_MODELARTS_WORKSPACE_ID=
+HUAWEI_MODELARTS_POOL_ID=
+HUAWEI_OBS_DATA_BUCKET=
+HUAWEI_OBS_ARTIFACT_BUCKET=
+HUAWEI_SWR_IMAGE=
+```
+
+The IAM identity needs ModelArts create/get/stop permissions and access to the OBS buckets and SWR image. The GPU SKU in WAVE is a catalog choice; the final `spec_id` must be mapped to a ModelArts resource flavor actually available in the account.
+
+### Alibaba Cloud PAI-DLC configuration
+
+```env
+WAVE_COMPUTE_PROVIDER_MODE=live
+ALIYUN_REGION=cn-hangzhou
+ALIYUN_ACCESS_KEY_ID=
+ALIYUN_ACCESS_KEY_SECRET=
+ALIYUN_PAI_ENDPOINT=
+ALIYUN_PAI_WORKSPACE_ID=
+ALIYUN_PAI_RESOURCE_ID=
+ALIYUN_PAI_ECS_SPEC=
+ALIYUN_OSS_DATA_URI=oss://<bucket>/<dataset-prefix>/
+ALIYUN_OSS_ARTIFACT_URI=oss://<bucket>/<artifact-prefix>/
+ALIYUN_ACR_IMAGE=<region>.cr.aliyuncs.com/<namespace>/<image>:<tag>
+```
+
+`ALIYUN_PAI_ECS_SPEC` must be an ECS/DLC specification available in the selected PAI workspace and region; it is not a guessed RTX marketing name. The RAM identity needs at least `paidlc:CreateJob`, `paidlc:GetJob`, and `paidlc:StopJob`, plus the permissions needed to read/write the configured OSS data and artifact paths and pull the ACR image. PAI-DLC is a managed training job service, not a general-purpose container instance API.
+
+### Safe verification
+
+1. Keep `WAVE_COMPUTE_PROVIDER_MODE=simulation` while checking the UI and unit tests. No cloud API is called in this mode.
+2. Open `http://127.0.0.1:5173/projects/my-first-project-345oeqkz7hyc/train?workspace=1-u1` and select Huawei Cloud or Alibaba Cloud.
+3. The readiness line must list the provider and missing configuration keys. A secret value must never appear in the response.
+4. In live mode, the create button remains unavailable until that provider is configured. A successful create response shows the remote ModelArts job ID or PAI-DLC job ID in the compute-session card.
+5. Refreshing the session moves through `queued` and `running`, then `succeeded`, `failed`, or `stopped`. Use the close button to stop an active managed job, then the release button to release the WAVE session.
+6. Confirm the remote job in the Huawei ModelArts or Alibaba PAI-DLC console. Billing is reported by the cloud provider; WAVE does not display a fake balance or fake recharge for these providers.
+
+This implementation does not upload a local Windows dataset directly to either managed service. The training image must contain `/opt/wave/tools/wave_train.py`, and the dataset/artifact paths must be reachable from the cloud job through OBS or OSS. The account-specific resource flavor, image, storage URI, and permissions are required before a paid end-to-end run can be performed.
+
+Official API references:
+
+- Huawei ModelArts CreateTrainingJob: https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html
+- Alibaba Cloud PAI-DLC CreateJob: https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-createjob
+- Alibaba Cloud PAI-DLC GetJob: https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-getjob
+- Alibaba Cloud PAI-DLC StopJob: https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-stopjob
+
+## 2026-07-18 provider configuration hardening
+
+The live Huawei ModelArts adapter now uses the current `CreateTrainingJob` request shape:
+`kind`, `metadata`, `algorithm`, and `spec.resource`. The resource must contain the
+account-specific `flavor_id` returned by ModelArts. WAVE no longer guesses that an
+RTX label is equivalent to a V100/P4/T4/A100 flavor.
+
+Configure one of the following server-side variables:
+
+- `MODELARTS_FLAVOR_ID`: one fixed flavor for a controlled test;
+- `MODELARTS_FLAVOR_MAP`: JSON mapping from the WAVE chip label to the account flavor,
+  for example `{"RTX 4090":"<flavor_id-from-account>"}`.
+
+To obtain valid Huawei values, call `GET /v2/{project_id}/training-job-flavors?flavor_type=GPU`
+or use the ModelArts console. Copy the returned `flavor_id`, not `flavor_name`. If a
+private resource pool is used, also configure `HUAWEI_MODELARTS_POOL_ID`. The live
+preflight requires IAM credentials, project/endpoint, OBS data and artifact buckets,
+SWR image, and a flavor mapping. Missing any item blocks creation before an API request.
+
+Alibaba Cloud uses PAI-DLC through the official SDK. Configure the server only with
+secret environment variables and account-owned resource identifiers:
+`ALIYUN_ACCESS_KEY_ID`, `ALIYUN_ACCESS_KEY_SECRET`, `ALIYUN_REGION`,
+`ALIYUN_PAI_WORKSPACE_ID`, `ALIYUN_PAI_ECS_SPEC`, `ALIYUN_OSS_DATA_URI`, and
+`ALIYUN_ACR_IMAGE`. `ALIYUN_PAI_RESOURCE_ID` and `ALIYUN_OSS_ARTIFACT_URI` are
+optional. The ECS spec should be selected from the account's `ListEcsSpecs` response;
+the WAVE chip label is only a display selection and is not an Alibaba resource ID.
+
+In live mode, WAVE creates a managed training job, stores the returned remote job ID,
+polls its status, and sends the same stop action from the training page. The release
+button releases the WAVE session after the managed provider job is stopped or reaches
+a terminal state. Simulation mode never calls either provider.
+
+Official references:
+
+- Huawei [CreateTrainingJob](https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html)
+  and [ShowTrainingJobFlavors](https://support.huaweicloud.com/api-modelarts/ShowTrainingJobFlavors.html)
+- Alibaba [PAI-DLC training guide](https://help.aliyun.com/en/pai/create-a-training-task)
