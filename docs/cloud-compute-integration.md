@@ -385,7 +385,7 @@ ALIYUN_ACR_IMAGE=
 | TrainStudio | 完整任务向导：校验、预览、干跑、提交 | `POST /pipelines/jobs` 仅写入 queued 行；banner 警告写明“尚未调用 ModelArts API” |
 | 算力市场 | SKU 选择器、报价、余额、充值、会话管理 | AutoDL 已接入真实钱包、创建和会话级关闭/释放；SKU 实时库存、实际账单及其他 Provider 仍未闭环 |
 | Workflows 画布 | 完整节点编辑器、运行历史和状态 | 29 个 step handler 均为 stub，返回虚构数据（`image_{i}.jpg`、`count: 100`）；运行“成功”但无实际产出 |
-| 部署面板（批量/专有/边缘） | 部署配置和合约展示 | `deploy.py` 云端点返回假合同字典，无真实部署 |
+| 部署面板（批量/专有/边缘） | 部署配置和合约展示 | 云端/设备部署端点仍为占位；另有 `/models` 平台内 ONNX 在线服务，已支持真实推理和生命周期，但不等同于云端部署 |
 | 任务监控 | 指标/日志 UI | 日志上报端点存在，但仅本地 agent 写入；云作业在 Phase 3 poller 就位前无数据 |
 
 ### 四种具体风险

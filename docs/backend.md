@@ -7,6 +7,7 @@
 - 外部认证、OBS、CodeArts：见 [integrations.md](integrations.md)
 - 环境变量：见 [configuration.md](configuration.md)
 - TrainStudio：见 [train-studio.md](train-studio.md)
+- 在线模型服务：见 [model-serving.md](model-serving.md)
 - 云 Provider：见 [cloud-compute-integration.md](cloud-compute-integration.md)
 - 项目级状态：见 [project-progress.md](project-progress.md)
 
@@ -72,7 +73,7 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 | `/api/activity` | `routers/activity.py` | 最近任务和会话活动 |
 | `/api/logs` | `routers/logs.py` | 前端错误上报和日志查询 |
 | `/api/marketplace` | `routers/marketplace.py` | 市场资源和社区 |
-| `/api/deploy` | `routers/deploy.py` | API Key、云 readiness、STS 契约和部署占位能力 |
+| `/api/deploy` | `routers/deploy.py` | 持久化 ONNX 在线服务、服务级 API Key、真实图片推理，以及云 readiness/STS 契约 |
 
 注意：`/api/model` 是图编辑/DSL API；`/api/models` 是模型文件 API。
 
@@ -127,6 +128,7 @@ Training Agent 使用 `X-Agent-Token` 与 `JOB_AGENT_SECRET`。它负责 claim�
 | 项目 | `Project`, `ProjectFolder`, `ProjectVersion` | 项目、嵌套文件夹、版本和归档 |
 | 数据集 | `Dataset`, `DatasetImage`, `AnnotationTask` | 图片、标注任务和分析数据 |
 | 模型 | `ModelFile` | 用户上传 artifact |
+| 在线服务 | `DeploymentService`, `DeploymentApiKey` | 模型发布状态、调用统计和不可逆 Key 摘要 |
 | 工作流 | `SavedWorkflow` | JSON spec、文件夹和软删除 |
 | 训练 | `TrainingJob`, `CodeArtsBinding` | 任务状态、配置快照、commit 和 checkpoint |
 | 算力与计费 | `ComputeSession`, `BillingAccount`, `BillingLedger` | 模拟报价、冻结、扣费和 Provider 快照 |
@@ -184,6 +186,14 @@ Socket.IO 主要事件：
 - `workflow_engine.py` 可解析 `$inputs` / `$steps` 引用并顺序执行。
 - 当前大部分 step handler 返回模拟数据；运行成功不等于真实模型训练、推理或部署成功。
 - `editor.py` 的 DSL -> PyTorch 仍是 stub。
+
+### 在线模型服务
+
+- `/api/deploy/services` 支持发布、查看、停止、启动、重启、轮换 Key 和删除服务。
+- `/api/deploy/inference/{service_id}` 使用 `X-API-Key` 鉴权，通过 ONNX Runtime CPU 执行真实图片推理。
+- 服务、状态、调用统计和 Key 摘要保存在数据库中；后端重启后仍然存在，运行时 Session 按需重建。
+- 当前只接受 ONNX 图像模型，不等同于 ModelArts、PAI-EAS 或 Kubernetes 云端弹性部署。
+- 完整接口、模型约束与验收结果见 [model-serving.md](model-serving.md)。
 
 ### Compute Provider
 
