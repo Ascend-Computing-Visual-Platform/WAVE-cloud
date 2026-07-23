@@ -82,7 +82,9 @@ TrainStudio 当前能够完成：
 | 创建训练任务 | `POST /api/pipelines/jobs` | 创建 queued `TrainingJob` 并保存配置快照 |
 | 查询 SKU | `GET /api/compute/skus` | 模拟目录和库存 |
 | Provider 状态 | `GET /api/compute/providers/status` | readiness/missing，不返回密钥 |
-| 查询/模拟充值 | `GET /api/compute/account`, `POST /api/compute/account/dev-grant` | 模拟 CNY 余额 |
+| 查询本地模拟账户 | `GET /api/compute/account`, `POST /api/compute/account/dev-grant` | 仅用于非云 Provider 流程 |
+| 查询 AutoDL 钱包 | `GET /api/compute/autodl/wallet` | 服务端调用 AutoDL 官方钱包接口 |
+| 查询华为云余额 | `GET /api/compute/huawei/wallet` | 服务端调用 Huawei BSS，前端不接触 AK/SK |
 | 报价 | `POST /api/compute/quote` | 资源建议、费用和替代 SKU |
 | 创建会话 | `POST /api/compute/sessions` | 默认模拟；可选受控 AutoDL create |
 | 查询会话 | `GET /api/compute/sessions/{id}` | 读取数据库快照，不主动轮询 Provider |

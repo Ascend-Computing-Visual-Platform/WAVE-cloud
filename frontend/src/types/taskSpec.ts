@@ -207,6 +207,19 @@ export type AutoDLWalletBalance = {
   recharge_url: string;
 };
 
+export type HuaweiWalletBalance = {
+  currency: string;
+  cash_balance_milli_cny: number;
+  bonus_balance_milli_cny: number;
+  deposit_balance_milli_cny: number;
+  credit_limit_milli_cny: number;
+  debt_milli_cny: number;
+  available_milli_cny: number;
+  source: "huawei_bss";
+  billing_url: string;
+  recharge_url: string;
+};
+
 export type ComputeSession = {
   id: string;
   provider: ComputeMarketProvider;
