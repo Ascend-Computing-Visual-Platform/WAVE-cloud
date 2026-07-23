@@ -154,6 +154,11 @@ ALIYUN_PAI_WORKSPACE_ID=
 ALIYUN_PAI_RESOURCE_ID=
 ALIYUN_OSS_DATA_URI=
 ALIYUN_ACR_IMAGE=
+
+# Huawei Cloud BSS account balance (server-side only)
+HUAWEI_BILLING_ENABLED=true
+HUAWEI_BSS_ENDPOINT=https://bss.myhuaweicloud.com
+HUAWEI_BILLING_PORTAL_URL=https://account.huaweicloud.com/usercenter/
 ```
 
 安全默认值：

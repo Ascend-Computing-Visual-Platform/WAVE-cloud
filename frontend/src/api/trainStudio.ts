@@ -2,6 +2,7 @@ import { api, unwrapApi } from "@/api/client";
 import type { ApiEnvelope, JobItem } from "@/types/api";
 import type {
   AutoDLWalletBalance,
+  HuaweiWalletBalance,
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
@@ -80,6 +81,12 @@ export async function getComputeProviderStatus(chip: ComputeChip): Promise<Compu
 export async function getAutoDLWalletBalance(): Promise<AutoDLWalletBalance> {
   return unwrapApi(
     api.get<ApiEnvelope<AutoDLWalletBalance>>("/compute/autodl/wallet"),
+  );
+}
+
+export async function getHuaweiWalletBalance(): Promise<HuaweiWalletBalance> {
+  return unwrapApi(
+    api.get<ApiEnvelope<HuaweiWalletBalance>>("/compute/huawei/wallet"),
   );
 }
 
