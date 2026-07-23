@@ -101,6 +101,19 @@ class AutoDLWalletBalanceOut(BaseModel):
     recharge_url: str = "https://www.autodl.com/console/homepage/personal"
 
 
+class HuaweiWalletBalanceOut(BaseModel):
+    currency: str = "CNY"
+    cash_balance_milli_cny: int
+    bonus_balance_milli_cny: int
+    deposit_balance_milli_cny: int
+    credit_limit_milli_cny: int
+    debt_milli_cny: int
+    available_milli_cny: int
+    source: Literal["huawei_bss"] = "huawei_bss"
+    billing_url: str
+    recharge_url: str
+
+
 class ComputeSessionOut(BaseModel):
     id: str
     provider: ComputeMarketProvider

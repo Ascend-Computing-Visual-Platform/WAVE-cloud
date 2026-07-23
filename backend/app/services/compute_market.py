@@ -404,15 +404,19 @@ def quote_compute(
     max_hours: float | None = None,
     available_balance_cents: int | None = None,
     real_autodl_balance: bool = False,
+    real_balance_provider: str | None = None,
 ) -> ComputeQuoteOut:
     runtime_plan = estimate_runtime_plan(task_spec)
     hours = float(max_hours or task_spec.compute.max_hours or 1.0)
+    balance_provider = real_balance_provider or (
+        "AutoDL" if real_autodl_balance else None
+    )
     warnings = (
         [
-            "AutoDL 余额为官方实时数据；规格库存和小时单价仍为本地参考，"
-            "最终以 AutoDL 创建结果与账单为准。"
+            f"{balance_provider} 余额为官方实时数据；规格库存和小时单价仍为本地参考，"
+            f"最终以 {balance_provider} 创建结果与账单为准。"
         ]
-        if real_autodl_balance
+        if balance_provider
         else ["当前为模拟余额与模拟价格，不会发起真实支付或真实云资源开机。"]
     )
 
@@ -454,8 +458,8 @@ def quote_compute(
     )
     if enough_balance is False:
         warnings.append(
-            "AutoDL 真实可用余额低于本地费用估算，请前往 AutoDL 充值或降低最长使用时长。"
-            if real_autodl_balance
+            f"{balance_provider} 真实可用余额低于本地费用估算，请前往云平台充值或降低最长使用时长。"
+            if balance_provider
             else "模拟余额不足，需先进行测试充值或降低最长使用时长。"
         )
 
