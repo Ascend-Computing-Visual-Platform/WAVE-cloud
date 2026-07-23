@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
 from pathlib import Path
 from time import monotonic, sleep
@@ -28,6 +29,7 @@ from app.schemas.compute_market import (
     ComputeQuoteRequest,
     ComputeSessionCreate,
     ComputeSessionOut,
+    HuaweiWalletBalanceOut,
 )
 from app.services.compute_market import (
     estimate_cost_cents,
@@ -55,6 +57,10 @@ from app.services.autodl_project_training import (
 
 from app.services.compute_providers.aliyun_pai import build_aliyun_pai_payload
 from app.services.compute_providers.huawei_modelarts import build_modelarts_payload
+from app.services.compute_providers.huawei_billing import (
+    HuaweiBillingClient,
+    HuaweiBillingError,
+)
 from app.services.obs import list_bucket_objects
 from app.services.compute_providers.provider_registry import (
     query_job_status,
@@ -105,6 +111,15 @@ def get_autodl_wallet_balance(
 ) -> dict:
     _ = user
     wallet = _autodl_wallet_out(_autodl_call("wallet"))
+    return {"ok": True, "data": wallet.model_dump()}
+
+
+@router.get("/huawei/wallet")
+def get_huawei_wallet_balance(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    wallet = _huawei_wallet_out(_huawei_billing_call())
     return {"ok": True, "data": wallet.model_dump()}
 
 
@@ -218,9 +233,13 @@ def quote_compute_session(
 ) -> dict:
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_balance = _uses_real_autodl_billing(body.provider)
+    uses_real_huawei_balance = _uses_real_huawei_billing(body.provider)
     available_balance_cents = _available_cents(account)
     if uses_real_autodl_balance:
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_huawei_balance:
+        wallet = _huawei_wallet_out(_huawei_billing_call())
         available_balance_cents = wallet.available_milli_cny // 10
     quote = quote_compute(
         body.task_spec,
@@ -229,6 +248,7 @@ def quote_compute_session(
         max_hours=body.max_hours,
         available_balance_cents=available_balance_cents,
         real_autodl_balance=uses_real_autodl_balance,
+        real_balance_provider="华为云" if uses_real_huawei_balance else None,
     )
     db.commit()
     return {"ok": True, "data": quote.model_dump()}
@@ -254,10 +274,14 @@ def create_compute_session(
 
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
+    uses_real_huawei_billing = _uses_real_huawei_billing(sku.provider)
     uses_real_provider_billing = _uses_real_provider_billing(sku.provider)
     available_balance_cents = _available_cents(account)
     if uses_real_autodl_billing:
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_huawei_billing:
+        wallet = _huawei_wallet_out(_huawei_billing_call())
         available_balance_cents = wallet.available_milli_cny // 10
     elif uses_real_provider_billing:
         available_balance_cents = None
@@ -268,6 +292,7 @@ def create_compute_session(
         max_hours=body.max_hours,
         available_balance_cents=available_balance_cents,
         real_autodl_balance=uses_real_autodl_billing,
+        real_balance_provider="华为云" if uses_real_huawei_billing else None,
     )
     if not quote.selected_sku or quote.selected_sku.id != sku.id:
         raise HTTPException(
@@ -279,6 +304,11 @@ def create_compute_session(
         raise HTTPException(
             status_code=409,
             detail="授权 AutoDL 账号真实余额不足，无法创建实例。",
+        )
+    if uses_real_huawei_billing and quote.enough_balance is False:
+        raise HTTPException(
+            status_code=409,
+            detail="华为云账号真实可用余额不足，无法创建训练任务。",
         )
     if not uses_real_provider_billing and _available_cents(account) < hold_cents:
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
@@ -533,12 +563,75 @@ def _autodl_wallet_out(response: dict) -> AutoDLWalletBalanceOut:
     )
 
 
+def _huawei_billing_call() -> dict:
+    try:
+        return HuaweiBillingClient(get_settings()).account_balance()
+    except HuaweiBillingError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"华为云余额查询失败：{exc}"
+        ) from exc
+
+
+def _cny_to_milli(value: object) -> int:
+    try:
+        return int(
+            (Decimal(str(value or "0")) * 1000).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=502, detail="华为云余额响应金额格式无效"
+        ) from exc
+
+
+def _huawei_wallet_out(response: dict) -> HuaweiWalletBalanceOut:
+    balances = response.get("account_balances")
+    if not isinstance(balances, list):
+        raise HTTPException(
+            status_code=502, detail="华为云余额响应缺少 account_balances"
+        )
+    by_type = {1: 0, 2: 0, 5: 0, 7: 0}
+    try:
+        for item in balances:
+            account_type = int(item.get("account_type"))
+            if account_type in by_type:
+                by_type[account_type] += _cny_to_milli(item.get("amount"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="华为云余额响应格式无效") from exc
+    debt = _cny_to_milli(response.get("debt_amount"))
+    available = by_type[1] + by_type[5] + by_type[7] - debt
+    settings = get_settings()
+    portal_url = settings.huawei_billing_portal_url
+    return HuaweiWalletBalanceOut(
+        currency=str(response.get("currency") or "CNY"),
+        cash_balance_milli_cny=by_type[1],
+        bonus_balance_milli_cny=by_type[5],
+        deposit_balance_milli_cny=by_type[7],
+        credit_limit_milli_cny=by_type[2],
+        debt_milli_cny=debt,
+        available_milli_cny=available,
+        billing_url=portal_url,
+        recharge_url=portal_url,
+    )
+
+
 def _uses_real_autodl_billing(provider: str | None) -> bool:
     settings = get_settings()
     return (
         provider == "autodl"
         and settings.wave_compute_provider_mode.lower() == "live"
         and settings.autodl_enable_real_create
+    )
+
+
+def _uses_real_huawei_billing(provider: str | None) -> bool:
+    settings = get_settings()
+    return (
+        provider == "huawei_cloud"
+        and settings.huawei_billing_enabled
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and HuaweiBillingClient(settings).configured
     )
 
 

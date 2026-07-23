@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import {
   createComputeSession,
   createPipelineJob,
@@ -7,6 +8,7 @@ import {
   getAutoDLWalletBalance,
   getComputeProviderStatus,
   getComputeSession,
+  getHuaweiWalletBalance,
   listComputeSkus,
   listTaskTemplates,
   powerOffComputeSession,
@@ -27,6 +29,7 @@ import { apiErrorMessage } from "@/api/client";
 import type { JobItem } from "@/types/api";
 import type {
   AutoDLWalletBalance,
+  HuaweiWalletBalance,
   ComputeChip,
   ComputeMarketProvider,
   ComputeProviderStatus,
@@ -116,6 +119,8 @@ export function TrainStudioPanel({
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
   const [autodlWallet, setAutoDLWallet] = useState<AutoDLWalletBalance | null>(null);
   const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
+  const [huaweiWallet, setHuaweiWallet] = useState<HuaweiWalletBalance | null>(null);
+  const [huaweiWalletError, setHuaweiWalletError] = useState<string | null>(null);
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
@@ -209,14 +214,24 @@ export function TrainStudioPanel({
   }, []);
 
   useEffect(() => {
-    if (form.marketProvider !== "autodl") return;
+    if (form.marketProvider !== "autodl" && form.marketProvider !== "huawei_cloud") return;
     void (async () => {
       try {
-        setAutoDLWallet(await getAutoDLWalletBalance());
-        setAutoDLWalletError(null);
+        if (form.marketProvider === "autodl") {
+          setAutoDLWallet(await getAutoDLWalletBalance());
+          setAutoDLWalletError(null);
+        } else {
+          setHuaweiWallet(await getHuaweiWalletBalance());
+          setHuaweiWalletError(null);
+        }
       } catch (err) {
-        setAutoDLWallet(null);
-        setAutoDLWalletError(apiErrorMessage(err));
+        if (form.marketProvider === "autodl") {
+          setAutoDLWallet(null);
+          setAutoDLWalletError(apiErrorMessage(err));
+        } else {
+          setHuaweiWallet(null);
+          setHuaweiWalletError(apiErrorMessage(err));
+        }
       }
     })();
   }, [form.marketProvider]);
@@ -486,12 +501,27 @@ export function TrainStudioPanel({
         setError("授权 AutoDL 账号真实余额不足，无法创建实例。");
         return;
       }
+      if (form.marketProvider === "huawei_cloud" && quote.enough_balance === false) {
+        setWarnings(quote.warnings);
+        setError("华为云账号真实可用余额不足，无法创建训练任务。");
+        return;
+      }
       if (
         form.marketProvider === "autodl" &&
         !window.confirm(
           `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
             `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
             "实际费用以 AutoDL 账单为准，是否继续？",
+        )
+      ) {
+        return;
+      }
+      if (
+        form.marketProvider === "huawei_cloud" &&
+        !window.confirm(
+          `将创建真实华为云 ModelArts ${computeChipLabel(form.marketProvider, form.computeChip)} 训练任务，` +
+            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+            "实际费用以华为云账单为准，是否继续？",
         )
       ) {
         return;
@@ -506,6 +536,9 @@ export function TrainStudioPanel({
       if (form.marketProvider === "autodl") {
         setAutoDLWallet(await getAutoDLWalletBalance());
         setAutoDLWalletError(null);
+      } else if (form.marketProvider === "huawei_cloud") {
+        setHuaweiWallet(await getHuaweiWalletBalance());
+        setHuaweiWalletError(null);
       }
       setWarnings(quote.warnings);
     } catch (err) {
@@ -550,6 +583,13 @@ export function TrainStudioPanel({
         } catch (err) {
           setAutoDLWalletError(apiErrorMessage(err));
         }
+      } else if (computeSession.provider === 'huawei_cloud') {
+        try {
+          setHuaweiWallet(await getHuaweiWalletBalance());
+          setHuaweiWalletError(null);
+        } catch (err) {
+          setHuaweiWalletError(apiErrorMessage(err));
+        }
       }
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -570,6 +610,18 @@ export function TrainStudioPanel({
     } catch (err) {
       setAutoDLWallet(null);
       setAutoDLWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function refreshHuaweiWallet() {
+    setBusy('refresh-huawei-wallet');
+    setHuaweiWalletError(null);
+    try {
+      setHuaweiWallet(await getHuaweiWalletBalance());
+    } catch (err) {
+      setHuaweiWallet(null);
+      setHuaweiWalletError(apiErrorMessage(err));
     } finally {
       setBusy(null);
     }
@@ -721,6 +773,43 @@ export function TrainStudioPanel({
                         label: version.label,
                       }))}
                     />
+                  ) : form.marketProvider === "huawei_cloud" ? (
+                    <>
+                      <span className="text-muted-foreground">
+                        华为云真实可用余额：{" "}
+                        {huaweiWallet ? formatMilliCny(huaweiWallet.available_milli_cny) : "--"}
+                        {huaweiWallet?.bonus_balance_milli_cny
+                          ? ` / 奖励金：${formatMilliCny(huaweiWallet.bonus_balance_milli_cny)}`
+                          : ""}
+                      </span>
+                      {huaweiWallet && huaweiWallet.debt_milli_cny > 0 ? (
+                        <div className="w-full text-xs text-destructive">
+                          当前欠款：{formatMilliCny(huaweiWallet.debt_milli_cny)}
+                        </div>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          type="button"
+                          onClick={() => void refreshHuaweiWallet()}
+                          disabled={busy === "refresh-huawei-wallet"}
+                        >
+                          <RefreshCw className="size-4" />
+                          {busy === "refresh-huawei-wallet" ? "刷新中" : "刷新余额"}
+                        </Button>
+                        <Button variant="secondary" size="default" asChild>
+                          <a
+                            href={huaweiWallet?.recharge_url ?? "https://account.huaweicloud.com/usercenter/"}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <ExternalLink className="size-4" />
+                            前往华为云充值
+                          </a>
+                        </Button>
+                      </div>
+                    </>
                   ) : (
                     <Input
                       placeholder={project?.versionsLoading ? t("versionsLoading") : "v1 / optional"}
@@ -1056,6 +1145,9 @@ export function TrainStudioPanel({
                 </div>
                 {form.marketProvider === "autodl" && autodlWalletError ? (
                   <div className="mt-2 text-xs text-destructive">{autodlWalletError}</div>
+                ) : null}
+                {form.marketProvider === "huawei_cloud" && huaweiWalletError ? (
+                  <div className="mt-2 text-xs text-destructive">{huaweiWalletError}</div>
                 ) : null}
                 <div className="mt-2 text-xs text-muted-foreground">
                   {form.marketProvider === "autodl"
