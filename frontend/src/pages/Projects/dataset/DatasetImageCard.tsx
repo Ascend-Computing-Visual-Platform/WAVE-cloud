@@ -2,6 +2,7 @@ import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 import { DatasetAnnotationThumb } from "./DatasetAnnotationThumb";
 
@@ -52,34 +53,12 @@ export const DatasetImageCard = memo(function DatasetImageCard({
         </button>
 
         <div className="m3-dataset-image-thumb">
-          <div className="m3-dataset-checkbox-btn absolute -right-0.5 -top-0.5 z-30">
-            <label className="flex cursor-pointer items-center" aria-label={t("datasetPage.selectImage", { name: image.name })}>
-              <span
-                className={cn(
-                  "group relative flex size-6 items-center justify-center overflow-hidden rounded-md bg-[var(--surface-container)] shadow-sm transition hover:bg-[var(--state-hover)]",
-                  selected && "border-primary bg-primary/10",
-                )}
-              >
-                <i
-                  className={cn(
-                    "far fa-check pointer-events-none text-xs",
-                    selected ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
-                  )}
-                  aria-hidden
-                />
-                <input
-                  type="checkbox"
-                  className="absolute inset-0 m-0 size-6 cursor-pointer opacity-0"
-                  checked={selected}
-                  aria-checked={selected}
-                  onChange={(e) => {
-                    e.stopPropagation();
-                    onToggleSelect();
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </span>
-            </label>
+          <div className="absolute right-1 top-1 z-30" onClick={(e) => e.stopPropagation()}>
+            <Checkbox
+              checked={selected}
+              onCheckedChange={() => onToggleSelect()}
+              aria-label={t("datasetPage.selectImage", { name: image.name })}
+            />
           </div>
 
           <DatasetAnnotationThumb
