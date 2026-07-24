@@ -88,23 +88,22 @@ export function WorkspaceDatasourcesTab() {
 
   return (
     <div className={settingsPageClass}>
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
-          <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0">
-            <i className="far fa-plus" aria-hidden />
-            {t("datasourcesAdd")}
-          </Button>
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0">
+          <i className="far fa-plus" aria-hidden />
+          {t("datasourcesAdd")}
+        </Button>
+      </div>
+      {loading ? (
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
         </div>
-        {loading ? (
-          <div className="flex flex-col gap-3">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : sources.length === 0 ? (
-          <EmptyState title={t("datasourcesEmpty")} description={t("datasourcesEmptyDesc")} />
-        ) : (
-          <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
+      ) : sources.length === 0 ? (
+        <EmptyState title={t("datasourcesEmpty")} description={t("datasourcesEmptyDesc")} />
+      ) : (
+        <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -161,7 +160,6 @@ export function WorkspaceDatasourcesTab() {
             </Table>
           </div>
         )}
-      </div>
     </div>
   );
 }

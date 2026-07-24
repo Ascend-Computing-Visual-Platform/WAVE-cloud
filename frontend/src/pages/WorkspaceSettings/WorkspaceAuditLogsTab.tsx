@@ -52,8 +52,7 @@ export function WorkspaceAuditLogsTab() {
 
   return (
     <div className={settingsPageClass}>
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
+      <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
           <Table>
             <TableHeader>
               <TableRow>
@@ -104,7 +103,6 @@ export function WorkspaceAuditLogsTab() {
             </TableBody>
           </Table>
         </div>
-      </div>
     </div>
   );
 }
