@@ -248,10 +248,7 @@ export function VersionDetailView({
           <div className="flex items-center justify-between gap-3">
             <SectionHeader
               title={
-                <>
-                  <span className="text-xl font-medium">{version.image_count}</span>{" "}
-                  <span className="text-base font-normal">{t("versionDetail.imageCount", { count: version.image_count })}</span>
-                </>
+                <span className="text-base font-normal">{t("versionDetail.imageCount", { count: version.image_count })}</span>
               }
             />
             <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
