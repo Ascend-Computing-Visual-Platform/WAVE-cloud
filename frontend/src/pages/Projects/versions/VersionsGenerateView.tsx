@@ -640,6 +640,7 @@ export function VersionsGenerateView({
                     </Button>
                   </div>
                 </VersionWizardSection>
+              </div>
             ) : selectedVersion ? (
               <VersionDetailView
                 key={selectedVersion.id}
