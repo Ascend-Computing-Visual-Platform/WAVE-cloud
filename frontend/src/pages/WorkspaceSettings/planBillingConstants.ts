@@ -1,5 +1,5 @@
 export const settingsPageClass = "w-full px-6 pt-1 pb-10 md:px-8";
-export const sectionClass = "flex flex-col";
+export const sectionClass = "flex flex-col mb-10";
 export const sectionTitleClass =
   "text-base font-semibold text-foreground mb-3";
 export const settingsRowClass =
