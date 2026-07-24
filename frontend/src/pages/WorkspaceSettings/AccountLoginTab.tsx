@@ -4,7 +4,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
@@ -96,9 +95,9 @@ export function AccountLoginTab() {
           <p className="mt-1 text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
         </div>
       </div>
-      <Card>
-        <CardContent className="flex flex-col gap-6">
-          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container)]  p-4 md:px-5">
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex flex-col gap-6">
+          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-4 md:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {avatarUrl ? (
                 <img
@@ -167,8 +166,8 @@ export function AccountLoginTab() {
               </label>
             </div>
           </section>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
       <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />

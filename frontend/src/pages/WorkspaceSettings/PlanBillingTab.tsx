@@ -6,7 +6,6 @@ import {
   patchWorkspaceTier,
 } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlanTierSection } from "./PlanTierSection";
 import { BillingSettingsSection } from "./BillingSettingsSection";
@@ -64,13 +63,10 @@ export function WorkspacePlanBillingTab() {
 
   return (
     <div className={settingsPageClass}>
-      <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("planBilling")}</h2>
-          <p className="text-sm text-muted-foreground">{t("planBillingDesc")}</p>
-        </CardHeader>
-
-        <CardContent className="flex flex-col gap-8">
+      <h2 className="text-base font-semibold text-foreground mb-1">{t("planBilling")}</h2>
+      <p className="text-sm text-muted-foreground mb-4">{t("planBillingDesc")}</p>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex flex-col gap-8">
           <PlanTierSection
             planName={planName}
             planTier={planTier}
@@ -79,8 +75,8 @@ export function WorkspacePlanBillingTab() {
             onChangePlan={onTogglePlan}
           />
           <BillingSettingsSection />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

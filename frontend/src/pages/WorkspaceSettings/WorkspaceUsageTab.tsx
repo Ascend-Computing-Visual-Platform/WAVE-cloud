@@ -5,7 +5,6 @@ import { getWorkspaceUsage } from "@/api/workspaces";
 import type { WorkspaceUsage } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
@@ -55,7 +54,6 @@ export function WorkspaceUsageTab() {
 
   return (
     <div className={settingsPageClass}>
-
       <div className="flex flex-col gap-6">
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {loading ? (
@@ -86,57 +84,57 @@ export function WorkspaceUsageTab() {
           )}
         </section>
 
-        <Card>
-          <CardHeader>
-            <h2 className="text-lg font-semibold text-foreground">{t("usage")}</h2>
-            <p className="text-sm text-muted-foreground">{t("usageDesc")}</p>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{t("usageCreditsMonthly")}</span>
-                <span className="font-medium text-foreground">{used} / {limit}</span>
+        <div>
+          <h2 className="text-base font-semibold text-foreground mb-4">{t("usage")}</h2>
+          <p className="text-sm text-muted-foreground mb-4">{t("usageDesc")}</p>
+          <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">{t("usageCreditsMonthly")}</span>
+                  <span className="font-medium text-foreground">{used} / {limit}</span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-container-high)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--color-brand)] transition-all duration-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                {usage?.reset_label && (
+                  <p className="text-xs text-muted-foreground">{usage.reset_label}</p>
+                )}
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-container-high)]">
-                <div
-                  className="h-full rounded-full bg-[var(--color-brand)] transition-all duration-500"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              {usage?.reset_label && (
-                <p className="text-xs text-muted-foreground">{usage.reset_label}</p>
-              )}
-            </div>
 
-            <div className="mt-4 overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--divider)] bg-[var(--surface-container)]">
-                    <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCategory")}</th>
-                    <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageUsage")}</th>
-                    <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCredits")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {breakdownRows.map((row) => (
-                    <tr key={row.label} className="border-b border-[var(--divider)] last:border-0">
-                      <td className="px-4 py-2.5 text-foreground">{row.label}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{row.usage}</td>
-                      <td className="px-4 py-2.5 font-mono text-foreground">{row.credits}</td>
+              <div className="mt-4 overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--divider)] bg-[var(--surface-container)]">
+                      <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCategory")}</th>
+                      <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageUsage")}</th>
+                      <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCredits")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {breakdownRows.map((row) => (
+                      <tr key={row.label} className="border-b border-[var(--divider)] last:border-0">
+                        <td className="px-4 py-2.5 text-foreground">{row.label}</td>
+                        <td className="px-4 py-2.5 text-muted-foreground">{row.usage}</td>
+                        <td className="px-4 py-2.5 font-mono text-foreground">{row.credits}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" asChild>
-              <Link to="/workspace-settings/plan">
-                <i className="far fa-credit-card" aria-hidden />
-                {t("usageManagePlan")}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+              <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" asChild>
+                <Link to="/workspace-settings/plan">
+                  <i className="far fa-credit-card" aria-hidden />
+                  {t("usageManagePlan")}
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
