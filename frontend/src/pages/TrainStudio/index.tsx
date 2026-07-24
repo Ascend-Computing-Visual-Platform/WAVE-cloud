@@ -1523,13 +1523,15 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+    <div className="min-w-0">
       <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
         <i className={`fa-solid ${icon} text-primary`} />
         {title}
       </h2>
-      {children}
-    </section>
+      <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        {children}
+      </section>
+    </div>
   );
 }
 

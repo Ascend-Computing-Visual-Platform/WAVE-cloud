@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { createDeployKey, listDeployKeys } from "@/api/deploy";
 import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import type { DeployTab } from "./deployConfig";
@@ -150,7 +149,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
 
   return (
     <div className="flex flex-col gap-6">
-      <Card padding={false} className="overflow-hidden">
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none overflow-hidden">
         <div className="relative flex flex-col">
           <div className="absolute right-4 top-4 flex items-center gap-2 text-xs text-muted-foreground">
             <span>{t("overview.hourlyUpdate")}</span>
@@ -171,9 +170,9 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             <span className="text-xs text-muted-foreground">{t("overview.noData")}</span>
           </div>
         </div>
-      </Card>
+      </div>
 
-      <Card className="deploy-help-banner relative overflow-hidden bg-primary/5">
+      <div className="deploy-help-banner rounded-xl border border-white/[0.06] p-5 shadow-none relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
           <span className="text-sm font-medium text-muted-foreground">
             {t("overview.helpBanner")}
@@ -185,7 +184,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
             </Link>
           </Button>
         </div>
-      </Card>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {DEPLOY_TYPE_CARDS.map((item) => (
