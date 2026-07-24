@@ -55,7 +55,7 @@ export function WorkspacePlanBillingTab() {
 
   if (!wsSlug) {
     return (
-    <div className={`${settingsPageClass} flex flex-col gap-10`}>
+    <div className={settingsPageClass}>
         <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
       </div>
     );
