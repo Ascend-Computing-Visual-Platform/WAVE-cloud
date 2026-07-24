@@ -79,7 +79,7 @@
   "switchPlanFailed": "切换套餐失败",
   "userAccount": "用户账户",
   "loginSecurity": "登录与安全",
-  "workspaceSection": "工作区",
+  "workspaceSection": "工作区设置",
   "noWorkspaces": "暂无工作区",
   "usage": "用量",
   "usageDesc": "积分在每次推理、训练任务和活跃部署时消耗。每月积分在每月 1 日重置。",

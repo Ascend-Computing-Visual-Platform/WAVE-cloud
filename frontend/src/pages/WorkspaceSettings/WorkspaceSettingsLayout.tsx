@@ -39,7 +39,7 @@ export function WorkspaceSettingsLayout() {
       <ScrollAreaFill className="h-full min-h-0 bg-[var(--surface-container-low)] p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <h2 className={settingsNavHeadingClass}>工作区设置</h2>
+            <h2 className={settingsNavHeadingClass}>{t("workspaceSection")}</h2>
           </div>
 
           {activeSlug ? (
