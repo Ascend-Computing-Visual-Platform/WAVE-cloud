@@ -385,7 +385,7 @@ export function DatasetAnalyticsView({
 
   if (loading) {
     return (
-      <div className="flex flex-col gapt-2 px-6 pb-6 pt-2 px-6 pb-6">
+      <div className="flex flex-col gap-6 p-6">
         <div className="flex items-center justify-between">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-9 w-32" />
@@ -446,7 +446,7 @@ export function DatasetAnalyticsView({
         }
       />
 
-      <div className="flex flex-col gapt-2 px-6 pb-6 pt-2 px-6 pb-6">
+      <div className="flex flex-col gap-6 p-6">
         <div className="flex flex-row flex-wrap gap-3">
           <StatCard title={t("analytics.numberOfImages")} value={data.imageCount}>
             <StatRow icon="far fa-circle-check text-green-500" text={`${data.missingAnnotations} ${t("analytics.missingAnnotations")}`} />
@@ -465,7 +465,7 @@ export function DatasetAnalyticsView({
           </StatCard>
         </div>
 
-        <h2 className="text-base font-semibold text-foreground mb-4">{t("analytics.classes")}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.classes")}</h2>
         <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
           <div className="flex justify-end gap-2 mb-4">
             <Button variant="outline" size="sm" onClick={() => {
@@ -517,7 +517,7 @@ export function DatasetAnalyticsView({
           </div>
         </div>
 
-        <h2 className="text-base font-semibold text-foreground mb-4">{t("analytics.dimensionInsights")}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.dimensionInsights")}</h2>
         <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
           <div className="flex justify-end mb-4">
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
@@ -609,7 +609,7 @@ export function DatasetAnalyticsView({
           </div>
         </div>
 
-        <h2 className="text-base font-semibold text-foreground mb-4">{t("analytics.annotationHeatmap")}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.annotationHeatmap")}</h2>
         <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
           <div className="flex justify-end mb-4">
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
@@ -703,7 +703,7 @@ export function DatasetAnalyticsView({
           </div>
         </div>
 
-        <h2 className="text-base font-semibold text-foreground mb-4">{t("analytics.histogramOfObjectCount")}</h2>
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.histogramOfObjectCount")}</h2>
         <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
           <div className="flex justify-end mb-4">
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
