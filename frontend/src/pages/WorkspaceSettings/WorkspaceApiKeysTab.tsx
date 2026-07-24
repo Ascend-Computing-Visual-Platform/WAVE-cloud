@@ -149,63 +149,65 @@ export function WorkspaceApiKeysTab() {
   return (
     <div className={settingsPageClass}>
       {/* Private API Keys */}
-      <h2 className="text-base font-semibold text-foreground mb-4">{t("apiKeysPrivateLabel")}</h2>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <p
-              className="text-sm text-muted-foreground"
-              dangerouslySetInnerHTML={{ __html: t("apiKeysPrivateDesc") }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5 shrink-0 self-end"
-              disabled={generating}
-              onClick={() => void onGenerate()}
-            >
-              <i className="fa-regular fa-plus" aria-hidden />
-              {generating ? t("apiKeyGenerating") : t("apiKeyGenerate")}
-            </Button>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">{t("apiKeysPrivateLabel")}</h2>
+          <p
+            className="mt-1 text-sm text-muted-foreground"
+            dangerouslySetInnerHTML={{ __html: t("apiKeysPrivateDesc") }}
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5 shrink-0"
+          disabled={generating}
+          onClick={() => void onGenerate()}
+        >
+          <i className="fa-regular fa-plus" aria-hidden />
+          {generating ? t("apiKeyGenerating") : t("apiKeyGenerate")}
+        </Button>
+      </div>
 
-          <div className="flex items-start gap-2 rounded-lg border border-[var(--outline-variant)] p-4">
-            <p className="text-sm font-semibold text-foreground">
-              <i className="far fa-lock-keyhole mr-1.5" aria-hidden />
-              {t("apiKeysEnterpriseTitle")}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("apiKeysEnterpriseDesc")}
-            </p>
-            <Button type="button" variant="outline" size="sm" className="gap-2 shrink-0">
-              {t("apiKeysTalkToSales")} <i className="far fa-arrow-up-right" aria-hidden />
-            </Button>
-          </div>
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--outline-variant)] p-4 mb-6">
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-foreground">
+            <i className="far fa-lock-keyhole mr-1.5" aria-hidden />
+            {t("apiKeysEnterpriseTitle")}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("apiKeysEnterpriseDesc")}
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="sm" className="gap-2 shrink-0">
+          {t("apiKeysTalkToSales")} <i className="far fa-arrow-up-right" aria-hidden />
+        </Button>
+      </div>
 
-          <div className="w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-48">{tc("name")}</TableHead>
-                  <TableHead>{t("apiKeyValue")}</TableHead>
-                  <TableHead className="w-1" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading
-                  ? Array.from({ length: 3 }).map((_, i) => (
-                      <TableRow key={i}>
-                        <TableCell><Skeleton className="h-10 w-40" /></TableCell>
-                        <TableCell><Skeleton className="h-10 w-60" /></TableCell>
-                        <TableCell><Skeleton className="h-10 w-20" /></TableCell>
-                      </TableRow>
-                    ))
-                  : keys.length === 0
-                    ? (
-                      <TableRow>
-                        <TableCell colSpan={3}>
-                          <EmptyState
+      <div className="w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)] mb-6">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="min-w-48">{tc("name")}</TableHead>
+              <TableHead>{t("apiKeyValue")}</TableHead>
+              <TableHead className="w-1" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-10 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-10 w-60" /></TableCell>
+                    <TableCell><Skeleton className="h-10 w-20" /></TableCell>
+                  </TableRow>
+                ))
+              : keys.length === 0
+                ? (
+                  <TableRow>
+                    <TableCell colSpan={3}>
+                      <EmptyState
                             title={t("apiKeyNoKeys")}
                             description={t("apiKeyNoKeysDesc")}
                           />
@@ -313,8 +315,6 @@ export function WorkspaceApiKeysTab() {
               </TableBody>
             </Table>
           </div>
-        </div>
-      </div>
 
       {/* Publishable API Key */}
       <h2 className="text-base font-semibold text-foreground mb-4">{t("apiKeysPublishableLabel")}</h2>
