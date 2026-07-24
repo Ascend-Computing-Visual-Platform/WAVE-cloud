@@ -180,6 +180,8 @@
   "auditActionRegenerateApiKey": "重新生成了 API 密钥",
   "teams": "团队",
   "teamsDesc": "按团队组织成员并管理项目权限。",
+  "rolesDesc": "自定义角色以精细控制成员权限。",
+  "accountDesc": "管理账户信息与登录方式。",
   "newTeamPlaceholder": "新团队名称",
   "createTeam": "创建团队",
   "teamCreated": "团队已创建",

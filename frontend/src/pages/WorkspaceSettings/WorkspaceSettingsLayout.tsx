@@ -34,6 +34,23 @@ export function WorkspaceSettingsLayout() {
     return link ? t(link.workspaceLabelKey) : "";
   }, [location.pathname, t]);
 
+  const currentTabDesc = useMemo(() => {
+    const path = location.pathname.replace("/workspace-settings/", "");
+    const descKey = ({
+      plan: "planBillingDesc",
+      usage: "usageDesc",
+      "audit-logs": "auditLogsDesc",
+      members: "membersDesc",
+      api: "apiKeysDesc",
+      datasources: "datasourcesDesc",
+      trash: "trashDesc",
+      teams: "teamsDesc",
+      roles: "rolesDesc",
+      account: "accountDesc",
+    } as Record<string, string>)[path];
+    return descKey ? t(descKey) : "";
+  }, [location.pathname, t]);
+
   return (
     <div className="grid h-full min-h-0 w-full flex-1 grid-cols-[16rem_1fr] overflow-hidden bg-background">
       <ScrollAreaFill className="h-full min-h-0 bg-[var(--surface-container-low)] p-4">
@@ -70,7 +87,7 @@ export function WorkspaceSettingsLayout() {
                 </Link>
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-foreground">{currentTabLabel}</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">{t("settingsTitle", { name: activeSlug })}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{currentTabDesc}</p>
                 </div>
               </div>
             </div>
