@@ -14,7 +14,7 @@ export function BillingSettingsSection() {
 
   return (
     <section className={sectionClass}>
-      <h3 className={sectionTitleClass}>{t("billing")}</h3>
+      <h2 className={sectionTitleClass}>{t("billing")}</h2>
       <div className={settingsRowClass}>
         <SettingsRowIcon>
           <i className="fa-solid fa-credit-card" />
