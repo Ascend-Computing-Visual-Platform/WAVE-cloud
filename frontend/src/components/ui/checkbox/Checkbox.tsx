@@ -31,7 +31,7 @@ function Checkbox({
         )}
       />
       <CheckboxPrimitive.Indicator className="relative z-10 flex items-center justify-center">
-        <CheckIcon className="size-3.5 stroke-[3] text-primary-foreground" />
+        <CheckIcon className="size-3.5 text-primary-foreground" strokeWidth={2.5} />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )
