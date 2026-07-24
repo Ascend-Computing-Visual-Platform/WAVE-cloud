@@ -88,7 +88,6 @@ export function WorkspaceDatasourcesTab() {
 
   return (
     <div className={settingsPageClass}>
-      <p className="text-sm text-muted-foreground mb-4">{t("datasourcesDesc")}</p>
       <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0">
