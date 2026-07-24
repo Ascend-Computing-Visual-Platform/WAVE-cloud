@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { createCustomRole, listCustomRoles, type CustomRoleItem } from "@/api/roles";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,12 +68,10 @@ export function WorkspaceRolesTab() {
   return (
     <div className={settingsPageClass}>
 
-      <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("customRolesTitle")}</h2>
-          <p className="text-sm text-muted-foreground">{t("customRolesDesc")}</p>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("customRolesTitle")}</h2>
+      <p className="text-sm text-muted-foreground">{t("customRolesDesc")}</p>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex flex-col gap-6">
           <div className="flex flex-wrap items-end gap-3">
             <Input
               className="min-w-[12rem] flex-1"
@@ -92,7 +89,7 @@ export function WorkspaceRolesTab() {
           ) : roles.length === 0 ? (
             <EmptyState title={t("noCustomRoles")} description={t("noCustomRolesDesc")} />
           ) : (
-            <ul className="divide-y divide-[var(--divider)] rounded-lg bg-[var(--surface-container)]">
+            <ul className="divide-y divide-[var(--divider)] rounded-lg">
               {roles.map((r) => (
                 <li key={r.id} className="px-4 py-3">
                   <p className="font-medium text-foreground">{r.name}</p>
@@ -103,8 +100,8 @@ export function WorkspaceRolesTab() {
               ))}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

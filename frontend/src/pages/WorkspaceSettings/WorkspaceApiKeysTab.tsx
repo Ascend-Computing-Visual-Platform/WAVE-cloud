@@ -12,7 +12,6 @@ import {
 import type { WorkspaceApiKey } from "@/types/workspace";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -160,14 +159,10 @@ export function WorkspaceApiKeysTab() {
 
   return (
     <div className={settingsPageClass}>
-
-      <Card className="!gap-8">
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("apiKeys")}</h2>
-          <p className="text-sm text-muted-foreground">{t("apiKeysDesc")}</p>
-        </CardHeader>
-
-        <CardContent className="flex flex-col gap-8">
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("apiKeys")}</h2>
+      <p className="text-sm text-muted-foreground mb-6">{t("apiKeysDesc")}</p>
+      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex flex-col gap-8">
           {/* ── Private API Keys ── */}
           <section className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -194,7 +189,7 @@ export function WorkspaceApiKeysTab() {
             </div>
 
             {/* Enterprise upsell banner */}
-            <div className="flex flex-col items-start gap-2 rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4">
+            <div className="flex flex-col items-start gap-2 rounded-lg border border-[var(--outline-variant)] p-4">
               <p className="text-sm font-semibold text-foreground">
                 <i className="far fa-lock-keyhole mr-1.5" aria-hidden />
                 {t("apiKeysEnterpriseTitle")}
@@ -397,8 +392,8 @@ export function WorkspaceApiKeysTab() {
               </Button>
             </div>
           </section>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
