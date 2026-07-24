@@ -295,13 +295,12 @@ export function VersionsGenerateView({
 
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 sm:pt-6 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-56" aria-label={t("versionsPage.versionList")}>
-            <div className="flex flex-col gap-1 rounded-xl bg-[var(--surface-container)] p-1.5">
-                {versionsLoading ? (
-                  <p className="p-4 text-sm text-muted-foreground">...</p>
-                ) : versions.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">{t("versionsPage.noVersionsYet")}</p>
-                ) : (
-                  <div className="flex flex-col gap-0.5">
+              {versionsLoading ? (
+                <p className="p-4 text-sm text-muted-foreground">...</p>
+              ) : versions.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">{t("versionsPage.noVersionsYet")}</p>
+              ) : (
+                <div className="flex flex-col gap-0.5">
                     {versions.map((ver) => {
                       const selected = ver.id === selectedVersionId && !showWizard;
                       return (
@@ -344,7 +343,6 @@ export function VersionsGenerateView({
                     })}
                   </div>
                 )}
-            </div>
 
             <Button variant="secondary" size="toolbar" className="mt-3 w-full gap-2" onClick={handleShowWizard}>
               <i className="fas fa-plus" aria-hidden />
