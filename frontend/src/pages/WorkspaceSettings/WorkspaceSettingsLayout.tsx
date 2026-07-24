@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const settingsNavHeadingClass =
-  "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
+  "px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
 
 function settingsNavClass(selected: boolean) {
   return cn(
@@ -39,7 +39,7 @@ export function WorkspaceSettingsLayout() {
       <ScrollAreaFill className="h-full min-h-0 bg-[var(--surface-container-low)] p-4">
         <nav className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <h2 className={settingsNavHeadingClass}>{t("workspaceSection")}</h2>
+            <h2 className={settingsNavHeadingClass}>工作区设置</h2>
           </div>
 
           {activeSlug ? (
