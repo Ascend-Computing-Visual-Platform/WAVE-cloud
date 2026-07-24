@@ -1,7 +1,7 @@
 export const settingsPageClass = "w-full px-6 pt-1 pb-10 md:px-8";
-export const sectionClass = "flex flex-col gap-4";
+export const sectionClass = "flex flex-col";
 export const sectionTitleClass =
-  "text-base font-semibold text-foreground mb-4";
+  "text-base font-semibold text-foreground mb-3";
 export const settingsRowClass =
   "flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none";
 export const settingsRowTitleClass = "text-[0.9375rem] font-semibold text-foreground";
