@@ -169,7 +169,7 @@ export function VersionDetailView({
 
   return (
     <>
-      <Card padding={false} className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
+      <Card padding={false} className="overflow-hidden">
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 p-5">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex min-w-0 items-center gap-2">
