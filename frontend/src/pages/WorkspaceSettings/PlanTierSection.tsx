@@ -88,7 +88,7 @@ export function PlanTierSection({
         </div>
       </section>
 
-      <section className={sectionClass} id="prepaid-credits">
+      <section className="flex flex-col gap-4" id="prepaid-credits">
         <h2 className={sectionTitleClass}>{t("purchaseAdditionalCredits")}</h2>
 
         <div className={cn(settingsRowClass, "flex-col items-stretch")}>
