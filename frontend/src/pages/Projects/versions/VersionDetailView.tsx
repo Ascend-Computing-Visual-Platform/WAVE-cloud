@@ -15,6 +15,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -162,12 +169,12 @@ export function VersionDetailView({
 
   return (
     <>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
-        <div className="flex flex-wrap items-start justify-between gap-4 p-5">
+      <Card padding={false} className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 p-5">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex min-w-0 items-center gap-2">
               <Badge variant="default" className="font-mono">v{version.version_num}</Badge>
-              <h2 className="truncate text-xl font-semibold">{version.name}</h2>
+              <CardTitle className="truncate text-xl">{version.name}</CardTitle>
             </div>
             <p className="text-sm text-muted-foreground">
               {formatDate(version.created_at)}
@@ -179,7 +186,7 @@ export function VersionDetailView({
               ) : null}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <CardFooter className="m-0 flex w-auto flex-wrap gap-2 p-0">
             <Button variant="secondary" size="toolbar" className="gap-1.5" asChild>
               <a href={`/api/workspaces/${workspaceSlug}/projects/${projectSlug}/versions/${version.id}/export`}>
                 <i className="far fa-download" aria-hidden />
@@ -212,10 +219,10 @@ export function VersionDetailView({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
+          </CardFooter>
+        </CardHeader>
 
-        <div className="flex flex-col gap-0 p-0">
+        <CardContent className="flex flex-col gap-0 p-0">
           <div className="p-8">
             <EmptyState
               title={t("versionDetail.noModels")}
@@ -348,7 +355,8 @@ export function VersionDetailView({
               </dl>
             )}
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
       <AlertDialog open={renameOpen} onOpenChange={setRenameOpen}>
         <AlertDialogContent>
