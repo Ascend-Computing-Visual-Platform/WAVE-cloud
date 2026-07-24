@@ -354,8 +354,8 @@ export function VersionsGenerateView({
 
           <div className="min-w-0 flex-1">
             {showWizard ? (
-              <div className="rounded-xl bg-[var(--surface-container)] p-5">
-                <div className="mb-5 flex items-center gap-2">
+              <div className="flex flex-col gap-5">
+                <div className="flex items-center gap-2">
                   <h2 className="text-lg font-semibold">{t("versionsPage.createNewVersion")}</h2>
                   <Badge variant="secondary" className="gap-1.5">
                     <i className="far fa-coins" aria-hidden />
@@ -640,7 +640,6 @@ export function VersionsGenerateView({
                     </Button>
                   </div>
                 </VersionWizardSection>
-              </div>
             ) : selectedVersion ? (
               <VersionDetailView
                 key={selectedVersion.id}
