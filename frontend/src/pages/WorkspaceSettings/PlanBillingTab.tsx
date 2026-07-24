@@ -74,7 +74,6 @@ export function WorkspacePlanBillingTab() {
           />
           <BillingSettingsSection />
         </div>
-      </div>
     </div>
   );
 }
