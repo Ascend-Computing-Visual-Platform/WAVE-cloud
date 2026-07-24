@@ -1,4 +1,4 @@
-export const settingsPageClass = "w-full p-6 pb-10 md:px-8";
+export const settingsPageClass = "w-full px-6 pt-1 pb-10 md:px-8";
 export const sectionClass = "flex flex-col gap-4";
 export const sectionTitleClass =
   "text-base font-semibold text-foreground mb-4";
