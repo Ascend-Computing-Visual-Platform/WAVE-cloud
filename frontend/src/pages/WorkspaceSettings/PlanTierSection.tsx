@@ -33,9 +33,9 @@ export function PlanTierSection({
   return (
     <>
       <section className={sectionClass}>
-        <h3 className={sectionTitleClass}>{t("yourPlan")}</h3>
+        <h2 className={sectionTitleClass}>{t("yourPlan")}</h2>
 
-        <div className="flex flex-col gap-5 rounded-lg bg-[var(--surface-container-high)] p-5">
+        <div className="flex flex-col gap-5 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
           <div className="flex items-start gap-4">
             <SettingsRowIcon variant="primary" size="lg">
               <i className="fa-solid fa-globe" />
@@ -89,7 +89,7 @@ export function PlanTierSection({
       </section>
 
       <section className={sectionClass} id="prepaid-credits">
-        <h3 className={sectionTitleClass}>{t("purchaseAdditionalCredits")}</h3>
+        <h2 className={sectionTitleClass}>{t("purchaseAdditionalCredits")}</h2>
 
         <div className={cn(settingsRowClass, "flex-col items-stretch")}>
           <div className="flex w-full min-w-0 flex-wrap items-start gap-4">

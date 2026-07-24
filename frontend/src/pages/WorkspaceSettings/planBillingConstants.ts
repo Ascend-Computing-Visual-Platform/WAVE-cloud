@@ -1,9 +1,9 @@
 export const settingsPageClass = "w-full p-6 pb-10 md:px-8";
-export const sectionClass = "flex flex-col gap-3";
+export const sectionClass = "flex flex-col gap-4";
 export const sectionTitleClass =
-  "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+  "text-base font-semibold text-foreground mb-4";
 export const settingsRowClass =
-  "flex flex-wrap items-center gap-4 rounded-lg bg-[var(--surface-container)] p-4";
+  "flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none";
 export const settingsRowTitleClass = "text-[0.9375rem] font-semibold text-foreground";
 export const settingsRowDescClass = "mt-1 text-sm leading-normal text-muted-foreground";
 
