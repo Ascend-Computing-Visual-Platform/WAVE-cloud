@@ -175,9 +175,9 @@ export function WorkspaceMembersTab() {
         </div>
       </div>
 
-      <h2 className="text-base font-semibold text-foreground mb-4">{t("teamMembersWithAccess")}</h2>
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <div className="flex flex-wrap items-center justify-end gap-2 mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 className="text-base font-semibold text-foreground">{t("teamMembersWithAccess")}</h2>
+        <div className="flex items-center gap-2">
           <M3Select
             value={sortBy}
             onValueChange={(v) => setSortBy(v as "name" | "role")}
@@ -198,21 +198,21 @@ export function WorkspaceMembersTab() {
             ]}
           />
         </div>
-
-        {loading ? (
-          <Skeleton className="h-32 w-full" />
-        ) : sortedMembers.length === 0 ? (
-          <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
-        ) : (
-          <DataGrid
-            rows={sortedMembers}
-            columns={memberColumns}
-            getRowId={(row) => row.id}
-            autoHeight
-            hideFooter
-          />
-        )}
       </div>
+
+      {loading ? (
+        <Skeleton className="h-32 w-full" />
+      ) : sortedMembers.length === 0 ? (
+        <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
+      ) : (
+        <DataGrid
+          rows={sortedMembers}
+          columns={memberColumns}
+          getRowId={(row) => row.id}
+          autoHeight
+          hideFooter
+        />
+      )}
     </div>
   );
 }
