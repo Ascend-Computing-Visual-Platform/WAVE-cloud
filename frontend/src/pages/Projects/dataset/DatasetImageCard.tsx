@@ -1,6 +1,5 @@
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { ProjectImage } from "../shared/projectDatasetStore";
@@ -40,27 +39,7 @@ export const DatasetImageCard = memo(function DatasetImageCard({
           if (e.key === "Enter" || e.key === " ") onPreview();
         }}
       >
-        <button
-          type="button"
-          title={t("datasetPage.searchSimilar")}
-          className="m3-dataset-similar-btn absolute left-4 top-4 z-30 flex size-6 cursor-pointer items-center justify-center rounded-md bg-[var(--surface-container)] text-foreground transition hover:bg-[var(--state-hover)]"
-          onClick={(e) => {
-            e.stopPropagation();
-            toast.info(`${t("datasetPage.searchSimilar")} - 正在查找与 "${image.name}" 相似的图片...`);
-          }}
-        >
-          <i className="fas fa-search text-xs" aria-hidden />
-        </button>
-
         <div className="m3-dataset-image-thumb">
-          <div className="absolute right-1 top-1 z-30" onClick={(e) => e.stopPropagation()}>
-            <Checkbox
-              checked={selected}
-              onCheckedChange={() => onToggleSelect()}
-              aria-label={t("datasetPage.selectImage", { name: image.name })}
-            />
-          </div>
-
           <DatasetAnnotationThumb
             src={image.previewUrl}
             annotationData={annotationData}
@@ -75,6 +54,14 @@ export const DatasetImageCard = memo(function DatasetImageCard({
               <span className="m3-dataset-train-badge-label">{t("datasetPage.trainBadge")}</span>
             </div>
           ) : null}
+        </div>
+
+        <div className="absolute right-2 top-2 z-10" onClick={(e) => e.stopPropagation()}>
+          <Checkbox
+            checked={selected}
+            onCheckedChange={() => onToggleSelect()}
+            aria-label={t("datasetPage.selectImage", { name: image.name })}
+          />
         </div>
 
         <p
