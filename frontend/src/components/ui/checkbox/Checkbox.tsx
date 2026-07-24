@@ -2,7 +2,6 @@ import * as React from "react"
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { CheckIcon } from "lucide-react"
 
 function Checkbox({
   className,
@@ -31,7 +30,19 @@ function Checkbox({
         )}
       />
       <CheckboxPrimitive.Indicator className="relative z-10 flex items-center justify-center">
-        <CheckIcon className="size-3.5 text-primary-foreground" strokeWidth={2.5} />
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-primary-foreground"
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )
