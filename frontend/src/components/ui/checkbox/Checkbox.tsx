@@ -30,19 +30,10 @@ function Checkbox({
         )}
       />
       <CheckboxPrimitive.Indicator className="relative z-10 flex items-center justify-center">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-primary-foreground"
-        >
-          <path d="M20 6 9 17l-5-5" />
-        </svg>
+        <span
+          className="block size-[10px] rotate-45 border-b-2 border-r-2 border-primary-foreground translate-y-[-1px]"
+          aria-hidden
+        />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )
