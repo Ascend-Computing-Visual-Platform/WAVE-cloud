@@ -385,7 +385,7 @@ export function DatasetAnalyticsView({
 
   if (loading) {
     return (
-      <div className="flex flex-col gapx-6 pb-6 px-6 pb-6">
+      <div className="flex flex-col gapt-2 px-6 pb-6 pt-2 px-6 pb-6">
         <div className="flex items-center justify-between">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-9 w-32" />
@@ -446,7 +446,7 @@ export function DatasetAnalyticsView({
         }
       />
 
-      <div className="flex flex-col gapx-6 pb-6 px-6 pb-6">
+      <div className="flex flex-col gapt-2 px-6 pb-6 pt-2 px-6 pb-6">
         <div className="flex flex-row flex-wrap gap-3">
           <StatCard title={t("analytics.numberOfImages")} value={data.imageCount}>
             <StatRow icon="far fa-circle-check text-green-500" text={`${data.missingAnnotations} ${t("analytics.missingAnnotations")}`} />
