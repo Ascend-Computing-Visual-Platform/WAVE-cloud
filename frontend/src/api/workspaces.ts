@@ -300,6 +300,26 @@ export async function patchWorkspaceTier(
   );
 }
 
+export type WorkspaceTierConfigUpdate = {
+  copilot_llm_provider?: "external" | "local" | "none";
+  audit_log_enabled?: boolean;
+  audit_log_retention_days?: number;
+  audit_log_immutable?: boolean;
+  obs_sts_enabled?: boolean;
+  obs_sts_token_ttl_seconds?: number;
+  byok_kms_key_id?: string;
+  dedicated_queue_enabled?: boolean;
+};
+
+export async function patchWorkspaceTierConfig(
+  slug: string,
+  config: WorkspaceTierConfigUpdate,
+): Promise<WorkspaceTierSummary> {
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkspaceTierSummary>>(`/workspaces/${slug}/tier/config`, config),
+  );
+}
+
 export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
