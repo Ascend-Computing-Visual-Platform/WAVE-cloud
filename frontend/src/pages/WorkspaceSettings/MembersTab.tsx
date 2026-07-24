@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InviteRoleMenu } from "./InviteRoleMenu";
-import { displayMemberRole, inviteRoleLabel, settingsPageClass } from "./membersConstants";
+import { displayMemberRole, inviteRoleLabel } from "./membersConstants";
+import { settingsPageClass } from "./planBillingConstants";
 import type { WorkspaceMember } from "@/api/workspaces";
 import { useWorkspaceMembers } from "./useWorkspaceMembers";
 
@@ -119,7 +120,6 @@ export function WorkspaceMembersTab() {
 
   return (
     <div className={settingsPageClass}>
-      {/* INVITE SECTION */}
       <h2 className="text-base font-semibold text-foreground mb-4">{t("inviteTeamMembers")}</h2>
       <p className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
         <i className="far fa-envelope" aria-hidden />
@@ -175,7 +175,6 @@ export function WorkspaceMembersTab() {
         </div>
       </div>
 
-      {/* MEMBERS LIST */}
       <h2 className="text-base font-semibold text-foreground mb-4">{t("teamMembersWithAccess")}</h2>
       <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
         <div className="flex flex-wrap items-center justify-end gap-2 mb-4">

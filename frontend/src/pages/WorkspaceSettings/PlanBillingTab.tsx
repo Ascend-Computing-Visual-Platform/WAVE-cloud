@@ -55,7 +55,7 @@ export function WorkspacePlanBillingTab() {
 
   if (!wsSlug) {
     return (
-      <div className={settingsPageClass}>
+    <div className={`${settingsPageClass} flex flex-col gap-8`}>
         <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
       </div>
     );
@@ -63,17 +63,14 @@ export function WorkspacePlanBillingTab() {
 
   return (
     <div className={settingsPageClass}>
-      <h2 className="text-base font-semibold text-foreground mb-4">{t("planBilling")}</h2>
-      <div className="flex flex-col gap-6">
-        <PlanTierSection
-            planName={planName}
-            planTier={planTier}
-            selectedPack={selectedPack}
-            onSelectPack={setSelectedPack}
-            onChangePlan={onTogglePlan}
-          />
-          <BillingSettingsSection />
-        </div>
+      <PlanTierSection
+        planName={planName}
+        planTier={planTier}
+        selectedPack={selectedPack}
+        onSelectPack={setSelectedPack}
+        onChangePlan={onTogglePlan}
+      />
+      <BillingSettingsSection />
     </div>
   );
 }
