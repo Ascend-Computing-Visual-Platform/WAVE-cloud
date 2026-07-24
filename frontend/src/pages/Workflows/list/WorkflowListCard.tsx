@@ -148,8 +148,8 @@ export function WorkflowListCard({
   return (
     <div
       className={cn(
-        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
-        "hover:border-primary/30 hover:bg-[var(--state-hover)]",
+        "WorkflowListItem hasContextMenu group relative flex h-[217px] flex-col justify-between overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors",
+        "hover:border-white/[0.12]",
         selected && "border-primary/50 ring-1 ring-primary/30",
       )}
       data-workflow-id={workflow.id}
@@ -206,7 +206,7 @@ export function WorkflowListCard({
         />
       </div>
 
-      <div className="relative z-20 flex w-full flex-row items-center gap-2 border-t border-[var(--divider)] bg-card px-4 py-3 pointer-events-auto">
+      <div className="relative z-20 flex w-full flex-row items-center gap-2 border-t border-white/[0.06] bg-card px-4 py-3 pointer-events-auto">
         <div className="min-w-0 flex-1 overflow-hidden">
           <div
             className="line-clamp-2 text-sm font-medium text-foreground"
