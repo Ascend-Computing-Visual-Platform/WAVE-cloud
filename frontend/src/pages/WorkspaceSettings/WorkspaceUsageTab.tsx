@@ -85,7 +85,6 @@ export function WorkspaceUsageTab() {
         </section>
 
         <div>
-          <p className="text-sm text-muted-foreground mb-4">{t("usageDesc")}</p>
           <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">

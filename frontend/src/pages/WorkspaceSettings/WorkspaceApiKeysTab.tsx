@@ -148,8 +148,6 @@ export function WorkspaceApiKeysTab() {
 
   return (
     <div className={settingsPageClass}>
-      <p className="text-sm text-muted-foreground mb-6">{t("apiKeysDesc")}</p>
-
       {/* Private API Keys */}
       <h2 className="text-base font-semibold text-foreground mb-4">{t("apiKeysPrivateLabel")}</h2>
       <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
