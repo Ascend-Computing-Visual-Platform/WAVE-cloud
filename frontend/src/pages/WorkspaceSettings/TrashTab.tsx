@@ -260,11 +260,9 @@ export function WorkspaceTrashTab() {
 
   return (
     <div className={settingsPageClass}>
-      <p className="text-sm text-muted-foreground mb-1">
+      <p className="text-sm text-muted-foreground mb-4">
         {itemCount === 0 ? t("trashEmptyDesc") : t("trashItemCount", { count: itemCount })}
       </p>
-
-      <p className={cn(pe.body, "max-w-2xl text-sm text-muted-foreground mb-4")}>{t("trashDesc")}</p>
 
       <div className="flex flex-wrap items-center justify-end gap-4 mb-5">
         <div className="flex shrink-0 flex-wrap gap-2">
