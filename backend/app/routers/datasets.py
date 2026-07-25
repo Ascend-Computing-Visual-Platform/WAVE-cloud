@@ -92,6 +92,11 @@ class DatasetCreate(BaseModel):
     wave_project_id: int | None = None
 
 
+class DatasetPatch(BaseModel):
+    name: str | None = None
+    label_config: dict[str, Any] | None = None
+
+
 class AnnotationPayload(BaseModel):
     image_id: str
     width: int
@@ -253,6 +258,48 @@ def create_dataset(
 # ============================================================
 
 
+@router.patch("/{dataset_id}")
+def update_dataset(
+    dataset_id: str,
+    body: DatasetPatch,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    d = _resolve_dataset(db, dataset_id=dataset_id)
+    require_dataset_write(db, user, d)
+    if body.name is not None:
+        d.name = body.name.strip() or "Untitled dataset"
+    if body.label_config is not None:
+        d.label_config_json = json.dumps(body.label_config, ensure_ascii=False)
+    db.commit()
+    db.refresh(d)
+
+    label_config = None
+    if d.label_config_json:
+        try:
+            label_config = json.loads(d.label_config_json)
+        except json.JSONDecodeError:
+            label_config = None
+    cnt = db.execute(
+        select(func.count())
+        .select_from(DatasetImage)
+        .where(DatasetImage.dataset_id == d.id)
+    ).scalar_one()
+    return {
+        "ok": True,
+        "data": {
+            "id": d.id,
+            "name": d.name,
+            "image_count": int(cnt or 0),
+            "updated_at": (
+                d.updated_at.isoformat() if d.updated_at else d.created_at.isoformat()
+            ),
+            "wave_project_id": d.wave_project_id,
+            "label_config": label_config,
+        },
+    }
+
+
 @router.get("/{dataset_id}/browse")
 def browse_dataset(
     dataset_id: str,
@@ -409,6 +456,42 @@ def delete_dataset(
             "id": dataset_id,
             "deleted": True,
             "images_deleted": len(images),
+            "files_deleted": deleted_files,
+        },
+    }
+
+
+@router.delete("/{dataset_id}/images/{image_id}")
+def delete_image(
+    dataset_id: str,
+    image_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    d = _resolve_dataset(db, dataset_id=dataset_id)
+    require_dataset_write(db, user, d)
+    img = db.get(DatasetImage, image_id)
+    if not img or img.dataset_id != d.id:
+        raise HTTPException(status_code=404, detail="image not found")
+    deleted_files = delete_resource_files(
+        db,
+        owner=user,
+        resource_type="dataset_image",
+        resource_id=img.id,
+    )
+    task = db.execute(
+        select(AnnotationTask).where(AnnotationTask.image_id == img.id)
+    ).scalar_one_or_none()
+    if task:
+        db.delete(task)
+    db.delete(img)
+    db.commit()
+    return {
+        "ok": True,
+        "data": {
+            "id": image_id,
+            "dataset_id": dataset_id,
+            "deleted": True,
             "files_deleted": deleted_files,
         },
     }

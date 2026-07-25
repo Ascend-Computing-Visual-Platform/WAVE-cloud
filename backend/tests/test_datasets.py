@@ -68,6 +68,49 @@ def test_list_datasets_after_creation(
     assert datasets[0]["image_count"] == 0
 
 
+def test_update_dataset_owner_only(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Draft Dataset", "label_config": {"labels": ["old"]}},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+
+    updated = client.patch(
+        f"/api/datasets/{dataset_id}",
+        headers=auth_headers,
+        json={"name": "Reviewed Dataset", "label_config": {"labels": ["new"]}},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["data"]["name"] == "Reviewed Dataset"
+    assert updated.json()["data"]["label_config"] == {"labels": ["new"]}
+
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "dataset_editor2",
+            "password": "password1",
+            "display_name": "Editor 2",
+        },
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "dataset_editor2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    denied = client.patch(
+        f"/api/datasets/{dataset_id}",
+        headers=other_headers,
+        json={"name": "Stolen Dataset"},
+    )
+    assert denied.status_code == 403
+
+
 def test_list_images_empty(client: TestClient, auth_headers: dict[str, str]) -> None:
     """Test listing images in empty dataset."""
     # Create dataset
@@ -488,6 +531,89 @@ def test_delete_dataset_removes_images_files_and_resource_records(
         client.get(f"/api/datasets/{dataset_id}", headers=auth_headers).status_code
         == 404
     )
+
+
+def test_delete_image_removes_task_file_and_resource_record(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Image Delete"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+    upload_res = client.post(
+        f"/api/datasets/{dataset_id}/images",
+        headers=auth_headers,
+        files={"file": ("single.jpg", BytesIO(b"image bytes"), "image/jpeg")},
+    )
+    image_id = upload_res.json()["data"]["image_id"]
+
+    files_res = client.get(
+        f"/api/resource-files?resource_type=dataset_image&resource_id={image_id}",
+        headers=auth_headers,
+    )
+    files = files_res.json()["data"]
+    assert len(files) == 1
+    storage_key = files[0]["storage_key"]
+    assert (Path(os.environ["DATA_DIR"]) / storage_key).exists()
+
+    deleted = client.delete(
+        f"/api/datasets/{dataset_id}/images/{image_id}",
+        headers=auth_headers,
+    )
+    assert deleted.status_code == 200
+    assert deleted.json()["data"]["files_deleted"] == 1
+    assert not (Path(os.environ["DATA_DIR"]) / storage_key).exists()
+
+    images = client.get(f"/api/datasets/{dataset_id}/images", headers=auth_headers)
+    assert images.json()["data"] == []
+    tasks = client.get(f"/api/datasets/{dataset_id}/tasks", headers=auth_headers)
+    assert tasks.json()["data"] == []
+    files_after = client.get(
+        f"/api/resource-files?resource_type=dataset_image&resource_id={image_id}",
+        headers=auth_headers,
+    )
+    assert files_after.json()["data"] == []
+
+
+def test_other_user_cannot_delete_dataset_image(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Private Images"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+    upload_res = client.post(
+        f"/api/datasets/{dataset_id}/images",
+        headers=auth_headers,
+        files={"file": ("owned.jpg", BytesIO(b"image bytes"), "image/jpeg")},
+    )
+    image_id = upload_res.json()["data"]["image_id"]
+
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "image_mallory2",
+            "password": "password1",
+            "display_name": "Mallory",
+        },
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "image_mallory2", "password": "password1"},
+    )
+    other_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    denied = client.delete(
+        f"/api/datasets/{dataset_id}/images/{image_id}",
+        headers=other_headers,
+    )
+    assert denied.status_code == 403
 
 
 def test_other_user_cannot_delete_dataset(
