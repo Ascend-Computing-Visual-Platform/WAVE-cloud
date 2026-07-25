@@ -525,6 +525,127 @@ def presign_image(
 # ============================================================
 
 
+def _annotation_label(value: dict[str, Any]) -> str:
+    for key in ("label", "class", "category"):
+        raw = value.get(key)
+        if isinstance(raw, str) and raw.strip():
+            return raw.strip()
+    for key in ("rectanglelabels", "polygonlabels", "labels"):
+        raw = value.get(key)
+        if isinstance(raw, list) and raw:
+            return str(raw[0]).strip() or "object"
+        if isinstance(raw, str) and raw.strip():
+            return raw.strip()
+    return "object"
+
+
+def _bbox_from_value(value: dict[str, Any]) -> list[float] | None:
+    try:
+        x = float(value.get("x", 0))
+        y = float(value.get("y", 0))
+        width = float(value.get("width", 0))
+        height = float(value.get("height", 0))
+    except (TypeError, ValueError):
+        return None
+    if width <= 0 or height <= 0:
+        return None
+    return [round(x, 4), round(y, 4), round(width, 4), round(height, 4)]
+
+
+def _polygon_from_value(value: dict[str, Any]) -> list[float] | None:
+    points = value.get("points")
+    if not isinstance(points, list) or len(points) < 3:
+        return None
+    flattened: list[float] = []
+    for point in points:
+        if not isinstance(point, list | tuple) or len(point) < 2:
+            return None
+        try:
+            flattened.extend([float(point[0]), float(point[1])])
+        except (TypeError, ValueError):
+            return None
+    return [round(value, 4) for value in flattened]
+
+
+def _bbox_from_polygon(segmentation: list[float]) -> list[float] | None:
+    xs = segmentation[0::2]
+    ys = segmentation[1::2]
+    if not xs or not ys:
+        return None
+    x_min, x_max = min(xs), max(xs)
+    y_min, y_max = min(ys), max(ys)
+    width = x_max - x_min
+    height = y_max - y_min
+    if width <= 0 or height <= 0:
+        return None
+    return [round(x_min, 4), round(y_min, 4), round(width, 4), round(height, 4)]
+
+
+def _category_id(categories: dict[str, int], label: str) -> int:
+    if label not in categories:
+        categories[label] = len(categories) + 1
+    return categories[label]
+
+
+def _coco_export(dataset: Dataset, items: list[dict[str, Any]]) -> dict[str, Any]:
+    categories: dict[str, int] = {}
+    images: list[dict[str, Any]] = []
+    annotations: list[dict[str, Any]] = []
+    annotation_id = 1
+
+    for image_id, item in enumerate(items, start=1):
+        ann = item.get("annotations") or {}
+        image = {
+            "id": image_id,
+            "file_name": item.get("filename") or item["image_id"],
+            "width": int(ann.get("width") or 0),
+            "height": int(ann.get("height") or 0),
+        }
+        images.append(image)
+        for result in ann.get("result") or []:
+            if not isinstance(result, dict):
+                continue
+            value = result.get("value") or {}
+            if not isinstance(value, dict):
+                continue
+            label = _annotation_label(value)
+            category_id = _category_id(categories, label)
+            segmentation: list[list[float]] = []
+            bbox = _bbox_from_value(value)
+            if result.get("type") == "polygonlabels":
+                polygon = _polygon_from_value(value)
+                if polygon:
+                    segmentation = [polygon]
+                    bbox = _bbox_from_polygon(polygon)
+            if not bbox:
+                continue
+            area = round(bbox[2] * bbox[3], 4)
+            annotations.append(
+                {
+                    "id": annotation_id,
+                    "image_id": image_id,
+                    "category_id": category_id,
+                    "bbox": bbox,
+                    "area": area,
+                    "iscrowd": 0,
+                    "segmentation": segmentation,
+                }
+            )
+            annotation_id += 1
+
+    return {
+        "format": "coco",
+        "info": {"description": dataset.name, "version": "1.0"},
+        "licenses": [],
+        "images": images,
+        "annotations": annotations,
+        "categories": [
+            {"id": category_id, "name": label}
+            for label, category_id in sorted(categories.items(), key=lambda row: row[1])
+        ],
+    }
+
+
 @router.get("/{dataset_id}/export")
 def export_annotations(
     dataset_id: str,
@@ -553,15 +674,7 @@ def export_annotations(
             }
         )
     if export_format == "coco":
-        return {
-            "ok": True,
-            "data": {
-                "format": "coco",
-                "info": {"description": "stub"},
-                "stub": True,
-                "tasks": items,
-            },
-        }
+        return {"ok": True, "data": _coco_export(d, items)}
     return {"ok": True, "data": {"format": "json", "tasks": items}}
 
 

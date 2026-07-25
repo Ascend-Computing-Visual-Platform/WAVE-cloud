@@ -427,24 +427,61 @@ def test_export_annotations_json(
 def test_export_annotations_coco(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
-    """Test exporting annotations in COCO format."""
-    # Create dataset
     create_res = client.post(
         "/api/datasets/",
         headers=auth_headers,
         json={"name": "Test"},
     )
     dataset_id = create_res.json()["data"]["id"]
+    upload_res = client.post(
+        f"/api/datasets/{dataset_id}/images",
+        headers=auth_headers,
+        files={"file": ("test.jpg", BytesIO(b"data"), "image/jpeg")},
+    )
+    image_id = upload_res.json()["data"]["image_id"]
+    client.post(
+        f"/api/datasets/{dataset_id}/annotations",
+        headers=auth_headers,
+        json={
+            "image_id": image_id,
+            "width": 640,
+            "height": 480,
+            "boxes": [
+                {
+                    "label": "vehicle",
+                    "x": 10,
+                    "y": 20,
+                    "width": 100,
+                    "height": 50,
+                }
+            ],
+        },
+    )
 
-    # Export COCO
     res = client.get(
         f"/api/datasets/{dataset_id}/export?format=coco", headers=auth_headers
     )
     assert res.status_code == 200
     body = res.json()
     assert body["ok"] is True
-    assert body["data"]["format"] == "coco"
-    assert body["data"]["stub"] is True
+    data = body["data"]
+    assert data["format"] == "coco"
+    assert data["info"]["description"] == "Test"
+    assert data["images"] == [
+        {"id": 1, "file_name": "test.jpg", "width": 640, "height": 480}
+    ]
+    assert data["categories"] == [{"id": 1, "name": "vehicle"}]
+    assert data["annotations"] == [
+        {
+            "id": 1,
+            "image_id": 1,
+            "category_id": 1,
+            "bbox": [10.0, 20.0, 100.0, 50.0],
+            "area": 5000.0,
+            "iscrowd": 0,
+            "segmentation": [],
+        }
+    ]
 
 
 def test_dataset_isolation(client: TestClient, auth_headers: dict[str, str]) -> None:
