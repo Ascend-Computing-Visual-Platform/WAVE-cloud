@@ -15,11 +15,14 @@ htmlcov/
 .coverage
 .coverage.*
 **/.pytest-tmp-*/
+.pytest_cache/
 .tmp/
 .DS_Store
 *.key
 .vscode/
 backend/.venv/
+.codex-test-venv/
+.precommit-cache/
 backend/data/
 
 # Large local model/runtime artifacts generated during Ascend validation.

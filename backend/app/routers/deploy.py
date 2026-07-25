@@ -22,6 +22,7 @@ from app.services.huawei_cloud import (
 from app.services.model_deployment import (
     DeploymentRuntimeError,
     api_key_matches,
+    check_model_health,
     clear_model_cache,
     create_api_key,
     hash_api_key,
@@ -342,6 +343,54 @@ def _inference_payload(service: DeploymentService, result: Any) -> dict[str, Any
     }
 
 
+def _health_payload(
+    service: DeploymentService,
+    ready: bool,
+    detail: str | None = None,
+    health: Any | None = None,
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "service_id": service.id,
+        "model_id": service.model_id,
+        "status": service.status,
+        "ready": ready,
+        "detail": detail,
+    }
+    if health is not None:
+        data.update(
+            {
+                "runtime": health.runtime,
+                "input_shape": health.input_shape,
+                "output_shapes": health.output_shapes,
+                "storage": health.storage,
+                "latency_ms": health.latency_ms,
+            }
+        )
+    return data
+
+
+async def _check_service_health(
+    db: Session,
+    service: DeploymentService,
+) -> dict[str, Any]:
+    if service.status != "running":
+        return _health_payload(service, False, "Deployment service is stopped")
+    model = db.get(ModelFile, service.model_id)
+    if not model:
+        service.last_error = "Deployed model file no longer exists"
+        db.commit()
+        return _health_payload(service, False, service.last_error)
+    try:
+        health = await run_in_threadpool(check_model_health, model)
+    except DeploymentRuntimeError as exc:
+        service.last_error = str(exc)
+        db.commit()
+        return _health_payload(service, False, str(exc))
+    service.last_error = None
+    db.commit()
+    return _health_payload(service, True, "ready", health)
+
+
 async def _run_service_inference(
     db: Session,
     service: DeploymentService,
@@ -372,6 +421,16 @@ async def _run_service_inference(
     service.last_error = None
     db.commit()
     return _inference_payload(service, result)
+
+
+@router.get("/services/{service_id}/health")
+async def get_deployment_service_health(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    service = _owned_service(db, user, service_id)
+    return {"ok": True, "data": await _check_service_health(db, service)}
 
 
 @router.post("/services/{service_id}/test-inference")
@@ -422,6 +481,16 @@ async def invoke_deployment_service(
 ) -> dict:
     service = _service_from_api_key(db, service_id, x_api_key)
     return {"ok": True, "data": await _run_service_inference(db, service, file)}
+
+
+@router.get("/inference/{service_id}/health")
+async def check_public_deployment_health(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+) -> dict:
+    service = _service_from_api_key(db, service_id, x_api_key)
+    return {"ok": True, "data": await _check_service_health(db, service)}
 
 
 @router.get("/cloud/status")
