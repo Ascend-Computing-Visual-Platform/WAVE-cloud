@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     hw_sk: str | None = None
     hw_region: str = "cn-east-3"
     obs_bucket: str | None = None
+    obs_enabled: bool = True
     obs_url: str | None = None  # e.g. https://my-bucket.obs.cn-east-3.myhuaweicloud.com
 
     # Huawei IAM / OIDC (optional)
