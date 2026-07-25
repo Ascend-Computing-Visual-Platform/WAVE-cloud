@@ -35,6 +35,16 @@ class InferenceResult:
     output_shape: list[int]
 
 
+@dataclass(frozen=True)
+class ModelHealth:
+    ready: bool
+    runtime: str
+    input_shape: list[Any]
+    output_shapes: list[list[Any]]
+    storage: str
+    latency_ms: float
+
+
 _session_cache: dict[str, tuple[float, Any]] = {}
 _session_lock = threading.RLock()
 
@@ -110,6 +120,22 @@ def _load_session(model: ModelFile) -> Any:
             raise DeploymentRuntimeError(f"Unable to load ONNX model: {exc}") from exc
         _session_cache[model.id] = (modified, session)
         return session
+
+
+def check_model_health(model: ModelFile) -> ModelHealth:
+    started = time.perf_counter()
+    session = _load_session(model)
+    model_path = local_path_for_key(model.storage_key)
+    input_shape = list(session.get_inputs()[0].shape)
+    output_shapes = [list(output.shape) for output in session.get_outputs()]
+    return ModelHealth(
+        ready=True,
+        runtime="onnxruntime-cpu",
+        input_shape=input_shape,
+        output_shapes=output_shapes,
+        storage="local" if model_path.is_file() else "obs",
+        latency_ms=round((time.perf_counter() - started) * 1000, 2),
+    )
 
 
 def _decode_image(raw: bytes) -> Image.Image:
