@@ -57,7 +57,7 @@
 | `/projects/create` | `CreateProjectPage` | 创建项目 |
 | `/workflows` | `WorkflowsListPage` | 工作流列表 |
 | `/workflows/:urlSlug` | `WorkflowEditorPage` | 工作流编辑、运行面板和 JSON 检查 |
-| `/models` | `ModelsPage` | 全局模型库 |
+| `/models` | `ModelsPage` | 全局模型库、ONNX 发布和在线服务生命周期 |
 | `/marketplace` | `MarketplacePage` | 资源市场与社区 |
 | `/deploy` | `DeployPage` | 部署控制面 |
 | `/vision-events` | `VisionEventsPage` | 视觉事件列表 |
@@ -136,6 +136,13 @@ TrainStudio 能保存浏览器本地命名配置、生成 TaskSpec、校验 YOLO
 
 覆盖资源列表、草稿、发布、收藏、社区主题和回复 MVP。
 
+### Models 与在线服务
+
+- `pages/Models/index.tsx` 提供模型上传、下载、删除和 ONNX 一键发布入口。
+- “在线服务”页签显示服务状态、调用地址、调用次数和模型信息。
+- 用户可以停止、启动、重启、轮换 API Key、删除服务，并上传图片执行真实推理测试。
+- 完整 API 契约和运行边界见 [model-serving.md](model-serving.md)。
+
 ### Vision Events
 
 路由已挂载，但用例数据主要保存在 `localStorage`。它是前端产品原型，不是完整后端持久化闭环。
@@ -194,7 +201,7 @@ TrainStudio 能保存浏览器本地命名配置、生成 TaskSpec、校验 YOLO
 - 项目级 `classes`、`models`、`nas` 路由未闭环。
 - 实验性 `Agent.tsx` 未挂载。
 - Vision Events 仍主要使用浏览器本地数据。
-- Deploy 和工作流运行 UI 的部分结果来自占位或模拟后端。
+- `/deploy` 的部分云端/设备部署结果和工作流运行 UI 仍来自占位或模拟后端；`/models` 的 ONNX 在线服务使用真实本地推理。
 - TrainStudio 创建 Job/ComputeSession 不等于真实训练已启动。
 
 最新项目级状态见 [project-progress.md](project-progress.md)。

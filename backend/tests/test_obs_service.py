@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
+from app.config import Settings
 from app.services import obs as obs_service
 
 
@@ -21,6 +23,22 @@ def test_presign_put_url_not_configured() -> None:
     """Test presign_put_url returns None when OBS not configured."""
     result = obs_service.presign_put_url("datasets/test.jpg", 3600)
     assert result is None
+
+
+def test_obs_can_be_explicitly_disabled(monkeypatch) -> None:
+    settings = Settings(
+        obs_enabled=False,
+        hw_ak="test-ak",
+        hw_sk="test-sk",
+        obs_url="https://test-bucket.obs.cn-north-4.myhuaweicloud.com",
+    )
+    monkeypatch.setattr(obs_service, "get_settings", lambda: settings)
+    assert obs_service.obs_configured() is False
+
+
+def test_obs_response_without_numeric_status_is_not_success() -> None:
+    response = SimpleNamespace(status=None)
+    assert obs_service._response_status(response) is None
 
 
 def test_expires_at_iso() -> None:

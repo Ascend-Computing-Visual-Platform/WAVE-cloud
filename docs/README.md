@@ -53,6 +53,7 @@
 | 文档 | 内容 |
 |---|---|
 | [train-studio.md](train-studio.md) | 项目训练页、任务规格、Pipeline、任务创建和本地 runner |
+| [model-serving.md](model-serving.md) | ONNX 模型发布、API Key、真实图片推理和服务生命周期 |
 | [cloud-compute-integration.md](cloud-compute-integration.md) | AutoDL、ModelArts、PAI 的真实接入边界与验收标准 |
 | [modelarts-live-operations.md](modelarts-live-operations.md) | ModelArts create/status/log/terminate 与 OBS 产物回写操作 |
 | [copilot.md](copilot.md) | 已接前端的 Copilot 会话、LangGraph、审批和工具链 |
@@ -82,6 +83,7 @@
 | 训练配置与本地 GPU | [train-studio.md](train-studio.md) | `frontend/src/pages/TrainStudio/`, `tools/wave_train.py` |
 | 接 AutoDL / ModelArts / PAI | [cloud-compute-integration.md](cloud-compute-integration.md) | `backend/app/services/compute_providers/` |
 | 训练任务领取、指标与日志 | [backend.md](backend.md) | `routers/jobs.py`, `backend/scripts/agent_ingest_demo.py` |
+| 发布 ONNX 在线服务 | [model-serving.md](model-serving.md) | `routers/deploy.py`, `services/model_deployment.py`, `pages/Models/` |
 | Copilot 对话与审批 | [copilot.md](copilot.md) | `backend/app/copilot/`, `frontend/src/pages/Copilot/` |
 | 实验性 Agent / Executor | [agent-executor-protocol.md](agent-executor-protocol.md) | `backend/app/agent/`, `backend/app/realtime.py` |
 | 资源市场与社区 | [marketplace-community.md](marketplace-community.md) | `routers/marketplace.py`, `pages/Marketplace/` |
