@@ -17,6 +17,7 @@
 4. 图片删除：新增 `DELETE /api/datasets/{dataset_id}/images/{image_id}`，同步删除图片记录、标注任务、资源文件记录和实际文件。
 5. 统一文件记录：上传数据集图片和模型时写入 `resource_files`，记录 `owner_id`、`resource_type`、`resource_id`、`storage_backend`、`storage_key` 等信息。
 6. 市场/社区权限：市场资源默认 `private/draft`，发布后才公开；帖子和回复只能由作者或管理员编辑、删除。
+7. 数据集导出：`format=coco` 返回真实 COCO `images/categories/annotations` 结构，不再返回占位 `stub`。
 
 ## 验收方式
 
@@ -28,6 +29,7 @@
 - 删除数据集时同步删除全部图片文件和资源文件记录。
 - 删除单张图片时同步删除图片记录、标注任务、资源文件记录和实际文件。
 - 编辑数据集仅允许资源拥有者执行。
+- COCO 导出包含图片尺寸、类别、bbox、面积和 annotation ID。
 
 建议验证命令：
 
