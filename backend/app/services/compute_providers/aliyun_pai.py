@@ -239,6 +239,10 @@ def map_pai_status(raw: str | None) -> str:
     return "queued"
 
 
+# Alias expected by tests / external callers
+map_aliyun_pai_status = map_pai_status
+
+
 def build_aliyun_pai_payload(
     task_spec: TaskSpec,
     *,
@@ -278,14 +282,17 @@ def build_aliyun_pai_payload(
         "A100": "ecs.gn8is-c32g1.8xlarge",
     }
     gpu_type = task_spec.compute.gpu_type or "RTX 4090"
-    spec_id = gpu_spec_mapping.get(gpu_type, "ecs.gn7i-c16g1.4xlarge")
+    spec_id = s.aliyun_pai_ecs_spec or gpu_spec_mapping.get(
+        gpu_type, "ecs.gn7i-c16g1.4xlarge"
+    )
 
     display_name = (
         job_name or f"wave-{task_spec.task_type}-{task_spec.model.name or 'model'}"
-    )[:64]
+    ).replace(" ", "-")[:64]
 
     payload: dict[str, Any] = {
         "DisplayName": display_name,
+        "JobType": "PyTorchJob",
         "JobSpecs": [
             {
                 "Type": "Worker",
@@ -310,6 +317,9 @@ def build_aliyun_pai_payload(
             }
         ],
     }
+
+    if max_hours:
+        payload["JobMaxRunningTimeMinutes"] = int(max_hours * 60)
 
     return payload
 
