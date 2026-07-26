@@ -13,8 +13,8 @@ def test_translate_dsl_empty(client: TestClient) -> None:
     body = res.json()
     assert body["ok"] is True
     assert "preview" in body["data"]
-    assert "class Net" in body["data"]["preview"]
-    assert "commit_hint" in body["data"]
+    assert "# empty graph" in body["data"]["preview"]
+    assert body["data"]["commit_hint"] == "empty"
 
 
 def test_translate_dsl_with_nodes(client: TestClient) -> None:
@@ -89,7 +89,7 @@ def test_validate_workflow_invalid_edges(client: TestClient) -> None:
     assert body["ok"] is True
     assert body["data"]["valid"] is False
     assert len(body["data"]["errors"]) > 0
-    assert "missing node" in body["data"]["errors"][0]
+    assert "non-existent target node" in body["data"]["errors"][0]
 
 
 def test_validate_workflow_multiple_invalid_edges(client: TestClient) -> None:

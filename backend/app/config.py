@@ -51,12 +51,37 @@ class Settings(BaseSettings):
     database_ssl_ca: str | None = None
     # 云库常回收空闲连接；SQLite 忽略；设为 0 关闭
     database_pool_recycle_seconds: int = 280
-    jwt_secret: str = "change-me-in-production-use-long-random"
+    jwt_secret: str = Field(
+        default="change-me-in-production-use-long-random",
+        validation_alias="JWT_SECRET",
+    )
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
 
-    # CORS 允许的源（逗号分隔或 JSON 数组）；默认 ["*"]
+    # CORS 允许的源（逗号分隔或 JSON 数组）；生产环境必须设置具体值
     cors_origins: list[str] = Field(default_factory=_default_cors_origins)
+
+    # File upload limits
+    max_upload_size_mb: int = 100  # 单文件上传最大 MB
+    max_upload_size_bytes: int = 100 * 1024 * 1024
+
+    # Rate limiting
+    rate_limit_enabled: bool = True
+    rate_limit_auth_per_minute: int = 10  # 登录/注册每分钟最大请求数
+    rate_limit_api_per_minute: int = 120  # 普通 API 每分钟最大请求数
+    rate_limit_strict_per_minute: int = 10  # 敏感操作 (删除/停止) 每分钟
+
+    # Password policy
+    password_min_length: int = 8
+    password_require_digit: bool = True
+    password_require_special: bool = False
+    password_max_failed_attempts: int = 5  # 锁定阈值
+    password_lockout_minutes: int = 15  # 锁定时间
+
+    # Database connection pool (PostgreSQL/MySQL)
+    database_pool_size: int = 10
+    database_max_overflow: int = 20
+    database_pool_timeout_seconds: int = 30
 
     # 日志级别：DEBUG / INFO / WARNING / ERROR
     log_level: str = "INFO"
@@ -186,6 +211,19 @@ class Settings(BaseSettings):
 
     # 后台云作业同步 worker 轮询间隔 (秒)
     wave_job_sync_interval_seconds: float = 30.0
+
+    # WAVE Agent / Executor
+    agent_llm_api_key: str | None = (
+        None  # WAVE Agent LLM key (defaults to openai_api_key)
+    )
+    agent_enabled: bool = False  # 启用实验性 WAVE Agent 页面
+    executor_auth_token: str | None = None  # Executor 设备鉴权 token
+
+    # 显式生产模式标记（默认 False）。设为 true 后会启用严格的安全检查：
+    # - JWT_SECRET 不得为默认值
+    # - CORS_ORIGINS 不得为通配符
+    # - DATABASE_URL 不得为 SQLite
+    wave_production: bool = False
 
     data_dir: str = Field(default_factory=_default_data_dir)
 

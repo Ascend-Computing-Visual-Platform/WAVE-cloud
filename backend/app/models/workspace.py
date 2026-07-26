@@ -16,6 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models._base import _uuid
 
 
 class WorkspaceTier(str, Enum):
@@ -139,4 +140,43 @@ class WorkspaceInvite(Base):
     used_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Subscription(Base):
+    """Workspace subscription lifecycle — renewal, cancellation, status."""
+
+    __tablename__ = "subscriptions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id"), unique=True, index=True
+    )
+    plan_tier: Mapped[str] = mapped_column(String(32), default="standard")
+    status: Mapped[str] = mapped_column(
+        String(32), default="active"
+    )  # active | canceled | past_due | unpaid
+    current_period_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    canceled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancel_at_period_end: Mapped[int] = mapped_column(
+        Integer, default=0
+    )  # 0=immediate, 1=at period end
+    payment_provider: Mapped[str | None] = mapped_column(
+        String(32), nullable=True
+    )  # stripe | alipay | wechat | stub
+    provider_subscription_id: Mapped[str | None] = mapped_column(
+        String(256), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
