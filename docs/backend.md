@@ -100,7 +100,9 @@ TrainingJob queued
 
 设置 `JOB_AGENT_SECRET` 且 `WAVE_TRAINING_AGENT_ENABLED=true` 后，lifespan worker 会自动认领本地任务并运行 runner。`agent_ingest_demo.py` 仍只是协议演示，不运行真实训练。
 
-生产缺口包括可靠队列、多 worker 单例协调、取消/恢复、重试、超时、资源隔离和 artifact 完整性校验。
+当前参数契约仍有缺口：TrainStudio 的部分字段位于 `config_json.task_spec`，而 worker 主要读取 `config_json` 顶层字段；未映射字段会回退到 `coco8.yaml` 和默认 runner 参数。端到端验收必须核对实际命令与页面配置一致。
+
+生产缺口包括 TaskSpec 映射、可靠队列、多 worker 单例协调、取消/恢复、重试、超时、资源隔离和 artifact 完整性校验。
 
 ## 工作流与 DSL
 
