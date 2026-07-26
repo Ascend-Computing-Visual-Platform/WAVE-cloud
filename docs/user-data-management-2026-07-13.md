@@ -1,5 +1,7 @@
 # 用户数据管理交付说明
 
+> **历史快照（2026-07-13）**：本文记录当时 PR 的交付范围和验证建议，不维护当前路由或功能状态。当前前后端入口以 [frontend.md](frontend.md)、[backend.md](backend.md) 和 [project-progress.md](project-progress.md) 为准。
+
 日期：2026-07-13
 
 分支：`feature/user-data-management`
@@ -62,7 +64,7 @@ OBS 接入预留：
 - 删除入口统一走 `delete_storage_key()`。
 - OBS 已预留 `obs.delete_object()`，后续只需配置并替换底层存储，不需要重写数据集、模型、市场和社区业务逻辑。
 
-## 验证建议
+## 当时验证建议
 
 ```powershell
 backend\.venv\Scripts\python.exe -m pytest backend/tests/test_datasets.py backend/tests/test_models.py backend/tests/test_marketplace.py
