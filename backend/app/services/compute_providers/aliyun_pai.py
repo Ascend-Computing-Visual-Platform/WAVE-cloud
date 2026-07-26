@@ -280,7 +280,9 @@ def build_aliyun_pai_payload(
     gpu_type = task_spec.compute.gpu_type or "RTX 4090"
     spec_id = gpu_spec_mapping.get(gpu_type, "ecs.gn7i-c16g1.4xlarge")
 
-    display_name = (job_name or f"wave-{task_spec.task_type}-{task_spec.model.name or 'model'}")[:64]
+    display_name = (
+        job_name or f"wave-{task_spec.task_type}-{task_spec.model.name or 'model'}"
+    )[:64]
 
     payload: dict[str, Any] = {
         "DisplayName": display_name,

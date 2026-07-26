@@ -1257,11 +1257,13 @@ def _handle_model_export(
 
     if training_output:
         base = Path(training_output)
-        candidate_paths.extend([
-            base / f"model.{fmt}",
-            base / "weights" / f"best.{fmt}",
-            base / f"best.{fmt}",
-        ])
+        candidate_paths.extend(
+            [
+                base / f"model.{fmt}",
+                base / "weights" / f"best.{fmt}",
+                base / f"best.{fmt}",
+            ]
+        )
 
     # 通用导出目录
     candidate_paths.append(export_dir / f"model.{fmt}")
@@ -1445,7 +1447,11 @@ def _handle_continue_if(step_def: dict, inputs: dict, *, _db=None) -> dict:
 @register_step_handler("roboflow_core/overlap@v1")
 def _handle_overlap(step_def: dict, inputs: dict, *, _db=None) -> dict:
     """重叠过滤步骤。"""
-    return {"predictions": inputs.get("predictions", []), "removed_count": 0, "_simulated": True}
+    return {
+        "predictions": inputs.get("predictions", []),
+        "removed_count": 0,
+        "_simulated": True,
+    }
 
 
 @register_step_handler("roboflow_core/rate_limiter@v1")
@@ -1457,13 +1463,21 @@ def _handle_rate_limiter(step_def: dict, inputs: dict, *, _db=None) -> dict:
 @register_step_handler("roboflow_core/delta_filter@v1")
 def _handle_delta_filter(step_def: dict, inputs: dict, *, _db=None) -> dict:
     """变化检测过滤步骤。"""
-    return {"predictions": inputs.get("predictions", []), "changed": True, "_simulated": True}
+    return {
+        "predictions": inputs.get("predictions", []),
+        "changed": True,
+        "_simulated": True,
+    }
 
 
 @register_step_handler("roboflow_core/detections_consensus@v1")
 def _handle_detections_consensus(step_def: dict, inputs: dict, *, _db=None) -> dict:
     """检测共识步骤。"""
-    return {"predictions": inputs.get("predictions", []), "consensus_count": 1, "_simulated": True}
+    return {
+        "predictions": inputs.get("predictions", []),
+        "consensus_count": 1,
+        "_simulated": True,
+    }
 
 
 # ---------------------------------------------------------------------------

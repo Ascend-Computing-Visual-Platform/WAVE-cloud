@@ -277,10 +277,9 @@ async def enforce_upload_size_limit(request: Request, call_next):
             pass
     # P2-5: 对于分块传输（Transfer-Encoding: chunked）的请求，
     # 通过 ASGI receive 累积 body 大小，超出限制时提前终止。
-    if (
-        request.headers.get("transfer-encoding", "").lower() == "chunked"
-        and request.method in ("POST", "PUT", "PATCH")
-    ):
+    if request.headers.get(
+        "transfer-encoding", ""
+    ).lower() == "chunked" and request.method in ("POST", "PUT", "PATCH"):
         _limit = settings.max_upload_size_bytes
         _receive = request._receive
 

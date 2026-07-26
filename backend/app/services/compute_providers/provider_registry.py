@@ -556,5 +556,3 @@ def stop_job(
         return _live_stop_pai(remote_job_id, settings=s)
 
     return _simulated_stop(provider, remote_job_id)
-
-
