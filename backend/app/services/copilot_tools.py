@@ -155,15 +155,20 @@ def validate_workflow(dsl: DslDocument) -> dict[str, Any]:
 
 
 def translate_dsl(dsl: DslDocument) -> dict[str, Any]:
-    body = dsl.model_dump()
-    preview = (
-        "# generated stub\nimport torch\nimport torch.nn as nn\n\n"
-        f"# nodes={len(body.get('nodes', []))} edges={len(body.get('edges', []))}\n"
-        "class Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n"
-        "        self.seq = nn.Sequential(nn.Conv2d(3, 16, 3, padding=1), nn.ReLU())\n"
-        "    def forward(self, x):\n        return self.seq(x)\n"
+    """将画布 DSL 翻译为 PyTorch 代码 — 委托到 editor router 的真实实现。"""
+    from app.routers.editor import DslTranslateBody, translate_dsl as _translate
+
+    body = DslTranslateBody(
+        version=dsl.version,
+        nodes=[n.model_dump() for n in dsl.nodes],
+        edges=[e.model_dump() for e in dsl.edges],
     )
-    return {"preview": preview, "commit_hint": "stub"}
+    result = _translate(body)
+    data = result.get("data", {})
+    return {
+        "preview": data.get("preview", ""),
+        "commit_hint": data.get("commit_hint", "copilot"),
+    }
 
 
 def save_pipeline_config(db: Session, session_id: str, config: PipelineConfig) -> None:

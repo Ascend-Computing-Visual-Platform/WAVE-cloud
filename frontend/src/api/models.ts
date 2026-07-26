@@ -28,3 +28,7 @@ export async function presignModelDownload(modelId: string): Promise<PresignResp
   }
   return unwrapApi(api.get<ApiEnvelope<PresignResponse>>(`/models/${modelId}/presign-download`));
 }
+
+export async function deleteModel(modelId: string): Promise<{ id: string; deleted: boolean; files_deleted: number }> {
+  return unwrapApi(api.delete<ApiEnvelope<{ id: string; deleted: boolean; files_deleted: number }>>(`/models/${modelId}`));
+}

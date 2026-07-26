@@ -2,7 +2,13 @@
 
 from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
-from app.models.compute import BillingAccount, BillingLedger, ComputeSession
+from app.models.compute import (
+    BillingAccount,
+    BillingLedger,
+    ComputeSession,
+    Invoice,
+    PrepaidPack,
+)
 from app.models.copilot import (
     CopilotMessage,
     CopilotPendingAction,
@@ -32,6 +38,7 @@ from app.models.workflow import SavedWorkflow
 from app.models.workspace import (
     CustomRole,
     LLMProvider,
+    Subscription,
     Workspace,
     WorkspaceInvite,
     WorkspaceMember,
@@ -60,6 +67,7 @@ __all__ = [
     "DeploymentService",
     "ExecutorRegistration",
     "FolderPermission",
+    "Invoice",
     "LLMProvider",
     "MarketplaceAsset",
     "MarketplaceSave",
@@ -69,9 +77,11 @@ __all__ = [
     "ProjectCollaborator",
     "ProjectFolder",
     "ProjectVersion",
+    "PrepaidPack",
     "ResourceFile",
     "SavedWorkflow",
     "SystemLog",
+    "Subscription",
     "Team",
     "TeamMember",
     "TeamProjectPermission",
