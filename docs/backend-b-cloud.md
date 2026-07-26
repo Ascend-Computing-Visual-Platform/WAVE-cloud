@@ -22,8 +22,8 @@
 |---|---|
 | `backend/app/services/obs.py` | OBS URL、上传、列表和预签名 |
 | `backend/app/storage_local.py` | 本地文件回退和路径安全 |
-| `backend/app/services/huawei_modelarts.py` | ModelArts 真实请求和生命周期 |
-| `backend/app/services/provider_registry.py` | compute Provider submit/status/stop |
+| `backend/app/services/compute_providers/huawei_modelarts.py` | ModelArts 真实请求和生命周期 |
+| `backend/app/services/compute_providers/provider_registry.py` | compute Provider submit/status/stop |
 | `backend/app/routers/compute.py` | 真实训练会话、钱包和归属检查 |
 | `backend/app/routers/deploy.py` | 云状态、STS/ModelArts/SWR/FunctionGraph 辅助契约和 ONNX serving |
 | `backend/app/routers/jobs.py` | checkpoint 与 TrainingJob |
