@@ -9,6 +9,7 @@ from app.models.copilot import (
     CopilotSession,
 )
 from app.models.dataset import AnnotationTask, Dataset, DatasetImage
+from app.models.deployment import DeploymentApiKey, DeploymentService
 from app.models.marketplace import (
     CommunityReply,
     CommunityThread,
@@ -55,6 +56,8 @@ __all__ = [
     "CustomRole",
     "Dataset",
     "DatasetImage",
+    "DeploymentApiKey",
+    "DeploymentService",
     "ExecutorRegistration",
     "FolderPermission",
     "LLMProvider",
