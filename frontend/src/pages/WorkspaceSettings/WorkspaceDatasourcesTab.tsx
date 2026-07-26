@@ -43,6 +43,7 @@ export function WorkspaceDatasourcesTab() {
       const list = await listWorkspaceDataSources(wsSlug);
       setSources(list);
     } catch {
+      setSources([]);
     } finally {
       setLoading(false);
     }

@@ -56,9 +56,10 @@ export const DatasetImageCard = memo(function DatasetImageCard({
           ) : null}
         </div>
 
-        <div className="absolute right-2 top-2 z-10" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute right-2 top-2 z-10">
           <Checkbox
             checked={selected}
+            onClick={(event) => event.stopPropagation()}
             onCheckedChange={() => onToggleSelect()}
             aria-label={t("datasetPage.selectImage", { name: image.name })}
           />

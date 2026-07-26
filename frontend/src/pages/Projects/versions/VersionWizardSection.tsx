@@ -49,6 +49,17 @@ export function VersionWizardSection({
           "cursor-pointer px-4 pt-5 select-none sm:px-6",
           collapsed ? (isLast ? "pb-6" : "pb-5") : "pb-2",
         )}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === "Enter" || event.key === " ")
+          ) {
+            event.preventDefault();
+            handleToggle();
+          }
+        }}
         onClick={handleToggle}
       >
         <div className="flex gap-3">
