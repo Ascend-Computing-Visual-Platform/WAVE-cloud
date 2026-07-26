@@ -59,6 +59,7 @@ from app.routers import (
     deploy,
     detect,
     editor,
+    executor_api,
     jobs,
     logs,
     marketplace,
@@ -466,6 +467,9 @@ def _register_routes(router: APIRouter) -> None:
         custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
     )
     router.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
+    router.include_router(
+        executor_api.router, prefix="/agent/executor", tags=["executor"]
+    )
 
 
 # 向后兼容路径
