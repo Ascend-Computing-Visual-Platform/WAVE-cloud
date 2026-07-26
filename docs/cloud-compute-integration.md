@@ -25,10 +25,12 @@
 
 ```text
 backend/app/services/
-  autodl.py
-  huawei_modelarts.py
-  aliyun_pai.py
-  provider_registry.py
+  autodl_project_training.py
+  compute_providers/
+    autodl.py
+    huawei_modelarts.py
+    aliyun_pai.py
+    provider_registry.py
 backend/app/tasks/
   job_sync_worker.py
 backend/app/routers/
@@ -38,10 +40,11 @@ backend/app/routers/
 | 模块 | 职责 |
 |---|---|
 | `compute.py` | 会话创建、Provider action、钱包和用户归属检查 |
-| `provider_registry.py` | Provider 选择与统一 submit/status/stop 入口 |
-| `autodl.py` | AutoDL 钱包、实例生命周期和训练数据/产物处理 |
-| `huawei_modelarts.py` | ModelArts 请求签名、作业生命周期和 OBS artifact |
-| `aliyun_pai.py` | PAI adapter；当前仍有配置映射缺陷 |
+| `compute_providers/provider_registry.py` | Provider 选择与统一 submit/status/stop 入口 |
+| `compute_providers/autodl.py` | AutoDL 钱包与实例生命周期 HTTP client |
+| `autodl_project_training.py` | 项目数据导出、SSH 训练、日志、产物下载与回收 |
+| `compute_providers/huawei_modelarts.py` | ModelArts 请求签名、作业生命周期和 OBS artifact |
+| `compute_providers/aliyun_pai.py` | PAI adapter；当前仍有配置映射缺陷 |
 | `job_sync_worker.py` | 后台轮询 Provider 并回写训练 Job 状态 |
 
 ## 模式与安全边界
