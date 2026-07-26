@@ -1,0 +1,194 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[UTF8]{ctex}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{graphicx}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  backgroundcolor=\color{gray!5},
+}
+
+\title{\textbf{WAVE 前端重构报告}\\Phase 4：组件库对齐与 UI 统一}
+\author{sakimidare}
+\date{2026-07-21}
+
+\begin{document}
+\maketitle
+
+\section{概述}
+
+本次重构聚焦于将 WAVE 前端的所有页面和组件统一到一套共享的 Material Design 3 组件库上，消除多年来积累的手写样式碎片和重复代码。涉及 41 个文件、1510 行新增、1196 行删除。
+
+\section{页面框架统一}
+
+\subsection{PageContainer}
+统一了所有页面的外层容器。之前每个页面手写 \texttt{mx-auto max-w-7xl px-4 py-6 md:px-8} 等样板代码，现封装为 \texttt{PageContainer}，内置 \texttt{ScrollAreaFill} 滚动容器。
+
+\subsection{PageHeader}
+统一了页面标题区域，支持以下可选区域：
+
+\begin{itemize}[noitemsep]
+  \item \texttt{title} / \texttt{description}（副标题）
+  \item \texttt{eyebrow}（TrainStudio 式小字抬头）
+  \item \texttt{backTo} / \texttt{onBack}（返回按钮）
+  \item \texttt{titleAside}（标题旁小元素，如工作流帮助按钮）
+  \item \texttt{actions}（右侧操作区）
+  \item \texttt{tabs}（内置 LineTabs pill 胶囊标签）
+  \item \texttt{children}（头部与内容间的扩展区域）
+\end{itemize}
+
+\subsection{ProjectPageHeader}
+为项目级子页面（上传、标注、数据集、版本、分析）提取的统一头部组件，包含：
+
+\begin{itemize}[noitemsep]
+  \item 圆形图标框（\texttt{pe.iconFrame}）
+  \item 标题（\texttt{pe.titleMd}）
+  \item 粘性定位（\texttt{pe.pageHeader}）
+  \item 可选返回按钮和右侧操作区
+\end{itemize}
+
+已部署页面：Upload、Annotate、Dataset、Versions、Analytics。原 \texttt{VersionsPageHeader.tsx} 已删除。
+
+\section{组件替换统计}
+
+\begin{table}[htbp]
+\centering
+\caption{原始 HTML 元素替换为共享组件}
+\begin{tabular}{lrr}
+\toprule
+\textbf{元素} & \textbf{替换数量} & \textbf{涉及文件} \\
+\midrule
+\texttt{<button>} → \texttt{<Button>} & 15+ & TrainStudio, Login, Workflows \\
+\texttt{<input>} → \texttt{<Input>} & 14 & TrainStudio \\
+\texttt{<select>} → \texttt{<M3Select>} & 12 & TrainStudio \\
+\texttt{<input type="checkbox">} → \texttt{<Checkbox>} & 8 & TrainStudio, Login, Annotate, Versions 等 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{TrainStudio 重构}
+TrainStudio（1647 行）是最大的单页组件，此前有大量手写样式：
+
+\begin{itemize}[noitemsep]
+  \item 15+ 按钮使用自定义 CSS 常量 \texttt{primaryButton} / \texttt{secondaryButton} / \texttt{dangerButton}，现全部替换为 \texttt{<Button variant="..." size="...">}
+  \item 14 个原始 \texttt{<input>} 替换为 \texttt{<Input>}
+  \item 12 个原始 \texttt{<select>} 替换为 \texttt{<M3Select>}
+  \item 删除 5 个 CSS 常量（共 15 行）：
+    \texttt{primaryButton}、\texttt{secondaryButton}、\texttt{dangerButton}、\texttt{inputClass}、\texttt{selectClass}
+  \item PageHeader 替换手写 header（含 \texttt{eyebrow} 支持）
+\end{itemize}
+
+\section{数据集页 redesign}
+
+\subsection{筛选}
+改前：4 个 \texttt{M3Select} + 1 个 \texttt{Input} 横排在页面上，视觉杂乱。\\
+改后：一个 pill 形状的"筛选"按钮 + 右侧 \texttt{Sheet} 抽屉，所有筛选选项在抽屉内纵向排列。按钮在有效筛选时高亮并显示数字角标。
+
+\subsection{底部条}
+改前：\texttt{m3-dataset-selection-bar} 使用 \texttt{position: sticky; bottom: 4rem; box-shadow}，违反 M3 零阴影规范。\\
+改后：内联 \texttt{border-top} 分隔栏，全选 + 批量操作 + 分页控件，无阴影无浮动。
+
+\subsection{宽度约束}
+去除了图片网格的 \texttt{max-w-5xl} 限制，网格和底栏占满容器宽度。
+
+\subsection{视图切换}
+"显示标注"按钮：从仅图标改为完整文字，打开时 \texttt{variant="default"} 反色高亮。列表/网格切换使用 \texttt{SegmentedControl}（已有滑动高亮指示器）。
+
+\section{浮动面板统一}
+
+所有浮动面板（Popover、DropdownMenu、Select、ShellMenu）统一为相同的颜色和圆角：
+
+\begin{table}[htbp]
+\centering
+\caption{浮动面板样式统一}
+\begin{tabular}{lcc}
+\toprule
+\textbf{组件} & \textbf{改前背景} & \textbf{改后背景} \\
+\midrule
+DropdownMenu & \texttt{bg-card} & \texttt{surface-container-highest} \\
+DropdownMenuSub & \texttt{surface-container-highest}（已有） & 圆角 \texttt{radius-md}，阴影 \texttt{shadow-none} \\
+SelectContent & \texttt{surface-container-highest}（已有） & 圆角 \texttt{radius-md} \\
+ShellMenuPanel & \texttt{bg-sidebar} & \texttt{surface-container-highest} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{shell-nav.css 覆盖问题}
+ShellMenuPanel（工作区切换菜单）虽然在 Tailwind 类中写了 \texttt{bg-[var(--surface-container-highest)]}，但 \texttt{shell-nav.css} 在之后导入，其中有：
+
+\begin{lstlisting}
+.menu-container--shell { background-color: var(--sidebar); }
+.menu-container--shell header { background-color: var(--sidebar); }
+.menu-container header { background-color: var(--menu-list-surface); }
+\end{lstlisting}
+
+优先级相同的 CSS 规则覆盖了 Tailwind utility 类（两者均为 0,1,0 选择器特异性，但 \texttt{shell-nav.css} 后加载）。修复：删除了三处 \texttt{background-color} 声明。
+
+\section{Checkbox 重写}
+
+根据 Material Design 3 规范重新设计：
+
+\begin{table}[htbp]
+\centering
+\caption{Checkbox 样式对比}
+\begin{tabular}{lcc}
+\toprule
+\textbf{属性} & \textbf{改前} & \textbf{改后} \\
+\midrule
+尺寸 & \texttt{size-4}（16px） & \texttt{size-[18px]} \\
+边框 & \texttt{border}（1px） & \texttt{border-2}（2px） \\
+圆角 & \texttt{rounded-[4px]} & 方形（无圆角） \\
+状态层 & 无 & 40px 圆形 hover/focus/pressed 层 \\
+勾号 & 默认粗细 & \texttt{stroke-[3]}（3px） \\
+选中颜色 & \texttt{text-current} & \texttt{text-primary-foreground}（白色） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Bug 修复}
+
+\subsection{Font Awesome 品牌图标}
+\texttt{src/index.css} 第 103 行将所有 \texttt{.fab} 的 \texttt{font-family} 设为 \texttt{"Font Awesome 6 Free"}，但品牌图标需要使用 \texttt{"Font Awesome 6 Brands"}。这导致 GitHub、微信等品牌图标在所有浏览器中显示为豆腐块。修复：将品牌图标与通用图标分离声明。
+
+\subsection{水波纹动画}
+路径：\texttt{useMotionPressable.ts:28}
+
+\begin{lstlisting}
+// 修复前
+const onPointerUp = () => {
+  press.onPointerUp(event);
+  ripple.clearRipples();  // 鼠标松开瞬间删除波纹 DOM
+};
+\end{lstlisting}
+
+\texttt{clearRipples()} 在 \texttt{pointerUp} 时立即清除了所有水波纹元素。正常点击约 50ms，但波纹动画持续 400ms（\texttt{--motion-duration-medium}），波纹尚未展开到 \texttt{scale(1)} 就被删除。修复：删除 \texttt{clearRipples()} 调用，由每个波纹的独立 450ms \texttt{setTimeout} 自清理。
+
+此外，CSS 动画默认 \texttt{animation-fill-mode: none}，动画结束后元素回弹到初始状态（\texttt{scale(0), opacity: 0.16}），产生一个突然出现的亮点。修复：添加 \texttt{forwards}。
+
+\subsection{其他修复}
+\begin{itemize}[noitemsep]
+  \item Sheet 关闭按钮从 \texttt{left-3} 改到 \texttt{right-3}，内容加 \texttt{pt-12} 防重叠
+  \item 预存 TS 错误：\texttt{\_setWorkspaceName}（6 个文件中死代码）、\texttt{waitingApproval}（从 \texttt{session.pending\_action} 派生）
+  \item 删除 \texttt{DeploySegmentNav.tsx}（已被 LineTabs pills 替代，无引用）
+\end{itemize}
+
+\section{总结}
+
+\begin{itemize}[noitemsep]
+  \item 41 文件改动，1510 行新增，1196 行删除
+  \item 创建 1 个新组件（ProjectPageHeader），重写 3 个核心组件
+  \item 删除 5 个 CSS 常量和 2 个废弃组件文件
+  \item 所有 199 个单元测试通过（1 个预先存在的 client.test.ts 失败与之无关）
+  \item 零 TypeScript 编译错误
+\end{itemize}
+
+\end{document}

@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 type UpgradeFeatureCardProps = {
   icon: string;
@@ -25,7 +24,7 @@ export function UpgradeFeatureCard({
 }: UpgradeFeatureCardProps) {
   return (
     <div className="flex items-center justify-center py-6">
-      <Card className="max-w-lg text-center">
+      <div className="rounded-[var(--radius-lg)] bg-[var(--surface-container)] border border-white/[0.06] max-w-lg text-center shadow-none p-5">
         <div className="flex flex-col items-center gap-4">
           <div className="flex size-14 items-center justify-center rounded-full border border-border bg-secondary text-primary">
             <i className={`far ${icon} text-xl`} aria-hidden />
@@ -72,7 +71,7 @@ export function UpgradeFeatureCard({
             ) : null}
           </div>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { EmptyState } from "@/components/ui/empty-state";
-
-const settingsPageClass = "w-full p-6 pb-10 md:px-8";
+import { settingsPageClass } from "./planBillingConstants";
 
 type SoonPageKey = "usage" | "auditLogs" | "apiKeys" | "thirdPartyKeys";
 

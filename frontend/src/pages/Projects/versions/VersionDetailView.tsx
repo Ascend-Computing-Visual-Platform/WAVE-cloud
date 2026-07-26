@@ -15,13 +15,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -169,12 +162,12 @@ export function VersionDetailView({
 
   return (
     <>
-      <Card padding={false} className="overflow-hidden">
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 p-5">
+      <div className="flex flex-col gap-6">
+        <div className="flex-row flex-wrap items-start justify-between gap-4 p-5">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex min-w-0 items-center gap-2">
               <Badge variant="default" className="font-mono">v{version.version_num}</Badge>
-              <CardTitle className="truncate text-xl">{version.name}</CardTitle>
+              <h2 className="truncate text-xl">{version.name}</h2>
             </div>
             <p className="text-sm text-muted-foreground">
               {formatDate(version.created_at)}
@@ -186,7 +179,7 @@ export function VersionDetailView({
               ) : null}
             </p>
           </div>
-          <CardFooter className="m-0 flex w-auto flex-wrap gap-2 p-0">
+          <div className="m-0 flex w-auto flex-wrap gap-2 p-0">
             <Button variant="secondary" size="toolbar" className="gap-1.5" asChild>
               <a href={`/api/workspaces/${workspaceSlug}/projects/${projectSlug}/versions/${version.id}/export`}>
                 <i className="far fa-download" aria-hidden />
@@ -219,144 +212,139 @@ export function VersionDetailView({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </CardFooter>
-        </CardHeader>
+          </div>
+        </div>
 
-        <CardContent className="flex flex-col gap-0 p-0">
-          <div className="p-8">
-            <EmptyState
-              title={t("versionDetail.noModels")}
-              description={t("versionDetail.noModelsDesc")}
-              action={
-                <div className="flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
-                  <Button size="toolbar" className="gap-2" asChild>
-                    <Link to={trainHref}>
-                      <i className="far fa-bolt" aria-hidden />
-                      {t("versionDetail.trainModel")}
-                    </Link>
-                  </Button>
-                  <Button variant="secondary" size="toolbar" className="gap-2" asChild>
-                    <a
-                      href="https://docs.roboflow.com/deploy/upload-custom-weights"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <i className="far fa-book-open-alt text-muted-foreground" aria-hidden />
-                      {t("versionDetail.howToUploadWeights")}
-                    </a>
-                  </Button>
-                </div>
+        <div className="p-8">
+          <EmptyState
+            title={t("versionDetail.noModels")}
+            description={t("versionDetail.noModelsDesc")}
+            action={
+              <div className="flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
+                <Button size="toolbar" className="gap-2" asChild>
+                  <Link to={trainHref}>
+                    <i className="far fa-bolt" aria-hidden />
+                    {t("versionDetail.trainModel")}
+                  </Link>
+                </Button>
+                <Button variant="secondary" size="toolbar" className="gap-2" asChild>
+                  <a
+                    href="https://docs.roboflow.com/deploy/upload-custom-weights"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <i className="far fa-book-open-alt text-muted-foreground" aria-hidden />
+                    {t("versionDetail.howToUploadWeights")}
+                  </a>
+                </Button>
+              </div>
+            }
+          />
+        </div>
+
+        <Separator />
+
+        <div className="space-y-4 p-6">
+          <div className="flex items-center justify-between gap-3">
+            <SectionHeader
+              title={
+                <span className="text-base font-normal">{t("versionDetail.imageCount", { count: version.image_count })}</span>
               }
             />
+            <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
+              <Link to={imagesHref}>
+                {t("versionDetail.viewAllImages")}
+                <i className="far fa-arrow-right" aria-hidden />
+              </Link>
+            </Button>
           </div>
-
-          <Separator />
-
-          <div className="space-y-4 p-6">
-            <div className="flex items-center justify-between gap-3">
-              <SectionHeader
-                title={
-                  <>
-                    <span className="text-xl font-medium">{version.image_count}</span>{" "}
-                    <span className="text-base font-normal">{t("versionDetail.imageCount", { count: version.image_count })}</span>
-                  </>
-                }
-              />
-              <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
-                <Link to={imagesHref}>
-                  {t("versionDetail.viewAllImages")}
-                  <i className="far fa-arrow-right" aria-hidden />
-                </Link>
-              </Button>
+          <ScrollAreaX>
+            <div className="flex gap-2 pb-2">
+              {imagesLoading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="size-20 shrink-0 rounded-md" />
+                ))
+              ) : images.length === 0 ? (
+                <p className="py-2 text-sm text-muted-foreground">{t("versionDetail.noImages")}</p>
+              ) : (
+                images.map((img) => (
+                  <Link
+                    key={img.id}
+                    to={`${datasetHref}/${img.id}`}
+                    className="block size-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted"
+                  >
+                    {img.preview_url ? (
+                      <img
+                        src={resolveMediaUrl(img.preview_url)}
+                        alt={img.filename}
+                        title={img.filename}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-full items-center justify-center text-muted-foreground">
+                        <i className="far fa-image" aria-hidden />
+                      </div>
+                    )}
+                  </Link>
+                ))
+              )}
             </div>
-            <ScrollAreaX>
-              <div className="flex gap-2 pb-2">
-                {imagesLoading ? (
-                  Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="size-20 shrink-0 rounded-md" />
-                  ))
-                ) : images.length === 0 ? (
-                  <p className="py-2 text-sm text-muted-foreground">{t("versionDetail.noImages")}</p>
-                ) : (
-                  images.map((img) => (
-                    <Link
-                      key={img.id}
-                      to={`${datasetHref}/${img.id}`}
-                      className="block size-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted"
-                    >
-                      {img.preview_url ? (
-                        <img
-                          src={resolveMediaUrl(img.preview_url)}
-                          alt={img.filename}
-                          title={img.filename}
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center text-muted-foreground">
-                          <i className="far fa-image" aria-hidden />
-                        </div>
-                      )}
-                    </Link>
-                  ))
-                )}
-              </div>
-            </ScrollAreaX>
-          </div>
+          </ScrollAreaX>
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <div className="space-y-4 p-6">
-            <SectionHeader title={t("versionDetail.splitTitle")} />
-            <SplitStatCards
-              trainCount={version.train_count}
-              validCount={version.valid_count}
-              testCount={version.test_count}
-            />
-          </div>
+        <div className="space-y-4 p-6">
+          <SectionHeader title={t("versionDetail.splitTitle")} />
+          <SplitStatCards
+            trainCount={version.train_count}
+            validCount={version.valid_count}
+            testCount={version.test_count}
+          />
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <div className="space-y-3 p-6">
-            <SectionHeader title={t("versionDetail.preprocessing")} />
-            {ppSteps.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("versionDetail.noPreprocessing")}</p>
-            ) : (
-              <dl className="space-y-1 text-sm">
-                {ppSteps.map((step) => {
-                  const config = getPreprocessingConfig(step.type);
-                  return (
-                    <div key={step.id} className="flex gap-2">
-                      <dt className="font-medium">{config?.label ?? step.type}:</dt>
-                      <dd className="font-mono text-muted-foreground">{preprocessingSummary(step)}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            )}
-          </div>
+        <div className="space-y-3 p-6">
+          <SectionHeader title={t("versionDetail.preprocessing")} />
+          {ppSteps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("versionDetail.noPreprocessing")}</p>
+          ) : (
+            <dl className="space-y-1 text-sm">
+              {ppSteps.map((step) => {
+                const config = getPreprocessingConfig(step.type);
+                return (
+                  <div key={step.id} className="flex gap-2">
+                    <dt className="font-medium">{config?.label ?? step.type}:</dt>
+                    <dd className="font-mono text-muted-foreground">{preprocessingSummary(step)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <div className="space-y-3 p-6">
-            <SectionHeader title={t("versionDetail.augmentation")} />
-            {augSteps.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("versionDetail.noAugmentation")}</p>
-            ) : (
-              <dl className="space-y-1 text-sm">
-                {augSteps.map((step) => {
-                  const config = getAugmentationConfig(step.type);
-                  return (
-                    <div key={step.id} className="flex gap-2">
-                      <dt className="font-medium">{config?.label ?? step.type}:</dt>
-                      <dd className="font-mono text-muted-foreground">{augSummaryText(step)}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+        <div className="space-y-3 p-6">
+          <SectionHeader title={t("versionDetail.augmentation")} />
+          {augSteps.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("versionDetail.noAugmentation")}</p>
+          ) : (
+            <dl className="space-y-1 text-sm">
+              {augSteps.map((step) => {
+                const config = getAugmentationConfig(step.type);
+                return (
+                  <div key={step.id} className="flex gap-2">
+                    <dt className="font-medium">{config?.label ?? step.type}:</dt>
+                    <dd className="font-mono text-muted-foreground">{augSummaryText(step)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </div>
+      </div>
 
       <AlertDialog open={renameOpen} onOpenChange={setRenameOpen}>
         <AlertDialogContent>
