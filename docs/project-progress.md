@@ -4,34 +4,36 @@
 
 | 属性 | 当前值 |
 |---|---|
-| 对齐日期 | 2026-07-10 |
-| 审阅基线 | `dev` 分支已提交代码 |
-| 判断依据 | 前端路由、后端挂载、实现代码、测试入口和仓库内可复核产物 |
+| 对齐日期 | 2026-07-26 |
+| 审阅基线 | `dev` @ `cd55986119bfb2dabf556fc0986f21e6099c2fae`（PR #83–#93） |
+| 判断依据 | 前端路由、后端挂载、执行实现、配置契约、测试与可复核的真实环境验收记录 |
 
-本文是项目级进度的唯一事实源。模块结构见 [architecture-overview.md](architecture-overview.md)，具体路由与配置见 [frontend.md](frontend.md)、[backend.md](backend.md) 和各专题文档。
+本文是项目级进度的唯一事实源。模块结构见 [architecture-overview.md](architecture-overview.md)，生产风险见 [production-readiness.md](production-readiness.md)。专题文档不得用更乐观的口径覆盖本文。
 
 ## 总体结论
 
-WAVE-cloud 已形成较完整的**产品控制面**，但训练、云算力和部署的**自动执行面仍未闭环**。
+WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行闭环，但还不能表述为“生产就绪”或“全云打通”。
 
-- 工作区、团队、项目、数据集、标注、版本、模型、工作流、训练配置、训练任务、Copilot、资源市场等已有数据库/API 或前端入口。
-- TrainStudio 项目入口 `/projects/:projectSlug/train` 已在 `App.tsx` 挂载；此前“训练入口缺失”的结论已经失效。
-- 工作流具备保存、校验、整流运行和单步调试 API，但内置 step handler 大量返回模拟结果；DSL 到 PyTorch 仍是 stub。
-- 训练任务具备 `queued -> claim -> running -> metrics/logs -> finish` 的 HTTP 上报链路；演示脚本仍主要推送模拟指标，尚未自动拉起真实训练进程。
-- 本地 YOLO runner 可人工执行并生成训练产物；蒸馏、剪枝、量化和 Ascend OM/TensorRT 导出仍记录为 skipped 或依赖目标环境。
-- 算力市场的 SKU、库存、价格、余额和计费默认均为模拟。AutoDL 只在双开关和配置完整时提交真实 create 请求，尚未接通轮询、真实停止/释放、日志和 artifact 回写。
-- ModelArts 与 PAI 当前只有 readiness 和脱敏 payload 预览，没有真实训练作业创建。
-- Ascend 310 已有八类模型/算法的工程可行性证据，但这些结果属于设备 POC，不等同于产品部署和完整精度验收。
+已经形成证据的真实链路包括：
+
+- AutoDL 真实余额、创建、训练、状态、关机/释放和 artifact 回收；已有 4090 + YOLO11n 一轮训练验收记录。
+- 华为 ModelArts 作业创建、状态/日志同步、停止和 OBS artifact 回写；华为 BSS 余额查询已接入。
+- 本地 Training Agent 可认领 queued Job、拉起 `tools/wave_train.py`、上报日志/指标并结束任务；该能力需要显式启用。
+- ONNX Runtime CPU 在线服务具备持久化生命周期、API Key 和真实推理；它与仍为占位实现的通用部署推理端点是两条不同链路。
+- COCO 导出已经实现；DSL 到 PyTorch 已支持线性 `nn.Sequential` 子集，未知块仍会降级为 stub。
+- 工作流已有一部分真实 handler；其余 handler 仍明确标记为模拟，不能把“可运行”写成“全量真实执行”。
+
+仍需明确限制：阿里云 PAI adapter 已存在，但当前实现混用了 ModelArts/华为配置字段，尚无真实验收证据；Executor 是高风险 POC；支付、分布式限流、可靠任务队列、监控告警和多 Worker 后台任务协调尚未闭环。
 
 ## 状态口径
 
 | 状态 | 含义 |
 |---|---|
-| 🟢 已实现 | 用户入口或后端能力存在，并有测试、构建或实际产物证据 |
-| 🟡 部分实现 | 页面、控制面、模拟、预检或人工脚本可用，自动执行链路未闭环 |
-| 🔴 未闭环 | 仅设计、占位实现，或关键入口、鉴权、执行环节当前不可用 |
+| 🟢 已实现 | 入口和执行实现都存在，并有测试、真实请求或实际产物证据 |
+| 🟡 部分实现 | 控制面、适配器或部分真实路径可用，但仍有模拟、配置、可靠性或验收缺口 |
+| 🔴 未闭环 | 仅设计/占位，或关键安全、执行、持久化环节不可用 |
 
-不使用主观完成度百分比；页面存在、API 存在、模拟运行和真实执行必须分别判断。
+页面存在、API 存在、模拟运行、真实执行和生产可用是五个不同层级；不使用主观完成度百分比。
 
 ## 当前能力矩阵
 
@@ -39,114 +41,105 @@ WAVE-cloud 已形成较完整的**产品控制面**，但训练、云算力和�
 
 | 能力 | 状态 | 证据与边界 |
 |---|---|---|
-| 登录、工作区、成员、团队与角色 | 🟢 | 本地登录、多 OAuth 配置入口、成员/团队/角色/回收站和档位 API/UI 已接入 |
-| 项目、数据集上传、浏览与标注 | 🟢 | 项目路由、文件上传、矩形框标注、批处理和 analytics 后端已挂载；COCO 导出仍是 stub |
-| 项目版本与分析 | 🟢 | 版本、数据集 analytics 页面和后端路由存在 |
-| 项目训练入口 | 🟢 | `/projects/:projectSlug/train` 已挂载 `ProjectTrainPage`，内部加载 TrainStudio |
-| 项目类别/项目模型/NAS 入口 | 🔴 未闭环 | 页面文件或侧栏项部分存在，但 `App.tsx` 未注册 `classes`、项目级 `models`、`nas` 路由 |
-| Workflows 编辑器 | 🟡 | 列表、画布、保存、运行面板、完整运行/单步调试/校验 API 可用；step handler 多为模拟，DSL 翻译为 stub |
-| 模型库 | 🟢 | 全局 `/models` 页面及模型文件上传/下载 API 存在 |
-| 资源市场与社区 | 🟢 | `/marketplace` 与 `/api/marketplace` 已覆盖草稿、发布、收藏、主题和回复 MVP |
-| Copilot | 🟡 | `/copilot`、会话、LangGraph、审批和工具链已接入；真实训练和部署仍依赖外部执行层 |
-| 实验性 Agent 页面 | 🔴 未闭环 | `frontend/src/pages/Agent.tsx` 存在但未在 `App.tsx` 挂载；后端 chat 还有配置契约错误 |
-| Vision Events | 🟡 | 页面已挂载，业务数据主要保存在 `localStorage`，没有完整后端领域模型 |
-| Deploy | 🟡 | 页面和部分 API 存在，真实部署服务、生命周期和设备回写未闭环 |
+| 登录、工作区、成员、团队与角色 | 🟢 | 工作区、成员、团队、角色、回收站和档位 API/UI 已接入 |
+| 项目、数据集、标注、版本与分析 | 🟢 | 上传、浏览、矩形框标注、批处理、版本和 analytics 已挂载；COCO 导出已是真实实现 |
+| 项目训练入口 | 🟢 | `/projects/:projectSlug/train` 挂载 `ProjectTrainPage` / TrainStudio |
+| 项目类别、项目模型与 NAS | 🔴 | `App.tsx` 未注册这些项目级路由；不要仅凭残留文件或侧栏项判定为已交付 |
+| Workflows 编辑器 | 🟡 | 保存、校验、运行和单步调试可用；部分 handler 真实，其余仍为 `_simulated`；DSL 仅覆盖线性子集 |
+| 模型库与 Marketplace | 🟢 | `/models`、`/marketplace` 及对应后端 MVP 已接入 |
+| Copilot | 🟡 | 会话、规划、审批和平台工具已接入；实际效果取决于 LLM、训练与云执行配置 |
+| 实验性 WAVE Agent | 🟡 | LLM 配置契约已修复，提案和 Executor API 存在；前端 Agent 页面未挂载，Executor 仍为 POC |
+| Vision Events | 🔴 | PR #83 已删除相关路由与页面；旧文档不得继续列为现有模块 |
+| Deploy / 在线服务 | 🟡 | ONNX CPU 服务真实可用；通用 `/api/deploy/inference` 仍是固定结果占位，端侧/云端统一发布未闭环 |
+| 工作区设置 | 🟡 | account、members、teams、roles、trash、plan、usage、audit-logs、api、datasources 路由已挂载；各页成熟度需分别验收 |
 
 ### 控制与数据层
 
 | 能力 | 状态 | 证据与边界 |
 |---|---|---|
-| FastAPI、JWT、统一异常与日志 | 🟢 | 业务路由集中在 `/api`，有请求日志、全局异常和 owner/workspace 校验 |
-| 工作区、项目、文件夹、团队、版本 | 🟢 | CRUD、嵌套文件夹、回收站、团队权限、版本和档位网关已接入 |
-| OBS / 本地文件双模式 | 🟢 | OBS 配置完整时直传/预签名；否则使用本地文件和媒体 token |
-| 训练任务控制 | 🟢 | CRUD、start、migrate、Agent claim/metrics/logs/finish、checkpoint 列表已有 API |
-| 算力市场控制面 | 🟡 | 模拟 SKU、询价、余额、冻结/扣费、Provider readiness 和 payload 预览可用 |
-| AutoDL 创建 | 🟡 | `live` + `AUTODL_ENABLE_REAL_CREATE=true` 时可调用 create；请求仍在 HTTP 线程内，生命周期未同步 |
-| 华为云 / 阿里云训练 | 🔴 未闭环 | 没有 ModelArts/PAI 真实作业创建 adapter |
-| CodeArts Repo | 🟡 | 仓库绑定和元数据读取存在；脚本提交、AI 审查和版本事务未闭环 |
-| 版本三位一体 | 🟡 | TrainingJob 有 commit/meta/checkpoint 字段；没有 CodeArts + OBS + DB 原子对齐和回滚 |
-| OBS 路径级 STS | 🔴 未闭环 | 契约端点存在并明确返回 501，尚未签发真实临时凭据 |
+| FastAPI、JWT、错误处理与日志 | 🟢 | 业务路由同时挂载在 `/api` 和 `/api/v1`；有请求日志、异常处理和 workspace/owner 校验 |
+| 工作区、项目、文件夹、版本 | 🟢 | CRUD、嵌套文件夹、回收站、团队权限、版本和档位网关已接入 |
+| OBS / 本地文件双模式 | 🟢 | OBS 配置完整时走直传/预签名，否则使用本地文件和媒体 token |
+| 训练任务控制 | 🟢 | CRUD、start/migrate、claim、metrics/logs/finish、checkpoint 和后台同步接口存在 |
+| 算力市场 | 🟡 | Provider 与真实钱包能力已增加，但 SKU/价格/库存仍含参考或模拟数据；不能视为真实结算系统 |
+| OBS 临时访问 | 🟡 | 有 IAM 调用与代理回退契约，但当前响应不提供客户端可直接使用的路径级临时 AK/SK；不能写成完整 STS |
+| 支付与订阅 | 🔴 | schema 和 stub provider 存在，无真实支付渠道与对账闭环 |
+| CodeArts / 版本事务 | 🟡 | 仓库绑定和版本元数据存在；代码、数据、checkpoint 的原子提交与回滚未闭环 |
 
 ### 计算与执行层
 
 | 能力 | 状态 | 证据与边界 |
 |---|---|---|
-| 本地 YOLO runner | 🟡 | `tools/wave_train.py` 与 Docker/Conda 脚本可人工运行；尚未由 Training Agent 自动拉起 |
-| Training Agent HTTP 闭环 | 🟡 | claim、指标、日志、finish 已通；缺常驻 runner、进程守护、取消/重试和断点续训 |
-| 工作流执行引擎 | 🟡 | `/api/workflows/{slug}/run`、`run/step`、`validate` 已挂载；当前 handler 以模拟输出为主 |
-| 本地 Executor | 🔴 未闭环 | 服务端注册、心跳、分发和结果事件存在；没有可部署客户端，设备 token 未接入 Socket 鉴权 |
-| AutoDL 生命周期 | 🔴 未闭环 | client 已封装 status/snapshot/power_off/release，但路由只调用 create |
-| ModelArts / PAI | 🔴 未闭环 | 未调用真实训练 API |
-| Ascend 310 POC | 🟡 | 转换、推理或后处理验证已记录；未接后端任务、Agent 和项目模型生命周期 |
+| 本地 YOLO / Training Agent | 🟢 | 启用 `JOB_AGENT_SECRET` 和 `WAVE_TRAINING_AGENT_ENABLED=true` 后可自动认领并运行 `tools/wave_train.py` |
+| AutoDL | 🟢 | 真实 create、训练、轮询、artifact、关机/释放和钱包路径已验收；生产级重试/幂等仍需加固 |
+| 华为 ModelArts | 🟢 | 真实 create/status/log/stop、OBS artifact 与 BSS 钱包已验收；生产队列和精确账单仍待加强 |
+| 阿里云 PAI | 🔴 | adapter 存在但配置字段映射不一致，且无真实环境验收；修复前不要开启 live |
+| 工作流执行 | 🟡 | COCO、训练、模型导出等真实 handler 已增加，仍有多数 block 使用模拟结果 |
+| DSL 到 PyTorch | 🟡 | 支持常见卷积、池化、BN、激活、Dropout、Linear 等线性顺序块；不是任意 DAG 编译器 |
+| 本地 Executor | 🔴 | REST 注册/心跳/结果与客户端脚本存在，但 poll 不下发命令，token 契约不完整，且可执行任意命令；仅限隔离开发环境 |
+| ONNX 在线推理 | 🟢 | 持久化服务生命周期、API Key、CPU Runtime 和真实 inference 已实现；目前是单机能力 |
+| Ascend 310 | 🟡 | 八类模型/算法已有设备 POC；尚未接入统一任务、发布、回滚和监控生命周期 |
 
 ## 关键数据流
 
 | 数据流 | 当前可走到的位置 | 主要缺口 |
 |---|---|---|
-| 数据集准备与标注 | 上传到 OBS/本地、浏览、矩形框标注、版本与分析 | COCO 正式导出、云训练数据准备、分片/CDN |
-| 工作流设计与运行 | 画布保存、结构校验、模拟 handler 运行、单步调试 | 29 个 step handler 全为桩；真实模型/数据处理 handler、持久化 run history、DSL -> PyTorch |
-| TrainStudio 配置 | 任务规格、YOLO 校验、Pipeline Preview、dry-run、创建 queued Job | 自动执行器、真实压缩训练、产物回写 |
-| 本地训练监控 | 人工 runner；Training Agent 上报；Socket 广播 | 常驻进程、自动拉起、checkpoint 上传、恢复/取消 |
-| 云算力迁移 | 模拟报价/计费、AutoDL 可选 create、三云预检 | 后台调度、状态轮询、停止/释放、日志、费用和 artifact 同步；ModelArts/PAI 无真实 create adapter |
-| 端侧部署 | Ascend 310 POC 和 Deploy 控制面 | 产品化模型发布、设备注册、安全下发、版本回滚和监控 |
-| 支付与计费 | 订阅/预付费包 DB schema 就位，stub payment provider | 无真实支付渠道（Stripe/支付宝）；余额为模拟 dev-grant |
+| 数据集准备 | 上传、标注、版本、分析和 COCO 导出 | 大规模分片、数据血缘、云训练前的一致性校验 |
+| 工作流 | 画布、校验、真实/模拟混合 handler、单步调试 | 其余 block 真实化、可靠运行历史、任意图编译 |
+| 本地训练 | queued Job → Training Agent → runner → 日志/指标/结束 | 取消/恢复、分布式训练、隔离执行、可靠队列 |
+| AutoDL | 真实钱包 → 创建 → 训练 → artifact → 关机/释放 | 幂等、失败补偿、成本对账和生产队列 |
+| ModelArts | 创建 → 状态/日志 → OBS artifact → 停止 | 多 Worker 协调、失败恢复、账单对账 |
+| PAI | provider adapter / payload | 配置修复、真实创建与验收、OSS artifact 闭环 |
+| 在线服务 | ONNX CPU 服务创建 → Key → inference | 多实例、GPU/Ascend、滚动更新、监控与配额 |
+| 端侧执行 | Executor POC 与 Ascend POC | 设备身份、命令签名/白名单、可靠下发、回滚与审计 |
 
-## 基础设施与运维缺口
+## 生产就绪度
 
-| 缺口 | 严重度 | 说明 |
-|---|---|---|
-| 速率限制仅内存模式 | P0 | `middleware.py` 的 `RateLimiter` 使用 defaultdict 内存存储，多 Worker 各自独立计数，限流失效 |
-| CORS 仅警告不阻断 | P0 | `cors_origins=["*"]` 时只打 WARNING 继续启动，生产可能泄露跨域 |
-| 数据库默认 SQLite | P0 | 默认连接池、并发写不可用；生产须强制 PostgreSQL/MySQL |
-| HTTPS 未配置 | P0 | Nginx 仅 `listen 80`，无 TLS 证书；令牌/密码明文传输 |
-| OBS STS 返回 501 | P0 | `/api/deploy/obs-sts` 未实现，前端无法走安全临时凭证 |
-| 生产 Dockerfile 单 Worker | P0 | `deploy/Dockerfile` 写死 `--workers 1`，无并发处理能力 |
-| 无监控/告警 | P1 | 无 Prometheus metrics、Sentry、uptime 监控 |
-| 无数据库备份 | P1 | 无自动备份脚本或恢复流程 |
-| 日志 DB 无自动清理 | P2 | system_logs 表 90 天保留策略未实现 cron/job |
-| 无 CSRF 保护 | P2 | 依赖 Authorization header（JWT）降低风险，cookie 场景仍需评估 |
-| 无 API 版本化 | P3 | 所有路由在 `/api/` 下无版本前缀，未来 breaking change 无法平滑迁移 |
+已经增加的保护：
 
-## 三类 Agent 边界
+- `WAVE_PRODUCTION=true` 时拒绝默认 JWT secret、通配 CORS 和 SQLite。
+- 上传大小限制、登录锁定和 API 速率限制已存在。
+- 生产 Dockerfile 使用 Gunicorn + 4 个 Uvicorn worker。
+- Nginx 提供 HTTP→HTTPS 与 TLS 模板；数据库备份脚本和启动日志清理已增加。
+
+仍然阻塞生产发布的事项：
+
+1. 速率限制保存在进程内；4 个 worker 各自计数，必须改为 Redis 等共享存储。
+2. lifespan 中的同步 worker / Training Agent 会在每个 Gunicorn worker 启动，存在重复轮询或重复执行风险。
+3. `WAVE_PRODUCTION` 需要部署侧显式开启；Nginx 证书路径和域名仍是模板，不是开箱即用的 TLS。
+4. 缺少可靠任务队列、分布式锁、全链路幂等、统一重试和失败补偿。
+5. 缺少 Prometheus/Sentry/可用性告警、容量与故障演练、迁移回滚和恢复验收。
+6. PAI、Executor、支付、端侧部署仍不能按生产能力宣传。
+
+完整清单见 [production-readiness.md](production-readiness.md)。
+
+## 三类 Agent 的边界
 
 | 名称 | 路径 | 当前定位 |
 |---|---|---|
-| Copilot | `/api/copilot`, `backend/app/copilot/` | 已接前端的对话、规划和审批控制面 |
-| WAVE Agent（实验） | `/api/agent`, `backend/app/agent/` | 平台工具、提案与 Executor 服务端框架；尚未达到可交付状态 |
-| Training Agent | `/api/jobs/agent/claim`、metrics/logs/finish | 训练边车 HTTP 协议；已有 demo，缺真实常驻 runner |
+| Copilot | `/api/copilot`, `backend/app/copilot/` | 面向用户的对话、规划、审批和平台工具控制面 |
+| WAVE Agent | `/api/agent`, `backend/app/agent/` | 实验性提案与本地执行框架；前端未正式挂载 |
+| Training Agent | `/api/jobs/agent/*`, `backend/app/tasks/training_agent_worker.py` | 可选启用的本地训练执行 worker，不等同于 Executor |
 
-详细安全边界见 [agent-executor-protocol.md](agent-executor-protocol.md)。
-
-## 已确认的文档/实现差异
-
-本轮审阅已修正以下旧结论：
-
-- TrainStudio 项目路由已经恢复，不再标记为“入口缺失”。
-- 工作流已存在运行、单步调试和验证 API，但其 handler 仍主要是模拟实现。
-- 架构文档中曾引用的 `scripts/mimo_cursor_proxy.py` 当前不存在；MiMo 只作为 Copilot 的 OpenAI 兼容 Provider 预设。
-- 实验性 WAVE Agent 的 `runner.py` 仍读取未定义的 `Settings.llm_api_key`，不能写成已可配置的 LLM 入口。
-- AutoDL create 已提交到 `dev`，不再描述为“未提交工作树”能力。
-
-本次为代码与文档静态核验，没有重新执行全量前后端测试；测试命令与 CI 口径见 [development-and-ci.md](development-and-ci.md)。
+详细协议与安全边界见 [agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ## 下一步优先级
 
-**P0 — 生产部署阻塞（基础设施/安全）**：
-1. 速率限制器接入 Redis，支持多 Worker 部署。
-2. 生产环境检测 CORS 通配符时拒绝启动（非仅警告）。
-3. 生产部署强制 HTTPS + 非 SQLite 数据库。
-4. 生产 Dockerfile 改为多 Worker + 多进程架构。
+### P0：生产安全与可靠性
 
-**P1 — 执行闭环**：
-1. 接通 Training Agent 与 `tools/wave_train.py`，补进程守护、取消/重试、日志和 checkpoint 回写。
-2. 完成 AutoDL status/snapshot/stop/release 与后台同步，再推进 ModelArts/PAI 真实作业。
-3. 为工作流 handler 接入真实数据、模型和部署执行，并持久化运行历史；至少实现演示路径 3-5 个。
-4. 修复实验性 WAVE Agent 的 LLM 配置契约和 Executor 设备鉴权；明确其与 Copilot 的产品取舍。
-5. 实现 OBS STS 临时凭证签发。
-6. 补 COCO 正式导出、DSL -> PyTorch 等数据流缺口。
+1. 将 rate limiter、任务锁和幂等状态迁移到共享存储；确保多 Worker 只启动一个后台调度实例。
+2. 把云训练/本地训练迁移到可靠队列，补取消、重试、恢复、超时、artifact 校验和失败补偿。
+3. 修复 PAI 的 `ALIYUN_*` 配置映射并完成真实 create/status/log/stop/artifact 验收。
+4. 收紧 Executor：设备身份、短期凭据、命令白名单/签名、容器隔离、审计；在此之前保持关闭。
+5. 完成 TLS、非 SQLite 数据库、备份恢复和可观测性的部署验收。
 
-**P2 — 运维加固**：
-7. 接入监控告警（Sentry + Prometheus metrics）。
-8. 建立数据库自动备份与恢复流程。
-9. 实现日志 DB 定期清理 cron。
-10. 补项目 `classes`、项目级 `models` 和 `nas` 路由，或删除无法使用的侧栏入口。
+### P1：产品闭环
+
+1. 逐个替换工作流 `_simulated` handler，并为真实/模拟结果提供显式 UI 标识。
+2. 统一 ONNX 服务、云训练 artifact、Ascend 设备和项目模型的版本/发布生命周期。
+3. 接入真实支付与对账，区分参考价格、Provider 实际账单和平台计费。
+4. 对工作区设置、项目残留入口和实验性 Agent 页面做可达性/权限/空状态验收；删除无效入口。
+
+## 审阅说明
+
+本轮静态核验覆盖 `dev` 在 PR #83–#93 引入的主要变化，并纠正了 2026-07-10 旧版本被重新合并的问题。真实云能力只按仓库中的验收记录表述；没有验收证据的 adapter 不升级为“已完成”。测试和 CI 的实际口径见 [development-and-ci.md](development-and-ci.md)。
