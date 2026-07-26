@@ -1,18 +1,19 @@
 # WAVE-cloud
 
-WAVE 的 Web 控制台 monorepo：React（`frontend/`）+ FastAPI（`backend/`）。当前重点是数据集与标注、工作流、训练配置、任务控制、资源市场和 Agent 辅助；真实训练执行与云端回写仍在补齐。
+WAVE 的 Web 控制台 monorepo：React（`frontend/`）+ FastAPI（`backend/`）。当前已形成数据集与标注、工作流、训练、模型服务、资源市场和 Agent 辅助控制面；AutoDL、ModelArts 与本地 ONNX 已有真实链路，PAI、可靠任务队列和生产化仍未闭环。
 
 - **文档总索引**：[docs/README.md](docs/README.md)
 - **愿景与当前进度**：[docs/project-progress.md](docs/project-progress.md)
 - **系统边界**：[docs/architecture-overview.md](docs/architecture-overview.md)
 - **开发与测试**：[docs/development-and-ci.md](docs/development-and-ci.md)
+- **生产部署门槛**：[docs/production-readiness.md](docs/production-readiness.md)
 
 ## 运行环境
 
 - **Python**： [.python-version](.python-version)（与 CI 一致）；兼容范围见 [pyproject.toml](pyproject.toml) 的 `requires-python`。
 - **Node.js**： [.nvmrc](.nvmrc)；与 `frontend/package.json` 中 `engines.node` 一致。
 
-## Docker 部署
+## Docker 开发联调
 
 使用根目录 [docker-compose.yml](docker-compose.yml) 同时启动 API 与前端开发服务（基础镜像经 DaoCloud 同步 Docker Hub `library`，国内可匿名拉取）。
 
@@ -23,8 +24,6 @@ cp .env.example .env
 ```
 
 按需编辑 `.env`（如 `JWT_SECRET`、`HUAWEI_IAM_DEMO=true` 以使用 IAM 演示登录）。Compose 会为 `api` 服务加载该文件；`web` 通过 `VITE_DEV_PROXY_TARGET=http://api:5000` 与 `VITE_USE_MOCK=false` 联调真实后端。
-
-安装
 
 **启动**（首次或 Dockerfile / 依赖变更后加 `--build`）：
 
@@ -69,7 +68,7 @@ docker compose down
 
 ## 本地开发（非 Docker）
 
-后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖。国内源：npm 使用 **npmmirror**（`package-lock.json` 与 [`frontend/Dockerfile`](frontend/Dockerfile) 中 `NPM_CONFIG_*`）；pip 使用 **阿里云 PyPI**（`docker-compose.yml` / [`backend/Dockerfile`](backend/Dockerfile)）。本地可执行 [`scripts/ci-local.ps2`](scripts/ci-local.ps1) 或 [`scripts/ci-integration.sh`](scripts/ci-integration.sh)，脚本会设置上述镜像环境变量。Vite 从仓库根读取 `.env*`；[.env.development](.env.development) 默认 `VITE_USE_MOCK=false`（经 Vite 代理 `/api` 到 `VITE_DEV_PROXY_TARGET`）。需覆盖代理或临时 Mock 时，复制 [.env.local.example](.env.local.example) 为 `.env.local`。
+后端与前端分别在 `backend/`、`frontend/` 目录按 [.python-version](.python-version)、[.nvmrc](.nvmrc) 安装依赖。国内源：npm 使用 **npmmirror**（`package-lock.json` 与 [`frontend/Dockerfile`](frontend/Dockerfile) 中 `NPM_CONFIG_*`）；pip 使用 **阿里云 PyPI**（`docker-compose.yml` / [`backend/Dockerfile`](backend/Dockerfile)）。本地可执行 [`scripts/ci-local.ps1`](scripts/ci-local.ps1) 或 [`scripts/ci-integration.sh`](scripts/ci-integration.sh)，脚本会设置上述镜像环境变量。Vite 从仓库根读取 `.env*`；[.env.development](.env.development) 默认 `VITE_USE_MOCK=false`（经 Vite 代理 `/api` 到 `VITE_DEV_PROXY_TARGET`）。需覆盖代理或临时 Mock 时，复制 [.env.local.example](.env.local.example) 为 `.env.local`。
 
 ## 测试
 
