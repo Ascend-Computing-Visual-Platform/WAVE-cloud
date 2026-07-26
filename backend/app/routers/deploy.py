@@ -4,14 +4,14 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth_utils import hash_password
 from app.database import get_db
-from app.db_models import DeploymentApiKey, User
+from app.db_models import DeploymentApiKey, DeploymentService, ModelFile, User
 from app.dependencies import get_current_user
 from app.services import obs as obs_service
 from app.services.huawei_cloud import (
@@ -19,6 +19,12 @@ from app.services.huawei_cloud import (
     integration_status,
     modelarts_training_contract,
     swr_image_metadata,
+)
+from app.services.model_deployment import (
+    InferenceResult,
+    api_key_matches,
+    create_api_key,
+    run_inference as execute_inference,
 )
 
 router = APIRouter()
@@ -315,6 +321,17 @@ def create_modelarts_job_contract(
 ) -> dict:
     _ = user
     contract = modelarts_training_contract(body.model_dump())
+    if not contract.get("configured"):
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "contract": contract,
+                "message": (
+                    "ModelArts is not configured. "
+                    "Set MODELARTS_PROJECT_ID and MODELARTS_ENDPOINT to enable."
+                ),
+            },
+        )
     return {
         "ok": True,
         "data": {
@@ -346,6 +363,17 @@ def create_functiongraph_trigger_contract(
 ) -> dict:
     _ = user
     contract = functiongraph_trigger_contract(body.model_dump())
+    if not contract.get("configured"):
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "contract": contract,
+                "message": (
+                    "FunctionGraph is not configured. "
+                    "Set FUNCTIONGRAPH_ENDPOINT and FUNCTIONGRAPH_URN to enable."
+                ),
+            },
+        )
     return {
         "ok": True,
         "data": {
@@ -383,5 +411,272 @@ async def run_inference(
                 }
             ],
             "model_id": model_id or "stub",
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Deployment service CRUD
+# ---------------------------------------------------------------------------
+
+
+def _get_api_key_row(
+    api_key: str,
+    db: Session,
+) -> DeploymentApiKey | None:
+    """Look up an active API key by verifying the raw key against stored hashes."""
+    rows = (
+        db.execute(
+            select(DeploymentApiKey).where(DeploymentApiKey.revoked_at.is_(None))
+        )
+        .scalars()
+        .all()
+    )
+    for row in rows:
+        if api_key_matches(api_key, row):
+            return row
+    return None
+
+
+@router.post("/services")
+def create_deployment_service(
+    body: dict[str, Any],
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    model_id = body.get("model_id")
+    if not model_id:
+        raise HTTPException(status_code=422, detail="model_id is required")
+
+    model = db.get(ModelFile, model_id)
+    if not model or model.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Model not found")
+
+    if not model.filename.lower().endswith(".onnx"):
+        raise HTTPException(
+            status_code=422,
+            detail="Online deployment supports ONNX models only. "
+            "Export the trained weights to .onnx and upload that file first.",
+        )
+
+    name = body.get("name", model.filename)
+    confidence_threshold = float(body.get("confidence_threshold", 0.25))
+    raw_key, key_prefix, key_hash = create_api_key()
+
+    svc = DeploymentService(
+        owner_id=user.id,
+        model_id=model_id,
+        name=name,
+        status="running",
+        endpoint_path="",  # updated after flush
+        confidence_threshold=confidence_threshold,
+    )
+    db.add(svc)
+    db.flush()
+
+    svc.endpoint_path = f"/api/deploy/inference/{svc.id}"
+
+    api_key_row = DeploymentApiKey(
+        owner_id=user.id,
+        service_id=svc.id,
+        label="auto",
+        key_prefix=key_prefix,
+        key_hash=key_hash,
+    )
+    db.add(api_key_row)
+    db.commit()
+    db.refresh(svc)
+
+    return {
+        "ok": True,
+        "data": {
+            "id": svc.id,
+            "name": svc.name,
+            "status": svc.status,
+            "endpoint_path": svc.endpoint_path,
+            "api_key": raw_key,
+        },
+    }
+
+
+@router.get("/services")
+def list_deployment_services(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    rows = (
+        db.execute(
+            select(DeploymentService)
+            .where(DeploymentService.owner_id == user.id)
+            .order_by(DeploymentService.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    items = [
+        {
+            "id": r.id,
+            "name": r.name,
+            "status": r.status,
+            "endpoint_path": r.endpoint_path,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+    return {"ok": True, "data": items}
+
+
+@router.post("/services/{service_id}/stop")
+def stop_deployment_service(
+    service_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    svc = db.get(DeploymentService, service_id)
+    if not svc or svc.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Service not found")
+    svc.status = "stopped"
+    db.commit()
+    db.refresh(svc)
+    return {"ok": True, "data": {"id": svc.id, "status": svc.status}}
+
+
+@router.post("/services/{service_id}/restart")
+def restart_deployment_service(
+    service_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    svc = db.get(DeploymentService, service_id)
+    if not svc or svc.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Service not found")
+    svc.status = "running"
+    db.commit()
+    db.refresh(svc)
+    return {"ok": True, "data": {"id": svc.id, "status": svc.status}}
+
+
+@router.post("/services/{service_id}/rotate-key")
+def rotate_deployment_key(
+    service_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    svc = db.get(DeploymentService, service_id)
+    if not svc or svc.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    # Revoke old keys
+    old_keys = (
+        db.execute(
+            select(DeploymentApiKey).where(
+                DeploymentApiKey.service_id == service_id,
+                DeploymentApiKey.revoked_at.is_(None),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    now = datetime.now(timezone.utc)
+    for key in old_keys:
+        key.revoked_at = now
+
+    raw_key, key_prefix, key_hash = create_api_key()
+    new_key_row = DeploymentApiKey(
+        owner_id=user.id,
+        service_id=service_id,
+        label="auto",
+        key_prefix=key_prefix,
+        key_hash=key_hash,
+    )
+    db.add(new_key_row)
+    db.commit()
+
+    return {
+        "ok": True,
+        "data": {"id": svc.id, "api_key": raw_key},
+    }
+
+
+@router.delete("/services/{service_id}")
+def delete_deployment_service(
+    service_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    svc = db.get(DeploymentService, service_id)
+    if not svc or svc.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    # Delete associated API keys
+    keys = (
+        db.execute(
+            select(DeploymentApiKey).where(DeploymentApiKey.service_id == service_id)
+        )
+        .scalars()
+        .all()
+    )
+    for key in keys:
+        db.delete(key)
+
+    db.delete(svc)
+    db.commit()
+    return {"ok": True, "data": {"id": service_id, "deleted": True}}
+
+
+@router.post("/inference/{service_id}")
+async def run_service_inference(
+    service_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    file: UploadFile | None = File(None),
+    x_api_key: str | None = Header(None, alias="X-API-Key"),
+) -> dict:
+    if not x_api_key:
+        raise HTTPException(status_code=401, detail="Missing X-API-Key header")
+
+    key_row = _get_api_key_row(x_api_key, db)
+    if not key_row:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+    svc = db.get(DeploymentService, service_id)
+    if not svc:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    if key_row.service_id != service_id:
+        raise HTTPException(
+            status_code=401, detail="API key does not match this service"
+        )
+
+    if svc.status != "running":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Service is {svc.status}, not running",
+        )
+
+    if file is None:
+        raise HTTPException(status_code=400, detail="Please upload an image")
+
+    raw_image = await file.read()
+    model = db.get(ModelFile, svc.model_id)
+    if not model:
+        raise HTTPException(status_code=404, detail="Model not found")
+
+    result: InferenceResult = execute_inference(
+        model, raw_image, svc.confidence_threshold
+    )
+
+    # Update usage stats
+    svc.request_count = (svc.request_count or 0) + 1
+    svc.last_request_at = datetime.now(timezone.utc)
+    db.commit()
+
+    return {
+        "ok": True,
+        "data": {
+            "predictions": result.predictions,
+            "image": result.image,
+            "runtime": result.runtime,
+            "latency_ms": result.latency_ms,
+            "output_shape": result.output_shape,
         },
     }
