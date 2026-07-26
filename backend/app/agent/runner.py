@@ -120,7 +120,7 @@ async def run_agent_turn(
     settings = get_settings()
     pending: list[str] = []
 
-    if settings.llm_api_key:
+    if settings.agent_llm_api_key or settings.openai_api_key:
         try:
             from app.agent.graph import build_agent_graph
 

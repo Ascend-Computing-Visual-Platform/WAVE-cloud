@@ -470,16 +470,174 @@ def export_annotations(
             }
         )
     if export_format == "coco":
-        return {
-            "ok": True,
-            "data": {
-                "format": "coco",
-                "info": {"description": "stub"},
-                "stub": True,
-                "tasks": items,
-            },
-        }
+        # 生成真实 COCO JSON
+        coco = _build_coco_export(items, dataset_id)
+        return {"ok": True, "data": coco}
     return {"ok": True, "data": {"format": "json", "tasks": items}}
+
+
+# ---------------------------------------------------------------------------
+# COCO 导出辅助函数
+# ---------------------------------------------------------------------------
+
+
+def _build_coco_export(
+    items: list[dict[str, Any]],
+    dataset_id: str,
+) -> dict[str, Any]:
+    """将标注任务列表转换为 COCO JSON 格式。
+
+    支持的标注类型:
+      - bbox: [x, y, width, height] → COCO bbox
+      - polygon: [[x1,y1], [x2,y2], ...] → COCO segmentation
+      - keypoint: [x1,y1,v1, x2,y2,v2, ...] → COCO keypoints
+    """
+    from datetime import datetime, timezone
+
+    # 收集类别
+    categories: dict[str, int] = {}
+    category_list: list[dict] = []
+    cat_id_counter = 1
+
+    images: list[dict] = []
+    annotations: list[dict] = []
+    ann_id_counter = 1
+
+    for item_idx, item in enumerate(items):
+        img_id = item_idx + 1
+        images.append(
+            {
+                "id": img_id,
+                "file_name": item.get("filename") or f"image_{img_id}.jpg",
+                "width": 0,  # 需预加载图片或从 annotations 推断
+                "height": 0,
+            }
+        )
+
+        anns = item.get("annotations")
+        if not anns:
+            continue
+
+        # 兼容多种标注结构
+        shapes = (
+            anns
+            if isinstance(anns, list)
+            else anns.get("shapes") or anns.get("objects") or []
+        )
+
+        for shape in shapes:
+            if not isinstance(shape, dict):
+                continue
+
+            label = shape.get("label") or shape.get("class") or "object"
+            if label not in categories:
+                categories[label] = cat_id_counter
+                category_list.append(
+                    {
+                        "id": cat_id_counter,
+                        "name": label,
+                        "supercategory": "object",
+                    }
+                )
+                cat_id_counter += 1
+
+            category_id = categories[label]
+            ann: dict[str, Any] = {
+                "id": ann_id_counter,
+                "image_id": img_id,
+                "category_id": category_id,
+            }
+
+            # bbox 格式
+            bbox = shape.get("bbox") or shape.get("box")
+            if bbox and isinstance(bbox, list) and len(bbox) == 4:
+                # [x, y, width, height]
+                x, y, w, h = bbox
+                ann["bbox"] = [x, y, w, h]
+                ann["area"] = w * h
+                ann["iscrowd"] = 0
+            elif (
+                "x" in shape and "y" in shape and "width" in shape and "height" in shape
+            ):
+                x, y, w, h = shape["x"], shape["y"], shape["width"], shape["height"]
+                ann["bbox"] = [x, y, w, h]
+                ann["area"] = w * h
+                ann["iscrowd"] = 0
+
+            # polygon / segmentation
+            seg = (
+                shape.get("segmentation") or shape.get("polygon") or shape.get("points")
+            )
+            if seg and isinstance(seg, list) and len(seg) > 0:
+                if isinstance(seg[0], list):
+                    ann["segmentation"] = seg
+                elif isinstance(seg[0], (int, float)):
+                    ann["segmentation"] = [seg]
+
+            # keypoints
+            kp = shape.get("keypoints")
+            if kp and isinstance(kp, list):
+                ann["keypoints"] = kp
+                ann["num_keypoints"] = sum(1 for i in range(2, len(kp), 3) if kp[i] > 0)
+
+            # 如果没有 bbox 但有 segmentation，从 seg 推断 bbox
+            if "bbox" not in ann and "segmentation" in ann:
+                seg_flat = ann["segmentation"][0]
+                xs = seg_flat[0::2]
+                ys = seg_flat[1::2]
+                x_min, x_max = min(xs), max(xs)
+                y_min, y_max = min(ys), max(ys)
+                ann["bbox"] = [x_min, y_min, x_max - x_min, y_max - y_min]
+                ann["area"] = (x_max - x_min) * (y_max - y_min)
+                ann["iscrowd"] = 0
+
+            # 如果完全没有空间信息，跳过
+            if "bbox" not in ann:
+                continue
+
+            annotations.append(ann)
+            ann_id_counter += 1
+
+    # 从 annotations 回填 image width/height
+    for ann in annotations:
+        img_id = ann["image_id"]
+        if img_id <= len(images):
+            bbox = ann.get("bbox", [])
+            if len(bbox) >= 4:
+                x_max = bbox[0] + bbox[2]
+                y_max = bbox[1] + bbox[3]
+                if x_max > images[img_id - 1]["width"]:
+                    images[img_id - 1]["width"] = int(x_max + 10)
+                if y_max > images[img_id - 1]["height"]:
+                    images[img_id - 1]["height"] = int(y_max + 10)
+
+    for img in images:
+        if img["width"] == 0:
+            img["width"] = 640
+        if img["height"] == 0:
+            img["height"] = 640
+
+    return {
+        "images": images,
+        "annotations": annotations,
+        "categories": category_list,
+        "info": {
+            "description": f"WAVE dataset export (dataset_id={dataset_id})",
+            "version": "1.0",
+            "year": datetime.now(timezone.utc).year,
+            "contributor": "WAVE-cloud",
+            "date_created": datetime.now(timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%S+00:00"
+            ),
+        },
+        "licenses": [
+            {
+                "id": 1,
+                "name": "WAVE Dataset License",
+                "url": "",
+            }
+        ],
+    }
 
 
 # ============================================================

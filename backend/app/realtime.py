@@ -7,12 +7,18 @@ import socketio
 from sqlalchemy.orm import Session
 
 from app.auth_utils import decode_token_safe
+from app.config import get_settings
 from app.database import SessionLocal
 from app.db_models import TrainingJob
 
+# Use server CORS settings — mirrors HTTP CORS behaviour.
+# Empty list defers to python-socketio default (allow all); matched to HTTP middleware.
+_settings = get_settings()
+_cors = _settings.cors_origins
+
 sio = socketio.AsyncServer(
     async_mode="asgi",
-    cors_allowed_origins="*",
+    cors_allowed_origins=_cors if _cors else ["*"],
     logger=False,
     engineio_logger=False,
 )
@@ -24,6 +30,14 @@ def user_room(user_id: int) -> str:
 
 def job_room(job_id: str) -> str:
     return f"job:{job_id}"
+
+
+def workspace_room(workspace_id: int) -> str:
+    return f"workspace:{workspace_id}"
+
+
+def team_room(team_id: int) -> str:
+    return f"team:{team_id}"
 
 
 async def emit_job_metrics(job_id: str, owner_id: int, payload: dict[str, Any]) -> None:
@@ -59,6 +73,32 @@ async def emit_agent_proposal(user_id: int, proposal_data: dict[str, Any]) -> No
 async def emit_agent_message(user_id: int, message_data: dict[str, Any]) -> None:
     """向用户推送 Agent 对话消息。"""
     await sio.emit("agent:message", message_data, room=user_room(user_id))
+
+
+async def emit_project_version_changed(
+    workspace_id: int,
+    project_id: int,
+    change: dict[str, Any],
+) -> None:
+    """通知工作区内所有连接的项目版本变更。"""
+    await sio.emit(
+        "project:version_changed",
+        {"project_id": project_id, **change},
+        room=f"workspace:{workspace_id}",
+    )
+
+
+async def emit_team_activity(
+    team_id: int,
+    event_type: str,
+    data: dict[str, Any],
+) -> None:
+    """通知团队成员的活动事件。"""
+    await sio.emit(
+        "team:activity",
+        {"type": event_type, **data},
+        room=f"team:{team_id}",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -115,13 +155,45 @@ def _job_owned_by(db: Session, job_id: str, user_id: int) -> TrainingJob | None:
     return job
 
 
+def _resolve_auth(auth: dict | None) -> tuple[int | None, str | None]:
+    """解析 Socket.IO 认证，返回 (user_id, device_id)。
+
+    支持两种认证模式:
+      - Bearer token (用户 JWT) → 返回 user_id
+      - X-Executor-Token header → 返回 device_id（executor 设备认证）
+    """
+    if not isinstance(auth, dict):
+        return None, None
+
+    # Executor 设备认证
+    executor_token = auth.get("executor_token") or auth.get("x-executor-token")
+    if executor_token:
+        s = get_settings()
+        expected = s.executor_auth_token
+        if expected and executor_token == expected:
+            return None, executor_token[:8]  # device_id = token prefix
+        return None, None
+
+    # 用户 JWT 认证
+    token = auth.get("token")
+    user_id = _resolve_user_id_from_token(token)
+    return user_id, None
+
+
 @sio.event
 async def connect(sid: str, _environ: dict, auth: dict | None) -> bool:
-    token = auth.get("token") if isinstance(auth, dict) else None
-    user_id = _resolve_user_id_from_token(token)
+    user_id, device_id = _resolve_auth(auth)
+
+    if device_id:
+        # Executor 设备认证
+        await sio.save_session(sid, {"device_id": device_id, "type": "executor"})
+        await sio.enter_room(sid, f"executor:{device_id}")
+        return True
+
     if user_id is None:
         return False
-    await sio.save_session(sid, {"user_id": user_id})
+
+    await sio.save_session(sid, {"user_id": user_id, "type": "user"})
     await sio.enter_room(sid, user_room(user_id))
     return True
 

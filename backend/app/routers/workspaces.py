@@ -252,6 +252,128 @@ def get_workspace_usage(
     return {"ok": True, "data": usage}
 
 
+# ---------------------------------------------------------------------------
+# Billing — subscriptions, prepaid packs, invoices
+# ---------------------------------------------------------------------------
+
+
+@router.get("/{slug}/billing/subscription")
+def get_subscription(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    from app.services.billing import get_subscription_status
+
+    return {"ok": True, "data": get_subscription_status(db, ws)}
+
+
+@router.post("/{slug}/billing/subscription/upgrade")
+def upgrade_subscription(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    from app.services.billing import upgrade_subscription
+
+    result = upgrade_subscription(db, ws, "business")
+    if not result.get("ok"):
+        raise HTTPException(
+            status_code=402, detail=result.get("error", "Payment failed")
+        )
+    return {"ok": True, "data": result}
+
+
+@router.post("/{slug}/billing/subscription/cancel")
+def cancel_subscription(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+    from app.services.billing import cancel_subscription
+
+    result = cancel_subscription(db, ws, at_period_end=True)
+    return {"ok": True, "data": result}
+
+
+@router.get("/{slug}/billing/packs")
+def list_prepaid_packs(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    from app.services.billing import get_pack_catalog, list_packs
+
+    return {
+        "ok": True,
+        "data": {
+            "catalog": get_pack_catalog(),
+            "purchased": list_packs(db, ws.id),
+        },
+    }
+
+
+@router.post("/{slug}/billing/packs/purchase")
+def purchase_pack(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    pack_type: str = "starter",
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_admin(db, ws, user.id)
+
+    from app.services.billing import purchase_pack as purchase
+
+    result = purchase(db, ws, pack_type, user_id=user.id)
+    if not result.get("ok"):
+        raise HTTPException(
+            status_code=402, detail=result.get("error", "Payment failed")
+        )
+    return {"ok": True, "data": result}
+
+
+@router.get("/{slug}/billing/invoices")
+def list_invoices(
+    slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    from app.services.billing import list_invoices
+
+    return {"ok": True, "data": list_invoices(db, ws.id)}
+
+
+@router.get("/{slug}/billing/invoices/{invoice_id}")
+def get_invoice(
+    slug: str,
+    invoice_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    ws = get_workspace_by_slug(db, slug)
+    require_workspace_member(db, ws, user.id)
+    from app.services.billing import get_invoice
+
+    inv = get_invoice(db, invoice_id)
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return {"ok": True, "data": inv}
+
+
+# ---------------------------------------------------------------------------
+
+
 @router.get("/{slug}/members")
 def list_members(
     slug: str,

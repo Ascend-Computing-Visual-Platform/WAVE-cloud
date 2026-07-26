@@ -340,10 +340,141 @@ def _live_stop_modelarts(
 
 
 # ---------------------------------------------------------------------------
+# 阿里云 PAI 真实分发
+# ---------------------------------------------------------------------------
+
+
+def _live_submit_pai(
+    job_spec: dict,
+    *,
+    settings: Settings | None = None,
+) -> ProviderResult:
+    s = settings or get_settings()
+    try:
+        from app.services.compute_providers.aliyun_pai import (
+            pai_submit,
+        )
+    except ImportError:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live",
+            errors=["PAI adapter not available"],
+        )
+
+    creds_ok = bool((s.hw_ak or "").strip() and (s.hw_sk or "").strip())
+    if not creds_ok:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live_preflight",
+            errors=["PAI 未完整配置，缺少 AK/SK (HW_AK/HW_SK)。"],
+        )
+
+    try:
+        info = pai_submit(job_spec, settings=s)
+        return ProviderResult(
+            ok=info.status not in ("failed",),
+            provider="aliyun_pai",
+            mode="live",
+            remote_job_id=info.remote_job_id,
+            status=info.status,
+            accelerator=info.accelerator,
+            data=info.raw,
+            warnings=info.warnings if info.status != "failed" else [],
+            errors=info.warnings if info.status == "failed" else [],
+        )
+    except Exception as exc:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live",
+            status="failed",
+            errors=[str(exc)],
+        )
+
+
+def _live_status_pai(
+    remote_job_id: str,
+    *,
+    settings: Settings | None = None,
+) -> ProviderResult:
+    s = settings or get_settings()
+    try:
+        from app.services.compute_providers.aliyun_pai import pai_get_status
+    except ImportError:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live",
+            errors=["PAI adapter not available"],
+        )
+
+    try:
+        info = pai_get_status(remote_job_id, settings=s)
+        return ProviderResult(
+            ok=info.status not in ("failed",),
+            provider="aliyun_pai",
+            mode="live",
+            remote_job_id=remote_job_id,
+            status=info.status,
+            accelerator=info.accelerator,
+            data=info.raw,
+            warnings=info.warnings,
+        )
+    except Exception as exc:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live",
+            remote_job_id=remote_job_id,
+            status="failed",
+            errors=[str(exc)],
+        )
+
+
+def _live_stop_pai(
+    remote_job_id: str,
+    *,
+    settings: Settings | None = None,
+) -> ProviderResult:
+    s = settings or get_settings()
+    try:
+        from app.services.compute_providers.aliyun_pai import pai_stop
+    except ImportError:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live",
+            errors=["PAI adapter not available"],
+        )
+
+    try:
+        info = pai_stop(remote_job_id, settings=s)
+        return ProviderResult(
+            ok=info.status not in ("failed",),
+            provider="aliyun_pai",
+            mode="live",
+            remote_job_id=remote_job_id,
+            status=info.status,
+            warnings=info.warnings,
+        )
+    except Exception as exc:
+        return ProviderResult(
+            ok=False,
+            provider="aliyun_pai",
+            mode="live",
+            remote_job_id=remote_job_id,
+            status="failed",
+            errors=[str(exc)],
+        )
+
+
+# ---------------------------------------------------------------------------
 # 统一入口
 # ---------------------------------------------------------------------------
 
-CLOUD_PROVIDER_NAMES = frozenset({"huawei_modelarts"})
+CLOUD_PROVIDER_NAMES = frozenset({"huawei_modelarts", "aliyun_pai"})
 
 
 def get_mode(settings: Settings | None = None) -> str:
@@ -372,7 +503,7 @@ def submit_job(
     if provider == "huawei_modelarts":
         return _live_submit_modelarts(job_spec, settings=s)
     if provider == "aliyun_pai":
-        return _live_submit_aliyun(job_spec, settings=s)
+        return _live_submit_pai(job_spec, settings=s)
 
     return _simulated_submit(provider, job_spec)
 
@@ -397,7 +528,7 @@ def query_job_status(
     if provider == "huawei_modelarts":
         return _live_status_modelarts(remote_job_id, settings=s)
     if provider == "aliyun_pai":
-        return _live_status_aliyun(remote_job_id, settings=s)
+        return _live_status_pai(remote_job_id, settings=s)
 
     return _simulated_status(provider, remote_job_id)
 
@@ -422,125 +553,6 @@ def stop_job(
     if provider == "huawei_modelarts":
         return _live_stop_modelarts(remote_job_id, settings=s)
     if provider == "aliyun_pai":
-        return _live_stop_aliyun(remote_job_id, settings=s)
+        return _live_stop_pai(remote_job_id, settings=s)
 
     return _simulated_stop(provider, remote_job_id)
-
-
-def _live_submit_aliyun(
-    job_spec: dict, *, settings: Settings | None = None
-) -> ProviderResult:
-    s = settings or get_settings()
-    from app.services.compute_providers.aliyun_pai import (
-        AliyunPAIClient,
-        AliyunPAIError,
-    )
-
-    client = AliyunPAIClient(s)
-    if not client.configured:
-        return ProviderResult(
-            ok=False,
-            provider="aliyun_pai",
-            mode="live_preflight",
-            errors=["Alibaba Cloud PAI-DLC is not fully configured"],
-        )
-    try:
-        response = client.create_training_job(job_spec)
-        remote_job_id = str(response.get("JobId") or response.get("job_id") or "")
-        if not remote_job_id:
-            raise AliyunPAIError("PAI-DLC response did not contain JobId")
-        return ProviderResult(
-            ok=True,
-            provider="aliyun_pai",
-            mode="live",
-            remote_job_id=remote_job_id,
-            status="queued",
-            accelerator=job_spec.get("JobSpecs", [{}])[0].get("EcsSpec"),
-            data={"aliyun_response": response},
-        )
-    except AliyunPAIError as exc:
-        return ProviderResult(
-            ok=False,
-            provider="aliyun_pai",
-            mode="live",
-            status="failed",
-            errors=[str(exc)],
-        )
-
-
-def _live_status_aliyun(
-    remote_job_id: str, *, settings: Settings | None = None
-) -> ProviderResult:
-    s = settings or get_settings()
-    from app.services.compute_providers.aliyun_pai import (
-        AliyunPAIClient,
-        AliyunPAIError,
-        map_aliyun_pai_status,
-    )
-
-    client = AliyunPAIClient(s)
-    if not client.configured:
-        return ProviderResult(
-            ok=False,
-            provider="aliyun_pai",
-            mode="live_preflight",
-            errors=["Alibaba Cloud PAI-DLC is not fully configured"],
-        )
-    try:
-        response = client.get_training_job(remote_job_id)
-        raw_status = str(response.get("Status") or response.get("status") or "")
-        return ProviderResult(
-            ok=True,
-            provider="aliyun_pai",
-            mode="live",
-            remote_job_id=remote_job_id,
-            status=map_aliyun_pai_status(raw_status),
-            data={"raw_status": raw_status, "aliyun_response": response},
-        )
-    except AliyunPAIError as exc:
-        return ProviderResult(
-            ok=False,
-            provider="aliyun_pai",
-            mode="live",
-            remote_job_id=remote_job_id,
-            status="failed",
-            errors=[str(exc)],
-        )
-
-
-def _live_stop_aliyun(
-    remote_job_id: str, *, settings: Settings | None = None
-) -> ProviderResult:
-    s = settings or get_settings()
-    from app.services.compute_providers.aliyun_pai import (
-        AliyunPAIClient,
-        AliyunPAIError,
-    )
-
-    client = AliyunPAIClient(s)
-    if not client.configured:
-        return ProviderResult(
-            ok=False,
-            provider="aliyun_pai",
-            mode="live_preflight",
-            errors=["Alibaba Cloud PAI-DLC is not fully configured"],
-        )
-    try:
-        response = client.stop_training_job(remote_job_id)
-        return ProviderResult(
-            ok=True,
-            provider="aliyun_pai",
-            mode="live",
-            remote_job_id=remote_job_id,
-            status="stopped",
-            data={"aliyun_response": response},
-        )
-    except AliyunPAIError as exc:
-        return ProviderResult(
-            ok=False,
-            provider="aliyun_pai",
-            mode="live",
-            remote_job_id=remote_job_id,
-            status="failed",
-            errors=[str(exc)],
-        )

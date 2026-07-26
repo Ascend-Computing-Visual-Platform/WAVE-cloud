@@ -162,8 +162,8 @@ export function ProjectsWorkspaceView({
   if (showOnboarding) {
     return (
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
-        <ScrollAreaFill className="min-h-0 flex-1">
-          <div className="mx-auto flex w-full max-w-7xl flex-col px-4 py-6 md:px-8">
+        <ScrollAreaFill className="min-h-0 flex-1" viewportClassName="[&>div]:!h-full">
+          <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col justify-center px-4 py-6 md:px-8">
             {loading ? <ProjectOnboardingSkeleton /> : (
               <ProjectPageEmptyState onNewProject={() => { graduateFromOnboarding(); onNewProject(); }} onQuickCreate={(o) => { graduateFromOnboarding(); onQuickCreate(o); }} />
             )}
