@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { Rocket } from "lucide-react";
 import { listModels, presignModelDownload, uploadModelFile } from "@/api/models";
+import { listDeploymentServices, type DeploymentCredential, type DeploymentService } from "@/api/deploy";
 import type { ModelFileItem } from "@/types/api";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
@@ -11,6 +13,11 @@ import { type LineTabItem } from "@/components/ui/line-tabs";
 import { OPEN_SOURCE_MODELS } from "./openSourceCatalog";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
 import { MyModelsEmptyState } from "./MyModelsEmptyState";
+import {
+  DeploymentCredentialsDialog,
+  PublishDeploymentDialog,
+} from "./DeploymentDialogs";
+import { DeploymentServicesPanel } from "./DeploymentServicesPanel";
 
 type TabId = "myModels" | "openSource" | "monitoring";
 
@@ -48,9 +55,11 @@ async function copyText(text: string) {
 function ModelCard({
   item,
   onDownload,
+  onDeploy,
 }: {
   item: ModelFileItem;
   onDownload: (id: string) => void;
+  onDeploy: (item: ModelFileItem) => void;
 }) {
   const { t } = useTranslation("models");
   const { t: tc } = useTranslation("common");
@@ -93,18 +102,31 @@ function ModelCard({
         <span>{date}</span>
       </div>
 
-      <Button
-        type="button"
-        className="mt-3 w-full"
-        size="sm"
-        onClick={(e) => {
-          e.stopPropagation();
-          onDownload(item.id);
-        }}
-      >
-        <i className="far fa-download mr-1.5 text-xs" aria-hidden />
-        {t("download")}
-      </Button>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDownload(item.id);
+          }}
+        >
+          <i className="far fa-download mr-1.5 text-xs" aria-hidden />
+          {t("download")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeploy(item);
+          }}
+        >
+          <Rocket className="mr-1.5 size-4" aria-hidden />
+          {t("deploy")}
+        </Button>
+      </div>
     </article>
   );
 }
@@ -118,6 +140,10 @@ export function ModelsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
+  const [services, setServices] = useState<DeploymentService[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [publishTarget, setPublishTarget] = useState<ModelFileItem | null>(null);
+  const [credential, setCredential] = useState<DeploymentCredential | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -127,9 +153,9 @@ export function ModelsPage() {
     () => [
       { id: "myModels" as const, label: t("fineTuned"), count: items.length },
       { id: "openSource" as const, label: t("universe"), count: OPEN_SOURCE_MODELS.length },
-      { id: "monitoring" as const, label: t("monitoring") },
+      { id: "monitoring" as const, label: "在线服务", count: services.length },
     ],
-    [t, items.length],
+    [t, items.length, services.length],
   );
 
   const refresh = useCallback(async () => {
@@ -144,11 +170,23 @@ export function ModelsPage() {
     }
   }, [t]);
 
+  const refreshServices = useCallback(async () => {
+    setServicesLoading(true);
+    try {
+      setServices(await listDeploymentServices());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "加载在线服务失败");
+    } finally {
+      setServicesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     startTransition(() => {
       void refresh();
+      void refreshServices();
     });
-  }, [refresh]);
+  }, [refresh, refreshServices]);
 
   async function handleUpload(file: File) {
     setUploading(true);
@@ -280,7 +318,12 @@ export function ModelsPage() {
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {filtered.map((item) => (
-                    <ModelCard key={item.id} item={item} onDownload={(id) => { void handleDownload(id); }} />
+                    <ModelCard
+                      key={item.id}
+                      item={item}
+                      onDownload={(id) => { void handleDownload(id); }}
+                      onDeploy={setPublishTarget}
+                    />
                   ))}
                 </div>
               )}
@@ -290,11 +333,27 @@ export function ModelsPage() {
       ) : tab === "openSource" ? (
         <OpenSourceModelsSection showHeading={false} />
       ) : (
-        <div className="flex flex-col items-center gap-4 py-20">
-          <i className="far fa-chart-line text-4xl text-muted-foreground" aria-hidden />
-          <p className="text-sm text-muted-foreground">{tc("comingSoonDescription")}</p>
-        </div>
+        <DeploymentServicesPanel
+          services={services}
+          loading={servicesLoading}
+          onRefresh={refreshServices}
+          onCredential={setCredential}
+        />
       )}
+      <PublishDeploymentDialog
+        key={publishTarget?.id ?? "closed"}
+        model={publishTarget}
+        onOpenChange={(open) => { if (!open) setPublishTarget(null); }}
+        onCreated={(created) => {
+          setCredential(created);
+          void refreshServices();
+          setTab("monitoring");
+        }}
+      />
+      <DeploymentCredentialsDialog
+        credential={credential}
+        onOpenChange={(open) => { if (!open) setCredential(null); }}
+      />
     </PageContainer>
   );
 }

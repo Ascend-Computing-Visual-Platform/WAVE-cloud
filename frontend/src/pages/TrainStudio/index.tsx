@@ -6,7 +6,6 @@ import {
   createPipelineJob,
   generateDryRun,
   getAutoDLWalletBalance,
-  getComputeAccount,
   getComputeProviderStatus,
   getComputeSession,
   getHuaweiWalletBalance,
@@ -30,7 +29,8 @@ import { apiErrorMessage } from "@/api/client";
 import type { JobItem } from "@/types/api";
 import type {
   AutoDLWalletBalance,
-  BillingAccount,  ComputeChip,
+  HuaweiWalletBalance,
+  ComputeChip,
   ComputeMarketProvider,
   ComputeProviderStatus,
   ComputeProviderName,
@@ -117,7 +117,6 @@ export function TrainStudioPanel({
   const [dryRun, setDryRun] = useState<DryRunCommand | null>(null);
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
-  const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
   const [autodlWallet, setAutoDLWallet] = useState<AutoDLWalletBalance | null>(null);
   const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
   const [huaweiWallet, setHuaweiWallet] = useState<HuaweiWalletBalance | null>(null);
@@ -244,12 +243,7 @@ export function TrainStudioPanel({
   useEffect(() => {
     void (async () => {
       try {
-        const [skus, account] = await Promise.all([
-          listComputeSkus(),
-          getComputeAccount(),
-        ]);
-        setComputeSkus(skus);
-        setComputeAccount(account);
+        setComputeSkus(await listComputeSkus());
       } catch (err) {
         setError(apiErrorMessage(err));
       }
@@ -542,8 +536,10 @@ export function TrainStudioPanel({
       if (form.marketProvider === "autodl") {
         setAutoDLWallet(await getAutoDLWalletBalance());
         setAutoDLWalletError(null);
-      } else {
-        setComputeAccount(await getComputeAccount());      }
+      } else if (form.marketProvider === "huawei_cloud") {
+        setHuaweiWallet(await getHuaweiWalletBalance());
+        setHuaweiWalletError(null);
+      }
       setWarnings(quote.warnings);
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -1085,12 +1081,12 @@ export function TrainStudioPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {form.marketProvider === 'autodl' ? (
                     <>
-                      <span className='text-muted-foreground'>
-                        {t('autodlRealBalance')}: {' '}
-                        {autodlWallet ? formatMilliCny(autodlWallet.available_milli_cny) : '--'}
+                      <span className="text-muted-foreground">
+                        {t("autodlRealBalance")}: {" "}
+                        {autodlWallet ? formatMilliCny(autodlWallet.available_milli_cny) : "--"}
                         {autodlWallet?.voucher_balance_milli_cny
-                          ? ` / ${t('autodlVoucher')}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
-                          : ''}
+                          ? ` / ${t("autodlVoucher")}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
+                          : ""}
                       </span>
                       {autodlWallet && autodlWallet.available_milli_cny <= 0 ? (
                         <div className="w-full text-xs text-destructive">
@@ -1127,22 +1123,16 @@ export function TrainStudioPanel({
                     </>
                   ) : (
                     <>
-                      <span className='text-muted-foreground'>
+                      <span className="text-muted-foreground">
                         云平台余额、账单和任务费用由 {COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider]} 管理，请在云控制台查看。
                       </span>
-                      <Button
-                        variant="secondary"
-                        size="default"
-                        type="button"
-                        onClick={() => void addMockBalance()}
-                        disabled={busy === "grant-balance"}
-                      >
-                        <i className="fa-solid fa-coins" />
-                        {t("mockTopUp")}
-                      </Button>
                       <Button variant="secondary" size="default" asChild>
                         <a
-                          href={form.marketProvider === 'huawei_cloud' ? 'https://console.huaweicloud.com/modelarts/' : 'https://pai.console.aliyun.com/'}
+                          href={
+                            form.marketProvider === "huawei_cloud"
+                              ? "https://console.huaweicloud.com/modelarts/"
+                              : "https://pai.console.aliyun.com/"
+                          }
                           target="_blank"
                           rel="noreferrer"
                         >

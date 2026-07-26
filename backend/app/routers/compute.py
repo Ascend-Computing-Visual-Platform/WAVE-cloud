@@ -280,6 +280,11 @@ def create_compute_session(
     if uses_real_autodl_billing:
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
         available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_huawei_billing:
+        wallet = _huawei_wallet_out(_huawei_billing_call())
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_provider_billing:
+        available_balance_cents = None
     quote = quote_compute(
         body.task_spec,
         provider=sku.provider,
@@ -300,7 +305,13 @@ def create_compute_session(
             status_code=409,
             detail="授权 AutoDL 账号真实余额不足，无法创建实例。",
         )
-    if not uses_real_autodl_billing and _available_cents(account) < hold_cents:        raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
+    if uses_real_huawei_billing and quote.enough_balance is False:
+        raise HTTPException(
+            status_code=409,
+            detail="华为云账号真实可用余额不足，无法创建训练任务。",
+        )
+    if not uses_real_provider_billing and _available_cents(account) < hold_cents:
+        raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
     settings = get_settings()
@@ -411,7 +422,7 @@ def create_compute_session(
             },
         }
 
-    if not uses_real_autodl_billing:
+    if not uses_real_provider_billing:
         account.frozen_cents += hold_cents
     session = ComputeSession(
         owner_id=user.id,
@@ -439,7 +450,7 @@ def create_compute_session(
     )
     db.add(session)
     db.flush()
-    if not uses_real_autodl_billing:
+    if not uses_real_provider_billing:
         _add_ledger(
             db,
             user.id,

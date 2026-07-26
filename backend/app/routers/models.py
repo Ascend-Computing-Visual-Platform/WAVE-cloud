@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import ModelFile, User
+from app.db_models import DeploymentService, ModelFile, User
 from app.dependencies import get_current_user
 from app.services import obs as obs_service
 from app.services.resource_files import delete_resource_files, record_resource_file
@@ -125,6 +125,14 @@ def delete_model(
     mf = db.get(ModelFile, model_id)
     if not mf or mf.owner_id != user.id:
         raise HTTPException(status_code=404, detail="model not found")
+    deployed = db.execute(
+        select(DeploymentService.id).where(DeploymentService.model_id == model_id)
+    ).first()
+    if deployed:
+        raise HTTPException(
+            status_code=409,
+            detail="Delete the model's deployment services before deleting the model",
+        )
     deleted_files = delete_resource_files(
         db,
         owner=user,
