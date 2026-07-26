@@ -23,7 +23,7 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 - COCO 导出已经实现；DSL 到 PyTorch 已支持线性 `nn.Sequential` 子集，未知块仍会降级为 stub。
 - 工作流已有一部分真实 handler；其余 handler 仍明确标记为模拟，不能把“可运行”写成“全量真实执行”。
 
-仍需明确限制：阿里云 PAI adapter 已存在，但当前实现混用了 ModelArts/华为配置字段，尚无真实验收证据；Executor 是高风险 POC；支付、分布式限流、可靠任务队列、监控告警和多 Worker 后台任务协调尚未闭环。
+仍需明确限制：TrainStudio 把部分参数保存在嵌套 `task_spec`，而本地 Training Agent 目前主要读取 `config_json` 顶层字段，字段未对齐时可能回退到 `coco8.yaml` 和默认参数；阿里云 PAI adapter 混用了 ModelArts/华为配置字段，尚无真实验收证据；Executor 是高风险 POC；支付、分布式限流、可靠任务队列、监控告警和多 Worker 后台任务协调尚未闭环。
 
 ## 状态口径
 
@@ -70,7 +70,7 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 
 | 能力 | 状态 | 证据与边界 |
 |---|---|---|
-| 本地 YOLO / Training Agent | 🟢 | 启用 `JOB_AGENT_SECRET` 和 `WAVE_TRAINING_AGENT_ENABLED=true` 后可自动认领并运行 `tools/wave_train.py` |
+| 本地 YOLO / Training Agent | 🟡 | 可自动认领并运行 `tools/wave_train.py`，但 TrainStudio 嵌套 `task_spec` 尚未完整映射到 runner 参数；必须核对实际命令未回退默认值 |
 | AutoDL | 🟢 | 真实 create、训练、轮询、artifact、关机/释放和钱包路径已验收；生产级重试/幂等仍需加固 |
 | 华为 ModelArts | 🟢 | 真实 create/status/log/stop、OBS artifact 与 BSS 钱包已验收；生产队列和精确账单仍待加强 |
 | 阿里云 PAI | 🔴 | adapter 存在但配置字段映射不一致，且无真实环境验收；修复前不要开启 live |
@@ -86,7 +86,7 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 |---|---|---|
 | 数据集准备 | 上传、标注、版本、分析和 COCO 导出 | 大规模分片、数据血缘、云训练前的一致性校验 |
 | 工作流 | 画布、校验、真实/模拟混合 handler、单步调试 | 其余 block 真实化、可靠运行历史、任意图编译 |
-| 本地训练 | queued Job → Training Agent → runner → 日志/指标/结束 | 取消/恢复、分布式训练、隔离执行、可靠队列 |
+| 本地训练 | queued Job → Training Agent → runner → 日志/指标/结束 | `task_spec`→runner 参数映射、取消/恢复、隔离执行、可靠队列 |
 | AutoDL | 真实钱包 → 创建 → 训练 → artifact → 关机/释放 | 幂等、失败补偿、成本对账和生产队列 |
 | ModelArts | 创建 → 状态/日志 → OBS artifact → 停止 | 多 Worker 协调、失败恢复、账单对账 |
 | PAI | provider adapter / payload | 配置修复、真实创建与验收、OSS artifact 闭环 |
