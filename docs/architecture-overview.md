@@ -85,7 +85,7 @@ flowchart LR
   Runner --> Report --> Job
 ```
 
-`training_agent_worker.py` 在显式启用后会自动认领本地任务并拉起真实 runner，不再只是上报协议。它由 FastAPI lifespan 启动；多 Gunicorn worker 会各启动一份，因此生产必须拆分为独立 worker 或加入分布式锁。
+`training_agent_worker.py` 在显式启用后会自动认领本地任务并拉起真实 runner，不再只是上报协议。但 TrainStudio 的部分参数位于嵌套 `task_spec`，worker 仍主要读取顶层字段，可能回退到默认数据和参数。它由 FastAPI lifespan 启动；多 Gunicorn worker 会各启动一份，因此生产必须拆分为独立 worker 或加入分布式锁。
 
 ## 云训练
 
