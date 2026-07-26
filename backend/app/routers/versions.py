@@ -119,7 +119,26 @@ def create_version(
         preprocessing=body.preprocessing,
         augmentation=body.augmentation,
     )
-    return {"ok": True, "data": version_service.version_dict(ver, db=db)}
+
+    result = version_service.version_dict(ver, db=db)
+
+    # 实时通知工作区内的其他成员
+    import asyncio
+    from app.realtime import emit_project_version_changed
+
+    try:
+        ws_id: int = getattr(project, "workspace_id", 0)
+        asyncio.ensure_future(
+            emit_project_version_changed(
+                ws_id,
+                project.id,
+                {"action": "created", "version": result, "by_user_id": user.id},
+            )
+        )
+    except Exception:
+        pass
+
+    return {"ok": True, "data": result}
 
 
 @router.get("/{project_slug}/versions/{version_id}")
@@ -169,6 +188,23 @@ def delete_version(
     if not ver or ver.project_id != project.id:
         raise HTTPException(status_code=404, detail="版本不存在")
     version_service.delete_version(db, version_id)
+
+    # 实时通知工作区成员
+    import asyncio
+    from app.realtime import emit_project_version_changed
+
+    try:
+        ws_id: int = getattr(project, "workspace_id", 0)
+        asyncio.ensure_future(
+            emit_project_version_changed(
+                ws_id,
+                project.id,
+                {"action": "deleted", "version_id": version_id, "by_user_id": user.id},
+            )
+        )
+    except Exception:
+        pass
+
     return {"ok": True, "data": None}
 
 

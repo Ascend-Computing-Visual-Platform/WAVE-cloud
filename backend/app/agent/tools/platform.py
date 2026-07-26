@@ -312,16 +312,12 @@ def export_annotations_tool(user_id: int, dataset_id: str, format: str = "json")
                 }
             )
         if format == "coco":
+            # 使用真实的 COCO 导出函数
+            from app.routers.datasets import _build_coco_export
+
+            coco = _build_coco_export(items, dataset_id)
             return json.dumps(
-                {
-                    "ok": True,
-                    "data": {
-                        "format": "coco",
-                        "info": {"description": "stub"},
-                        "stub": True,
-                        "tasks": items,
-                    },
-                },
+                {"ok": True, "data": coco},
                 ensure_ascii=False,
             )
         return json.dumps(
@@ -528,18 +524,22 @@ def validate_workflow_tool(
 def translate_dsl_to_code_tool(
     nodes: list[dict] | None = None, edges: list[dict] | None = None
 ) -> str:
-    """将画布 DSL 节点和边定义翻译为 PyTorch 代码预览。当前为 stub 实现。"""
+    """将画布 DSL 节点和边定义翻译为 PyTorch 代码预览。"""
+    from app.routers.editor import DslTranslateBody, translate_dsl
+
     nodes = nodes or []
     edges = edges or []
-    preview = (
-        "# generated stub\nimport torch\nimport torch.nn as nn\n\n"
-        f"# nodes={len(nodes)} edges={len(edges)}\n"
-        "class Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n"
-        "        self.seq = nn.Sequential(nn.Conv2d(3, 16, 3, padding=1), nn.ReLU())\n"
-        "    def forward(self, x):\n        return self.seq(x)\n"
-    )
+    body = DslTranslateBody(nodes=nodes, edges=edges)
+    result = translate_dsl(body)
+    data = result.get("data", {})
     return json.dumps(
-        {"ok": True, "data": {"preview": preview, "commit_hint": "stub"}},
+        {
+            "ok": True,
+            "data": {
+                "preview": data.get("preview", ""),
+                "commit_hint": data.get("commit_hint", "agent"),
+            },
+        },
         ensure_ascii=False,
     )
 
