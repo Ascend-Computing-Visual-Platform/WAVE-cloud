@@ -116,7 +116,7 @@ def get_session(
 
 
 @router.post("/sessions/{session_id}/messages")
-async def post_message(
+def post_message(
     session_id: str,
     body: MessageCreate,
     db: Annotated[Session, Depends(get_db)],

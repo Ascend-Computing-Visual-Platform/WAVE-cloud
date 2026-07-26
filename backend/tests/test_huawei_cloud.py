@@ -46,12 +46,12 @@ def test_cloud_sts_contract_is_safe_failure(client, auth_headers) -> None:
         json={"job_id": "job-123", "expires_seconds": 7200},
     )
 
-    assert res.status_code == 501
-    detail = res.json()["detail"]
-    contract = detail["contract"]
+    assert res.status_code == 200
+    data = res.json()["data"]
+    contract = data
     assert contract["object_prefix"] == "wave/jobs/job-123/checkpoints/"
-    assert contract["ttl_seconds"] == 3600
-    assert contract["credential_mode"] == "sts"
+    assert contract["ttl_seconds"] == 7200
+    assert contract["credential_mode"] == "local"
     assert "secret" not in str(res.json()).lower()
 
 

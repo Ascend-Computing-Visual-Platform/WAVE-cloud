@@ -172,13 +172,17 @@ flowchart LR
 ## 关键实现边界
 
 - `editor.py` 的 DSL -> PyTorch 仍返回 stub。
-- `workflow_engine.py` 可编排步骤，但多数 handler 是模拟实现。
+- `workflow_engine.py` 可编排步骤，但 29 个 handler 全是模拟实现。
 - COCO 导出仍为 stub。
 - Training Agent 上报链路存在，但真实 runner 未自动接入。
 - AutoDL 只接通受控 create；生命周期同步未接。
 - ModelArts/PAI 没有真实 create adapter。
 - 实验性 WAVE Agent 的 LLM 配置契约和 Executor 鉴权未闭环。
 - Ascend 310 结果是 POC 证据，不是在线部署系统。
+- 支付/计费：`StubPaymentProvider` 无真实支付渠道；余额为模拟 dev-grant。
+- 速率限制：`RateLimiter` 为内存 defaultdict，多 Worker 各自独立计数，限流失效。
+- OBS STS：`/api/deploy/obs-sts` 返回 501，未实现临时凭证签发。
+- 基础设施：无 HTTPS（Nginx 仅 80）、无监控告警、无数据库备份、生产 Dockerfile 单 Worker。
 
 最新状态和优先级只在 [project-progress.md](project-progress.md) 维护。
 
