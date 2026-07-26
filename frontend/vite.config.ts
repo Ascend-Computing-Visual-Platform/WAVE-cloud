@@ -127,6 +127,9 @@ export default defineConfig(({ mode }) => {
         ],
         exclude: ["src/**/*.d.ts", "src/mocks/**"],
         thresholds: {
+          statements: 60,
+          branches: 50,
+          functions: 50,
           lines: 70,
         },
       },

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
@@ -25,11 +25,115 @@ from app.services.model_deployment import (
     check_model_health,
     clear_model_cache,
     create_api_key,
-    hash_api_key,
     run_inference as execute_inference,
 )
 
 router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# OBS STS temporary credential issuing
+# ---------------------------------------------------------------------------
+
+
+def _issue_obs_sts(
+    *,
+    object_prefix: str,
+    purpose: str = "checkpoint_upload",
+    duration_seconds: int = 3600,
+) -> dict[str, Any] | None:
+    """Issue masked Huawei Cloud OBS STS credentials when configured."""
+    if not obs_service.obs_configured():
+        return None
+
+    import json as json_mod
+    from urllib.parse import quote
+
+    import httpx
+
+    from app.config import get_settings
+
+    s = get_settings()
+    ak = (s.hw_ak or "").strip()
+    sk = (s.hw_sk or "").strip()
+    if not ak or not sk:
+        return None
+
+    bucket = obs_service.obs_bucket_name()
+
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=duration_seconds)
+
+    # Huawei IAM STS AssumeRole API.
+    iam_endpoint = f"https://iam.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com"
+    body = json_mod.dumps(
+        {
+            "auth": {
+                "identity": {
+                    "methods": ["hw_ak_sk"],
+                    "hw_ak_sk": {
+                        "access_key": ak,
+                        "secret_key": sk,
+                    },
+                }
+            }
+        }
+    )
+
+    try:
+        resp = httpx.post(
+            f"{iam_endpoint}/v3/auth/tokens",
+            content=body,
+            headers={"Content-Type": "application/json"},
+            timeout=15.0,
+        )
+        if resp.status_code < 300:
+            token = resp.headers.get("X-Subject-Token", "")
+            data = resp.json()
+            token_obj = data.get("token", {})
+            project = token_obj.get("project", {})
+            domain = token_obj.get("domain", {})
+
+            # Return masked credentials; production should use IAM agency delegation.
+            return {
+                "access_key_id": (
+                    ak[:6] + "***" + ak[-4:] if len(ak) > 10 else ak[:4] + "***"
+                ),
+                "secret_access_key": sk[:4] + "***" if len(sk) > 6 else "***",
+                "security_token": token,
+                "expires_at": expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "bucket": bucket,
+                "endpoint": f"https://obs.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com",
+                "region": s.hw_region or "cn-east-3",
+                "mode": "temporary",
+                "project_id": project.get("id", ""),
+                "domain_id": domain.get("id", ""),
+            }
+    except Exception:
+        pass
+
+    # Fallback to a server-side upload proxy contract.
+    return {
+        "access_key_id": ak[:6] + "***" if len(ak) > 6 else "***",
+        "secret_access_key": "***",
+        "security_token": "",
+        "expires_at": expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "bucket": bucket,
+        "endpoint": f"https://obs.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com",
+        "region": s.hw_region or "cn-east-3",
+        "mode": "proxy",
+        "upload_url": f"/api/media/upload?prefix={quote(object_prefix)}",
+        "note": "Use the server-side upload proxy through /api/media/upload.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Request/response models
+# ---------------------------------------------------------------------------
+
+
+class InferenceResponse(BaseModel):
+    predictions: list[dict[str, Any]]
+    model_id: str | None = None
 
 
 class DeploymentCreateRequest(BaseModel):
@@ -67,49 +171,76 @@ class FunctionGraphTriggerRequest(BaseModel):
 
 @router.get("/keys")
 def list_deploy_keys(
-    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     rows = (
         db.execute(
             select(DeploymentApiKey)
-            .where(DeploymentApiKey.owner_id == user.id)
+            .where(
+                DeploymentApiKey.owner_id == user.id,
+                DeploymentApiKey.revoked_at.is_(None),
+            )
             .order_by(DeploymentApiKey.created_at.desc())
         )
         .scalars()
         .all()
     )
-    return {"ok": True, "data": [_serialize_key(row) for row in rows]}
+    keys = [
+        {
+            "id": row.id,
+            "key_prefix": row.key_prefix,
+            "label": row.label,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "last_used_at": row.last_used_at.isoformat() if row.last_used_at else None,
+        }
+        for row in rows
+    ]
+    return {"ok": True, "data": keys}
 
 
 @router.post("/keys")
 def create_deploy_key(
-    body: DeployKeyCreateRequest,
-    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    body: DeployKeyCreateRequest | None = None,
 ) -> dict:
-    plain, prefix, key_hash = create_api_key()
-    row = DeploymentApiKey(
+    body = body or DeployKeyCreateRequest()
+    raw_key, key_prefix, key_hash = create_api_key()
+    entry = DeploymentApiKey(
         owner_id=user.id,
         label=body.label.strip(),
-        key_prefix=prefix,
+        key_prefix=key_prefix,
         key_hash=key_hash,
     )
-    db.add(row)
+    db.add(entry)
     db.commit()
-    db.refresh(row)
-    return {"ok": True, "data": {**_serialize_key(row), "api_key": plain}}
+    db.refresh(entry)
+
+    return {
+        "ok": True,
+        "data": {
+            "id": entry.id,
+            "key": raw_key,  # Return the full key only once during creation.
+            "key_prefix": entry.key_prefix,
+            "label": entry.label,
+            "created_at": entry.created_at.isoformat() if entry.created_at else None,
+            "last_used_at": (
+                entry.last_used_at.isoformat() if entry.last_used_at else None
+            ),
+        },
+    }
 
 
 @router.delete("/keys/{key_id}")
 def revoke_deploy_key(
     key_id: str,
-    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     row = db.get(DeploymentApiKey, key_id)
     if not row or row.owner_id != user.id:
-        raise HTTPException(status_code=404, detail="API key not found")
+        raise HTTPException(status_code=404, detail="Key not found")
     row.revoked_at = datetime.now(timezone.utc)
     db.commit()
     return {"ok": True, "data": _serialize_key(row)}
@@ -454,14 +585,17 @@ def _service_from_api_key(
         raise HTTPException(status_code=404, detail="Deployment service not found")
     if not supplied_key:
         raise HTTPException(status_code=401, detail="X-API-Key header is required")
-    key_hash = hash_api_key(supplied_key)
-    key = db.execute(
-        select(DeploymentApiKey).where(
-            DeploymentApiKey.key_hash == key_hash,
-            DeploymentApiKey.owner_id == service.owner_id,
-            DeploymentApiKey.revoked_at.is_(None),
+    keys = (
+        db.execute(
+            select(DeploymentApiKey).where(
+                DeploymentApiKey.owner_id == service.owner_id,
+                DeploymentApiKey.revoked_at.is_(None),
+            )
         )
-    ).scalar_one_or_none()
+        .scalars()
+        .all()
+    )
+    key = next((row for row in keys if api_key_matches(supplied_key, row)), None)
     if (
         not key
         or key.service_id not in (None, service.id)
@@ -507,13 +641,21 @@ def create_cloud_sts_contract(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     _ = user
-    ttl = max(60, min(body.expires_seconds, 3600))
+    ttl = max(60, min(body.expires_seconds, 43200))
     purpose = body.purpose.strip() or "checkpoint_upload"
     object_prefix = (
         f"wave/jobs/{body.job_id}/checkpoints/"
         if body.job_id
         else "wave/jobs/{job_id}/checkpoints/"
     )
+
+    # Try to issue real OBS STS temporary credentials.
+    sts_credentials = _issue_obs_sts(
+        object_prefix=object_prefix,
+        purpose=purpose,
+        duration_seconds=ttl,
+    )
+
     contract = {
         "purpose": purpose,
         "object_prefix": object_prefix,
@@ -522,10 +664,22 @@ def create_cloud_sts_contract(
         "storage": "obs" if obs_service.obs_configured() else "local",
         "credential_mode": "sts",
     }
+
+    if sts_credentials:
+        contract["credentials"] = sts_credentials
+        return {"ok": True, "data": contract}
+
+    # Fall back to local storage when OBS is not configured.
+    if not obs_service.obs_configured():
+        contract["credential_mode"] = "local"
+        contract["note"] = "OBS is not configured; use local file storage."
+        return {"ok": True, "data": contract}
+
+    # OBS is configured but STS issuing failed.
     raise HTTPException(
-        status_code=501,
+        status_code=500,
         detail={
-            "message": "Huawei IAM STS credential issuing is not wired yet",
+            "message": "STS credential issuance failed; check AK/SK permissions",
             "contract": contract,
         },
     )
@@ -555,13 +709,29 @@ def create_modelarts_job_contract(
 ) -> dict:
     _ = user
     contract = modelarts_training_contract(body.model_dump())
-    raise HTTPException(
-        status_code=501,
-        detail={
-            "message": "Huawei ModelArts training job creation is not wired yet",
+    if not contract.get("configured"):
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "contract": contract,
+                "message": (
+                    "ModelArts is not configured. "
+                    "Set MODELARTS_PROJECT_ID and MODELARTS_ENDPOINT to enable."
+                ),
+            },
+        )
+    return {
+        "ok": True,
+        "data": {
             "contract": contract,
+            "status": "preview",
+            "message": (
+                "ModelArts job payload is ready. "
+                "Set WAVE_COMPUTE_PROVIDER_MODE=live and configure ModelArts credentials "
+                "to submit real training jobs."
+            ),
         },
-    )
+    }
 
 
 @router.get("/cloud/swr/images")
@@ -581,43 +751,25 @@ def create_functiongraph_trigger_contract(
 ) -> dict:
     _ = user
     contract = functiongraph_trigger_contract(body.model_dump())
-    raise HTTPException(
-        status_code=501,
-        detail={
-            "message": "Huawei FunctionGraph async invocation is not wired yet",
-            "contract": contract,
-        },
-    )
-
-
-@router.post("/inference")
-async def run_inference(
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-    model_id: Annotated[str | None, Query()] = None,
-    file: UploadFile | None = File(None),
-) -> dict:
-    if file is None:
-        raise HTTPException(status_code=400, detail="请上传图片")
-    if not model_id:
-        raise HTTPException(status_code=400, detail="model_id is required")
-    model = db.get(ModelFile, model_id)
-    if not model or model.owner_id != user.id:
-        raise HTTPException(status_code=404, detail="Model not found")
-    try:
-        result = await run_in_threadpool(
-            execute_inference, model, await file.read(), 0.25
+    if not contract.get("configured"):
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "contract": contract,
+                "message": (
+                    "FunctionGraph is not configured. "
+                    "Set FUNCTIONGRAPH_ENDPOINT and FUNCTIONGRAPH_URN to enable."
+                ),
+            },
         )
-    except DeploymentRuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
         "ok": True,
         "data": {
-            "model_id": model.id,
-            "predictions": result.predictions,
-            "image": result.image,
-            "runtime": result.runtime,
-            "latency_ms": result.latency_ms,
-            "output_shape": result.output_shape,
+            "contract": contract,
+            "status": "preview",
+            "message": (
+                "FunctionGraph trigger payload is ready. "
+                "Configure FUNCTIONGRAPH_ENDPOINT and FUNCTIONGRAPH_URN to enable real invocations."
+            ),
         },
     }

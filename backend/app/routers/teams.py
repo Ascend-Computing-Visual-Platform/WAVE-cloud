@@ -244,3 +244,220 @@ def set_team_project_permission(
         )
     db.commit()
     return {"ok": True, "data": {"permission": perm_val}}
+
+
+# ---------------------------------------------------------------------------
+# Team collaboration — annotation assignment, review, sharing
+# ---------------------------------------------------------------------------
+
+
+class AssignTasksBody(BaseModel):
+    task_ids: list[str]
+    assigned_to_user_id: int
+
+
+class BulkAssignBody(BaseModel):
+    dataset_id: str
+    task_ids: list[str]
+    assigned_to_user_id: int
+
+
+class ReviewBody(BaseModel):
+    decision: str  # approved | rejected | changes_requested
+    notes: str = ""
+
+
+class ShareBody(BaseModel):
+    team_id: int
+
+
+@router.post("/{team_id}/collaboration/tasks/assign")
+def assign_annotation_tasks(
+    team_id: int,
+    body: AssignTasksBody,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Assign annotation tasks to a team member."""
+    from app.services.team_collaboration import bulk_assign_tasks
+
+    result = bulk_assign_tasks(
+        db,
+        dataset_id="",
+        task_ids=body.task_ids,
+        assigned_to_user_id=body.assigned_to_user_id,
+        assigned_by_user_id=user.id,
+    )
+    return {"ok": True, "data": result}
+
+
+@router.post("/{team_id}/collaboration/tasks/auto-distribute")
+def auto_distribute_annotation_tasks(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    dataset_id: str = "",
+) -> dict:
+    """Auto-distribute unassigned annotation tasks evenly among team members."""
+    from app.services.team_collaboration import auto_distribute_tasks
+
+    result = auto_distribute_tasks(
+        db,
+        dataset_id=dataset_id,
+        team_id=team_id,
+        assigned_by_user_id=user.id,
+    )
+    return {"ok": True, "data": result}
+
+
+@router.get("/{team_id}/collaboration/tasks/my")
+def get_my_annotation_tasks(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    dataset_id: str | None = None,
+    status: str | None = None,
+) -> dict:
+    """Get annotation tasks assigned to me."""
+    from app.services.team_collaboration import get_my_annotation_tasks
+
+    tasks = get_my_annotation_tasks(
+        db, user_id=user.id, dataset_id=dataset_id, status=status
+    )
+    return {"ok": True, "data": tasks}
+
+
+@router.post("/{team_id}/collaboration/tasks/{task_id}/submit-review")
+def submit_for_review(
+    team_id: int,
+    task_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    reviewer_id: int,
+) -> dict:
+    """Submit a completed annotation for team review."""
+    from app.services.team_collaboration import submit_for_review
+
+    task = submit_for_review(
+        db, task_id=task_id, reviewer_id=reviewer_id, submitter_id=user.id
+    )
+    return {"ok": True, "data": task}
+
+
+@router.post("/{team_id}/collaboration/tasks/{task_id}/review")
+def review_annotation_task(
+    team_id: int,
+    task_id: str,
+    body: ReviewBody,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Review an annotation — approve, reject, or request changes."""
+    from app.services.team_collaboration import review_annotation
+
+    task = review_annotation(
+        db,
+        task_id=task_id,
+        reviewer_id=user.id,
+        decision=body.decision,
+        notes=body.notes,
+    )
+    return {"ok": True, "data": task}
+
+
+@router.get("/{team_id}/collaboration/tasks/review-queue")
+def get_review_queue(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    dataset_id: str | None = None,
+) -> dict:
+    """Get annotation tasks waiting for my review."""
+    from app.services.team_collaboration import get_review_queue
+
+    tasks = get_review_queue(db, reviewer_id=user.id, dataset_id=dataset_id)
+    return {"ok": True, "data": tasks}
+
+
+@router.get("/{team_id}/collaboration/workload")
+def get_team_workload(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Get annotation workload stats per team member."""
+    from app.services.team_collaboration import get_team_workload
+
+    return {"ok": True, "data": get_team_workload(db, team_id=team_id)}
+
+
+@router.get("/{team_id}/collaboration/activity")
+def get_team_activity(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    limit: int = 20,
+) -> dict:
+    """Get recent team activity feed."""
+    from app.services.team_collaboration import get_team_activity
+
+    return {"ok": True, "data": get_team_activity(db, team_id=team_id, limit=limit)}
+
+
+@router.post("/{team_id}/collaboration/training/{job_id}/share")
+def share_training_with_team(
+    team_id: int,
+    job_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Share a training job with a team."""
+    from app.services.team_collaboration import share_training_with_team
+
+    result = share_training_with_team(
+        db, job_id=job_id, team_id=team_id, user_id=user.id
+    )
+    return {"ok": True, "data": result}
+
+
+@router.get("/{team_id}/collaboration/training")
+def get_team_training_jobs(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    status: str | None = None,
+) -> dict:
+    """Get training jobs shared with a team."""
+    from app.services.team_collaboration import get_team_training_jobs
+
+    jobs = get_team_training_jobs(db, team_id=team_id, status=status)
+    return {"ok": True, "data": jobs}
+
+
+@router.post("/{team_id}/collaboration/datasets/{dataset_id}/share")
+def share_dataset_with_team(
+    team_id: int,
+    dataset_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Share a dataset with a team."""
+    from app.services.team_collaboration import share_dataset_with_team
+
+    result = share_dataset_with_team(
+        db, dataset_id=dataset_id, team_id=team_id, user_id=user.id
+    )
+    return {"ok": True, "data": result}
+
+
+@router.get("/{team_id}/collaboration/datasets")
+def get_team_datasets(
+    team_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Get datasets shared with a team."""
+    from app.services.team_collaboration import get_team_datasets
+
+    datasets = get_team_datasets(db, team_id=team_id)
+    return {"ok": True, "data": datasets}

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
 import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
+import { settingsPageClass } from "./planBillingConstants";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -86,89 +86,83 @@ export function AccountLoginTab() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[900px] p-6 pb-10 md:px-8">
-      <div className="flex items-center gap-3 pb-6">
-        <Link to="/home" className="flex size-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--state-hover)] text-muted-foreground hover:text-foreground" aria-label="返回首页">
-          <i className="far fa-arrow-left text-lg" aria-hidden />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("yourProfile")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
-        </div>
-      </div>
-      <Card>
-        <CardContent className="flex flex-col gap-6">
-          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container)]  p-4 md:px-5">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt=""
-                  className="size-12 shrink-0 rounded-full object-cover"
-                />
-              ) : (
-                <div
-                  className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"
-                  aria-hidden
-                >
-                  {username.slice(0, 1).toUpperCase()}
-                </div>
-              )}
-              <div className="flex min-w-0 flex-col break-all">
-                <div className="font-medium">{username}</div>
-                {email ? <div className="text-sm text-muted-foreground">{email}</div> : null}
-              </div>
-            </div>
+    <div className={settingsPageClass}>
+      <p className="text-sm text-muted-foreground mb-4">{t("signedInWith", { provider })}</p>
 
-            <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
-              <i className="far fa-right-from-bracket" aria-hidden />
-              {t("signOut")}
-            </Button>
+      {/* Profile */}
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <div className="flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-4 md:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                className="size-12 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div
+                className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"
+                aria-hidden
+              >
+                {username.slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div className="flex min-w-0 flex-col break-all">
+              <div className="font-medium">{username}</div>
+              {email ? <div className="text-sm text-muted-foreground">{email}</div> : null}
+            </div>
           </div>
 
-          <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("modifyAccount")}</h3>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => setChangeEmailOpen(true)}
-              >
-                <i className="far fa-envelope" aria-hidden />
-                {t("changeEmail")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => setDeleteAccountOpen(true)}
-              >
-                <i className="far fa-user-slash" aria-hidden />
-                {t("deleteAccount")}
-              </Button>
-            </div>
-          </section>
+          <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
+            <i className="far fa-right-from-bracket" aria-hidden />
+            {t("signOut")}
+          </Button>
+        </div>
+      </div>
 
-          <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id={privacyId}
-                checked={privacyOptOut}
-                onCheckedChange={(c) => onPrivacyChange(c === true)}
-                className="mt-0.5"
-              />
-              <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
-                <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>
-                <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
-              </label>
-            </div>
-          </section>
-        </CardContent>
-      </Card>
+      {/* Modify Account */}
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("modifyAccount")}</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => setChangeEmailOpen(true)}
+          >
+            <i className="far fa-envelope" aria-hidden />
+            {t("changeEmail")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setDeleteAccountOpen(true)}
+          >
+            <i className="far fa-user-slash" aria-hidden />
+            {t("deleteAccount")}
+          </Button>
+        </div>
+      </div>
+
+      {/* Privacy */}
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("privacy")}</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id={privacyId}
+            checked={privacyOptOut}
+            onCheckedChange={(c) => onPrivacyChange(c === true)}
+            className="mt-0.5"
+          />
+          <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
+            <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>
+            <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
+          </label>
+        </div>
+      </div>
 
       <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
       <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
