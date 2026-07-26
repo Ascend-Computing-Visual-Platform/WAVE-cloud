@@ -38,7 +38,7 @@ python backend/scripts/agent_ingest_demo.py --steps 5
 
 ### 自动 Training Agent
 
-```env
+```dotenv
 JOB_AGENT_SECRET=<secret>
 WAVE_TRAINING_AGENT_ENABLED=true
 ```
@@ -51,12 +51,13 @@ WAVE_TRAINING_AGENT_ENABLED=true
 - 取消、重试、租约、去重和资源隔离未完整实现。
 - 任务规格嵌套映射需要补齐。
 - 没有统一 GPU 调度与并发配额。
+- Gunicorn 多 Web worker 会各启动一份 lifespan worker；生产必须拆为独立服务或加分布式锁。
 
 ## AutoDL
 
 真实项目训练需同时满足：
 
-```env
+```dotenv
 WAVE_COMPUTE_PROVIDER_MODE=live
 AUTODL_ENABLE_REAL_CREATE=true
 AUTODL_PROJECT_TRAINING_ENABLED=true
@@ -66,17 +67,17 @@ AUTODL_IMAGE_UUID=<image-id>
 
 后端会导出项目 YOLO 数据、创建实例、等待 SSH、上传数据、启动训练、回写日志和下载产物。训练后默认关机，释放实例必须由用户确认。
 
-这条链路已有一次真实 RTX 4090 验收记录，但后台训练仍是 FastAPI 进程内任务。真实库存、单价和最终费用以 AutoDL 返回值与账单为准。
+这条链路已有一次真实 RTX 4090 + YOLO11n 一轮训练验收记录，但后台训练仍是 FastAPI 进程内任务。真实库存、单价和最终费用以 AutoDL 返回值与账单为准。
 
 ## ModelArts
 
-ModelArts 适配器已实现 create/status/log/stop，并可在会话刷新时列出 OBS 产物。当前仓库只有代码和测试证据，没有脱敏的真实账户验收记录。
+ModelArts adapter 已实现 create/status/log/stop，并能从 OBS 回写/列出产物。PR #89 的合并记录包含真实 ModelArts 作业验收，因此当前可标记为“真实闭环已验证”；这不等于完成了所有地域、规格、失败恢复和生产容灾。
 
-在完成真实 create/status/log/stop/OBS 验收前，页面应显示“已接入，待账户验收”，不能显示“已验证可用”。联调步骤见 [modelarts-live-operations.md](modelarts-live-operations.md)。
+实际操作与脱敏验收要求见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 
 ## Alibaba PAI
 
-`dev` 中存在实验性适配器，但配置仍混用 Huawei/ModelArts 字段。后续修复位于未合并功能分支。当前禁止将 PAI 选项用于真实付费任务，也不能把 readiness 或 payload 预览写成真实作业成功。
+`dev` 中存在实验性 adapter，但配置仍混用 Huawei/ModelArts 字段。当前禁止将 PAI 用于真实付费任务，也不能把 readiness 或 payload 预览写成真实作业成功。只有修复 `ALIYUN_*` 映射并完成 create/status/log/stop/OSS artifact 真实验收后，才能升级状态。
 
 ## 状态与停止
 
@@ -93,6 +94,10 @@ ModelArts 适配器已实现 create/status/log/stop，并可在会话刷新时�
 
 页面不得把 WAVE 本地状态更新等同于供应商资源已经回收。
 
+## 压缩与导出边界
+
+`tools/wave_train.py` 主要覆盖 YOLO detect。ONNX/TorchScript 是训练后 best-effort 导出；TensorRT/Ascend OM 需要目标工具链。蒸馏、剪枝和量化配置可能只进入 summary 并标记 skipped，不得仅凭表单选项写成真实压缩已执行。
+
 ## 最小验收
 
 ### 本地 worker
@@ -101,7 +106,7 @@ ModelArts 适配器已实现 create/status/log/stop，并可在会话刷新时�
 2. 确认 worker 领取的是目标任务。
 3. 确认 runner 实际参数与页面一致，而不是默认 `coco8`。
 4. 确认日志、指标和最终状态进入网页。
-5. 验证失败、取消和后端重启后的行为。
+5. 验证失败、取消、重复 worker 和后端重启后的行为。
 
 ### 云供应商
 
@@ -109,6 +114,6 @@ ModelArts 适配器已实现 create/status/log/stop，并可在会话刷新时�
 2. 创建前显示供应商、SKU、时长和费用风险。
 3. 记录真实远端 job/instance ID。
 4. 能查询远端状态和日志。
-5. 产物能回写或枚举。
+5. 产物能回写或枚举并校验。
 6. stop/power_off/release 后在供应商控制台确认资源已停止计费。
-7. 留存脱敏验收记录，并明确测试数据不代表模型精度。
+7. 留存脱敏验收记录，并明确单次测试不代表模型精度或生产可靠性。
