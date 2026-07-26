@@ -33,3 +33,8 @@ artifacts/train-runs/
 *.whl
 *.deb
 .eslintcache
+
+# LaTeX report build intermediates; keep source and intentional PDF only.
+docs/reports/*.aux
+docs/reports/*.log
+docs/reports/*.out
