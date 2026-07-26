@@ -93,7 +93,7 @@ async def graceful_call(
             last_error = f"{type(exc).__name__}: {exc}"
 
         if attempt < max_retries:
-            backoff = min(2 ** attempt, 10)
+            backoff = min(2**attempt, 10)
             logger.warning(
                 "graceful_retry",
                 dependency=dependency,

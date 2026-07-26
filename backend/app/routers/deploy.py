@@ -166,7 +166,10 @@ def list_deploy_keys(
     rows = (
         db.execute(
             select(DeploymentApiKey)
-            .where(DeploymentApiKey.owner_id == user.id, DeploymentApiKey.revoked_at.is_(None))
+            .where(
+                DeploymentApiKey.owner_id == user.id,
+                DeploymentApiKey.revoked_at.is_(None),
+            )
             .order_by(DeploymentApiKey.created_at.desc())
         )
         .scalars()
