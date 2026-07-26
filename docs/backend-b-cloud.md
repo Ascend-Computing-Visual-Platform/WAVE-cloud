@@ -97,7 +97,7 @@ flowchart LR
   Project --> OBS --> Job --> Sync --> Artifact --> Wave
 ```
 
-真实路径由 `compute.py` → `provider_registry.py` → `huawei_modelarts.py` 组成；已完成 create、status/log、stop 和 artifact 验收。`deploy.py` 中 `/cloud/modelarts/jobs` 仍是旧的 readiness/payload preview contract，不应被用来否定或替代真实 compute 路径。
+真实路径由 `backend/app/routers/compute.py` → `backend/app/services/compute_providers/provider_registry.py` → `backend/app/services/compute_providers/huawei_modelarts.py` 组成；已完成 create、status/log、stop 和 artifact 验收。`backend/app/routers/deploy.py` 中 `/cloud/modelarts/jobs` 仍是旧的 readiness/payload preview contract，不应被用来否定或替代真实 compute 路径。
 
 操作与验收见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 
