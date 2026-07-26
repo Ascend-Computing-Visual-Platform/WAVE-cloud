@@ -1,5 +1,7 @@
 # 后端 B 云服务适配器推进说明
 
+> **历史快照（2026-07-13）**：本文只记录当时的 API 契约交付，后续真实实现已经推进。当前状态以 [backend-b-cloud.md](backend-b-cloud.md)、[cloud-compute-integration.md](cloud-compute-integration.md) 和 [project-progress.md](project-progress.md) 为准；不要继续把本文的“ModelArts 501”结论当成现状。
+
 日期：2026-07-13
 分支：`feature/backend-b-cloud-adapters`
 负责人：后端 B（华为云全线对接：OBS / ModelArts / SWR / FunctionGraph）
@@ -12,7 +14,7 @@
 
 ## 交付内容
 
-| 模块 | 新增能力 | 当前状态 |
+| 模块 | 新增能力 | 当时状态 |
 |------|----------|----------|
 | ModelArts | 训练任务创建契约、任务列表占位 | 契约已固定，真实创建返回安全 `501` |
 | SWR | 镜像 endpoint / namespace / repository / tag 元数据 | 可返回镜像 URI 模板，方便训练配置引用 |
@@ -64,7 +66,7 @@ SWR 镜像元数据查询：
 GET /api/deploy/cloud/swr/images?repository=wave-trainer&tag=v1
 ```
 
-## 验证
+## 当时验证
 
 ```bash
 python -m pytest backend/tests/test_huawei_cloud.py
@@ -76,7 +78,7 @@ curl http://127.0.0.1:5000/health
 docker compose down
 ```
 
-## 后续任务
+## 当时后续任务
 
 - 接入真实 ModelArts job create / get / list API。
 - 将 `TrainingJob` 云端状态与 ModelArts job lifecycle 同步。
