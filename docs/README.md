@@ -73,7 +73,7 @@
 | [backend-b-cloud.md](backend-b-cloud.md) | 华为云专项：OBS、checkpoint、临时访问、ModelArts/SWR 边界 |
 | [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) | Ascend 310 八类视觉模型/算法工程可行性证据 |
 | [ui.md](ui.md) | Material Design 3 组件与样式规范 |
-| [MOBILE_GUIDE.md](MOBILE_GUIDE.md) | 移动端布局和响应式约定 |
+| [mobile-guide.md](mobile-guide.md) | 移动端布局和响应式约定 |
 
 ## 历史快照与重复文档
 
