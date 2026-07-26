@@ -347,3 +347,7 @@ export async function ensureDatasetForProject(
   if (existing) return existing;
   return createDataset(projectName, undefined, Number(projectId));
 }
+
+export async function deleteDataset(datasetId: string): Promise<{ id: string; deleted: boolean; images_deleted: number; files_deleted: number }> {
+  return unwrapApi(api.delete<ApiEnvelope<{ id: string; deleted: boolean; images_deleted: number; files_deleted: number }>>(`/datasets/${datasetId}`));
+}

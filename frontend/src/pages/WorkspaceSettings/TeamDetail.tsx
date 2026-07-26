@@ -13,6 +13,7 @@ import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
 import type { ProjectItem, TeamItem, TeamProjectPerm } from "@/types/workspace";
+import { settingsPageClass } from "./planBillingConstants";
 
 const PERM_OPTIONS = [
   { value: "none", label: "No access" },
@@ -20,8 +21,6 @@ const PERM_OPTIONS = [
   { value: "write", label: "Write" },
   { value: "admin", label: "Admin" },
 ];
-
-const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 
 export function TeamDetailPage() {
   const { teamSlug = "" } = useParams<{ teamSlug: string }>();
@@ -111,17 +110,21 @@ export function TeamDetailPage() {
       >
         ← 团队列表
       </Link>
-      <h1 className="mt-4 text-xl font-semibold text-foreground">{teamInfo?.name ?? teamSlug}</h1>
-      <h2 className="mt-6 text-sm font-semibold text-foreground">团队成员</h2>
-      <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-        {members.map((m) => (
-          <li key={m.user.id}>
-            {m.user.username} — {m.role}
-          </li>
-        ))}
-      </ul>
-      <h2 className="mt-8 text-sm font-semibold text-foreground">项目权限</h2>
-      <div className="mt-2">
+      <p className="mt-4 text-xl font-semibold text-foreground">{teamInfo?.name ?? teamSlug}</p>
+
+      <h2 className="mt-6 text-base font-semibold text-foreground mb-4">团队成员</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <ul className="space-y-1 text-sm text-muted-foreground">
+          {members.map((m) => (
+            <li key={m.user.id}>
+              {m.user.username} — {m.role}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <h2 className="text-base font-semibold text-foreground mb-4">项目权限</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
         <DataGrid
           rows={perms}
           columns={permColumns}
@@ -129,29 +132,29 @@ export function TeamDetailPage() {
           autoHeight
           hideFooter
         />
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <M3Select
-          value={addProjectSlug || "_placeholder"}
-          onValueChange={(v) => setAddProjectSlug(v === "_placeholder" ? "" : v)}
-          aria-label="添加项目访问权"
-          triggerClassName="min-w-[12rem]"
-          options={[
-            { value: "_placeholder", label: "+ 添加项目访问权" },
-            ...allProjects
-              .filter((p) => !permBySlug[p.slug])
-              .map((p) => ({ value: p.slug, label: p.name })),
-          ]}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!addProjectSlug}
-          onClick={() => void onPermChange(addProjectSlug, "read").then(() => setAddProjectSlug(""))}
-        >
-          添加
-        </Button>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <M3Select
+            value={addProjectSlug || "_placeholder"}
+            onValueChange={(v) => setAddProjectSlug(v === "_placeholder" ? "" : v)}
+            aria-label="添加项目访问权"
+            triggerClassName="min-w-[12rem]"
+            options={[
+              { value: "_placeholder", label: "+ 添加项目访问权" },
+              ...allProjects
+                .filter((p) => !permBySlug[p.slug])
+                .map((p) => ({ value: p.slug, label: p.name })),
+            ]}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!addProjectSlug}
+            onClick={() => void onPermChange(addProjectSlug, "read").then(() => setAddProjectSlug(""))}
+          >
+            添加
+          </Button>
+        </div>
       </div>
     </div>
   );

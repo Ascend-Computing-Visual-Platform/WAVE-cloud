@@ -160,3 +160,13 @@ export function streamCopilotMessage(
 
   return () => controller.abort();
 }
+
+export async function getCopilotLlmStatus(): Promise<Record<string, unknown>> {
+  return unwrapApi(api.get<ApiEnvelope<Record<string, unknown>>>("/copilot/llm/status"));
+}
+
+export async function testCopilotLlmConnection(provider?: string, model?: string): Promise<Record<string, unknown>> {
+  return unwrapApi(
+    api.post<ApiEnvelope<Record<string, unknown>>>("/copilot/llm/test", { provider, model }),
+  );
+}

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const settingsNavHeadingClass =
-  "mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
+  "px-3 text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground";
 
 function settingsNavClass(selected: boolean) {
   return cn(
@@ -32,6 +32,23 @@ export function WorkspaceSettingsLayout() {
     const path = location.pathname.replace("/workspace-settings/", "");
     const link = WORKSPACE_SETTINGS_SIDEBAR_LINKS.find((l) => l.path === path);
     return link ? t(link.workspaceLabelKey) : "";
+  }, [location.pathname, t]);
+
+  const currentTabDesc = useMemo(() => {
+    const path = location.pathname.replace("/workspace-settings/", "");
+    const descKey = ({
+      plan: "planBillingDesc",
+      usage: "usageDesc",
+      "audit-logs": "auditLogsDesc",
+      members: "membersDesc",
+      api: "apiKeysDesc",
+      datasources: "datasourcesDesc",
+      trash: "trashDesc",
+      teams: "teamsDesc",
+      roles: "rolesDesc",
+      account: "accountDesc",
+    } as Record<string, string>)[path];
+    return descKey ? t(descKey) : "";
   }, [location.pathname, t]);
 
   return (
@@ -70,7 +87,7 @@ export function WorkspaceSettingsLayout() {
                 </Link>
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-foreground">{currentTabLabel}</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">{t("settingsTitle", { name: activeSlug })}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{currentTabDesc}</p>
                 </div>
               </div>
             </div>

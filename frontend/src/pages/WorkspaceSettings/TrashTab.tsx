@@ -18,8 +18,7 @@ import { cn } from "@/lib/utils";
 import { pe } from "@/pages/Projects/shared/projectM3Classes";
 import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
 import { DeleteWorkspaceSection } from "./DeleteWorkspaceSection";
-
-const settingsPageClass = "w-full p-6 pb-10 md:px-8";
+import { settingsPageClass } from "./planBillingConstants";
 
 function trashKey(item: TrashItem): string {
   return `${item.type}:${item.id}`;
@@ -110,8 +109,8 @@ function TrashSectionBlock({
   const sectionCheckState: boolean | "indeterminate" = allSelected ? true : someSelected ? "indeterminate" : false;
 
   return (
-    <section className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)]" aria-label={title}>
-      <div className="flex items-center gap-3 border-b border-[var(--divider)] bg-[var(--surface-container-high)] px-4 py-3">
+    <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none mb-4">
+      <div className="flex items-center gap-3 border-b border-[var(--divider)] bg-[var(--surface-container-high)] px-4 py-3 rounded-t-xl">
         <Checkbox
           checked={sectionCheckState}
           onCheckedChange={(v) => onToggleSection(v === true)}
@@ -165,7 +164,7 @@ function TrashSectionBlock({
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -261,48 +260,39 @@ export function WorkspaceTrashTab() {
 
   return (
     <div className={settingsPageClass}>
+      <p className="text-sm text-muted-foreground mb-4">
+        {itemCount === 0 ? t("trashEmptyDesc") : t("trashItemCount", { count: itemCount })}
+      </p>
 
-      <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-none">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--divider)] bg-[var(--surface-container-low)] px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 className={pe.titleSm}>{t("trashTitle")}</h2>
-            <p className={pe.label}>
-              {itemCount === 0 ? t("trashEmptyDesc") : t("trashItemCount", { count: itemCount })}
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button type="button" variant="tonal" size="toolbar" disabled={busy || targetItems.length === 0} onClick={() => void handleRestoreAll()}>
-              <i className="far fa-rotate-left text-xs" aria-hidden />
-              {t("trashRestoreAll")}
-            </Button>
-            <Button type="button" variant="destructive" size="toolbar" disabled={busy || targetItems.length === 0} onClick={() => setEmptyOpen(true)}>
-              <i className="far fa-trash-alt text-xs" aria-hidden />
-              {selected.size > 0 ? t("trashEmptySelected", { count: targetItems.length }) : t("trashEmptyAll", { count: itemCount })}
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
-          <p className={cn(pe.body, "max-w-2xl")}>{t("trashDesc")}</p>
-
-          {loading ? (
-            <Skeleton className="h-36 w-full rounded-[var(--radius-lg)]" />
-          ) : itemCount === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-6 py-12 text-center">
-              <div className={cn(pe.iconFrame, "size-14 text-xl")}>
-                <i className="far fa-trash-can" aria-hidden />
-              </div>
-              <p className="text-sm font-medium text-foreground">{t("trashIsEmpty")}</p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <TrashSectionBlock title={t("trashSectionFolders")} items={folders} selected={selected} onToggleSection={(checked) => toggleSection(folders, checked)} onToggleItem={toggleItem} t={t} />
-              <TrashSectionBlock title={t("trashSectionProjects")} items={projects} selected={selected} onToggleSection={(checked) => toggleSection(projects, checked)} onToggleItem={toggleItem} t={t} />
-              <TrashSectionBlock title={t("trashSectionWorkflows")} items={workflows} selected={selected} onToggleSection={(checked) => toggleSection(workflows, checked)} onToggleItem={toggleItem} t={t} />
-            </div>
-          )}
+      <div className="flex flex-wrap items-center justify-end gap-4 mb-5">
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button type="button" variant="tonal" size="toolbar" disabled={busy || targetItems.length === 0} onClick={() => void handleRestoreAll()}>
+            <i className="far fa-rotate-left text-xs" aria-hidden />
+            {t("trashRestoreAll")}
+          </Button>
+          <Button type="button" variant="destructive" size="toolbar" disabled={busy || targetItems.length === 0} onClick={() => setEmptyOpen(true)}>
+            <i className="far fa-trash-alt text-xs" aria-hidden />
+            {selected.size > 0 ? t("trashEmptySelected", { count: targetItems.length }) : t("trashEmptyAll", { count: itemCount })}
+          </Button>
         </div>
       </div>
+
+      {loading ? (
+        <Skeleton className="h-36 w-full rounded-[var(--radius-lg)]" />
+      ) : itemCount === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-6 py-12 text-center">
+          <div className={cn(pe.iconFrame, "size-14 text-xl")}>
+            <i className="far fa-trash-can" aria-hidden />
+          </div>
+          <p className="text-sm font-medium text-foreground">{t("trashIsEmpty")}</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <TrashSectionBlock title={t("trashSectionFolders")} items={folders} selected={selected} onToggleSection={(checked) => toggleSection(folders, checked)} onToggleItem={toggleItem} t={t} />
+          <TrashSectionBlock title={t("trashSectionProjects")} items={projects} selected={selected} onToggleSection={(checked) => toggleSection(projects, checked)} onToggleItem={toggleItem} t={t} />
+          <TrashSectionBlock title={t("trashSectionWorkflows")} items={workflows} selected={selected} onToggleSection={(checked) => toggleSection(workflows, checked)} onToggleItem={toggleItem} t={t} />
+        </div>
+      )}
 
       <DeleteWorkspaceSection />
 

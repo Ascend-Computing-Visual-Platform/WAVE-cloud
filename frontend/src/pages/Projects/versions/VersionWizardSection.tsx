@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { MotionCollapse } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 import type { VersionWizardStep } from "./versionUtils";
@@ -41,16 +40,26 @@ export function VersionWizardSection({
   }
 
   return (
-    <Card
+    <div
       data-section={step}
-      padding={false}
-      className={cn("gap-0 rounded-none border-0 shadow-none", isLast && "rounded-b-lg")}
+      className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)]"
     >
-      <CardHeader
+      <div
         className={cn(
           "cursor-pointer px-4 pt-5 select-none sm:px-6",
           collapsed ? (isLast ? "pb-6" : "pb-5") : "pb-2",
         )}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === "Enter" || event.key === " ")
+          ) {
+            event.preventDefault();
+            handleToggle();
+          }
+        }}
         onClick={handleToggle}
       >
         <div className="flex gap-3">
@@ -102,13 +111,13 @@ export function VersionWizardSection({
             </div>
           </div>
         </div>
-      </CardHeader>
+      </div>
       <MotionCollapse open={!collapsed}>
-        <CardContent className={cn("px-4 pt-4 sm:px-6", isLast ? "pb-6" : "pb-5")}>
+        <div className={cn("px-4 pt-4 sm:px-6", isLast ? "pb-6" : "pb-5")}>
           {children}
-        </CardContent>
+        </div>
       </MotionCollapse>
-    </Card>
+    </div>
   );
 }
 
