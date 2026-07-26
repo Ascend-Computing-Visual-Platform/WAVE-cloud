@@ -1,5 +1,7 @@
 # WAVE-cloud 资源市场与用户社区功能简报
 
+> **历史快照（2026-07-09）**：本文记录 PR #59 交付当时的实现与验证，不维护当前状态。现行功能说明见 [marketplace-community.md](marketplace-community.md)，项目级进度见 [project-progress.md](project-progress.md)。
+
 日期：2026-07-09
 分支：`feature/marketplace-community-mvp`
 PR：[#59 feat: add marketplace and community MVP](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/pull/59)
