@@ -45,10 +45,8 @@
 - `artifacts/atlas_model_matrix/RESULTS.md`
 - `artifacts/atlas_yolo26/RESULTS.md`
 - `artifacts/atlas_tracking_segmentation/tracking_segmentation_results.json`
-- `artifacts/atlas_yolov5/bus_detect.jpg`
-- `artifacts/atlas_yolo26/bus_detect.jpg`
 
-分类和跟踪/分割的生成图片已从当前分支移除，因此本文不再嵌入失效图片链接；数值结论以上述 Markdown/JSON 记录为准。
+检测、分类和跟踪/分割的生成图片已从当前分支移除，因此本文不再把这些图片列为仓库现存结果；数值结论以上述 Markdown/JSON 记录为准。
 
 ## 脚本清单
 
