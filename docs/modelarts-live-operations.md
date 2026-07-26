@@ -1,8 +1,20 @@
 # ModelArts live 联调手册
 
-> 当前状态：create/status/log/stop 与 OBS 产物枚举的代码路径已经接入，但仓库内没有真实 Huawei Cloud 账户验收产物。本文是联调 Runbook，不是“已真实验证”的证据。
+> 当前状态：create/status/log/stop 与 OBS 产物枚举已经接入；[PR #89](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/pull/89) 留存了一次真实 Huawei Cloud 账户验收记录。本文同时保存该证据与再次联调 Runbook；单次成功不代表生产容灾或所有地域、规格均已验证。
 
 本项目在 `WAVE_COMPUTE_PROVIDER_MODE=live` 时使用后端身份签名调用 ModelArts。AK/SK 只从后端环境或云主机委托读取，不得进入前端、任务 JSON、数据库 payload、日志或 Git。
+
+## 已有真实验收记录
+
+PR #89 记录了以下脱敏结果：
+
+- WAVE 会话：`59d243e8-0ddc-4dda-a40f-9266f2b70f9e`。
+- ModelArts 作业：`84f6eea9-c421-4d9e-8c00-bb9b08daeb89`。
+- 状态链：`queued -> running -> succeeded`；ModelArts 原始终态为 `Completed`。
+- OBS 产物：`model.pt`、`result.csv`、`training.log`。
+- 凭据只从后端环境读取，未写入前端、数据库 payload、日志或 Git。
+
+该记录证明最小真实作业的创建、运行、日志与产物路径成功；停止接口的代码与测试已接入，后续仍应按下文在目标账户复验停止、资源回收和账单。
 
 ## 前置配置
 
