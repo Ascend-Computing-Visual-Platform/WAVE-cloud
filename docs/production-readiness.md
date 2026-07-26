@@ -26,6 +26,7 @@
 | P0 | 多进程限流失真 | limiter 使用进程内内存；4 个 worker 分别计数 | 使用 Redis 等共享存储，并有跨 worker 并发测试 |
 | P0 | 后台任务重复执行 | lifespan 会在每个 Gunicorn worker 启动同步 worker / Training Agent | 独立 worker 或分布式锁；证明同一 Job 只被执行一次 |
 | P0 | 任务可靠性 | 云训练和本地训练缺少统一持久队列、幂等、重试和失败补偿 | 队列、超时、取消、重试、恢复和 artifact 校验全部可审计 |
+| P0 | 训练参数完整性 | TrainStudio 的部分字段嵌套在 `task_spec`，本地 worker 读取顶层字段，可能回退到 `coco8.yaml`/默认参数 | 单一 TaskSpec 映射；端到端断言页面参数、runner 命令和产物 metadata 一致 |
 | P0 | Executor 远程命令风险 | 客户端可运行 shell/python/docker；poll/token 契约尚未闭环 | 默认关闭；设备身份、短期凭据、签名/白名单、隔离和完整审计 |
 | P0 | PAI 配置不一致 | adapter 混用了 ModelArts/华为字段，尚无真实验收 | 只使用 `ALIYUN_*` 契约并完成 create/status/log/stop/artifact 实测 |
 | P0 | 部署配置并非自动安全 | 必须显式设置 `WAVE_PRODUCTION=true`；TLS 域名/证书仍是模板 | 部署清单强制 production 模式、真实证书、非 SQLite 数据库和 secret 注入 |
