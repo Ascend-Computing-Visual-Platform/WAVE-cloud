@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wave-cloud-config
+  namespace: wave-cloud
+data:
+  LOG_LEVEL: "INFO"
+  LOG_FILE_ENABLED: "true"
+  LOG_DB_ENABLED: "true"
+  HUAWEI_IAM_DEMO: "false"
+  HW_REGION: "cn-east-3"
+  MODELARTS_ENDPOINT: "https://modelarts.cn-east-3.myhuaweicloud.com"
+  SWR_ENDPOINT: "swr.cn-east-3.myhuaweicloud.com"
+  WAVE_COMPUTE_PROVIDER_MODE: "huawei"
