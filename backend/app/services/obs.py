@@ -92,6 +92,23 @@ def obs_configured() -> bool:
         return False
 
 
+def _signed_url_from_response(resp: object) -> str | None:
+    """Extract a signed URL across OBS SDK response variants."""
+    status = getattr(resp, "status", None)
+    if isinstance(status, int) and status >= 300:
+        return None
+
+    body = getattr(resp, "body", None)
+    if isinstance(body, dict):
+        value = body.get("signedUrl") or body.get("url")
+    else:
+        value = getattr(body, "signedUrl", None) or getattr(body, "url", None)
+
+    if not value:
+        value = getattr(resp, "signedUrl", None) or getattr(resp, "url", None)
+    return str(value) if value else None
+
+
 def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
     """Return HTTPS URL for GET object, or None to use local proxy."""
     if not obs_configured():
@@ -106,9 +123,7 @@ def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None
     )
     bucket = _obs_bucket()
     resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)
-    if resp.status < 300 and isinstance(resp.body, dict):
-        return str(resp.body.get("signedUrl") or resp.body.get("url"))
-    return None
+    return _signed_url_from_response(resp)
 
 
 def presign_put_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
@@ -124,9 +139,7 @@ def presign_put_url(storage_key: str, expires_seconds: int = 3600) -> str | None
     )
     bucket = _obs_bucket()
     resp = client.createSignedUrl("PUT", bucket, storage_key, expires=expires_seconds)
-    if resp.status < 300 and isinstance(resp.body, dict):
-        return str(resp.body.get("signedUrl") or resp.body.get("url"))
-    return None
+    return _signed_url_from_response(resp)
 
 
 def put_object_bytes(storage_key: str, data: bytes, content_type: str | None) -> None:
@@ -269,9 +282,7 @@ def presign_bucket_get_url(
     except (ImportError, RuntimeError):
         return None
     resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)
-    if resp.status < 300 and isinstance(resp.body, dict):
-        return str(resp.body.get("signedUrl") or resp.body.get("url"))
-    return None
+    return _signed_url_from_response(resp)
 
 
 def expires_at_iso(seconds: int) -> str:
