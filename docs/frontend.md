@@ -110,7 +110,7 @@ PR #83 已删除 Vision Events，当前没有 `/vision-events` 路由。`Agent.t
 
 ## UI 与响应式
 
-组件、色彩、密度和交互规范见 [ui.md](ui.md)；移动导航、断点和触控约定见 [MOBILE_GUIDE.md](MOBILE_GUIDE.md)。PR #92 统一了主要页面的 surface/card 语言，新增页面应复用 token 和共享组件，不复制页面级硬编码样式。
+组件、色彩、密度和交互规范见 [ui.md](ui.md)；移动导航、断点和触控约定见 [mobile-guide.md](mobile-guide.md)。PR #92 统一了主要页面的 surface/card 语言，新增页面应复用 token 和共享组件，不复制页面级硬编码样式。
 
 ## 路由维护检查
 
