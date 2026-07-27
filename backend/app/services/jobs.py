@@ -15,7 +15,7 @@ _V_RE = re.compile(r"^v(\d+)$", re.IGNORECASE)
 
 JOB_STATUSES = frozenset({"queued", "running", "succeeded", "failed", "paused"})
 JOB_MODES = frozenset({"local", "cloud"})
-FINAL_JOB_STATUSES = frozenset({"succeeded", "failed"})
+FINAL_JOB_STATUSES = frozenset({"succeeded", "failed", "stopped"})
 
 
 def next_meta_version(current: str | None) -> str:

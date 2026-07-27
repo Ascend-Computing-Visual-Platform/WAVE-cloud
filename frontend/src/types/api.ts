@@ -137,7 +137,7 @@ export type CopilotSessionSummary = {
 export type JobItem = {
   id: string;
   name: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "paused";
+  status: "queued" | "running" | "succeeded" | "failed" | "paused" | "stopped";
   mode: "local" | "cloud";
   remote_job_id?: string | null;
   accelerator?: string | null;

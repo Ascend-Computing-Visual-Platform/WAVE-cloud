@@ -154,6 +154,7 @@ class Settings(BaseSettings):
     modelarts_engine_id: str | None = None
     huawei_obs_code_uri: str | None = None
     modelarts_boot_file: str | None = None
+    modelarts_project_training_enabled: bool = False
     swr_endpoint: str | None = None
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None
@@ -196,6 +197,7 @@ class Settings(BaseSettings):
     aliyun_oss_data_uri: str | None = None
     aliyun_oss_artifact_uri: str | None = None
     aliyun_acr_image: str | None = None
+    aliyun_project_training_enabled: bool = False
 
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
