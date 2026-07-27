@@ -131,6 +131,8 @@ def job_to_dict(job: TrainingJob) -> dict:
         "git_commit": job.git_commit,
         "obs_checkpoint_key": job.obs_checkpoint_key,
         "db_meta_version": job.db_meta_version,
+        "wave_project_id": job.wave_project_id,
+        "wave_version_id": job.wave_version_id,
         "hyperparams": hyperparams,
         "metrics_summary": metrics_summary,
         "updated_at": updated.isoformat() if updated else None,
