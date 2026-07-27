@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { toast } from "sonner";
 
 import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
@@ -70,6 +70,7 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
   const { t } = useTranslation("workflows");
   const workflow = useWorkflowStore((s) => s.workflow);
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
+  const canvasZoom = useStore((state) => state.transform[2]);
 
   const inputs = useMemo(() => workflow.inputs ?? [], [workflow.inputs]);
 
@@ -242,6 +243,8 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
                   <span className="text-xs font-medium text-foreground">{t("inputNode.typeLabel")}</span>
                   <M3Select
                     compact
+                    contentScale={canvasZoom}
+                    itemClassName="py-1.5 text-xs"
                     value={draftKind}
                     onValueChange={(v) => setDraftKind(v as InputKind)}
                     aria-label={t("inputNode.typeLabel")}
@@ -259,6 +262,8 @@ export function WorkflowInputNode({ data, selected }: NodeProps<Node<RFNodeData>
                     </span>
                     <M3Select
                       compact
+                      contentScale={canvasZoom}
+                      itemClassName="py-1.5 text-xs"
                       value={draftParamType}
                       onValueChange={(v) => setDraftParamType(v as ParameterScalar)}
                       aria-label={t("inputNode.paramTypeLabel")}

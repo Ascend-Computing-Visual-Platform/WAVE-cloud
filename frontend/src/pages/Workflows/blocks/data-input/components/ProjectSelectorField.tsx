@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useStore } from "@xyflow/react";
 import { listAllProjects } from "@/api/projects";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
@@ -16,6 +17,7 @@ export function ProjectSelectorField({ field, value, onChange, onClear }: StepFi
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const canvasZoom = useStore((state) => state.transform[2]);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +84,8 @@ export function ProjectSelectorField({ field, value, onChange, onClear }: StepFi
         disabled={loading || Boolean(error) || options.length === 0}
         triggerClassName="nodrag nopan nowheel h-9 w-full text-xs"
         contentClassName="max-h-64"
+        itemClassName="py-1.5 text-xs"
+        contentScale={canvasZoom}
       />
       <p className={cn("mt-1 text-[10px]", error ? "text-destructive" : "text-muted-foreground")}>
         {error ?? (loading ? "正在检测当前工作区" : `检测到 ${projects.length} 个项目，也可从右侧拖入动态字段`)}
