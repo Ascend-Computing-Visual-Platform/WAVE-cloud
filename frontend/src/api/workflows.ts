@@ -40,3 +40,32 @@ export async function updateWorkflowMeta(
     api.patch<ApiEnvelope<WorkflowSummary>>(`/workflows/${urlSlug}`, body),
   );
 }
+
+
+export type WorkflowRunResult = {
+  run_id: string;
+  workflow_name: string;
+  status: "pending" | "running" | "completed" | "failed";
+  steps: Array<{
+    step_name: string;
+    step_type: string;
+    status: string;
+    inputs: Record<string, unknown>;
+    outputs: Record<string, unknown>;
+    error?: string | null;
+    duration_ms: number;
+  }>;
+  final_outputs: Record<string, unknown>;
+  total_duration_ms: number;
+};
+
+export async function runSavedWorkflow(
+  urlSlug: string,
+  inputData: Record<string, unknown> = {},
+): Promise<WorkflowRunResult> {
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkflowRunResult>>(`/workflows/${urlSlug}/run`, {
+      input_data: inputData,
+    }),
+  );
+}
