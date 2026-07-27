@@ -62,6 +62,9 @@ class TrainingJob(Base):
     wave_project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id"), nullable=True, index=True
     )
+    wave_version_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
     team_id: Mapped[int | None] = mapped_column(
         ForeignKey("teams.id"), nullable=True, index=True
     )
