@@ -114,6 +114,7 @@ async def run_workflow(
     elif body and body.input_data:
         input_data = body.input_data
 
+    input_data["_user_id"] = user.id
     result = execute_workflow(spec, input_data, workflow_name=row.name, db=db)
     return {"ok": True, "data": _result_to_dict(result)}
 
@@ -149,7 +150,7 @@ async def run_workflow_step(
     )
 
     context: dict[str, Any] = {
-        "inputs": body.input_data or {},
+        "inputs": {**(body.input_data or {}), "_user_id": user.id},
         "step_outputs": {},
     }
 
