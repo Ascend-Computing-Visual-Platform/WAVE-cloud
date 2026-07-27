@@ -92,6 +92,7 @@ _TRAINING_JOB_MISSING_COLUMNS = {
     "metrics_snapshot_json": "TEXT",
     "remote_job_id": "VARCHAR(256)",
     "accelerator": "VARCHAR(128)",
+    "wave_version_id": "VARCHAR(64)",
 }
 
 # Columns added to saved_workflows after the initial schema
