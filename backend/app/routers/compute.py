@@ -3,9 +3,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
+import re
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Annotated
+from uuid import uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -26,6 +28,7 @@ from app.schemas.compute_market import (
     BillingAccountOut,
     BillingGrantRequest,
     ComputeChip,
+    ComputeArtifactDownloadRequest,
     ComputeQuoteRequest,
     ComputeSessionCreate,
     ComputeSessionOut,
@@ -54,6 +57,12 @@ from app.services.autodl_project_training import (
     prepare_autodl_yolo_dataset,
     run_autodl_project_training,
 )
+from app.services.aliyun_project_training import (
+    AliyunProjectTrainingError,
+    PreparedAliyunDataset,
+    list_aliyun_oss_objects,
+    prepare_aliyun_yolo_training,
+)
 
 from app.services.compute_providers.aliyun_pai import build_aliyun_pai_payload
 from app.services.compute_providers.huawei_modelarts import build_modelarts_payload
@@ -61,7 +70,16 @@ from app.services.compute_providers.huawei_billing import (
     HuaweiBillingClient,
     HuaweiBillingError,
 )
-from app.services.obs import list_bucket_objects
+from app.services.modelarts_project_training import (
+    ModelArtsProjectTrainingError,
+    PreparedModelArtsDataset,
+    prepare_modelarts_yolo_training,
+)
+from app.services.obs import (
+    expires_at_iso,
+    list_bucket_objects,
+    presign_bucket_get_url,
+)
 from app.services.compute_providers.provider_registry import (
     query_job_status,
     stop_job,
@@ -239,8 +257,10 @@ def quote_compute_session(
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
         available_balance_cents = wallet.available_milli_cny // 10
     elif uses_real_huawei_balance:
-        wallet = _huawei_wallet_out(_huawei_billing_call())
-        available_balance_cents = wallet.available_milli_cny // 10
+        _huawei_wallet_out(_huawei_billing_call())
+        # BSS cash balance does not include every postpaid, enterprise-credit,
+        # or resource-package arrangement. ModelArts remains authoritative.
+        available_balance_cents = None
     quote = quote_compute(
         body.task_spec,
         provider=body.provider,
@@ -267,6 +287,7 @@ def create_compute_session(
             status_code=409, detail="所选算力规格当前没有空闲实例，请切换芯片或平台。"
         )
 
+    job: TrainingJob | None = None
     if body.job_id:
         job = db.get(TrainingJob, body.job_id)
         if not job or job.owner_id != user.id:
@@ -281,8 +302,8 @@ def create_compute_session(
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
         available_balance_cents = wallet.available_milli_cny // 10
     elif uses_real_huawei_billing:
-        wallet = _huawei_wallet_out(_huawei_billing_call())
-        available_balance_cents = wallet.available_milli_cny // 10
+        _huawei_wallet_out(_huawei_billing_call())
+        available_balance_cents = None
     elif uses_real_provider_billing:
         available_balance_cents = None
     quote = quote_compute(
@@ -305,17 +326,15 @@ def create_compute_session(
             status_code=409,
             detail="授权 AutoDL 账号真实余额不足，无法创建实例。",
         )
-    if uses_real_huawei_billing and quote.enough_balance is False:
-        raise HTTPException(
-            status_code=409,
-            detail="华为云账号真实可用余额不足，无法创建训练任务。",
-        )
     if not uses_real_provider_billing and _available_cents(account) < hold_cents:
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
     settings = get_settings()
     prepared_dataset: PreparedAutoDLDataset | None = None
+    prepared_modelarts_dataset: PreparedModelArtsDataset | None = None
+    prepared_aliyun_dataset: PreparedAliyunDataset | None = None
+    cloud_run_key = uuid4().hex[:12]
     project_training_enabled = (
         sku.provider == "autodl"
         and settings.wave_compute_provider_mode.lower() == "live"
@@ -331,6 +350,40 @@ def create_compute_session(
                 settings,
             )
         except AutoDLProjectTrainingError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    modelarts_project_training_enabled = (
+        sku.provider == "huawei_cloud"
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and settings.modelarts_project_training_enabled
+    )
+    if modelarts_project_training_enabled:
+        try:
+            prepared_modelarts_dataset = prepare_modelarts_yolo_training(
+                db,
+                user.id,
+                body.task_spec,
+                cloud_run_key,
+                settings,
+            )
+        except ModelArtsProjectTrainingError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    aliyun_project_training_enabled = (
+        sku.provider == "aliyun_cloud"
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and settings.aliyun_project_training_enabled
+    )
+    if aliyun_project_training_enabled:
+        try:
+            prepared_aliyun_dataset = prepare_aliyun_yolo_training(
+                db,
+                user.id,
+                body.task_spec,
+                cloud_run_key,
+                settings,
+            )
+        except AliyunProjectTrainingError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     provider_payload = build_live_provider_payload(
@@ -351,19 +404,43 @@ def create_compute_session(
         )
         if sku.provider == "huawei_cloud":
             try:
+                modelarts_job_name = f"wave-{body.task_spec.task_type}-{cloud_run_key}"
                 cloud_payload = build_modelarts_payload(
                     body.task_spec,
-                    job_name=f"wave-{body.task_spec.task_type}",
+                    job_name=modelarts_job_name,
                     settings=settings,
+                    data_obs_url=(
+                        prepared_modelarts_dataset.data_uri
+                        if prepared_modelarts_dataset
+                        else None
+                    ),
+                    boot_file_override=(
+                        prepared_modelarts_dataset.boot_file
+                        if prepared_modelarts_dataset
+                        else None
+                    ),
                 )
             except (ValueError, RuntimeError) as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             cloud_payload = build_aliyun_pai_payload(
                 body.task_spec,
-                job_name=f"wave-{body.task_spec.task_type}",
+                job_name=f"wave-{body.task_spec.task_type}-{cloud_run_key}",
                 max_hours=body.max_hours,
                 settings=settings,
+                data_uri=(
+                    prepared_aliyun_dataset.data_uri
+                    if prepared_aliyun_dataset
+                    else None
+                ),
+                artifact_uri=(
+                    prepared_aliyun_dataset.artifact_uri
+                    if prepared_aliyun_dataset
+                    else None
+                ),
+                command_override=(
+                    prepared_aliyun_dataset.command if prepared_aliyun_dataset else None
+                ),
             )
         cloud_result = submit_job(provider_name, cloud_payload, settings=settings)
         if not cloud_result.ok or not cloud_result.remote_job_id:
@@ -378,6 +455,8 @@ def create_compute_session(
             remote = outputs[0].get("remote", {})
             obs = remote.get("obs", {}) if isinstance(remote, dict) else {}
             output_uri = str(obs.get("obs_url") or "")
+        if prepared_aliyun_dataset:
+            output_uri = prepared_aliyun_dataset.artifact_uri
         provider_payload = {
             **provider_payload,
             "mode": "live_create_submitted",
@@ -421,6 +500,30 @@ def create_compute_session(
                 "auto_power_off": settings.autodl_auto_power_off_after_training,
             },
         }
+    if prepared_modelarts_dataset:
+        provider_payload["training"] = {
+            "mode": "project_dataset_yolo",
+            "stage": status,
+            "message": "YOLO dataset and training code uploaded; ModelArts job submitted",
+            "dataset": prepared_modelarts_dataset.summary(),
+            "guardrails": {
+                "model": body.task_spec.model.name,
+                "epochs": body.task_spec.train.epochs,
+                "max_hours": body.max_hours,
+            },
+        }
+    if prepared_aliyun_dataset:
+        provider_payload["training"] = {
+            "mode": "project_dataset_yolo",
+            "stage": status,
+            "message": "YOLO dataset and training code uploaded; PAI-DLC job submitted",
+            "dataset": prepared_aliyun_dataset.summary(),
+            "guardrails": {
+                "model": body.task_spec.model.name,
+                "epochs": body.task_spec.train.epochs,
+                "max_hours": body.max_hours,
+            },
+        }
 
     if not uses_real_provider_billing:
         account.frozen_cents += hold_cents
@@ -450,6 +553,7 @@ def create_compute_session(
     )
     db.add(session)
     db.flush()
+    _sync_linked_training_job(db, session)
     if not uses_real_provider_billing:
         _add_ledger(
             db,
@@ -665,6 +769,48 @@ def get_compute_session(
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
+@router.post("/sessions/{session_id}/artifacts/download")
+def get_compute_artifact_download(
+    session_id: str,
+    body: ComputeArtifactDownloadRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    session = _get_owned_session(db, user.id, session_id)
+    payload = json.loads(session.provider_payload_json)
+    training = payload.get("training")
+    artifacts = training.get("artifacts") if isinstance(training, dict) else None
+    allowed_uris = {
+        str(item.get("uri") or item.get("path"))
+        for item in artifacts or []
+        if isinstance(item, dict) and (item.get("uri") or item.get("path"))
+    }
+    artifact_uri = body.artifact_uri.strip()
+    if artifact_uri not in allowed_uris:
+        raise HTTPException(status_code=404, detail="Training artifact not found")
+    if not artifact_uri.startswith("obs://"):
+        raise HTTPException(
+            status_code=409,
+            detail="A download URL is not available for this artifact provider",
+        )
+    raw = artifact_uri.removeprefix("obs://")
+    bucket, separator, key = raw.partition("/")
+    if not bucket or not separator or not key:
+        raise HTTPException(status_code=409, detail="Invalid OBS artifact URI")
+    url = presign_bucket_get_url(
+        bucket,
+        key,
+        900,
+        region=get_settings().hw_region,
+    )
+    if not url:
+        raise HTTPException(status_code=502, detail="Failed to sign OBS artifact URL")
+    return {
+        "ok": True,
+        "data": {"url": url, "expires_at": expires_at_iso(900)},
+    }
+
+
 @router.post("/sessions/{session_id}/power-off")
 def power_off_compute_session(
     session_id: str,
@@ -863,17 +1009,91 @@ def _managed_provider_name(session: ComputeSession) -> str | None:
     return None
 
 
+def _sync_linked_training_job(db: Session, session: ComputeSession) -> None:
+    if not session.job_id:
+        return
+    job = db.get(TrainingJob, session.job_id)
+    provider = _managed_provider_name(session)
+    if not job or job.owner_id != session.owner_id or not provider:
+        return
+    job.mode = "cloud"
+    job.remote_job_id = session.instance_id
+    job.accelerator = session.sku_id
+    job.status = session.status
+    config = json.loads(job.config_json or "{}")
+    task_spec = config.get("task_spec")
+    if isinstance(task_spec, dict):
+        compute = task_spec.get("compute")
+        if isinstance(compute, dict):
+            compute["provider"] = provider
+    config["managed_compute_session_id"] = session.id
+    config["managed_compute_provider"] = provider
+    job.config_json = json.dumps(config, ensure_ascii=False)
+
+
 def _extract_modelarts_log_content(log_data: object) -> str:
     if not isinstance(log_data, dict):
         return ""
     content = log_data.get("content")
     if isinstance(content, str):
         return content
+    logs = log_data.get("Logs") or log_data.get("logs")
+    if isinstance(logs, str):
+        return logs
+    if isinstance(logs, list):
+        return "\n".join(str(item) for item in logs)
     return str(log_data.get("log") or log_data.get("message") or "")
 
 
+def _provider_log_tail(logs: str, status: str, limit: int = 12000) -> str:
+    if len(logs) <= limit:
+        return logs
+    if status != "failed":
+        return logs[-limit:]
+
+    lines = logs.splitlines()
+    error_pattern = re.compile(
+        r"traceback|(?:error|exception):|notimplementederror|runtimeerror|valueerror",
+        re.IGNORECASE,
+    )
+    context_indexes: set[int] = set()
+    for index, line in enumerate(lines):
+        if error_pattern.search(line):
+            context_indexes.update(range(max(0, index - 4), min(len(lines), index + 8)))
+    diagnostic = "\n".join(
+        lines[index] if len(lines[index]) <= 1000 else lines[index][:1000] + "..."
+        for index in sorted(context_indexes)
+    )
+    terminal_tail = logs[-3500:]
+    if not diagnostic:
+        return logs[-limit:]
+    diagnostic_budget = limit - len(terminal_tail) - 64
+    return (
+        diagnostic[-diagnostic_budget:]
+        + "\n--- provider terminal tail ---\n"
+        + terminal_tail
+    )
+
+
 def _artifact_listing_from_uri(uri: object) -> list[dict]:
-    if not isinstance(uri, str) or not uri.startswith("obs://"):
+    if not isinstance(uri, str):
+        return []
+    if uri.startswith("oss://"):
+        try:
+            objects = list_aliyun_oss_objects(uri)
+        except AliyunProjectTrainingError:
+            return []
+        return [
+            {
+                **item,
+                "name": str(item.get("key") or "").rsplit("/", 1)[-1],
+                "path": f"oss://{_oss_bucket_from_uri(uri)}/{item.get('key')}",
+                "uri": f"oss://{_oss_bucket_from_uri(uri)}/{item.get('key')}",
+            }
+            for item in objects
+            if item.get("key") and not str(item["key"]).endswith("/")
+        ]
+    if not uri.startswith("obs://"):
         return []
     raw = uri[6:]
     bucket, separator, prefix = raw.partition("/")
@@ -906,6 +1126,11 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
     return artifacts
 
 
+def _oss_bucket_from_uri(uri: str) -> str:
+    authority = uri.removeprefix("oss://").split("/", 1)[0]
+    return authority.split(".oss-", 1)[0]
+
+
 def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None:
     provider = _managed_provider_name(session)
     if (
@@ -925,14 +1150,19 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     if not isinstance(training, dict):
         training = {}
     training["stage"] = result.status
+    provider_label = "ModelArts" if provider == "huawei_modelarts" else "PAI-DLC"
     training["message"] = (
-        f"ModelArts status: {result.data.get('raw_status', result.status)}"
+        f"{provider_label} status: {result.data.get('raw_status', result.status)}"
     )
-    logs = _extract_modelarts_log_content(result.data.get("modelarts_logs"))
+    logs = _extract_modelarts_log_content(
+        result.data.get("modelarts_logs") or result.data.get("aliyun_logs")
+    )
     if logs:
-        training["log_tail"] = logs[-12000:]
+        training["log_tail"] = _provider_log_tail(logs, result.status)
     if result.data.get("task_id"):
         training["taskId"] = result.data["task_id"]
+    if result.data.get("pod_id"):
+        training["taskId"] = result.data["pod_id"]
     if result.data.get("log_url"):
         training["logUrlAvailable"] = True
     artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
@@ -942,6 +1172,7 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     payload["remote_status"] = result.data.get("raw_status", result.status)
     payload["provider_status_response"] = result.data
     session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
+    _sync_linked_training_job(db, session)
     _record_session_lifecycle(
         session,
         "status_sync",
@@ -975,6 +1206,7 @@ def _stop_managed_cloud_session(db: Session, session: ComputeSession) -> dict:
         provider_state=result.status,
         response=result.data,
     )
+    _sync_linked_training_job(db, session)
     db.commit()
     db.refresh(session)
     return {"ok": True, "data": _session_to_out(session).model_dump()}

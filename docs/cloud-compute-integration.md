@@ -12,7 +12,7 @@
 | AutoDL 生命周期 | 已实现 | create、list/status、训练、artifact、power off/release 已接入并完成 4090 + YOLO11n 一轮训练验收 |
 | 华为 BSS 钱包 | 已实现 | 查询现金、代金券、保证金、信用额度和欠款 |
 | 华为 ModelArts | 已实现 | create、status/log、stop 和 OBS artifact 回写已完成真实环境验收 |
-| 阿里云 PAI | 未闭环 | adapter 和 Provider 路径存在，但实现混用了 ModelArts/华为配置字段，且没有真实验收证据 |
+| 阿里云 PAI | 未闭环 | adapter 已改为独立 `ALIYUN_*` 配置和官方 SDK，但尚无真实账号验收证据 |
 | 阿里云钱包 | 未接入 | UI/API 不得把本地模拟余额标成阿里云真实余额 |
 | SKU、库存和参考价格 | 部分实现 | 含本地参考/模拟目录；最终资源与费用必须以 Provider 响应和账单为准 |
 | Provider readiness | 已实现 | 只返回 ready/missing，不返回密钥值；readiness 不等于真实作业验收 |
@@ -87,6 +87,16 @@ TaskSpec → ModelArts create → status/log 轮询
         → OBS artifact 回写 → stop/终态同步
 ```
 
+### 2026-07-27 YOLO 实训验收
+
+- 数据集：WAVE 数据集 `a0e4277c-ac64-4446-ab4a-6d8c5a09484f`，8 张已标注图片、8 个标注框，按 6/2 划分训练集和验证集。
+- 远端作业：`c8f20c01-df1e-48ad-9d17-d7d5c7a6a95c`，Tesla V100-PCIE-32GB，真实完成 `1/1 epoch`。
+- 状态同步：ModelArts `Completed`，关联 WAVE `TrainingJob` 为 `succeeded`，`ComputeSession` 已释放。
+- 产物前缀：`obs://wave-train-artifacts-bj/wave/jobs/wave-detect-3a4e3836b5d4/output/`。
+- 产物：`best.pt`、`last.pt`、`results.csv`、`train_summary.json`、验证图片和 `best.onnx`；下载后的 ONNX 已通过 `onnx.checker.check_model`。
+
+ModelArts Python 3.7/PyTorch 1.8 运行时固定使用兼容的 NumPy、ONNX 和 protobuf 版本；旧版 Ultralytics 的优化器名称与导出路径返回值也在 runner 中统一转换。验收记录不包含 AK/SK 或临时签名 URL。
+
 真实环境已验证 create、状态/日志、终止和 OBS 产物路径；BSS 钱包另有真实查询。具体操作与故障排查以 [modelarts-live-operations.md](modelarts-live-operations.md) 为准。
 
 ### 仍需加固
@@ -100,7 +110,7 @@ TaskSpec → ModelArts create → status/log 轮询
 
 ### 当前阻塞
 
-`aliyun_pai.py` 已存在，但当前实现仍读取或复用 ModelArts/Huawei 的 endpoint、AK/SK、region、OBS bucket 或 image 字段，而 `config.py` 已声明独立 `ALIYUN_*` 配置。两者不一致会导致 readiness、签名、endpoint 和 payload 指向错误配置。
+`aliyun_pai.py` 已改为读取独立的 `ALIYUN_*` 配置，并通过官方 PAI-DLC SDK 执行 create/status/log/stop。项目数据导出和 OSS 挂载代码已存在，但尚未使用真实阿里云账号完成端到端训练验收。
 
 因此当前规则是：
 
