@@ -2,13 +2,16 @@
 import { mockJobs, mockMigrate } from "@/mocks/mockApi";
 import type { ApiEnvelope, JobItem } from "@/types/api";
 
-export async function listJobs(): Promise<JobItem[]> {
+export async function listJobs(params?: {
+  project_id?: number;
+  version_id?: string;
+}): Promise<JobItem[]> {
   if (isMockEnabled()) {
     const res = await mockJobs();
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs"));
+  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs", { params }));
 }
 
 export async function getJob(jobId: string): Promise<JobItem> {
