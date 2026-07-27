@@ -11,8 +11,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { createProjectVersion } from "@/api/versions";
-import type { ProjectVersionItem } from "@/types/api";
+import type { ProjectVersionItem, JobItem } from "@/types/api";
 import { apiErrorMessage } from "@/api/client";
+import { listJobs } from "@/api/jobs";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
 import {
@@ -132,6 +133,22 @@ export function VersionsGenerateView({
   const [augmentationSampleUrl, setAugmentationSampleUrl] = useState<
     string | undefined
   >();
+  const [trainingJobs, setTrainingJobs] = useState<JobItem[]>([]);
+
+  // 加载训练任务 — 按当前版本过滤
+  useEffect(() => {
+    if (!selectedVersionId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const jobs = await listJobs({ version_id: selectedVersionId });
+        if (!cancelled) setTrainingJobs(jobs);
+      } catch {
+        // ignore
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedVersionId]);
 
   function pickSampleImageUrl() {
     if (dataset.images.length === 0) return undefined;
@@ -158,6 +175,24 @@ export function VersionsGenerateView({
     () => versions.find((v) => v.id === selectedVersionId) ?? null,
     [versions, selectedVersionId],
   );
+
+  // 查找与当前版本关联的训练任务（包括运行中、排队、已完成）
+  const trainingJob = useMemo(() => {
+    if (!selectedVersion) return null;
+    // 优先按 wave_version_id 精确匹配
+    const exact = trainingJobs.find((j) => j.wave_version_id === selectedVersion.id);
+    if (exact && (exact.status === "running" || exact.status === "queued" || exact.status === "succeeded" || exact.status === "failed")) return exact;
+    // 回退：按名称模糊匹配
+    return trainingJobs.find((j) => {
+      const projectMatch = j.name.includes(projectSlug);
+      const versionMatch = j.name.includes(selectedVersion.version_num.toString());
+      return projectMatch && versionMatch && (j.status === "running" || j.status === "queued" || j.status === "succeeded" || j.status === "failed");
+    }) ?? null;
+  }, [selectedVersion, trainingJobs, projectSlug]);
+
+  function handleTrainingJobChanged(updated: JobItem) {
+    setTrainingJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
+  }
 
   // 有版本时默认选中 v1（version_num 最小），仅无版本时显示空状态
   useEffect(() => {
@@ -652,6 +687,8 @@ export function VersionsGenerateView({
                 trainHref={`${base}/train?version=${selectedVersion.version_num}`}
                 onRenamed={handleVersionRenamed}
                 onDeleted={handleVersionDeleted}
+                trainingJob={trainingJob}
+                onTrainingJobChanged={handleTrainingJobChanged}
               />
             ) : versionsLoading ? (
               <div className="flex flex-col gap-4 p-6">
