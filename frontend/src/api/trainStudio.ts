@@ -136,6 +136,18 @@ export async function getComputeSession(sessionId: string): Promise<ComputeSessi
   );
 }
 
+export async function getComputeArtifactDownloadUrl(
+  sessionId: string,
+  artifactUri: string,
+): Promise<{ url: string; expires_at: string }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ url: string; expires_at: string }>>(
+      `/compute/sessions/${sessionId}/artifacts/download`,
+      { artifact_uri: artifactUri },
+    ),
+  );
+}
+
 /** Phase 3: 轮询云 Provider 真实作业状态。
  *
  * 仅 cloud 模式任务可用；返回同步后的 job 与 remote status。

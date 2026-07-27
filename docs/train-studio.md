@@ -71,13 +71,15 @@ AUTODL_IMAGE_UUID=<image-id>
 
 ## ModelArts
 
-ModelArts adapter 已实现 create/status/log/stop，并能从 OBS 回写/列出产物。PR #89 的合并记录包含真实 ModelArts 作业验收，因此当前可标记为“真实闭环已验证”；这不等于完成了所有地域、规格、失败恢复和生产容灾。
+ModelArts adapter 已实现 create/status/log/stop，并能从 OBS 回写/列出产物。2026-07-27 已从 Train Studio 链路使用项目现有 8 张标注图片，在 Tesla V100 上完成 1 epoch YOLO 训练；关联任务最终为 `succeeded`，会话已释放，OBS 中存在权重、指标、摘要和通过校验的 ONNX。该验收不等于完成了所有地域、规格、失败恢复和生产容灾。
 
 实际操作与脱敏验收要求见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 
 ## Alibaba PAI
 
-`dev` 中存在实验性 adapter，但配置仍混用 Huawei/ModelArts 字段。当前禁止将 PAI 用于真实付费任务，也不能把 readiness 或 payload 预览写成真实作业成功。只有修复 `ALIYUN_*` 映射并完成 create/status/log/stop/OSS artifact 真实验收后，才能升级状态。
+PAI adapter 已使用独立 `ALIYUN_*` 配置和官方 SDK，并具备 create/status/log/stop 与项目数据导出代码；当前仍缺真实账号验收，因此不能把 readiness 或 payload 预览写成真实作业成功。完成 PAI-DLC 与 OSS artifact 端到端验收后才能升级状态。
+
+Train Studio 创建真实托管训练时，先持久化 `TrainingJob`，再由唯一的 `ComputeSession` 提交远端作业，避免一次点击产生两个付费任务。页面按项目保存当前会话 ID，刷新后从后端恢复状态、日志和产物；运行中可停止，终态可释放，OBS 下载通过后端生成短期签名地址，前端不接触云密钥。
 
 ## 状态与停止
 

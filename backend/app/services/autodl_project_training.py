@@ -794,17 +794,20 @@ def _assign_splits(images: list[DatasetImage]) -> dict[str, str]:
 
 
 def _read_image_bytes(storage_key: str) -> bytes:
+    path = local_path_for_key(storage_key)
+    if path.is_file():
+        return path.read_bytes()
     url = obs_service.presign_get_url(storage_key, 600)
     if url:
-        response = httpx.get(url, timeout=60.0)
-        response.raise_for_status()
-        return response.content
-    path = local_path_for_key(storage_key)
-    if not path.is_file():
-        raise AutoDLProjectTrainingError(
-            f"Dataset image file is missing: {storage_key}"
-        )
-    return path.read_bytes()
+        try:
+            response = httpx.get(url, timeout=60.0)
+            response.raise_for_status()
+            return response.content
+        except httpx.HTTPError as exc:
+            raise AutoDLProjectTrainingError(
+                f"Dataset image file is unavailable: {storage_key} ({exc})"
+            ) from exc
+    raise AutoDLProjectTrainingError(f"Dataset image file is missing: {storage_key}")
 
 
 def _image_suffix(filename: str) -> str:
