@@ -353,6 +353,7 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
         "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
         "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
         "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
+        "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/yolo/",
         "HUAWEI_SWR_IMAGE": "swr.example.com/wave/train:test",
     }
     for name, value in values.items():
@@ -389,8 +390,21 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
             {"key": f"{prefix}/result.csv", "size": 42},
         ],
     )
+    monkeypatch.setattr(
+        "app.routers.compute.presign_bucket_get_url",
+        lambda bucket, key, expires, region=None: (
+            f"https://download.example/{bucket}/{key}?expires={expires}"
+        ),
+    )
     get_settings.cache_clear()
     try:
+        linked_job = client.post(
+            "/api/jobs",
+            headers=auth_headers,
+            json={"name": "linked-modelarts-job"},
+        )
+        assert linked_job.status_code == 200
+        linked_job_id = linked_job.json()["data"]["id"]
         created = client.post(
             "/api/compute/sessions",
             headers=auth_headers,
@@ -398,6 +412,7 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
                 "task_spec": _detect_spec(imgsz=640),
                 "sku_id": "huawei-rtx-3080",
                 "max_hours": 1,
+                "job_id": linked_job_id,
             },
         )
         assert created.status_code == 200
@@ -412,19 +427,38 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
         assert data["status"] == "succeeded"
         training = data["provider_payload"]["training"]
         assert training["log_tail"] == "epoch=1 loss=0.5"
-        assert training["artifacts"] == [
-            {
-                "key": "wave/jobs/wave-detect/output/result.csv",
-                "size": 42,
-                "name": "result.csv",
-                "path": (
-                    "obs://artifact-bucket/wave/jobs/wave-detect/output/result.csv"
-                ),
-                "uri": (
-                    "obs://artifact-bucket/wave/jobs/wave-detect/output/result.csv"
-                ),
-            }
-        ]
+        assert len(training["artifacts"]) == 1
+        artifact = training["artifacts"][0]
+        assert artifact["key"].startswith("wave/jobs/wave-detect-")
+        assert artifact["key"].endswith("/output/result.csv")
+        assert artifact["size"] == 42
+        assert artifact["name"] == "result.csv"
+        assert artifact["path"] == f"obs://artifact-bucket/{artifact['key']}"
+        assert artifact["uri"] == artifact["path"]
+
+        synced_job = client.get(f"/api/jobs/{linked_job_id}", headers=auth_headers)
+        assert synced_job.status_code == 200
+        synced_job_data = synced_job.json()["data"]
+        assert synced_job_data["mode"] == "cloud"
+        assert synced_job_data["status"] == "succeeded"
+        assert synced_job_data["remote_job_id"] == "modelarts-job-1"
+
+        download = client.post(
+            f"/api/compute/sessions/{data['id']}/artifacts/download",
+            headers=auth_headers,
+            json={"artifact_uri": artifact["uri"]},
+        )
+        assert download.status_code == 200
+        assert download.json()["data"]["url"].startswith(
+            "https://download.example/artifact-bucket/"
+        )
+
+        rejected = client.post(
+            f"/api/compute/sessions/{data['id']}/artifacts/download",
+            headers=auth_headers,
+            json={"artifact_uri": "obs://artifact-bucket/not-listed.pt"},
+        )
+        assert rejected.status_code == 404
     finally:
         get_settings.cache_clear()
 
@@ -832,6 +866,219 @@ def test_autodl_power_on_requires_real_create_switch(
         assert "AUTODL_ENABLE_REAL_CREATE" in res.json()["detail"]
     finally:
         get_settings.cache_clear()
+
+
+def test_huawei_zero_bss_balance_does_not_block_modelarts_submission(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from app.services.compute_providers.provider_registry import ProviderResult
+    from app.services.modelarts_project_training import PreparedModelArtsDataset
+
+    submitted_payloads: list[dict[str, Any]] = []
+
+    class FakeHuaweiBillingClient:
+        def __init__(self, settings):
+            self.settings = settings
+
+        @property
+        def configured(self) -> bool:
+            return True
+
+        def account_balance(self) -> dict[str, Any]:
+            return {
+                "currency": "CNY",
+                "account_balances": [],
+                "debt_amount": "0",
+            }
+
+    values = {
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "HUAWEI_BILLING_ENABLED": "true",
+        "MODELARTS_PROJECT_TRAINING_ENABLED": "true",
+        "HW_AK": "test-ak",
+        "HW_SK": "test-sk",
+        "MODELARTS_PROJECT_ID": "project-id",
+        "MODELARTS_ENDPOINT": "https://modelarts.example.com",
+        "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
+        "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
+        "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/yolo",
+        "HUAWEI_SWR_IMAGE": "swr.example.com/wave/train:test",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        "app.routers.compute.HuaweiBillingClient", FakeHuaweiBillingClient
+    )
+
+    monkeypatch.setattr(
+        "app.routers.compute.prepare_modelarts_yolo_training",
+        lambda db, owner_id, task_spec, run_key, settings: PreparedModelArtsDataset(
+            dataset_id=task_spec.dataset.id,
+            image_count=8,
+            box_count=8,
+            class_names=["drone"],
+            archive_bytes=4096,
+            object_count=17,
+            data_uri="obs://data-bucket/wave/datasets/project/v1/",
+            code_uri="obs://data-bucket/wave/code/yolo/",
+            boot_file="modelarts_yolo_train.py",
+        ),
+    )
+
+    def fake_submit(provider, payload, settings=None):
+        from copy import deepcopy
+
+        _ = settings
+        submitted_payloads.append(deepcopy(payload))
+        return ProviderResult(
+            ok=True,
+            provider=provider,
+            mode="live",
+            remote_job_id="modelarts-zero-balance-job",
+            status="queued",
+        )
+
+    monkeypatch.setattr(
+        "app.routers.compute.submit_job",
+        fake_submit,
+    )
+    get_settings.cache_clear()
+    try:
+        quote = client.post(
+            "/api/compute/quote",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "provider": "huawei_cloud",
+                "chip": "RTX 3090",
+                "max_hours": 1,
+            },
+        )
+        assert quote.status_code == 200
+        assert quote.json()["data"]["enough_balance"] is None
+
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "huawei-rtx-3090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200, created.text
+        assert created.json()["data"]["instance_id"] == "modelarts-zero-balance-job"
+        submitted_payload = submitted_payloads[-1]
+        assert submitted_payload["algorithm"]["boot_file"].endswith(
+            "/modelarts_yolo_train.py"
+        )
+        assert (
+            submitted_payload["algorithm"]["inputs"][0]["remote"]["obs"]["obs_url"]
+            == "obs://data-bucket/wave/datasets/project/v1/"
+        )
+    finally:
+        get_settings.cache_clear()
+
+
+def test_aliyun_project_training_submits_uploaded_dataset_and_output_mounts(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from copy import deepcopy
+
+    from app.services.aliyun_project_training import PreparedAliyunDataset
+    from app.services.compute_providers.provider_registry import ProviderResult
+
+    submitted_payloads: list[dict[str, Any]] = []
+    values = {
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "ALIYUN_PROJECT_TRAINING_ENABLED": "true",
+        "ALIYUN_ACCESS_KEY_ID": "test-ak",
+        "ALIYUN_ACCESS_KEY_SECRET": "test-sk",
+        "ALIYUN_REGION": "cn-hangzhou",
+        "ALIYUN_PAI_WORKSPACE_ID": "ws-test",
+        "ALIYUN_PAI_ECS_SPEC": "ecs.gn7i-c8g1.2xlarge",
+        "ALIYUN_OSS_DATA_URI": "oss://data-bucket/base/",
+        "ALIYUN_OSS_ARTIFACT_URI": "oss://artifact-bucket/base/",
+        "ALIYUN_ACR_IMAGE": "registry.example.com/wave/yolo:test",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        "app.routers.compute.prepare_aliyun_yolo_training",
+        lambda db, owner_id, task_spec, run_key, settings: PreparedAliyunDataset(
+            dataset_id=task_spec.dataset.id,
+            image_count=8,
+            box_count=8,
+            class_names=["drone"],
+            archive_bytes=4096,
+            object_count=19,
+            data_uri=(
+                "oss://data-bucket.oss-cn-hangzhou-internal.aliyuncs.com/"
+                "wave/datasets/project/v1/"
+            ),
+            artifact_uri=(
+                "oss://artifact-bucket.oss-cn-hangzhou-internal.aliyuncs.com/"
+                "wave/jobs/wave-detect-run/output/"
+            ),
+            command="python /mnt/data/code/aliyun_yolo_train.py --output /mnt/output",
+        ),
+    )
+
+    def fake_submit(provider, payload, settings=None):
+        _ = settings
+        submitted_payloads.append(deepcopy(payload))
+        return ProviderResult(
+            ok=True,
+            provider=provider,
+            mode="live",
+            remote_job_id="pai-yolo-job",
+            status="queued",
+        )
+
+    monkeypatch.setattr("app.routers.compute.submit_job", fake_submit)
+    get_settings.cache_clear()
+    try:
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=320),
+                "sku_id": "aliyun-rtx-3090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200, created.text
+        data = created.json()["data"]
+        assert data["instance_id"] == "pai-yolo-job"
+        assert data["provider_payload"]["training"]["mode"] == ("project_dataset_yolo")
+        payload = submitted_payloads[-1]
+        assert payload["UserCommand"].startswith(
+            "python /mnt/data/code/aliyun_yolo_train.py"
+        )
+        assert payload["DataSources"][0]["MountPath"] == "/mnt/data"
+        assert payload["DataSources"][1]["MountPath"] == "/mnt/output"
+        assert payload["DataSources"][1]["MountAccess"] == "RW"
+    finally:
+        get_settings.cache_clear()
+
+
+def test_failed_provider_log_tail_preserves_python_error_context() -> None:
+    from app.routers.compute import _provider_log_tail
+
+    logs = (
+        ("startup line\n" * 1200)
+        + "Traceback (most recent call last):\n"
+        + "  File wave_train.py, line 1\n"
+        + "NotImplementedError: Optimizer adamw not implemented.\n"
+        + ("provider cleanup line\n" * 1200)
+    )
+
+    result = _provider_log_tail(logs, "failed")
+
+    assert len(result) <= 12000
+    assert "NotImplementedError: Optimizer adamw not implemented." in result
+    assert "provider terminal tail" in result
 
 
 def _detect_spec(imgsz: int) -> dict[str, Any]:

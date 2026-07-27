@@ -128,6 +128,29 @@ def test_pipeline_job_creation_persists_train_studio_config(
     assert job["hyperparams"]["dry_run"]["commands"]
 
 
+def test_cloud_pipeline_job_does_not_submit_remote_job(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from app.routers import pipelines
+
+    spec = _detect_spec()
+    spec["compute"]["provider"] = "huawei_modelarts"
+
+    def fail_if_submitted(*args, **kwargs):
+        raise AssertionError("pipeline job creation must not submit a cloud job")
+
+    monkeypatch.setattr(pipelines, "submit_job", fail_if_submitted, raising=False)
+    res = client.post("/api/pipelines/jobs", headers=auth_headers, json=spec)
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["job"]["mode"] == "cloud"
+    assert data["job"]["status"] == "queued"
+    assert data["remote_job_id"] is None
+    assert data["job"]["remote_job_id"] is None
+    assert any("ComputeSession" in warning for warning in data["warnings"])
+
+
 def _detect_spec() -> dict[str, Any]:
     return {
         "task_type": "detect",

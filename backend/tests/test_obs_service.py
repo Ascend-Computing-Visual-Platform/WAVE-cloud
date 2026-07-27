@@ -41,6 +41,27 @@ def test_obs_response_without_numeric_status_is_not_success() -> None:
     assert obs_service._response_status(response) is None
 
 
+def test_signed_url_supports_mapping_style_sdk_response() -> None:
+    response = {"signedUrl": "https://obs.example.test/model.onnx?signature=test"}
+    assert obs_service._signed_url_from_response(response) == response["signedUrl"]
+
+
+def test_signed_url_supports_body_style_sdk_response() -> None:
+    response = SimpleNamespace(
+        status=200,
+        body={"url": "https://obs.example.test/model.onnx?signature=test"},
+    )
+    assert obs_service._signed_url_from_response(response) == response.body["url"]
+
+
+def test_signed_url_rejects_error_response() -> None:
+    response = SimpleNamespace(
+        status=403,
+        signedUrl="https://obs.example.test/model.onnx?signature=test",
+    )
+    assert obs_service._signed_url_from_response(response) is None
+
+
 def test_expires_at_iso() -> None:
     """Test expires_at_iso returns correct ISO format."""
     before = datetime.now(timezone.utc)
