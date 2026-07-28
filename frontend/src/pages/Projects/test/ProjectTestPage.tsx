@@ -351,10 +351,10 @@ export function ProjectTestPage() {
               </div>
 
               {/* JSON output */}
-              <div className="rounded-[28px] bg-[var(--surface-container-highest)] p-5 flex-1 flex flex-col min-h-[120px]">
+              <div className="rounded-[28px] border border-white/[0.06] bg-[var(--surface-container)] p-5 flex-1 flex flex-col min-h-[120px]">
                 <h3 className="text-sm font-semibold text-foreground mb-3">输出</h3>
-                <ScrollAreaFill className="flex-1 min-h-0">
-                  <pre className="text-[11px] font-mono text-muted-foreground whitespace-pre-wrap break-all bg-[var(--surface-container-highest)] rounded-xl p-3">{`{
+                <ScrollAreaFill className="flex-1 min-h-0 rounded-xl bg-[var(--surface-container-high)] overflow-auto">
+                  <pre className="text-[11px] font-mono text-foreground whitespace-pre-wrap break-all p-3">{`{
   "predictions": [],
   "image": { "width": 525, "height": 700 },
   "model": "${modelName}"
