@@ -931,7 +931,7 @@ export function TrainStudioPanel({
             </Panel>
 
             <Panel title={t("modelAndTrain")} icon="fa-microchip">
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
                 <Field label={t("model")}>
                   <M3Select
                         className="w-full"
@@ -944,7 +944,7 @@ export function TrainStudioPanel({
                     }))}
                   />
                 </Field>
-                <Field label={t("epochs")}>
+                <Field label={t("epochs")} className="max-w-[200px]">
                   <Input
                     type="number"
                     min={1}
@@ -952,7 +952,7 @@ export function TrainStudioPanel({
                     onChange={(event) => updateTrain({ epochs: Number(event.target.value) })}
                   />
                 </Field>
-                <Field label={t("batch")}>
+                <Field label={t("batch")} className="max-w-[200px]">
                   <M3Select
                         className="w-full"
                         value={String(form.train.batch)}
@@ -970,7 +970,7 @@ export function TrainStudioPanel({
                     ]}
                   />
                 </Field>
-                <Field label={t("imageSize")}>
+                <Field label={t("imageSize")} className="max-w-[200px]">
                   <Input
                     type="number"
                     min={32}
@@ -978,13 +978,13 @@ export function TrainStudioPanel({
                     onChange={(event) => updateTrain({ imgsz: Number(event.target.value) })}
                   />
                 </Field>
-                <Field label={t("optimizer")}>
+                <Field label={t("optimizer")} className="max-w-[200px]">
                   <Input
                     value={form.train.optimizer}
                     onChange={(event) => updateTrain({ optimizer: event.target.value })}
                   />
                 </Field>
-                <Field label={t("learningRate")}>
+                <Field label={t("learningRate")} className="max-w-[200px]">
                   <Input
                     type="number"
                     step="0.0001"
@@ -1283,22 +1283,36 @@ export function TrainStudioPanel({
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {exportFormats.map((format) => (
-                  <span key={format} className={chipClass}>
-                    <Checkbox
-                      checked={form.exportFormats.includes(format)}
-                      onCheckedChange={() => toggleExport(format)}
-                    />
-                    {EXPORT_LABELS[format]}
-                  </span>
-                ))}
-                <span className={chipClass}>
+                {exportFormats.map((format) => {
+                  const active = form.exportFormats.includes(format);
+                  return (
+                    <label
+                      key={format}
+                      className={cn(
+                        "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[var(--outline-variant)] px-3 text-sm transition-colors",
+                        active && "border-primary bg-primary/10 text-primary",
+                      )}
+                    >
+                      <Checkbox
+                        checked={active}
+                        onCheckedChange={() => toggleExport(format)}
+                      />
+                      {EXPORT_LABELS[format]}
+                    </label>
+                  );
+                })}
+                <label
+                  className={cn(
+                    "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[var(--outline-variant)] px-3 text-sm transition-colors",
+                    form.benchmark && "border-primary bg-primary/10 text-primary",
+                  )}
+                >
                   <Checkbox
                     checked={form.benchmark}
                     onCheckedChange={(checked) => update({ benchmark: checked === true })}
                   />
                   Benchmark
-                </span>
+                </label>
               </div>
             </Panel>
           </section>
@@ -1628,7 +1642,7 @@ function Panel({
         <i className={`fa-solid ${icon} text-primary`} />
         {title}
       </h2>
-      <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+      <section className="rounded-2xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
         {children}
       </section>
     </div>
@@ -1724,24 +1738,18 @@ function renderProviderReadiness(
   if (!status) return `${t("providerReadiness")}: --`;
   const readiness = status.providers[provider];
   if (!readiness) return `${t("providerReadiness")}: --`;
-  const state = readiness.configured
-    ? t("providerReady")
-    : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
-  const createState =
-    provider === "autodl"
-      ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}` +
-        ` / AUTODL_PROJECT_TRAINING_ENABLED=${status.autodl_project_training_enabled}`
-      : provider === "huawei_cloud"
-        ? ` / MODELARTS_PROJECT_TRAINING_ENABLED=${status.modelarts_project_training_enabled}`
-        : provider === "aliyun_cloud"
-          ? ` / ALIYUN_PROJECT_TRAINING_ENABLED=${status.aliyun_project_training_enabled}`
-          : "";
-  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode}${createState} / ${state}`;
+  const state = readiness.configured ? "已配置" : "未配置";
+  return `${t("providerReadiness")}: ${readiness.label} / ${state}`;
 }
 
 function renderYoloCheck(check: YoloDatasetCheck | null) {
   if (!check) {
-    return <span className="text-muted-foreground">YOLO 校验结果</span>;
+    return (
+      <div className="flex items-center gap-3 rounded-md border border-dashed border-[var(--outline-variant)] p-3 text-sm text-muted-foreground">
+        <i className="fa-solid fa-list-check text-lg opacity-50" />
+        <span>点击上方"验证 YOLO"按钮，校验数据集目录结构</span>
+      </div>
+    );
   }
   return (
     <div className="space-y-2">
