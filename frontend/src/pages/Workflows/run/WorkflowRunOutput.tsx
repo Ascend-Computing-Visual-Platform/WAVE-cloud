@@ -19,8 +19,8 @@ export function WorkflowRunOutput({
 
   if (compact) {
     return lastResult ? (
-      <ScrollAreaFill className="max-h-32 rounded-md bg-muted/90">
-        <pre className="p-3 text-left text-xs text-foreground">
+      <ScrollAreaFill className="max-h-32 rounded-md bg-[var(--surface-container-highest)] border border-white/[0.06] overflow-auto">
+        <pre className="p-3 text-left text-xs text-foreground whitespace-pre-wrap break-all">
           {JSON.stringify(lastResult, null, 2)}
         </pre>
       </ScrollAreaFill>
@@ -69,7 +69,7 @@ export function WorkflowRunOutput({
       <ScrollAreaFill className="min-h-0 flex-1">
         <div className="p-4">
           {lastResult ? (
-            <pre className="rounded-lg bg-muted p-3 text-left text-xs text-foreground">
+            <pre className="rounded-lg bg-[var(--surface-container-highest)] border border-white/[0.06] p-3 text-left text-xs text-foreground whitespace-pre-wrap break-all overflow-auto">
               {JSON.stringify(lastResult, null, 2)}
             </pre>
           ) : (
