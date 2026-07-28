@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { Link, useNavigate, type NavigateFunction } from "react-router-dom";
 import { toast } from "sonner";
-import { createDeployKey, listDeployKeys } from "@/api/deploy";
+import { createDeployKey } from "@/api/deploy";
 import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -47,7 +47,6 @@ function buildColumns(navigate: NavigateFunction): GridColDef<WorkflowSummary>[]
 export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: DeployTab) => void }) {
   const { t } = useTranslation("deploy");
   const navigate = useNavigate();
-  const [_keys, setKeys] = useState<{ id: string; key: string; label: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
   const [listTab, setListTab] = useState("deployed");
@@ -55,8 +54,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [keyList, wfList] = await Promise.all([listDeployKeys(), listWorkflows()]);
-      setKeys(keyList);
+      const wfList = await listWorkflows();
       setWorkflows(wfList);
     } catch { /* ignore */ } finally { setLoading(false); }
   }, []);
