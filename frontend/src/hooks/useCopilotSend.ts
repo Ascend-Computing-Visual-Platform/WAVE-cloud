@@ -12,6 +12,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [streamLog, setStreamLog] = useState<string[]>([]);
+  const [streamText, setStreamText] = useState("");
   const [loadingSession, setLoadingSession] = useState(!!initialSessionId);
   const abortRef = useRef<(() => void) | null>(null);
 
@@ -84,6 +85,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
       setError(undefined);
       setBusy(true);
       setStreamLog([]);
+      setStreamText("");
       try {
         const s = await ensureSession(options?.goal);
         appendUserMessage(trimmed);
@@ -94,11 +96,12 @@ export function useCopilotSend(initialSessionId?: string | null) {
               s.id,
               trimmed,
               (type, data) => {
-                const msg =
-                  (data.message as string) ||
-                  (data.summary as string) ||
-                  `${type}: ${JSON.stringify(data).slice(0, 120)}`;
-                setStreamLog((prev) => [...prev, msg]);
+                if (type === "token") {
+                  setStreamText((prev) => prev + (data.token as string || ""));
+                } else if (type === "reasoning") {
+                  setStreamLog((prev) => [...prev, data.token as string || ""]);
+                }
+                // Ignore tool / interrupt / done events — they are not model reasoning.
               },
               () => {
                 abortRef.current = null;
@@ -135,6 +138,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
       setError(undefined);
       setBusy(true);
       setStreamLog([]);
+      setStreamText("");
       try {
         const s = await createCopilotSession(trimmed);
         setSession(s);
@@ -143,11 +147,12 @@ export function useCopilotSend(initialSessionId?: string | null) {
             s.id,
             trimmed,
             (type, data) => {
-              const msg =
-                (data.message as string) ||
-                (data.summary as string) ||
-                `${type}: ${JSON.stringify(data).slice(0, 120)}`;
-              setStreamLog((prev) => [...prev, msg]);
+              if (type === "token") {
+                setStreamText((prev) => prev + (data.token as string || ""));
+              } else if (type === "reasoning") {
+                setStreamLog((prev) => [...prev, data.token as string || ""]);
+              }
+              // Ignore tool / interrupt / done events — they are not model reasoning.
             },
             () => {
               abortRef.current = null;
@@ -177,6 +182,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
     error,
     setError,
     streamLog,
+    streamText,
     setStreamLog,
     loadingSession,
     refresh,
