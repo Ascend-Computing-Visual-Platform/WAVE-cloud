@@ -168,7 +168,6 @@ export function ProjectTestPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ProjectPageHeader icon="far fa-chart-bar" title="测试" />
-      <div className="min-h-0 flex-1 overflow-hidden">
       <ScrollAreaFill>
         <div className="flex flex-col gap-4 p-4">
 
@@ -188,7 +187,7 @@ export function ProjectTestPage() {
           </div>
 
           {/* Main content */}
-          <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none overflow-hidden">
+          <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
 
             {/* Top info bar */}
             <div className="flex flex-col items-start justify-between gap-4 border-b border-white/[0.06] p-5 lg:flex-row lg:items-center">
@@ -394,7 +393,6 @@ export function ProjectTestPage() {
           </div>
         </div>
       </ScrollAreaFill>
-    </div>
     </div>
   );
 }
