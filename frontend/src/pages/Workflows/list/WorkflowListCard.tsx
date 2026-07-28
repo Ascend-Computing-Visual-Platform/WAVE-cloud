@@ -169,23 +169,24 @@ export function WorkflowListCard({
         />
       </div>
 
-      <div className="relative z-[1] flex min-h-0 flex-1 flex-col pointer-events-none">
-        <div className="absolute right-2 top-2 z-20 pointer-events-auto opacity-0 transition-opacity group-hover:opacity-100">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={cn(
-              "size-7 rounded-full bg-card/90 shadow-none",
-              isStarred ? "text-yellow-500 dark:text-yellow-400" : "text-muted-foreground",
-            )}
-            aria-label={isStarred ? "取消收藏" : "收藏"}
-            onClick={handleStar}
-          >
-            <i className={isStarred ? "fas fa-star" : "far fa-star"} aria-hidden />
-          </Button>
-        </div>
+      {/* 右上角：收藏按钮 */}
+      <div className="absolute right-2 top-2 z-20 opacity-0 transition-opacity group-hover:opacity-100">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className={cn(
+            "size-7 rounded-full bg-card/90 shadow-none",
+            isStarred ? "text-yellow-500" : "text-muted-foreground",
+          )}
+          aria-label={isStarred ? "取消收藏" : "收藏"}
+          onClick={handleStar}
+        >
+          <i className={isStarred ? "fas fa-star" : "far fa-star"} aria-hidden />
+        </Button>
+      </div>
 
+      <div className="relative z-[1] flex min-h-0 flex-1 flex-col pointer-events-none">
         <WorkflowPreviewThumb
           inputCount={workflow.input_count}
           stepCount={workflow.step_count}
