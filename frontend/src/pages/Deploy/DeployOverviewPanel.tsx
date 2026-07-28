@@ -8,7 +8,6 @@ import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { DeployTab } from "./deployConfig";
 
 const DEPLOY_TYPE_CARDS: Array<{
@@ -17,9 +16,24 @@ const DEPLOY_TYPE_CARDS: Array<{
   titleKey: string;
   descriptionKey: string;
 }> = [
-  { tab: "overview", icon: "fa-bolt", titleKey: "overview.serverlessTitle", descriptionKey: "overview.serverlessDesc" },
-  { tab: "dedicated", icon: "fa-server", titleKey: "overview.dedicatedTitle", descriptionKey: "overview.dedicatedDesc" },
-  { tab: "batch", icon: "fa-layer-group", titleKey: "overview.batchTitle", descriptionKey: "overview.batchDesc" },
+  {
+    tab: "overview",
+    icon: "fa-bolt",
+    titleKey: "overview.serverlessTitle",
+    descriptionKey: "overview.serverlessDesc",
+  },
+  {
+    tab: "dedicated",
+    icon: "fa-server",
+    titleKey: "overview.dedicatedTitle",
+    descriptionKey: "overview.dedicatedDesc",
+  },
+  {
+    tab: "batch",
+    icon: "fa-layer-group",
+    titleKey: "overview.batchTitle",
+    descriptionKey: "overview.batchDesc",
+  },
 ];
 
 function formatEditedAt(iso: string | null): string {
@@ -32,134 +46,242 @@ function formatEditedAt(iso: string | null): string {
   return i18n.t("deploy:editedAt.daysAgo", { count: days });
 }
 
-function buildDeployWorkflowColumns(navigate: NavigateFunction): GridColDef<WorkflowSummary>[] {
+function buildDeployWorkflowColumns(
+  navigate: NavigateFunction,
+): GridColDef<WorkflowSummary>[] {
   return [
     {
-      field: "name", headerName: i18n.t("deploy:columns.name"), flex: 1, minWidth: 200,
+      field: "name",
+      headerName: i18n.t("deploy:columns.name"),
+      flex: 1,
+      minWidth: 200,
       renderCell: ({ row }) => (
-        <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={() => navigate(`/workflows/${encodeURIComponent(row.url_slug)}`)}>
-          {row.name}
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="group flex h-auto min-w-0 items-center justify-start gap-3 p-0 font-normal"
+          onClick={(e) => {
+            e.stopPropagation();
+            void navigate(`/workflows/${row.url_slug}`);
+          }}
+        >
+          <i className="far fa-network-wired shrink-0 text-muted-foreground" aria-hidden />
+          <span className="truncate font-medium text-foreground group-hover:underline">
+            {row.name}
+          </span>
         </Button>
       ),
     },
-    { field: "step_count", headerName: i18n.t("deploy:columns.steps"), width: 80 },
-    { field: "input_count", headerName: i18n.t("deploy:columns.inputs"), width: 80 },
     {
-      field: "updated_at", headerName: i18n.t("deploy:columns.edited"), width: 120,
-      renderCell: ({ row }) => <span className="text-muted-foreground">{formatEditedAt(row.updated_at)}</span>,
+      field: "updated_at",
+      headerName: i18n.t("deploy:columns.editedAt"),
+      width: 128,
+      valueFormatter: (v) => formatEditedAt(v as string | null),
+    },
+    {
+      field: "id",
+      headerName: "",
+      type: "actions",
+      width: 80,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <Button
+          size="icon-sm"
+          variant="tonal"
+          aria-label={i18n.t("deploy:overview.deployAction")}
+          onClick={(e) => {
+            e.stopPropagation();
+            void navigate(`/workflows/${row.url_slug}`);
+          }}
+        >
+          <i className="far fa-rocket" aria-hidden />
+        </Button>
+      ),
     },
   ];
 }
 
 export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: DeployTab) => void }) {
   const { t } = useTranslation("deploy");
+  const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
-  const [keys, setKeys] = useState<{ id: string; key: string; label: string }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [listTab, setListTab] = useState<"deployed" | "pending">("pending");
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
-  const [listTab, setListTab] = useState("deployed");
+  const [keyCount, setKeyCount] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
+  const workflowColumns = useMemo(
+    () => buildDeployWorkflowColumns(navigate),
+    [navigate],
+  );
+
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const [keyList, wfList] = await Promise.all([listDeployKeys(), listWorkflows()]);
-      setKeys(keyList);
-      setWorkflows(wfList);
-    } catch { /* ignore */ } finally { setLoading(false); }
-  }, []);
+      const [wfs, keys] = await Promise.all([listWorkflows(), listDeployKeys()]);
+      setWorkflows(wfs);
+      setKeyCount(keys.length);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("overview.loadFailed"));
+      setWorkflows([]);
+      setKeyCount(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
-  useEffect(() => { startTransition(() => { void refresh(); }); }, [refresh]);
+  useEffect(() => {
+    startTransition(() => {
+      void loadOverview();
+    });
+  }, [loadOverview]);
 
   async function onCreateKey() {
-    try { const k = await createDeployKey(); await navigator.clipboard.writeText(k.key); toast.success(t("overview.keyCreated")); }
-    catch (e) { toast.error(e instanceof Error ? e.message : t("overview.keyCreateFailed")); }
+    try {
+      const k = await createDeployKey();
+      await navigator.clipboard.writeText(k.key);
+      toast.success(t("overview.keyCreated"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("overview.keyCreateFailed"));
+    }
   }
-
-  const columns = useMemo(() => buildDeployWorkflowColumns(navigate), [navigate]);
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Stats header */}
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-6 shadow-none">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <i className="fas fa-bolt text-2xl" />
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-foreground">0</div>
-              <div className="text-sm text-muted-foreground">{t("overview.successRuns")}</div>
-            </div>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none overflow-hidden">
+        <div className="relative flex flex-col">
+          <div className="absolute right-4 top-4 flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{t("overview.hourlyUpdate")}</span>
+            <i className="far fa-circle-info" aria-hidden />
           </div>
-          <span className="text-xs text-muted-foreground">{t("overview.hourlyUpdate")}</span>
+          <div className="flex flex-col items-center gap-3 pb-6 pt-14">
+            <div className="flex items-center gap-2">
+              <div className="flex h-12 min-w-12 items-center justify-center rounded-md bg-primary/10 px-3 text-4xl font-bold text-primary">
+                0
+              </div>
+              <div className="flex h-12 min-w-12 items-center justify-center rounded-md bg-primary/10 px-3 text-primary">
+                <i className="fas fa-bolt text-3xl" aria-hidden />
+              </div>
+            </div>
+            <span className="text-base text-muted-foreground">{t("overview.successRuns")}</span>
+          </div>
+          <div className="flex h-28 items-center justify-center bg-muted/30 p-4">
+            <span className="text-xs text-muted-foreground">{t("overview.noData")}</span>
+          </div>
         </div>
       </div>
 
-      {/* Deploy type cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="deploy-help-banner rounded-xl border border-white/[0.06] p-5 shadow-none relative overflow-hidden">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+          <span className="text-sm font-medium text-muted-foreground">
+            {t("overview.helpBanner")}
+          </span>
+          <Button variant="default" size="sm" className="gap-2" asChild>
+            <Link to="/home">
+              <i className="far fa-sparkles text-xs" aria-hidden />
+              {t("overview.askAgent")}
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {DEPLOY_TYPE_CARDS.map((item) => (
-          <div
+          <Button
             key={item.titleKey}
-            role="button" tabIndex={0}
-            className="cursor-pointer rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-4 shadow-none transition-colors hover:border-white/[0.12]"
+            type="button"
+            variant="ghost"
+            className="h-auto w-full items-center justify-start gap-3 rounded-xl p-3 text-left"
             onClick={() => onNavigateTab(item.tab)}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onNavigateTab(item.tab); }}
           >
-            <div className="flex items-start gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <i className={`far ${item.icon}`} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-foreground">{t(item.titleKey)}</div>
-                <p className="mt-1 text-xs text-muted-foreground">{t(item.descriptionKey)}</p>
-              </div>
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <i className={`far ${item.icon}`} aria-hidden />
             </div>
-          </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium text-foreground">{t(item.titleKey)}</div>
+              <p className="text-xs text-muted-foreground">{t(item.descriptionKey)}</p>
+            </div>
+            <i className="far fa-arrow-right shrink-0 text-sm text-muted-foreground" aria-hidden />
+          </Button>
         ))}
       </div>
 
-      {/* Help banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-4 shadow-none">
-        <span className="text-sm text-muted-foreground">{t("overview.helpBanner")}</span>
-        <Button variant="default" size="sm" className="gap-1.5" asChild>
-          <Link to="/home"><i className="far fa-sparkles text-xs" />{t("overview.askAgent")}</Link>
-        </Button>
-      </div>
-
-      {/* Workflows table */}
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <SegmentedControl
-            value={listTab}
-            onChange={setListTab}
-            items={[
-              { value: "deployed", ariaLabel: t("overview.deployed"), label: t("overview.deployed") },
-              { value: "deployKeys", ariaLabel: t("overview.deployKeys"), label: t("overview.deployKeys") },
-            ]}
-          />
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void onCreateKey()}>
-            <i className="far fa-plus text-xs" />{t("overview.generateKey")}
-          </Button>
+          <div className="flex bg-muted/30 rounded-full p-0.5" role="tablist">
+            <Button
+              type="button"
+              role="tab"
+              variant={listTab === "deployed" ? "tonal" : "ghost"}
+              size="sm"
+              aria-selected={listTab === "deployed"}
+              className="gap-2 rounded-full px-4"
+              onClick={() => setListTab("deployed")}
+            >
+              <i className="far fa-rocket" aria-hidden />
+              {t("overview.deployed")}
+            </Button>
+            <Button
+              type="button"
+              role="tab"
+              variant={listTab === "pending" ? "tonal" : "ghost"}
+              size="sm"
+              aria-selected={listTab === "pending"}
+              className="gap-2 rounded-full px-4"
+              onClick={() => setListTab("pending")}
+            >
+              <i className="far fa-pause" aria-hidden />
+              {t("overview.notDeployed")}
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="tonal" size="sm" className="gap-2" asChild>
+              <a href="https://docs.roboflow.com" target="_blank" rel="noopener noreferrer">
+                <i className="far fa-book text-xs" aria-hidden />
+                {tc("docs")}
+              </a>
+            </Button>
+            <Button variant="tonal" size="sm" className="gap-2" onClick={() => void onCreateKey()}>
+              API Key{keyCount > 0 ? ` (${keyCount})` : ""}
+              <i className="far fa-copy text-xs" aria-hidden />
+            </Button>
+            <Button size="icon-sm" variant="tonal" aria-label={t("overview.newDeploy")} onClick={() => { void navigate("/workflows"); }}>
+              <i className="far fa-plus" aria-hidden />
+            </Button>
+          </div>
         </div>
 
-        {listTab === "deployed" ? (
+        {listTab === "pending" ? (
           loading ? (
-            <div className="h-32 rounded-xl bg-[var(--surface-container)] animate-pulse" />
+            <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
           ) : workflows.length === 0 ? (
             <EmptyState
               title={t("overview.noWorkflows")}
               description={t("overview.noWorkflowsDesc")}
-              action={<Button size="sm" asChild><Link to="/workflows">{t("overview.createWorkflow")}</Link></Button>}
+              action={
+                <Button size="sm" className="gap-2" asChild>
+                  <Link to="/workflows">
+                    <i className="far fa-plus" aria-hidden />
+                    {t("overview.createWorkflow")}
+                  </Link>
+                </Button>
+              }
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-              <DataGrid rows={workflows} columns={columns} getRowId={(r) => r.id} autoHeight hideFooter />
-            </div>
+            <DataGrid
+              rows={workflows}
+              columns={workflowColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              hideFooter
+            />
           )
         ) : (
-          <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-            <p className="text-sm text-muted-foreground">{t("overview.noData")}</p>
-          </div>
+          <EmptyState
+            title={t("overview.noDeployedProjects")}
+            description={t("overview.noDeployedDesc")}
+          />
         )}
       </div>
     </div>
