@@ -774,7 +774,6 @@ export function TrainStudioPanel({
         {warnings.length ? <StatusBanner tone="warn" lines={warnings} /> : null}
 
         <main className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <section className="flex flex-col gap-4">
             <Panel title={t("savedConfigs")} icon="fa-floppy-disk">
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
                 <Field label={t("configName")}>
@@ -1319,7 +1318,6 @@ export function TrainStudioPanel({
               </div>
             </Panel>
             </div>
-          </section>
 
           <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
             <DialogContent className="max-h-[90vh] !w-[70vw] !max-w-[70vw] overflow-x-hidden overflow-y-auto [&>*]:min-w-0">
