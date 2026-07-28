@@ -27,7 +27,7 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
 
   return (
     <div className="workflow-preview-bg flex h-full min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-6">
-      <div className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[804px] flex-1 flex-col items-stretch gap-4 sm:gap-6">
+      <div className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[804px] flex-1 flex-col items-center gap-4 sm:gap-6">
         <div className="flex w-full max-w-lg shrink-0 flex-col items-center text-center">
           <div className="mb-2 inline-flex items-center rounded-full bg-[var(--surface-container-high)] px-2.5 py-0.5 text-xs font-medium text-muted-foreground sm:mb-3">
             {workflowTitle}
