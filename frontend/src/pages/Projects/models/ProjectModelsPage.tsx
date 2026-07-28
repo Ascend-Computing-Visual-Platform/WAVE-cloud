@@ -42,7 +42,9 @@ export function ProjectModelsPage() {
         if (cancelled) return;
         const projectJobs = allJobs.filter((j) => j.name.includes(projectSlug!));
         const jobModelNames = new Set(projectJobs.map((j) => j.name));
-        setModels(allModels.filter((m) => jobModelNames.has(m.filename) || jobModelNames.has(m.id)));
+        const projectModels = allModels.filter((m) => jobModelNames.has(m.filename) || jobModelNames.has(m.id));
+        // Show all models if no project-specific models (for debugging)
+        setModels(projectModels.length > 0 ? projectModels : allModels);
         setJobs(projectJobs);
       } catch { /* ignore */ } finally {
         if (!cancelled) setLoading(false);
