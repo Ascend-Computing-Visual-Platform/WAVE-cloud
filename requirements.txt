@@ -25,3 +25,4 @@ onnxruntime>=1.20,<2
 paramiko>=3.5,<4
 alibabacloud-pai-dlc20201203==1.4.17
 alibabacloud-tea-openapi>=0.3.15,<0.4
+oss2==2.19.1

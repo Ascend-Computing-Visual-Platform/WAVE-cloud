@@ -137,13 +137,15 @@ export type CopilotSessionSummary = {
 export type JobItem = {
   id: string;
   name: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "paused";
+  status: "queued" | "running" | "succeeded" | "failed" | "paused" | "stopped";
   mode: "local" | "cloud";
   remote_job_id?: string | null;
   accelerator?: string | null;
   git_commit?: string;
   obs_checkpoint_key?: string;
   db_meta_version?: string;
+  wave_project_id?: number | null;
+  wave_version_id?: string | null;
   hyperparams?: Record<string, unknown> | null;
   metrics_summary?: Record<string, unknown> | null;
   updated_at: string;

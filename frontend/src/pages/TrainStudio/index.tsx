@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import {
   createComputeSession,
   createPipelineJob,
   generateDryRun,
   getAutoDLWalletBalance,
   getComputeProviderStatus,
+  getComputeArtifactDownloadUrl,
   getComputeSession,
   getHuaweiWalletBalance,
   listComputeSkus,
@@ -19,6 +20,7 @@ import {
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
+import { getJob } from "@/api/jobs";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +43,7 @@ import type {
   ExportFormat,
   DatasetFormat,
   PipelinePreview,
+  TaskSpecPayload,
   TaskTemplate,
   TaskType,
   YoloDatasetCheck,
@@ -103,6 +106,9 @@ export function TrainStudioPanel({
   const storageKey = project?.projectSlug
     ? `wave.trainStudio.form.project.${project.projectSlug}`
     : undefined;
+  const computeSessionStorageKey = storageKey
+    ? `${storageKey}.computeSessionId`
+    : "wave.trainStudio.computeSessionId";
   const savedConfigsStorageKey = storageKey ? `${storageKey}.savedConfigs` : undefined;
   const [form, setForm] = useState<TrainStudioFormState>(() => loadStoredTrainStudioForm(storageKey));
   const [savedConfigsUi, setSavedConfigsUi] = useState({
@@ -241,6 +247,37 @@ export function TrainStudioPanel({
   }, [form, storageKey]);
 
   useEffect(() => {
+    const sessionId = window.localStorage.getItem(computeSessionStorageKey);
+    if (!sessionId) return;
+    let cancelled = false;
+    void getComputeSession(sessionId)
+      .then(async (session) => {
+        if (cancelled) return;
+        setComputeSession(session);
+        if (session.job_id) {
+          try {
+            const job = await getJob(session.job_id);
+            if (!cancelled) setCreatedJob(job);
+          } catch {
+            // The compute session remains useful even if its linked job was removed.
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) window.localStorage.removeItem(computeSessionStorageKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [computeSessionStorageKey]);
+
+  useEffect(() => {
+    if (computeSession?.id) {
+      window.localStorage.setItem(computeSessionStorageKey, computeSession.id);
+    }
+  }, [computeSession?.id, computeSessionStorageKey]);
+
+  useEffect(() => {
     void (async () => {
       try {
         setComputeSkus(await listComputeSkus());
@@ -274,7 +311,10 @@ export function TrainStudioPanel({
     const refresh = async () => {
       try {
         const latest = await getComputeSession(sessionId);
-        if (!cancelled) setComputeSession(latest);
+        if (!cancelled) {
+          setComputeSession(latest);
+          setCreatedJob((current) => syncJobWithComputeSession(current, latest));
+        }
       } catch (err) {
         if (!cancelled) setError(apiErrorMessage(err));
       }
@@ -324,7 +364,11 @@ export function TrainStudioPanel({
     (autodlWallet?.available_milli_cny ?? 0) > 0;
   const selectedProviderReady =
     computeProviderStatus?.mode !== 'live' ||
-    computeProviderStatus.providers[form.marketProvider]?.configured === true;
+    (computeProviderStatus.providers[form.marketProvider]?.configured === true &&
+      (form.marketProvider !== "huawei_cloud" ||
+        computeProviderStatus.modelarts_project_training_enabled) &&
+      (form.marketProvider !== "aliyun_cloud" ||
+        computeProviderStatus.aliyun_project_training_enabled));
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
       const base =
@@ -440,6 +484,14 @@ export function TrainStudioPanel({
   }
 
   async function createJobFromSpec() {
+    if (!selectedProviderReady) {
+      setError("当前算力供应商的真实训练配置未就绪，请先处理“真实接入状态”中的缺失项。");
+      return;
+    }
+    if (computeSession && !TERMINAL_JOB_STATUSES.has(computeSession.status)) {
+      setError("当前已有运行中的算力会话，请先等待完成或停止后再创建。");
+      return;
+    }
     setBusy("create-job");
     setError(null);
     try {
@@ -450,6 +502,7 @@ export function TrainStudioPanel({
       setPipeline(result.pipeline);
       setDryRun(result.dry_run);
       setCreatedJob(result.job);
+      await createComputeSessionForSpec(spec, result.job.id);
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -477,74 +530,84 @@ export function TrainStudioPanel({
   }
 
   async function startComputeSession() {
-    if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
-      setError("AutoDL 真实训练尚未就绪，请先完成页面“真实接入状态”列出的配置。");
+    if (!selectedProviderReady) {
+      setError("当前算力供应商的真实训练配置未就绪，请先处理“真实接入状态”中的缺失项。");
+      return;
+    }
+    if (computeSession && !TERMINAL_JOB_STATUSES.has(computeSession.status)) {
+      setError("当前已有运行中的算力会话，请先等待完成或停止后再创建。");
       return;
     }
     setBusy("start-compute");
     setError(null);
     try {
       const spec = buildTaskSpec(form);
-      const quote = await quoteCompute(
-        spec,
-        form.marketProvider,
-        form.computeChip,
-        form.maxHours === "" ? null : Number(form.maxHours),
-      );
-      setComputeQuote(quote);
-      if (!quote.selected_sku) {
-        setWarnings(quote.warnings);
-        return;
+      let job = createdJob;
+      if (!job) {
+        const validated = await validateTaskSpec(spec);
+        const result = await createPipelineJob(spec);
+        setWarnings([...validated.warnings, ...result.warnings]);
+        setPipeline(result.pipeline);
+        setDryRun(result.dry_run);
+        setCreatedJob(result.job);
+        job = result.job;
       }
-      if (form.marketProvider === "autodl" && quote.enough_balance === false) {
-        setWarnings(quote.warnings);
-        setError("授权 AutoDL 账号真实余额不足，无法创建实例。");
-        return;
-      }
-      if (form.marketProvider === "huawei_cloud" && quote.enough_balance === false) {
-        setWarnings(quote.warnings);
-        setError("华为云账号真实可用余额不足，无法创建训练任务。");
-        return;
-      }
-      if (
-        form.marketProvider === "autodl" &&
-        !window.confirm(
-          `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
-            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
-            "实际费用以 AutoDL 账单为准，是否继续？",
-        )
-      ) {
-        return;
-      }
-      if (
-        form.marketProvider === "huawei_cloud" &&
-        !window.confirm(
-          `将创建真实华为云 ModelArts ${computeChipLabel(form.marketProvider, form.computeChip)} 训练任务，` +
-            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
-            "实际费用以华为云账单为准，是否继续？",
-        )
-      ) {
-        return;
-      }
-      const session = await createComputeSession({
-        taskSpec: spec,
-        skuId: quote.selected_sku.id,
-        maxHours: quote.max_hours,
-        jobId: createdJob?.id ?? null,
-      });
-      setComputeSession(session);
-      if (form.marketProvider === "autodl") {
-        setAutoDLWallet(await getAutoDLWalletBalance());
-        setAutoDLWalletError(null);
-      } else if (form.marketProvider === "huawei_cloud") {
-        setHuaweiWallet(await getHuaweiWalletBalance());
-        setHuaweiWalletError(null);
-      }
-      setWarnings(quote.warnings);
+      await createComputeSessionForSpec(spec, job.id);
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function createComputeSessionForSpec(spec: TaskSpecPayload, jobId: string) {
+    if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
+      throw new Error("AutoDL 真实训练尚未就绪，请先完成页面“真实接入状态”列出的配置。");
+    }
+    const quote = await quoteCompute(
+      spec,
+      form.marketProvider,
+      form.computeChip,
+      form.maxHours === "" ? null : Number(form.maxHours),
+    );
+    setComputeQuote(quote);
+    setWarnings(quote.warnings);
+    if (!quote.selected_sku) return;
+    if (form.marketProvider === "autodl" && quote.enough_balance === false) {
+      throw new Error("授权 AutoDL 账号真实余额不足，无法创建实例。");
+    }
+    if (
+      form.marketProvider === "autodl" &&
+      !window.confirm(
+        `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
+          `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+          "实际费用以 AutoDL 账单为准，是否继续？",
+      )
+    ) return;
+    if (
+      form.marketProvider === "huawei_cloud" &&
+      !window.confirm(
+        `将创建真实华为云 ModelArts ${computeChipLabel(form.marketProvider, form.computeChip)} 训练任务，` +
+          `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+          `${(huaweiWallet?.available_milli_cny ?? 0) <= 0 ? "BSS 当前显示可用余额为 0，后付费、资源包或企业授信可能未计入；" : ""}` +
+          "实际可创建性和费用以华为云 ModelArts 返回及账单为准，是否继续？",
+      )
+    ) return;
+
+    const session = await createComputeSession({
+      taskSpec: spec,
+      skuId: quote.selected_sku.id,
+      maxHours: quote.max_hours,
+      jobId,
+    });
+    setComputeSession(session);
+    setCreatedJob((current) => syncJobWithComputeSession(current, session));
+    if (form.marketProvider === "autodl") {
+      setAutoDLWallet(await getAutoDLWalletBalance());
+      setAutoDLWalletError(null);
+    } else if (form.marketProvider === "huawei_cloud") {
+      setHuaweiWallet(await getHuaweiWalletBalance());
+      setHuaweiWalletError(null);
     }
   }
 
@@ -598,6 +661,25 @@ export function TrainStudioPanel({
       } catch {
         // Keep the original lifecycle error visible.
       }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function downloadComputeArtifact(artifactUri: string, filename?: string) {
+    if (!computeSession?.id) return;
+    setBusy(`download-artifact:${artifactUri}`);
+    setError(null);
+    try {
+      const result = await getComputeArtifactDownloadUrl(computeSession.id, artifactUri);
+      const anchor = document.createElement("a");
+      anchor.href = result.url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      if (filename) anchor.download = filename;
+      anchor.click();
+    } catch (err) {
+      setError(apiErrorMessage(err));
     } finally {
       setBusy(null);
     }
@@ -675,7 +757,12 @@ export function TrainStudioPanel({
                 <i className="fa-solid fa-magnifying-glass" />
                 预览
               </Button>
-              <Button variant="default" size="default" onClick={() => void createJobFromSpec()} disabled={busy === "create-job" || !pipeline || !dryRun}>
+              <Button
+                variant="default"
+                size="default"
+                onClick={() => void createJobFromSpec()}
+                disabled={busy === "create-job"}
+              >
                 <i className="fa-solid fa-circle-plus" />
                 {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
               </Button>
@@ -1158,6 +1245,11 @@ export function TrainStudioPanel({
                 <div className="mt-2 text-xs text-muted-foreground">
                   {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
                 </div>
+                {error ? (
+                  <div className="mt-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
+                    {error}
+                  </div>
+                ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     variant="secondary"
@@ -1351,8 +1443,26 @@ export function TrainStudioPanel({
                       {computeTraining.artifacts.length ? (
                         <div className="flex flex-wrap gap-1">
                           {computeTraining.artifacts.map((artifact) => (
-                            <span key={artifact.path || artifact.name} className={artifactClass}>
-                              {artifact.name || artifact.path}
+                            <span
+                              key={artifact.path || artifact.name}
+                              className={`${artifactClass} inline-flex items-center gap-1`}
+                            >
+                              <span>{artifact.name || artifact.path}</span>
+                              {artifact.path ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() =>
+                                    void downloadComputeArtifact(artifact.path!, artifact.name)
+                                  }
+                                  disabled={busy === `download-artifact:${artifact.path}`}
+                                  aria-label={`下载 ${artifact.name || "训练产物"}`}
+                                  title={`下载 ${artifact.name || "训练产物"}`}
+                                >
+                                  <Download aria-hidden="true" />
+                                </Button>
+                              ) : null}
                             </span>
                           ))}
                         </div>
@@ -1621,7 +1731,11 @@ function renderProviderReadiness(
     provider === "autodl"
       ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}` +
         ` / AUTODL_PROJECT_TRAINING_ENABLED=${status.autodl_project_training_enabled}`
-      : "";
+      : provider === "huawei_cloud"
+        ? ` / MODELARTS_PROJECT_TRAINING_ENABLED=${status.modelarts_project_training_enabled}`
+        : provider === "aliyun_cloud"
+          ? ` / ALIYUN_PROJECT_TRAINING_ENABLED=${status.aliyun_project_training_enabled}`
+          : "";
   return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode}${createState} / ${state}`;
 }
 
@@ -1677,6 +1791,28 @@ function readComputeTraining(session: ComputeSession | null): ComputeTrainingVie
     logTail: typeof training.log_tail === "string" ? training.log_tail : undefined,
     artifacts,
   };
+}
+
+function syncJobWithComputeSession(
+  job: JobItem | null,
+  session: ComputeSession,
+): JobItem | null {
+  if (!job || job.id !== session.job_id) return job;
+  return {
+    ...job,
+    mode: "cloud",
+    status: jobStatusFromComputeSession(session.status),
+    remote_job_id: session.instance_id,
+    accelerator: session.sku_id,
+  };
+}
+
+function jobStatusFromComputeSession(status: string): JobItem["status"] {
+  if (status === "succeeded" || status === "failed" || status === "stopped") {
+    return status;
+  }
+  if (status === "running" || status === "stopping") return "running";
+  return "queued";
 }
 
 

@@ -33,12 +33,13 @@ import {
   renameProjectVersion,
 } from "@/api/versions";
 import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
-import type { ProjectVersionItem, VersionImageItem } from "@/types/api";
+import type { ProjectVersionItem, VersionImageItem, JobItem } from "@/types/api";
 import { getAugmentationConfig, augSummaryText } from "./augmentationTypes";
 import type { AugmentationStep } from "./augmentationTypes";
 import { getPreprocessingConfig, preprocessingSummary } from "./preprocessingTypes";
 import type { PreprocessingStep } from "./preprocessingTypes";
 import { SplitStatCards } from "./SplitDisplay";
+import { TrainingProgressSection } from "./TrainingProgressSection";
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -78,6 +79,8 @@ export function VersionDetailView({
   trainHref,
   onRenamed,
   onDeleted,
+  trainingJob,
+  onTrainingJobChanged,
 }: {
   version: ProjectVersionItem;
   projectSlug: string;
@@ -87,6 +90,8 @@ export function VersionDetailView({
   trainHref: string;
   onRenamed: (updated: ProjectVersionItem) => void;
   onDeleted: () => void;
+  trainingJob?: JobItem | null;
+  onTrainingJobChanged?: (job: JobItem) => void;
 }) {
   const { t } = useTranslation("projects");
   const [images, setImages] = useState<VersionImageItem[]>([]);
@@ -215,32 +220,47 @@ export function VersionDetailView({
           </div>
         </div>
 
-        <div className="p-8">
-          <EmptyState
-            title={t("versionDetail.noModels")}
-            description={t("versionDetail.noModelsDesc")}
-            action={
-              <div className="flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
-                <Button size="toolbar" className="gap-2" asChild>
-                  <Link to={trainHref}>
-                    <i className="far fa-bolt" aria-hidden />
-                    {t("versionDetail.trainModel")}
-                  </Link>
-                </Button>
-                <Button variant="secondary" size="toolbar" className="gap-2" asChild>
-                  <a
-                    href="https://docs.roboflow.com/deploy/upload-custom-weights"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <i className="far fa-book-open-alt text-muted-foreground" aria-hidden />
-                    {t("versionDetail.howToUploadWeights")}
-                  </a>
-                </Button>
-              </div>
-            }
+        {trainingJob ? (
+          <TrainingProgressSection
+            job={trainingJob}
+            projectSlug={projectSlug}
+            versionId={version.id}
+            onJobChanged={onTrainingJobChanged}
           />
-        </div>
+        ) : (
+          <div className="p-8">
+            <EmptyState
+              title={t("versionDetail.noModels")}
+              description={t("versionDetail.noModelsDesc")}
+              action={
+                <div className="flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
+                  <Button size="toolbar" className="gap-2" asChild>
+                    <Link to={trainHref}>
+                      <i className="far fa-bolt" aria-hidden />
+                      {t("versionDetail.trainModel")}
+                    </Link>
+                  </Button>
+                  <Button variant="secondary" size="toolbar" className="gap-2" asChild>
+                    <a
+                      href="https://docs.roboflow.com/deploy/upload-custom-weights"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <i className="far fa-book-open-alt text-muted-foreground" aria-hidden />
+                      {t("versionDetail.howToUploadWeights")}
+                    </a>
+                  </Button>
+                </div>
+              }
+            />
+            <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
+              <Link to={imagesHref}>
+                {t("versionDetail.viewAllImages")}
+                <i className="far fa-arrow-right" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        )}
 
         <Separator />
 

@@ -39,9 +39,11 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# 复制后端代码和依赖
+# 复制后端依赖与源码（仅运行时必需，排除 tests/ 等非必要文件）
 COPY requirements.txt /app/requirements.txt
-COPY backend /app/backend
+COPY backend/app /app/backend/app
+COPY backend/alembic /app/backend/alembic
+COPY backend/alembic.ini /app/backend/alembic.ini
 
 # 复制前端构建产物到后端静态目录
 COPY --from=frontend-builder /src/frontend/dist /app/backend/static/dist
@@ -55,7 +57,8 @@ ARG PIP_FALLBACK_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ARG PIP_FALLBACK_TRUSTED_HOST=mirrors.aliyun.com
 ENV PIP_DEFAULT_TIMEOUT=300 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN pip install --no-cache-dir \
+RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PROXY && \
+    pip install --no-cache-dir \
         --retries 15 \
         --default-timeout=300 \
         --trusted-host "${PIP_TRUSTED_HOST}" \
@@ -76,4 +79,6 @@ RUN pip install --no-cache-dir \
 EXPOSE 5000
 
 # 生产环境使用 Gunicorn + UvicornWorker
-CMD ["gunicorn", "app.main:asgi_app", "--bind", "0.0.0.0:5000", "--workers", "1", "--worker-class", "uvicorn.workers.UvicornWorker", "--timeout", "120"]
+# Workers: 4 handles concurrent requests; for CPU-bound scaling adjust based on cores.
+# NOTE: multi-worker deployments require Redis-backed rate limiting (see middleware.py).
+CMD ["gunicorn", "app.main:asgi_app", "--bind", "0.0.0.0:5000", "--workers", "4", "--worker-class", "uvicorn.workers.UvicornWorker", "--timeout", "120"]

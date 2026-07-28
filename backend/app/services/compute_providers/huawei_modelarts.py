@@ -370,6 +370,9 @@ def build_modelarts_payload(
     *,
     job_name: str,
     settings: Settings | None = None,
+    data_obs_url: str | None = None,
+    output_obs_url: str | None = None,
+    boot_file_override: str | None = None,
 ) -> dict[str, Any]:
     """Convert a WAVE TaskSpec to the current ModelArts CreateTrainingJob shape."""
     s = settings or get_settings()
@@ -386,17 +389,19 @@ def build_modelarts_payload(
     artifact_bucket = (s.huawei_obs_artifact_bucket or data_bucket).strip()
     swr_image = (s.huawei_swr_image or "").strip()
     version = task_spec.dataset.version_id or "latest"
-    obs_data_url = (
+    default_obs_data_url = (
         f"obs://{data_bucket}/wave/{task_spec.dataset.id}/{version}/"
         if data_bucket
         else ""
     )
+    obs_data_url = (data_obs_url or default_obs_data_url).strip()
     safe_job_name = job_name.replace(" ", "-")[:64]
-    obs_output_url = (
+    default_obs_output_url = (
         f"obs://{artifact_bucket}/wave/jobs/{safe_job_name}/output/"
         if artifact_bucket
         else ""
     )
+    obs_output_url = (output_obs_url or default_obs_output_url).strip()
     train_cmd = (
         "python tools/wave_train.py "
         f"--task {task_spec.task_type} "
@@ -422,6 +427,11 @@ def build_modelarts_payload(
             {"name": "batch", "value": str(task_spec.train.batch)},
             {"name": "imgsz", "value": str(task_spec.train.imgsz)},
             {"name": "dataset_format", "value": task_spec.dataset.format or "yolo"},
+            {"name": "optimizer", "value": task_spec.train.optimizer},
+            {"name": "lr", "value": str(task_spec.train.lr)},
+            {"name": "workers", "value": str(task_spec.train.workers)},
+            {"name": "seed", "value": str(task_spec.train.seed)},
+            {"name": "export", "value": ",".join(task_spec.export.formats)},
         ],
         "inputs": (
             [
@@ -448,14 +458,16 @@ def build_modelarts_payload(
         algorithm["engine"] = {"image_url": swr_image}
     elif s.modelarts_engine_id:
         algorithm["engine"] = {"engine_id": s.modelarts_engine_id.strip()}
-        if s.huawei_obs_code_uri:
-            code_uri = s.huawei_obs_code_uri.strip().rstrip("/")
-            algorithm["code_dir"] = f"{code_uri}/"
-            algorithm["local_code_dir"] = "/home/ma-user/modelarts/user-job-dir"
-            boot_file = (s.modelarts_boot_file or "modelarts_smoke_train.py").strip()
-            algorithm["boot_file"] = f"{code_uri}/{boot_file}"
-            code_folder = code_uri.rsplit("/", 1)[-1]
-            algorithm["command"] = f"python ${{MA_JOB_DIR}}/{code_folder}/{boot_file}"
+    if s.huawei_obs_code_uri and (boot_file_override or not swr_image):
+        code_uri = s.huawei_obs_code_uri.strip().rstrip("/")
+        algorithm["code_dir"] = f"{code_uri}/"
+        algorithm["local_code_dir"] = "/home/ma-user/modelarts/user-job-dir"
+        boot_file = (
+            boot_file_override or s.modelarts_boot_file or "modelarts_smoke_train.py"
+        ).strip()
+        algorithm["boot_file"] = f"{code_uri}/{boot_file}"
+        code_folder = code_uri.rsplit("/", 1)[-1]
+        algorithm["command"] = f"python ${{MA_JOB_DIR}}/{code_folder}/{boot_file}"
 
     resource: dict[str, Any] = {"flavor_id": flavor_id, "node_count": 1}
     if s.huawei_modelarts_pool_id:

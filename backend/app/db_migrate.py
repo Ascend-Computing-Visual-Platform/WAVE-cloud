@@ -92,6 +92,7 @@ _TRAINING_JOB_MISSING_COLUMNS = {
     "metrics_snapshot_json": "TEXT",
     "remote_job_id": "VARCHAR(256)",
     "accelerator": "VARCHAR(128)",
+    "wave_version_id": "VARCHAR(64)",
 }
 
 # Columns added to saved_workflows after the initial schema
@@ -430,4 +431,61 @@ def ensure_user_preferences_schema(engine: Engine) -> None:
     from app.db_models import UserPreference
 
     Base.metadata.create_all(bind=engine, tables=[UserPreference.__table__])
+
+
+def ensure_deploy_api_keys_schema(engine: Engine) -> None:
+    """Create deploy_api_keys table when upgrading."""
+    if inspect(engine).has_table("deploy_api_keys"):
+        return
+    from app.db_models import DeployApiKey
+
+    Base.metadata.create_all(bind=engine, tables=[DeployApiKey.__table__])
+    logger.info("deploy_api_keys_table_created")
+
+
+def ensure_user_lockout_schema(engine: Engine) -> None:
+    """Add failed_login_attempts and locked_until to users table."""
+    cols = _table_columns(engine, "users")
+    if not cols:
+        return
+
+    missing = {}
+    if "failed_login_attempts" not in cols:
+        missing["failed_login_attempts"] = "INTEGER DEFAULT 0"
+    if "locked_until" not in cols:
+        missing["locked_until"] = "DATETIME"
+
+    if not missing:
+        return
+
+    with engine.begin() as conn:
+        for col, dtype in missing.items():
+            logger.warning(
+                "adding_column",
+                table="users",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {dtype}"))
+
+    logger.info("user_lockout_schema_updated", added_columns=list(missing.keys()))
+
+
+def ensure_billing_schema(engine: Engine) -> None:
+    """Create subscriptions, prepaid_packs, invoices tables when upgrading."""
+    tables = {
+        "subscriptions": "Subscription",
+        "prepaid_packs": "PrepaidPack",
+        "invoices": "Invoice",
+    }
+    for table_name, model_name in tables.items():
+        if inspect(engine).has_table(table_name):
+            continue
+        from app import db_models
+
+        model = getattr(db_models, model_name, None)
+        if model is None:
+            continue
+        Base.metadata.create_all(bind=engine, tables=[model.__table__])
+        logger.info("billing_table_created", table=table_name)
     logger.info("user_preferences_table_created")

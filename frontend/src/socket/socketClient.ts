@@ -74,6 +74,27 @@ export function connectSocket(): Socket | null {
     useConnectionStore.getState().pushMetric({ t, loss, lr, jobId });
   });
 
+  // 项目版本变更 — 团队协作实时同步
+  socket.on("project:version_changed", (payload: {
+    project_id: number;
+    action: string;
+    version?: import("@/types/api").ProjectVersionItem;
+    version_id?: string;
+  }) => {
+    // 延迟导入避免循环依赖
+    import("@/pages/Projects/versions/projectVersionStore").then(
+      ({ handleRemoteVersionChange }) => {
+        // 需要 projectSlug → 从当前 URL 推断，或通过全局映射
+        // 此处通过 store 查找 project_id 对应的 slug
+        handleRemoteVersionChange(String(payload.project_id), {
+          action: payload.action,
+          version: payload.version,
+          version_id: payload.version_id,
+        });
+      },
+    ).catch(() => {});
+  });
+
   return socket;
 }
 

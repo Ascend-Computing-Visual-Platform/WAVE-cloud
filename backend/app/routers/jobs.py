@@ -74,16 +74,16 @@ def _get_job_or_404(db: Session, job_id: str) -> TrainingJob:
 def list_jobs(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
+    project_id: int | None = None,
+    version_id: str | None = None,
 ) -> dict:
-    rows = (
-        db.execute(
-            select(TrainingJob)
-            .where(TrainingJob.owner_id == user.id)
-            .order_by(TrainingJob.updated_at.desc())
-        )
-        .scalars()
-        .all()
-    )
+    q = select(TrainingJob).where(TrainingJob.owner_id == user.id)
+    if project_id is not None:
+        q = q.where(TrainingJob.wave_project_id == project_id)
+    if version_id is not None:
+        q = q.where(TrainingJob.wave_version_id == version_id)
+    q = q.order_by(TrainingJob.updated_at.desc())
+    rows = db.execute(q).scalars().all()
     return {"ok": True, "data": [jobs_service.job_to_dict(j) for j in rows]}
 
 

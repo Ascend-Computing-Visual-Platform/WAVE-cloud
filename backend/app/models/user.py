@@ -32,6 +32,11 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Account lockout
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     datasets: Mapped[list["Dataset"]] = relationship(back_populates="owner")
     training_jobs: Mapped[list["TrainingJob"]] = relationship(back_populates="owner")
@@ -63,3 +68,22 @@ class OAuthAccount(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="oauth_accounts")
+
+
+class DeployApiKey(Base):
+    """Persisted deploy API keys — survives server restarts."""
+
+    __tablename__ = "deploy_api_keys"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    label: Mapped[str] = mapped_column(String(256), default="Default")
+    key_prefix: Mapped[str] = mapped_column(String(16), index=True)
+    key_hash: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    revoked: Mapped[bool] = mapped_column(default=False)

@@ -6,6 +6,7 @@ import time
 import uuid
 import warnings
 from contextlib import asynccontextmanager
+from typing import Any
 
 import socketio
 from fastapi import APIRouter, FastAPI, Request
@@ -13,12 +14,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from app.middleware import RateLimitMiddleware
+from sqlalchemy import text
 
 from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
+    ensure_billing_schema,
     ensure_dataset_images_schema,
+    ensure_deploy_api_keys_schema,
     ensure_marketplace_schema,
     ensure_project_collaborators_schema,
     ensure_project_preview_schema,
@@ -29,6 +34,7 @@ from app.db_migrate import (
     ensure_system_logs_schema,
     ensure_tier_schema,
     ensure_training_jobs_schema,
+    ensure_user_lockout_schema,
     ensure_user_preferences_schema,
     ensure_workspace_schema,
 )
@@ -53,6 +59,7 @@ from app.routers import (
     deploy,
     detect,
     editor,
+    executor_api,
     jobs,
     logs,
     marketplace,
@@ -92,6 +99,52 @@ warnings.filterwarnings(
 init_logging(get_settings())
 logger = get_logger("app.main")
 
+
+def _db_type_label(url: str) -> str:
+    """Extract database type from URL without exposing hostname."""
+    if url.startswith("sqlite"):
+        return "sqlite"
+    if url.startswith("mysql"):
+        return "mysql"
+    if url.startswith("postgresql"):
+        return "postgresql"
+    return url.split(":")[0] if ":" in url else "unknown"
+
+
+# 生产环境安全检查（仅在 WAVE_PRODUCTION=true 时启用严格检查）
+_settings = get_settings()
+
+if _settings.wave_production:
+    if _settings.jwt_secret == "change-me-in-production-use-long-random":
+        raise RuntimeError(
+            "FATAL: JWT_SECRET 仍为默认值。生产部署必须设置 JWT_SECRET 环境变量。\n"
+            "  export JWT_SECRET=$(openssl rand -hex 64)"
+        )
+    if _settings.cors_origins == ["*"]:
+        raise RuntimeError(
+            "FATAL: CORS_ORIGINS 仍为默认通配符 ['*']。生产部署必须设置 CORS_ORIGINS 为具体域名。\n"
+            "  export CORS_ORIGINS=https://your-domain.com,https://app.your-domain.com"
+        )
+    if _settings.database_url.startswith("sqlite"):
+        raise RuntimeError(
+            "FATAL: DATABASE_URL 仍为 SQLite。生产环境必须使用 PostgreSQL 或 MySQL。\n"
+            "  export DATABASE_URL=postgresql+psycopg://user:pass@host:5432/dbname"
+        )
+else:
+    # 非生产模式：仅做不可绕过的基础检查
+    if _settings.jwt_secret == "change-me-in-production-use-long-random":
+        logger.warning(
+            "jwt_secret_default",
+            message="JWT_SECRET 为默认值，仅适用于本地开发。",
+        )
+    if _settings.cors_origins == ["*"] and not (
+        _settings.database_url.startswith("sqlite")
+    ):
+        logger.warning(
+            "cors_origins_default_wildcard",
+            message="CORS_ORIGINS 为通配符 ['*']，非 SQLite 下请设置具体域名。",
+        )
+
 # 轮询端点 — 不记录每次请求日志
 _NOISY_PATHS = frozenset(
     {
@@ -106,6 +159,12 @@ class _NoisyAccessFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         msg = record.getMessage()
         return not any(p in msg for p in _NOISY_PATHS)
+
+
+class _UploadTooLarge(Exception):
+    """分块传输体超出大小限制时抛出的内部异常。"""
+
+    pass
 
 
 @asynccontextmanager
@@ -125,10 +184,32 @@ async def lifespan(_: FastAPI):
     ensure_user_preferences_schema(engine)
     ensure_marketplace_schema(engine)
     ensure_resource_files_schema(engine)
+    ensure_deploy_api_keys_schema(engine)
+    ensure_user_lockout_schema(engine)
+    ensure_billing_schema(engine)
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:
         configure_db_logging(SessionLocal, db_models.SystemLog)
+        # P2-4: 启动时清理过期数据库日志
+        try:
+            from datetime import datetime, timedelta, timezone
+
+            cutoff = datetime.now(timezone.utc) - timedelta(
+                days=settings.log_db_retention_days
+            )
+            db = SessionLocal()
+            try:
+                db.query(db_models.SystemLog).filter(
+                    db_models.SystemLog.created_at < cutoff
+                ).delete()
+                db.commit()
+            except Exception:
+                db.rollback()
+            finally:
+                db.close()
+        except Exception:
+            pass
     # 启动后台云作业同步 worker (Phase 3)
     from app.tasks.job_sync_worker import start_sync_worker, stop_sync_worker
 
@@ -136,14 +217,25 @@ async def lifespan(_: FastAPI):
         getattr(settings, "wave_job_sync_interval_seconds", None) or 30
     )
     start_sync_worker(interval_seconds=sync_interval)
+
+    # 启动训练 Agent auto-runner (Phase 4)
+    from app.tasks.training_agent_worker import (
+        start_training_agent,
+        stop_training_agent,
+    )
+
+    start_training_agent()
+
     logger.info(
         "app_started",
-        database_url=settings.database_url.split("@")[-1],
+        database=_db_type_label(settings.database_url),
         log_file_enabled=settings.log_file_enabled,
         log_db_enabled=settings.log_db_enabled,
+        training_agent=bool(settings.job_agent_secret),
     )
     yield
     # 停止后台 worker
+    stop_training_agent()
     stop_sync_worker()
     # 停止 DB 日志写入线程
     get_db_log_handler().stop()
@@ -161,6 +253,63 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Rate limiting
+app.add_middleware(RateLimitMiddleware)
+
+
+# 文件上传大小限制
+@app.middleware("http")
+async def enforce_upload_size_limit(request: Request, call_next):
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            size = int(content_length)
+            if size > settings.max_upload_size_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "ok": False,
+                        "error": f"上传文件大小超过限制 ({settings.max_upload_size_mb}MB)",
+                        "max_size_mb": settings.max_upload_size_mb,
+                    },
+                )
+        except (ValueError, TypeError):
+            pass
+    # P2-5: 对于分块传输（Transfer-Encoding: chunked）的请求，
+    # 通过 ASGI receive 累积 body 大小，超出限制时提前终止。
+    if request.headers.get(
+        "transfer-encoding", ""
+    ).lower() == "chunked" and request.method in ("POST", "PUT", "PATCH"):
+        _limit = settings.max_upload_size_bytes
+        _receive = request._receive
+
+        async def _size_limited_receive():
+            total = 0
+            while True:
+                message = await _receive()
+                if message["type"] == "http.request":
+                    total += len(message.get("body", b""))
+                    if total > _limit:
+                        # 消费剩余 body 避免连接残留
+                        while message.get("more_body", False):
+                            message = await _receive()
+                        raise _UploadTooLarge()
+                return message
+
+        request._receive = _size_limited_receive
+        try:
+            return await call_next(request)
+        except _UploadTooLarge:
+            return JSONResponse(
+                status_code=413,
+                content={
+                    "ok": False,
+                    "error": f"上传文件大小超过限制 ({settings.max_upload_size_mb}MB)",
+                    "max_size_mb": settings.max_upload_size_mb,
+                },
+            )
+    return await call_next(request)
 
 
 # 请求日志中间件
@@ -263,54 +412,132 @@ async def general_exception_handler(request: Request, exc: Exception):
 
 
 # 路由挂载
+# 所有 API 路由注册到此路由器，同时挂载到 /api (向后兼容) 和 /api/v1 (版本化)
+def _register_routes(router: APIRouter) -> None:
+    router.include_router(auth.router, prefix="/auth", tags=["auth"])
+    router.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
+    router.include_router(
+        datasets_bulk.router, prefix="/datasets", tags=["datasets-bulk"]
+    )
+    router.include_router(
+        datasets_analytics.router, prefix="/datasets", tags=["datasets-analytics"]
+    )
+    router.include_router(models.router, prefix="/models", tags=["models"])
+    router.include_router(detect.router, tags=["detect"])
+    router.include_router(train.router, prefix="/train", tags=["train"])
+    router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
+    router.include_router(editor.router, prefix="/model", tags=["model"])
+    router.include_router(media.router, prefix="/media", tags=["media"])
+    router.include_router(agent_router, prefix="/agent", tags=["agent"])
+    router.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+    router.include_router(compute.router, prefix="/compute", tags=["compute"])
+    router.include_router(task_specs.router, tags=["task-specs"])
+    router.include_router(pipelines.router, tags=["pipelines"])
+    router.include_router(
+        preferences.router, prefix="/preferences", tags=["preferences"]
+    )
+    router.include_router(
+        resource_files.router, prefix="/resource-files", tags=["resource-files"]
+    )
+    router.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
+    router.include_router(trash.router, prefix="/workspaces", tags=["trash"])
+    router.include_router(activity.router, prefix="/activity", tags=["activity"])
+    router.include_router(logs.router, prefix="/logs", tags=["logs"])
+    router.include_router(
+        marketplace.router, prefix="/marketplace", tags=["marketplace"]
+    )
+    router.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
+    router.include_router(
+        workflow_runs.router, prefix="/workflows", tags=["workflow-runs"]
+    )
+    router.include_router(
+        projects.router,
+        prefix="/workspaces/{workspace_slug}/projects",
+        tags=["projects"],
+    )
+    router.include_router(
+        versions.router,
+        prefix="/workspaces/{workspace_slug}/projects",
+        tags=["versions"],
+    )
+    router.include_router(
+        teams.router, prefix="/workspaces/{workspace_slug}/teams", tags=["teams"]
+    )
+    router.include_router(
+        custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
+    )
+    router.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
+    router.include_router(
+        executor_api.router, prefix="/agent/executor", tags=["executor"]
+    )
+
+
+# 向后兼容路径
 api = APIRouter(prefix="/api")
-api.include_router(auth.router, prefix="/auth", tags=["auth"])
-api.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
-api.include_router(datasets_bulk.router, prefix="/datasets", tags=["datasets-bulk"])
-api.include_router(
-    datasets_analytics.router, prefix="/datasets", tags=["datasets-analytics"]
-)
-api.include_router(models.router, prefix="/models", tags=["models"])
-api.include_router(detect.router, tags=["detect"])
-api.include_router(train.router, prefix="/train", tags=["train"])
-api.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
-api.include_router(editor.router, prefix="/model", tags=["model"])
-api.include_router(media.router, prefix="/media", tags=["media"])
-api.include_router(agent_router, prefix="/agent", tags=["agent"])
-api.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
-api.include_router(compute.router, prefix="/compute", tags=["compute"])
-api.include_router(task_specs.router, tags=["task-specs"])
-api.include_router(pipelines.router, tags=["pipelines"])
-api.include_router(preferences.router, prefix="/preferences", tags=["preferences"])
-api.include_router(
-    resource_files.router, prefix="/resource-files", tags=["resource-files"]
-)
-api.include_router(workspaces.router, prefix="/workspaces", tags=["workspaces"])
-api.include_router(trash.router, prefix="/workspaces", tags=["trash"])
-api.include_router(activity.router, prefix="/activity", tags=["activity"])
-api.include_router(logs.router, prefix="/logs", tags=["logs"])
-api.include_router(marketplace.router, prefix="/marketplace", tags=["marketplace"])
-api.include_router(workflows_api.router, prefix="/workflows", tags=["workflows"])
-api.include_router(workflow_runs.router, prefix="/workflows", tags=["workflow-runs"])
-api.include_router(
-    projects.router, prefix="/workspaces/{workspace_slug}/projects", tags=["projects"]
-)
-api.include_router(
-    versions.router, prefix="/workspaces/{workspace_slug}/projects", tags=["versions"]
-)
-api.include_router(
-    teams.router, prefix="/workspaces/{workspace_slug}/teams", tags=["teams"]
-)
-api.include_router(
-    custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
-)
-api.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
+_register_routes(api)
 app.include_router(api)
+
+# 版本化 API 路径（推荐使用）
+api_v1 = APIRouter(prefix="/api/v1")
+_register_routes(api_v1)
+app.include_router(api_v1)
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True}
+    """Health check with dependency verification.
+
+    Returns 200 if healthy, 503 if any hard dependency fails.
+    Checks: database (hard), OBS (soft — optional), external deps (soft).
+    """
+    result: dict[str, Any] = {"ok": True, "checks": {}}
+
+    # Database check (hard dependency — 503 on failure)
+    try:
+        db = SessionLocal()
+        db.execute(text("SELECT 1"))
+        db.close()
+        result["checks"]["database"] = "ok"
+    except Exception as exc:
+        result["ok"] = False
+        result["checks"]["database"] = {"status": "error", "error": str(exc)}
+
+    # OBS check (soft dependency — non-blocking, only if configured)
+    try:
+        from app.services.obs import obs_bucket_name, obs_configured
+
+        if obs_configured():
+            result["checks"]["obs"] = {"configured": True, "bucket": obs_bucket_name()}
+        else:
+            result["checks"]["obs"] = {"configured": False}
+    except Exception as exc:
+        result["checks"]["obs"] = {
+            "configured": True,
+            "status": "error",
+            "error": str(exc),
+        }
+
+    # P2-6: External dependency health from graceful degradation tracker
+    try:
+        from app.services.graceful import all_dependency_statuses
+
+        ext_status = all_dependency_statuses()
+        if ext_status:
+            degraded = {
+                dep: info
+                for dep, info in ext_status.items()
+                if info.get("status") != "healthy"
+            }
+            result["checks"]["external_dependencies"] = {
+                "total": len(ext_status),
+                "degraded": len(degraded),
+                "details": ext_status,
+            }
+    except Exception:
+        pass
+
+    status_code = 200 if result["ok"] else 503
+    return JSONResponse(content=result, status_code=status_code)
 
 
 # Serve frontend SPA from the static/dist directory (built into the Docker image)
