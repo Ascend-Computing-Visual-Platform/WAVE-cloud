@@ -28,7 +28,8 @@ RUN --mount=type=cache,target=/root/.npm \
     cd frontend && npm ci --loglevel=verbose --no-audit --ignore-scripts
 
 COPY frontend/ ./frontend/
-COPY .env.development ./
+# Production build uses code defaults for VITE_* env vars (no .env file needed)
+# Rely on resolveApiBase() default "/api", VITE_USE_MOCK default false, etc.
 RUN cd frontend && node scripts/copy-fontawesome.mjs && npm run build
 
 # ── 阶段2: Python 运行时 ──
