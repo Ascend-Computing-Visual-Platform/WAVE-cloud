@@ -178,9 +178,10 @@ export function ProjectTestPage() {
             <M3Select
               value={selectedModelId}
               onValueChange={setSelectedModelId}
+              placeholder="选择模型..."
               options={
                 jobsLoading
-                  ? [{ value: "", label: "加载中..." }]
+                  ? []
                   : trainingJobs.map((j) => ({ value: j.id, label: j.name }))
               }
             />
