@@ -48,13 +48,10 @@ export function ProjectDeployPage() {
             {DEPLOY_CARDS.map((card) => (
               <div
                 key={card.titleKey}
-                className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-all hover:border-white/[0.12] hover:bg-[var(--state-hover)]"
+                className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]"
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <i className={`far ${card.icon}`} />
-                  </div>
-                  <i className="far fa-arrow-right text-sm text-muted-foreground mt-1" aria-hidden />
+                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <i className={`far ${card.icon}`} />
                 </div>
                 <h3 className="mt-4 text-sm font-semibold text-foreground">{card.titleKey}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">{card.desc}</p>
