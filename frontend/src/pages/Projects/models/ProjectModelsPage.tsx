@@ -42,21 +42,7 @@ export function ProjectModelsPage() {
         if (cancelled) return;
         const projectJobs = allJobs.filter((j) => j.name.includes(projectSlug!));
         const jobModelNames = new Set(projectJobs.map((j) => j.name));
-        const projectModels = allModels.filter((m) => jobModelNames.has(m.filename) || jobModelNames.has(m.id));
-        // Show all models if no project-specific models (for debugging)
-        setModels(projectModels.length > 0 ? projectModels : allModels);
-        // Debug: add mock data when no real models
-        if (projectModels.length === 0 && allModels.length === 0) {
-          setModels([
-            { id: "mock-yolo26-001", filename: "yolo26n-trained.pt", size_bytes: 14_680_000, storage_key: "", created_at: new Date().toISOString() },
-            { id: "mock-resnet-002", filename: "resnet50-finetuned.onnx", size_bytes: 97_000_000, storage_key: "", created_at: new Date(Date.now()-86400000).toISOString() },
-            { id: "mock-unet-003", filename: "unet-segmentation.pt", size_bytes: 31_200_000, storage_key: "", created_at: new Date(Date.now()-172800000).toISOString() },
-          ]);
-          setJobs([
-            { id: "mock-job-1", name: "yolo26n-trained.pt", status: "succeeded", mode: "local", updated_at: new Date().toISOString() } as JobItem,
-            { id: "mock-job-2", name: "resnet50-finetuned.onnx", status: "succeeded", mode: "cloud", updated_at: new Date().toISOString() } as JobItem,
-          ]);
-        }
+        setModels(allModels.filter((m) => jobModelNames.has(m.filename) || jobModelNames.has(m.id)));
         setJobs(projectJobs);
       } catch { /* ignore */ } finally {
         if (!cancelled) setLoading(false);
