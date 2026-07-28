@@ -103,6 +103,7 @@ export function ProjectTestPage() {
       } catch { /* ignore */ } finally { if (!cancelled) setJobsLoaded(true); }
     })();
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versionsLoading, versions.length, projectSlug]);
 
   const selectedJob = useMemo(() => trainingJobs.find((j) => j.id === selectedModelId) ?? null, [trainingJobs, selectedModelId]);

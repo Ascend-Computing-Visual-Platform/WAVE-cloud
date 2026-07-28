@@ -55,7 +55,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
-            <ActivityList items={items} loading={loading} />
+            <ActivityList items={items} loading={loading} t={t} />
         </PopoverContent>
       </Popover>
     );
@@ -77,7 +77,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </PopoverTrigger>
         </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
-            <ActivityList items={items} loading={loading} />
+            <ActivityList items={items} loading={loading} t={t} />
         </PopoverContent>
       </Popover>
     </div>
@@ -87,9 +87,11 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
 function ActivityList({
   items,
   loading,
+  t,
 }: {
   items: ActivityItem[];
   loading: boolean;
+  t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   return (
     <>

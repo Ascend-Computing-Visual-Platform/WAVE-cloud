@@ -1305,12 +1305,14 @@ export function TrainStudioPanel({
                   );
                 })}
                 <label
+                  htmlFor="benchmark-checkbox"
                   className={cn(
                     "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[var(--outline-variant)] px-3 text-sm transition-colors",
                     form.benchmark && "border-primary bg-primary/10 text-primary",
                   )}
                 >
                   <Checkbox
+                    id="benchmark-checkbox"
                     checked={form.benchmark}
                     onCheckedChange={(checked) => update({ benchmark: checked === true })}
                   />
@@ -1831,7 +1833,5 @@ const tile =
   "flex min-h-28 flex-col gap-2 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-3 text-left shadow-none transition-colors hover:border-white/[0.12]";
 const selectedTile =
   "flex min-h-28 flex-col gap-2 rounded-xl border border-primary bg-primary/10 p-3 text-left shadow-none transition";
-const chipClass =
-  "inline-flex h-9 items-center gap-2 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container)] px-3 text-sm";
 const artifactClass =
   "rounded-md bg-[var(--surface-container-high)] px-2 py-1 text-[11px] text-muted-foreground";
