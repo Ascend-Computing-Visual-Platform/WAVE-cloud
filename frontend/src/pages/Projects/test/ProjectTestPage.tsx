@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { JobItem } from "@/types/api";
@@ -13,26 +16,16 @@ import { useResolveProject } from "../shared/useResolveProject";
 import { ProjectEmptyState } from "../shared/ProjectEmptyState";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 
-/* ------------------------------------------------------------------ */
-/*  Metric bar                                                         */
-/* ------------------------------------------------------------------ */
-
 function MetricBar({ label, value, color }: { label: string; value: number; color: string }) {
   const normalized = value > 1 ? value / 100 : value;
   const pct = Math.min(100, Math.max(0, normalized * 100));
   return (
     <div className="flex items-center gap-2">
-      <div className="relative h-7 w-2">
-        <div className="flex-shrink-0 rounded-full relative bg-card ring-1 ring-[var(--outline-variant)] h-9 w-2 !h-full">
+      <div className="relative h-16 w-2">
+        <div className="flex-shrink-0 rounded-full relative bg-card ring-1 ring-[var(--outline-variant)] h-full w-full">
           <div
-            className="h-full rounded-full ring-1 ring-offset-0"
-            style={{
-              height: `${pct}%`,
-              position: "absolute",
-              bottom: 0,
-              width: "100%",
-              backgroundColor: color,
-            }}
+            className="rounded-full ring-1 ring-offset-0 absolute bottom-0 w-full"
+            style={{ height: `${pct}%`, backgroundColor: color }}
           />
         </div>
       </div>
@@ -45,10 +38,6 @@ function MetricBar({ label, value, color }: { label: string; value: number; colo
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Page                                                               */
-/* ------------------------------------------------------------------ */
 
 export function ProjectTestPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
@@ -81,7 +70,6 @@ export function ProjectTestPage() {
     () => testImages[0]?.url ?? "",
   );
 
-  // 加载已完成的训练任务
   useEffect(() => {
     if (versionsLoading) return;
     let cancelled = false;
@@ -128,7 +116,6 @@ export function ProjectTestPage() {
       }
     })();
     return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versionsLoading, versions.length, projectSlug]);
 
   const selectedJob = useMemo(
@@ -148,7 +135,6 @@ export function ProjectTestPage() {
   const modelName = selectedJob?.name ?? `${projectSlug}-model`;
   const modelType = "Roboflow RF-DETR Object Detection (Small)";
 
-  // ── Loading skeleton ──
   if (projectLoading || !projectSlug) {
     return (
       <div className="flex h-full items-center justify-center p-8">
@@ -157,7 +143,6 @@ export function ProjectTestPage() {
     );
   }
 
-  // ── Empty state: no trained models ──
   if (jobsLoaded && trainingJobs.length === 0) {
     return (
       <>
@@ -180,7 +165,6 @@ export function ProjectTestPage() {
     );
   }
 
-  // ── Main test page ──
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ProjectPageHeader icon="far fa-chart-bar" title="测试" />
@@ -188,62 +172,46 @@ export function ProjectTestPage() {
       <ScrollAreaFill>
         <div className="flex flex-col gap-4 p-4">
 
-          {/* ── Model selector ── */}
-          <div className="flex w-full min-w-0 flex-col gap-2 text-sm">
-            <span className="text-sm font-medium text-secondary">Switch Model:</span>
-            <select
-              className="btn2 secondary medium w-full min-w-0 max-w-full cursor-pointer overflow-hidden"
+          {/* Model selector */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-foreground">选择模型</span>
+            <M3Select
               value={selectedModelId}
-              onChange={(e) => setSelectedModelId(e.target.value)}
-            >
-              {jobsLoading ? (
-                <option>Loading...</option>
-              ) : (
-                trainingJobs.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    /{j.name}
-                  </option>
-                ))
-              )}
-            </select>
+              onValueChange={setSelectedModelId}
+              options={
+                jobsLoading
+                  ? [{ value: "", label: "加载中..." }]
+                  : trainingJobs.map((j) => ({ value: j.id, label: j.name }))
+              }
+            />
           </div>
 
-          {/* ── Main card ── */}
-          <div className="overflow-hidden rounded-lg border border-[var(--outline-variant)] bg-card shadow-sm">
+          {/* Main content */}
+          <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none overflow-hidden">
 
             {/* Top info bar */}
-            <div className="flex flex-col items-start justify-between gap-4 border-b border-[var(--outline-variant)] p-4 lg:flex-row lg:items-center">
-              <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col items-start justify-between gap-4 border-b border-white/[0.06] p-5 lg:flex-row lg:items-center">
+              <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="w-24 flex-none text-sm font-medium text-secondary">Trained On:</span>
-                  <span className="text-sm text-foreground">
-                    <span className="flex items-center gap-2">
-                      <span>{project?.name ?? projectSlug}</span>
-                      <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--outline-variant)] bg-[var(--surface-container-low)] px-2 py-0.5 text-[11px] text-muted-foreground">
-                        <span>{dataset.serverImageTotal ?? dataset.images.length} images</span>
-                        <i className="far fa-arrow-up-right text-[10px]" />
-                      </span>
+                  <span className="w-24 flex-none text-sm font-medium text-muted-foreground">训练来源:</span>
+                  <span className="text-sm text-foreground flex items-center gap-2">
+                    {project?.name ?? projectSlug}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-container-high)] px-2 py-0.5 text-[11px] text-muted-foreground">
+                      {dataset.serverImageTotal ?? dataset.images.length} 张图片
                     </span>
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="w-24 flex-none text-sm font-medium text-secondary">Model Type:</span>
+                  <span className="w-24 flex-none text-sm font-medium text-muted-foreground">模型类型:</span>
                   <span className="text-sm text-foreground">{modelType}</span>
                 </div>
               </div>
 
-              {/* Metrics card */}
-              <div className="flex flex-col gap-3 rounded-lg border border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-4">
-                <div className="flex items-center justify-between gap-8">
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm font-medium text-foreground">Metrics</span>
-                    <i className="far fa-question-circle text-xs text-muted-foreground"
-                      title="Metrics are calculated on the test set using the confidence threshold that maximizes F1 score."
-                    />
-                  </div>
-                  <button type="button" className="flex items-center gap-1 text-xs font-medium text-purple-600 hover:underline">
-                    <span>View Model Graphs</span>
-                    <i className="far fa-arrow-up-right text-[10px]" />
+              <div className="rounded-lg border border-white/[0.06] bg-[var(--surface-container-high)] p-4">
+                <div className="flex items-center justify-between gap-8 mb-3">
+                  <span className="text-sm font-medium text-foreground">指标</span>
+                  <button type="button" className="text-xs font-medium text-primary hover:underline">
+                    查看模型图表
                   </button>
                 </div>
                 <div className="flex flex-row flex-wrap gap-x-6 gap-y-3">
@@ -258,18 +226,17 @@ export function ProjectTestPage() {
             <div className="flex flex-col lg:flex-row">
 
               {/* Left sidebar */}
-              <div className="flex w-full flex-col border-r border-[var(--outline-variant)] sm:flex-row lg:w-48 lg:flex-col xl:w-60">
-                {/* Test set samples */}
-                <div className="flex w-full flex-col gap-3 border-b border-[var(--outline-variant)] px-4 py-3">
-                  <p className="text-sm font-medium text-foreground">Test Set</p>
+              <div className="flex w-full flex-col border-r border-white/[0.06] sm:flex-row lg:w-48 lg:flex-col xl:w-60">
+                <div className="flex w-full flex-col gap-3 border-b border-white/[0.06] px-4 py-3">
+                  <p className="text-sm font-medium text-foreground">测试集</p>
                   <div className="flex gap-2">
                     {testImages.map((img) => (
                       <div
                         key={img.id}
                         role="button"
                         tabIndex={0}
-                        className={`relative aspect-[4/3] min-w-0 flex-1 cursor-pointer overflow-hidden rounded-md bg-[var(--surface-container-high)] shadow-sm hover:opacity-90 ${
-                          activeImageUrl === img.url ? "ring-2 ring-purple-500" : ""
+                        className={`relative aspect-[4/3] min-w-0 flex-1 cursor-pointer overflow-hidden rounded-md bg-[var(--surface-container-high)] hover:opacity-90 ${
+                          activeImageUrl === img.url ? "ring-2 ring-primary" : ""
                         }`}
                         onClick={() => setActiveImageUrl(img.url)}
                         onKeyDown={(e) => {
@@ -288,21 +255,20 @@ export function ProjectTestPage() {
                   </div>
                   <Link
                     to={`/projects/${projectSlug}/dataset?workspace=${ws}`}
-                    className="inline-flex w-max items-center gap-1 self-end text-xs text-purple-600 hover:underline"
+                    className="inline-flex w-max items-center gap-1 self-end text-xs text-primary hover:underline"
                   >
-                    <span>View Test Set</span>
+                    查看测试集
                     <i className="far fa-arrow-right text-[9px]" />
                   </Link>
                 </div>
 
-                {/* Upload */}
                 <div className="flex flex-col gap-3 p-4">
-                  <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-[var(--outline-variant)] px-4 py-5">
-                    <span className="text-sm font-medium text-foreground">Drop Files or</span>
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-4 py-5">
+                    <span className="text-sm font-medium text-foreground">拖拽文件至此</span>
                     <input id="rfWidgetReactFileInput" type="file" hidden accept="image/*" />
                     <Button size="toolbar" variant="secondary" className="gap-1">
-                      <i className="fa-fw far fa-plus" />
-                      <span>Select Files</span>
+                      <i className="far fa-plus" />
+                      选择文件
                     </Button>
                   </div>
                   <form
@@ -314,28 +280,22 @@ export function ProjectTestPage() {
                     }}
                   >
                     <div className="flex w-full flex-col gap-2">
-                      <div className="relative">
-                        <i className="fa-fw far fa-link absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                          className="input2 xsmall w-full rounded-md border border-[var(--outline-variant)] bg-card pl-9 pr-3 py-1.5 text-xs"
-                          placeholder="Image or YouTube URL..."
-                          type="text"
-                        />
-                      </div>
+                      <Input
+                        placeholder="图片或 YouTube URL..."
+                      />
                     </div>
                   </form>
                 </div>
 
-                {/* Try with */}
-                <div className="flex flex-col gap-2 border-t border-[var(--outline-variant)] p-4">
-                  <p className="text-sm font-medium text-foreground">Try with:</p>
+                <div className="flex flex-col gap-2 border-t border-white/[0.06] p-4">
+                  <p className="text-sm font-medium text-foreground">尝试使用:</p>
                   <Button variant="secondary" size="toolbar" className="w-full gap-1.5">
-                    <i className="fa-fw far fa-webcam" />
-                    My Webcam
+                    <i className="far fa-webcam" />
+                    摄像头
                   </Button>
                   <Button variant="secondary" size="toolbar" className="w-full gap-1.5">
-                    <i className="fa-fw far fa-code" />
-                    My Machine
+                    <i className="far fa-code" />
+                    本地设备
                   </Button>
                 </div>
               </div>
@@ -349,31 +309,27 @@ export function ProjectTestPage() {
                       alt="Inference"
                       style={{ objectFit: "contain", maxHeight: "100%", maxWidth: "100%" }}
                     />
-                    <canvas
-                      className="absolute left-0 top-0"
-                      style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                    />
                   </div>
                 ) : (
                   <div className="absolute inset-0 grid place-items-center px-4 text-center">
                     <p className="text-lg font-medium text-muted-foreground">
-                      Try this model on images, video, or use your webcam
+                      在此模型上测试图片、视频或摄像头
                     </p>
                   </div>
                 )}
                 <div className="absolute bottom-4 right-4 font-mono text-sm text-white/60">
-                  <span>0</span> objects detected
+                  0 个对象检测到
                 </div>
               </div>
 
-              {/* Right panel: visualizations */}
-              <div className="flex w-full flex-col border-l border-[var(--outline-variant)] md:flex-none lg:w-48 xl:w-60">
-                <div className="flex flex-col gap-3 border-b border-[var(--outline-variant)] p-4">
-                  <p className="text-sm font-medium text-foreground">Model Visualizations</p>
+              {/* Right panel */}
+              <div className="flex w-full flex-col border-l border-white/[0.06] md:flex-none lg:w-48 xl:w-60">
+                <div className="flex flex-col gap-4 border-b border-white/[0.06] p-4">
+                  <p className="text-sm font-medium text-foreground">模型可视化</p>
                   <div className="flex flex-col gap-3">
                     <div className="text-xs">
-                      <label className="flex justify-between text-secondary">
-                        <span>Confidence Threshold:</span>
+                      <label className="flex justify-between text-muted-foreground">
+                        <span>置信度阈值:</span>
                         <span className="font-mono">{confidence}%</span>
                       </label>
                       <input
@@ -386,8 +342,8 @@ export function ProjectTestPage() {
                       />
                     </div>
                     <div className="text-xs">
-                      <label className="flex justify-between text-secondary">
-                        <span>Opacity Threshold:</span>
+                      <label className="flex justify-between text-muted-foreground">
+                        <span>不透明度:</span>
                         <span className="font-mono">{opacity}%</span>
                       </label>
                       <input
@@ -400,29 +356,28 @@ export function ProjectTestPage() {
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium text-foreground">Label Display:</span>
-                      <select
-                        className="w-full rounded-md border border-[var(--outline-variant)] bg-card px-3 py-2 text-xs text-foreground"
+                      <span className="text-xs font-medium text-muted-foreground">标签显示:</span>
+                      <M3Select
                         value={labelMode}
-                        onChange={(e) => setLabelMode(e.target.value)}
-                      >
-                        <option value="predictions">Draw Confidence</option>
-                        <option value="predictions-with-labels">Draw Labels</option>
-                        <option value="boxes">Draw Boxes</option>
-                        <option value="censor">Censor Predictions</option>
-                      </select>
+                        onValueChange={setLabelMode}
+                        options={[
+                          { value: "predictions", label: "显示置信度" },
+                          { value: "predictions-with-labels", label: "显示标签" },
+                          { value: "boxes", label: "仅显示边框" },
+                          { value: "censor", label: "隐藏检测结果" },
+                        ]}
+                      />
                     </div>
                     <div className="flex items-center gap-2 text-xs text-foreground">
-                      <input type="checkbox" id="showGroundTruth" />
-                      <label htmlFor="showGroundTruth" className="font-medium">Show Ground Truth</label>
+                      <Checkbox id="showGroundTruth" />
+                      <label htmlFor="showGroundTruth" className="font-medium">显示真值标注</label>
                     </div>
                   </div>
                 </div>
 
-                {/* JSON output */}
                 <div className="flex h-[150px] w-full flex-1 flex-shrink flex-col gap-2 overflow-auto p-4">
-                  <p className="text-sm font-medium text-foreground">Output</p>
-                  <pre className="w-full rounded bg-[var(--surface-container-high)] p-3 font-mono text-[11px] text-secondary">
+                  <p className="text-sm font-medium text-foreground">输出</p>
+                  <pre className="w-full rounded-lg bg-[var(--surface-container-high)] p-3 font-mono text-[11px] text-muted-foreground">
 {`{
   "predictions": [],
   "image": {
