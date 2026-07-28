@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
+import { ProjectEmptyState } from "../shared/ProjectEmptyState";
 import { useResolveProject } from "../shared/useResolveProject";
 
 function formatBytes(bytes: number): string {
@@ -79,20 +80,19 @@ export function ProjectModelsPage() {
               <Skeleton className="h-24 w-full" />
             </div>
           ) : models.length === 0 ? (
-            <div className="rounded-[28px] border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-16 text-center">
-              <div className="flex size-16 mx-auto items-center justify-center rounded-full bg-primary/10 text-primary/60">
-                <i className="far fa-diagram-project text-2xl" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-foreground">暂无模型</h3>
-              <p className="mt-1 max-w-sm mx-auto text-sm text-muted-foreground">
-                训练完成后，模型将显示在这里。前往训练页面开始训练。
-              </p>
-              <Button size="sm" className="mt-4 gap-1.5" asChild>
-                <a href={`/projects/${projectSlug}/train?workspace=${ws}`}>
-                  <i className="far fa-bolt" />前往训练
-                </a>
-              </Button>
-            </div>
+            <ProjectEmptyState
+              variant="hero"
+              iconClassName="far fa-diagram-project"
+              title="暂无模型"
+              description="训练完成后，模型将显示在这里。前往训练页面开始训练。"
+              actions={
+                <Button size="toolbar" className="gap-2" asChild>
+                  <a href={`/projects/${projectSlug}/train?workspace=${ws}`}>
+                    <i className="far fa-bolt" />前往训练
+                  </a>
+                </Button>
+              }
+            />
           ) : (
             <div className="flex flex-col gap-4">
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
