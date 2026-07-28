@@ -8,7 +8,7 @@ import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { LineTabs } from "@/components/ui/line-tabs";
 import type { DeployTab } from "./deployConfig";
 
 const DEPLOY_TYPE_CARDS: Array<{ tab: DeployTab; icon: string; titleKey: string; descriptionKey: string }> = [
@@ -117,10 +117,13 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <SegmentedControl value={listTab} onChange={setListTab}
-            items={[
-              { value: "deployed", ariaLabel: t("overview.deployed"), label: t("overview.deployed") },
-              { value: "deployKeys", ariaLabel: t("overview.deployKeys"), label: t("overview.deployKeys") },
+          <LineTabs
+            active={listTab}
+            onChange={(v) => setListTab(v as string)}
+            variant="pill"
+            tabs={[
+              { id: "deployed", label: t("overview.deployed") },
+              { id: "deployKeys", label: t("overview.deployKeys") },
             ]}
           />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void onCreateKey()}>
