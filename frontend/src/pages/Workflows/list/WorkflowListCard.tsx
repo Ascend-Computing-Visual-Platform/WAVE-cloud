@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { deleteWorkflow, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn, truncateChars } from "@/lib/utils";
 import { WorkflowCardContextMenu } from "./WorkflowCardContextMenu";
 
@@ -119,12 +120,6 @@ export function WorkflowListCard({
   const displayName = truncateChars(workflow.name, WORKFLOW_NAME_MAX);
   const { t } = useTranslation("workflows");
 
-  function handleToggleSelect(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    onToggleSelect?.(workflow.id);
-  }
-
   const [isStarred, setIsStarred] = useState(false);
 
   function handleStar(e: React.MouseEvent) {
@@ -162,24 +157,16 @@ export function WorkflowListCard({
       />
 
       {/* 左上角：悬停或已选时显示，用于批量选择 */}
-      <div className="absolute left-2 top-2 z-20">
-        <button
-          type="button"
-          className={cn(
-            "flex h-5 w-5 items-center justify-center rounded-md border border-[var(--color-purboflow-300)] bg-card/90 transition duration-200",
-            "invisible opacity-0 group-hover:visible group-hover:opacity-100",
-            "hover:border-[var(--color-purboflow-400)] hover:bg-primary/15",
-            selected && "visible border-primary bg-primary/20 opacity-100",
-          )}
+      <div className={cn(
+        "absolute left-2 top-2 z-20 transition duration-200",
+        "invisible opacity-0 group-hover:visible group-hover:opacity-100",
+        selected && "visible opacity-100",
+      )}>
+        <Checkbox
+          checked={selected}
+          onCheckedChange={() => onToggleSelect?.(workflow.id)}
           aria-label={selected ? "取消选择工作流" : "选择工作流"}
-          aria-pressed={selected}
-          title={selected ? "取消选择" : "选择以批量操作"}
-          onClick={handleToggleSelect}
-        >
-          {selected ? (
-            <i className="far fa-check text-[10px] text-primary" aria-hidden />
-          ) : null}
-        </button>
+        />
       </div>
 
       <div className="relative z-[1] flex min-h-0 flex-1 flex-col pointer-events-none">
@@ -206,7 +193,7 @@ export function WorkflowListCard({
         />
       </div>
 
-      <div className="relative z-20 flex w-full flex-row items-center gap-2 border-t border-white/[0.06] bg-card px-4 py-3 pointer-events-auto">
+      <div className="relative z-20 flex w-full flex-row items-center gap-2 border-t border-white/[0.06] bg-[var(--surface-container-high)] px-4 py-3 pointer-events-auto">
         <div className="min-w-0 flex-1 overflow-hidden">
           <div
             className="line-clamp-2 text-sm font-medium text-foreground"
