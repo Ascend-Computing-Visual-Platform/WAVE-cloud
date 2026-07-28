@@ -41,21 +41,21 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
         </div>
 
         <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col self-stretch gap-5 sm:gap-8">
-          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4 shadow-none sm:p-5">
+          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-4 shadow-none sm:p-5">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
                   <div className="relative flex min-h-0 flex-1 flex-col">
                     <button
                       type="button"
                       title={t("includeAllBlockOutputs")}
-                      className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-gray-500 ring-1 ring-gray-200 backdrop-blur-sm transition-colors hover:bg-white hover:text-gray-700 dark:bg-card/80 dark:text-muted-foreground dark:ring-border dark:hover:bg-card dark:hover:text-foreground"
+                      className="group absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-[var(--surface-container-high)] px-2.5 py-1 text-[11px] font-medium text-muted-foreground ring-1 ring-[var(--outline-variant)] transition-colors hover:bg-[var(--state-hover)] hover:text-foreground"
                       onClick={() => setDebugMode(!debugMode)}
                     >
                       <span
                         className={cn(
                           "inline-block h-2 w-2 rounded-full transition-colors",
                           debugMode
-                            ? "bg-violet-500"
-                            : "bg-gray-300 group-hover:bg-gray-400 dark:bg-muted",
+                            ? "bg-primary"
+                            : "bg-muted-foreground/30 group-hover:bg-muted-foreground/50",
                         )}
                       />
                       {t("debugMode")}
