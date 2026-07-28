@@ -1,60 +1,103 @@
-# ModelArts 实时训练链路
+# ModelArts live 联调手册
 
-本项目的 `huawei_cloud` 算力供应商在 `WAVE_COMPUTE_PROVIDER_MODE=live` 时，使用后端 AK/SK 签名调用 Huawei Cloud ModelArts。凭证只从后端环境变量或华为云 ECS 委托读取，绝不进入前端、任务 JSON、日志或 Git。
+> 当前状态：create/status/log/stop 与 OBS 产物枚举已经接入；[PR #89](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/pull/89) 留存了一次真实 Huawei Cloud 账户验收记录。本文同时保存该证据与再次联调 Runbook；单次成功不代表生产容灾或所有地域、规格均已验证。
 
-## 链路
+本项目在 `WAVE_COMPUTE_PROVIDER_MODE=live` 时使用后端身份签名调用 ModelArts。AK/SK 只从后端环境或云主机委托读取，不得进入前端、任务 JSON、数据库 payload、日志或 Git。
 
-1. 前端创建算力会话，后端把 `TaskSpec` 转成 ModelArts `CreateTrainingJob` 请求。
-2. ModelArts 返回 `metadata.id`，后端保存为 `ComputeSession.instance_id`。
-3. 前端轮询会话详情，后端查询 `status.phase`，并读取 `worker-0` 日志预览。
-4. ModelArts 将 `algorithm.outputs` 指定的输出目录回写到 OBS，后端按 `artifact_uri` 列出对象并写入会话的 `training.artifacts`。
-5. 关闭操作调用 ModelArts `actions` 接口，动作值为 `terminate`。
+## 已有真实验收记录
 
-## 运行环境
+PR #89 记录了以下脱敏结果：
 
-ModelArts 既支持 SWR 自定义镜像，也支持预置引擎加 OBS 代码目录。后一种方式适合轻量联调，不需要把镜像推送到 SWR：
+- WAVE 会话：`59d243e8-0ddc-4dda-a40f-9266f2b70f9e`。
+- ModelArts 作业：`84f6eea9-c421-4d9e-8c00-bb9b08daeb89`。
+- 状态链：`queued -> running -> succeeded`；ModelArts 原始终态为 `Completed`。
+- OBS 产物：`model.pt`、`result.csv`、`training.log`。
+- 凭据只从后端环境读取，未写入前端、数据库 payload、日志或 Git。
+
+该记录证明最小真实作业的创建、运行、日志与产物路径成功；停止接口的代码与测试已接入，后续仍应按下文在目标账户复验停止、资源回收和账单。
+
+## 前置配置
 
 ```env
 WAVE_COMPUTE_PROVIDER_MODE=live
 HW_REGION=cn-north-4
-MODELARTS_PROJECT_ID=<华为云项目 ID>
+HW_AK=
+HW_SK=
+MODELARTS_PROJECT_ID=
 MODELARTS_ENDPOINT=https://modelarts.cn-north-4.myhuaweicloud.com
-MODELARTS_FLAVOR_ID=<账户实际可用的 flavor_id>
-HUAWEI_OBS_DATA_BUCKET=<数据桶>
-HUAWEI_OBS_ARTIFACT_BUCKET=<产物桶>
-MODELARTS_ENGINE_ID=<ModelArts 预置引擎 ID>
-HUAWEI_OBS_CODE_URI=obs://<数据桶>/wave/code/smoke/
+MODELARTS_FLAVOR_ID=
+HUAWEI_OBS_ARTIFACT_BUCKET=
+```
+
+运行环境二选一：
+
+```env
+# 方案 A：SWR 自定义镜像
+HUAWEI_SWR_IMAGE=
+
+# 方案 B：预置引擎与 OBS 代码
+MODELARTS_ENGINE_ID=
+HUAWEI_OBS_CODE_URI=obs://<bucket>/wave/code/smoke/
 MODELARTS_BOOT_FILE=modelarts_smoke_train.py
 ```
 
-供应商就绪检查将 `HUAWEI_SWR_IMAGE`，或
-`MODELARTS_ENGINE_ID` 加 `HUAWEI_OBS_CODE_URI`，视为二选一的运行环境。
-使用预置引擎时不需要额外配置 SWR 镜像。网页轮询 ComputeSession 后，日志写入
-`training.log_tail`，OBS 文件以 `name` 和 `path` 写入 `training.artifacts`，供训练页直接展示。
+可选配置：
 
-`HW_AK` 和 `HW_SK` 仅注入后端进程环境。不要把真实值写入 `.env.example`、前端变量、截图或提交记录。
+- `MODELARTS_FLAVOR_MAP`
+- `HUAWEI_MODELARTS_WORKSPACE_ID`
+- `HUAWEI_MODELARTS_POOL_ID`
+- `HUAWEI_OBS_DATA_BUCKET`
 
-委托或 IAM 用户至少需要允许当前项目中的 `modelarts:trainJob:create`、
-`modelarts:trainJob:get` 和训练任务终止动作权限，并允许访问代码 OBS 桶和产物 OBS 桶。
-`modelarts:trainJob:logExport` 只在启用 ModelArts 日志导出到 OBS 时需要；本项目默认不依赖该权限，网页日志使用日志预览接口。
+委托或 IAM 用户需要当前项目内训练作业创建、查询、停止、日志读取，以及代码和产物 OBS 桶访问权限。实际 action 名称以账户所在区域和 Huawei Cloud 官方文档为准。
 
-## 接口行为
+## 调用链
 
-- 创建：`POST /v2/{project_id}/training-jobs`
-- 状态：`GET /v2/{project_id}/training-jobs/{job_id}`
-- 日志预览：`GET /v2/{project_id}/training-jobs/{job_id}/tasks/{task_id}/logs/preview`
-- 日志 URL：`GET /v2/{project_id}/training-jobs/{job_id}/tasks/{task_id}/logs/url`
-- 终止：`POST /v2/{project_id}/training-jobs/{job_id}/actions`，请求体 `{"action_type":"terminate"}`
+1. 前端创建 Huawei 算力会话。
+2. 后端把 `TaskSpec` 转成 ModelArts CreateTrainingJob 请求。
+3. ModelArts 返回 job ID，后端写入 `ComputeSession.instance_id`。
+4. 查询会话时，后端刷新远端状态和 worker 日志预览。
+5. 作业输出到 `artifact_uri`，后端枚举 OBS 对象并写入 `training.artifacts`。
+6. 停止操作向 ModelArts actions 接口发送 `terminate`。
 
-状态映射为 WAVE 的 `queued/running/succeeded/failed/stopped`。ModelArts 任务刚创建时日志接口可能暂时返回 404，后端把日志作为 best effort，不会因此把任务误判为失败。
+日志接口在作业刚创建时可能暂时返回 404；后端按 best effort 处理，不应因此立即把任务判为失败。
 
-## 轻量验证
+## 最小烟雾训练
 
-`tools/modelarts_smoke_train.py` 使用合成数据、单个 epoch 和 PyTorch 小型 MLP，只验证 ModelArts 创建、运行、日志和 OBS 产物回写。成功产物包括 `result.csv`、`model.pt` 和 `training.log`。验证结束后应在网页点击关闭，确认 ModelArts 进入终止状态，并在华为云控制台确认没有运行中的作业。
+`tools/modelarts_smoke_train.py` 使用合成数据、单个 epoch 和小型 PyTorch MLP，只验证创建、运行、日志与 OBS 产物。预期产物：
 
-## 官方依据
+- `result.csv`
+- `model.pt`
+- `training.log`
+
+合成烟雾任务不能用于证明模型精度、性能或业务可用性。
+
+## 验收步骤
+
+1. 使用隔离测试项目和最低权限身份。
+2. 确认 readiness 没有返回密钥，只列缺失配置。
+3. 创建最小作业并记录 WAVE session ID 与 ModelArts job ID。
+4. 在 WAVE 和云控制台同时确认 queued/running/终态。
+5. 确认网页取得一段真实日志。
+6. 确认 `training.artifacts` 至少列出一个 OBS 对象。
+7. 调用停止并在云控制台确认作业终止。
+8. 检查 OBS、训练作业和账单没有遗留运行资源。
+9. 把 job ID、时间、区域、状态链和产物名脱敏后写入验收记录；不得记录 AK/SK、token 或签名请求头。
+
+## 常见失败
+
+| 现象 | 优先检查 |
+|---|---|
+| readiness 缺字段 | `MODELARTS_PROJECT_ID`、endpoint、flavor、运行环境和 OBS |
+| create 401/403 | AK/SK、委托、项目 ID、区域与 IAM 权限 |
+| flavor 不可用 | 账户实际 flavor ID、专属池和区域配额 |
+| 镜像拉取失败 | SWR 区域、权限、标签和启动入口 |
+| 日志 404 | 作业是否已创建 worker；短暂等待后重试 |
+| 产物为空 | `artifact_uri`、OBS 权限和训练脚本输出目录 |
+| stop 后仍计费 | 云控制台确认远端终态，不只看 WAVE 本地状态 |
+
+## 官方参考
 
 - [CreateTrainingJob](https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html)
 - [ShowTrainingJobLogsPreview](https://support.huaweicloud.com/intl/en-us/api-modelarts/ShowTrainingJobLogsPreview.html)
 - [StopTrainingJob](https://support.huaweicloud.com/intl/en-us/api-modelarts/StopTrainingJob.html)
-- [Huawei Cloud API signature](https://support.huaweicloud.com/devg-apisign/api-sign-algorithm-002.html)
+- [Huawei Cloud API 签名](https://support.huaweicloud.com/devg-apisign/api-sign-algorithm-002.html)

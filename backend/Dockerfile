@@ -25,7 +25,8 @@ ENV PIP_DEFAULT_TIMEOUT=300 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # --prefer-binary：优先下载预编译 wheel，避免从源码编译（内存杀手）
-RUN pip install --no-cache-dir --prefer-binary \
+RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PROXY && \
+    pip install --no-cache-dir --prefer-binary \
         --retries 15 \
         --default-timeout=300 \
         --trusted-host "${PIP_TRUSTED_HOST}" \

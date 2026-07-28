@@ -18,7 +18,7 @@
 
 ## 后端接口
 
-前缀：`/api/marketplace`，均需要 Bearer JWT。
+前缀：`/api/marketplace` 或 `/api/v1/marketplace`，均需要 Bearer JWT；新客户端优先使用版本化前缀。
 
 | 方法 | 路径 | 用途 |
 |------|------|------|

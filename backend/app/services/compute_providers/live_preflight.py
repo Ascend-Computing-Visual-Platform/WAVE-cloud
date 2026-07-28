@@ -66,6 +66,8 @@ def compute_provider_status(
         "live_execution_enabled": mode == "live",
         "autodl_real_create_enabled": s.autodl_enable_real_create,
         "autodl_project_training_enabled": s.autodl_project_training_enabled,
+        "modelarts_project_training_enabled": s.modelarts_project_training_enabled,
+        "aliyun_project_training_enabled": s.aliyun_project_training_enabled,
         "providers": providers,
     }
 
@@ -176,6 +178,7 @@ def _aliyun_required() -> list[str]:
         "ALIYUN_PAI_WORKSPACE_ID",
         "ALIYUN_PAI_ECS_SPEC",
         "ALIYUN_OSS_DATA_URI",
+        "ALIYUN_OSS_ARTIFACT_URI",
         "ALIYUN_ACR_IMAGE",
     ]
 

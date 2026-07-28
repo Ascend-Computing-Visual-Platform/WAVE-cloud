@@ -21,6 +21,9 @@ def _engine():
         pr = settings.database_pool_recycle_seconds
         if pr and pr > 0:
             engine_kwargs["pool_recycle"] = pr
+        engine_kwargs["pool_size"] = settings.database_pool_size
+        engine_kwargs["max_overflow"] = settings.database_max_overflow
+        engine_kwargs["pool_timeout"] = settings.database_pool_timeout_seconds
         ca = settings.database_ssl_ca
         if ca:
             if "mysql" in url or "mariadb" in url:

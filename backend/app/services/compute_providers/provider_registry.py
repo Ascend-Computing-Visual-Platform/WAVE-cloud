@@ -343,7 +343,7 @@ def _live_stop_modelarts(
 # 统一入口
 # ---------------------------------------------------------------------------
 
-CLOUD_PROVIDER_NAMES = frozenset({"huawei_modelarts"})
+CLOUD_PROVIDER_NAMES = frozenset({"huawei_modelarts", "aliyun_pai"})
 
 
 def get_mode(settings: Settings | None = None) -> str:
@@ -475,6 +475,7 @@ def _live_status_aliyun(
     from app.services.compute_providers.aliyun_pai import (
         AliyunPAIClient,
         AliyunPAIError,
+        aliyun_pai_pod_id,
         map_aliyun_pai_status,
     )
 
@@ -489,13 +490,26 @@ def _live_status_aliyun(
     try:
         response = client.get_training_job(remote_job_id)
         raw_status = str(response.get("Status") or response.get("status") or "")
+        pod_id = aliyun_pai_pod_id(response)
+        data = {
+            "raw_status": raw_status,
+            "aliyun_response": response,
+            "pod_id": pod_id,
+        }
+        if pod_id:
+            try:
+                data["aliyun_logs"] = client.get_training_job_logs(
+                    remote_job_id, pod_id
+                )
+            except AliyunPAIError:
+                pass
         return ProviderResult(
             ok=True,
             provider="aliyun_pai",
             mode="live",
             remote_job_id=remote_job_id,
             status=map_aliyun_pai_status(raw_status),
-            data={"raw_status": raw_status, "aliyun_response": response},
+            data=data,
         )
     except AliyunPAIError as exc:
         return ProviderResult(

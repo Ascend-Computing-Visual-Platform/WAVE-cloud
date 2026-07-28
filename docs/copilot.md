@@ -1,131 +1,99 @@
 # Copilot（LangGraph 控制面助手）
 
-## 定位
+Copilot 是已接前端的对话、规划和审批控制面：
 
-Copilot 是已接入前端的对话、规划和审批控制面：
+- 前端：`/copilot`, `frontend/src/pages/Copilot/`
+- 后端：`/api/copilot` 与 `/api/v1/copilot`
+- 编排：`backend/app/copilot/`
 
-- 前端路由：`/copilot`
-- 前端页面：`frontend/src/pages/Copilot/index.tsx`
-- 后端前缀：`/api/copilot`
-- 编排实现：`backend/app/copilot/`
+它可以读取平台资源、生成计划并提出/执行经批准的控制面操作，但不会绕过 Training Agent、云 Provider、工作流 handler 或部署服务各自的真实边界。
 
-Copilot 可以读取平台资源、生成计划、创建或迁移任务，并对敏感工具执行人工审批；它不会直接替代真实训练 runner、云 worker 或设备 Executor。
+## 与其他 Agent 的区别
 
-项目级状态见 [project-progress.md](project-progress.md)。实验性 WAVE Agent / Executor 见 [agent-executor-protocol.md](agent-executor-protocol.md)。
-
-## 三类机制的区别
-
-| 名称 | 入口 | 当前职责 |
-|---|---|---|
-| Copilot | `/api/copilot`, `/copilot` | 用户会话、LangGraph 规划、控制面工具和审批 |
-| Training Agent | `/api/jobs/agent/claim`, metrics/logs/finish | 训练进程领取任务并回传状态 |
-| WAVE Agent / Executor | `/api/agent`, Socket Executor 事件 | 实验性平台工具、提案和远程执行服务端框架 |
-
-Copilot 创建或启动 `TrainingJob` 后，仍需 Training Agent、真实 runner 或云 Provider 执行训练。
-
-## 关键代码
-
-| 路径 | 用途 |
+| 名称 | 当前职责 |
 |---|---|
-| `backend/app/copilot/graph.py` | LangGraph 图定义 |
-| `backend/app/copilot/runner.py` | 消息轮次、审批恢复和事件生成 |
-| `backend/app/copilot/nodes/` | 意图、规划、数据集、模型、压缩、训练和部署节点 |
-| `backend/app/copilot/tools/registry.py` | Tool 风险分级 |
-| `backend/app/copilot/tools/scripts.py` | 白名单脚本执行 |
-| `backend/app/services/copilot_tools.py` | ORM 和领域工具 |
-| `backend/app/services/copilot_session.py` | 会话、消息和待审批持久化 |
-| `backend/app/routers/copilot.py` | REST/SSE API |
-| `frontend/src/pages/Copilot/index.tsx` | 前端页面 |
-| `frontend/src/api/copilot.ts` | REST 和 SSE 客户端 |
-| `frontend/src/components/copilot/` | 审批卡片和计划展示 |
+| Copilot | 面向用户的会话、LangGraph 规划、平台工具和审批 |
+| Training Agent | 认领 TrainingJob，运行 `tools/wave_train.py` 并回传状态 |
+| WAVE Agent / Executor | 实验性会话、提案和通用命令执行 POC |
 
-## 当前图流程
+Copilot 创建/启动 Job 后，只有对应 worker/Provider 已启用且配置正确时，任务才会真实执行。
+
+## 图流程
 
 ```mermaid
-flowchart LR
-  Intent[intent_parser]
-  Planner[planner]
+flowchart TD
+  Intent[intent]
+  Plan[planner]
   Chat[chat]
-  Workflow[workflow]
-  Dataset[dataset]
-  Model[model_config]
-  Compression[compression]
-  Train[train]
+  Flow[workflow]
+  Data[dataset]
+  Model[model config]
+  Train[train approval]
   Deploy[deploy]
 
-  Intent --> Planner
-  Planner -->|chat| Chat
-  Planner -->|workflow| Workflow
-  Planner -->|pipeline| Dataset
-  Dataset --> Model --> Compression --> Train --> Deploy
+  Intent --> Plan
+  Plan --> Chat
+  Plan --> Flow
+  Plan --> Data --> Model --> Train --> Deploy
 ```
 
 | 节点 | 当前行为 | 边界 |
 |---|---|---|
-| `intent_parser` | 分类对话、工作流、流水线意图 | 规则和可选 LLM |
-| `planner` | 生成本轮步骤 | 不执行外部训练 |
-| `chat` | 通用对话 | 无 LLM 时返回规则引导 |
-| `workflow` | 列出、创建或触发工作流 | 工作流 handler 多为模拟实现 |
-| `dataset` | 查询并选择数据集 | 不完成云端数据准备 |
-| `model_config` | 生成/校验 DSL | DSL -> PyTorch 仍为 stub |
-| `compression` | 写入压缩配置 | 不执行真实蒸馏、剪枝或量化 |
-| `train` | 生成高风险任务操作并中断审批 | `start` 主要更新数据库状态 |
-| `deploy` | 本地结束或提出云迁移 | 不创建真实部署服务 |
+| intent / planner | 规则和可选 LLM 分类、生成步骤 | 不直接执行外部资源 |
+| chat | 通用对话；无 LLM 时规则降级 | 不代表已配置 LLM |
+| workflow | 列出、创建或触发工作流 | 真实与模拟 handler 并存 |
+| dataset | 查询/选择数据集，工具可调用真实 COCO 导出 | 大规模云数据准备仍需 Provider 链路 |
+| model_config | 生成/校验 DSL | DSL→PyTorch 只支持线性 `nn.Sequential` 子集 |
+| compression | 写入压缩配置 | 蒸馏、剪枝、量化仍可能被 runner 记录为 skipped |
+| train | 提出高风险 Job 创建/启动并等待审批 | 本地 worker 或真实云 Provider 决定是否执行 |
+| deploy | 提出部署操作 | ONNX CPU 服务真实；统一端侧/云发布未闭环 |
 
 ## 会话与审批
 
-主要数据模型：
-
 | 模型 | 用途 |
 |---|---|
-| `CopilotSession` | 目标、状态、Pipeline 配置、关联 job 和 graph thread |
+| `CopilotSession` | 目标、状态、Pipeline、关联 Job 和 graph thread |
 | `CopilotMessage` | user / assistant / system / tool 消息 |
 | `CopilotPendingAction` | Tool、参数、风险、摘要和审批决定 |
-
-审批流程：
 
 ```mermaid
 sequenceDiagram
   participant UI as Copilot UI
-  participant API as /api/copilot
+  participant API as Copilot API
   participant Graph as LangGraph
   participant DB as Database
 
-  UI->>API: send message
+  UI->>API: message
   API->>Graph: invoke
-  Graph-->>API: interrupt for risky tool
+  Graph-->>API: risky action interrupt
   API->>DB: persist pending action
   API-->>UI: approval card
   UI->>API: approve or reject
-  API->>API: execute approved control-plane tool
-  API->>Graph: resume
+  API->>Graph: execute and resume
   API-->>UI: updated session
 ```
 
-高风险操作应保持审批，尤其是创建/启动任务、迁移、执行白名单脚本和未来云资源操作。
+创建/启动/迁移任务、运行脚本和产生云费用的操作必须保持清晰审批。审批只能授权显示的具体动作，不能作为 Executor 任意命令的通用许可。
 
 ## API
 
-鉴权使用用户 Bearer JWT。`COPILOT_ENABLED=false` 时 API 返回 503。
+鉴权使用用户 Bearer JWT。`COPILOT_ENABLED=false` 时 API 不可用。
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| GET | `/api/copilot/sessions` | 会话列表 |
-| POST | `/api/copilot/sessions` | 创建会话 |
-| GET | `/api/copilot/sessions/{id}` | 会话、消息和待审批详情 |
-| PATCH | `/api/copilot/sessions/{id}` | 重命名 |
-| DELETE | `/api/copilot/sessions/{id}` | 删除 |
-| POST | `/api/copilot/sessions/{id}/messages` | 同步执行一轮 |
-| POST | `/api/copilot/sessions/{id}/messages/stream` | SSE 推送计划、工具、审批和完成事件 |
-| POST | `/api/copilot/sessions/{id}/approve` | 批准或拒绝待审批动作 |
-| GET | `/api/copilot/llm/status` | Provider 和配置状态，不返回密钥 |
-| POST | `/api/copilot/llm/test` | LLM 连通性测试 |
+| GET/POST | `/sessions` | 列表/创建会话 |
+| GET/PATCH/DELETE | `/sessions/{id}` | 详情、重命名、删除 |
+| POST | `/sessions/{id}/messages` | 同步运行一轮 |
+| POST | `/sessions/{id}/messages/stream` | SSE 事件 |
+| POST | `/sessions/{id}/approve` | 批准/拒绝待审批动作 |
+| GET | `/llm/status` | Provider 配置状态，不返回密钥 |
+| POST | `/llm/test` | LLM 连通性测试 |
 
-精确请求/响应模型以 `routers/copilot.py` 和 OpenAPI 为准。
+表中路径位于 `/api/copilot` 或 `/api/v1/copilot` 下；精确 schema 以 OpenAPI 为准。
 
 ## LLM 配置
 
-```env
+```dotenv
 COPILOT_ENABLED=true
 COPILOT_LLM_PROVIDER=custom
 OPENAI_API_KEY=
@@ -135,28 +103,29 @@ COPILOT_MAX_STEPS=12
 COPILOT_REQUIRE_APPROVAL=true
 ```
 
-Provider 预设支持 `openai`、`mimo`、`mimo_cn`、`custom`。MiMo 使用 OpenAI 兼容接口，不再依赖独立代理脚本。
+Provider 预设支持 `openai`、`mimo`、`mimo_cn`、`custom`。MiMo 使用 OpenAI 兼容接口，没有独立代理脚本。无 `OPENAI_API_KEY` 时，规则路径和部分控制面流程仍可运行，但不是完整 LLM 体验。
 
-没有 `OPENAI_API_KEY` 时，Copilot 的规则路径和部分控制面流程仍可运行，但不能将其描述为完整 LLM 能力。
-
-## Tool 风险边界
+## Tool 风险
 
 | 风险 | 示例 | 默认审批 |
 |---|---|---|
 | low | 查询数据集、任务、仓库，校验工作流 | 否 |
-| medium | 创建部分控制面资源 | 取决于配置 |
-| high | 创建/启动/迁移任务，执行白名单脚本 | 必须 |
+| medium | 创建部分控制面资源 | 按配置 |
+| high | 创建/启动/迁移任务，运行允许的脚本，产生费用 | 必须 |
 
-白名单脚本只能来自 `backend/scripts/copilot/manifest.yaml`；禁止把任意用户文本直接交给 shell。
+脚本只能来自 `backend/scripts/copilot/manifest.yaml` 白名单；禁止把任意用户文本直接交给 shell。
 
-## 已知缺口
+## 当前执行边界
 
-1. `create_and_start_job` 不会自动拉起 `tools/wave_train.py`。
-2. 云迁移不会完成真实 Provider 生命周期。
-3. DSL 翻译和压缩节点仍包含 stub/配置占位。
-4. 工作流执行成功可能只是模拟 handler 成功。
-5. 部署节点没有真实服务创建、设备发布或回滚。
-6. Copilot 与实验性 WAVE Agent 的长期产品边界仍需收敛。
+- 本地 Training Agent 已能在显式启用后自动认领 queued Job 并运行真实 runner；旧的“只能改数据库状态”结论失效。
+- AutoDL 与 ModelArts 已有真实生命周期；PAI adapter 仍有配置缺陷且未验收。
+- 工作流只有部分 handler 真实，其他 `_simulated` 结果必须显式标识。
+- COCO 导出是真实实现；DSL 编译是线性子集，不是任意图编译。
+- ONNX CPU 服务可真实推理；通用部署占位端点、Ascend 发布和回滚仍未闭环。
+- 压缩配置存在不代表 runner 已执行蒸馏、剪枝或量化。
+- Copilot 与实验性 WAVE Agent 的长期产品边界仍需收敛。
+
+这些模块的最新状态只在 [project-progress.md](project-progress.md) 维护。
 
 ## 测试
 
@@ -168,4 +137,4 @@ python -m pytest \
   backend/tests/test_copilot_tools.py -v
 ```
 
-完整测试和 CI 口径见 [development-and-ci.md](development-and-ci.md)。
+完整 CI 口径见 [development-and-ci.md](development-and-ci.md)。

@@ -15,7 +15,7 @@ describe("shellNavConfig", () => {
     expect(isNavMenu(WORKSPACE_SETTINGS_NAV)).toBe(true);
   });
 
-  it("includes deploy route without a standalone train studio", () => {
+  it("includes deploy route and excludes vision-events without a standalone train studio", () => {
     const topItems = SHELL_NAV_SECTIONS.flatMap((s) => s.items);
     const deployLink = topItems.find((i) => !isNavMenu(i) && "to" in i && i.to === "/deploy");
     expect(deployLink).toBeDefined();
@@ -25,6 +25,7 @@ describe("shellNavConfig", () => {
     const trainStudio = SHELL_NAV_SECTIONS[1]!.items.find(
       (i) => !isNavMenu(i) && i.to === "/train-studio",
     );
+    expect(vision).toBeUndefined();
     expect(trainStudio).toBeUndefined();
     expect(SHELL_NAV_BOTTOM_ITEMS).toEqual([]);
     expect(i18n.t("nav:deploy")).toBe("部署");

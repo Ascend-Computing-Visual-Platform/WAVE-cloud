@@ -168,7 +168,7 @@ class TestRegistryDispatch:
         monkeypatch.delenv("MODELARTS_PROJECT_ID", raising=False)
         monkeypatch.delenv("MODELARTS_ENDPOINT", raising=False)
 
-        from app.config import get_settings
+        from app.config import Settings, get_settings
 
         get_settings.cache_clear()
 
@@ -178,7 +178,17 @@ class TestRegistryDispatch:
         )
 
         assert get_mode() == "live"
-        r = submit_job("huawei_modelarts", {"job_name": "test"})
+        r = submit_job(
+            "huawei_modelarts",
+            {"job_name": "test"},
+            settings=Settings(
+                wave_compute_provider_mode="live",
+                hw_ak=None,
+                hw_sk=None,
+                modelarts_project_id=None,
+                modelarts_endpoint=None,
+            ),
+        )
         assert not r.ok
         assert r.mode == "live_preflight"
         assert any("未完整配置" in e for e in r.errors)
@@ -247,7 +257,12 @@ class TestBuildPayload:
         payload = build_modelarts_payload(
             ts,
             job_name="wave-test",
-            settings=Settings(modelarts_flavor_id="modelarts.vm.gpu.test"),
+            settings=Settings(
+                modelarts_flavor_id="modelarts.vm.gpu.test",
+                modelarts_engine_id=None,
+                huawei_obs_code_uri=None,
+                huawei_swr_image=None,
+            ),
         )
         assert {"kind", "metadata", "algorithm", "spec"}.issubset(payload)
         assert payload["kind"] == "job"
@@ -282,6 +297,44 @@ class TestBuildPayload:
         assert algorithm["command"].endswith("/modelarts_smoke_train.py")
         output = algorithm["outputs"][0]["remote"]["obs"]["obs_url"]
         assert output == "obs://artifacts/wave/jobs/wave-smoke/output/"
+
+    def test_modelarts_project_yolo_payload_uses_uploaded_dataset_and_boot_file(self):
+        from app.config import Settings
+        from app.schemas.task_spec import TaskSpec
+        from app.services.compute_providers.huawei_modelarts import (
+            build_modelarts_payload,
+        )
+
+        payload = build_modelarts_payload(
+            TaskSpec(
+                task_type="detect",
+                model={"name": "yolo26"},
+                dataset={"id": "project-dataset", "format": "yolo"},
+                train={"epochs": 2, "batch": 4, "imgsz": 320},
+                export={"formats": ["onnx"], "benchmark": True},
+            ),
+            job_name="wave-yolo-real",
+            settings=Settings(
+                modelarts_flavor_id="modelarts.p3.large",
+                huawei_swr_image="swr.example.com/wave/train:test",
+                huawei_obs_code_uri="obs://code/wave/code/yolo/",
+                huawei_obs_artifact_bucket="artifacts",
+            ),
+            data_obs_url="obs://data/wave/datasets/project/v1/",
+            boot_file_override="modelarts_yolo_train.py",
+        )
+
+        algorithm = payload["algorithm"]
+        assert algorithm["boot_file"].endswith("/modelarts_yolo_train.py")
+        assert algorithm["command"].endswith("/modelarts_yolo_train.py")
+        assert algorithm["inputs"][0]["name"] == "data_url"
+        assert (
+            algorithm["inputs"][0]["remote"]["obs"]["obs_url"]
+            == "obs://data/wave/datasets/project/v1/"
+        )
+        parameters = {item["name"]: item["value"] for item in algorithm["parameters"]}
+        assert parameters["epochs"] == "2"
+        assert parameters["export"] == "onnx"
 
     def test_modelarts_response_helpers_read_v2_shape(self):
         from app.services.compute_providers.huawei_modelarts import (
@@ -398,11 +451,19 @@ class TestBuildPayload:
 
 class TestReadiness:
     def test_huawei_client_not_configured_by_default(self):
+        from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
             HuaweiModelArtsClient,
         )
 
-        client = HuaweiModelArtsClient()
+        client = HuaweiModelArtsClient(
+            Settings(
+                hw_ak=None,
+                hw_sk=None,
+                modelarts_project_id=None,
+                modelarts_endpoint=None,
+            )
+        )
         assert not client.configured
 
     def test_modelarts_client_configured_detection(self, monkeypatch):
@@ -578,13 +639,13 @@ class TestECSCredentials:
         """无环境变量且不在 ECS 上时返回 None。"""
         monkeypatch.delenv("HW_AK", raising=False)
         monkeypatch.delenv("HW_SK", raising=False)
-        from app.config import get_settings
+        from app.config import Settings, get_settings
 
         get_settings.cache_clear()
 
         from app.services.compute_providers.huawei_modelarts import resolve_credentials
 
-        creds = resolve_credentials()
+        creds = resolve_credentials(Settings(hw_ak=None, hw_sk=None))
         # 应该为 None（ECS metadata 不可达在此环境）
         assert creds is None or creds.source != "env"
 
@@ -621,6 +682,7 @@ def test_aliyun_pai_payload_and_status_map():
     from app.config import Settings
     from app.schemas.task_spec import TaskSpec
     from app.services.compute_providers.aliyun_pai import (
+        aliyun_pai_pod_id,
         build_aliyun_pai_payload,
         map_aliyun_pai_status,
     )
@@ -637,12 +699,54 @@ def test_aliyun_pai_payload_and_status_map():
         dataset={"id": "dataset-1", "format": "yolo"},
     )
     payload = build_aliyun_pai_payload(
-        spec, job_name="wave test", max_hours=2, settings=settings
+        spec,
+        job_name="wave test",
+        max_hours=2,
+        settings=settings,
+        data_uri="oss://data.oss-cn-hangzhou-internal.aliyuncs.com/run/",
+        artifact_uri="oss://output.oss-cn-hangzhou-internal.aliyuncs.com/run/",
+        command_override="python /mnt/data/code/aliyun_yolo_train.py",
     )
     assert payload["DisplayName"] == "wave-test"
     assert payload["JobType"] == "PyTorchJob"
     assert payload["JobMaxRunningTimeMinutes"] == 120
     assert payload["JobSpecs"][0]["EcsSpec"] == "ecs.gn7i-c8g1.2xlarge"
+    assert payload["UserCommand"] == "python /mnt/data/code/aliyun_yolo_train.py"
+    assert payload["DataSources"][0]["MountAccess"] == "RO"
+    assert payload["DataSources"][1]["MountAccess"] == "RW"
+    assert payload["DataSources"][1]["MountPath"] == "/mnt/output"
+    assert aliyun_pai_pod_id({"Pods": [{"PodId": "worker-0"}]}) == "worker-0"
     assert map_aliyun_pai_status("EnvPreparing") == "queued"
     assert map_aliyun_pai_status("Succeeded") == "succeeded"
     assert map_aliyun_pai_status("Failed") == "failed"
+
+
+def test_aliyun_pai_stop_uses_generated_sdk_signature():
+    from app.config import Settings
+    from app.services.compute_providers.aliyun_pai import AliyunPAIClient
+
+    class FakeClient:
+        def __init__(self):
+            self.job_id = None
+
+        def stop_job(self, job_id: str):
+            self.job_id = job_id
+            return {"JobId": job_id, "Status": "Stopped"}
+
+    sdk_client = FakeClient()
+    client = AliyunPAIClient(
+        Settings(
+            aliyun_access_key_id="test-ak",
+            aliyun_access_key_secret="test-sk",
+            aliyun_pai_workspace_id="ws-test",
+            aliyun_pai_ecs_spec="ecs.gn7i-c8g1.2xlarge",
+            aliyun_oss_data_uri="oss://bucket/data/",
+            aliyun_acr_image="registry/image:tag",
+        ),
+        client=sdk_client,
+    )
+
+    result = client.stop_training_job("dlc-test-job")
+
+    assert sdk_client.job_id == "dlc-test-job"
+    assert result["Status"] == "Stopped"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 import httpx
@@ -182,17 +183,67 @@ def login(
     password: str = Form(),
     db: Session = Depends(get_db),
 ) -> dict:
+    settings = get_settings()
     row = db.execute(select(User).where(User.username == username)).scalar_one_or_none()
+
+    # Check account lockout
+    if row and row.locked_until:
+        now = datetime.now(timezone.utc)
+        if row.locked_until > now:
+            remaining = int((row.locked_until - now).total_seconds()) + 1
+            return {
+                "ok": False,
+                "error": f"账户已被锁定，请 {remaining} 秒后重试",
+                "retry_after_seconds": remaining,
+            }
+        # lock expired — reset
+        row.failed_login_attempts = 0
+        row.locked_until = None
+        db.commit()
+
     if not row or not verify_password(password, row.password_hash):
+        if row:
+            row.failed_login_attempts += 1
+            if row.failed_login_attempts >= settings.password_max_failed_attempts:
+                row.locked_until = datetime.now(timezone.utc) + timedelta(
+                    minutes=settings.password_lockout_minutes
+                )
+            db.commit()
         return {"ok": False, "error": "用户名或密码错误"}
+
+    # Reset on successful login
+    row.failed_login_attempts = 0
+    row.locked_until = None
+    db.commit()
+
     token = create_access_token(str(row.id), {"username": row.username})
     return {"ok": True, "data": {"access_token": token, "user": _user_dict(row)}}
 
 
 @router.post("/register")
 def register(body: RegisterBody, db: Session = Depends(get_db)) -> dict:
-    if len(body.username) < 3 or len(body.password) < 6:
-        return {"ok": False, "error": "用户名或密码过短"}
+    settings = get_settings()
+
+    # Username validation
+    if len(body.username) < 3 or len(body.username) > 64:
+        return {"ok": False, "error": "用户名长度必须为 3-64 字符"}
+
+    # Password policy
+    pw = body.password
+    if len(pw) < settings.password_min_length:
+        return {
+            "ok": False,
+            "error": f"密码长度至少 {settings.password_min_length} 字符",
+        }
+    if settings.password_require_digit and not any(c.isdigit() for c in pw):
+        return {"ok": False, "error": "密码必须包含至少一个数字"}
+    if settings.password_require_special and not any(
+        c in "!@#$%^&*()_+-=[]{}|;:,.<>?/~`" for c in pw
+    ):
+        return {"ok": False, "error": "密码必须包含至少一个特殊字符"}
+    if len(set(pw.lower())) < 4:
+        return {"ok": False, "error": "密码不能过于简单（至少包含 4 种不同字符）"}
+
     exists = db.execute(
         select(User).where(User.username == body.username)
     ).scalar_one_or_none()

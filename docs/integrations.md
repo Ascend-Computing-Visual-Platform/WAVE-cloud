@@ -1,186 +1,102 @@
 # 外部集成
 
-## 文档范围
+本文维护外部认证、OBS、本地媒体、CodeArts 和 Training Agent 的集成契约。云 Provider 见 [cloud-compute-integration.md](cloud-compute-integration.md)，环境变量见 [configuration.md](configuration.md)。
 
-本文维护外部认证、OBS、本地媒体回退、CodeArts 和 Training Agent 上报的集成契约。云训练 Provider 见 [cloud-compute-integration.md](cloud-compute-integration.md)，完整环境变量见 [configuration.md](configuration.md)。
+## 当前状态
 
-项目级完成状态只在 [project-progress.md](project-progress.md) 维护。
-
-## 集成状态
-
-| 集成 | 当前能力 | 主要边界 |
+| 集成 | 状态 | 主要边界 |
 |---|---|---|
-| 本地账号 + JWT | 已实现 | 生产必须更换 JWT secret |
-| 华为 IAM / OIDC | 代码与配置入口存在 | 依赖真实 IdP 配置；demo 仅用于开发 |
-| GitHub OAuth | 代码与配置入口存在 | 依赖 OAuth App 和回调配置 |
-| 微信开放平台 | 代码与配置入口存在 | 依赖网站应用资质；通常无邮箱 |
-| 华为消费者账号 | 代码与配置入口存在 | 与华为 IAM 是不同身份系统 |
-| Huawei OBS | 已实现可选模式 | AK/SK/URL 完整时启用，否则回退本地 |
-| 本地媒体 token | 已实现 | 只允许访问 token 中指定的 storage key |
-| CodeArts Repo | 部分实现 | 仓库绑定和元数据读取；提交/审查/版本事务未闭环 |
-| Training Agent 上报 | 已实现控制面 | 缺真实常驻 runner 和安全设备身份体系 |
+| 本地账号 + JWT | 已实现 | 生产模式会拒绝默认 secret；资源仍需 owner/workspace 校验 |
+| 通用 OIDC / 华为 IAM | 部分实现 | 代码和配置存在，依赖真实 IdP 验收；demo 仅用于开发 |
+| GitHub OAuth | 部分实现 | 依赖 OAuth App、回调和真实账号验收 |
+| 微信开放平台 | 部分实现 | 依赖网站应用资质，通常没有可用于合并的邮箱 |
+| 华为消费者账号 | 部分实现 | 与企业 IAM 是不同身份系统 |
+| Huawei OBS | 已实现 | 配置完整时上传/预签名，否则回退本地 |
+| 本地媒体 token | 已实现 | 只允许访问 token 指定 storage key |
+| CodeArts Repo | 部分实现 | 仓库绑定和元数据读取；提交、审查和原子版本事务未闭环 |
+| Training Agent HTTP | 已实现 | claim/logs/metrics/finish 已接入 |
+| Training Agent worker | 已实现（受控） | 显式启用后运行 `tools/wave_train.py`；生产多 worker 协调未解决 |
+| Executor | POC | 与 Training Agent 不同；见 [agent-executor-protocol.md](agent-executor-protocol.md) |
 
-## 关键代码
+## 应用 JWT 与 OAuth
 
-| 路径 | 用途 |
-|---|---|
-| `backend/app/routers/auth.py` | 本地认证和 OAuth 路由 |
-| `backend/app/services/oidc.py` | 华为 IAM/OIDC 发现、JWKS 和验签 |
-| `backend/app/services/oauth_github.py` | GitHub OAuth |
-| `backend/app/services/oauth_wechat.py` | 微信 OAuth |
-| `backend/app/services/oauth_huawei_consumer.py` | 华为消费者账号 OAuth |
-| `frontend/src/pages/auth/Login.tsx` | 登录页 |
-| `frontend/src/pages/auth/AuthCallback.tsx` | OAuth 统一回调 |
-| `backend/app/services/obs.py` | OBS 上传、列表和预签名 |
-| `backend/app/storage_local.py` | 本地文件回退 |
-| `backend/app/routers/media.py` | 本地媒体代理 |
-| `backend/app/services/codearts.py` | CodeArts API client |
-| `backend/app/routers/train.py` | 仓库绑定 API |
-| `backend/app/routers/jobs.py` | Training Agent claim/metrics/logs/finish |
-| `backend/app/realtime.py` | Socket.IO 广播 |
-
-## 应用 JWT
-
-本地登录和第三方登录最终都签发 WAVE 应用 JWT。业务 API 使用：
+本地登录和第三方登录最终签发 WAVE 应用 JWT：
 
 ```http
 Authorization: Bearer <token>
 ```
 
-JWT 配置：
-
-```env
-JWT_SECRET=
-```
-
-生产要求：
-
-- 使用足够长的随机 secret。
-- 不在前端、仓库、日志或截图中暴露 token。
-- 业务接口除 JWT 外还必须校验 owner/workspace 权限。
-
-## OAuth 统一流程
+统一流程：
 
 ```mermaid
 sequenceDiagram
   participant UI as Browser
   participant API as FastAPI
-  participant IdP as OAuth/OIDC Provider
+  participant IdP as OAuth / OIDC
   participant DB as Database
 
   UI->>API: request authorization URL
   API-->>UI: authorization URL
-  UI->>IdP: browser redirect
-  IdP-->>UI: callback with code
+  UI->>IdP: redirect and authorize
+  IdP-->>UI: callback code
   UI->>API: exchange code
-  API->>IdP: token/userinfo/JWKS
-  API->>DB: resolve or create User/OAuthAccount
-  API-->>UI: WAVE application JWT
+  API->>IdP: token / userinfo / JWKS
+  API->>DB: resolve User and OAuthAccount
+  API-->>UI: WAVE JWT
 ```
 
-`User` 与 `OAuthAccount` 分离，一个用户可绑定多个 Provider。可用邮箱时可关联已有用户；没有可靠邮箱时应使用 Provider 的稳定用户标识。
+`User` 与 `OAuthAccount` 分离。可用且经过 Provider 可信验证的邮箱才可参与账号关联；微信等没有可靠邮箱时使用稳定的 Provider user ID。
 
-## 华为 IAM / OIDC
+生产要求：
 
-```env
-OIDC_ISSUER=
-OIDC_CLIENT_ID=
-OIDC_CLIENT_SECRET=
-OIDC_REDIRECT_URI=http://127.0.0.1:5173/auth/callback
-OIDC_AUTHORIZATION_ENDPOINT=
-OIDC_TOKEN_ENDPOINT=
-OIDC_USERINFO_ENDPOINT=
-OIDC_JWKS_URI=
-HUAWEI_IAM_DEMO=false
-```
-
-- 优先读取 OIDC discovery document。
-- discovery 不可用时可显式配置 endpoint。
-- ID token 应通过 JWKS 验签。
-- `HUAWEI_IAM_DEMO=true` 只用于开发演示，不连接真实 IdP。
-
-## GitHub OAuth
-
-```env
-GITHUB_CLIENT_ID=
-GITHUB_CLIENT_SECRET=
-GITHUB_REDIRECT_URI=http://localhost:5173/auth/callback?provider=github
-```
-
-OAuth App 的 callback 必须与配置完全一致。GitHub 用户名、头像和可用邮箱可用于创建或关联用户。
-
-## 微信开放平台
-
-```env
-WECHAT_APP_ID=
-WECHAT_APP_SECRET=
-WECHAT_REDIRECT_URI=http://localhost:5173/auth/callback?provider=wechat
-```
-
-优先使用 `unionid`，不可用时使用 `openid`。微信通常不提供邮箱，因此不能依赖邮箱自动合并账号。
-
-## 华为消费者账号
-
-```env
-HUAWEI_CONSUMER_CLIENT_ID=
-HUAWEI_CONSUMER_CLIENT_SECRET=
-HUAWEI_CONSUMER_REDIRECT_URI=http://localhost:5173/auth/callback?provider=huawei-consumer
-```
-
-华为消费者账号与企业 IAM/OIDC 是两套系统，配置和用户标识不能混用。
+- 设置 `WAVE_PRODUCTION=true` 和足够长的随机 `JWT_SECRET`；
+- 回调 URL、Issuer、client 和 secret 与 Provider 控制台完全一致；
+- OIDC ID token 使用 JWKS 验签；
+- 禁止在 URL、前端存储、日志、截图或 issue 中泄露 token/secret；
+- `HUAWEI_IAM_DEMO` 必须关闭。
 
 ## OBS 与本地文件
 
-OBS 模式需要：
-
-```env
+```dotenv
 HW_AK=
 HW_SK=
+HW_REGION=cn-east-3
 OBS_URL=
 ```
 
 ```mermaid
-flowchart TD
-  Write[Dataset or model file] --> Ready{OBS configured?}
-  Ready -->|yes| OBS[Write OBS]
-  Ready -->|no| FS[Write DATA_DIR]
-  OBS --> Signed[Presigned HTTPS URL]
-  FS --> Token[Media JWT URL]
+flowchart LR
+  File[Dataset / model]
+  Ready{OBS ready?}
+  OBS[Private OBS]
+  Local[DATA_DIR]
+  Access[Presigned / media token]
+
+  File --> Ready
+  Ready -->|yes| OBS --> Access
+  Ready -->|no| Local --> Access
 ```
 
-- OBS 桶应保持私有。
-- 前端不接触 AK/SK。
-- 未配置 OBS 时，文件默认保存到 `backend/data/files`。
-- 本地图片和模型通过 `/api/media/*?tk=...` 访问。
-- 媒体 token 与用户 Bearer JWT 不同，只应授权单个 storage key 和有限有效期。
-
-华为云 checkpoint 和 STS 专项见 [backend-b-cloud.md](backend-b-cloud.md)。
+- 前端永远不接触 AK/SK。
+- OBS 未配置时，本地媒体通过 `/api/media/*?tk=...` 或 `/api/v1/media/*?tk=...` 访问。
+- 媒体 token 与用户 JWT 不同，只授权单个 storage key 和有限有效期。
+- 本地回退不适合无共享卷的多实例生产环境。
+- OBS IAM/STS 的当前限制见 [backend-b-cloud.md](backend-b-cloud.md)。
 
 ## CodeArts Repo
 
-当前能力：
+当前可以保存仓库绑定并读取/模拟元数据，也可把仓库 URL/分支写入训练配置。尚未形成：
 
-- 保存用户的仓库绑定。
-- 读取或模拟仓库元数据。
-- 为训练配置保存仓库 URL/分支信息。
+- 生成代码的可靠提交、分支和 PR/MR 流程；
+- AI review 的可审计结果；
+- commit、数据库元数据、数据版本和 checkpoint 的原子事务；
+- 失败回滚、权限细分和 token 轮换。
 
-尚未闭环：
+没有配置 `CODEARTS_BASE_URL` / `CODEARTS_TOKEN` 时，模拟元数据必须标记为模拟。
 
-- 将生成代码提交到 CodeArts。
-- 自动创建分支/PR/MR。
-- AI code review。
-- commit、数据库元数据和 OBS checkpoint 的原子版本事务。
-- 失败回滚和权限细分。
+## Training Agent
 
-未配置 `CODEARTS_BASE_URL` / `CODEARTS_TOKEN` 时，不应把 stub 元数据描述为真实 CodeArts 联通。
-
-## Training Agent 上报
-
-```env
-JOB_AGENT_SECRET=
-```
-
-主要接口：
+### HTTP 协议
 
 ```text
 POST /api/jobs/agent/claim
@@ -189,30 +105,40 @@ POST /api/jobs/{job_id}/logs
 POST /api/jobs/{job_id}/finish
 ```
 
-请求使用：
+同一端点也存在 `/api/v1` 前缀。Agent 使用：
 
 ```http
 X-Agent-Token: <JOB_AGENT_SECRET>
 ```
 
-后端将指标和日志通过 Socket.IO 广播到用户或任务房间。`backend/scripts/agent_ingest_demo.py` 用于演示控制链路，默认数据不代表真实训练。
+日志和指标写入后通过 Socket.IO 广播到用户/任务房间。
 
-当前安全边界：
+### 两种运行方式
 
-- `JOB_AGENT_SECRET` 是共享密钥，不是完整设备身份系统。
-- 缺少每设备凭据、轮换、吊销和细粒度任务授权。
-- 真实 runner 尚未自动接入 `tools/wave_train.py`。
+| 方式 | 行为 |
+|---|---|
+| `backend/scripts/agent_ingest_demo.py` | 演示 claim/上报/finish，指标是模拟的 |
+| `backend/app/tasks/training_agent_worker.py` | 认领本地 queued Job，拉起 `tools/wave_train.py`，流式上报并结束任务 |
 
-实验性 Executor 的设备鉴权问题见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+真实 worker 配置：
+
+```dotenv
+JOB_AGENT_SECRET=<random-shared-secret>
+WAVE_TRAINING_AGENT_ENABLED=true
+```
+
+它已经接入真实 runner，所以旧的“只有上报协议、没有常驻 runner”结论失效。但仍有重要边界：
+
+- `JOB_AGENT_SECRET` 是共享密钥，不是设备身份系统；
+- worker 跟随 FastAPI lifespan 启动，Gunicorn 多 worker 会启动多份；
+- 缺独立可靠队列、分布式锁、取消/恢复、进程隔离和细粒度任务授权；
+- 生产环境应把训练 worker 与 Web API 分离。
 
 ## 排查顺序
 
-1. 检查 [configuration.md](configuration.md) 中变量名是否与 `Settings` 一致。
-2. 确认回调 URL、Issuer、OBS URL 和区域信息准确。
-3. 调用 readiness/status 接口，确认只缺预期配置。
-4. 检查后端日志中的 request ID 和上游状态码。
-5. OAuth 问题核对 Provider 控制台回调配置。
-6. OBS 问题先确认三项配置和桶权限，再检查 storage key。
-7. Training Agent 问题检查 `JOB_AGENT_SECRET`、任务 owner 和 Socket 启动方式。
-
-不得把真实 secret 粘贴到 issue、文档、前端输入或聊天记录。
+1. 对照 [configuration.md](configuration.md) 与源码确认变量名，避免旧名称被静默忽略。
+2. 检查 OAuth 回调、Issuer、OBS URL、region 和 Provider 控制台配置。
+3. readiness 只能证明配置完整，不证明真实链路已经验收。
+4. 使用 request ID 定位后端日志和上游状态码。
+5. Training Agent 同时检查 `JOB_AGENT_SECRET`、`WAVE_TRAINING_AGENT_ENABLED`、任务归属和是否重复启动 worker。
+6. 禁止把真实 secret 粘贴到文档、issue、前端输入或聊天记录。

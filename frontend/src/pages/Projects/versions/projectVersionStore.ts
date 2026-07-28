@@ -245,3 +245,30 @@ export function setShowWizard(projectSlug: string, show: boolean): void {
   });
   emit();
 }
+
+/** 处理实时 Socket.IO version_changed 事件 — 合并远程版本变更 */
+export function handleRemoteVersionChange(
+  projectSlug: string,
+  change: { action: string; version?: ProjectVersionItem; version_id?: string },
+): void {
+  const current = getProjectVersionState(projectSlug);
+
+  if (change.action === "created" && change.version) {
+    // Avoid duplicates
+    if (current.versions.some((v) => v.id === change.version!.id)) return;
+    store.set(projectSlug, {
+      ...current,
+      versions: [change.version, ...current.versions],
+    });
+    emit();
+  } else if (change.action === "deleted" && change.version_id) {
+    const next = current.versions.filter((v) => v.id !== change.version_id);
+    if (next.length === current.versions.length) return; // no change
+    let selectedVersionId = current.selectedVersionId;
+    if (selectedVersionId === change.version_id) {
+      selectedVersionId = next.length > 0 ? next[0]!.id : null;
+    }
+    store.set(projectSlug, { ...current, versions: next, selectedVersionId });
+    emit();
+  }
+}
