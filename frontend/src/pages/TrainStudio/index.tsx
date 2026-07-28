@@ -773,7 +773,8 @@ export function TrainStudioPanel({
         {error ? <StatusBanner tone="error" lines={[error]} /> : null}
         {warnings.length ? <StatusBanner tone="warn" lines={warnings} /> : null}
 
-        <main className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <main className="flex flex-col gap-5">
+          <section className="flex flex-col gap-4">
             <Panel title={t("savedConfigs")} icon="fa-floppy-disk">
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
                 <Field label={t("configName")}>
@@ -994,7 +995,6 @@ export function TrainStudioPanel({
               </div>
             </Panel>
 
-            <div className="lg:col-span-2">
             <Panel title={t("compression")} icon="fa-gauge-high">
               <div className="grid gap-3 lg:grid-cols-3">
                 <ToggleBox
@@ -1067,9 +1067,7 @@ export function TrainStudioPanel({
                 </ToggleBox>
               </div>
             </Panel>
-            </div>
 
-            <div className="lg:col-span-2">
             <Panel title={t("computeAndExport")} icon="fa-cloud">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label={t("marketProvider")}>
@@ -1317,7 +1315,7 @@ export function TrainStudioPanel({
                 </label>
               </div>
             </Panel>
-            </div>
+          </section>
 
           <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
             <DialogContent className="max-h-[90vh] !w-[70vw] !max-w-[70vw] overflow-x-hidden overflow-y-auto [&>*]:min-w-0">
