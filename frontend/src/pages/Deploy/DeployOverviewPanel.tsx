@@ -31,7 +31,7 @@ function buildColumns(navigate: NavigateFunction): GridColDef<WorkflowSummary>[]
   return [
     { field: "name", headerName: i18n.t("deploy:columns.name"), flex: 1, minWidth: 200,
       renderCell: ({ row }) => (
-        <Button variant="link" className="h-auto p-0 text-sm" onClick={() => navigate(`/workflows/${encodeURIComponent(row.url_slug)}`)}>
+        <Button variant="link" className="h-auto p-0 text-sm" onClick={() => { void navigate(`/workflows/${encodeURIComponent(row.url_slug)}`); }}>
           {row.name}
         </Button>
       ),
@@ -47,7 +47,7 @@ function buildColumns(navigate: NavigateFunction): GridColDef<WorkflowSummary>[]
 export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: DeployTab) => void }) {
   const { t } = useTranslation("deploy");
   const navigate = useNavigate();
-  const [keys, setKeys] = useState<{ id: string; key: string; label: string }[]>([]);
+  const [_keys, setKeys] = useState<{ id: string; key: string; label: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
   const [listTab, setListTab] = useState("deployed");
@@ -119,7 +119,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
         <div className="flex flex-wrap items-center justify-between gap-4">
           <LineTabs
             active={listTab}
-            onChange={(v) => setListTab(v as string)}
+            onChange={(v) => setListTab(v)}
             variant="pill"
             tabs={[
               { id: "deployed", label: t("overview.deployed") },

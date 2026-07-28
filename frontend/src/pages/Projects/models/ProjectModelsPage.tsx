@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { listModels, presignModelDownload } from "@/api/models";
@@ -7,7 +7,6 @@ import type { ModelFileItem, JobItem } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 import { ProjectEmptyState } from "../shared/ProjectEmptyState";
 import { useResolveProject } from "../shared/useResolveProject";
@@ -28,7 +27,7 @@ export function ProjectModelsPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
   const ws = search.get("workspace") ?? "";
-  const { project, loading: projectLoading } = useResolveProject(projectSlug);
+  const { loading: projectLoading } = useResolveProject(projectSlug);
 
   const [models, setModels] = useState<ModelFileItem[]>([]);
   const [jobs, setJobs] = useState<JobItem[]>([]);
@@ -42,7 +41,7 @@ export function ProjectModelsPage() {
       try {
         const [allModels, allJobs] = await Promise.all([listModels(), listJobs()]);
         if (cancelled) return;
-        const projectJobs = allJobs.filter((j) => j.name.includes(projectSlug!));
+        const projectJobs = allJobs.filter((j) => j.name.includes(projectSlug));
         const jobModelNames = new Set(projectJobs.map((j) => j.name));
         setModels(allModels.filter((m) => jobModelNames.has(m.filename) || jobModelNames.has(m.id)));
         setJobs(projectJobs);
