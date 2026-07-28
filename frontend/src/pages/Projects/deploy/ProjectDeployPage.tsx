@@ -10,22 +10,22 @@ const DEPLOY_CARDS = [
   {
     icon: "fa-rocket",
     titleKey: "deployApi",
-    desc: "Get a production-ready inference endpoint for your trained model.",
-    action: "Deploy API",
+    descKey: "deployApiDesc",
+    actionKey: "deployApi",
     variant: "default" as const,
   },
   {
     icon: "fa-microchip",
     titleKey: "deployEdge",
-    desc: "Export your model to run on edge devices (Jetson, Raspberry Pi, etc.).",
-    action: "Export Model",
+    descKey: "deployEdgeDesc",
+    actionKey: "deployEdge",
     variant: "secondary" as const,
   },
   {
     icon: "fa-layer-group",
     titleKey: "deployBatch",
-    desc: "Run inference on a large set of images in batch mode.",
-    action: "Start Batch Job",
+    descKey: "deployBatchDesc",
+    actionKey: "deployBatch",
     variant: "secondary" as const,
   },
 ];
@@ -37,11 +37,11 @@ export function ProjectDeployPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ProjectPageHeader icon="far fa-rocket" title="部署" />
+      <ProjectPageHeader icon="far fa-rocket" title={t("deploy.title")} />
       <ScrollAreaFill>
         <div className="flex flex-col gap-6 p-4 md:p-6">
           <p className="text-sm text-muted-foreground">
-            部署 {project?.name ?? projectSlug} 为 API、边缘设备或批量推理。
+            {t("deploy.description", { name: project?.name ?? projectSlug })}
           </p>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -53,16 +53,16 @@ export function ProjectDeployPage() {
                 <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <i className={`far ${card.icon}`} />
                 </div>
-                <h3 className="mt-4 text-sm font-semibold text-foreground">{card.titleKey}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">{card.desc}</p>
+                <h3 className="mt-4 text-sm font-semibold text-foreground">{t(`deploy.${card.titleKey}`)}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">{t(`deploy.${card.descKey}`)}</p>
                 <Button
                   variant={card.variant}
                   size="sm"
                   className="mt-4 gap-1.5"
-                  onClick={() => toast.info("部署功能开发中")}
+                  onClick={() => toast.info(t("deploy.comingSoon"))}
                 >
                   <i className={`far ${card.icon} text-xs`} />
-                  {card.action}
+                  {t(`deploy.${card.actionKey}`)}
                 </Button>
               </div>
             ))}

@@ -24,6 +24,7 @@ function formatDate(iso: string | null | undefined): string {
 }
 
 export function ProjectModelsPage() {
+  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
   const ws = search.get("workspace") ?? "";
@@ -70,7 +71,7 @@ export function ProjectModelsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ProjectPageHeader icon="far fa-diagram-project" title="模型" />
+      <ProjectPageHeader icon="far fa-diagram-project" title={t("models.title")} />
       <ScrollAreaFill>
         <div className="flex flex-col gap-6 p-4 md:p-6">
           {loading ? (
@@ -83,12 +84,12 @@ export function ProjectModelsPage() {
             <ProjectEmptyState
               variant="hero"
               iconClassName="far fa-diagram-project"
-              title="暂无模型"
-              description="训练完成后，模型将显示在这里。前往训练页面开始训练。"
+              title={t("models.emptyTitle")}
+              description={t("models.emptyDescription")}
               actions={
                 <Button size="toolbar" className="gap-2" asChild>
                   <a href={`/projects/${projectSlug}/train?workspace=${ws}`}>
-                    <i className="far fa-bolt" />前往训练
+                    <i className="far fa-bolt" />{t("models.goToTrain")}
                   </a>
                 </Button>
               }
@@ -115,7 +116,7 @@ export function ProjectModelsPage() {
 
                       <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
                         <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5">
-                          {model.size_bytes ? formatBytes(model.size_bytes) : "未知大小"}
+                          {model.size_bytes ? formatBytes(model.size_bytes) : t("models.unknownSize")}
                         </span>
                         <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5">
                           {formatDate(model.created_at)}
@@ -125,7 +126,7 @@ export function ProjectModelsPage() {
                             ? "rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-500"
                             : "rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-500"
                           }>
-                            {relatedJob.status === "succeeded" ? "训练完成" : relatedJob.status}
+                            {relatedJob.status === "succeeded" ? t("models.trainCompleted") : relatedJob.status}
                           </span>
                         )}
                       </div>
@@ -137,12 +138,12 @@ export function ProjectModelsPage() {
                           onClick={() => void handleDownload(model.id)}
                         >
                           <i className="far fa-download text-[10px]" />
-                          {downloading === model.id ? "下载中..." : "下载"}
+                          {downloading === model.id ? t("models.downloading") : t("models.download")}
                         </Button>
                         <Button variant="outline" size="xs" className="gap-1" asChild>
                           <a href={`/projects/${projectSlug}/test?workspace=${ws}&model=${model.id}`}>
                             <i className="far fa-flask text-[10px]" />
-                            测试
+                            {t("models.test")}
                           </a>
                         </Button>
                       </div>

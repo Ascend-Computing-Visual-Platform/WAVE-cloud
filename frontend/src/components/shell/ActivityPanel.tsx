@@ -94,15 +94,15 @@ function ActivityList({
   return (
     <>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        最近动态
+        {t("activity.title")}
       </p>
-      {loading && <p className="text-xs text-muted-foreground">加载中…</p>}
+      {loading && <p className="text-xs text-muted-foreground">{t("activity.loading")}</p>}
       {!loading && items.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-6 text-center">
           <i className="far fa-bell text-2xl text-muted-foreground/30" aria-hidden />
-          <p className="text-xs text-muted-foreground">暂无任务或 Copilot 会话</p>
+          <p className="text-xs text-muted-foreground">{t("activity.noItems")}</p>
           <p className="max-w-[16rem] text-[11px] leading-relaxed text-muted-foreground/60">
-            运行训练任务或与 Copilot 对话后，活动将显示在这里。
+            {t("activity.noItemsHint")}
           </p>
         </div>
       )}
@@ -132,7 +132,7 @@ function ActivityList({
         ))}
       </ul>
       <Button variant="link" size="xs" className="mt-2 h-auto w-full p-0" asChild>
-        <Link to="/projects">查看全部 →</Link>
+        <Link to="/projects">{t("activity.viewAll")}</Link>
       </Button>
     </>
   );

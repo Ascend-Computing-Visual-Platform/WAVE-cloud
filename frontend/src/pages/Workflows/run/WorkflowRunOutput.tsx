@@ -43,7 +43,7 @@ export function WorkflowRunOutput({
 
       {showVizHint ? (
         <div className="flex shrink-0 items-center gap-2 bg-primary/10 px-4 py-2">
-          <i className="far fa-vector-square text-primary" aria-hidden />
+          <i className="fas fa-vector-square text-primary" aria-hidden />
           <span className="flex-1 text-sm text-foreground">{t("tryVisualizationBlock")}</span>
           <button
             type="button"

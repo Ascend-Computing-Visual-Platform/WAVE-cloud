@@ -126,17 +126,17 @@ export function WorkflowListCard({
     e.preventDefault();
     e.stopPropagation();
     setIsStarred((v) => !v);
-    toast.success(isStarred ? "已取消收藏" : `已收藏 "${workflow.name}"`);
+    toast.success(isStarred ? t("listCard.unstarred") : t("listCard.starred", { name: workflow.name }));
   }
 
   async function handleDelete() {
-    if (!window.confirm(`确定删除工作流「${workflow.name}」？`)) return;
+    if (!window.confirm(t("listCard.deleteConfirm", { name: workflow.name }))) return;
     try {
       await deleteWorkflow(workflow.url_slug);
-      toast.success("工作流已删除");
+      toast.success(t("listCard.deleted"));
       onDeleted?.(workflow.id);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败");
+      toast.error(err instanceof Error ? err.message : t("listCard.deleteFailed"));
     }
   }
 
@@ -153,7 +153,7 @@ export function WorkflowListCard({
       <Link
         to={href}
         className="absolute inset-0 z-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`打开工作流 ${workflow.name}`}
+        aria-label={t("listCard.openWorkflowAria", { name: workflow.name })}
       />
 
       {/* 左上角：悬停或已选时显示，用于批量选择 */}
@@ -165,7 +165,7 @@ export function WorkflowListCard({
         <Checkbox
           checked={selected}
           onCheckedChange={() => onToggleSelect?.(workflow.id)}
-          aria-label={selected ? "取消选择工作流" : "选择工作流"}
+          aria-label={selected ? t("listCard.deselectWorkflowAria") : t("listCard.selectWorkflowAria")}
         />
       </div>
 
@@ -179,7 +179,7 @@ export function WorkflowListCard({
             "size-7 rounded-full bg-card/90 shadow-none",
             isStarred ? "text-yellow-500" : "text-muted-foreground",
           )}
-          aria-label={isStarred ? "取消收藏" : "收藏"}
+          aria-label={isStarred ? t("listCard.unstarAria") : t("listCard.starAria")}
           onClick={handleStar}
         >
           <i className={isStarred ? "fas fa-star" : "far fa-star"} aria-hidden />
