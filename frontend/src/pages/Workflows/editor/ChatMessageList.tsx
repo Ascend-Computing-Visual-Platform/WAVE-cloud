@@ -27,7 +27,7 @@ function LennyTalking({ className }: { className?: string }) {
         )}
         style={{ animationDuration: "1.5s" }}
       >
-        <i className="far fa-sparkles text-xs" aria-hidden />
+        <i className="fas fa-wand-magic text-xs" aria-hidden />
       </span>
     );
   }

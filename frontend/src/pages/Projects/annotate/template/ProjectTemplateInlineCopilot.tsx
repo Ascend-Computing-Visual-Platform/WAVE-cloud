@@ -247,7 +247,7 @@ export function ProjectTemplateInlineCopilot({
           onPointerDown={(e) => startDrag("move", e)}
         >
           <i className="far fa-grip-dots-vertical text-[10px] text-muted-foreground" aria-hidden />
-          <i className="far fa-sparkles text-[10px] text-muted-foreground" aria-hidden />
+          <i className="fas fa-wand-magic text-[10px] text-muted-foreground" aria-hidden />
           <span>WAVE Copilot</span>
           <span className="tpl-inline-copilot__hint">{t("tips.templateCopilotShortcut")}</span>
         </div>

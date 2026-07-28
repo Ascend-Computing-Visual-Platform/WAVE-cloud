@@ -322,7 +322,7 @@ export function ProjectTemplateCodeEditor({
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition-colors hover:bg-muted hover:text-foreground"
             onClick={handleOpenCopilot}
           >
-            <i className="far fa-sparkles text-[9px]" aria-hidden />
+            <i className="fas fa-wand-magic text-[9px]" aria-hidden />
             Ctrl+K Copilot
           </button>
         </div>

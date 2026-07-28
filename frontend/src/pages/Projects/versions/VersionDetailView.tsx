@@ -253,6 +253,12 @@ export function VersionDetailView({
                 </div>
               }
             />
+            <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
+              <Link to={imagesHref}>
+                {t("versionDetail.viewAllImages")}
+                <i className="far fa-arrow-right" aria-hidden />
+              </Link>
+            </Button>
           </div>
         )}
 

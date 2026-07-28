@@ -23,5 +23,9 @@
   "openMenu": "打开菜单",
   "closeMenu": "关闭菜单",
   "menu": "菜单",
-  "user": "用户"
+  "user": "用户",
+  "home": {
+    "tryPublicModels": "试用公开模型",
+    "useOwnData": "使用自有数据"
+  }
 }

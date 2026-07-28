@@ -20,7 +20,7 @@ export const PROJECT_TYPES: ProjectTypeDef[] = [
     label: "Object Detection",
     description: "Identify objects and their positions with bounding boxes.",
     chips: [
-      { icon: "far fa-draw-square", label: "Bounding Boxes" },
+      { icon: "far fa-square", label: "Bounding Boxes" },
       { icon: "far fa-hashtag", label: "Counts" },
       { icon: "far fa-route", label: "Tracking" },
     ],

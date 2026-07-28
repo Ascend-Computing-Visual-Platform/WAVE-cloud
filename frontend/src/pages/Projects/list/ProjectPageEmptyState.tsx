@@ -83,7 +83,7 @@ export function ProjectPageEmptyState({
                     className="gap-2 rounded-[var(--radius-full)]"
                     onClick={() => { void navigate("/copilot"); }}
                   >
-                    <i className="far fa-sparkles" aria-hidden />
+                    <i className="fas fa-wand-magic" aria-hidden />
                     {t("empty.askCopilot")}
                   </Button>
                 </div>

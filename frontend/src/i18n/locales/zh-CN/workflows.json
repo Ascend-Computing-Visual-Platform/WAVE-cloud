@@ -375,15 +375,15 @@
     "remove": "删除",
     "outputsHelp": "下游步骤可通过这些引用使用工作流输入。",
     "types": {
-      "image": "Image",
-      "videoMetadata": "Video Metadata",
-      "parameter": "Parameter"
+      "image": "图像",
+      "videoMetadata": "视频元数据",
+      "parameter": "参数"
     },
     "paramTypes": {
       "string": "string",
       "number": "number",
       "boolean": "boolean",
-      "json": "JSON object"
+      "json": "JSON 对象"
     }
   },
   "listPage": {
@@ -444,6 +444,18 @@
     "closeJsonPanel": "关闭 JSON 面板",
     "resizePanel": "调整面板大小",
     "close": "关闭"
+  },
+  "listCard": {
+    "starred": "已收藏 \"{{name}}\"",
+    "unstarred": "已取消收藏",
+    "openWorkflowAria": "打开工作流 {{name}}",
+    "selectWorkflowAria": "选择工作流",
+    "deselectWorkflowAria": "取消选择工作流",
+    "starAria": "收藏",
+    "unstarAria": "取消收藏",
+    "deleteConfirm": "确定删除工作流「{{name}}」？",
+    "deleted": "工作流已删除",
+    "deleteFailed": "删除失败"
   },
   "discardChanges": {
     "title": "放弃未保存的更改？",
