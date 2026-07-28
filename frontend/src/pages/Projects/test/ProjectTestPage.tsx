@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -234,10 +235,12 @@ export function ProjectTestPage() {
 
               {/* Quick actions */}
               <div className="flex flex-row lg:flex-col gap-2">
-                <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start">
+                <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start"
+                  onClick={() => toast.info("摄像头预览功能开发中")}>
                   <i className="far fa-webcam text-sm" />摄像头
                 </Button>
-                <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start">
+                <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start"
+                  onClick={() => toast.info("本地设备推理功能开发中")}>
                   <i className="far fa-code text-sm" />本地设备
                 </Button>
               </div>
