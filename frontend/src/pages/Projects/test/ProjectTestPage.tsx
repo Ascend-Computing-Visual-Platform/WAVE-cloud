@@ -354,7 +354,7 @@ export function ProjectTestPage() {
               <div className="rounded-[28px] bg-[var(--surface-container-highest)] p-5 flex-1 flex flex-col min-h-[120px]">
                 <h3 className="text-sm font-semibold text-foreground mb-3">输出</h3>
                 <ScrollAreaFill className="flex-1 min-h-0">
-                  <pre className="text-[11px] font-mono text-muted-foreground whitespace-pre-wrap break-all">{`{
+                  <pre className="text-[11px] font-mono text-muted-foreground whitespace-pre-wrap break-all bg-[var(--surface-container-highest)] rounded-xl p-3">{`{
   "predictions": [],
   "image": { "width": 525, "height": 700 },
   "model": "${modelName}"
