@@ -45,15 +45,15 @@ export function WorkflowCanvasToolbar({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="relative bg-destructive/15 text-destructive hover:bg-destructive/25"
+                className="bg-destructive/15 text-destructive hover:bg-destructive/25"
                 aria-label={t("validationIssues", { count: issueCount })}
                 onClick={() => toast.info(t("issuesToFix", { count: issueCount }))}
               >
                 <i className="far fa-exclamation-triangle text-sm text-destructive" aria-hidden />
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-                  {issueCount}
-                </span>
               </Button>
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground pointer-events-none">
+                {issueCount}
+              </span>
             </div>
           ) : null}
           <div className="flex items-center gap-2">
