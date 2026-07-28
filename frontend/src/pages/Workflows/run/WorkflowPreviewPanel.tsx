@@ -26,41 +26,22 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
   const canRun = Boolean(selectedFile || previewUrl || url.trim());
 
   return (
-    <div
-      className="workflow-preview-bg flex h-full min-h-0 flex-1 flex-col overflow-hidden"
-      style={{ padding: "clamp(0.75rem, 2vw, 1.5rem)" }}
-    >
-      <div
-        className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[804px] flex-1 flex-col items-stretch"
-        style={{ gap: "clamp(1rem, 2vw, 1.5rem)" }}
-      >
+    <div className="workflow-preview-bg flex h-full min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-6">
+      <div className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[804px] flex-1 flex-col items-stretch gap-4 sm:gap-6">
         <div className="flex w-full max-w-lg shrink-0 flex-col items-center text-center">
-          <div className="chip text purple mb-2 sm:mb-3">{workflowTitle}</div>
-          <h2
-            className="bg-gradient-to-b from-gray-900 to-gray-700 bg-clip-text font-semibold tracking-tight text-transparent dark:from-gray-100 dark:to-gray-300"
-            style={{
-              fontSize: "clamp(1.25rem, 0.65rem + 2vw, 1.875rem)",
-              lineHeight: 1.2,
-            }}
-          >
+          <div className="mb-2 inline-flex items-center rounded-full bg-[var(--surface-container-high)] px-2.5 py-0.5 text-xs font-medium text-muted-foreground sm:mb-3">
+            {workflowTitle}
+          </div>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">
             {t("testYourWorkflow")}
           </h2>
-          <p
-            className="mt-2 max-w-md text-pretty text-gray-600 dark:text-muted-foreground"
-            style={{
-              fontSize: "clamp(0.875rem, 0.7rem + 1vw, 1.0625rem)",
-              lineHeight: 1.55,
-            }}
-          >
+          <p className="mt-1 max-w-md text-pretty text-sm text-muted-foreground">
             {t("uploadToTest")}
           </p>
         </div>
 
-        <div
-          className="flex min-h-0 w-full min-w-0 flex-1 flex-col self-stretch"
-          style={{ gap: "clamp(1.25rem, 2.5vw, 2.25rem)" }}
-        >
-          <div className="workflow-preview-glass flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 p-[clamp(0.875rem,2vw,1.375rem)] shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_12px_40px_-12px_rgba(91,33,182,0.18)] ring-1 ring-violet-950/5 backdrop-blur-md dark:border-border/80 dark:bg-card/90 dark:shadow-none dark:ring-border">
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col self-stretch gap-5 sm:gap-8">
+          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4 shadow-none sm:p-5">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
                   <div className="relative flex min-h-0 flex-1 flex-col">
                     <button
@@ -172,10 +153,10 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                   type="button"
                   disabled={running || !canRun}
                   className={cn(
-                    "flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-600 to-violet-700 px-4 py-3.5 text-base font-semibold text-white shadow-md shadow-violet-600/25 ring-1 ring-violet-500/30 transition-all md:py-3 md:text-sm",
+                    "flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3.5 text-base font-semibold text-white shadow-sm transition-all md:py-3 md:text-sm",
                     running || !canRun
                       ? "cursor-not-allowed opacity-45"
-                      : "hover:from-violet-500 hover:to-violet-600 active:scale-[0.99]",
+                      : "hover:bg-violet-500 active:scale-[0.99]",
                   )}
                   onClick={() => void handleRun()}
                 >
