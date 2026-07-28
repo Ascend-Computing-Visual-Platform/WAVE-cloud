@@ -90,7 +90,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {DEPLOY_TYPE_CARDS.map((item) => (
           <div key={item.titleKey} role="button" tabIndex={0}
-            className="cursor-pointer rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-4 shadow-none transition-colors hover:border-white/[0.12]"
+            className="cursor-pointer rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-4 shadow-none transition-all hover:border-white/[0.12] hover:bg-[var(--state-hover)]"
             onClick={() => onNavigateTab(item.tab)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onNavigateTab(item.tab); }}
           >
@@ -102,6 +102,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
                 <div className="text-sm font-semibold text-foreground">{t(item.titleKey)}</div>
                 <p className="mt-1 text-xs text-muted-foreground">{t(item.descriptionKey)}</p>
               </div>
+              <i className="far fa-arrow-right shrink-0 mt-1 text-sm text-muted-foreground" aria-hidden />
             </div>
           </div>
         ))}
