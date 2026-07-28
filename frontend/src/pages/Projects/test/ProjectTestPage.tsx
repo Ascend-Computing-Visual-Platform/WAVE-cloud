@@ -202,7 +202,7 @@ export function ProjectTestPage() {
           </div>
 
           {/* ── Body: preview + side panel ── */}
-          <div className="flex flex-col lg:flex-row gap-4">
+          <div className="flex flex-1 min-h-0 flex-col lg:flex-row gap-4">
 
             {/* ── Left sidebar (compact) ── */}
             <div className="flex flex-row lg:flex-col gap-3 lg:w-48 xl:w-56 shrink-0 order-2 lg:order-1">
