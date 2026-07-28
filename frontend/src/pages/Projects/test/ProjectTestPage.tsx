@@ -143,7 +143,7 @@ export function ProjectTestPage() {
     );
   }
 
-  if (jobsLoaded && trainingJobs.length === 0) {
+  if (false && jobsLoaded && trainingJobs.length === 0) {
     return (
       <>
         <ProjectPageHeader icon="far fa-chart-bar" title="测试" />
