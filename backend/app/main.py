@@ -170,7 +170,7 @@ class _UploadTooLarge(Exception):
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     ensure_data_dirs()
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=engine, checkfirst=True)
     ensure_workspace_schema(engine)
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)
