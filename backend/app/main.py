@@ -167,10 +167,25 @@ class _UploadTooLarge(Exception):
     pass
 
 
+def _create_base_tables(engine) -> None:
+    """Create all Base.metadata tables atomically using IF NOT EXISTS.
+
+    SQLAlchemy's create_all(checkfirst=True) has a TOCTOU race with multiple
+    gunicorn workers — the SELECT check and CREATE are not atomic.  SQLite's
+    native ``CREATE TABLE IF NOT EXISTS`` is atomic, so we use raw DDL here.
+    """
+    from sqlalchemy.schema import CreateTable
+
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            ddl = str(CreateTable(table, if_not_exists=True).compile(engine))
+            conn.execute(text(ddl))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     ensure_data_dirs()
-    Base.metadata.create_all(bind=engine, checkfirst=True)
+    _create_base_tables(engine)
     ensure_workspace_schema(engine)
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)

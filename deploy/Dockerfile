@@ -82,4 +82,5 @@ EXPOSE 5000
 # 生产环境使用 Gunicorn + UvicornWorker
 # Workers: 4 handles concurrent requests; for CPU-bound scaling adjust based on cores.
 # NOTE: multi-worker deployments require Redis-backed rate limiting (see middleware.py).
+# --preload ensures table creation (lifespan) runs once in the master before workers fork.
 CMD ["gunicorn", "app.main:asgi_app", "--bind", "0.0.0.0:5000", "--workers", "4", "--worker-class", "uvicorn.workers.UvicornWorker", "--timeout", "120"]
