@@ -83,7 +83,7 @@ export function ProjectPageEmptyState({
                     className="gap-2 rounded-[var(--radius-full)]"
                     onClick={() => { void navigate("/copilot"); }}
                   >
-                    <i className="far fa-sparkles" aria-hidden />
+                    <svg class="inline-block "" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.8a1 1 0 001.3.6l5.8-1.9-1.9 5.8a1 1 0 00.6 1.3l5.8 1.9-5.8 1.9a1 1 0 00-.6 1.3l1.9 5.8-5.8-1.9a1 1 0 00-1.3.6L12 21l-1.9-5.8a1 1 0 00-1.3-.6l-5.8 1.9 1.9-5.8a1 1 0 00-.6-1.3l-5.8-1.9 5.8-1.9a1 1 0 00.6-1.3L5.3 3l5.8 1.9a1 1 0 001.3-.6L12 3z"/></svg>
                     {t("empty.askCopilot")}
                   </Button>
                 </div>

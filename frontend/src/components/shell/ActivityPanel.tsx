@@ -117,7 +117,7 @@ function ActivityList({
               <i
                 className={cn(
                   "far fa-fw size-4 shrink-0 text-muted-foreground",
-                  item.type === "copilot" ? "fa-sparkles" : "fa-list-check",
+                  item.type === "copilot" ? "fa-robot" : "fa-list-check",
                 )}
                 aria-hidden
               />
