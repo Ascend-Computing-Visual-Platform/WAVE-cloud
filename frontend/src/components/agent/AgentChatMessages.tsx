@@ -130,7 +130,7 @@ export function AgentChatMessages({
 
           {session?.job_id && (
             <div className="rounded-lg bg-background p-4 text-sm shadow-none">
-              <div className="font-medium text-foreground">关联训练任务</div>
+              <div className="font-medium text-foreground">{t("associatedTrainingJob")}</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
             </div>
           )}

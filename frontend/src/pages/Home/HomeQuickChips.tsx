@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { EXAMPLE_SOLUTIONS } from "./exampleSolutions";
 
@@ -6,10 +7,11 @@ export function HomeQuickChips({
   onSuggestionSelect,
   disabled,
 }: {
-  /** 选中后提交到 Agent（Copilot 会话） */
   onSuggestionSelect?: (prompt: string) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("nav");
+
   if (onSuggestionSelect) {
     return (
       <div className="flex flex-wrap justify-center gap-2">
@@ -36,13 +38,13 @@ export function HomeQuickChips({
       <Button variant="outline" size="xs" className="px-3" asChild>
         <Link to="/universe">
           <i className="fas fa-wand-magic-sparkles scale-90" />
-          试用公开模型
+          {t("home.tryPublicModels")}
         </Link>
       </Button>
       <Button variant="outline" size="xs" className="px-3" asChild>
         <Link to="/projects">
           <i className="fas fa-wand-magic-sparkles scale-90" />
-          使用自有数据
+          {t("home.useOwnData")}
         </Link>
       </Button>
     </div>

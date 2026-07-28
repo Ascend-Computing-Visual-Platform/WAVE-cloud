@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,6 +45,7 @@ function MetricGauge({ label, value, color }: { label: string; value: number; co
 /* ── Page ── */
 
 export function ProjectTestPage() {
+  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
   const ws = search.get("workspace") ?? "";
@@ -129,16 +131,16 @@ export function ProjectTestPage() {
   if (jobsLoaded && trainingJobs.length === 0) {
     return (
       <>
-        <ProjectPageHeader icon="far fa-chart-bar" title="测试" />
+        <ProjectPageHeader icon="far fa-chart-bar" title={t("test.title")} />
         <ProjectEmptyState
           variant="hero"
           iconClassName="far fa-chart-bar"
-          title="暂无已训练模型"
-          description="训练完成后可在此页面测试和部署模型。请先前往训练页面训练一个模型。"
+          title={t("test.emptyTitle")}
+          description={t("test.emptyDescription")}
           actions={
             <Button size="toolbar" className="gap-2" asChild>
               <Link to={`/projects/${projectSlug}/train?workspace=${ws}`}>
-                <i className="far fa-bolt" aria-hidden />前往训练
+                <i className="far fa-bolt" aria-hidden />{t("test.goToTrain")}
               </Link>
             </Button>
           }
@@ -150,7 +152,7 @@ export function ProjectTestPage() {
   /* ── Main ── */
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--surface-container-lowest)]">
-      <ProjectPageHeader icon="far fa-chart-bar" title="测试" />
+      <ProjectPageHeader icon="far fa-chart-bar" title={t("test.title")} />
 
       <ScrollAreaFill>
         <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -158,11 +160,11 @@ export function ProjectTestPage() {
           {/* ── Model selector bar ── */}
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-              <label className="text-xs font-medium text-muted-foreground">选择模型</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("test.selectModel")}</label>
               <M3Select
                 value={selectedModelId}
                 onValueChange={setSelectedModelId}
-                placeholder={jobsLoading ? "加载中..." : "选择已训练的模型..."}
+                placeholder={jobsLoading ? t("test.loadingModels") : t("test.selectTrainedModel")}
                 options={jobsLoading ? [] : trainingJobs.map((j) => ({ value: j.id, label: j.name }))}
               />
             </div>
@@ -170,7 +172,7 @@ export function ProjectTestPage() {
               <div className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{project?.name ?? projectSlug}</span>
                 <span className="mx-2">·</span>
-                <span>{dataset.serverImageTotal ?? dataset.images.length} 张图片</span>
+                <span>{t("test.imageCount", { count: dataset.serverImageTotal ?? dataset.images.length })}</span>
               </div>
             </div>
           </div>
@@ -180,23 +182,23 @@ export function ProjectTestPage() {
             <div className="flex flex-col lg:flex-row lg:items-center gap-5">
               <div className="flex flex-col gap-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span className="text-muted-foreground">模型</span>
+                  <span className="text-muted-foreground">{t("test.model")}</span>
                   <span className="font-medium text-foreground">{modelName}</span>
                   <span className="rounded-full bg-[var(--surface-container-high)] px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                    {selectedJob?.mode === "cloud" ? "云端训练" : "本地训练"}
+                    {selectedJob?.mode === "cloud" ? t("test.cloudTraining") : t("test.localTraining")}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span className="text-muted-foreground">类型</span>
+                  <span className="text-muted-foreground">{t("test.type")}</span>
                   <span className="text-foreground">Roboflow RF-DETR Object Detection (Small)</span>
                 </div>
               </div>
 
               <div className="flex flex-row flex-wrap items-center gap-6 px-4 py-3 rounded-2xl bg-[var(--surface-container-high)]">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">指标</span>
-                <MetricGauge label="mAP@50" value={metrics.mAP50} color="var(--primary)" />
-                <MetricGauge label="Precision" value={metrics.precision} color="#38bdf8" />
-                <MetricGauge label="Recall" value={metrics.recall} color="#fbbf24" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("test.metrics")}</span>
+                <MetricGauge label={t("test.mAP50")} value={metrics.mAP50} color="var(--primary)" />
+                <MetricGauge label={t("test.precision")} value={metrics.precision} color="#38bdf8" />
+                <MetricGauge label={t("test.recall")} value={metrics.recall} color="#fbbf24" />
               </div>
             </div>
           </div>
@@ -209,7 +211,7 @@ export function ProjectTestPage() {
               {/* Sample images */}
               {testImages.length > 0 && (
                 <div className="flex lg:flex-col gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hidden lg:block">测试样本</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hidden lg:block">{t("test.testSamples")}</span>
                   {testImages.map((img) => (
                     <button
                       key={img.id}
@@ -236,12 +238,12 @@ export function ProjectTestPage() {
               {/* Quick actions */}
               <div className="flex flex-row lg:flex-col gap-2">
                 <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start"
-                  onClick={() => toast.info("摄像头预览功能开发中")}>
-                  <i className="far fa-webcam text-sm" />摄像头
+                  onClick={() => toast.info(t("test.webcamWIP"))}>
+                  <i className="far fa-webcam text-sm" />{t("test.webcam")}
                 </Button>
                 <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start"
-                  onClick={() => toast.info("本地设备推理功能开发中")}>
-                  <i className="far fa-code text-sm" />本地设备
+                  onClick={() => toast.info(t("test.localDeviceWIP"))}>
+                  <i className="far fa-code text-sm" />{t("test.localDevice")}
                 </Button>
               </div>
 
@@ -249,7 +251,7 @@ export function ProjectTestPage() {
                 to={`/projects/${projectSlug}/dataset?workspace=${ws}`}
                 className="text-[11px] text-primary hover:underline mt-auto hidden lg:block"
               >
-                查看测试集 →
+                {t("test.viewTestSet")}
               </Link>
             </div>
 
@@ -262,7 +264,7 @@ export function ProjectTestPage() {
                 {hasImage ? (
                   <img
                     src={activeImageUrl}
-                    alt="Inference"
+                    alt={t("test.title")}
                     className="absolute inset-0 size-full object-contain"
                   />
                 ) : (
@@ -271,19 +273,19 @@ export function ProjectTestPage() {
                       <i className="far fa-image text-2xl" />
                     </div>
                     <div>
-                      <h3 className="text-base font-semibold text-foreground">准备测试</h3>
+                      <h3 className="text-base font-semibold text-foreground">{t("test.readyToTest")}</h3>
                       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                        上传图片、粘贴 URL 或使用摄像头来测试模型效果
+                        {t("test.readyToTestHint")}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 justify-center">
                       <Button variant="default" size="sm" className="gap-1.5">
-                        <i className="far fa-upload text-sm" />选择文件
+                        <i className="far fa-upload text-sm" />{t("test.chooseFile")}
                       </Button>
                       <form onSubmit={(e) => { e.preventDefault(); const inp = e.currentTarget.querySelector("input"); if (inp?.value) setActiveImageUrl(inp.value); }}>
                         <div className="flex gap-2">
-                          <Input placeholder="粘贴图片 URL..." className="h-9 w-48 text-xs" />
-                          <Button type="submit" variant="outline" size="sm">加载</Button>
+                          <Input placeholder={t("test.pasteImageUrl")} className="h-9 w-48 text-xs" />
+                          <Button type="submit" variant="outline" size="sm">{t("test.load")}</Button>
                         </div>
                       </form>
                     </div>
@@ -292,7 +294,7 @@ export function ProjectTestPage() {
 
                 {hasImage && (
                   <div className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 font-mono text-xs text-white/80">
-                    0 个对象
+                    {t("test.objectCount", { count: 0 })}
                   </div>
                 )}
               </div>
@@ -301,13 +303,13 @@ export function ProjectTestPage() {
             {/* ── Right panel ── */}
             <div className="flex flex-col gap-5 lg:w-56 xl:w-64 shrink-0 order-3">
               <div className="rounded-[28px] bg-[var(--surface-container)] p-5">
-                <h3 className="text-sm font-semibold text-foreground mb-4">可视化参数</h3>
+                <h3 className="text-sm font-semibold text-foreground mb-4">{t("test.visualizationParams")}</h3>
 
                 <div className="flex flex-col gap-4">
                   {/* Confidence slider */}
                   <div>
                     <label className="flex justify-between text-xs mb-1.5">
-                      <span className="text-muted-foreground">置信度阈值</span>
+                      <span className="text-muted-foreground">{t("test.confidenceThreshold")}</span>
                       <span className="font-mono font-medium text-foreground">{confidence}%</span>
                     </label>
                     <input
@@ -319,7 +321,7 @@ export function ProjectTestPage() {
                   {/* Opacity slider */}
                   <div>
                     <label className="flex justify-between text-xs mb-1.5">
-                      <span className="text-muted-foreground">不透明度</span>
+                      <span className="text-muted-foreground">{t("test.opacity")}</span>
                       <span className="font-mono font-medium text-foreground">{opacity}%</span>
                     </label>
                     <input type="range" className="w-full accent-primary" min={1} max={99}
@@ -329,15 +331,15 @@ export function ProjectTestPage() {
 
                   {/* Label display */}
                   <div>
-                    <label className="text-xs text-muted-foreground mb-1.5 block">标签显示</label>
+                    <label className="text-xs text-muted-foreground mb-1.5 block">{t("test.labelDisplay")}</label>
                     <M3Select
                       value={labelMode}
                       onValueChange={setLabelMode}
                       options={[
-                        { value: "predictions", label: "显示置信度" },
-                        { value: "predictions-with-labels", label: "显示标签" },
-                        { value: "boxes", label: "仅边框" },
-                        { value: "censor", label: "隐藏检测" },
+                        { value: "predictions", label: t("test.showConfidence") },
+                        { value: "predictions-with-labels", label: t("test.showLabels") },
+                        { value: "boxes", label: t("test.boxesOnly") },
+                        { value: "censor", label: t("test.hideDetections") },
                       ]}
                     />
                   </div>
@@ -345,14 +347,14 @@ export function ProjectTestPage() {
                   {/* Show ground truth */}
                   <label className="flex items-center gap-2 cursor-pointer">
                     <Checkbox id="showGroundTruth" />
-                    <span className="text-xs text-foreground">显示真值标注</span>
+                    <span className="text-xs text-foreground">{t("test.showGroundTruth")}</span>
                   </label>
                 </div>
               </div>
 
               {/* JSON output */}
               <div className="rounded-[28px] border border-white/[0.06] bg-[var(--surface-container)] p-5 flex-1 flex flex-col min-h-[120px]">
-                <h3 className="text-sm font-semibold text-foreground mb-3">输出</h3>
+                <h3 className="text-sm font-semibold text-foreground mb-3">{t("test.output")}</h3>
                 <ScrollAreaFill className="flex-1 min-h-0 rounded-xl bg-[var(--surface-container-high)] overflow-auto">
                   <pre className="text-[11px] font-mono text-foreground whitespace-pre-wrap break-all p-3">{`{
   "predictions": [],

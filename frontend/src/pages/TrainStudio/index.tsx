@@ -485,11 +485,11 @@ export function TrainStudioPanel({
 
   async function createJobFromSpec() {
     if (!selectedProviderReady) {
-      setError("当前算力供应商的真实训练配置未就绪，请先处理“真实接入状态”中的缺失项。");
+      setError(t("providerNotReady"));
       return;
     }
     if (computeSession && !TERMINAL_JOB_STATUSES.has(computeSession.status)) {
-      setError("当前已有运行中的算力会话，请先等待完成或停止后再创建。");
+      setError(t("sessionAlreadyRunning"));
       return;
     }
     setBusy("create-job");
@@ -531,11 +531,11 @@ export function TrainStudioPanel({
 
   async function startComputeSession() {
     if (!selectedProviderReady) {
-      setError("当前算力供应商的真实训练配置未就绪，请先处理“真实接入状态”中的缺失项。");
+      setError(t("providerNotReady"));
       return;
     }
     if (computeSession && !TERMINAL_JOB_STATUSES.has(computeSession.status)) {
-      setError("当前已有运行中的算力会话，请先等待完成或停止后再创建。");
+      setError(t("sessionAlreadyRunning"));
       return;
     }
     setBusy("start-compute");
@@ -562,7 +562,7 @@ export function TrainStudioPanel({
 
   async function createComputeSessionForSpec(spec: TaskSpecPayload, jobId: string) {
     if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
-      throw new Error("AutoDL 真实训练尚未就绪，请先完成页面“真实接入状态”列出的配置。");
+      throw new Error(t("autodlNotReady"));
     }
     const quote = await quoteCompute(
       spec,
@@ -574,23 +574,26 @@ export function TrainStudioPanel({
     setWarnings(quote.warnings);
     if (!quote.selected_sku) return;
     if (form.marketProvider === "autodl" && quote.enough_balance === false) {
-      throw new Error("授权 AutoDL 账号真实余额不足，无法创建实例。");
+      throw new Error(t("autodlBalanceInsufficient"));
     }
     if (
       form.marketProvider === "autodl" &&
       !window.confirm(
-        `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
-          `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
-          "实际费用以 AutoDL 账单为准，是否继续？",
+        t("confirmAutodlCreate", {
+          chip: computeChipLabel(form.marketProvider, form.computeChip),
+          cost: formatCny(quote.estimated_cost_cents),
+          hours: String(quote.max_hours),
+        }),
       )
     ) return;
     if (
       form.marketProvider === "huawei_cloud" &&
       !window.confirm(
-        `将创建真实华为云 ModelArts ${computeChipLabel(form.marketProvider, form.computeChip)} 训练任务，` +
-          `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
-          `${(huaweiWallet?.available_milli_cny ?? 0) <= 0 ? "BSS 当前显示可用余额为 0，后付费、资源包或企业授信可能未计入；" : ""}` +
-          "实际可创建性和费用以华为云 ModelArts 返回及账单为准，是否继续？",
+        t("confirmHuaweiCreate", {
+          chip: computeChipLabel(form.marketProvider, form.computeChip),
+          cost: formatCny(quote.estimated_cost_cents),
+          hours: String(quote.max_hours),
+        }),
       )
     ) return;
 
@@ -614,7 +617,7 @@ export function TrainStudioPanel({
   async function powerOffRealComputeSession() {
     if (!computeSession?.id || !computeSession.instance_id) return;
     const provider = COMPUTE_MARKET_PROVIDER_LABELS[computeSession.provider];
-    if (!window.confirm(`确定关闭 ${provider} 会话 ${computeSession.instance_id} 吗？训练任务可能会被中断。`)) return;
+    if (!window.confirm(t('confirmPowerOff', { provider, instanceId: computeSession.instance_id }))) return;
     setBusy('power-off-compute');
     setError(null);
     try {
@@ -634,7 +637,7 @@ export function TrainStudioPanel({
   async function releaseRealComputeSession() {
     if (!computeSession?.id || !computeSession.instance_id) return;
     const provider = COMPUTE_MARKET_PROVIDER_LABELS[computeSession.provider];
-    if (!window.confirm(`确定释放 ${provider} 会话 ${computeSession.instance_id} 吗？释放后不能恢复。`)) return;
+    if (!window.confirm(t('confirmRelease', { provider, instanceId: computeSession.instance_id }))) return;
     setBusy('release-compute');
     setError(null);
     try {
@@ -753,9 +756,9 @@ export function TrainStudioPanel({
                 <i className="fa-solid fa-terminal" />
                 {busy === "dry-run" ? t("generating") : t("dryRun")}
               </Button>
-              <Button variant="secondary" size="default" onClick={() => setPreviewOpen(true)}>
+                <Button variant="secondary" size="default" onClick={() => setPreviewOpen(true)}>
                 <i className="fa-solid fa-magnifying-glass" />
-                预览
+                {t("preview")}
               </Button>
               <Button
                 variant="default"
@@ -863,15 +866,15 @@ export function TrainStudioPanel({
                   ) : form.marketProvider === "huawei_cloud" ? (
                     <>
                       <span className="text-muted-foreground">
-                        华为云真实可用余额：{" "}
+                        {t("huaweiRealBalance")}{" "}
                         {huaweiWallet ? formatMilliCny(huaweiWallet.available_milli_cny) : "--"}
                         {huaweiWallet?.bonus_balance_milli_cny
-                          ? ` / 奖励金：${formatMilliCny(huaweiWallet.bonus_balance_milli_cny)}`
+                          ? ` / ${t("huaweiBonus")}：${formatMilliCny(huaweiWallet.bonus_balance_milli_cny)}`
                           : ""}
                       </span>
                       {huaweiWallet && huaweiWallet.debt_milli_cny > 0 ? (
                         <div className="w-full text-xs text-destructive">
-                          当前欠款：{formatMilliCny(huaweiWallet.debt_milli_cny)}
+                          {t("huaweiDebt")}：{formatMilliCny(huaweiWallet.debt_milli_cny)}
                         </div>
                       ) : null}
                       <div className="flex flex-wrap gap-2">
@@ -883,7 +886,7 @@ export function TrainStudioPanel({
                           disabled={busy === "refresh-huawei-wallet"}
                         >
                           <RefreshCw className="size-4" />
-                          {busy === "refresh-huawei-wallet" ? "刷新中" : "刷新余额"}
+                          {busy === "refresh-huawei-wallet" ? t("refreshingBalance") : t("refreshBalance")}
                         </Button>
                         <Button variant="secondary" size="default" asChild>
                           <a
@@ -892,7 +895,7 @@ export function TrainStudioPanel({
                             rel="noreferrer"
                           >
                             <ExternalLink className="size-4" />
-                            前往华为云充值
+                            {t("rechargeAtHuawei")}
                           </a>
                         </Button>
                       </div>
@@ -925,7 +928,7 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
-                  {renderYoloCheck(yoloCheck)}
+                  {renderYoloCheck(yoloCheck, t)}
                 </div>
               </div>
             </Panel>
@@ -1095,7 +1098,7 @@ export function TrainStudioPanel({
                       const unavailable = computeSkus.length > 0 && (!sku || sku.available_count <= 0);
                       return {
                         value: chip,
-                        label: `${computeChipLabel(form.marketProvider, chip)}${unavailable ? " (不可用)" : ""}`,
+                        label: `${computeChipLabel(form.marketProvider, chip)}${unavailable ? t("unavailableSkuSuffix") : ""}`,
                         disabled: unavailable,
                       };
                     })}
@@ -1211,7 +1214,7 @@ export function TrainStudioPanel({
                   ) : (
                     <>
                       <span className="text-muted-foreground">
-                        云平台余额、账单和任务费用由 {COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider]} 管理，请在云控制台查看。
+                        {t("cloudBalanceManaged", { provider: COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider] })}
                       </span>
                       <Button variant="secondary" size="default" asChild>
                         <a
@@ -1224,7 +1227,7 @@ export function TrainStudioPanel({
                           rel="noreferrer"
                         >
                           <i className="fa-solid fa-arrow-up-right-from-square" />
-                          打开云控制台
+                          {t("openCloudConsole")}
                         </a>
                       </Button>
                     </>
@@ -1320,7 +1323,7 @@ export function TrainStudioPanel({
           <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
             <DialogContent className="max-h-[90vh] !w-[70vw] !max-w-[70vw] overflow-x-hidden overflow-y-auto [&>*]:min-w-0">
               <DialogHeader>
-                <DialogTitle>训练预览</DialogTitle>
+                <DialogTitle>{t("trainingPreview")}</DialogTitle>
               </DialogHeader>
               <div className="flex min-w-0 flex-col gap-4">
             <Panel title={t("computeQuotePanel")} icon="fa-server">
@@ -1444,9 +1447,9 @@ export function TrainStudioPanel({
                   {computeTraining ? (
                     <div className="space-y-2 rounded-md border border-[var(--outline-variant)] p-3 text-xs">
                       <div className="grid grid-cols-2 gap-2 text-muted-foreground">
-                        <span>训练阶段</span>
+                        <span>{t("trainingStage")}</span>
                         <span className="text-foreground">{computeTraining.stage ?? "--"}</span>
-                        <span>进度</span>
+                        <span>{t("progress")}</span>
                         <span className="text-foreground">{computeTraining.message ?? "--"}</span>
                       </div>
                       {computeTraining.logTail ? (
@@ -1471,8 +1474,8 @@ export function TrainStudioPanel({
                                     void downloadComputeArtifact(artifact.path!, artifact.name)
                                   }
                                   disabled={busy === `download-artifact:${artifact.path}`}
-                                  aria-label={`下载 ${artifact.name || "训练产物"}`}
-                                  title={`下载 ${artifact.name || "训练产物"}`}
+                                  aria-label={t("downloadArtifactAria", { name: artifact.name || "" })}
+                                  title={t("downloadArtifactAria", { name: artifact.name || "" })}
                                 >
                                   <Download aria-hidden="true" />
                                 </Button>
@@ -1738,23 +1741,23 @@ function renderProviderReadiness(
   if (!status) return `${t("providerReadiness")}: --`;
   const readiness = status.providers[provider];
   if (!readiness) return `${t("providerReadiness")}: --`;
-  const state = readiness.configured ? "已配置" : "未配置";
+  const state = readiness.configured ? t("providerReady") : t("providerMissing");
   return `${t("providerReadiness")}: ${readiness.label} / ${state}`;
 }
 
-function renderYoloCheck(check: YoloDatasetCheck | null) {
+function renderYoloCheck(check: YoloDatasetCheck | null, t: (key: string) => string) {
   if (!check) {
     return (
       <div className="flex items-center gap-3 rounded-md border border-dashed border-[var(--outline-variant)] p-3 text-sm text-muted-foreground">
         <i className="fa-solid fa-list-check text-lg opacity-50" />
-        <span>点击上方"验证 YOLO"按钮，校验数据集目录结构</span>
+        <span>{t("yoloCheckHint")}</span>
       </div>
     );
   }
   return (
     <div className="space-y-2">
       <div className={check.valid ? "font-semibold text-emerald-600" : "font-semibold text-destructive"}>
-        {check.valid ? "YOLO 结构可用" : "YOLO 结构需修复"}
+        {check.valid ? t("yoloCheck.valid") : t("yoloCheck.invalid")}
       </div>
       <div className="text-xs text-muted-foreground">{check.root}</div>
       {check.splits.map((split) => (
