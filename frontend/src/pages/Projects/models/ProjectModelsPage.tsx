@@ -1,10 +1,159 @@
-import { useParams } from "react-router-dom";
-import { ModelsPage } from "@/pages/Models";
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { listModels, presignModelDownload } from "@/api/models";
+import { listJobs } from "@/api/jobs";
+import type { ModelFileItem, JobItem } from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { ProjectPageHeader } from "../shared/ProjectPageHeader";
+import { ProjectEmptyState } from "../shared/ProjectEmptyState";
+import { useResolveProject } from "../shared/useResolveProject";
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "--";
+  return new Date(iso).toLocaleDateString("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 
 export function ProjectModelsPage() {
+  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  // Rendering the global Models page; in the future this should filter
-  // to models belonging to projectSlug and show a project-specific empty state.
-  void projectSlug;
-  return <ModelsPage />;
+  const [search] = useSearchParams();
+  const ws = search.get("workspace") ?? "";
+  const { loading: projectLoading } = useResolveProject(projectSlug);
+
+  const [models, setModels] = useState<ModelFileItem[]>([]);
+  const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!projectSlug) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [allModels, allJobs] = await Promise.all([listModels(), listJobs()]);
+        if (cancelled) return;
+        const projectJobs = allJobs.filter((j) => j.name.includes(projectSlug));
+        const jobModelNames = new Set(projectJobs.map((j) => j.name));
+        setModels(allModels.filter((m) => jobModelNames.has(m.filename) || jobModelNames.has(m.id)));
+        setJobs(projectJobs);
+      } catch { /* ignore */ } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [projectSlug]);
+
+  async function handleDownload(modelId: string) {
+    setDownloading(modelId);
+    try {
+      const { url } = await presignModelDownload(modelId);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch { /* ignore */ } finally { setDownloading(null); }
+  }
+
+  if (projectLoading || !projectSlug) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <Skeleton className="h-64 w-full max-w-3xl" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ProjectPageHeader icon="far fa-diagram-project" title={t("models.title")} />
+      <ScrollAreaFill>
+        <div className="flex flex-col gap-6 p-4 md:p-6">
+          {loading ? (
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : models.length === 0 ? (
+            <ProjectEmptyState
+              variant="hero"
+              iconClassName="far fa-diagram-project"
+              title={t("models.emptyTitle")}
+              description={t("models.emptyDescription")}
+              actions={
+                <Button size="toolbar" className="gap-2" asChild>
+                  <a href={`/projects/${projectSlug}/train?workspace=${ws}`}>
+                    <i className="far fa-bolt" />{t("models.goToTrain")}
+                  </a>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {models.map((model) => {
+                  const relatedJob = jobs.find((j) => j.name === model.filename || j.id === model.id);
+                  return (
+                    <div
+                      key={model.id}
+                      className="rounded-[28px] border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <i className="far fa-microchip text-lg" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="truncate text-sm font-semibold text-foreground">{model.filename}</h3>
+                          <p className="mt-0.5 text-xs text-muted-foreground font-mono">{model.id.slice(0, 12)}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                        <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5">
+                          {model.size_bytes ? formatBytes(model.size_bytes) : t("models.unknownSize")}
+                        </span>
+                        <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5">
+                          {formatDate(model.created_at)}
+                        </span>
+                        {relatedJob && (
+                          <span className={relatedJob.status === "succeeded"
+                            ? "rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-500"
+                            : "rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-500"
+                          }>
+                            {relatedJob.status === "succeeded" ? t("models.trainCompleted") : relatedJob.status}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex gap-2">
+                        <Button
+                          variant="default" size="xs" className="gap-1"
+                          disabled={downloading === model.id}
+                          onClick={() => void handleDownload(model.id)}
+                        >
+                          <i className="far fa-download text-[10px]" />
+                          {downloading === model.id ? t("models.downloading") : t("models.download")}
+                        </Button>
+                        <Button variant="outline" size="xs" className="gap-1" asChild>
+                          <a href={`/projects/${projectSlug}/test?workspace=${ws}&model=${model.id}`}>
+                            <i className="far fa-flask text-[10px]" />
+                            {t("models.test")}
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </ScrollAreaFill>
+    </div>
+  );
 }

@@ -34,7 +34,7 @@
     "noData": "暂无数据",
     "helpBanner": "不确定该选哪种部署方式？",
     "askAgent": "询问 WAVE Agent",
-    "serverlessTitle": "Serverless API",
+    "serverlessTitle": "无服务器 API",
     "serverlessDesc": "GPU 推理，一次 API 调用即可运行所有模型与工作流。",
     "dedicatedTitle": "专属部署",
     "dedicatedDesc": "为你的工作负载提供私有云服务器。",

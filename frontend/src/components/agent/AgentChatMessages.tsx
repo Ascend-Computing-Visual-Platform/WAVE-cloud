@@ -109,7 +109,7 @@ export function AgentChatMessages({
                 className="hidden h-6 w-6 items-center justify-center rounded-full bg-muted text-primary animate-bounce"
                 style={{ animationDuration: "1.5s" }}
               >
-                <i className="far fa-sparkles text-xs" aria-hidden />
+                <i className="fas fa-wand-magic text-xs" aria-hidden />
               </span>
               <span>{t("sniffingBoundingBoxes")}</span>
             </div>
@@ -130,7 +130,7 @@ export function AgentChatMessages({
 
           {session?.job_id && (
             <div className="rounded-lg bg-background p-4 text-sm shadow-none">
-              <div className="font-medium text-foreground">关联训练任务</div>
+              <div className="font-medium text-foreground">{t("associatedTrainingJob")}</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
             </div>
           )}
@@ -181,7 +181,7 @@ export function AgentSimpleChatMessages({
           )}
           {busy && (
             <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground">
-              <i className="far fa-sparkles animate-pulse text-primary" aria-hidden />
+              <i className="fas fa-wand-magic animate-pulse text-primary" aria-hidden />
               <span>{t("generatingTemplate")}</span>
             </div>
           )}
