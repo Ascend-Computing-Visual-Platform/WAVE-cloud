@@ -184,8 +184,41 @@ def test_wave_agent_disabled_applies_to_copilot_compat_alias(
     from app.config import get_settings
 
     get_settings.cache_clear()
-    res = client.get("/api/copilot/sessions", headers=auth_headers)
-    assert res.status_code == 503
+    try:
+        assert (
+            client.get("/api/copilot/sessions", headers=auth_headers).status_code == 503
+        )
+        assert client.get("/api/v1/agent/status").status_code == 503
+        assert (
+            client.get(
+                "/api/v1/agent/tokens?workspace=missing",
+                headers=auth_headers,
+            ).status_code
+            == 503
+        )
+        mcp = client.post(
+            "/api/v1/mcp",
+            headers={
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+                "MCP-Protocol-Version": "2025-06-18",
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "pytest", "version": "1"},
+                },
+            },
+        )
+        assert mcp.status_code == 503
+        assert mcp.json()["error"] == "wave_agent_disabled"
+    finally:
+        monkeypatch.setenv("VELA_ENABLED", "true")
+        get_settings.cache_clear()
 
 
 def test_stream_endpoint(client: TestClient, auth_headers: dict, db: Session) -> None:
@@ -240,7 +273,8 @@ def test_llm_status_endpoint(client: TestClient, auth_headers: dict) -> None:
     body = res.json()
     assert body["ok"] is True
     assert "providers" in body["data"]
-    assert "available" in body["data"]
+    assert body["data"]["connectivity"] == "not_tested"
+    assert "reachable" not in body["data"]
 
 
 def test_llm_test_endpoint_without_config(
@@ -262,3 +296,29 @@ def test_llm_test_endpoint_without_config(
     body = res.json()
     assert body["ok"] is False
     assert body["data"]["ok"] is False
+
+
+def test_agent_and_copilot_compatibility_matrix(
+    client: TestClient,
+    auth_headers: dict,
+) -> None:
+    for prefix in (
+        "/api/agent",
+        "/api/v1/agent",
+        "/api/copilot",
+        "/api/v1/copilot",
+    ):
+        status = client.get(f"{prefix}/status")
+        assert status.status_code == 200, (prefix, status.text)
+        legacy_chat = client.post(
+            f"{prefix}/chat",
+            headers=auth_headers,
+            json={"content": "hello"},
+        )
+        assert legacy_chat.status_code == 410, (prefix, legacy_chat.text)
+
+    # PAT lifecycle is part of the canonical Agent API only.
+    assert client.get("/api/agent/tokens", headers=auth_headers).status_code == 422
+    assert client.get("/api/v1/agent/tokens", headers=auth_headers).status_code == 422
+    assert client.get("/api/copilot/tokens", headers=auth_headers).status_code == 404
+    assert client.get("/api/v1/copilot/tokens", headers=auth_headers).status_code == 404
