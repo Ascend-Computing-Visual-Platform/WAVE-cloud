@@ -157,23 +157,30 @@ WAVE_JOB_SYNC_INTERVAL_SECONDS=30
 ```dotenv
 VELA_ENABLED=true
 VELA_LLM_PROVIDER=deepseek
-VELA_LLM_BASE_URL=
-VELA_LLM_API_KEY=
-VELA_LLM_MODEL=deepseek-v4-flash
+VELA_DEEPSEEK_BASE_URL=https://api.deepseek.com
+VELA_DEEPSEEK_API_KEY=
+VELA_DEEPSEEK_MODEL=deepseek-v4-flash
+VELA_PANGU_ENDPOINT=
+VELA_PANGU_API_KEY=
+VELA_PANGU_MODEL=
+VELA_OPENAI_COMPATIBLE_BASE_URL=
+VELA_OPENAI_COMPATIBLE_API_KEY=
+VELA_OPENAI_COMPATIBLE_MODEL=
 VELA_LLM_TIMEOUT_SECONDS=45
 VELA_PUBLIC_BASE_URL=http://localhost:5000
 VELA_MCP_ALLOWED_HOSTS=["127.0.0.1:*","localhost:*"]
 VELA_MCP_ALLOWED_ORIGINS=["http://127.0.0.1:*","http://localhost:*"]
 ```
 
-- `VELA_LLM_PROVIDER` 支持 `deepseek`、`pangu` 和
-  `openai_compatible`。每个会话可在后端声明的 DeepSeek V4 与盘古模型
-  中选择；Provider/模型组合由 API 校验。
-- DeepSeek 在 Base URL 为空时使用官方兼容地址；盘古和自定义 Provider
-  必须配置兼容的 `/chat/completions` 服务地址。
-- `VELA_LLM_API_KEY` 仅存在服务端。未设置时依次兼容
-  `AGENT_LLM_API_KEY` / `OPENAI_API_KEY`；Base URL 兼容
-  `OPENAI_BASE_URL`。新部署应只使用 `VELA_*`，逐步删除旧变量。
+- `VELA_ENABLED=false` 同时关闭 Agent 会话 API、PAT API 和 MCP。
+- `deepseek` 固定调用官方 Chat Completions 路径，使用独立
+  `VELA_DEEPSEEK_*`；`pangu` 使用部署方填写的完整 MaaS Endpoint 和实际
+  模型/部署 ID；`openai_compatible` 使用独立的 Base URL、Key 和模型。
+- Provider 凭据不交叉回退。旧 `VELA_LLM_*`、`AGENT_LLM_API_KEY`、
+  `OPENAI_API_KEY` 和 `OPENAI_BASE_URL` 只作为
+  `openai_compatible` 的迁移兼容输入。
+- `/llm/status` 只报告配置是否完整，并固定把连通性标为
+  `not_tested`；只有显式调用 `/llm/test` 才会发送真实请求并证明当次连通。
 - `VELA_PUBLIC_BASE_URL` 默认对应仓库后端端口 `5000`。生产必须改为
   HTTPS 公网 origin，并把 MCP Host/Origin 收紧为精确值。
 - `COPILOT_*` API 和配置只保留迁移兼容；产品入口统一为 WAVE Agent。

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 import yaml
 
@@ -44,6 +45,7 @@ def _frontmatter(path: Path) -> dict:
 def validate() -> None:
     codex = _load_json(PLUGIN_ROOT / ".codex-plugin" / "plugin.json")
     claude = _load_json(PLUGIN_ROOT / ".claude-plugin" / "plugin.json")
+    claude_mcp = _load_json(PLUGIN_ROOT / ".claude-plugin" / "mcp.json")
     mcp = _load_json(PLUGIN_ROOT / ".mcp.json")
     marketplace = _load_json(REPO_ROOT / ".agents" / "plugins" / "marketplace.json")
 
@@ -64,15 +66,33 @@ def validate() -> None:
         raise ValueError(f"Codex manifest missing: {', '.join(sorted(missing))}")
     if codex["skills"] != "./skills/" or claude.get("skills") != "./skills/":
         raise ValueError("All plugin manifests must use the same ./skills/ source")
-    if (
-        codex["mcpServers"] != "./.mcp.json"
-        or claude.get("mcpServers") != "./.mcp.json"
-    ):
-        raise ValueError("All plugin manifests must use the same .mcp.json")
-    if not (PLUGIN_ROOT / str(codex["interface"]["composerIcon"])).resolve().is_file():
+    if codex["mcpServers"] != "./.mcp.json":
+        raise ValueError("Codex manifest must point to the official ./.mcp.json")
+    if claude.get("mcpServers") != "./.claude-plugin/mcp.json":
+        raise ValueError("Claude manifest must point to its client-specific MCP file")
+    icon_path = (PLUGIN_ROOT / str(codex["interface"]["composerIcon"])).resolve()
+    if not icon_path.is_file():
         raise ValueError("Codex composer icon does not exist")
-    if set(mcp.get("mcpServers", {})) != {"wave"}:
-        raise ValueError("Expected exactly one WAVE MCP server")
+    icon = ElementTree.parse(icon_path).getroot()
+    width = float(str(icon.get("width", "0")).removesuffix("px"))
+    height = float(str(icon.get("height", "0")).removesuffix("px"))
+    if width < 48 or height < 48:
+        raise ValueError("Codex composer icon must be at least 48x48")
+
+    if set(mcp) != {"wave"}:
+        raise ValueError("Codex MCP config must be a direct one-server map")
+    wave_server = mcp["wave"]
+    if wave_server != {
+        "url": "http://localhost:5000/api/v1/mcp/",
+        "bearer_token_env_var": "WAVE_AGENT_TOKEN",
+        "required": True,
+    }:
+        raise ValueError("Codex MCP config is not the supported Streamable HTTP format")
+    serialized_mcp = json.dumps(mcp)
+    if "Authorization" in serialized_mcp or "Bearer " in serialized_mcp:
+        raise ValueError("Codex MCP config must not contain inline authorization")
+    if set(claude_mcp.get("mcpServers", {})) != {"wave"}:
+        raise ValueError("Claude MCP config must expose exactly one WAVE server")
 
     skill_names: set[str] = set()
     for skill_file in sorted((PLUGIN_ROOT / "skills").glob("*/SKILL.md")):
@@ -104,4 +124,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"WAVE plugin validation failed: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
-    print("WAVE plugin validation passed: 5 Skills, shared manifests, MCP config.")
+    print("WAVE plugin validation passed: 5 Skills, client-specific MCP configs.")

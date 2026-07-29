@@ -21,7 +21,7 @@ Executor 是高风险通用命令组件，不属于 Agent。
 | 能力 | 状态 | 实现边界 |
 |---|---|---|
 | WAVE Agent session / message | 已实现 | 统一会话、消息、前端 `/agent` 与兼容迁移已接入 |
-| WAVE Agent LLM | 已实现配置层 | `VELA_*` 系统配置，支持 DeepSeek V4/盘古选择；真实可用性取决于部署凭据 |
+| WAVE Agent LLM | 已实现配置层 | DeepSeek、盘古和 OpenAI-compatible 凭据隔离；真实可用性只由 `/llm/test` 或线上验收证明 |
 | WAVE Agent proposal | 已实现 | Tier 2 prepare、人类批准、幂等执行和一次性部署 Key |
 | WAVE Agent 工具 | 已实现受控集合 | 15 个固定 schema 工具，共用 Tool Gateway；没有任意执行器 |
 | Executor REST API | 未挂载 | 历史 register/heartbeat/poll/result router 不在 `main.py` 产品路由中 |
@@ -104,9 +104,11 @@ JWT，`executor_auth_token` 没有形成设备专用鉴权契约，HTTP `poll`
 
 | 环境变量 | 当前用途 |
 |---|---|
-| `VELA_ENABLED` | 控制统一 WAVE Agent |
-| `VELA_LLM_*` | 系统级 LLM Provider、Base URL、Key、模型与超时 |
-| `AGENT_LLM_API_KEY` | 仅作为旧部署兼容回退 |
+| `VELA_ENABLED` | 同时控制 Agent API、PAT 和 MCP |
+| `VELA_DEEPSEEK_*` | DeepSeek 官方接口、独立 Key 与模型 |
+| `VELA_PANGU_*` | 完整 MaaS Endpoint、独立 Key、模型/部署 ID 与鉴权格式 |
+| `VELA_OPENAI_COMPATIBLE_*` | 自定义兼容服务 Base URL、Key 与模型 |
+| `AGENT_LLM_API_KEY` | 仅作为 OpenAI-compatible 旧部署兼容回退 |
 | `EXECUTOR_AUTH_TOKEN` | 已声明配置，但当前 REST router 未用于设备鉴权 |
 | `WAVE_EXECUTOR_TOKEN` | 客户端 Bearer token；当前实际需要有效用户 JWT |
 

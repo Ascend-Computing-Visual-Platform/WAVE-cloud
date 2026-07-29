@@ -47,7 +47,7 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 | 项目类别、项目模型与 NAS | 🔴 | `App.tsx` 未注册这些项目级路由；不要仅凭残留文件或侧栏项判定为已交付 |
 | Workflows 编辑器 | 🟡 | 保存、校验、运行和单步调试可用；部分 handler 真实，其余仍为 `_simulated`；DSL 仅覆盖线性子集 |
 | 模型库与 Marketplace | 🟢 | `/models`、`/marketplace` 及对应后端 MVP 已接入 |
-| WAVE Agent | 🟡 | `/agent`、会话历史、Skill、工具状态、Tier 2 审批、DeepSeek V4/盘古选择、PAT、本地插件和 MCP 已接入；Fake Provider 测试不等于真实云验收 |
+| WAVE Agent | 🟡 | `/agent`、会话历史、Skill、Tier 2 原子审批、三类 LLM 配置、PAT、本地插件和 MCP 已接入；`/llm/status` 仅表示配置，当前没有真实 DeepSeek/盘古凭据验收 |
 | Vision Events | 🔴 | PR #83 已删除相关路由与页面；旧文档不得继续列为现有模块 |
 | Deploy / 在线服务 | 🟡 | ONNX CPU 服务真实可用；通用 `/api/deploy/inference` 仍是固定结果占位，端侧/云端统一发布未闭环 |
 | 工作区设置 | 🟡 | account、members、teams、roles、trash、plan、usage、audit-logs、api、datasources 路由已挂载；各页成熟度需分别验收 |
@@ -128,7 +128,7 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 
 ### P0：生产安全与可靠性
 
-1. 将 rate limiter、任务锁和幂等状态迁移到共享存储；确保多 Worker 只启动一个后台调度实例。
+1. 将 rate limiter 和后台任务锁迁移到共享存储；确保多 Worker 只启动一个后台调度实例。
 2. 把云训练/本地训练迁移到可靠队列，补取消、重试、恢复、超时、artifact 校验和失败补偿。
 3. 修复 PAI 的 `ALIYUN_*` 配置映射并完成真实 create/status/log/stop/artifact 验收。
 4. 收紧 Executor：设备身份、短期凭据、命令白名单/签名、容器隔离、审计；在此之前保持关闭。

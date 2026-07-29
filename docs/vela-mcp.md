@@ -10,7 +10,6 @@
 只出现一次，应立刻放入 Agent 主机的安全环境变量或 secret store：
 
 ```text
-WAVE_MCP_URL=http://localhost:5000/api/v1/mcp
 WAVE_AGENT_TOKEN=<创建时显示一次的 wave_pat_...>
 ```
 
@@ -21,9 +20,10 @@ codex plugin marketplace add <WAVE-cloud 仓库绝对路径>
 codex /plugins
 ```
 
-选择 **WAVE Agent**。Claude Code 可读取同一插件目录中的
-`.claude-plugin/plugin.json`；Cursor 或其他客户端可按其界面导入
-`plugins/wave-agent/.mcp.json`。不要把实际 PAT 写入该 JSON、Git、
+选择 **WAVE Agent**。Codex 的 `.mcp.json` 使用官方直接 server map、
+`url` 和 `bearer_token_env_var`，默认连接本机 5000 端口。远程部署需在
+Codex MCP 设置中覆盖安装后的 `wave` URL。Claude Code 使用独立的
+`.claude-plugin/mcp.json`。不要把实际 PAT 写入 JSON、Git、
 终端截图或 PR。
 
 ## 协议与鉴权
@@ -78,7 +78,7 @@ MCP 没有 `proposal_approve`、Shell、Python、Docker 或 Executor 工具。
 
 ## 本地 Smoke Test
 
-自动化 smoke 会用临时数据库和测试 PAT 完成初始化、`tools/list` 和真实
+自动化 smoke 会用临时数据库和测试 PAT 完成初始化、`tools/list` 和实际
 数据库只读 `projects_get`，并确认产生 `source=mcp` 的共享 Gateway
 Trace：
 
@@ -87,6 +87,6 @@ Set-Location backend
 python -m pytest tests/test_wave_mcp.py -q
 ```
 
-真实部署需要把 `VELA_PUBLIC_BASE_URL`、允许的 Host/Origin 和
-`WAVE_MCP_URL` 改为同一个 HTTPS 公网地址。生产域名仍需部署方选择；
+真实部署需要把 `VELA_PUBLIC_BASE_URL`、允许的 Host/Origin 和客户端
+MCP URL 改为同一个 HTTPS 公网地址。生产域名仍需部署方选择；
 不要直接开放默认本地允许列表。
