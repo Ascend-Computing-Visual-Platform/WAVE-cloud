@@ -38,3 +38,4 @@ artifacts/train-runs/
 .codewhale/
 .codeartsdoer/
 .agents/
+.arts/
