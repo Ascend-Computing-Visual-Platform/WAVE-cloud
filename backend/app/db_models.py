@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from app.models import (
     AgentActionProposal,
+    AgentAuditEvent,
     AgentSession,
+    AgentToken,
+    AgentTurnTrace,
     AnnotationTask,
     BillingAccount,
     BillingLedger,
@@ -54,7 +57,10 @@ from app.models import (
 __all__ = [
     "_uuid",
     "AgentActionProposal",
+    "AgentAuditEvent",
     "AgentSession",
+    "AgentToken",
+    "AgentTurnTrace",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",

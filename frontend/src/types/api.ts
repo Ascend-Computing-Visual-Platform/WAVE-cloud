@@ -99,16 +99,35 @@ export type CopilotPendingAction = {
   tool_name: string;
   arguments: Record<string, unknown>;
   risk: string;
+  risk_tier: number;
   summary: string;
   decision: string;
   comment?: string | null;
+  request_source?: "builtin" | "mcp" | "rest" | "legacy_agent";
+  approval_required?: boolean;
   created_at?: string | null;
+};
+
+export type AgentResourceLink = {
+  kind: string;
+  id: string;
+  label: string;
+  url: string;
 };
 
 export type CopilotMessageItem = {
   id: string;
   role: string;
-  content: { text?: string; [key: string]: unknown };
+  content: {
+    text?: string;
+    skill?: string | null;
+    degraded_mode?: boolean;
+    degraded_reason?: string | null;
+    tools?: Array<{ name: string; status: string }>;
+    resources?: AgentResourceLink[];
+    proposal_id?: string | null;
+    [key: string]: unknown;
+  };
   created_at?: string | null;
 };
 
@@ -116,9 +135,15 @@ export type CopilotSessionDetail = {
   id: string;
   status: string;
   goal_text?: string | null;
+  workspace_id?: number | null;
+  project_id?: number | null;
   job_id?: string | null;
   graph_thread_id: string;
   current_step?: string | null;
+  llm_provider?: string | null;
+  llm_model?: string | null;
+  selected_skill?: string | null;
+  degraded_mode?: boolean;
   pipeline_config: Record<string, unknown>;
   pending_action?: CopilotPendingAction | null;
   messages: CopilotMessageItem[];
@@ -130,7 +155,11 @@ export type CopilotSessionSummary = {
   id: string;
   status: string;
   goal_text?: string | null;
+  workspace_id?: number | null;
+  project_id?: number | null;
   job_id?: string | null;
+  selected_skill?: string | null;
+  degraded_mode?: boolean;
   updated_at?: string | null;
 };
 

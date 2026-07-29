@@ -37,6 +37,10 @@ def _default_cors_origins() -> list[str]:
     return ["*"]
 
 
+def _default_mcp_allowed_hosts() -> list[str]:
+    return ["127.0.0.1:*", "localhost:*", "[::1]:*", "testserver"]
+
+
 _settings_kw: dict = {"env_file_encoding": "utf-8", "extra": "ignore"}
 _env_files = _env_file_paths()
 if _env_files:
@@ -220,6 +224,26 @@ class Settings(BaseSettings):
     )
     agent_enabled: bool = False  # 启用实验性 WAVE Agent 页面
     executor_auth_token: str | None = None  # Executor 设备鉴权 token
+
+    # Unified WAVE Agent / MCP. Public production deployments should set the
+    # externally reachable HTTPS origin and exact allowed host patterns.
+    vela_enabled: bool = True
+    vela_public_base_url: str = "http://localhost:5000"
+    vela_llm_provider: str = "openai_compatible"
+    vela_llm_base_url: str | None = None
+    vela_llm_api_key: str | None = None
+    vela_llm_model: str | None = None
+    vela_llm_timeout_seconds: float = 45.0
+    vela_mcp_allowed_hosts: list[str] = Field(
+        default_factory=_default_mcp_allowed_hosts
+    )
+    vela_mcp_allowed_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://127.0.0.1:*",
+            "http://localhost:*",
+            "http://testserver",
+        ]
+    )
 
     # 显式生产模式标记（默认 False）。设为 true 后会启用严格的安全检查：
     # - JWT_SECRET 不得为默认值
