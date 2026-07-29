@@ -1,5 +1,7 @@
 # WAVE-cloud 华为云 CCE 低成本测试部署
 
+> 本目录只保存 Kubernetes 配置样例，不作为新人教程主入口。日常部署、从本地开发切换到 CCE 测试、CloudShell 唤醒后 kubeconfig 恢复、SWR 登录、镜像推送、外部访问和省钱释放流程统一见 [docs/cce-swr-deploy-guide.md](../docs/cce-swr-deploy-guide.md)。
+
 该目录默认部署一个前后端整合镜像，适合功能测试，不用于高可用生产环境。
 
 ## 默认低成本结构
