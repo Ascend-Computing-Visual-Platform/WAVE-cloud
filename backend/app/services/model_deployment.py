@@ -112,6 +112,32 @@ def _load_session(model: ModelFile) -> Any:
         return session
 
 
+def validate_onnx_model(model: ModelFile) -> dict[str, Any]:
+    """Materialize and load the exact model through the production CPU runtime."""
+
+    session = _load_session(model)
+
+    def tensor_info(value: Any) -> dict[str, Any]:
+        return {
+            "name": str(value.name),
+            "shape": [
+                (
+                    dimension
+                    if dimension is None or isinstance(dimension, (int, str))
+                    else str(dimension)
+                )
+                for dimension in value.shape
+            ],
+            "type": str(value.type),
+        }
+
+    return {
+        "runtime": "onnxruntime-cpu",
+        "inputs": [tensor_info(value) for value in session.get_inputs()[:20]],
+        "outputs": [tensor_info(value) for value in session.get_outputs()[:20]],
+    }
+
+
 def _decode_image(raw: bytes) -> Image.Image:
     if not raw:
         raise DeploymentRuntimeError("Uploaded image is empty")

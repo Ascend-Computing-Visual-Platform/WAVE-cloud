@@ -152,27 +152,37 @@ WAVE_JOB_SYNC_INTERVAL_SECONDS=30
 - 启用后 lifespan 会认领本地 queued Job 并运行 `tools/wave_train.py`。
 - 多 Gunicorn worker 会启动多份 worker；生产必须拆为独立服务或加分布式锁。
 
-## Copilot、WAVE Agent 与 Executor
+## WAVE Agent、兼容变量与 Executor
 
 ```dotenv
-COPILOT_ENABLED=true
-COPILOT_LLM_PROVIDER=custom
-OPENAI_API_KEY=
-OPENAI_BASE_URL=
-COPILOT_MODEL=gpt-4o-mini
-COPILOT_MAX_STEPS=12
-COPILOT_REQUIRE_APPROVAL=true
-
-AGENT_ENABLED=false
-AGENT_LLM_API_KEY=
-EXECUTOR_AUTH_TOKEN=
+VELA_ENABLED=true
+VELA_LLM_PROVIDER=deepseek
+VELA_LLM_BASE_URL=
+VELA_LLM_API_KEY=
+VELA_LLM_MODEL=deepseek-v4-flash
+VELA_LLM_TIMEOUT_SECONDS=45
+VELA_PUBLIC_BASE_URL=http://localhost:5000
+VELA_MCP_ALLOWED_HOSTS=["127.0.0.1:*","localhost:*"]
+VELA_MCP_ALLOWED_ORIGINS=["http://127.0.0.1:*","http://localhost:*"]
 ```
 
-- Agent LLM 使用 `AGENT_LLM_API_KEY`，未设置时回退 `OPENAI_API_KEY`；旧文档中的未定义 `Settings.llm_api_key` 问题已经修复。
-- `EXECUTOR_AUTH_TOKEN` 虽已声明，但 Executor REST router 当前没有把它实现为设备凭据。
-- Copilot、WAVE Agent 和 Training Agent 是三套机制。
+- `VELA_LLM_PROVIDER` 支持 `deepseek`、`pangu` 和
+  `openai_compatible`。每个会话可在后端声明的 DeepSeek V4 与盘古模型
+  中选择；Provider/模型组合由 API 校验。
+- DeepSeek 在 Base URL 为空时使用官方兼容地址；盘古和自定义 Provider
+  必须配置兼容的 `/chat/completions` 服务地址。
+- `VELA_LLM_API_KEY` 仅存在服务端。未设置时依次兼容
+  `AGENT_LLM_API_KEY` / `OPENAI_API_KEY`；Base URL 兼容
+  `OPENAI_BASE_URL`。新部署应只使用 `VELA_*`，逐步删除旧变量。
+- `VELA_PUBLIC_BASE_URL` 默认对应仓库后端端口 `5000`。生产必须改为
+  HTTPS 公网 origin，并把 MCP Host/Origin 收紧为精确值。
+- `COPILOT_*` API 和配置只保留迁移兼容；产品入口统一为 WAVE Agent。
+- 历史 Executor router 已从产品挂载移除，任意命令能力不向 Agent/MCP
+  暴露。
 
-详细安全边界见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+安装与安全边界见 [vela-mcp.md](vela-mcp.md)、
+[vela-security.md](vela-security.md) 和
+[agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ## 前端 Vite 变量
 

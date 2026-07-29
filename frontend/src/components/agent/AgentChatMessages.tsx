@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
 import { AskHumanCard } from "@/components/copilot/AskHumanCard";
+import { PlanCard } from "@/components/copilot/PlanCard";
 import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
 import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
@@ -18,6 +19,56 @@ function messageReasoning(content: CopilotMessageItem["content"]): string | null
   return typeof r === "string" && r.trim() ? r : null;
 }
 
+function AgentTurnMeta({
+  content,
+}: {
+  content: CopilotMessageItem["content"];
+}) {
+  const skill =
+    typeof content.skill === "string" && content.skill ? content.skill : null;
+  const tools = Array.isArray(content.tools) ? content.tools : [];
+  const resources = Array.isArray(content.resources) ? content.resources : [];
+  const degradedReason =
+    content.degraded_mode && typeof content.degraded_reason === "string"
+      ? content.degraded_reason
+      : null;
+  if (!skill && !tools.length && !resources.length && !degradedReason) {
+    return null;
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {skill && (
+        <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">
+          Skill · {skill}
+        </span>
+      )}
+      {tools.map((tool) => (
+        <span
+          key={`${tool.name}-${tool.status}`}
+          className="rounded-full bg-[var(--surface-container-high)] px-2 py-1"
+        >
+          工具 · {tool.name} · {tool.status}
+        </span>
+      ))}
+      {degradedReason && (
+        <span className="w-full rounded-md bg-amber-50 px-2 py-1.5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          降级模式：{degradedReason}
+        </span>
+      )}
+      {resources.map((resource) => (
+        <a
+          key={`${resource.kind}-${resource.id}`}
+          href={resource.url}
+          className="rounded-full bg-[var(--surface-container-high)] px-2 py-1 text-primary hover:underline"
+        >
+          {resource.label}
+          <i className="far fa-arrow-up-right ml-1" aria-hidden />
+        </a>
+      ))}
+    </div>
+  );
+}
+
 export function AgentChatMessages({
   session,
   streamLog,
@@ -29,6 +80,8 @@ export function AgentChatMessages({
   onAnswer,
   approveBusy,
   emptyHint,
+  oneTimeSecret,
+  onDismissSecret,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
@@ -40,6 +93,8 @@ export function AgentChatMessages({
   onAnswer?: (answer: string) => void;
   approveBusy?: boolean;
   emptyHint?: string;
+  oneTimeSecret?: string | null;
+  onDismissSecret?: () => void;
 }) {
   const { t } = useTranslation("agent");
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -56,7 +111,7 @@ export function AgentChatMessages({
   const liveText = streamText || null;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [session?.messages, streamLog, busy, pending]);
 
   return (
@@ -84,12 +139,14 @@ export function AgentChatMessages({
               (m.id === lastAssistantId && liveReasoning ? liveReasoning : null);
 
             return (
-              <AgentAssistantMessage
-                key={m.id}
-                text={text}
-                reasoning={reasoning}
-                defaultReasoningOpen={m.id === lastAssistantId && Boolean(liveReasoning)}
-              />
+              <div key={m.id}>
+                <AgentAssistantMessage
+                  text={text}
+                  reasoning={reasoning}
+                  defaultReasoningOpen={m.id === lastAssistantId && Boolean(liveReasoning)}
+                />
+                <AgentTurnMeta content={m.content} />
+              </div>
             );
           })}
 
@@ -123,6 +180,46 @@ export function AgentChatMessages({
               onApprove={onApprove}
               onReject={onReject}
             />
+          )}
+
+          {oneTimeSecret && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">一次性部署 API Key</p>
+                  <p className="mt-1 text-xs">
+                    关闭后无法再次查看。请立即复制到安全的密钥管理工具。
+                  </p>
+                </div>
+                {onDismissSecret && (
+                  <button
+                    type="button"
+                    className="text-xs underline"
+                    onClick={onDismissSecret}
+                  >
+                    我已保存
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <code className="min-w-0 flex-1 break-all rounded bg-background px-2 py-1.5 text-xs text-foreground">
+                  {oneTimeSecret}
+                </code>
+                <button
+                  type="button"
+                  className="rounded bg-amber-900 px-3 py-1.5 text-xs text-white"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(oneTimeSecret);
+                  }}
+                >
+                  复制
+                </button>
+              </div>
+            </div>
+          )}
+
+          {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
+            <PlanCard pipelineConfig={session.pipeline_config} />
           )}
 
           {session?.job_id && (

@@ -1,5 +1,12 @@
 # Copilot（LangGraph 控制面助手）
 
+> 迁移说明：面向用户的产品已经统一为 **WAVE Agent**。当前实现、安装和
+> 安全事实源是 [vela-architecture.md](vela-architecture.md)、
+> [vela-skills.md](vela-skills.md) 与 [vela-security.md](vela-security.md)。
+> `/api/copilot` 只保留为同一 WAVE Agent router 的弃用兼容别名，
+> `/copilot` 会跳转 `/agent`。本文以下内容记录旧 LangGraph Copilot 的
+> 历史设计，不能作为当前路由或工具清单依据。
+
 Copilot 是已接前端的对话、规划和审批控制面：
 
 - 前端：`/copilot`, `frontend/src/pages/Copilot/`

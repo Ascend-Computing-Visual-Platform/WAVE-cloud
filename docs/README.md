@@ -47,6 +47,10 @@
 | [members.md](members.md) | 成员、角色与贡献统计口径 |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、实际 CI workflow 和生产部署 |
 | [configuration.md](configuration.md) | `.env` 分层、后端 Settings、Vite 和 Provider 配置 |
+| [vela-architecture.md](vela-architecture.md) | WAVE Agent 内置/外部双路线与共享 Gateway |
+| [vela-skills.md](vela-skills.md) | 5 个 repo-owned Skills、选择与边界 |
+| [vela-mcp.md](vela-mcp.md) | 本地插件、PAT、MCP 安装和工具清单 |
+| [vela-security.md](vela-security.md) | 租户、scope、Tier、proposal 和密钥安全 |
 | [deploy-network.md](deploy-network.md) | 远程访问与端口排查 |
 
 ### 前后端与产品能力
@@ -59,8 +63,8 @@
 | [model-serving.md](model-serving.md) | ONNX 模型发布、API Key、真实图片推理和服务生命周期 |
 | [cloud-compute-integration.md](cloud-compute-integration.md) | AutoDL、ModelArts、PAI 的真实接入边界与验收标准 |
 | [modelarts-live-operations.md](modelarts-live-operations.md) | ModelArts create/status/log/terminate 与 OBS 产物回写操作 |
-| [copilot.md](copilot.md) | Copilot 会话、LangGraph、审批和工具链 |
-| [agent-executor-protocol.md](agent-executor-protocol.md) | 实验性 WAVE Agent / Executor 协议与安全缺口 |
+| [copilot.md](copilot.md) | WAVE Agent 迁移前的 Copilot 历史架构说明 |
+| [agent-executor-protocol.md](agent-executor-protocol.md) | 统一 WAVE Agent 与历史 Executor 的隔离边界 |
 | [marketplace-community.md](marketplace-community.md) | 资源市场和社区 MVP |
 | [tenant-tiers.md](tenant-tiers.md) | Standard / Business 档位与策略网关 |
 | [workflows-block-source-index.md](workflows-block-source-index.md) | 工作流块到源码的映射和 GitHub 跳转配置 |
@@ -100,8 +104,8 @@
 | 接 AutoDL / ModelArts / PAI | [cloud-compute-integration.md](cloud-compute-integration.md) | `backend/app/services/compute_providers/` |
 | 训练任务领取、指标与日志 | [backend.md](backend.md) | `routers/jobs.py`, `tasks/training_agent_worker.py` |
 | 发布 ONNX 在线服务 | [model-serving.md](model-serving.md) | `routers/deploy.py`, `services/model_deployment.py`, `pages/Models/` |
-| Copilot 对话与审批 | [copilot.md](copilot.md) | `backend/app/copilot/`, `frontend/src/pages/Copilot/` |
-| 实验性 Agent / Executor | [agent-executor-protocol.md](agent-executor-protocol.md) | `backend/app/agent/`, `routers/executor_api.py`, `tools/wave_executor.py` |
+| WAVE Agent 内置页面/插件/MCP | [vela-architecture.md](vela-architecture.md), [vela-mcp.md](vela-mcp.md) | `backend/app/vela/`, `services/agent_gateway.py`, `plugins/wave-agent/` |
+| 历史 Executor 审计 | [agent-executor-protocol.md](agent-executor-protocol.md) | `backend/app/agent/`, `routers/executor_api.py`, `tools/wave_executor.py` |
 | Ascend 310 验证 | [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) | `tools/atlas_*`, `artifacts/atlas_*` |
 | 工作流块定位 | [workflows-block-source-index.md](workflows-block-source-index.md) | `frontend/src/pages/Workflows/` |
 

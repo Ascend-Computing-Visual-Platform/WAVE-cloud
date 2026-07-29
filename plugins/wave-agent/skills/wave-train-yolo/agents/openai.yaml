@@ -1,0 +1,4 @@
+interface:
+  display_name: "WAVE Train YOLO"
+  short_description: "Prepare a safe, approved YOLO training run"
+  default_prompt: "Use $wave-train-yolo to prepare a YOLO training proposal."

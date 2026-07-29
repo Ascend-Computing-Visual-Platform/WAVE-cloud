@@ -34,6 +34,7 @@ from app.models.resource_file import ResourceFile
 from app.models.system import SystemLog, UserPreference
 from app.models.team import Team, TeamMember, TeamProjectPermission
 from app.models.user import OAuthAccount, User
+from app.models.vela import AgentAuditEvent, AgentToken, AgentTurnTrace
 from app.models.workflow import SavedWorkflow
 from app.models.workspace import (
     CustomRole,
@@ -49,7 +50,10 @@ from app.models.workspace import (
 __all__ = [
     "_uuid",
     "AgentActionProposal",
+    "AgentAuditEvent",
     "AgentSession",
+    "AgentToken",
+    "AgentTurnTrace",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",

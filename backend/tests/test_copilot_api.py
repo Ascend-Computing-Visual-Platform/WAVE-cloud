@@ -1,10 +1,22 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.db_models import CopilotSession, Dataset, User
+from app.db_models import (
+    AnnotationTask,
+    CopilotSession,
+    Dataset,
+    DatasetImage,
+    Project,
+    ProjectVersion,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -33,46 +45,142 @@ def test_create_and_get_session(client: TestClient, auth_headers: dict) -> None:
 def test_message_flow_with_approval(
     client: TestClient, auth_headers: dict, db: Session
 ) -> None:
+    prompt = "使用当前版本在 ModelArts 上训练 YOLO11n，一轮即可。"
     user = db.query(User).filter(User.username == "testuser").one()
-    ds = Dataset(owner_id=user.id, name="test-ds")
-    db.add(ds)
+    workspace = Workspace(
+        slug="copilot-test",
+        display_name="Copilot Test",
+        owner_id=user.id,
+    )
+    db.add(workspace)
+    db.flush()
+    db.add(
+        WorkspaceMember(
+            workspace_id=workspace.id,
+            user_id=user.id,
+            role="owner",
+        )
+    )
+    project = Project(
+        workspace_id=workspace.id,
+        slug="vision",
+        name="Vision",
+        visibility="private",
+        created_by=user.id,
+    )
+    db.add(project)
+    db.flush()
+    dataset = Dataset(
+        owner_id=user.id,
+        name="test-ds",
+        wave_project_id=project.id,
+    )
+    db.add(dataset)
+    db.flush()
+    train_image = DatasetImage(
+        dataset_id=dataset.id,
+        filename="train.jpg",
+        storage_key="train.jpg",
+        split="train",
+    )
+    valid_image = DatasetImage(
+        dataset_id=dataset.id,
+        filename="valid.jpg",
+        storage_key="valid.jpg",
+        split="valid",
+    )
+    db.add_all([train_image, valid_image])
+    db.flush()
+    version = ProjectVersion(
+        project_id=project.id,
+        version_num=1,
+        name="v1",
+        status="ready",
+        image_count=2,
+        class_count=1,
+        train_count=1,
+        valid_count=1,
+        test_count=0,
+        image_ids_json=json.dumps([train_image.id, valid_image.id]),
+        created_by=user.id,
+    )
+    annotation = json.dumps(
+        {
+            "width": 100,
+            "height": 100,
+            "result": [
+                {
+                    "original_width": 100,
+                    "original_height": 100,
+                    "value": {
+                        "rectanglelabels": ["target"],
+                        "x": 10,
+                        "y": 10,
+                        "width": 20,
+                        "height": 20,
+                    },
+                }
+            ],
+        }
+    )
+    db.add_all(
+        [
+            version,
+            AnnotationTask(
+                dataset_id=dataset.id,
+                image_id=train_image.id,
+                status="completed",
+                annotation_json=annotation,
+            ),
+            AnnotationTask(
+                dataset_id=dataset.id,
+                image_id=valid_image.id,
+                status="completed",
+                annotation_json=annotation,
+            ),
+        ]
+    )
     db.commit()
 
     create = client.post(
         "/api/copilot/sessions",
         headers=auth_headers,
-        json={"goal": "用最新数据集训 10 epoch 然后迁移云端"},
+        json={
+            "goal": prompt,
+            "workspace": workspace.slug,
+            "project": project.slug,
+        },
     )
     sid = create.json()["data"]["id"]
 
     msg = client.post(
         f"/api/copilot/sessions/{sid}/messages",
         headers=auth_headers,
-        json={"content": "用最新数据集训 10 epoch 然后迁移云端"},
+        json={"content": prompt},
     )
     assert msg.status_code == 200
     data = msg.json()["data"]
-    assert data["status"] in ("waiting_approval", "completed")
+    assert data["status"] == "waiting_approval"
 
     sess = db.get(CopilotSession, sid)
     assert sess is not None
 
-    if data["status"] == "waiting_approval":
-        pending = data.get("pending_action")
-        assert pending is not None
-        approve = client.post(
-            f"/api/copilot/sessions/{sid}/approve",
-            headers=auth_headers,
-            json={"action_id": pending["id"], "approved": True},
-        )
-        assert approve.status_code == 200
-        assert approve.json()["data"]["session"]["job_id"] is not None
+    detail = client.get(f"/api/copilot/sessions/{sid}", headers=auth_headers)
+    pending = detail.json()["data"]["pending_action"]
+    assert pending is not None
+    approve = client.post(
+        f"/api/copilot/sessions/{sid}/approve",
+        headers=auth_headers,
+        json={"action_id": pending["id"], "approved": True},
+    )
+    assert approve.status_code == 200
+    assert approve.json()["data"]["session"]["job_id"] is not None
 
 
-def test_copilot_disabled(
+def test_wave_agent_disabled_applies_to_copilot_compat_alias(
     client: TestClient, auth_headers: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("COPILOT_ENABLED", "false")
+    monkeypatch.setenv("VELA_ENABLED", "false")
     from app.config import get_settings
 
     get_settings.cache_clear()
