@@ -17,7 +17,7 @@
   "wsCreditUsage": "积分用量",
   "wsAuditLogs": "审计日志",
   "wsTeamMembers": "团队成员",
-  "wsApiKeys": "API 密钥",
+  "wsApiKeys": "Agent 与 MCP",
   "wsDatasources": "数据源",
   "wsTrash": "回收站",
   "openMenu": "打开菜单",

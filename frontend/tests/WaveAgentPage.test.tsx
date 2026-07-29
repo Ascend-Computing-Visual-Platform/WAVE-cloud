@@ -245,6 +245,10 @@ describe("WAVE Agent page", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/降级模式/)).toBeInTheDocument();
     expect(screen.getByLabelText("WAVE Agent 工作区")).toHaveValue("vision-ws");
+    expect(screen.getByRole("link", { name: "MCP 接入" })).toHaveAttribute(
+      "href",
+      "/workspace-settings/api#mcp-connect",
+    );
     expect(screen.queryByText("must-never-reach-browser")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("聊天消息"), {
