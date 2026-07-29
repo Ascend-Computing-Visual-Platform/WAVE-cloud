@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
-import { PlanCard } from "@/components/copilot/PlanCard";
+import { AskHumanCard } from "@/components/copilot/AskHumanCard";
 import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
 import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
@@ -21,19 +21,23 @@ function messageReasoning(content: CopilotMessageItem["content"]): string | null
 export function AgentChatMessages({
   session,
   streamLog,
+  streamText,
   busy,
   error,
   onApprove,
   onReject,
+  onAnswer,
   approveBusy,
   emptyHint,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
+  streamText: string;
   busy: boolean;
   error?: string;
   onApprove: () => void;
   onReject: () => void;
+  onAnswer?: (answer: string) => void;
   approveBusy?: boolean;
   emptyHint?: string;
 }) {
@@ -49,6 +53,7 @@ export function AgentChatMessages({
   }, [messages]);
 
   const liveReasoning = streamLog.length > 0 ? streamLog.join("\n") : null;
+  const liveText = streamText || null;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -88,44 +93,36 @@ export function AgentChatMessages({
             );
           })}
 
-          {busy && liveReasoning && messages.at(-1)?.role === "user" && (
-            <AgentAssistantMessage text="" reasoning={liveReasoning} defaultReasoningOpen />
+          {busy && liveText && messages.at(-1)?.role === "user" && (
+            <AgentAssistantMessage text={liveText} reasoning={liveReasoning} defaultReasoningOpen />
           )}
 
-          {busy && (
+          {busy && !liveText && (
             <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground">
-              <img
-                src="/images/lenny-talking.png"
-                alt=""
-                className="h-6 w-6 animate-bounce"
-                style={{ imageRendering: "pixelated", animationDuration: "1.5s" }}
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                  const fallback = e.currentTarget.nextElementSibling;
-                  if (fallback instanceof HTMLElement) fallback.style.display = "flex";
-                }}
-              />
-              <span
-                className="hidden h-6 w-6 items-center justify-center rounded-full bg-muted text-primary animate-bounce"
-                style={{ animationDuration: "1.5s" }}
-              >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-primary animate-bounce"
+                style={{ animationDuration: "1.5s" }}>
                 <i className="fas fa-wand-magic text-xs" aria-hidden />
               </span>
               <span>{t("sniffingBoundingBoxes")}</span>
             </div>
           )}
 
-          {pending && (
+          {pending && pending.tool_name === "ask_human" && (
+            <AskHumanCard
+              question={(pending.arguments?.question as string) || pending.summary || ""}
+              options={(pending.arguments?.options as string[]) || []}
+              busy={approveBusy}
+              onAnswer={(answer) => onAnswer?.(answer)}
+            />
+          )}
+
+          {pending && pending.tool_name !== "ask_human" && (
             <ApprovalCard
               action={pending}
               busy={approveBusy}
               onApprove={onApprove}
               onReject={onReject}
             />
-          )}
-
-          {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
-            <PlanCard pipelineConfig={session.pipeline_config} />
           )}
 
           {session?.job_id && (

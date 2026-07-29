@@ -14,6 +14,7 @@ export function CopilotPage() {
     busy,
     error,
     streamLog,
+    streamText,
     loadingSession,
     send,
     cancel,
@@ -43,7 +44,7 @@ export function CopilotPage() {
     void navigate(`/copilot?session=${encodeURIComponent(id)}`);
   }
 
-  async function onApprove(approved: boolean) {
+  async function onApprove(approved: boolean, comment?: string) {
     if (!session?.pending_action) return;
     setApproveBusy(true);
     try {
@@ -51,6 +52,7 @@ export function CopilotPage() {
         session.id,
         session.pending_action.id,
         approved,
+        comment,
       );
       setSession(res.session);
     } catch (e) {
@@ -60,10 +62,15 @@ export function CopilotPage() {
     }
   }
 
+  function onAnswer(answer: string) {
+    void onApprove(true, answer);
+  }
+
   return (
     <AgentChatLayout
       session={session}
       streamLog={streamLog}
+      streamText={streamText}
       busy={busy}
       error={error}
       loading={loadingSession}
@@ -75,6 +82,7 @@ export function CopilotPage() {
       onSelectSession={onSelectSession}
       onApprove={() => void onApprove(true)}
       onReject={() => void onApprove(false)}
+      onAnswer={onAnswer}
       approveBusy={approveBusy}
     />
   );

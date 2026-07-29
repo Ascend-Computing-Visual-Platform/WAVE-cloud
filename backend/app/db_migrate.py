@@ -488,4 +488,3 @@ def ensure_billing_schema(engine: Engine) -> None:
             continue
         Base.metadata.create_all(bind=engine, tables=[model.__table__])
         logger.info("billing_table_created", table=table_name)
-    logger.info("user_preferences_table_created")

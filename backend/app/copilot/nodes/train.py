@@ -15,7 +15,7 @@ def train_agent_node(state: CopilotGraphState) -> dict[str, Any]:
     """Prepare high-risk train actions; interrupt if approval required."""
     cfg = dict(state.get("pipeline_config") or {})
     train_cfg = cfg.get("train") or {}
-    job_name = train_cfg.get("name") or "Copilot 训练任务"
+    job_name = train_cfg.get("name") or "train-job"
     epochs = train_cfg.get("epochs", 10)
 
     pending_tool = "create_and_start_job"
@@ -24,10 +24,7 @@ def train_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         "epochs": epochs,
         "git_commit": train_cfg.get("git_commit"),
     }
-    summary = (
-        f"将创建训练任务「{job_name}」（epochs={epochs}）并标记为本地运行。"
-        "真实训练进程需由桌面 Agent 执行。"
-    )
+    summary = f"create_and_start_job: {job_name} (epochs={epochs})"
 
     settings = get_settings()
     if needs_approval(pending_tool, force=settings.copilot_require_approval):
@@ -42,9 +39,9 @@ def train_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         if not approval or not approval.get("approved"):
             return {
                 "status": "failed",
-                "error": approval.get("comment") if approval else "用户拒绝",
+                "error": "user_rejected",
                 "events": [
-                    {"type": "interrupt", "approved": False, "summary": summary}
+                    {"type": "interrupt", "approved": False, "tool": pending_tool}
                 ],
             }
 
@@ -59,9 +56,8 @@ def train_agent_node(state: CopilotGraphState) -> dict[str, Any]:
             {
                 "type": "tool",
                 "tool": "start_job",
-                "message": "训练任务已就绪"
-                + (f"（job_id={job_id}）" if job_id else ""),
                 "job_id": job_id,
+                "message": f"training job ready: {job_id or 'pending'}",
             }
         ],
     }

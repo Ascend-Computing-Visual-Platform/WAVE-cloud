@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -151,24 +150,59 @@ async def post_message_stream(
     if sess.status == "waiting_approval":
         raise HTTPException(status_code=409, detail="请先处理待审批操作")
 
-    events: list[dict] = []
+    import asyncio as aio
+
+    queue: aio.Queue[dict | None] = aio.Queue()
 
     def sink(ev: dict) -> None:
-        events.append(ev)
+        try:
+            queue.put_nowait(ev)
+        except aio.QueueFull:
+            pass
 
-    from app.copilot.runner import run_message_turn, stream_sse_events  # lazy
-
-    try:
-        result = run_message_turn(db, user, sess, body.content.strip(), event_sink=sink)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-    all_events = events + [e for e in result.get("events", []) if e not in events]
+    from app.copilot.runner import run_message_turn  # lazy
 
     async def gen() -> AsyncIterator[str]:
-        for chunk in stream_sse_events(all_events):
-            yield chunk
-        yield f"event: done\ndata: {json.dumps({'status': result.get('status')}, ensure_ascii=False)}\n\n"
+        import json as _json
+
+        # Run graph in thread, collect result
+        task = aio.ensure_future(
+            aio.to_thread(
+                run_message_turn, db, user, sess, body.content.strip(), event_sink=sink
+            )
+        )
+
+        # Yield events as they arrive
+        while True:
+            try:
+                ev = await aio.wait_for(queue.get(), timeout=0.05)
+            except aio.TimeoutError:
+                if task.done():
+                    break
+                continue
+            if ev is None:
+                break
+            yield f"event: {ev.get('type', 'message')}\ndata: {_json.dumps(ev, ensure_ascii=False)}\n\n"
+
+        # Drain remaining events
+        while not queue.empty():
+            try:
+                ev = queue.get_nowait()
+                if ev:
+                    yield f"event: {ev.get('type', 'message')}\ndata: {_json.dumps(ev, ensure_ascii=False)}\n\n"
+            except aio.QueueEmpty:
+                break
+
+        try:
+            result = task.result()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+        # Emit final events from result
+        for ev in result.get("events", []):
+            yield f"event: {ev.get('type', 'message')}\ndata: {_json.dumps(ev, ensure_ascii=False)}\n\n"
+
+        yield f"event: done\ndata: {_json.dumps({'status': result.get('status')}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         gen(),

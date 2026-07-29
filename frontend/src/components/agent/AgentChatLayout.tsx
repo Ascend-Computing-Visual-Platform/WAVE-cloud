@@ -9,6 +9,7 @@ import { AgentChatMessages } from "./AgentChatMessages";
 export function AgentChatLayout({
   session,
   streamLog,
+  streamText,
   busy,
   error,
   loading,
@@ -20,10 +21,12 @@ export function AgentChatLayout({
   onSelectSession,
   onApprove,
   onReject,
+  onAnswer,
   approveBusy,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
+  streamText: string;
   busy: boolean;
   error?: string;
   loading?: boolean;
@@ -35,6 +38,7 @@ export function AgentChatLayout({
   onSelectSession: (id: string) => void;
   onApprove: () => void;
   onReject: () => void;
+  onAnswer?: (answer: string) => void;
   approveBusy?: boolean;
 }) {
   const navigate = useNavigate();
@@ -123,10 +127,12 @@ export function AgentChatLayout({
             <AgentChatMessages
               session={session}
               streamLog={streamLog}
+              streamText={streamText}
               busy={busy}
               error={error}
               onApprove={onApprove}
               onReject={onReject}
+              onAnswer={onAnswer}
               approveBusy={approveBusy}
             />
             <AgentChatComposer

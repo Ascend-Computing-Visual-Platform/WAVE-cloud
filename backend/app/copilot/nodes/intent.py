@@ -48,13 +48,11 @@ def intent_parser_node(state: CopilotGraphState) -> dict[str, Any]:
     intent_type = classify_intent(msg)
     parsed = _parse_heuristic(msg)
 
-    if intent_type == "chat":
-        event = {"type": "plan", "message": "进入对话模式"}
-    else:
-        event = {
-            "type": "plan",
-            "message": f"已理解目标：{parsed['goal'][:120]}",
-        }
+    event = {
+        "type": "plan",
+        "message": msg[:120] if msg else "",
+        "intent_type": intent_type,
+    }
 
     result: dict[str, Any] = {
         "goal": parsed["goal"],
