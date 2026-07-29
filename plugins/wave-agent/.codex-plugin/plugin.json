@@ -1,0 +1,43 @@
+{
+  "name": "wave-agent",
+  "version": "0.1.0",
+  "description": "Use WAVE vision-project Skills and authenticated MCP tools from Codex.",
+  "author": {
+    "name": "WAVE contributors",
+    "url": "https://github.com/Ascend-Computing-Visual-Platform"
+  },
+  "homepage": "https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/tree/dev/plugins/wave-agent",
+  "repository": "https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud",
+  "license": "Apache-2.0",
+  "keywords": [
+    "wave",
+    "computer-vision",
+    "yolo",
+    "training",
+    "onnx",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "WAVE Agent",
+    "shortDescription": "Audit, train, monitor, and publish WAVE vision projects.",
+    "longDescription": "Shared WAVE Skills plus scoped MCP tools for project inspection, dataset auditing, controlled training proposals, monitoring, and persistent ONNX services.",
+    "developerName": "WAVE contributors",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Controlled write"
+    ],
+    "websiteURL": "https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud",
+    "defaultPrompt": [
+      "Summarize my current WAVE vision project.",
+      "Audit my WAVE dataset before training.",
+      "Prepare a one-epoch YOLO training proposal."
+    ],
+    "brandColor": "#6706CE",
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg"
+  }
+}

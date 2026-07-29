@@ -36,6 +36,7 @@ from app.db_migrate import (
     ensure_training_jobs_schema,
     ensure_user_lockout_schema,
     ensure_user_preferences_schema,
+    ensure_vela_schema,
     ensure_workspace_schema,
 )
 from app.logging import (
@@ -49,6 +50,7 @@ from app.logging import (
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
     activity,
+    agent_tokens,
     auth,
     compute,
     copilot,
@@ -59,7 +61,6 @@ from app.routers import (
     deploy,
     detect,
     editor,
-    executor_api,
     jobs,
     logs,
     marketplace,
@@ -83,8 +84,8 @@ from app.services.tier_errors import (
     TierDowngradeBlockedError,
     TierRequiredError,
 )
-from app.agent.api import router as agent_router
 from app.storage_local import ensure_data_dirs
+from app.vela.mcp_server import create_wave_mcp_runtime, mcp_runtime_proxy
 
 # langgraph <0.4 calls langchain_core.load.load() without allowed_objects;
 # suppress the PendingDeprecationWarning until langgraph ships a fix.
@@ -184,6 +185,10 @@ def _create_base_tables(engine) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    runtime_mcp, runtime_mcp_app = create_wave_mcp_runtime()
+    mcp_runtime_proxy.target = runtime_mcp_app
+    mcp_lifespan = runtime_mcp.session_manager.run()
+    await mcp_lifespan.__aenter__()
     ensure_data_dirs()
     _create_base_tables(engine)
     ensure_workspace_schema(engine)
@@ -202,6 +207,7 @@ async def lifespan(_: FastAPI):
     ensure_deploy_api_keys_schema(engine)
     ensure_user_lockout_schema(engine)
     ensure_billing_schema(engine)
+    ensure_vela_schema(engine)
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:
@@ -248,16 +254,21 @@ async def lifespan(_: FastAPI):
         log_db_enabled=settings.log_db_enabled,
         training_agent=bool(settings.job_agent_secret),
     )
-    yield
-    # 停止后台 worker
-    stop_training_agent()
-    stop_sync_worker()
-    # 停止 DB 日志写入线程
-    get_db_log_handler().stop()
-    logger.info("app_stopping")
+    try:
+        yield
+    finally:
+        # 停止后台 worker
+        stop_training_agent()
+        stop_sync_worker()
+        # 停止 DB 日志写入线程
+        get_db_log_handler().stop()
+        await mcp_lifespan.__aexit__(None, None, None)
+        mcp_runtime_proxy.target = None
+        logger.info("app_stopping")
 
 
 app = FastAPI(title="WAVE-cloud API", lifespan=lifespan)
+app.mount("/api/v1/mcp", mcp_runtime_proxy, name="wave-mcp")
 
 # CORS — 生产环境应配置 CORS_ORIGINS
 settings = get_settings()
@@ -443,8 +454,14 @@ def _register_routes(router: APIRouter) -> None:
     router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
     router.include_router(editor.router, prefix="/model", tags=["model"])
     router.include_router(media.router, prefix="/media", tags=["media"])
-    router.include_router(agent_router, prefix="/agent", tags=["agent"])
-    router.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+    router.include_router(copilot.router, prefix="/agent", tags=["agent"])
+    router.include_router(agent_tokens.router, prefix="/agent", tags=["agent-tokens"])
+    router.include_router(
+        copilot.router,
+        prefix="/copilot",
+        tags=["copilot-compat"],
+        deprecated=True,
+    )
     router.include_router(compute.router, prefix="/compute", tags=["compute"])
     router.include_router(task_specs.router, tags=["task-specs"])
     router.include_router(pipelines.router, tags=["pipelines"])
@@ -482,9 +499,6 @@ def _register_routes(router: APIRouter) -> None:
         custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
     )
     router.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-    router.include_router(
-        executor_api.router, prefix="/agent/executor", tags=["executor"]
-    )
 
 
 # 向后兼容路径

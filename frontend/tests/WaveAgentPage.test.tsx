@@ -1,0 +1,261 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "@/App";
+import type { CopilotSessionDetail } from "@/types/api";
+
+const mocks = vi.hoisted(() => ({
+  send: vi.fn(() => Promise.resolve("created-session")),
+  setSession: vi.fn(),
+  cancel: vi.fn(),
+  approve: vi.fn(),
+  hookSession: null as CopilotSessionDetail | null,
+}));
+
+vi.mock("@/socket/socketClient", () => ({
+  connectSocket: vi.fn(() => null),
+  disconnectSocket: vi.fn(),
+}));
+
+vi.mock("@/api/workspaces", () => ({
+  listWorkspaces: vi.fn(() =>
+    Promise.resolve([
+      {
+        id: "1",
+        slug: "vision-ws",
+        name: "Vision Workspace",
+        plan: "standard",
+        member_count: 1,
+      },
+    ]),
+  ),
+}));
+
+vi.mock("@/api/projects", () => ({
+  listProjects: vi.fn(() =>
+    Promise.resolve([
+      {
+        id: "11",
+        slug: "detector",
+        workspace_id: "1",
+        name: "Detector",
+        type: "object-detection",
+        updated_at: "2026-07-29T00:00:00Z",
+      },
+    ]),
+  ),
+}));
+
+vi.mock("@/api/copilot", () => ({
+  getCopilotLlmStatus: vi.fn(() =>
+    Promise.resolve({
+      enabled: true,
+      configured: false,
+      available: false,
+      provider: "deepseek",
+      model: "deepseek-v4-flash",
+      reason: "系统 LLM API Key 未配置",
+      degraded_readonly_available: true,
+      models: {
+        deepseek: [
+          {
+            id: "deepseek-v4-flash",
+            label: "DeepSeek V4 Flash",
+            provider: "deepseek",
+          },
+        ],
+        pangu: [
+          {
+            id: "pangu-nlp-n1-32k",
+            label: "盘古 N1",
+            provider: "pangu",
+          },
+        ],
+      },
+      providers: [],
+    }),
+  ),
+  approveCopilotAction: (...args: unknown[]) =>
+    mocks.approve(...args) as Promise<unknown>,
+  listCopilotSessions: vi.fn(() =>
+    Promise.resolve([
+      {
+        id: "history-session",
+        status: "active",
+        goal_text: "历史会话",
+        updated_at: "2026-07-29T00:00:00Z",
+      },
+    ]),
+  ),
+  renameCopilotSession: vi.fn(),
+  deleteCopilotSession: vi.fn(),
+}));
+
+vi.mock("@/hooks/useCopilotSend", () => ({
+  useCopilotSend: vi.fn(() => ({
+    session: mocks.hookSession,
+    setSession: mocks.setSession,
+    busy: false,
+    error: undefined,
+    setError: vi.fn(),
+    streamLog: [],
+    loadingSession: false,
+    send: mocks.send,
+    cancel: mocks.cancel,
+  })),
+}));
+
+function richSession(pending = false): CopilotSessionDetail {
+  return {
+    id: "session-1",
+    status: pending ? "waiting_approval" : "active",
+    goal_text: "分析项目",
+    workspace_id: 1,
+    project_id: 11,
+    graph_thread_id: "thread-1",
+    llm_provider: "deepseek",
+    llm_model: "deepseek-v4-flash",
+    selected_skill: "wave-project-overview",
+    degraded_mode: true,
+    pipeline_config: {},
+    pending_action: pending
+      ? {
+          id: "proposal-1",
+          tool_name: "training_create",
+          arguments: { epochs: 1 },
+          risk: "high",
+          risk_tier: 2,
+          summary: "使用 Fake Provider 创建一轮训练",
+          decision: "pending",
+          request_source: "builtin",
+          approval_required: true,
+        }
+      : null,
+    messages: [
+      {
+        id: "assistant-1",
+        role: "assistant",
+        content: {
+          text: "项目概览结果",
+          skill: "wave-project-overview",
+          degraded_mode: true,
+          degraded_reason: "系统 LLM API Key 未配置",
+          tools: [{ name: "project_overview", status: "succeeded" }],
+          resources: [
+            {
+              kind: "project",
+              id: "11",
+              label: "打开项目",
+              url: "/projects/detector?workspace=vision-ws",
+            },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+describe("WAVE Agent page", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("access_token", "test-jwt");
+    mocks.hookSession = null;
+    mocks.send.mockClear();
+    mocks.setSession.mockClear();
+    mocks.cancel.mockClear();
+    mocks.approve.mockReset();
+    mocks.approve.mockResolvedValue({
+      session: richSession(false),
+      proposal: {},
+      one_time_api_key: "wave_sk_one_time_only",
+    });
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await act(async () => {
+      await Promise.resolve();
+    });
+  });
+
+  it("mounts at /agent, shows degraded state, and sends a message", async () => {
+    window.history.pushState({}, "", "/agent");
+    render(<App />);
+
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "WAVE Agent" },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/降级模式/)).toBeInTheDocument();
+    expect(screen.getByLabelText("WAVE Agent 工作区")).toHaveValue("vision-ws");
+    expect(screen.queryByText("must-never-reach-browser")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("聊天消息"), {
+      target: { value: "分析当前项目" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() => {
+      expect(mocks.send).toHaveBeenCalledWith("分析当前项目");
+      expect(window.location.pathname).toBe("/agent");
+      expect(window.location.search).toBe("?session=created-session");
+    });
+  });
+
+  it("renders Skill, tool, resource links, and switches history sessions", async () => {
+    mocks.hookSession = richSession(false);
+    window.history.pushState({}, "", "/agent?session=session-1");
+    render(<App />);
+
+    expect(await screen.findByText("Skill · wave-project-overview")).toBeInTheDocument();
+    expect(
+      screen.getByText("工具 · project_overview · succeeded"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /打开项目/ })).toHaveAttribute(
+      "href",
+      "/projects/detector?workspace=vision-ws",
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "对话历史" })[0]!);
+    fireEvent.click(await screen.findByText("历史会话"));
+    await waitFor(() => {
+      expect(window.location.search).toBe("?session=history-session");
+    });
+  });
+
+  it("approves and rejects proposals and shows deployment keys once", async () => {
+    mocks.hookSession = richSession(true);
+    window.history.pushState({}, "", "/agent?session=session-1");
+    render(<App />);
+
+    expect(await screen.findByText("需要您的批准")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "批准执行" }));
+    expect(
+      await screen.findByText("wave_sk_one_time_only"),
+    ).toBeInTheDocument();
+    expect(mocks.approve).toHaveBeenCalledWith(
+      "session-1",
+      "proposal-1",
+      true,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    await waitFor(() => {
+      expect(mocks.approve).toHaveBeenLastCalledWith(
+        "session-1",
+        "proposal-1",
+        false,
+      );
+    });
+  });
+
+  it("redirects the /copilot compatibility route and preserves the session", async () => {
+    window.history.pushState({}, "", "/copilot?session=session-1");
+    render(<App />);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/agent");
+      expect(window.location.search).toBe("?session=session-1");
+    });
+  });
+});

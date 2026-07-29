@@ -26,15 +26,15 @@ export function HomePage() {
   async function handleSend(text?: string) {
     const trimmed = (text ?? input).trim();
     if (!trimmed) return;
-    if (copilotOk === false) { toast.error("Copilot 未启用，请检查服务端配置"); return; }
+    if (copilotOk === false) { toast.error("WAVE Agent 未启用，请检查服务端配置"); return; }
     const sessionId = await startConversation(trimmed);
-    if (sessionId) { void navigate(`/copilot?session=${encodeURIComponent(sessionId)}`); }
+    if (sessionId) { void navigate(`/agent?session=${encodeURIComponent(sessionId)}`); }
     else if (error) { toast.error(error); }
   }
 
   const copilotDisabled = copilotOk === false;
   const copilotError = copilotOk === false
-    ? "Copilot 未启用。请在 .env 中设置 COPILOT_ENABLED=true 并配置 OPENAI_API_KEY。"
+      ? "WAVE Agent 未启用。请设置 VELA_ENABLED=true；系统 LLM 未配置时仍可使用受控降级能力。"
     : null;
 
   return (

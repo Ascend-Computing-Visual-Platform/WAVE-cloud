@@ -13,8 +13,9 @@
 | `backend/app/routers/` | REST 路由；同时挂载到 `/api` 和 `/api/v1` |
 | `backend/app/services/` | 存储、云 Provider、工作流、部署和领域服务 |
 | `backend/app/tasks/` | Job 同步和可选 Training Agent worker |
-| `backend/app/copilot/` | 已接前端的 LangGraph Copilot |
-| `backend/app/agent/` | 实验性 WAVE Agent |
+| `backend/app/vela/` | 统一 WAVE Agent 的 Skill Registry、运行时、策略和 MCP |
+| `backend/app/services/agent_gateway.py` | 内置 Agent 与外部 MCP 共用的受控工具网关 |
+| `plugins/wave-agent/` | Codex/Claude/MCP 清单及唯一 Skills 内容源 |
 | `tools/wave_train.py` | 本地 YOLO runner |
 | `tools/wave_executor.py` | 实验性通用命令 Executor 客户端 |
 
@@ -42,8 +43,8 @@ flowchart TD
 
 | 层 | 当前职责 | 主要目录 |
 |---|---|---|
-| 表现层 | 项目、数据、工作流、训练、模型、Marketplace、Copilot 和设置 | `frontend/src/pages/`, `frontend/src/components/` |
-| API / 控制层 | 鉴权、workspace 权限、审批、任务状态、Provider 与部署接口 | `backend/app/routers/`, `backend/app/copilot/` |
+| 表现层 | 项目、数据、工作流、训练、模型、Marketplace、WAVE Agent 和设置 | `frontend/src/pages/`, `frontend/src/components/` |
+| API / 控制层 | 鉴权、workspace 权限、Agent/MCP、审批、任务状态、Provider 与部署接口 | `backend/app/routers/`, `backend/app/vela/` |
 | 领域与持久化层 | SQLAlchemy 模型、文件、工作区/项目/任务/部署服务 | `backend/app/db_models.py`, `backend/app/services/` |
 | 执行层 | Training Agent、runner、真实/模拟工作流 handler、ONNX Runtime、Executor POC | `backend/app/tasks/`, `tools/`, workflow/deployment services |
 | 外部系统 | OBS、OAuth/OIDC、CodeArts、AutoDL、ModelArts、PAI、Ascend 设备 | Provider 与集成模块 |
@@ -142,15 +143,18 @@ flowchart LR
 | Ascend 310 | 八类模型/算法的设备 POC，未接统一发布/回滚/监控 |
 | Executor | REST/Socket/客户端框架存在，但命令 poll、设备凭据和隔离未闭环 |
 
-## 三类 Agent
+## WAVE Agent、Training Agent 与 Executor
 
 | 名称 | 入口 | 职责 |
 |---|---|---|
-| Copilot | `/api/copilot`, `/copilot` | 面向用户的对话、规划、审批和平台工具 |
+| WAVE Agent | `/api/v1/agent`, `/agent`, `/api/v1/mcp` | 统一产品 Agent；内置对话和外部插件共用 Skills、Gateway 与审批 |
 | Training Agent | `/api/jobs/agent/*`, `tasks/training_agent_worker.py` | 认领训练任务、运行 runner、回传日志/指标/终态 |
-| WAVE Agent / Executor | `/api/agent`, `/api/agent/executor` | 实验性提案和通用远程执行 POC |
+| Executor | 当前不挂载；历史 `tools/wave_executor.py` | 高风险通用命令 POC，不属于 WAVE Agent 可执行工具 |
 
-详细边界见 [copilot.md](copilot.md) 和 [agent-executor-protocol.md](agent-executor-protocol.md)。
+`/api/copilot` 与 `/copilot` 仅保留兼容别名/跳转。架构与安全边界见
+[vela-architecture.md](vela-architecture.md)、
+[vela-security.md](vela-security.md) 和
+[agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ## 生产边界
 

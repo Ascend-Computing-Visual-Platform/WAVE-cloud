@@ -4,8 +4,8 @@
 
 | 属性 | 当前值 |
 |---|---|
-| 对齐日期 | 2026-07-26 |
-| 审阅基线 | `dev` @ `cd55986119bfb2dabf556fc0986f21e6099c2fae`（PR #83–#93） |
+| 对齐日期 | 2026-07-29 |
+| 审阅基线 | `dev` @ `04f5a288895dd90e31619a88ad6725f81c642f0c` + `codex/vela-skills-mcp-agent` 工作树 |
 | 判断依据 | 前端路由、后端挂载、执行实现、配置契约、测试与可复核的真实环境验收记录 |
 
 本文是项目级进度的唯一事实源。模块结构见 [architecture-overview.md](architecture-overview.md)，生产风险见 [production-readiness.md](production-readiness.md)。专题文档不得用更乐观的口径覆盖本文。
@@ -47,8 +47,7 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 | 项目类别、项目模型与 NAS | 🔴 | `App.tsx` 未注册这些项目级路由；不要仅凭残留文件或侧栏项判定为已交付 |
 | Workflows 编辑器 | 🟡 | 保存、校验、运行和单步调试可用；部分 handler 真实，其余仍为 `_simulated`；DSL 仅覆盖线性子集 |
 | 模型库与 Marketplace | 🟢 | `/models`、`/marketplace` 及对应后端 MVP 已接入 |
-| Copilot | 🟡 | 会话、规划、审批和平台工具已接入；实际效果取决于 LLM、训练与云执行配置 |
-| 实验性 WAVE Agent | 🟡 | LLM 配置契约已修复，提案和 Executor API 存在；前端 Agent 页面未挂载，Executor 仍为 POC |
+| WAVE Agent | 🟡 | `/agent`、会话历史、Skill、工具状态、Tier 2 审批、DeepSeek V4/盘古选择、PAT、本地插件和 MCP 已接入；Fake Provider 测试不等于真实云验收 |
 | Vision Events | 🔴 | PR #83 已删除相关路由与页面；旧文档不得继续列为现有模块 |
 | Deploy / 在线服务 | 🟡 | ONNX CPU 服务真实可用；通用 `/api/deploy/inference` 仍是固定结果占位，端侧/云端统一发布未闭环 |
 | 工作区设置 | 🟡 | account、members、teams、roles、trash、plan、usage、audit-logs、api、datasources 路由已挂载；各页成熟度需分别验收 |
@@ -113,15 +112,17 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 
 完整清单见 [production-readiness.md](production-readiness.md)。
 
-## 三类 Agent 的边界
+## WAVE Agent、Training Agent 与 Executor 的边界
 
 | 名称 | 路径 | 当前定位 |
 |---|---|---|
-| Copilot | `/api/copilot`, `backend/app/copilot/` | 面向用户的对话、规划、审批和平台工具控制面 |
-| WAVE Agent | `/api/agent`, `backend/app/agent/` | 实验性提案与本地执行框架；前端未正式挂载 |
+| WAVE Agent | `/api/v1/agent`, `/agent`, `/api/v1/mcp` | 统一产品 Agent；内置与外部路线共用 Skills、Gateway、权限和审批 |
 | Training Agent | `/api/jobs/agent/*`, `backend/app/tasks/training_agent_worker.py` | 可选启用的本地训练执行 worker，不等同于 Executor |
+| Executor | 产品 router 未挂载 | 历史任意命令 POC，保持关闭且不向 Skill/MCP 暴露 |
 
-详细协议与安全边界见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+`/api/copilot` 和 `/copilot` 是迁移兼容路径。详细协议与安全边界见
+[vela-architecture.md](vela-architecture.md) 和
+[agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ## 下一步优先级
 
@@ -138,8 +139,12 @@ WAVE-cloud 已形成较完整的产品控制面，并完成了若干真实执行
 1. 逐个替换工作流 `_simulated` handler，并为真实/模拟结果提供显式 UI 标识。
 2. 统一 ONNX 服务、云训练 artifact、Ascend 设备和项目模型的版本/发布生命周期。
 3. 接入真实支付与对账，区分参考价格、Provider 实际账单和平台计费。
-4. 对工作区设置、项目残留入口和实验性 Agent 页面做可达性/权限/空状态验收；删除无效入口。
+4. 在真实 DeepSeek/盘古和计费 Provider 环境完成 WAVE Agent 人工验收，
+   并继续验证设置页、资源链接和空状态。
 
 ## 审阅说明
 
-本轮静态核验覆盖 `dev` 在 PR #83–#93 引入的主要变化，并纠正了 2026-07-10 旧版本被重新合并的问题。真实云能力只按仓库中的验收记录表述；没有验收证据的 adapter 不升级为“已完成”。测试和 CI 的实际口径见 [development-and-ci.md](development-and-ci.md)。
+本轮静态核验覆盖 `dev` 基线及 WAVE Agent 功能分支工作树。Agent 的
+Fake Provider、MCP smoke 和自动化测试只作为控制面证据；没有真实凭据
+与人工验收的 LLM/云 Provider 不升级为“已完成生产验收”。测试和 CI
+口径见 [development-and-ci.md](development-and-ci.md)。

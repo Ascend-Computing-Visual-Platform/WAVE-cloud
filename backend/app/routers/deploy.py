@@ -26,6 +26,10 @@ from app.services.model_deployment import (
     create_api_key,
     run_inference as execute_inference,
 )
+from app.services.deployment_application import (
+    DeploymentApplicationError,
+    create_persistent_onnx_service,
+)
 
 router = APIRouter()
 
@@ -447,54 +451,29 @@ def create_deployment_service(
     model_id = body.get("model_id")
     if not model_id:
         raise HTTPException(status_code=422, detail="model_id is required")
-
-    model = db.get(ModelFile, model_id)
-    if not model or model.owner_id != user.id:
-        raise HTTPException(status_code=404, detail="Model not found")
-
-    if not model.filename.lower().endswith(".onnx"):
-        raise HTTPException(
-            status_code=422,
-            detail="Online deployment supports ONNX models only. "
-            "Export the trained weights to .onnx and upload that file first.",
+    try:
+        created = create_persistent_onnx_service(
+            db,
+            owner_id=user.id,
+            model_id=str(model_id),
+            name=body.get("name"),
+            confidence_threshold=float(body.get("confidence_threshold", 0.25)),
         )
-
-    name = body.get("name", model.filename)
-    confidence_threshold = float(body.get("confidence_threshold", 0.25))
-    raw_key, key_prefix, key_hash = create_api_key()
-
-    svc = DeploymentService(
-        owner_id=user.id,
-        model_id=model_id,
-        name=name,
-        status="running",
-        endpoint_path="",  # updated after flush
-        confidence_threshold=confidence_threshold,
-    )
-    db.add(svc)
-    db.flush()
-
-    svc.endpoint_path = f"/api/deploy/inference/{svc.id}"
-
-    api_key_row = DeploymentApiKey(
-        owner_id=user.id,
-        service_id=svc.id,
-        label="auto",
-        key_prefix=key_prefix,
-        key_hash=key_hash,
-    )
-    db.add(api_key_row)
+    except DeploymentApplicationError as exc:
+        message = str(exc)
+        status_code = 404 if "不存在或无权访问" in message else 422
+        raise HTTPException(status_code=status_code, detail=message) from exc
     db.commit()
-    db.refresh(svc)
+    db.refresh(created.service)
 
     return {
         "ok": True,
         "data": {
-            "id": svc.id,
-            "name": svc.name,
-            "status": svc.status,
-            "endpoint_path": svc.endpoint_path,
-            "api_key": raw_key,
+            "id": created.service.id,
+            "name": created.service.name,
+            "status": created.service.status,
+            "endpoint_path": created.service.endpoint_path,
+            "api_key": created.plaintext_api_key,
         },
     }
 

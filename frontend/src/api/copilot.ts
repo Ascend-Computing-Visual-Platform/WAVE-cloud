@@ -12,23 +12,62 @@ import type {
   CopilotSessionSummary,
 } from "@/types/api";
 
+const AGENT_BASE = "/agent";
+
+export type WaveAgentSessionCreate = {
+  workspace?: string;
+  project?: string | number;
+  provider?: "deepseek" | "pangu" | "openai_compatible";
+  model?: string;
+};
+
+export type WaveAgentModelOption = {
+  id: string;
+  label: string;
+  provider: string;
+};
+
+export type WaveAgentLlmStatus = {
+  enabled: boolean;
+  configured: boolean;
+  available: boolean;
+  provider: string;
+  model: string;
+  reason?: string | null;
+  degraded_readonly_available: boolean;
+  models: Record<string, WaveAgentModelOption[]>;
+  providers: Array<{
+    id: string;
+    label: string;
+    models: WaveAgentModelOption[];
+  }>;
+};
+
 export async function listCopilotSessions(): Promise<CopilotSessionSummary[]> {
   if (isMockEnabled()) {
     const res = await mockCopilotSessions();
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<CopilotSessionSummary[]>>("/copilot/sessions"));
+  return unwrapApi(
+    api.get<ApiEnvelope<CopilotSessionSummary[]>>(`${AGENT_BASE}/sessions`),
+  );
 }
 
-export async function createCopilotSession(goal?: string): Promise<CopilotSessionDetail> {
+export async function createCopilotSession(
+  goal?: string,
+  options: WaveAgentSessionCreate = {},
+): Promise<CopilotSessionDetail> {
   if (isMockEnabled()) {
     const res = await mockCreateCopilotSession(goal);
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
   return unwrapApi(
-    api.post<ApiEnvelope<CopilotSessionDetail>>("/copilot/sessions", { goal: goal ?? "" }),
+    api.post<ApiEnvelope<CopilotSessionDetail>>(`${AGENT_BASE}/sessions`, {
+      goal: goal ?? "",
+      ...options,
+    }),
   );
 }
 
@@ -39,7 +78,9 @@ export async function getCopilotSession(sessionId: string): Promise<CopilotSessi
     return res.data;
   }
   return unwrapApi(
-    api.get<ApiEnvelope<CopilotSessionDetail>>(`/copilot/sessions/${sessionId}`),
+    api.get<ApiEnvelope<CopilotSessionDetail>>(
+      `${AGENT_BASE}/sessions/${sessionId}`,
+    ),
   );
 }
 
@@ -54,7 +95,7 @@ export async function sendCopilotMessage(
   }
   return unwrapApi(
     api.post<ApiEnvelope<{ status: string; events?: unknown[]; job_id?: string | null }>>(
-      `/copilot/sessions/${sessionId}/messages`,
+      `${AGENT_BASE}/sessions/${sessionId}/messages`,
       { content },
     ),
   );
@@ -65,15 +106,23 @@ export async function approveCopilotAction(
   actionId: string,
   approved: boolean,
   comment?: string,
-): Promise<{ session: CopilotSessionDetail }> {
+): Promise<{
+  session: CopilotSessionDetail;
+  proposal: Record<string, unknown>;
+  one_time_api_key?: string | null;
+}> {
   if (isMockEnabled()) {
     const res = await mockCopilotApprove(sessionId, actionId, approved);
     if (!res.ok) throw new Error(res.error);
-    return res.data;
+    return { ...res.data, proposal: {} };
   }
   return unwrapApi(
-    api.post<ApiEnvelope<{ session: CopilotSessionDetail }>>(
-      `/copilot/sessions/${sessionId}/approve`,
+    api.post<ApiEnvelope<{
+      session: CopilotSessionDetail;
+      proposal: Record<string, unknown>;
+      one_time_api_key?: string | null;
+    }>>(
+      `${AGENT_BASE}/sessions/${sessionId}/approve`,
       { action_id: actionId, approved, comment },
     ),
   );
@@ -84,7 +133,10 @@ export async function renameCopilotSession(sessionId: string, goalText: string):
     return { id: sessionId, status: "active", goal_text: goalText, updated_at: new Date().toISOString() };
   }
   return unwrapApi(
-    api.patch<ApiEnvelope<CopilotSessionSummary>>(`/copilot/sessions/${sessionId}`, { goal_text: goalText }),
+    api.patch<ApiEnvelope<CopilotSessionSummary>>(
+      `${AGENT_BASE}/sessions/${sessionId}`,
+      { goal_text: goalText },
+    ),
   );
 }
 
@@ -92,7 +144,11 @@ export async function deleteCopilotSession(sessionId: string): Promise<void> {
   if (isMockEnabled()) {
     return;
   }
-  await unwrapApi(api.delete<ApiEnvelope<{ deleted: true }>>(`/copilot/sessions/${sessionId}`));
+  await unwrapApi(
+    api.delete<ApiEnvelope<{ deleted: true }>>(
+      `${AGENT_BASE}/sessions/${sessionId}`,
+    ),
+  );
 }
 
 export function streamCopilotMessage(
@@ -108,7 +164,7 @@ export function streamCopilotMessage(
 
   void (async () => {
     try {
-      const res = await fetch(`${base}/copilot/sessions/${sessionId}/messages/stream`, {
+      const res = await fetch(`${base}${AGENT_BASE}/sessions/${sessionId}/messages/stream`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -161,12 +217,27 @@ export function streamCopilotMessage(
   return () => controller.abort();
 }
 
-export async function getCopilotLlmStatus(): Promise<Record<string, unknown>> {
-  return unwrapApi(api.get<ApiEnvelope<Record<string, unknown>>>("/copilot/llm/status"));
+export async function getCopilotLlmStatus(): Promise<WaveAgentLlmStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<WaveAgentLlmStatus>>(`${AGENT_BASE}/llm/status`),
+  );
+}
+
+export async function getWaveAgentModels(): Promise<
+  Record<string, WaveAgentModelOption[]>
+> {
+  return unwrapApi(
+    api.get<ApiEnvelope<Record<string, WaveAgentModelOption[]>>>(
+      `${AGENT_BASE}/llm/models`,
+    ),
+  );
 }
 
 export async function testCopilotLlmConnection(provider?: string, model?: string): Promise<Record<string, unknown>> {
   return unwrapApi(
-    api.post<ApiEnvelope<Record<string, unknown>>>("/copilot/llm/test", { provider, model }),
+    api.post<ApiEnvelope<Record<string, unknown>>>(`${AGENT_BASE}/llm/test`, {
+      provider,
+      model,
+    }),
   );
 }

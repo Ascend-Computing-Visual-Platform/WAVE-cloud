@@ -1,42 +1,47 @@
-# WAVE Agent 与 Executor 协议
+# WAVE Agent 与历史 Executor 边界
 
-本文记录 `backend/app/agent/`、Executor REST API 和 `tools/wave_executor.py` 的当前实现与安全边界。该模块是实验性 POC，不应与 [Copilot](copilot.md) 或 Training Agent 混为一谈。
+面向用户的产品 Agent 已统一为 [WAVE Agent](vela-architecture.md)。
+本文保留历史 `backend/app/agent/`、Executor router 和
+`tools/wave_executor.py` 的审计结论，说明它们为什么不能接入当前
+Skill/MCP 工具面。Training Agent 仍是独立训练 worker。
 
 ## 三套机制
 
 | 机制 | 路径 | 当前用途 |
 |---|---|---|
-| Copilot | `/api/copilot`, `backend/app/copilot/` | 已接前端的对话、规划、工具和审批控制面 |
-| WAVE Agent | `/api/agent`, `backend/app/agent/` | 实验性会话、提案和本地执行编排 |
+| WAVE Agent | `/api/v1/agent`, `/agent`, `/api/v1/mcp` | 统一对话、Skills、受控工具、PAT 和 proposal |
 | Training Agent | `/api/jobs/agent/*`, `tasks/training_agent_worker.py` | 认领训练任务并拉起 `tools/wave_train.py` |
+| Executor | 当前不挂载；历史代码保留 | 任意命令 POC，等待完整设备安全闭环 |
 
-Training Agent 是训练 worker，不接收自然语言；Executor 是可运行通用命令的高风险组件。
+`/api/copilot` 是 WAVE Agent 的兼容别名。Training Agent 不接收自然语言；
+Executor 是高风险通用命令组件，不属于 Agent。
 
 ## 当前事实
 
 | 能力 | 状态 | 实现边界 |
 |---|---|---|
-| Agent session / message | 部分实现 | 会话与消息已持久化；前端实验页未在 `App.tsx` 挂载 |
-| Agent LLM | 部分实现 | 使用 `AGENT_LLM_API_KEY`，无值时回退 `OPENAI_API_KEY`；仍需单独验收 Provider/模型行为 |
-| Agent proposal | 部分实现 | 提案、批准/拒绝和执行结果字段已持久化 |
-| 平台工具 | 部分实现 | COCO 导出和线性 DSL→PyTorch 已接真实实现；其余工具需逐项看边界 |
-| Executor REST API | 部分实现 | register、heartbeat、poll、result、devices、gpu-info、health 已挂载 |
+| WAVE Agent session / message | 已实现 | 统一会话、消息、前端 `/agent` 与兼容迁移已接入 |
+| WAVE Agent LLM | 已实现配置层 | `VELA_*` 系统配置，支持 DeepSeek V4/盘古选择；真实可用性取决于部署凭据 |
+| WAVE Agent proposal | 已实现 | Tier 2 prepare、人类批准、幂等执行和一次性部署 Key |
+| WAVE Agent 工具 | 已实现受控集合 | 15 个固定 schema 工具，共用 Tool Gateway；没有任意执行器 |
+| Executor REST API | 未挂载 | 历史 register/heartbeat/poll/result router 不在 `main.py` 产品路由中 |
 | Executor 客户端 | POC | `tools/wave_executor.py` 可注册、心跳、轮询和执行 shell/python/docker |
 | 设备归属 | 部分实现 | 注册与设备列表按当前用户隔离；设备专用 token 仍为空 |
 | 命令下发 | 未闭环 | REST `poll` 固定返回空列表，注释称命令走 Socket.IO；HTTP 客户端因此收不到命令 |
 | 结果持久化 | 部分实现 | 可把结果写入关联 proposal；缺统一命令队列、超时、取消、重试和幂等 |
 | 安全隔离 | 未闭环 | 客户端使用 `shell=True` 运行任意命令，没有白名单、签名、sandbox 或资源限制 |
 
-## REST 路径
+## 历史 REST 路径
 
-Executor router 同时挂载到：
+旧设计曾计划把 Executor router 挂载到：
 
 ```text
 /api/agent/executor/*
 /api/v1/agent/executor/*
 ```
 
-推荐新客户端使用 `/api/v1`。主要端点：
+当前 `backend/app/main.py` 没有挂载这些路径；请求不能进入该 POC。历史
+router 中曾定义：
 
 | 方法 | 路径后缀 | 当前行为 |
 |---|---|---|
@@ -48,7 +53,9 @@ Executor router 同时挂载到：
 | GET | `/gpu-info` | 聚合当前用户在线设备上报的 GPU 信息 |
 | GET | `/health` | Executor 控制面健康检查 |
 
-这些端点都依赖普通用户 Bearer JWT；`executor_auth_token` 配置并未形成设备专用鉴权契约。
+即使将来重新启用，也不能直接复用这些实现：它们依赖普通用户 Bearer
+JWT，`executor_auth_token` 没有形成设备专用鉴权契约，HTTP `poll`
+也没有持久命令队列。
 
 ## 客户端契约问题
 
@@ -97,9 +104,11 @@ Executor router 同时挂载到：
 
 | 环境变量 | 当前用途 |
 |---|---|
-| `AGENT_ENABLED` | 控制实验性 Agent |
-| `AGENT_LLM_API_KEY` | Agent 独立 LLM key；可回退到 `OPENAI_API_KEY` |
+| `VELA_ENABLED` | 控制统一 WAVE Agent |
+| `VELA_LLM_*` | 系统级 LLM Provider、Base URL、Key、模型与超时 |
+| `AGENT_LLM_API_KEY` | 仅作为旧部署兼容回退 |
 | `EXECUTOR_AUTH_TOKEN` | 已声明配置，但当前 REST router 未用于设备鉴权 |
 | `WAVE_EXECUTOR_TOKEN` | 客户端 Bearer token；当前实际需要有效用户 JWT |
 
-配置只证明入口可设置，不证明安全协议已完成。
+Executor 配置只证明历史字段存在，不证明安全协议已完成，也不会使 router
+自动挂载。

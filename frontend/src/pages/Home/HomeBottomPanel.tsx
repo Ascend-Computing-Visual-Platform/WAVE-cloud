@@ -90,7 +90,7 @@ export function HomeBottomPanel({
     tab === "conversations" && sessions === null && sessionsError === null;
 
   function openSession(id: string) {
-    void navigate(`/copilot?session=${encodeURIComponent(id)}`);
+    void navigate(`/agent?session=${encodeURIComponent(id)}`);
   }
 
   function switchTab(next: Tab) {
@@ -132,7 +132,7 @@ export function HomeBottomPanel({
             variant="ghost"
             className="text-muted-foreground"
             aria-label="查看全部对话"
-            onClick={() => { void navigate("/copilot"); }}
+            onClick={() => { void navigate("/agent"); }}
           >
             查看全部
           </Button>
@@ -169,8 +169,8 @@ export function HomeBottomPanel({
                 <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
                     <>
-                      Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
-                      <code>OPENAI_API_KEY</code>（见项目文档 copilot.md）。
+                      WAVE Agent 未启用。请在服务端配置 <code>VELA_ENABLED=true</code>；
+                      系统 LLM 配置见 <code>docs/configuration.md</code>。
                     </>
                   ) : (
                     sessionsError
