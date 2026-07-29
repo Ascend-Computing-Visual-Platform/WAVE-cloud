@@ -1,8 +1,9 @@
-"""Unified system-level LLM configuration for the built-in WAVE Agent."""
+"""Provider-isolated LLM configuration for the built-in WAVE Agent."""
 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,56 +13,85 @@ from app.config import Settings, get_settings
 from app.vela.redaction import safe_error_message
 from app.vela.skills import SkillMetadata
 
+SUPPORTED_PROVIDERS = frozenset({"deepseek", "pangu", "openai_compatible"})
+DEEPSEEK_MODELS: tuple[dict[str, str], ...] = (
+    {
+        "id": "deepseek-v4-pro",
+        "label": "DeepSeek V4 Pro",
+        "provider": "deepseek",
+    },
+    {
+        "id": "deepseek-v4-flash",
+        "label": "DeepSeek V4 Flash",
+        "provider": "deepseek",
+    },
+)
 MODEL_OPTIONS: dict[str, list[dict[str, str]]] = {
-    "deepseek": [
-        {
-            "id": "deepseek-v4-pro",
-            "label": "DeepSeek V4 Pro",
-            "provider": "deepseek",
-        },
-        {
-            "id": "deepseek-v4-flash",
-            "label": "DeepSeek V4 Flash",
-            "provider": "deepseek",
-        },
-    ],
-    "pangu": [
-        {
-            "id": "pangu-nlp-n1-32k",
-            "label": "华为盘古 NLP N1 32K",
-            "provider": "pangu",
-        },
-        {
-            "id": "pangu-nlp-n2-reasoner-32k",
-            "label": "华为盘古 NLP N2 Reasoner 32K",
-            "provider": "pangu",
-        },
-    ],
+    "deepseek": [dict(item) for item in DEEPSEEK_MODELS],
+    "pangu": [],
+    "openai_compatible": [],
 }
+_HEADER_NAME = re.compile(r"^[A-Za-z0-9-]+$")
+
+
+class VelaLlmError(RuntimeError):
+    pass
 
 
 @dataclass(frozen=True)
 class VelaLlmConfig:
     enabled: bool
     provider: str
-    base_url: str | None
+    endpoint: str | None
     api_key: str | None
     model: str
     timeout_seconds: float
     source: str
+    auth_header: str = "Authorization"
+    auth_scheme: str = "Bearer"
 
     @property
     def configured(self) -> bool:
-        return bool(self.enabled and self.base_url and self.api_key and self.model)
+        return bool(self.enabled and self.endpoint and self.api_key and self.model)
 
     @property
-    def endpoint(self) -> str | None:
-        if not self.base_url:
+    def authorization_value(self) -> str | None:
+        if not self.api_key:
             return None
-        base = self.base_url.rstrip("/")
-        if base.endswith("/chat/completions"):
-            return base
-        return f"{base}/chat/completions"
+        return " ".join(
+            part for part in (self.auth_scheme.strip(), self.api_key) if part
+        )
+
+
+def _chat_completions_endpoint(base_url: str | None) -> str | None:
+    if not base_url or not base_url.strip():
+        return None
+    base = base_url.strip().rstrip("/")
+    if base.endswith("/chat/completions"):
+        return base
+    return f"{base}/chat/completions"
+
+
+def _provider(value: str | None, settings: Settings) -> str:
+    selected = (value or settings.vela_llm_provider).strip().casefold()
+    if selected not in SUPPORTED_PROVIDERS:
+        raise VelaLlmError(f"不支持的 WAVE Agent LLM Provider：{selected}")
+    return selected
+
+
+def _require_configured_model(
+    *,
+    requested: str | None,
+    configured: str | None,
+    provider: str,
+) -> str:
+    configured_model = (configured or "").strip()
+    requested_model = (requested or "").strip()
+    if requested_model and configured_model and requested_model != configured_model:
+        raise VelaLlmError(
+            f"{provider} 只能使用服务端配置的模型或部署 ID：{configured_model}"
+        )
+    return requested_model or configured_model
 
 
 def resolve_llm_config(
@@ -71,82 +101,153 @@ def resolve_llm_config(
     settings: Settings | None = None,
 ) -> VelaLlmConfig:
     settings = settings or get_settings()
-    selected_provider = (
-        (provider or settings.vela_llm_provider or settings.copilot_llm_provider)
-        .strip()
-        .casefold()
-    )
-    key = settings.vela_llm_api_key
-    base = settings.vela_llm_base_url
-    source = "VELA_*"
-    if not key:
-        key = settings.agent_llm_api_key or settings.openai_api_key
-        source = "AGENT_LLM_API_KEY/OPENAI_API_KEY compatibility"
-    if not base:
-        base = settings.openai_base_url
+    selected_provider = _provider(provider, settings)
+    timeout = float(settings.vela_llm_timeout_seconds)
+
     if selected_provider == "deepseek":
-        base = base or "https://api.deepseek.com"
-        selected_model = model or settings.vela_llm_model or "deepseek-v4-flash"
-    elif selected_provider == "pangu":
-        selected_model = model or settings.vela_llm_model or "pangu-nlp-n1-32k"
-    else:
-        selected_model = (
-            model or settings.vela_llm_model or settings.copilot_model or "gpt-4o-mini"
+        selected_model = (model or settings.vela_deepseek_model).strip()
+        allowed = {item["id"] for item in DEEPSEEK_MODELS}
+        if selected_model not in allowed:
+            raise VelaLlmError("DeepSeek 仅允许官方 V4 Pro/Flash 模型 ID")
+        return VelaLlmConfig(
+            enabled=bool(settings.vela_enabled),
+            provider=selected_provider,
+            endpoint=_chat_completions_endpoint(
+                settings.vela_deepseek_base_url or "https://api.deepseek.com"
+            ),
+            api_key=settings.vela_deepseek_api_key,
+            model=selected_model,
+            timeout_seconds=timeout,
+            source="VELA_DEEPSEEK_*",
         )
+
+    if selected_provider == "pangu":
+        selected_model = _require_configured_model(
+            requested=model,
+            configured=settings.vela_pangu_model,
+            provider="盘古",
+        )
+        header = settings.vela_pangu_auth_header.strip()
+        if not _HEADER_NAME.fullmatch(header):
+            raise VelaLlmError("VELA_PANGU_AUTH_HEADER 不是安全的 HTTP Header 名")
+        endpoint = (settings.vela_pangu_endpoint or "").strip() or None
+        return VelaLlmConfig(
+            enabled=bool(settings.vela_enabled),
+            provider=selected_provider,
+            endpoint=endpoint,
+            api_key=settings.vela_pangu_api_key,
+            model=selected_model,
+            timeout_seconds=timeout,
+            source="VELA_PANGU_*",
+            auth_header=header,
+            auth_scheme=settings.vela_pangu_auth_scheme,
+        )
+
+    selected_model = _require_configured_model(
+        requested=model,
+        configured=(
+            settings.vela_openai_compatible_model
+            or settings.vela_llm_model
+            or settings.copilot_model
+        ),
+        provider="OpenAI-compatible",
+    )
     return VelaLlmConfig(
         enabled=bool(settings.vela_enabled),
         provider=selected_provider,
-        base_url=base,
-        api_key=key,
+        endpoint=_chat_completions_endpoint(
+            settings.vela_openai_compatible_base_url
+            or settings.vela_llm_base_url
+            or settings.openai_base_url
+        ),
+        api_key=(
+            settings.vela_openai_compatible_api_key
+            or settings.vela_llm_api_key
+            or settings.agent_llm_api_key
+            or settings.openai_api_key
+        ),
         model=selected_model,
-        timeout_seconds=float(settings.vela_llm_timeout_seconds),
-        source=source,
+        timeout_seconds=timeout,
+        source="VELA_OPENAI_COMPATIBLE_* or legacy OpenAI-compatible settings",
     )
+
+
+def llm_model_options(
+    settings: Settings | None = None,
+) -> dict[str, list[dict[str, str]]]:
+    settings = settings or get_settings()
+    options = {
+        "deepseek": [dict(item) for item in DEEPSEEK_MODELS],
+        "pangu": [],
+        "openai_compatible": [],
+    }
+    if settings.vela_pangu_model and settings.vela_pangu_model.strip():
+        model = settings.vela_pangu_model.strip()
+        options["pangu"] = [{"id": model, "label": model, "provider": "pangu"}]
+    openai_model = (
+        settings.vela_openai_compatible_model
+        or settings.vela_llm_model
+        or settings.copilot_model
+    )
+    if openai_model and openai_model.strip():
+        model = openai_model.strip()
+        options["openai_compatible"] = [
+            {"id": model, "label": model, "provider": "openai_compatible"}
+        ]
+    return options
 
 
 def llm_status(
     *, provider: str | None = None, model: str | None = None
 ) -> dict[str, Any]:
     config = resolve_llm_config(provider=provider, model=model)
-    reason = None
-    if not config.enabled:
-        reason = "WAVE Agent 已禁用"
-    elif not config.api_key:
-        reason = "系统 LLM API Key 未配置"
-    elif not config.base_url:
-        reason = "系统 LLM Base URL 未配置"
+
+    def reason_for(item: VelaLlmConfig) -> str | None:
+        if not item.enabled:
+            return "WAVE Agent 已禁用"
+        if not item.api_key:
+            return f"{item.provider} 凭据未配置"
+        if not item.endpoint:
+            return f"{item.provider} Endpoint 未配置"
+        if not item.model:
+            return f"{item.provider} 模型或部署 ID 未配置"
+        return None
+
+    reason = reason_for(config)
+    models = llm_model_options()
+    provider_rows = []
+    for provider_id, label in (
+        ("deepseek", "DeepSeek"),
+        ("pangu", "华为盘古 MaaS"),
+        ("openai_compatible", "OpenAI-compatible"),
+    ):
+        provider_config = resolve_llm_config(provider=provider_id)
+        provider_rows.append(
+            {
+                "id": provider_id,
+                "label": label,
+                "models": models[provider_id],
+                "configured": provider_config.configured,
+                "configuration_state": (
+                    "configured" if provider_config.configured else "incomplete"
+                ),
+                "connectivity": "not_tested",
+                "reason": reason_for(provider_config),
+            }
+        )
     return {
         "enabled": config.enabled,
         "configured": config.configured,
-        "available": config.configured,
+        "configuration_state": "configured" if config.configured else "incomplete",
+        "connectivity": "not_tested",
         "provider": config.provider,
         "model": config.model,
         "reason": reason,
         "degraded_readonly_available": True,
-        "models": MODEL_OPTIONS,
-        "providers": [
-            {
-                "id": "deepseek",
-                "label": "DeepSeek",
-                "models": MODEL_OPTIONS["deepseek"],
-            },
-            {
-                "id": "pangu",
-                "label": "华为盘古",
-                "models": MODEL_OPTIONS["pangu"],
-            },
-            {
-                "id": "openai_compatible",
-                "label": "OpenAI-compatible",
-                "models": [],
-            },
-        ],
+        "models": models,
+        "providers": provider_rows,
         "config_source": config.source,
     }
-
-
-class VelaLlmError(RuntimeError):
-    pass
 
 
 class VelaLlmClient:
@@ -161,12 +262,16 @@ class VelaLlmClient:
         max_tokens: int = 1200,
     ) -> str:
         if not self.config.configured or not self.config.endpoint:
-            raise VelaLlmError(llm_status()["reason"] or "系统 LLM 未配置")
+            raise VelaLlmError(
+                llm_status(provider=self.config.provider)["reason"] or "系统 LLM 未配置"
+            )
+        authorization = self.config.authorization_value
+        assert authorization is not None
         try:
             response = httpx.post(
                 self.config.endpoint,
                 headers={
-                    "Authorization": f"Bearer {self.config.api_key}",
+                    self.config.auth_header: authorization,
                     "Content-Type": "application/json",
                 },
                 json={

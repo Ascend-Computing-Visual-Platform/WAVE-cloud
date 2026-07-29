@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -30,12 +29,13 @@ from app.services.permission_resolver import (
     resolve_project_permission,
 )
 from app.vela.llm import (
-    MODEL_OPTIONS,
     VelaLlmClient,
     VelaLlmError,
+    llm_model_options,
     llm_status,
     resolve_llm_config,
 )
+from app.vela.feature import require_vela_enabled
 from app.vela.redaction import safe_error_message
 from app.vela.runtime import (
     RuntimeContextError,
@@ -44,7 +44,7 @@ from app.vela.runtime import (
 )
 from app.vela.skills import SkillRegistry, SkillRegistryError
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_vela_enabled)])
 
 
 class SessionCreate(BaseModel):
@@ -74,16 +74,8 @@ class LlmTestBody(BaseModel):
     model: str | None = None
 
 
-def _enabled() -> bool:
-    settings = get_settings()
-    if os.getenv("VELA_ENABLED") is not None:
-        return settings.vela_enabled
-    return settings.copilot_enabled
-
-
 def _check_enabled() -> None:
-    if not _enabled():
-        raise HTTPException(status_code=503, detail="WAVE Agent 未启用")
+    require_vela_enabled()
 
 
 def _get_owned_session(db: Session, user: User, session_id: str) -> CopilotSession:
@@ -187,7 +179,7 @@ def get_agent_status() -> dict:
             "module": "wave-agent",
             "product_name": "WAVE Agent",
             "api_version": "v1",
-            "enabled": _enabled(),
+            "enabled": get_settings().vela_enabled,
             "skills": {
                 "status": skill_status,
                 "count": len(skills),
@@ -224,7 +216,7 @@ def legacy_chat(
 @router.get("/llm/models")
 def get_llm_models(_: Annotated[User, Depends(get_current_user)]) -> dict:
     _check_enabled()
-    return {"ok": True, "data": MODEL_OPTIONS}
+    return {"ok": True, "data": llm_model_options()}
 
 
 @router.post("/llm/test")
@@ -233,12 +225,17 @@ def post_llm_test(
     _: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     _check_enabled()
-    config = resolve_llm_config(provider=body.provider, model=body.model)
+    try:
+        config = resolve_llm_config(provider=body.provider, model=body.model)
+    except VelaLlmError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not config.configured:
+        status = llm_status(provider=body.provider, model=body.model)
         return {
             "ok": False,
+            "error": status["reason"] or "系统 LLM 配置不完整",
             "data": {
-                **llm_status(provider=body.provider, model=body.model),
+                **status,
                 "ok": False,
             },
         }
@@ -264,14 +261,16 @@ def post_llm_test(
             },
         }
     except VelaLlmError as exc:
+        error = safe_error_message(exc)
         return {
             "ok": False,
+            "error": error,
             "data": {
                 "ok": False,
                 "provider": config.provider,
                 "model": config.model,
                 "reachable": False,
-                "error": safe_error_message(exc),
+                "error": error,
             },
         }
 
@@ -307,13 +306,13 @@ def create_session(
     if provider and provider not in {"deepseek", "pangu", "openai_compatible"}:
         raise HTTPException(status_code=422, detail="不支持的 WAVE Agent LLM Provider")
     model = body.model.strip() if body.model else None
-    if provider in MODEL_OPTIONS and model:
-        allowed_models = {item["id"] for item in MODEL_OPTIONS[provider]}
-        if model not in allowed_models:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{provider} 不支持所选 WAVE Agent 模型",
-            )
+    if provider or model:
+        try:
+            resolved = resolve_llm_config(provider=provider, model=model)
+        except VelaLlmError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        provider = resolved.provider
+        model = resolved.model
     session = CopilotSession(
         owner_id=user.id,
         workspace_id=workspace.id if workspace else None,
