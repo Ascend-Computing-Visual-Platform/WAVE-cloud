@@ -125,6 +125,23 @@ async def lifespan(_: FastAPI):
     ensure_user_preferences_schema(engine)
     ensure_marketplace_schema(engine)
     ensure_resource_files_schema(engine)
+    from app.services.shared_test_user import ensure_shared_test_user
+    from app.services.user_cloud_credentials import (
+        import_shared_test_user_obs_credentials,
+    )
+
+    with SessionLocal() as db:
+        startup_settings = get_settings()
+        shared_test_user = ensure_shared_test_user(db, startup_settings)
+        if shared_test_user:
+            credential = import_shared_test_user_obs_credentials(
+                db, shared_test_user, startup_settings
+            )
+            logger.info(
+                "shared_test_user_ready",
+                username=shared_test_user.username,
+                obs_credentials_bound=credential is not None,
+            )
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:

@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production-use-long-random"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
+    shared_test_username: str | None = None
+    shared_test_password: str | None = None
+    shared_test_display_name: str = "Shared Tester"
+    credential_encryption_key: str | None = None
 
     # CORS 允许的源（逗号分隔或 JSON 数组）；默认 ["*"]
     cors_origins: list[str] = Field(default_factory=_default_cors_origins)

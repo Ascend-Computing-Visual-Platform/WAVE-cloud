@@ -4,11 +4,13 @@ metadata:
   name: wave-cloud-config
   namespace: wave-cloud
 data:
+  DATABASE_URL: "sqlite:////app/backend/data/app.db"
+  DATA_DIR: "/app/backend/data/files"
   LOG_LEVEL: "INFO"
-  LOG_FILE_ENABLED: "true"
-  LOG_DB_ENABLED: "true"
+  LOG_FILE_ENABLED: "false"
+  LOG_DB_ENABLED: "false"
   HUAWEI_IAM_DEMO: "false"
   HW_REGION: "cn-east-3"
-  MODELARTS_ENDPOINT: "https://modelarts.cn-east-3.myhuaweicloud.com"
-  SWR_ENDPOINT: "swr.cn-east-3.myhuaweicloud.com"
-  WAVE_COMPUTE_PROVIDER_MODE: "huawei"
+  OBS_URL: ""
+  WAVE_COMPUTE_PROVIDER_MODE: "simulation"
+  SHARED_TEST_DISPLAY_NAME: "共享测试账号"
