@@ -488,3 +488,104 @@ def ensure_billing_schema(engine: Engine) -> None:
             continue
         Base.metadata.create_all(bind=engine, tables=[model.__table__])
         logger.info("billing_table_created", table=table_name)
+
+
+_VELA_SESSION_MISSING_COLUMNS = {
+    "workspace_id": "INTEGER",
+    "project_id": "INTEGER",
+    "llm_provider": "VARCHAR(64)",
+    "llm_model": "VARCHAR(128)",
+    "selected_skill": "VARCHAR(128)",
+    "degraded_mode": "BOOLEAN DEFAULT 0 NOT NULL",
+}
+
+_VELA_PROPOSAL_MISSING_COLUMNS = {
+    "owner_id": "INTEGER",
+    "workspace_id": "INTEGER",
+    "project_id": "INTEGER",
+    "risk_tier": "INTEGER DEFAULT 2 NOT NULL",
+    "request_source": "VARCHAR(32) DEFAULT 'builtin' NOT NULL",
+    "idempotency_key": "VARCHAR(128)",
+    "execution_result_json": "TEXT",
+    "error_message": "TEXT",
+    "resolved_by": "INTEGER",
+    "resolved_at": "DATETIME",
+    "executed_at": "DATETIME",
+}
+
+
+def ensure_vela_schema(engine: Engine) -> None:
+    """Keep existing SQLite dev volumes usable before Alembic is run.
+
+    Production databases must use the Alembic migration. This helper only adds
+    columns/indexes that ``create_all`` cannot add to an existing local SQLite
+    file; it intentionally does not perform the legacy data migration.
+    """
+
+    if engine.dialect.name != "sqlite":
+        return
+    changes: dict[str, list[str]] = {}
+    for table, definitions in (
+        ("copilot_sessions", _VELA_SESSION_MISSING_COLUMNS),
+        ("copilot_pending_actions", _VELA_PROPOSAL_MISSING_COLUMNS),
+    ):
+        columns = _table_columns(engine, table)
+        if not columns:
+            continue
+        missing = {
+            column: data_type
+            for column, data_type in definitions.items()
+            if column not in columns
+        }
+        if not missing:
+            continue
+        with engine.begin() as connection:
+            for column, data_type in missing.items():
+                connection.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN {column} {data_type}")
+                )
+        changes[table] = list(missing)
+
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_copilot_sessions_workspace_id "
+                "ON copilot_sessions (workspace_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_copilot_sessions_project_id "
+                "ON copilot_sessions (project_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_owner_id "
+                "ON copilot_pending_actions (owner_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_workspace_id "
+                "ON copilot_pending_actions (workspace_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_project_id "
+                "ON copilot_pending_actions (project_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_idempotency_key "
+                "ON copilot_pending_actions (idempotency_key)"
+            )
+        )
+    if changes:
+        logger.info("vela_dev_schema_updated", changes=changes)

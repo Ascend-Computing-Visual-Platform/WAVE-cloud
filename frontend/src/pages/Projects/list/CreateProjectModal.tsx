@@ -201,7 +201,7 @@ export function CreateProjectModal({
                           size="sm"
                           className="w-fit shrink-0 gap-2 rounded-[var(--radius-full)]"
                           onClick={() => {
-                            void navigate("/copilot");
+                            void navigate("/agent");
                           }}
                         >
                           <i className="fas fa-wand-magic" aria-hidden />

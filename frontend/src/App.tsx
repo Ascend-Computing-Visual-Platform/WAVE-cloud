@@ -1,5 +1,11 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
@@ -151,6 +157,11 @@ function RouteFallback() {
   );
 }
 
+function CopilotCompatibilityRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/agent${location.search}`} replace />;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -206,7 +217,8 @@ export default function App() {
               </Route>
               <Route path="models" element={<ModelsPage />} />
               <Route path="marketplace" element={<MarketplacePage />} />
-              <Route path="copilot" element={<CopilotPage />} />
+              <Route path="agent" element={<CopilotPage />} />
+              <Route path="copilot" element={<CopilotCompatibilityRedirect />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>

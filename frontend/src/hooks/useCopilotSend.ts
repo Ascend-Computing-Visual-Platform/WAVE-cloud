@@ -4,10 +4,43 @@ import {
   getCopilotSession,
   sendCopilotMessage,
   streamCopilotMessage,
+  type WaveAgentSessionCreate,
 } from "@/api/copilot";
 import type { CopilotSessionDetail } from "@/types/api";
 
-export function useCopilotSend(initialSessionId?: string | null) {
+const EMPTY_SESSION_OPTIONS: WaveAgentSessionCreate = {};
+
+function streamString(value: unknown, fallback: string): string {
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : fallback;
+}
+
+function streamEventLabel(type: string, data: Record<string, unknown>): string {
+  if (type === "skill_selected") {
+    return `已选择 Skill：${streamString(data.skill, "unknown")}`;
+  }
+  if (type === "tool_started") {
+    return `正在调用工具：${streamString(data.tool, "unknown")}`;
+  }
+  if (type === "tool_result") {
+    return `工具完成：${streamString(data.tool, "unknown")}`;
+  }
+  if (type === "proposal") {
+    return `已生成审批提案：${streamString(data.tool, "unknown")}`;
+  }
+  if (type === "error") {
+    return streamString(data.message, "WAVE Agent 执行失败");
+  }
+  const message = streamString(data.message, "");
+  const summary = streamString(data.summary, "");
+  return message || summary || `${type}: ${JSON.stringify(data).slice(0, 120)}`;
+}
+
+export function useCopilotSend(
+  initialSessionId?: string | null,
+  sessionOptions: WaveAgentSessionCreate = EMPTY_SESSION_OPTIONS,
+) {
   const [session, setSession] = useState<CopilotSessionDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -53,11 +86,11 @@ export function useCopilotSend(initialSessionId?: string | null) {
   const ensureSession = useCallback(
     async (goal?: string) => {
       if (session) return session;
-      const s = await createCopilotSession(goal);
+      const s = await createCopilotSession(goal, sessionOptions);
       setSession(s);
       return s;
     },
-    [session],
+    [session, sessionOptions],
   );
 
   const appendUserMessage = useCallback((text: string) => {
@@ -97,11 +130,28 @@ export function useCopilotSend(initialSessionId?: string | null) {
               trimmed,
               (type, data) => {
                 if (type === "token") {
-                  setStreamText((prev) => prev + (data.token as string || ""));
+                  setStreamText(
+                    (prev) => prev + streamString(data.token, ""),
+                  );
                 } else if (type === "reasoning") {
-                  setStreamLog((prev) => [...prev, data.token as string || ""]);
+                  setStreamLog((prev) => [
+                    ...prev,
+                    streamString(data.token, ""),
+                  ]);
+                } else if (
+                  [
+                    "skill_selected",
+                    "tool_started",
+                    "tool_result",
+                    "proposal",
+                    "error",
+                  ].includes(type)
+                ) {
+                  setStreamLog((prev) => [
+                    ...prev,
+                    streamEventLabel(type, data),
+                  ]);
                 }
-                // Ignore tool / interrupt / done events — they are not model reasoning.
               },
               () => {
                 abortRef.current = null;
@@ -140,7 +190,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
       setStreamLog([]);
       setStreamText("");
       try {
-        const s = await createCopilotSession(trimmed);
+        const s = await createCopilotSession(trimmed, sessionOptions);
         setSession(s);
         await new Promise<void>((resolve, reject) => {
           abortRef.current = streamCopilotMessage(
@@ -148,11 +198,26 @@ export function useCopilotSend(initialSessionId?: string | null) {
             trimmed,
             (type, data) => {
               if (type === "token") {
-                setStreamText((prev) => prev + (data.token as string || ""));
+                setStreamText((prev) => prev + streamString(data.token, ""));
               } else if (type === "reasoning") {
-                setStreamLog((prev) => [...prev, data.token as string || ""]);
+                setStreamLog((prev) => [
+                  ...prev,
+                  streamString(data.token, ""),
+                ]);
+              } else if (
+                [
+                  "skill_selected",
+                  "tool_started",
+                  "tool_result",
+                  "proposal",
+                  "error",
+                ].includes(type)
+              ) {
+                setStreamLog((prev) => [
+                  ...prev,
+                  streamEventLabel(type, data),
+                ]);
               }
-              // Ignore tool / interrupt / done events — they are not model reasoning.
             },
             () => {
               abortRef.current = null;
@@ -172,7 +237,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
         setBusy(false);
       }
     },
-    [],
+    [sessionOptions],
   );
 
   return {

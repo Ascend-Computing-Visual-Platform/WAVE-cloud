@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import onnx
 from fastapi.testclient import TestClient
+from onnx import TensorProto, helper
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,11 +10,45 @@ from app.db_models import DeploymentApiKey, DeploymentService
 from app.services.model_deployment import InferenceResult
 
 
-def _upload_onnx(client: TestClient, auth_headers: dict[str, str]) -> str:
+def _tiny_onnx_bytes() -> bytes:
+    input_info = helper.make_tensor_value_info(
+        "images", TensorProto.FLOAT, [1, 3, 8, 8]
+    )
+    output_info = helper.make_tensor_value_info(
+        "output", TensorProto.FLOAT, [1, 3, 8, 8]
+    )
+    graph = helper.make_graph(
+        [helper.make_node("Identity", ["images"], ["output"])],
+        "deployment-api-test-model",
+        [input_info],
+        [output_info],
+    )
+    model = helper.make_model(
+        graph,
+        producer_name="wave-deployment-tests",
+        opset_imports=[helper.make_opsetid("", 13)],
+    )
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    return model.SerializeToString()
+
+
+def _upload_onnx(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    *,
+    content: bytes | None = None,
+) -> str:
     response = client.post(
         "/api/models/upload",
         headers=auth_headers,
-        files={"file": ("detector.onnx", b"test-onnx", "application/octet-stream")},
+        files={
+            "file": (
+                "detector.onnx",
+                content if content is not None else _tiny_onnx_bytes(),
+                "application/octet-stream",
+            )
+        },
     )
     assert response.status_code == 200
     return response.json()["data"]["id"]
@@ -140,3 +176,20 @@ def test_non_onnx_model_cannot_be_published(
         json={"model_id": uploaded["id"], "name": "Unsupported"},
     )
     assert response.status_code == 422
+
+
+def test_invalid_onnx_file_cannot_be_published(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    model_id = _upload_onnx(
+        client,
+        auth_headers,
+        content=b"not-an-onnx-model",
+    )
+    response = client.post(
+        "/api/deploy/services",
+        headers=auth_headers,
+        json={"model_id": model_id, "name": "Invalid ONNX"},
+    )
+    assert response.status_code == 422
+    assert "ONNX 模型不可用" in response.text
