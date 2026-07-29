@@ -47,6 +47,7 @@
 | [configuration.md](configuration.md) | `.env` 分层、后端 Settings、Vite 和 Provider 配置 |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、测试、CI 和生产部署 |
 | [deploy-network.md](deploy-network.md) | 远程访问与端口排查 |
+| [cce-swr-deploy-guide.md](cce-swr-deploy-guide.md) | 华为云 CCE / SWR 低成本部署、从本地开发切换到云端测试、登录恢复、镜像推送、外部访问和省钱释放流程 |
 
 ### 产品能力
 
@@ -87,6 +88,7 @@
 | 资源市场与社区 | [marketplace-community.md](marketplace-community.md) | `routers/marketplace.py`, `pages/Marketplace/` |
 | Ascend 310 验证 | [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) | `tools/atlas_*`, `artifacts/atlas_*` |
 | 工作流块定位 | [workflows-block-source-index.md](workflows-block-source-index.md) | `frontend/src/pages/Workflows/` |
+| 本地开发者配置 CCE/SWR/OBS | [cce-swr-deploy-guide.md](cce-swr-deploy-guide.md) | `k8s/`, `backend/Dockerfile`, `frontend/Dockerfile` |
 
 ## 维护检查清单
 
