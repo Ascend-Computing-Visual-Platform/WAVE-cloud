@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   approveCopilotAction,
   getCopilotLlmStatus,
+  testCopilotLlmConnection,
   type WaveAgentLlmStatus,
   type WaveAgentSessionCreate,
 } from "@/api/copilot";
@@ -16,10 +17,23 @@ import {
 import { useCopilotSend } from "@/hooks/useCopilotSend";
 import type { ProjectSummary, WorkspaceSummary } from "@/types/workspace";
 
-const DEFAULT_MODELS = {
-  deepseek: "deepseek-v4-flash",
-  pangu: "pangu-nlp-n1-32k",
-} as const;
+type LlmProvider = "deepseek" | "pangu" | "openai_compatible";
+
+const PROVIDER_LABELS: Record<LlmProvider, string> = {
+  deepseek: "DeepSeek",
+  pangu: "华为盘古 MaaS",
+  openai_compatible: "OpenAI-compatible",
+};
+
+function isLlmProvider(
+  value: string | null | undefined,
+): value is LlmProvider {
+  return (
+    value === "deepseek" ||
+    value === "pangu" ||
+    value === "openai_compatible"
+  );
+}
 
 export function CopilotPage() {
   const navigate = useNavigate();
@@ -31,11 +45,13 @@ export function CopilotPage() {
   );
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [projectSlug, setProjectSlug] = useState("");
-  const [provider, setProvider] = useState<"deepseek" | "pangu">("deepseek");
-  const [model, setModel] = useState<string>(DEFAULT_MODELS.deepseek);
+  const [provider, setProvider] = useState<LlmProvider>("deepseek");
+  const [model, setModel] = useState<string>("deepseek-v4-flash");
   const [llmStatus, setLlmStatus] = useState<WaveAgentLlmStatus | null>(null);
   const [contextLoading, setContextLoading] = useState(true);
   const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null);
+  const [llmTestMessage, setLlmTestMessage] = useState<string | null>(null);
+  const [llmTestBusy, setLlmTestBusy] = useState(false);
 
   const sessionOptions = useMemo<WaveAgentSessionCreate>(
     () => ({
@@ -70,6 +86,14 @@ export function CopilotPage() {
         if (cancelled) return;
         setWorkspaces(workspaceRows);
         setLlmStatus(status);
+        if (isLlmProvider(status.provider)) {
+          setProvider(status.provider);
+          setModel(
+            status.model ||
+              status.models[status.provider]?.[0]?.id ||
+              "",
+          );
+        }
         const active =
           workspaceRows.find((item) => item.slug === getActiveWorkspaceId()) ??
           workspaceRows[0];
@@ -118,12 +142,14 @@ export function CopilotPage() {
     (session?.project_id
       ? projects.find((item) => Number(item.id) === session.project_id)?.slug
       : undefined) ?? projectSlug;
-  const displayedProvider =
-    session?.llm_provider === "deepseek" || session?.llm_provider === "pangu"
-      ? session.llm_provider
-      : provider;
+  const displayedProvider = isLlmProvider(session?.llm_provider)
+    ? session.llm_provider
+    : provider;
   const displayedModel = session?.llm_model ?? model;
   const modelOptions = llmStatus?.models[displayedProvider] ?? [];
+  const displayedProviderStatus = llmStatus?.providers.find(
+    (item) => item.id === displayedProvider,
+  );
 
   async function onSend(input: string) {
     const text = input.trim();
@@ -197,9 +223,25 @@ export function CopilotPage() {
     setActiveWorkspaceId(next);
   }
 
-  function changeProvider(next: "deepseek" | "pangu") {
+  function changeProvider(next: LlmProvider) {
     setProvider(next);
-    setModel(DEFAULT_MODELS[next]);
+    setModel(llmStatus?.models[next]?.[0]?.id ?? "");
+    setLlmTestMessage(null);
+  }
+
+  async function testConnection() {
+    setLlmTestBusy(true);
+    setLlmTestMessage(null);
+    try {
+      await testCopilotLlmConnection(displayedProvider, displayedModel);
+      setLlmTestMessage("真实连通测试成功");
+    } catch (caught: unknown) {
+      setLlmTestMessage(
+        caught instanceof Error ? `连通测试失败：${caught.message}` : "连通测试失败",
+      );
+    } finally {
+      setLlmTestBusy(false);
+    }
   }
 
   const contextLocked = Boolean(session);
@@ -214,10 +256,31 @@ export function CopilotPage() {
               : "共享 Skills、Tool Gateway 与服务端审批"}
           </p>
         </div>
-        {llmStatus && !llmStatus.configured && (
+        {llmStatus && !displayedProviderStatus?.configured && (
           <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            降级模式 · {llmStatus.reason ?? "系统 LLM 未配置"}
+            降级模式 ·{" "}
+            {displayedProviderStatus?.reason ??
+              llmStatus.reason ??
+              "系统 LLM 未配置"}
           </span>
+        )}
+        {displayedProviderStatus?.configured && (
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+              已配置 · 连通性未测试
+            </span>
+            <button
+              type="button"
+              className="rounded-md border border-input px-2.5 py-1 text-xs text-foreground disabled:opacity-50"
+              disabled={contextLocked || llmTestBusy || !displayedModel}
+              onClick={() => void testConnection()}
+            >
+              {llmTestBusy ? "测试中…" : "测试真实连通"}
+            </button>
+            {llmTestMessage && (
+              <span className="text-xs text-muted-foreground">{llmTestMessage}</span>
+            )}
+          </div>
         )}
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -263,11 +326,24 @@ export function CopilotPage() {
             value={displayedProvider}
             disabled={contextLocked}
             onChange={(event) =>
-              changeProvider(event.target.value as "deepseek" | "pangu")
+              changeProvider(event.target.value as LlmProvider)
             }
           >
-            <option value="deepseek">DeepSeek V4</option>
-            <option value="pangu">华为盘古</option>
+            {(llmStatus?.providers ?? Object.entries(PROVIDER_LABELS).map(
+              ([id, label]) => ({
+                id,
+                label,
+                models: [],
+                configured: false,
+                configuration_state: "incomplete" as const,
+                connectivity: "not_tested" as const,
+                reason: "系统 LLM 未配置",
+              }),
+            )).map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
           </select>
         </label>
         <label className="text-xs text-muted-foreground">
@@ -281,12 +357,10 @@ export function CopilotPage() {
           >
             {(modelOptions.length
               ? modelOptions
-              : [
-                  {
-                    id: DEFAULT_MODELS[displayedProvider],
-                    label: DEFAULT_MODELS[displayedProvider],
-                  },
-                ]
+              : [{
+                  id: displayedModel,
+                  label: displayedModel || "未配置模型或部署 ID",
+                }]
             ).map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}

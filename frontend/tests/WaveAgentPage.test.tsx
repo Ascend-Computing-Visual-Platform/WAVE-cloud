@@ -50,7 +50,8 @@ vi.mock("@/api/copilot", () => ({
     Promise.resolve({
       enabled: true,
       configured: false,
-      available: false,
+      configuration_state: "incomplete",
+      connectivity: "not_tested",
       provider: "deepseek",
       model: "deepseek-v4-flash",
       reason: "系统 LLM API Key 未配置",
@@ -65,15 +66,69 @@ vi.mock("@/api/copilot", () => ({
         ],
         pangu: [
           {
-            id: "pangu-nlp-n1-32k",
-            label: "盘古 N1",
+            id: "deployment-pangu-prod-v2",
+            label: "deployment-pangu-prod-v2",
             provider: "pangu",
           },
         ],
+        openai_compatible: [
+          {
+            id: "qwen-production",
+            label: "qwen-production",
+            provider: "openai_compatible",
+          },
+        ],
       },
-      providers: [],
+      providers: [
+        {
+          id: "deepseek",
+          label: "DeepSeek",
+          configured: false,
+          configuration_state: "incomplete",
+          connectivity: "not_tested",
+          reason: "DeepSeek 凭据未配置",
+          models: [
+            {
+              id: "deepseek-v4-flash",
+              label: "DeepSeek V4 Flash",
+              provider: "deepseek",
+            },
+          ],
+        },
+        {
+          id: "pangu",
+          label: "华为盘古 MaaS",
+          configured: false,
+          configuration_state: "incomplete",
+          connectivity: "not_tested",
+          reason: "盘古凭据未配置",
+          models: [
+            {
+              id: "deployment-pangu-prod-v2",
+              label: "deployment-pangu-prod-v2",
+              provider: "pangu",
+            },
+          ],
+        },
+        {
+          id: "openai_compatible",
+          label: "OpenAI-compatible",
+          configured: false,
+          configuration_state: "incomplete",
+          connectivity: "not_tested",
+          reason: "OpenAI-compatible 凭据未配置",
+          models: [
+            {
+              id: "qwen-production",
+              label: "qwen-production",
+              provider: "openai_compatible",
+            },
+          ],
+        },
+      ],
     }),
   ),
+  testCopilotLlmConnection: vi.fn(() => Promise.resolve({ ok: true })),
   approveCopilotAction: (...args: unknown[]) =>
     mocks.approve(...args) as Promise<unknown>,
   listCopilotSessions: vi.fn(() =>
@@ -257,5 +312,32 @@ describe("WAVE Agent page", () => {
       expect(window.location.pathname).toBe("/agent");
       expect(window.location.search).toBe("?session=session-1");
     });
+  });
+
+  it("shows Pangu deployment IDs and OpenAI-compatible models from status", async () => {
+    window.history.pushState({}, "", "/agent");
+    render(<App />);
+
+    const providerSelect = await screen.findByLabelText("WAVE Agent 模型厂商");
+    expect(
+      screen.getByRole("option", { name: "华为盘古 MaaS" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "OpenAI-compatible" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(providerSelect, {
+      target: { value: "pangu" },
+    });
+    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveValue(
+      "deployment-pangu-prod-v2",
+    );
+
+    fireEvent.change(providerSelect, {
+      target: { value: "openai_compatible" },
+    });
+    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveValue(
+      "qwen-production",
+    );
   });
 });
