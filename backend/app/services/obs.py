@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from urllib.parse import urlparse
@@ -12,6 +13,13 @@ _BUCKET_VHOST = re.compile(
     r"^(?P<bucket>[a-z0-9][a-z0-9-]{0,61}[a-z0-9])\.obs\.(?P<region>[a-z0-9-]+)\.myhuaweicloud\.com$",
     re.IGNORECASE,
 )
+
+
+@dataclass(frozen=True)
+class ObsCredentials:
+    access_key: str
+    secret_key: str
+    obs_url: str
 
 
 def parse_obs_url(raw: str) -> tuple[str, str]:
@@ -107,6 +115,82 @@ def _signed_url_from_response(resp: object) -> str | None:
     if not value:
         value = getattr(resp, "signedUrl", None) or getattr(resp, "url", None)
     return str(value) if value else None
+
+
+class UserObsClient:
+    """OBS operations bound to one authenticated application user."""
+
+    def __init__(self, credentials: ObsCredentials | None):
+        self.credentials = credentials
+
+    def configured(self) -> bool:
+        if self.credentials is None:
+            return False
+        try:
+            parse_obs_url(self.credentials.obs_url)
+            return bool(self.credentials.access_key and self.credentials.secret_key)
+        except ValueError:
+            return False
+
+    def _target(self) -> tuple[str, str]:
+        if self.credentials is None:
+            raise RuntimeError("User OBS credentials are not configured")
+        return _obs_target(self.credentials.obs_url.strip())
+
+    def _client(self):
+        if self.credentials is None:
+            raise RuntimeError("User OBS credentials are not configured")
+        from obs import ObsClient  # type: ignore[import-untyped]
+
+        server, _ = self._target()
+        return ObsClient(
+            access_key_id=self.credentials.access_key,
+            secret_access_key=self.credentials.secret_key,
+            server=server,
+        )
+
+    def presign_get_url(
+        self, storage_key: str, expires_seconds: int = 3600
+    ) -> str | None:
+        if not self.configured():
+            return None
+        try:
+            client = self._client()
+        except ImportError:
+            return None
+        _, bucket = self._target()
+        response = client.createSignedUrl(
+            "GET", bucket, storage_key, expires=expires_seconds
+        )
+        return _signed_url_from_response(response)
+
+    def put_object_bytes(
+        self, storage_key: str, data: bytes, content_type: str | None
+    ) -> None:
+        if not self.configured():
+            raise RuntimeError("User OBS credentials are not configured")
+        client = self._client()
+        _, bucket = self._target()
+        headers: dict[str, str] = {}
+        if content_type:
+            headers["Content-Type"] = content_type
+        response = client.putObject(bucket, storage_key, data, headers=headers)
+        if response.status >= 300:
+            raise RuntimeError(
+                "OBS putObject failed: "
+                f"{response.status} {getattr(response, 'errorMessage', '')}"
+            )
+
+    def delete_object(self, storage_key: str) -> bool:
+        if not self.configured():
+            return False
+        try:
+            client = self._client()
+        except ImportError:
+            return False
+        _, bucket = self._target()
+        response = client.deleteObject(bucket, storage_key)
+        return bool(response.status < 300 or response.status == 404)
 
 
 def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None:

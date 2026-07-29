@@ -9,4 +9,4 @@ spec:
   storageClassName: csi-disk
   resources:
     requests:
-      storage: 20Gi
+      storage: 10Gi

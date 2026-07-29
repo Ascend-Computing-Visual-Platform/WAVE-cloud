@@ -1,91 +1,138 @@
-# WAVE-cloud on Huawei Cloud CCE
+# WAVE-cloud 华为云 CCE 低成本测试部署
 
-This directory deploys the production image built by `deploy/Dockerfile` to a
-Huawei Cloud CCE cluster in `cn-east-3` (Shanghai).
+该目录默认部署一个前后端整合镜像，适合功能测试，不用于高可用生产环境。
 
-## Prerequisites
+## 默认低成本结构
 
-- A running CCE cluster and worker node with the Everest add-on.
-- `kubectl` configured for the target CCE cluster.
-- A private SWR organization.
-- A GaussDB for MySQL database reachable from the CCE VPC.
-- OBS buckets for datasets and artifacts.
-- An existing dedicated ELB when public access is required.
+- 1 个 CCE 工作节点
+- 1 个应用 Pod、1 个副本
+- 前端静态文件和后端 API 位于同一个容器
+- SQLite 数据库保存在 10Gi EVS PVC
+- Dataset 文件上传到一个私有 OBS 测试桶
+- Service 使用 ClusterIP，不创建 ELB 和公网 EIP
+- 云算力提供器保持 `simulation`，不会创建 ModelArts 等计费资源
+- 通过 `kubectl port-forward` 临时访问系统
 
-## 1. Build and push the image
+## 1. 构建并推送整合镜像
 
-Replace `SWR_NAMESPACE` and `IMAGE_TAG` with real values:
+在仓库根目录执行，替换组织名和版本号：
 
 ```bash
-docker build -f deploy/Dockerfile -t acvp-cloud:IMAGE_TAG .
-docker tag acvp-cloud:IMAGE_TAG \
-  swr.cn-east-3.myhuaweicloud.com/SWR_NAMESPACE/acvp-cloud:IMAGE_TAG
-docker push \
-  swr.cn-east-3.myhuaweicloud.com/SWR_NAMESPACE/acvp-cloud:IMAGE_TAG
+IMAGE_TAG=test-v1
+SWR_NAMESPACE=你的SWR组织名
+IMAGE=swr.cn-east-3.myhuaweicloud.com/${SWR_NAMESPACE}/acvp-cloud:${IMAGE_TAG}
+
+docker build -f deploy/Dockerfile -t "$IMAGE" .
+docker push "$IMAGE"
 ```
 
-Generate the Docker login command from the SWR console before pushing.
+在 `k8s/deployment.yaml` 中把镜像地址替换为上面的 `IMAGE`。
+每次代码更新都使用新标签，例如 `test-v2`，避免节点继续使用旧缓存。
 
-Update the image in `deployment.yaml` after the push.
+## 2. 配置 OBS 地址
 
-## 2. Create the application secret
+编辑 `k8s/configmap.yaml`：
 
-Do not apply or commit `secret.example.yaml` with real credentials. Prefer
-creating the Secret directly:
+```yaml
+OBS_URL: "https://你的桶名.obs.cn-east-3.myhuaweicloud.com"
+```
+
+测试桶建议使用私有桶，并仅给测试 IAM 用户授予该桶所需的列举、上传、下载和删除权限。
+
+## 3. 创建命名空间和 Secret
+
+不要把真实 Secret 写入仓库。先创建命名空间：
 
 ```bash
 kubectl apply -f k8s/namespace.yaml
-kubectl -n wave-cloud create secret generic wave-cloud-secret \
-  --from-literal=JWT_SECRET='REPLACE_LONG_RANDOM_VALUE' \
-  --from-literal=DATABASE_URL='mysql+pymysql://USER:URL_ENCODED_PASSWORD@GAUSSDB_HOST:3306/wave_cloud?charset=utf8mb4' \
-  --from-literal=JOB_AGENT_SECRET='REPLACE_DIFFERENT_RANDOM_VALUE' \
-  --from-literal=HW_AK='REPLACE_AK' \
-  --from-literal=HW_SK='REPLACE_SK' \
-  --from-literal=HUAWEI_OBS_DATA_BUCKET='REPLACE_DATA_BUCKET' \
-  --from-literal=HUAWEI_OBS_ARTIFACT_BUCKET='REPLACE_ARTIFACT_BUCKET' \
-  --from-literal=MODELARTS_PROJECT_ID='REPLACE_PROJECT_ID' \
-  --from-literal=HUAWEI_MODELARTS_WORKSPACE_ID='REPLACE_WORKSPACE_ID' \
-  --from-literal=SWR_NAMESPACE='REPLACE_NAMESPACE'
 ```
 
-URL-encode special characters in the database password.
+先生成用于加密账号 AK/SK 的 Fernet 主密钥：
 
-## 3. Deploy
+```bash
+CREDENTIAL_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
+```
 
-Ensure all `REPLACE_*` values in `deployment.yaml` have been replaced, then:
+该值必须长期保留。更换或丢失后，数据库中的既有 AK/SK 密文将无法解密。
+
+再直接创建 Secret：
+
+```bash
+kubectl -n wave-cloud create secret generic wave-cloud-secret \
+  --from-literal=JWT_SECRET='替换为长随机字符串' \
+  --from-literal=SHARED_TEST_USERNAME='tester' \
+  --from-literal=SHARED_TEST_PASSWORD='替换为强密码' \
+  --from-literal=CREDENTIAL_ENCRYPTION_KEY="$CREDENTIAL_ENCRYPTION_KEY" \
+  --from-literal=HW_AK='替换为测试IAM用户AK' \
+  --from-literal=HW_SK='替换为测试IAM用户SK'
+```
+
+如果 Secret 已存在，使用以下幂等方式更新：
+
+```bash
+kubectl -n wave-cloud create secret generic wave-cloud-secret \
+  --from-literal=JWT_SECRET='替换为长随机字符串' \
+  --from-literal=SHARED_TEST_USERNAME='tester' \
+  --from-literal=SHARED_TEST_PASSWORD='替换为强密码' \
+  --from-literal=CREDENTIAL_ENCRYPTION_KEY="$CREDENTIAL_ENCRYPTION_KEY" \
+  --from-literal=HW_AK='替换为测试IAM用户AK' \
+  --from-literal=HW_SK='替换为测试IAM用户SK' \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+应用启动时会把 Secret 中的 AK/SK 和 ConfigMap 中的 OBS_URL 加密绑定到共享测试账号。数据库只保存密文；明文 SK 不会写入账号表、接口响应或浏览器。Kubernetes Secret 中的 AK/SK 作为启动导入源保留，便于重建 PVC 或轮换密钥。
+
+## 4. 部署与检查
 
 ```bash
 kubectl apply -k k8s/
 kubectl -n wave-cloud rollout status deployment/wave-cloud
 kubectl -n wave-cloud get pods,svc,pvc
-kubectl -n wave-cloud logs deployment/wave-cloud
+kubectl -n wave-cloud logs deployment/wave-cloud --tail=100
 ```
 
-The internal service is named `wave-cloud` and listens on port 80. The
-container listens on port 5000.
-
-## 4. Public access through ELB
-
-Copy `service-loadbalancer.example.yaml`, set the existing dedicated ELB ID,
-and apply it:
+后端健康检查：
 
 ```bash
-cp k8s/service-loadbalancer.example.yaml /tmp/wave-cloud-public.yaml
-# Edit REPLACE_ELB_ID in the temporary file.
-kubectl apply -f /tmp/wave-cloud-public.yaml
-kubectl -n wave-cloud get service wave-cloud-public
+kubectl -n wave-cloud port-forward service/wave-cloud 5000:80
 ```
 
-Configure the HTTPS certificate and listener on ELB, then point the application
-domain to the ELB public address. WebSocket/Socket.IO traffic must be allowed.
+然后浏览器访问：
 
-## Operational notes
+```text
+http://127.0.0.1:5000
+http://127.0.0.1:5000/health
+```
 
-- The deployment intentionally uses one replica because the current image uses
-  a single Gunicorn worker and mounts one ReadWriteOnce EVS volume.
-- Application data is mounted at `/app/backend/data`.
-- Use GaussDB instead of the default SQLite database in production.
-- Store datasets and model artifacts in OBS.
-- Before scaling past one replica, externalize shared state and confirm
-  Socket.IO session behavior.
-- `HUAWEI_IAM_DEMO` is disabled and must remain disabled in production.
+登录账号为 Secret 中的 `SHARED_TEST_USERNAME` 和 `SHARED_TEST_PASSWORD`。
+
+## 5. 修改配置后重启
+
+ConfigMap 或 Secret 更新后执行：
+
+```bash
+kubectl -n wave-cloud rollout restart deployment/wave-cloud
+kubectl -n wave-cloud rollout status deployment/wave-cloud
+```
+
+## 6. 不使用时如何省钱
+
+先停止应用 Pod：
+
+```bash
+kubectl -n wave-cloud scale deployment/wave-cloud --replicas=0
+```
+
+恢复：
+
+```bash
+kubectl -n wave-cloud scale deployment/wave-cloud --replicas=1
+```
+
+注意：缩容为 0 只停止应用，不会停止 CCE 工作节点、EVS 云硬盘或其他云资源的计费。长时间不用时还需要在华为云控制台停止或删除工作节点，并确认没有 ELB、EIP、NAT、ModelArts 实例等资源继续运行。PVC 对应的 EVS 和 OBS 存储仍可能产生少量费用。
+
+不要直接删除 PVC，除非确认可以丢弃 SQLite 中的账号、项目和标注元数据。
+
+## 生产环境差异
+
+正式多人或高可用部署应改用 GaussDB/RDS、多个副本、Ingress/ELB、HTTPS、独立日志服务和更严格的 Secret/KMS 管理。本目录默认值仅面向低成本测试。
