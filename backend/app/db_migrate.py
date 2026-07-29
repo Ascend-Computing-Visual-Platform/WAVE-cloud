@@ -546,6 +546,14 @@ def ensure_vela_schema(engine: Engine) -> None:
                 )
         changes[table] = list(missing)
 
+    model_columns = _table_columns(engine, "model_files")
+    if model_columns and "wave_project_id" not in model_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE model_files ADD COLUMN wave_project_id INTEGER")
+            )
+        changes["model_files"] = ["wave_project_id"]
+
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -585,6 +593,12 @@ def ensure_vela_schema(engine: Engine) -> None:
                 "CREATE UNIQUE INDEX IF NOT EXISTS "
                 "ix_copilot_pending_actions_idempotency_key "
                 "ON copilot_pending_actions (idempotency_key)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_model_files_wave_project_id "
+                "ON model_files (wave_project_id)"
             )
         )
     if changes:

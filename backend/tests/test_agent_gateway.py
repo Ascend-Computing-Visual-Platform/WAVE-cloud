@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import onnx
 import pytest
@@ -12,6 +14,7 @@ from app.db_models import (
     AnnotationTask,
     AgentTurnTrace,
     ComputeSession,
+    CopilotPendingAction,
     Dataset,
     DatasetImage,
     DeploymentApiKey,
@@ -24,11 +27,13 @@ from app.db_models import (
     Workspace,
     WorkspaceMember,
 )
+from app.database import SessionLocal
 from app.services.agent_gateway import (
     AgentGatewayError,
     AgentPrincipal,
     AgentToolGateway,
 )
+from app.services.dataset_audit import compute_dataset_audit
 from app.storage_local import write_local_file
 
 
@@ -157,6 +162,7 @@ def _fixture(db: Session) -> dict:
     write_local_file("models/best.onnx", model_bytes, "application/octet-stream")
     model = ModelFile(
         owner_id=owner.id,
+        wave_project_id=project.id,
         filename="best.onnx",
         storage_key="models/best.onnx",
         size_bytes=len(model_bytes),
@@ -205,6 +211,12 @@ def test_gateway_overview_and_audit_use_live_records(db: Session) -> None:
     assert audit["imageCount"] == 2
     assert audit["annotationCompletionRate"] == 100.0
     assert audit["notMeasured"]
+    assert audit["measuredChecks"]["valid_detection_boxes"] == {
+        "train": 1,
+        "valid": 1,
+        "test": 0,
+        "total": 2,
+    }
 
 
 def test_cross_user_project_is_non_disclosing_404(db: Session) -> None:
@@ -257,7 +269,6 @@ def test_training_tier2_prepare_then_approve_exactly_once(db: Session) -> None:
         db.scalar(select(func.count()).select_from(ComputeSession))
         == before_compute + 1
     )
-
     retried = gateway.resolve_proposal(
         principal, prepared["proposal_id"], decision="approved"
     )
@@ -267,6 +278,169 @@ def test_training_tier2_prepare_then_approve_exactly_once(db: Session) -> None:
         db.scalar(select(func.count()).select_from(ComputeSession))
         == before_compute + 1
     )
+
+
+def test_idempotency_hashes_full_parameters_and_is_scoped(db: Session) -> None:
+    data = _fixture(db)
+    gateway = AgentToolGateway(db)
+    principal = _principal(data, skill_name="wave-train-yolo")
+    arguments = {
+        "project_id": data["project"].id,
+        "version_id": data["version"].id,
+        "model": "YOLO11n",
+        "epochs": 1,
+        "batch": 8,
+        "imgsz": 640,
+        "optimizer": "AdamW",
+        "provider": "huawei_cloud",
+        "sku_id": "huawei-modelarts-v100",
+        "max_hours": 1,
+        "idempotency_key": "shared-client-key",
+    }
+    first = gateway.invoke("training_prepare", principal, **arguments)
+    same = gateway.invoke("training_prepare", principal, **arguments)
+    changed = gateway.invoke(
+        "training_prepare",
+        principal,
+        **{**arguments, "epochs": 2},
+    )
+    assert same["proposal_id"] == first["proposal_id"]
+    assert changed["proposal_id"] != first["proposal_id"]
+    proposals = list(db.execute(select(CopilotPendingAction)).scalars().all())
+    assert len(proposals) == 2
+    assert all(len(row.idempotency_key or "") == 64 for row in proposals)
+    assert all(row.idempotency_key != "shared-client-key" for row in proposals)
+
+    no_key_arguments = {
+        key: value for key, value in arguments.items() if key != "idempotency_key"
+    }
+    without_key_first = gateway.invoke(
+        "training_prepare",
+        principal,
+        **no_key_arguments,
+    )
+    without_key_second = gateway.invoke(
+        "training_prepare",
+        principal,
+        **no_key_arguments,
+    )
+    assert without_key_first["proposal_id"] != without_key_second["proposal_id"]
+
+    other_model = ModelFile(
+        owner_id=data["other"].id,
+        wave_project_id=data["other_project"].id,
+        filename="other.onnx",
+        storage_key=data["model"].storage_key,
+        size_bytes=data["model"].size_bytes,
+    )
+    db.add(other_model)
+    db.commit()
+    other_principal = AgentPrincipal(
+        user_id=data["other"].id,
+        workspace_id=data["other_project"].workspace_id,
+        project_id=data["other_project"].id,
+        source="builtin",
+        skill_name="wave-publish-onnx",
+    )
+    owner_deploy = gateway.invoke(
+        "deployment_prepare",
+        _principal(data, skill_name="wave-publish-onnx"),
+        model_id=data["model"].id,
+        name="owner-service",
+        idempotency_key="same-across-users",
+    )
+    other_deploy = gateway.invoke(
+        "deployment_prepare",
+        other_principal,
+        model_id=other_model.id,
+        name="other-service",
+        idempotency_key="same-across-users",
+    )
+    assert owner_deploy["proposal_id"] != other_deploy["proposal_id"]
+
+
+def test_concurrent_approval_claim_executes_exactly_once(
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = _fixture(db)
+    principal = _principal(data, skill_name="wave-train-yolo")
+    prepared = AgentToolGateway(db).invoke(
+        "training_prepare",
+        principal,
+        project_id=data["project"].id,
+        version_id=data["version"].id,
+        model="YOLO11n",
+        epochs=1,
+        batch=8,
+        imgsz=640,
+        optimizer="AdamW",
+        provider="huawei_cloud",
+        sku_id="huawei-modelarts-v100",
+        max_hours=1,
+        idempotency_key="concurrent-approval",
+    )
+    ids = {
+        "user_id": principal.user_id,
+        "workspace_id": principal.workspace_id,
+        "project_id": principal.project_id,
+    }
+    # Release the setup session's SQLite read transaction before worker
+    # sessions contend for the proposal claim.
+    db.rollback()
+    execution_started = Event()
+    release_execution = Event()
+    original = AgentToolGateway._execute_training
+
+    def slow_execute(self, worker_principal, proposal, payload):
+        execution_started.set()
+        assert release_execution.wait(timeout=10)
+        return original(self, worker_principal, proposal, payload)
+
+    monkeypatch.setattr(AgentToolGateway, "_execute_training", slow_execute)
+
+    def approve():
+        session = SessionLocal()
+        try:
+            worker_principal = AgentPrincipal(
+                **ids,
+                source="builtin",
+                skill_name="wave-train-yolo",
+            )
+            return AgentToolGateway(session).resolve_proposal(
+                worker_principal,
+                prepared["proposal_id"],
+                decision="approved",
+            )
+        except AgentGatewayError as exc:
+            return exc
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first_future = pool.submit(approve)
+        started = execution_started.wait(timeout=10)
+        if not started:
+            early_result = first_future.result(timeout=1)
+            pytest.fail(
+                "first approval did not enter executor: "
+                f"{getattr(early_result, 'code', type(early_result).__name__)} "
+                f"{early_result}"
+            )
+        second_future = pool.submit(approve)
+        second = second_future.result(timeout=10)
+        release_execution.set()
+        first = first_future.result(timeout=10)
+
+    assert first["status"] == "executed"
+    assert isinstance(second, AgentGatewayError)
+    assert second.code == "proposal_in_progress"
+    verify = SessionLocal()
+    try:
+        assert verify.scalar(select(func.count()).select_from(TrainingJob)) == 1
+        assert verify.scalar(select(func.count()).select_from(ComputeSession)) == 1
+    finally:
+        verify.close()
 
 
 def test_training_rejects_incomplete_annotations_and_records_failure(
@@ -313,6 +487,195 @@ def test_training_rejects_incomplete_annotations_and_records_failure(
     assert trace.skill_name == "wave-train-yolo"
     assert json.loads(trace.tools_json) == ["training_prepare"]
     assert trace.error_code == "annotation_not_ready"
+
+
+def test_training_requires_valid_boxes_in_both_train_and_validation(
+    db: Session,
+) -> None:
+    data = _fixture(db)
+    train_task = db.execute(
+        select(AnnotationTask)
+        .join(DatasetImage, DatasetImage.id == AnnotationTask.image_id)
+        .where(
+            AnnotationTask.dataset_id == data["dataset"].id,
+            DatasetImage.split == "train",
+        )
+    ).scalar_one()
+    train_task.annotation_json = json.dumps({"width": 100, "height": 100, "result": []})
+    db.commit()
+    with pytest.raises(AgentGatewayError) as caught:
+        AgentToolGateway(db).invoke(
+            "training_prepare",
+            _principal(data, skill_name="wave-train-yolo"),
+            project_id=data["project"].id,
+            version_id=data["version"].id,
+            model="YOLO11n",
+            epochs=1,
+            batch=8,
+            imgsz=640,
+            optimizer="AdamW",
+            provider="huawei_cloud",
+            sku_id="huawei-modelarts-v100",
+        )
+    assert caught.value.code == "detection_boxes_missing"
+
+
+def test_training_handles_malformed_annotation_without_crashing(db: Session) -> None:
+    data = _fixture(db)
+    task = db.execute(select(AnnotationTask)).scalars().first()
+    assert task is not None
+    task.annotation_json = json.dumps(
+        {
+            "width": 100,
+            "height": 100,
+            "result": [
+                {
+                    "value": {
+                        "rectanglelabels": ["target"],
+                        "x": "not-a-number",
+                        "y": 10,
+                        "width": 20,
+                        "height": 20,
+                    }
+                }
+            ],
+        }
+    )
+    db.commit()
+    with pytest.raises(AgentGatewayError) as caught:
+        AgentToolGateway(db).invoke(
+            "training_prepare",
+            _principal(data, skill_name="wave-train-yolo"),
+            project_id=data["project"].id,
+            version_id=data["version"].id,
+            model="YOLO11n",
+            epochs=1,
+            batch=8,
+            imgsz=640,
+            optimizer="AdamW",
+            provider="huawei_cloud",
+            sku_id="huawei-modelarts-v100",
+        )
+    assert caught.value.code == "annotation_invalid"
+
+
+def test_dataset_audit_bounds_large_result_collections(db: Session) -> None:
+    data = _fixture(db)
+    annotation_template = {
+        "width": 100,
+        "height": 100,
+        "result": [
+            {
+                "original_width": 100,
+                "original_height": 100,
+                "value": {
+                    "rectanglelabels": ["placeholder"],
+                    "x": 10,
+                    "y": 10,
+                    "width": 20,
+                    "height": 20,
+                },
+            }
+        ],
+    }
+    images = [
+        DatasetImage(
+            dataset_id=data["dataset"].id,
+            filename=f"bulk-{index}.jpg",
+            storage_key=f"bulk/{index}.jpg",
+            split="train" if index % 2 == 0 else "valid",
+        )
+        for index in range(501)
+    ]
+    db.add_all(images)
+    db.flush()
+    tasks = []
+    for index, image in enumerate(images):
+        annotation = json.loads(json.dumps(annotation_template))
+        annotation["result"][0]["value"]["rectanglelabels"] = [f"class-{index}"]
+        tasks.append(
+            AnnotationTask(
+                dataset_id=data["dataset"].id,
+                image_id=image.id,
+                status="completed",
+                annotation_json=json.dumps(annotation),
+            )
+        )
+    db.add_all(tasks)
+    db.commit()
+
+    result = compute_dataset_audit(db, data["dataset"])
+
+    assert len(result["scatterPoints"]) == 500
+    assert len(result["classes"]) == 100
+    assert "scatterPoints" in result["truncatedFields"]
+    assert "classes" in result["truncatedFields"]
+    assert all(
+        len(image_ids) <= 50 for image_ids in result["heatmap"]["cellImageMap"].values()
+    )
+
+
+def test_project_overview_excludes_sibling_project_models_and_deployments(
+    db: Session,
+) -> None:
+    data = _fixture(db)
+    sibling = Project(
+        workspace_id=data["workspace"].id,
+        slug="sibling",
+        name="Sibling",
+        visibility="private",
+        created_by=data["owner"].id,
+    )
+    db.add(sibling)
+    db.flush()
+    sibling_model = ModelFile(
+        owner_id=data["owner"].id,
+        wave_project_id=sibling.id,
+        filename="sibling.onnx",
+        storage_key=data["model"].storage_key,
+        size_bytes=data["model"].size_bytes,
+    )
+    db.add(sibling_model)
+    db.flush()
+    sibling_service = DeploymentService(
+        owner_id=data["owner"].id,
+        model_id=sibling_model.id,
+        name="Sibling service",
+        status="running",
+        endpoint_path=f"/api/deploy/inference/{sibling_model.id}",
+    )
+    current_service = DeploymentService(
+        owner_id=data["owner"].id,
+        model_id=data["model"].id,
+        name="Current service",
+        status="running",
+        endpoint_path=f"/api/deploy/inference/{data['model'].id}",
+    )
+    db.add_all([sibling_service, current_service])
+    db.commit()
+
+    overview = AgentToolGateway(db).invoke(
+        "project_overview",
+        _principal(data),
+        project_id=data["project"].id,
+    )
+    assert {item["id"] for item in overview["models"]} == {data["model"].id}
+    assert {item["id"] for item in overview["deployments"]} == {current_service.id}
+    principal = _principal(data)
+    with pytest.raises(AgentGatewayError) as model_error:
+        AgentToolGateway(db).invoke(
+            "models_get",
+            principal,
+            model_id=sibling_model.id,
+        )
+    assert model_error.value.status_code == 404
+    with pytest.raises(AgentGatewayError) as deployment_error:
+        AgentToolGateway(db).invoke(
+            "deployment_status",
+            principal,
+            service_id=sibling_service.id,
+        )
+    assert deployment_error.value.status_code == 404
 
 
 def test_mcp_cannot_resolve_its_own_proposal(db: Session) -> None:

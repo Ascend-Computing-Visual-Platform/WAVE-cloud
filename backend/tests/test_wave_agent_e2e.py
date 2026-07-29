@@ -172,6 +172,7 @@ def _project_fixture(db: Session) -> dict:
     write_local_file("models/best.onnx", model_bytes, "application/octet-stream")
     model = ModelFile(
         owner_id=owner.id,
+        wave_project_id=project.id,
         filename="best.onnx",
         storage_key="models/best.onnx",
         size_bytes=len(model_bytes),
@@ -462,7 +463,7 @@ def test_llm_model_selection_is_validated_without_exposing_system_key(
         ("wave-dataset-audit", "多个数据集"),
         ("wave-train-yolo", "没有可训练的数据集版本"),
         ("wave-monitor-training", "没有训练任务"),
-        ("wave-publish-onnx", "没有可发布的 ONNX 模型"),
+        ("wave-publish-onnx", "没有已归属、可发布的 ONNX 模型"),
     ],
 )
 def test_each_skill_asks_for_missing_or_ambiguous_context(
