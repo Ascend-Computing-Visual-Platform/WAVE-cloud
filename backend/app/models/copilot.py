@@ -93,7 +93,7 @@ class CopilotPendingAction(Base):
     summary: Mapped[str] = mapped_column(Text)
     decision: Mapped[str] = mapped_column(
         String(16), default="pending"
-    )  # pending|approved|rejected
+    )  # pending|approved|executing|executed|rejected|failed
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_source: Mapped[str] = mapped_column(
         String(32), default="builtin", server_default="builtin"
