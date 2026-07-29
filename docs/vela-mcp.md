@@ -6,8 +6,10 @@
 
 ## 本地安装
 
-启动 WAVE 后端后，在 WAVE 的“工作区设置 → Agent Token”创建 PAT。明文
-只出现一次，应立刻放入 Agent 主机的安全环境变量或 secret store：
+启动 WAVE 后端后，在 WAVE Agent 页面点击 **MCP 接入**，或进入
+**工作区设置 → Agent 与 MCP**，按三步引导创建 PAT、安装客户端并配置
+连接。明文 Token 只出现一次，应立刻放入 Agent 主机的安全环境变量或
+secret store：
 
 ```text
 WAVE_AGENT_TOKEN=<创建时显示一次的 wave_pat_...>

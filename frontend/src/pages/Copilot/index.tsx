@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   approveCopilotAction,
   getCopilotLlmStatus,
@@ -256,32 +256,40 @@ export function CopilotPage() {
               : "共享 Skills、Tool Gateway 与服务端审批"}
           </p>
         </div>
-        {llmStatus && !displayedProviderStatus?.configured && (
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            降级模式 ·{" "}
-            {displayedProviderStatus?.reason ??
-              llmStatus.reason ??
-              "系统 LLM 未配置"}
-          </span>
-        )}
-        {displayedProviderStatus?.configured && (
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
-              已配置 · 连通性未测试
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link
+            to="/workspace-settings/api#mcp-connect"
+            className="inline-flex h-8 items-center rounded-md border border-primary/30 bg-primary/5 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            MCP 接入
+          </Link>
+          {llmStatus && !displayedProviderStatus?.configured && (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              降级模式 ·{" "}
+              {displayedProviderStatus?.reason ??
+                llmStatus.reason ??
+                "系统 LLM 未配置"}
             </span>
-            <button
-              type="button"
-              className="rounded-md border border-input px-2.5 py-1 text-xs text-foreground disabled:opacity-50"
-              disabled={contextLocked || llmTestBusy || !displayedModel}
-              onClick={() => void testConnection()}
-            >
-              {llmTestBusy ? "测试中…" : "测试真实连通"}
-            </button>
-            {llmTestMessage && (
-              <span className="text-xs text-muted-foreground">{llmTestMessage}</span>
-            )}
-          </div>
-        )}
+          )}
+          {displayedProviderStatus?.configured && (
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+                已配置 · 连通性未测试
+              </span>
+              <button
+                type="button"
+                className="rounded-md border border-input px-2.5 py-1 text-xs text-foreground disabled:opacity-50"
+                disabled={contextLocked || llmTestBusy || !displayedModel}
+                onClick={() => void testConnection()}
+              >
+                {llmTestBusy ? "测试中…" : "测试真实连通"}
+              </button>
+              {llmTestMessage && (
+                <span className="text-xs text-muted-foreground">{llmTestMessage}</span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <label className="text-xs text-muted-foreground">
