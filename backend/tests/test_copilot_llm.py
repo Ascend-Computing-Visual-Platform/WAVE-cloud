@@ -19,8 +19,8 @@ from app.copilot.llm_providers import PRESETS, list_provider_presets
 
 @pytest.fixture(autouse=True)
 def _clear_llm_caches(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
     monkeypatch.setenv("COPILOT_LLM_PROVIDER", "custom")
     get_settings.cache_clear()
     clear_llm_cache()
