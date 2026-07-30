@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
+
 from fastapi.testclient import TestClient
 
+from app.db_models import TrainingJob
 from app.storage_local import write_local_file
 
 
@@ -195,6 +198,19 @@ def test_agent_claims_reports_and_finishes_job(
     assert claim_body["job"]["metrics_summary"]["agent_state"] == "claimed"
     assert claim_body["job"]["metrics_summary"]["runner_id"] == "runner-a"
 
+    agent_status = client.get("/api/jobs/agent/status", headers=auth_headers)
+    assert agent_status.status_code == 200
+    assert agent_status.json()["data"]["online"] is True
+    assert agent_status.json()["data"]["runner_id"] == "runner-a"
+
+    heartbeat = client.post(
+        "/api/jobs/agent/heartbeat",
+        headers=agent_headers,
+        json={"runner_id": "runner-a", "provider": "local_gpu_agent"},
+    )
+    assert heartbeat.status_code == 200
+    assert heartbeat.json()["data"]["accepted"] is True
+
     metrics = client.post(
         f"/api/jobs/{job_id}/metrics",
         headers=agent_headers,
@@ -237,6 +253,121 @@ def test_agent_claims_reports_and_finishes_job(
         json={"status": "succeeded"},
     )
     assert again.status_code == 409
+
+
+def test_agent_accepts_evaluation_metrics_without_loss(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    agent_headers = {"X-Agent-Token": "test-agent-secret"}
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "evaluation metrics"},
+    )
+    job_id = created.json()["data"]["id"]
+    client.post(
+        "/api/jobs/agent/claim",
+        headers=agent_headers,
+        json={"mode": "local", "runner_id": "runner-metrics"},
+    )
+    response = client.post(
+        f"/api/jobs/{job_id}/metrics",
+        headers=agent_headers,
+        json={"epoch": 1, "precision": 0.81, "recall": 0.72, "mAP50": 0.76},
+    )
+    assert response.status_code == 200
+    snapshot = client.get(f"/api/jobs/{job_id}", headers=auth_headers).json()["data"][
+        "metrics_summary"
+    ]
+    assert snapshot["precision"] == 0.81
+    assert snapshot["mAP50"] == 0.76
+
+
+def test_agent_provider_filter_preserves_other_local_queues(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    agent_headers = {"X-Agent-Token": "test-agent-secret"}
+    ssh_job = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={
+            "name": "ssh queue",
+            "hyperparams": {"task_spec": {"compute": {"provider": "ssh_gpu"}}},
+        },
+    ).json()["data"]
+    gpu_job = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={
+            "name": "local gpu queue",
+            "hyperparams": {"task_spec": {"compute": {"provider": "local_gpu_agent"}}},
+        },
+    ).json()["data"]
+
+    response = client.post(
+        "/api/jobs/agent/claim",
+        headers=agent_headers,
+        json={
+            "mode": "local",
+            "runner_id": "gpu-filtered",
+            "provider": "local_gpu_agent",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["data"]["job"]["id"] == gpu_job["id"]
+    assert (
+        client.get(f"/api/jobs/{ssh_job['id']}", headers=auth_headers).json()["data"][
+            "status"
+        ]
+        == "queued"
+    )
+
+
+def test_job_result_exposes_metrics_artifacts_and_output_model(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db,
+) -> None:
+    uploaded = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={"file": ("best.onnx", b"onnx", "application/onnx")},
+    )
+    model_id = uploaded.json()["data"]["id"]
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "deployable result", "status": "succeeded"},
+    )
+    job_id = created.json()["data"]["id"]
+    job = db.get(TrainingJob, job_id)
+    assert job is not None
+    job.metrics_snapshot_json = json.dumps(
+        {
+            "test_results": {
+                "precision": 0.9,
+                "recall": 0.8,
+                "mAP50": 0.85,
+            },
+            "artifacts": [
+                {
+                    "name": "best.onnx",
+                    "kind": "deployable_model",
+                    "size_bytes": 4,
+                }
+            ],
+            "output_model_id": model_id,
+        }
+    )
+    db.commit()
+
+    response = client.get(f"/api/jobs/{job_id}/result", headers=auth_headers)
+    assert response.status_code == 200
+    result = response.json()["data"]
+    assert result["test_results"]["mAP50"] == 0.85
+    assert result["artifacts"][0]["kind"] == "deployable_model"
+    assert result["output_model"]["id"] == model_id
+    assert result["deployment_ready"] is True
 
 
 def test_agent_claim_no_queue_and_finish_failed(

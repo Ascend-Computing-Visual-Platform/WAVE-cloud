@@ -10,19 +10,22 @@ from typing import Any
 
 import socketio
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from app.middleware import RateLimitMiddleware
+from app.middleware import LocalOnlyPolicyMiddleware, RateLimitMiddleware
 from sqlalchemy import text
 
 from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
+    ensure_annotation_tasks_schema,
     ensure_billing_schema,
     ensure_dataset_images_schema,
+    ensure_datasets_schema,
     ensure_deploy_api_keys_schema,
     ensure_marketplace_schema,
     ensure_project_collaborators_schema,
@@ -185,10 +188,17 @@ def _create_base_tables(engine) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    runtime_mcp, runtime_mcp_app = create_wave_mcp_runtime()
-    mcp_runtime_proxy.target = runtime_mcp_app
-    mcp_lifespan = runtime_mcp.session_manager.run()
-    await mcp_lifespan.__aenter__()
+    settings = get_settings()
+    mcp_lifespan = None
+    if settings.vela_enabled:
+        runtime_mcp, runtime_mcp_app = create_wave_mcp_runtime()
+        mcp_runtime_proxy.target = runtime_mcp_app
+        mcp_runtime_proxy.disabled = False
+        mcp_lifespan = runtime_mcp.session_manager.run()
+        await mcp_lifespan.__aenter__()
+    else:
+        mcp_runtime_proxy.target = None
+        mcp_runtime_proxy.disabled = True
     ensure_data_dirs()
     _create_base_tables(engine)
     ensure_workspace_schema(engine)
@@ -200,7 +210,9 @@ async def lifespan(_: FastAPI):
     ensure_tier_schema(engine)
     ensure_system_logs_schema(engine)
     ensure_project_versions_schema(engine)
+    ensure_datasets_schema(engine)
     ensure_dataset_images_schema(engine)
+    ensure_annotation_tasks_schema(engine)
     ensure_user_preferences_schema(engine)
     ensure_marketplace_schema(engine)
     ensure_resource_files_schema(engine)
@@ -209,7 +221,6 @@ async def lifespan(_: FastAPI):
     ensure_billing_schema(engine)
     ensure_vela_schema(engine)
     # 配置数据库日志持久化
-    settings = get_settings()
     if settings.log_db_enabled:
         configure_db_logging(SessionLocal, db_models.SystemLog)
         # P2-4: 启动时清理过期数据库日志
@@ -237,7 +248,8 @@ async def lifespan(_: FastAPI):
     sync_interval = float(
         getattr(settings, "wave_job_sync_interval_seconds", None) or 30
     )
-    start_sync_worker(interval_seconds=sync_interval)
+    if not settings.wave_local_only:
+        start_sync_worker(interval_seconds=sync_interval)
 
     # 启动训练 Agent auto-runner (Phase 4)
     from app.tasks.training_agent_worker import (
@@ -262,12 +274,16 @@ async def lifespan(_: FastAPI):
         stop_sync_worker()
         # 停止 DB 日志写入线程
         get_db_log_handler().stop()
-        await mcp_lifespan.__aexit__(None, None, None)
+        if mcp_lifespan is not None:
+            await mcp_lifespan.__aexit__(None, None, None)
         mcp_runtime_proxy.target = None
         logger.info("app_stopping")
 
 
-app = FastAPI(title="WAVE-cloud API", lifespan=lifespan)
+app = FastAPI(
+    title=("WAVE-client API" if get_settings().wave_local_only else "WAVE-cloud API"),
+    lifespan=lifespan,
+)
 app.mount("/api/v1/mcp", mcp_runtime_proxy, name="wave-mcp")
 
 # CORS — 生产环境应配置 CORS_ORIGINS
@@ -282,6 +298,7 @@ app.add_middleware(
 
 # Rate limiting
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(LocalOnlyPolicyMiddleware)
 
 
 # 文件上传大小限制
@@ -379,7 +396,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     logger.warning("validation_error", path=request.url.path, errors=exc.errors())
     return JSONResponse(
         status_code=422,
-        content={"ok": False, "error": "validation_error", "details": exc.errors()},
+        content=jsonable_encoder(
+            {"ok": False, "error": "validation_error", "details": exc.errors()}
+        ),
     )
 
 
@@ -519,7 +538,13 @@ def health() -> dict:
     Returns 200 if healthy, 503 if any hard dependency fails.
     Checks: database (hard), OBS (soft — optional), external deps (soft).
     """
-    result: dict[str, Any] = {"ok": True, "checks": {}}
+    current_settings = get_settings()
+    result: dict[str, Any] = {
+        "ok": True,
+        "edition": current_settings.wave_edition,
+        "local_only": current_settings.wave_local_only,
+        "checks": {},
+    }
 
     # Database check (hard dependency — 503 on failure)
     try:

@@ -17,7 +17,11 @@ from app.services.resource_access import (
     require_dataset_read,
     require_dataset_write,
 )
-from app.services.resource_files import delete_resource_files, record_resource_file
+from app.services.resource_files import (
+    delete_resource_files,
+    delete_storage_key,
+    record_resource_file,
+)
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services import obs as obs_service
 from app.services.annotation_detection import detect_annotations_batch
@@ -351,32 +355,41 @@ async def upload_image(
     fname = file.filename or "image.bin"
     key = new_storage_key(f"datasets/{dataset_id}", fname)
     content_type = file.content_type
-    if obs_service.obs_configured():
-        obs_service.put_object_bytes(key, raw, content_type)
-    else:
-        write_local_file(key, raw, content_type)
+    backend = "obs" if obs_service.obs_configured() else "local"
+    stored = False
+    try:
+        if backend == "obs":
+            obs_service.put_object_bytes(key, raw, content_type)
+        else:
+            write_local_file(key, raw, content_type)
+        stored = True
 
-    img = DatasetImage(
-        dataset_id=dataset_id,
-        filename=fname,
-        storage_key=key,
-        content_type=content_type,
-    )
-    db.add(img)
-    db.flush()
-    record_resource_file(
-        db,
-        owner=user,
-        resource_type="dataset_image",
-        resource_id=img.id,
-        storage_key=key,
-        filename=fname,
-        content_type=content_type,
-        size_bytes=len(raw),
-    )
-    task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
-    db.add(task)
-    db.commit()
+        img = DatasetImage(
+            dataset_id=dataset_id,
+            filename=fname,
+            storage_key=key,
+            content_type=content_type,
+        )
+        db.add(img)
+        db.flush()
+        record_resource_file(
+            db,
+            owner=user,
+            resource_type="dataset_image",
+            resource_id=img.id,
+            storage_key=key,
+            filename=fname,
+            content_type=content_type,
+            size_bytes=len(raw),
+        )
+        task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
+        db.add(task)
+        db.commit()
+    except Exception:
+        db.rollback()
+        if stored:
+            delete_storage_key(key, backend)
+        raise
     return {"ok": True, "data": {"image_id": img.id, "task_id": task.id}}
 
 

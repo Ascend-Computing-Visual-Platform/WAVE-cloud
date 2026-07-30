@@ -24,18 +24,20 @@ Gateway 对 Tier 2/3 非 prepare 直接调用返回 `approval_required`。MCP
 
 ## Proposal 与幂等
 
-proposal 持久化工具名、经过校验的参数、目标、风险等级、来源和
-idempotency key。批准前训练 Job、ComputeSession、部署服务和部署 Key
-均不存在。批准时再次校验 proposal 所有者、工作区和状态。首次执行保存
-结果；重复批准返回同一结果，不创建第二份资源。
+proposal 对完整规范化参数计算 SHA-256，摘要包含用户、工作区、操作和
+项目作用域。批准前训练 Job、ComputeSession、部署服务和部署 Key
+均不存在。批准使用数据库条件更新原子认领 `executing` 状态；并发请求
+只有一个进入执行器，其余返回执行中或既有终态。首次执行保存结果；重复
+批准返回同一结果，不创建第二份资源。
 
 自动化训练使用 Fake Provider，返回 `creates_real_cost=false`。没有真实
 Provider 凭据和人工验收时不得把该结果描述为云训练成功。
 
 ## 密钥处理
 
-- 系统 LLM Key 仅来自后端 `VELA_*` 或兼容环境变量；安全状态接口不返回
-  Key、Header、长度或后缀。
+- 系统 LLM Key 仅来自对应 Provider 的后端变量；DeepSeek 和盘古绝不
+  读取 OpenAI/通用兼容 Key。旧兼容变量只供 `openai_compatible` 使用。
+  安全状态接口不返回 Key、Header、长度或后缀。
 - Agent PAT 明文仅创建/轮换响应显示一次；数据库保存摘要、前缀、scope、
   到期和吊销时间。
 - ONNX 服务 Key 只在首次批准响应显示一次；proposal、消息、审计和

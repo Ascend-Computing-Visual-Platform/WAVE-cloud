@@ -48,12 +48,16 @@ export function useCopilotSend(
   const [streamText, setStreamText] = useState("");
   const [loadingSession, setLoadingSession] = useState(!!initialSessionId);
   const abortRef = useRef<(() => void) | null>(null);
+  const requestIdRef = useRef(0);
 
   const cancel = useCallback(() => {
+    requestIdRef.current += 1;
     abortRef.current?.();
     abortRef.current = null;
     setBusy(false);
   }, []);
+
+  useEffect(() => cancel, [cancel]);
 
   const refresh = useCallback(async (id: string) => {
     const s = await getCopilotSession(id);
@@ -119,8 +123,11 @@ export function useCopilotSend(
       setBusy(true);
       setStreamLog([]);
       setStreamText("");
+      const requestId = ++requestIdRef.current;
+      const isCurrent = () => requestIdRef.current === requestId;
       try {
         const s = await ensureSession(options?.goal);
+        if (!isCurrent()) return null;
         appendUserMessage(trimmed);
         const useStream = options?.stream !== false;
         if (useStream) {
@@ -129,6 +136,7 @@ export function useCopilotSend(
               s.id,
               trimmed,
               (type, data) => {
+                if (!isCurrent()) return;
                 if (type === "token") {
                   setStreamText(
                     (prev) => prev + streamString(data.token, ""),
@@ -163,18 +171,22 @@ export function useCopilotSend(
               },
             );
           });
+          if (!isCurrent()) return null;
           const updated = await refresh(s.id);
           return updated.id;
         } else {
           await sendCopilotMessage(s.id, trimmed);
+          if (!isCurrent()) return null;
           const updated = await refresh(s.id);
           return updated.id;
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "发送失败");
+        if (isCurrent()) {
+          setError(e instanceof Error ? e.message : "发送失败");
+        }
         return null;
       } finally {
-        setBusy(false);
+        if (isCurrent()) setBusy(false);
       }
     },
     [appendUserMessage, ensureSession, refresh],
@@ -189,14 +201,18 @@ export function useCopilotSend(
       setBusy(true);
       setStreamLog([]);
       setStreamText("");
+      const requestId = ++requestIdRef.current;
+      const isCurrent = () => requestIdRef.current === requestId;
       try {
         const s = await createCopilotSession(trimmed, sessionOptions);
+        if (!isCurrent()) return null;
         setSession(s);
         await new Promise<void>((resolve, reject) => {
           abortRef.current = streamCopilotMessage(
             s.id,
             trimmed,
             (type, data) => {
+              if (!isCurrent()) return;
               if (type === "token") {
                 setStreamText((prev) => prev + streamString(data.token, ""));
               } else if (type === "reasoning") {
@@ -229,12 +245,15 @@ export function useCopilotSend(
             },
           );
         });
+        if (!isCurrent()) return null;
         return s.id;
       } catch (e) {
-        setError(e instanceof Error ? e.message : "发送失败");
+        if (isCurrent()) {
+          setError(e instanceof Error ? e.message : "发送失败");
+        }
         return null;
       } finally {
-        setBusy(false);
+        if (isCurrent()) setBusy(false);
       }
     },
     [sessionOptions],

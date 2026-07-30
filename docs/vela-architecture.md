@@ -48,12 +48,15 @@ flowchart LR
 |---|---|
 | `/api/v1/agent/status` | 安全公共状态，不返回密钥 |
 | `/api/v1/agent/llm/status` | 当前用户可见的 Provider/模型配置状态 |
+| `/api/v1/agent/llm/test` | 对所选 Provider/模型执行一次真实连通测试 |
 | `/api/v1/agent/sessions*` | 会话、消息、SSE、历史和审批 |
 | `/api/v1/agent/tokens*` | 工作区绑定的 Agent PAT 生命周期 |
 | `/api/v1/mcp` | Streamable HTTP MCP |
 
-`/api/v1/copilot/*` 和 `/api/copilot/*` 是同一 router 的弃用兼容别名；
-前端 `/copilot` 保留查询参数并跳转 `/agent`。旧实验性
+`/api/agent/*` 是无版本兼容路径；`/api/v1/copilot/*` 和
+`/api/copilot/*` 只兼容会话、消息、审批和 LLM 路由，不提供 PAT。
+旧 `POST .../chat` 在四个前缀下均返回 410。前端 `/copilot` 保留查询
+参数并跳转 `/agent`。旧实验性
 `backend/app/agent/` 和 Executor router 不再挂载为产品 Agent。数据库中
 旧表暂时保留用于回滚，迁移会把可识别的会话、消息和 proposal 复制到
 统一模型。
@@ -81,8 +84,10 @@ prepare → 精确 proposal → WAVE 网页中的人类批准 → 幂等执行
 
 ## LLM 与确定性降级
 
-系统 LLM Key 只存在后端环境。每个会话可以选择 DeepSeek V4 或盘古模型；
-也可使用自定义 OpenAI-compatible Provider。LLM 不可用时，显式 Skill
+系统 LLM Key 只存在后端环境，并按 DeepSeek、盘古、
+OpenAI-compatible 三组变量严格隔离。盘古使用部署方配置的完整 MaaS
+Endpoint 与真实模型/部署 ID。`/llm/status` 只证明配置完整；
+`/llm/test` 才发出真实请求。LLM 不可用时，显式 Skill
 和有限的中英文确定性路由仍可处理受控流程，页面会明确显示降级原因。
 降级不绕过工具权限、参数校验或审批。
 
@@ -95,4 +100,4 @@ prepare → 精确 proposal → WAVE 网页中的人类批准 → 幂等执行
 | Executor | 历史高风险通用命令 POC；未挂载、未暴露给 Skill 或 MCP |
 
 WAVE Agent 通过 Fake Provider 的自动化测试只证明控制面和幂等协议；
-它不是 ModelArts、PAI 或其他真实云环境的生产验收。
+本次也没有真实 DeepSeek/盘古凭据，因此不构成线上 LLM 或云环境验收。

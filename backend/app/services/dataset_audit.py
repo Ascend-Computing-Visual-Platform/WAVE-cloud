@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import datetime, timezone
@@ -14,6 +15,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db_models import AnnotationTask, Dataset, DatasetImage
+
+MAX_SCATTER_POINTS = 500
+MAX_CLASS_ROWS = 100
+MAX_HISTOGRAM_ROWS = 100
+MAX_DUPLICATE_GROUPS = 20
+MAX_DUPLICATE_IMAGE_IDS = 20
+MAX_HEATMAP_IMAGE_IDS_PER_CELL = 50
+
+
+def _finite_number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _annotation_details(raw: str | None) -> dict[str, Any]:
@@ -40,14 +56,25 @@ def _annotation_details(raw: str | None) -> dict[str, Any]:
 
     labels: list[str] = []
     boxes: list[tuple[float, float, float, float]] = []
-    width = annotation.get("width")
-    height = annotation.get("height")
-    for item in annotation.get("result", []):
+    width = _finite_number(annotation.get("width"))
+    height = _finite_number(annotation.get("height"))
+    malformed_items = 0
+    result = annotation.get("result", [])
+    if not isinstance(result, list):
+        return {
+            "labels": [],
+            "boxes": [],
+            "width": width,
+            "height": height,
+            "error": "invalid_annotation_result",
+        }
+    for item in result:
         if not isinstance(item, dict) or not isinstance(item.get("value"), dict):
+            malformed_items += 1
             continue
         value = item["value"]
-        original_width = item.get("original_width") or width
-        original_height = item.get("original_height") or height
+        original_width = _finite_number(item.get("original_width")) or width
+        original_height = _finite_number(item.get("original_height")) or height
         raw_label = (
             value.get("polygonlabels")
             or value.get("rectanglelabels")
@@ -60,42 +87,76 @@ def _annotation_details(raw: str | None) -> dict[str, Any]:
             labels.append(raw_label)
         else:
             labels.append("unknown")
-        if not original_width or not original_height:
+        if (
+            original_width is None
+            or original_height is None
+            or original_width <= 0
+            or original_height <= 0
+        ):
+            malformed_items += 1
             continue
-        image_width = float(original_width)
-        image_height = float(original_height)
+        image_width = original_width
+        image_height = original_height
         points = value.get("points")
         if isinstance(points, list) and points:
-            valid_points = [
-                (float(point[0]), float(point[1]))
-                for point in points
-                if isinstance(point, (list, tuple)) and len(point) >= 2
-            ]
+            valid_points: list[tuple[float, float]] = []
+            for point in points:
+                if not isinstance(point, (list, tuple)) or len(point) < 2:
+                    malformed_items += 1
+                    continue
+                point_x = _finite_number(point[0])
+                point_y = _finite_number(point[1])
+                if point_x is None or point_y is None:
+                    malformed_items += 1
+                    continue
+                valid_points.append((point_x, point_y))
             if valid_points:
                 xs = [(x / 100) * image_width for x, _ in valid_points]
                 ys = [(y / 100) * image_height for _, y in valid_points]
                 boxes.append((min(xs), min(ys), max(xs), max(ys)))
+            else:
+                malformed_items += 1
         elif all(field in value for field in ("x", "y", "width", "height")):
-            x1 = float(value["x"]) / 100 * image_width
-            y1 = float(value["y"]) / 100 * image_height
-            box_width = float(value["width"]) / 100 * image_width
-            box_height = float(value["height"]) / 100 * image_height
-            boxes.append((x1, y1, x1 + box_width, y1 + box_height))
+            numbers = [
+                _finite_number(value[field]) for field in ("x", "y", "width", "height")
+            ]
+            if any(number is None for number in numbers):
+                malformed_items += 1
+            else:
+                x, y, raw_width, raw_height = numbers
+                assert x is not None and y is not None
+                assert raw_width is not None and raw_height is not None
+                x1 = x / 100 * image_width
+                y1 = y / 100 * image_height
+                box_width = raw_width / 100 * image_width
+                box_height = raw_height / 100 * image_height
+                boxes.append((x1, y1, x1 + box_width, y1 + box_height))
         elif all(field in value for field in ("x1", "y1", "x2", "y2")):
-            boxes.append(
-                (
-                    float(value["x1"]) / 100 * image_width,
-                    float(value["y1"]) / 100 * image_height,
-                    float(value["x2"]) / 100 * image_width,
-                    float(value["y2"]) / 100 * image_height,
+            numbers = [
+                _finite_number(value[field]) for field in ("x1", "y1", "x2", "y2")
+            ]
+            if any(number is None for number in numbers):
+                malformed_items += 1
+            else:
+                x1, y1, x2, y2 = numbers
+                assert x1 is not None and y1 is not None
+                assert x2 is not None and y2 is not None
+                boxes.append(
+                    (
+                        x1 / 100 * image_width,
+                        y1 / 100 * image_height,
+                        x2 / 100 * image_width,
+                        y2 / 100 * image_height,
+                    )
                 )
-            )
+        else:
+            malformed_items += 1
     return {
         "labels": labels,
         "boxes": boxes,
         "width": width,
         "height": height,
-        "error": None,
+        "error": "invalid_annotation_values" if malformed_items else None,
     }
 
 
@@ -126,19 +187,18 @@ def compute_dataset_audit(
     images = list(
         db.execute(image_query.order_by(DatasetImage.created_at.desc())).scalars().all()
     )
-    tasks = list(
-        db.execute(
-            select(AnnotationTask).where(AnnotationTask.dataset_id == dataset.id)
-        )
-        .scalars()
-        .all()
-    )
+    task_query = select(AnnotationTask).where(AnnotationTask.dataset_id == dataset.id)
+    if normalized_image_ids is not None:
+        task_query = task_query.where(AnnotationTask.image_id.in_(normalized_image_ids))
+    tasks = list(db.execute(task_query).scalars().all())
     task_by_image = {task.image_id: task for task in tasks}
 
     split_counts: Counter[str] = Counter()
+    valid_box_counts_by_split: Counter[str] = Counter()
     class_counts: Counter[str] = Counter()
     class_split_counts: dict[str, Counter[str]] = defaultdict(Counter)
-    filename_groups: dict[str, list[str]] = defaultdict(list)
+    filename_group_counts: Counter[str] = Counter()
+    filename_group_samples: dict[str, list[str]] = defaultdict(list)
     dimensions: list[tuple[int, int]] = []
     annotation_histogram_counts: Counter[int] = Counter()
     scatter_points: list[dict[str, Any]] = []
@@ -158,7 +218,10 @@ def compute_dataset_audit(
         if split in {"valid", "validation"}:
             split = "val"
         split_counts[split] += 1
-        filename_groups[image.filename.casefold()].append(image.id)
+        filename_key = image.filename.casefold()
+        filename_group_counts[filename_key] += 1
+        if len(filename_group_samples[filename_key]) < MAX_DUPLICATE_IMAGE_IDS:
+            filename_group_samples[filename_key].append(image.id)
         task = task_by_image.get(image.id)
         if task and task.status == "completed":
             completed_tasks += 1
@@ -183,15 +246,16 @@ def compute_dataset_audit(
         if width and height and float(width) > 0 and float(height) > 0:
             image_width, image_height = int(width), int(height)
             dimensions.append((image_width, image_height))
-            scatter_points.append(
-                {
-                    "width": image_width,
-                    "height": image_height,
-                    "imageId": image.id,
-                    "imageName": image.filename,
-                    "split": split,
-                }
-            )
+            if len(scatter_points) < MAX_SCATTER_POINTS:
+                scatter_points.append(
+                    {
+                        "width": image_width,
+                        "height": image_height,
+                        "imageId": image.id,
+                        "imageName": image.filename,
+                        "split": split,
+                    }
+                )
             seen_cells: set[str] = set()
             for x1, y1, x2, y2 in boxes:
                 measured_boxes += 1
@@ -206,6 +270,7 @@ def compute_dataset_audit(
                 ):
                     invalid_boxes += 1
                     continue
+                valid_box_counts_by_split[split] += 1
                 if (box_width * box_height) / (image_width * image_height) < 0.01:
                     small_boxes += 1
                 for column in range(
@@ -220,16 +285,19 @@ def compute_dataset_audit(
                         heatmap_counts[key] += 1
                         seen_cells.add(key)
             for key in seen_cells:
-                heatmap_image_map[key].append(image.id)
+                if len(heatmap_image_map[key]) < MAX_HEATMAP_IMAGE_IDS_PER_CELL:
+                    heatmap_image_map[key].append(image.id)
 
     duplicate_filename_groups = [
         {
             "filename_hash": hashlib.sha256(name.encode()).hexdigest()[:12],
-            "image_ids": ids,
+            "image_ids": filename_group_samples[name],
+            "count": count,
+            "image_ids_truncated": count > len(filename_group_samples[name]),
         }
-        for name, ids in filename_groups.items()
-        if len(ids) > 1
-    ][:20]
+        for name, count in filename_group_counts.items()
+        if count > 1
+    ][:MAX_DUPLICATE_GROUPS]
     image_count = len(images)
     labeled_images = image_count - missing_annotations
     completion_rate = (
@@ -249,6 +317,12 @@ def compute_dataset_audit(
         ),
         "class_imbalance_ratio": imbalance_ratio,
         "duplicate_filename_groups": len(duplicate_filename_groups),
+        "valid_detection_boxes": {
+            "train": valid_box_counts_by_split["train"],
+            "valid": valid_box_counts_by_split["val"],
+            "test": valid_box_counts_by_split["test"],
+            "total": sum(valid_box_counts_by_split.values()),
+        },
     }
     not_measured = [
         "content_hash_split_leakage",
@@ -300,6 +374,16 @@ def compute_dataset_audit(
                 "message": "训练集和验证集都必须包含图片。",
             }
         )
+    for split, label in (("train", "训练集"), ("val", "验证集")):
+        if split_counts.get(split, 0) and valid_box_counts_by_split[split] == 0:
+            findings.append(
+                {
+                    "severity": "error",
+                    "code": "missing_detection_boxes",
+                    "split": split,
+                    "message": f"{label}没有有效检测框。",
+                }
+            )
 
     widths = [item[0] for item in dimensions]
     heights = [item[1] for item in dimensions]
@@ -368,7 +452,7 @@ def compute_dataset_audit(
                 "valid": class_split_counts[label]["val"],
                 "test": class_split_counts[label]["test"],
             }
-            for label, count in class_counts.most_common()
+            for label, count in class_counts.most_common(MAX_CLASS_ROWS)
         ],
         "sizes": [
             {
@@ -388,8 +472,10 @@ def compute_dataset_audit(
             for label, count in ratio_counts.items()
         ],
         "annotationHistogram": [
-            {"annotationCount": count, "frequency": annotation_histogram_counts[count]}
-            for count in range(max(annotation_histogram_counts, default=-1) + 1)
+            {"annotationCount": count, "frequency": frequency}
+            for count, frequency in sorted(annotation_histogram_counts.items())[
+                :MAX_HISTOGRAM_ROWS
+            ]
         ],
         "heatmap": (
             {
@@ -416,4 +502,29 @@ def compute_dataset_audit(
             else None
         ),
         "scatterPoints": scatter_points,
+        "outputLimits": {
+            "scatter_points": MAX_SCATTER_POINTS,
+            "class_rows": MAX_CLASS_ROWS,
+            "histogram_rows": MAX_HISTOGRAM_ROWS,
+            "duplicate_groups": MAX_DUPLICATE_GROUPS,
+            "duplicate_image_ids_per_group": MAX_DUPLICATE_IMAGE_IDS,
+            "heatmap_image_ids_per_cell": MAX_HEATMAP_IMAGE_IDS_PER_CELL,
+        },
+        "truncatedFields": [
+            name
+            for name, truncated in (
+                ("scatterPoints", len(dimensions) > len(scatter_points)),
+                ("classes", len(class_counts) > MAX_CLASS_ROWS),
+                (
+                    "annotationHistogram",
+                    len(annotation_histogram_counts) > MAX_HISTOGRAM_ROWS,
+                ),
+                (
+                    "duplicateFilenameGroups",
+                    sum(1 for count in filename_group_counts.values() if count > 1)
+                    > MAX_DUPLICATE_GROUPS,
+                ),
+            )
+            if truncated
+        ],
     }

@@ -310,6 +310,17 @@ i.fa-solid,
   .workflow-canvas-area .react-flow__node {
     overflow: visible;
   }
+  .workflow-minimap {
+    width: 208px !important;
+    height: 148px !important;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg) !important;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+  .workflow-minimap .react-flow__minimap-mask {
+    transition: x 120ms ease, y 120ms ease, width 120ms ease, height 120ms ease;
+  }
   .workflow-preview-bg {
     background: radial-gradient(
       ellipse 120% 80% at 50% 0%,

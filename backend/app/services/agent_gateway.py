@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -9,7 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -110,6 +112,56 @@ def _bounded_list(values: list[Any], limit: int = MAX_LIST_ITEMS) -> dict[str, A
         "count": len(values),
         "truncated": len(values) > limit,
     }
+
+
+def _normalize_idempotency_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            str(key): _normalize_idempotency_value(value[key])
+            for key in sorted(value, key=str)
+        }
+    if isinstance(value, (list, tuple)):
+        return [_normalize_idempotency_value(item) for item in value]
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise AgentGatewayError(
+                "invalid_parameters",
+                "幂等参数不能包含 NaN 或 Infinity。",
+            )
+        return format(value, ".17g")
+    if isinstance(value, str):
+        return value.strip()
+    return str(value)
+
+
+def _proposal_idempotency_digest(
+    principal: AgentPrincipal,
+    *,
+    tool_name: str,
+    project_id: int | None,
+    payload: dict[str, Any],
+    client_key: str | None,
+) -> str:
+    canonical = {
+        "owner_id": principal.user_id,
+        "workspace_id": principal.workspace_id,
+        "operation": tool_name,
+        "project_id": project_id,
+        "client_key": (client_key or "").strip() or None,
+        "arguments": payload,
+    }
+    encoded = json.dumps(
+        _normalize_idempotency_value(canonical),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class AgentToolGateway:
@@ -230,7 +282,14 @@ class AgentToolGateway:
 
     def _model(self, principal: AgentPrincipal, model_id: str) -> ModelFile:
         model = self.db.get(ModelFile, model_id)
-        if not model or model.owner_id != principal.user_id:
+        if (
+            not model
+            or model.owner_id != principal.user_id
+            or model.wave_project_id is None
+        ):
+            raise AgentGatewayError("not_found", "模型不存在", status_code=404)
+        project = self._project(principal, model.wave_project_id)
+        if principal.project_id is not None and project.id != principal.project_id:
             raise AgentGatewayError("not_found", "模型不存在", status_code=404)
         return model
 
@@ -448,7 +507,10 @@ class AgentToolGateway:
         models = list(
             self.db.execute(
                 select(ModelFile)
-                .where(ModelFile.owner_id == principal.user_id)
+                .where(
+                    ModelFile.owner_id == principal.user_id,
+                    ModelFile.wave_project_id == project.id,
+                )
                 .order_by(ModelFile.created_at.desc())
                 .limit(20)
             )
@@ -458,7 +520,11 @@ class AgentToolGateway:
         deployments = list(
             self.db.execute(
                 select(DeploymentService)
-                .where(DeploymentService.owner_id == principal.user_id)
+                .join(ModelFile, ModelFile.id == DeploymentService.model_id)
+                .where(
+                    DeploymentService.owner_id == principal.user_id,
+                    ModelFile.wave_project_id == project.id,
+                )
                 .order_by(DeploymentService.updated_at.desc())
                 .limit(20)
             )
@@ -523,7 +589,7 @@ class AgentToolGateway:
                         else "other"
                     ),
                     "size_bytes": model.size_bytes,
-                    "scope_note": "legacy_user_scoped_model",
+                    "project_id": model.wave_project_id,
                 }
                 for model in models
             ],
@@ -648,8 +714,10 @@ class AgentToolGateway:
             raise AgentGatewayError("invalid_parameters", "optimizer 不能为空")
         if not 0 < max_hours <= 168:
             raise AgentGatewayError("invalid_parameters", "max_hours 必须在 0 到 168")
-        sku = get_sku(sku_id)
-        if not sku or sku.provider != provider:
+        normalized_provider = provider.strip().casefold()
+        normalized_sku_id = sku_id.strip()
+        sku = get_sku(normalized_sku_id)
+        if not sku or sku.provider != normalized_provider:
             raise AgentGatewayError(
                 "sku_unavailable", "所选 Provider/SKU 当前不可用", status_code=409
             )
@@ -681,14 +749,14 @@ class AgentToolGateway:
                 "valid_count": version.valid_count,
             },
             "annotation_readiness": annotation_readiness,
-            "model": model.strip(),
+            "model": normalized_model,
             "parameters": {
                 "epochs": epochs,
                 "batch": batch,
                 "imgsz": imgsz,
                 "optimizer": optimizer.strip().casefold(),
             },
-            "provider": provider,
+            "provider": normalized_provider,
             "sku": {
                 "id": sku.id,
                 "gpu": sku.chip,
@@ -802,11 +870,19 @@ class AgentToolGateway:
                 "数据集版本没有可训练的检测标注框。",
                 status_code=409,
             )
+        detection_boxes = audit["measuredChecks"]["valid_detection_boxes"]
+        if detection_boxes["train"] <= 0 or detection_boxes["valid"] <= 0:
+            raise AgentGatewayError(
+                "detection_boxes_missing",
+                "训练集和验证集都必须至少包含一个有效检测框。",
+                status_code=409,
+            )
         return {
             "dataset_id": dataset.id,
             "image_count": audit["imageCount"],
             "annotation_completion_rate": audit["annotationCompletionRate"],
             "annotation_count": audit["annotationCount"],
+            "valid_detection_boxes": detection_boxes,
             "invalid_boxes": audit["measuredChecks"]["invalid_boxes"],
             "status": "ready",
         }
@@ -821,13 +897,27 @@ class AgentToolGateway:
         summary: str,
         idempotency_key: str | None,
     ) -> dict[str, Any]:
-        if idempotency_key:
-            existing = self.db.execute(
-                select(CopilotPendingAction).where(
-                    CopilotPendingAction.idempotency_key == idempotency_key,
-                    CopilotPendingAction.owner_id == principal.user_id,
-                )
-            ).scalar_one_or_none()
+        project_id = project.id if project else principal.project_id
+        idempotency_digest = (
+            _proposal_idempotency_digest(
+                principal,
+                tool_name=tool_name,
+                project_id=project_id,
+                payload=payload,
+                client_key=idempotency_key,
+            )
+            if idempotency_key and idempotency_key.strip()
+            else None
+        )
+        existing_query = None
+        if idempotency_digest:
+            existing_query = select(CopilotPendingAction).where(
+                CopilotPendingAction.idempotency_key == idempotency_digest,
+                CopilotPendingAction.owner_id == principal.user_id,
+                CopilotPendingAction.workspace_id == principal.workspace_id,
+                CopilotPendingAction.tool_name == tool_name,
+            )
+            existing = self.db.execute(existing_query).scalar_one_or_none()
             if existing:
                 return self._proposal_dict(existing)
         session = self._session(principal)
@@ -835,7 +925,7 @@ class AgentToolGateway:
             session_id=session.id,
             owner_id=principal.user_id,
             workspace_id=principal.workspace_id,
-            project_id=project.id if project else principal.project_id,
+            project_id=project_id,
             tool_name=tool_name,
             arguments_json=json.dumps(payload, ensure_ascii=False),
             risk="high",
@@ -843,7 +933,7 @@ class AgentToolGateway:
             summary=summary,
             decision="pending",
             request_source=principal.source,
-            idempotency_key=idempotency_key,
+            idempotency_key=idempotency_digest,
         )
         self.db.add(proposal)
         session.status = "waiting_approval"
@@ -859,7 +949,15 @@ class AgentToolGateway:
                 "creates_real_cost": payload.get("creates_real_cost"),
             },
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            if existing_query is not None:
+                existing = self.db.execute(existing_query).scalar_one_or_none()
+                if existing:
+                    return self._proposal_dict(existing)
+            raise
         self.db.refresh(proposal)
         return self._proposal_dict(proposal)
 
@@ -987,12 +1085,29 @@ class AgentToolGateway:
         rows = list(
             self.db.execute(
                 select(ModelFile)
-                .where(ModelFile.owner_id == principal.user_id)
+                .join(Project, Project.id == ModelFile.wave_project_id)
+                .where(
+                    ModelFile.owner_id == principal.user_id,
+                    Project.workspace_id == principal.workspace_id,
+                )
                 .order_by(ModelFile.created_at.desc())
             )
             .scalars()
             .all()
         )
+        rows = [
+            model
+            for model in rows
+            if model.wave_project_id is not None
+            and perm_at_least(
+                resolve_project_permission(
+                    self.db,
+                    principal.user_id,
+                    model.wave_project_id,
+                ),
+                "read",
+            )
+        ]
         return _bounded_list([self._model_dict(row) for row in rows])
 
     def _model_dict(self, model: ModelFile) -> dict[str, Any]:
@@ -1000,6 +1115,7 @@ class AgentToolGateway:
             "id": model.id,
             "filename": model.filename,
             "size_bytes": model.size_bytes,
+            "project_id": model.wave_project_id,
             "format": (
                 "onnx" if model.filename.casefold().endswith(".onnx") else "other"
             ),
@@ -1045,6 +1161,7 @@ class AgentToolGateway:
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         model = self._model(principal, model_id)
+        project = self._project_write(principal, int(model.wave_project_id))
         model_status = self._tool_models_get(principal, model_id)
         if model_status["format"] != "onnx":
             raise AgentGatewayError(
@@ -1085,7 +1202,7 @@ class AgentToolGateway:
         return self._create_proposal(
             principal,
             tool_name="deployment_create",
-            project=None,
+            project=project,
             payload=payload,
             summary=(
                 f"将 {model.filename} 发布为单机 ONNX Runtime CPU 服务 "
@@ -1100,6 +1217,7 @@ class AgentToolGateway:
         service = self.db.get(DeploymentService, service_id)
         if not service or service.owner_id != principal.user_id:
             raise AgentGatewayError("not_found", "部署服务不存在", status_code=404)
+        self._model(principal, service.model_id)
         return deployment_public_dict(service)
 
     def _tool_proposals_get(
@@ -1144,17 +1262,42 @@ class AgentToolGateway:
         session = self.db.get(CopilotSession, proposal.session_id)
         if not session or session.owner_id != principal.user_id:
             raise AgentGatewayError("not_found", "proposal 不存在", status_code=404)
-        if proposal.decision in {"executed", "rejected"}:
-            return self._proposal_dict(proposal)
-        if proposal.decision == "approved" and proposal.execution_result_json:
+        if proposal.decision in {"executed", "rejected", "failed"}:
             return self._proposal_dict(proposal)
 
         now = datetime.now(timezone.utc)
-        proposal.comment = comment
-        proposal.resolved_by = principal.user_id
-        proposal.resolved_at = now
+        claimed_decision = "rejected" if decision == "rejected" else "executing"
+        claimed = self.db.execute(
+            update(CopilotPendingAction)
+            .where(
+                CopilotPendingAction.id == proposal_id,
+                CopilotPendingAction.owner_id == principal.user_id,
+                CopilotPendingAction.workspace_id == principal.workspace_id,
+                CopilotPendingAction.decision.in_(("pending", "approved")),
+            )
+            .values(
+                decision=claimed_decision,
+                comment=comment,
+                resolved_by=principal.user_id,
+                resolved_at=now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if claimed.rowcount != 1:
+            self.db.rollback()
+            self.db.expire_all()
+            current = self.db.get(CopilotPendingAction, proposal_id)
+            if not current:
+                raise AgentGatewayError("not_found", "proposal 不存在", status_code=404)
+            if current.decision == "executing":
+                raise AgentGatewayError(
+                    "proposal_in_progress",
+                    "proposal 正在由另一个请求执行，请稍后刷新。",
+                    status_code=409,
+                )
+            return self._proposal_dict(current)
+
         if decision == "rejected":
-            proposal.decision = "rejected"
             session.status = "active"
             self._audit(
                 principal,
@@ -1164,10 +1307,25 @@ class AgentToolGateway:
                 risk_tier=proposal.risk_tier,
             )
             self.db.commit()
+            self.db.expire_all()
+            proposal = self.db.get(CopilotPendingAction, proposal_id)
+            assert proposal is not None
             return self._proposal_dict(proposal)
 
-        proposal.decision = "approved"
-        self.db.flush()
+        # Commit the atomic execution claim before creating any resources. Other
+        # approvers will observe `executing` and cannot enter the executor.
+        self.db.commit()
+        self.db.expire_all()
+        proposal = self.db.get(CopilotPendingAction, proposal_id)
+        if not proposal or proposal.decision != "executing":
+            raise AgentGatewayError(
+                "proposal_claim_lost",
+                "proposal 执行权状态异常，请刷新后重试。",
+                status_code=409,
+            )
+        session = self.db.get(CopilotSession, proposal.session_id)
+        if not session or session.owner_id != principal.user_id:
+            raise AgentGatewayError("not_found", "proposal 不存在", status_code=404)
         try:
             payload = _json_load(proposal.arguments_json, {})
             if proposal.tool_name == "training_create":
@@ -1188,7 +1346,7 @@ class AgentToolGateway:
             proposal.execution_result_json = json.dumps(
                 persisted_result, ensure_ascii=False
             )
-            proposal.executed_at = now
+            proposal.executed_at = datetime.now(timezone.utc)
             proposal.decision = "executed"
             session.status = "active"
             self._audit(

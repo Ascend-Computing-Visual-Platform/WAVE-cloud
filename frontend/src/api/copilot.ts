@@ -30,7 +30,8 @@ export type WaveAgentModelOption = {
 export type WaveAgentLlmStatus = {
   enabled: boolean;
   configured: boolean;
-  available: boolean;
+  configuration_state: "configured" | "incomplete";
+  connectivity: "not_tested";
   provider: string;
   model: string;
   reason?: string | null;
@@ -40,6 +41,10 @@ export type WaveAgentLlmStatus = {
     id: string;
     label: string;
     models: WaveAgentModelOption[];
+    configured: boolean;
+    configuration_state: "configured" | "incomplete";
+    connectivity: "not_tested";
+    reason?: string | null;
   }>;
 };
 
@@ -155,12 +160,42 @@ export function streamCopilotMessage(
   sessionId: string,
   content: string,
   onEvent: (type: string, data: Record<string, unknown>) => void,
-  onDone: () => void,
+  onDone: (completion?: "completed" | "aborted") => void,
   onError: (err: Error) => void,
 ): () => void {
   const base = resolveApiBase();
   const token = localStorage.getItem("access_token");
   const controller = new AbortController();
+  let settled = false;
+
+  const finish = (completion: "completed" | "aborted") => {
+    if (settled) return;
+    settled = true;
+    onDone(completion);
+  };
+
+  const emitBlock = (block: string): boolean => {
+    const lines = block.split(/\r?\n/);
+    let eventType = "message";
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (line.startsWith("event:")) eventType = line.slice(6).trim();
+      if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+    }
+    if (dataLines.length) {
+      const dataText = dataLines.join("\n");
+      try {
+        onEvent(eventType, JSON.parse(dataText) as Record<string, unknown>);
+      } catch {
+        onEvent(eventType, { raw: dataText });
+      }
+    }
+    if (eventType === "done") {
+      finish("completed");
+      return true;
+    }
+    return false;
+  };
 
   void (async () => {
     try {
@@ -186,35 +221,32 @@ export function streamCopilotMessage(
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split("\n\n");
+        const parts = buffer.split(/\r?\n\r?\n/);
         buffer = parts.pop() ?? "";
         for (const block of parts) {
-          const lines = block.split("\n");
-          let eventType = "message";
-          let dataLine = "";
-          for (const line of lines) {
-            if (line.startsWith("event:")) eventType = line.slice(6).trim();
-            if (line.startsWith("data:")) dataLine = line.slice(5).trim();
+          if (emitBlock(block)) {
+            await reader.cancel();
+            return;
           }
-          if (dataLine) {
-            try {
-              onEvent(eventType, JSON.parse(dataLine) as Record<string, unknown>);
-            } catch {
-              onEvent(eventType, { raw: dataLine });
-            }
-          }
-          if (eventType === "done") onDone();
         }
       }
-      onDone();
+      buffer += decoder.decode();
+      if (buffer.trim()) emitBlock(buffer);
+      finish("completed");
     } catch (e) {
-      if ((e as Error).name !== "AbortError") {
+      if ((e as Error).name === "AbortError") {
+        finish("aborted");
+      } else if (!settled) {
+        settled = true;
         onError(e instanceof Error ? e : new Error(String(e)));
       }
     }
   })();
 
-  return () => controller.abort();
+  return () => {
+    controller.abort();
+    finish("aborted");
+  };
 }
 
 export async function getCopilotLlmStatus(): Promise<WaveAgentLlmStatus> {

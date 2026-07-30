@@ -6,6 +6,7 @@ For multi-worker production, replace with Redis-backed limiter.
 
 from __future__ import annotations
 
+import hashlib
 import time
 from collections import defaultdict
 from typing import Callable
@@ -48,6 +49,7 @@ class RateLimiter:
 _auth_limiter: RateLimiter | None = None
 _strict_limiter: RateLimiter | None = None
 _api_limiter: RateLimiter | None = None
+_inference_limiter: RateLimiter | None = None
 
 _SENSITIVE_PATHS = frozenset(
     {
@@ -58,19 +60,69 @@ _SENSITIVE_PATHS = frozenset(
     }
 )
 
+_LOCAL_ONLY_BLOCKED_PREFIXES = (
+    "/api/compute",
+    "/api/v1/compute",
+    "/api/deploy/cloud",
+    "/api/v1/deploy/cloud",
+    "/api/auth/github",
+    "/api/v1/auth/github",
+    "/api/auth/wechat",
+    "/api/v1/auth/wechat",
+    "/api/auth/huawei",
+    "/api/v1/auth/huawei",
+    "/api/copilot",
+    "/api/v1/copilot",
+    "/api/agent",
+    "/api/v1/agent",
+    "/api/train/repos",
+    "/api/v1/train/repos",
+    "/api/workflows/chat",
+    "/api/v1/workflows/chat",
+)
+
+
+class LocalOnlyPolicyMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        settings = get_settings()
+        path = request.url.path.rstrip("/") or "/"
+        if settings.wave_local_only and path.startswith(_LOCAL_ONLY_BLOCKED_PREFIXES):
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "ok": False,
+                    "error": "local_only_policy",
+                    "detail": "WAVE-client 离线隐私模式已禁用云端和远程服务",
+                },
+            )
+        return await call_next(request)
+
 
 def _is_delete_or_stop(request: Request) -> bool:
     return request.method in ("DELETE",) or "/stop" in request.url.path
 
 
+def _is_service_inference(path: str) -> bool:
+    return path.startswith("/api/deploy/inference/")
+
+
+def _inference_bucket_key(request: Request, ip: str) -> str:
+    api_key = request.headers.get("X-API-Key", "").strip()
+    if not api_key:
+        return f"ip:{ip}"
+    digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+    return f"key:{digest}"
+
+
 def _init_limiters() -> None:
-    global _auth_limiter, _strict_limiter, _api_limiter
+    global _auth_limiter, _strict_limiter, _api_limiter, _inference_limiter
     if _auth_limiter is not None:
         return
     s = get_settings()
     _auth_limiter = RateLimiter(s.rate_limit_auth_per_minute, 60)
     _strict_limiter = RateLimiter(s.rate_limit_strict_per_minute, 60)
     _api_limiter = RateLimiter(s.rate_limit_api_per_minute, 60)
+    _inference_limiter = RateLimiter(s.rate_limit_inference_per_minute, 60)
 
 
 def _client_ip(request: Request) -> str:
@@ -99,6 +151,22 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     content={
                         "ok": False,
                         "error": "请求过于频繁，请稍后再试",
+                        "retry_after_seconds": retry,
+                    },
+                    headers={"Retry-After": str(retry)},
+                )
+
+        # Published model inference uses a separate per-key bucket so traffic on a
+        # data-plane endpoint cannot exhaust the browser control-plane allowance.
+        elif _is_service_inference(path):
+            bucket_key = _inference_bucket_key(request, ip)
+            if not _inference_limiter.acquire(bucket_key):
+                retry = int(_inference_limiter.reset_after(bucket_key)) + 1
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "ok": False,
+                        "error": "推理请求过于频繁，请稍后再试",
                         "retry_after_seconds": retry,
                     },
                     headers={"Retry-After": str(retry)},

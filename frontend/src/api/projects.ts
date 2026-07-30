@@ -48,11 +48,16 @@ function normalizeVisibility(value?: string | null): "public" | "private" {
   return value === "public" ? "public" : "private";
 }
 
-function mapProject(row: ProjectApiRow, workspaceId: string): ProjectSummary {
+function mapProject(
+  row: ProjectApiRow,
+  workspaceId: string,
+  workspaceSlug?: string,
+): ProjectSummary {
   return {
     id: String(row.id),
     slug: row.slug,
     workspace_id: workspaceId,
+    workspace_slug: workspaceSlug,
     name: row.name,
     type: row.project_type ?? "general",
     visibility: normalizeVisibility(row.visibility),
@@ -113,7 +118,7 @@ export async function listProjects(workspaceIdOrSlug?: string, group?: string): 
     api.get<ApiEnvelope<ProjectApiRow[]>>(`/workspaces/${slug}/projects${qs ? `?${qs}` : ""}`),
   );
   const workspaceId = ws?.id ?? workspaceIdOrSlug ?? slug;
-  const mapped = rows.map((r) => mapProject(r, workspaceId));
+  const mapped = rows.map((r) => mapProject(r, workspaceId, slug));
   if (!group) {
     return mapped.filter((p) => p.folder_id == null);
   }
@@ -136,7 +141,7 @@ export async function getProject(
   const row = await unwrapApi(
     api.get<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects/${projectSlug}`),
   );
-  return mapProject(row, ws?.id ?? slug);
+  return mapProject(row, ws?.id ?? slug, slug);
 }
 
 export type ProjectUpdatePayload = {
@@ -174,7 +179,7 @@ export async function updateProject(
       project_type: payload.project_type,
     }),
   );
-  return mapProject(row, ws?.id ?? slug);
+  return mapProject(row, ws?.id ?? slug, slug);
 }
 
 export async function archiveProject(
@@ -246,7 +251,7 @@ export async function createProject(
     const row = await unwrapApi(
       api.post<ApiEnvelope<ProjectApiRow>>(`/workspaces/${slug}/projects`, body),
     );
-    return mapProject(row, ws?.id ?? slug);
+    return mapProject(row, ws?.id ?? slug, slug);
   } catch (e: unknown) {
     throw new Error(apiErrorMessage(e, "创建项目失败"), { cause: e });
   }

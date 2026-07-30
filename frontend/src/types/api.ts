@@ -189,6 +189,7 @@ export type ModelFileItem = {
   id: string;
   filename: string;
   size_bytes: number;
+  wave_project_id?: number | null;
   storage_key?: string;
   created_at?: string | null;
 };

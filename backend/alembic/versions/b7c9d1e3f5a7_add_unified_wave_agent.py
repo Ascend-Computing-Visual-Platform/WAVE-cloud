@@ -208,7 +208,7 @@ def upgrade() -> None:
                 "degraded_mode",
                 sa.Boolean(),
                 nullable=False,
-                server_default=sa.text("0"),
+                server_default=sa.false(),
             )
         )
         batch_op.create_foreign_key(
@@ -347,7 +347,8 @@ def upgrade() -> None:
         sa.Column("project_id", sa.Integer(), nullable=True),
         sa.Column("source", sa.String(length=32), nullable=False),
         sa.Column("skill_name", sa.String(length=128), nullable=True),
-        sa.Column("tools_json", sa.Text(), server_default="[]", nullable=False),
+        # MySQL/GaussDB-MySQL do not allow a default on TEXT columns.
+        sa.Column("tools_json", sa.Text(), nullable=False),
         sa.Column("input_summary_json", sa.Text(), nullable=True),
         sa.Column("result_summary_json", sa.Text(), nullable=True),
         sa.Column("proposal_id", sa.String(length=64), nullable=True),
@@ -453,31 +454,13 @@ def downgrade() -> None:
                 sessions.delete().where(sessions.c.id.in_(legacy_session_ids))
             )
 
-    op.drop_index("ix_agent_audit_events_action", table_name="agent_audit_events")
-    op.drop_index("ix_agent_audit_events_workspace_id", table_name="agent_audit_events")
-    op.drop_index("ix_agent_audit_events_owner_id", table_name="agent_audit_events")
     op.drop_table("agent_audit_events")
 
-    op.drop_index("ix_agent_turn_traces_proposal_id", table_name="agent_turn_traces")
-    op.drop_index("ix_agent_turn_traces_project_id", table_name="agent_turn_traces")
-    op.drop_index("ix_agent_turn_traces_workspace_id", table_name="agent_turn_traces")
-    op.drop_index("ix_agent_turn_traces_owner_id", table_name="agent_turn_traces")
-    op.drop_index("ix_agent_turn_traces_session_id", table_name="agent_turn_traces")
     op.drop_table("agent_turn_traces")
 
-    op.drop_index("ix_agent_tokens_revoked_at", table_name="agent_tokens")
-    op.drop_index("ix_agent_tokens_expires_at", table_name="agent_tokens")
-    op.drop_index("ix_agent_tokens_token_hash", table_name="agent_tokens")
-    op.drop_index("ix_agent_tokens_token_prefix", table_name="agent_tokens")
-    op.drop_index("ix_agent_tokens_workspace_id", table_name="agent_tokens")
-    op.drop_index("ix_agent_tokens_owner_id", table_name="agent_tokens")
     op.drop_table("agent_tokens")
 
     with op.batch_alter_table("copilot_pending_actions") as batch_op:
-        batch_op.drop_index("ix_copilot_pending_actions_idempotency_key")
-        batch_op.drop_index("ix_copilot_pending_actions_project_id")
-        batch_op.drop_index("ix_copilot_pending_actions_workspace_id")
-        batch_op.drop_index("ix_copilot_pending_actions_owner_id")
         batch_op.drop_constraint(
             "fk_copilot_pending_actions_resolved_by", type_="foreignkey"
         )
@@ -490,6 +473,10 @@ def downgrade() -> None:
         batch_op.drop_constraint(
             "fk_copilot_pending_actions_owner_id", type_="foreignkey"
         )
+        batch_op.drop_index("ix_copilot_pending_actions_idempotency_key")
+        batch_op.drop_index("ix_copilot_pending_actions_project_id")
+        batch_op.drop_index("ix_copilot_pending_actions_workspace_id")
+        batch_op.drop_index("ix_copilot_pending_actions_owner_id")
         batch_op.drop_column("executed_at")
         batch_op.drop_column("resolved_at")
         batch_op.drop_column("resolved_by")
@@ -503,10 +490,10 @@ def downgrade() -> None:
         batch_op.drop_column("owner_id")
 
     with op.batch_alter_table("copilot_sessions") as batch_op:
-        batch_op.drop_index("ix_copilot_sessions_project_id")
-        batch_op.drop_index("ix_copilot_sessions_workspace_id")
         batch_op.drop_constraint("fk_copilot_sessions_project_id", type_="foreignkey")
         batch_op.drop_constraint("fk_copilot_sessions_workspace_id", type_="foreignkey")
+        batch_op.drop_index("ix_copilot_sessions_project_id")
+        batch_op.drop_index("ix_copilot_sessions_workspace_id")
         batch_op.drop_column("degraded_mode")
         batch_op.drop_column("selected_skill")
         batch_op.drop_column("llm_model")

@@ -602,6 +602,7 @@ class WaveAgentRuntime:
             id_match = re.search(r"\b[0-9a-f]{16,64}\b", prompt.casefold())
             query = select(ModelFile).where(
                 ModelFile.owner_id == user_id,
+                ModelFile.wave_project_id == project.id,
                 ModelFile.filename.ilike("%.onnx"),
             )
             if id_match:
@@ -612,7 +613,7 @@ class WaveAgentRuntime:
                 .first()
             )
             if not model:
-                raise RuntimeContextError("当前用户没有可发布的 ONNX 模型。")
+                raise RuntimeContextError("当前项目没有已归属、可发布的 ONNX 模型。")
             return "models_get", {"model_id": model.id}
         raise RuntimeContextError(f"Skill 尚未绑定工具：{skill_name}")
 

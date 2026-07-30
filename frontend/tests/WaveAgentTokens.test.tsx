@@ -89,6 +89,35 @@ describe("WAVE Agent PAT settings", () => {
     vi.restoreAllMocks();
   });
 
+  it("shows a concise MCP setup guide with copyable connection details", async () => {
+    render(<WorkspaceApiKeysTab />);
+
+    expect(await screen.findByText("MCP 快速接入")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "创建 Token", level: 4 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "安装客户端", level: 4 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "配置连接", level: 4 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "复制 MCP 地址" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "复制安装命令" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "复制 Token 变量" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/WAVE_AGENT_TOKEN=/)).toBeInTheDocument();
+    expect(screen.queryByText(/WAVE_MCP_URL=/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "创建接入 Token" }),
+    ).toHaveAttribute("href", "#create-agent-token");
+  });
+
   it("creates a scoped token, displays plaintext once, and never stores it in rows", async () => {
     render(<WorkspaceApiKeysTab />);
     expect(await screen.findByText("Codex")).toBeInTheDocument();

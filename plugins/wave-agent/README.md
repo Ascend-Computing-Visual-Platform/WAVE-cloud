@@ -15,15 +15,21 @@ codex plugin marketplace add <path-to-WAVE-cloud>
 codex /plugins
 ```
 
-Select **WAVE Agent**, then configure these environment variables in the host:
+Select **WAVE Agent**, then configure the token in the Codex host environment:
 
 ```text
-WAVE_MCP_URL=http://localhost:5000/api/v1/mcp
 WAVE_AGENT_TOKEN=<one-time-token-from-WAVE-settings>
 ```
 
-The default URL already targets a local WAVE backend. Never put the token in
-Git, plugin files, command transcripts, or issue/PR text.
+The Codex manifest uses the current direct Streamable HTTP server map with
+`url` and `bearer_token_env_var`. Its default URL targets
+`http://localhost:5000/api/v1/mcp/`. For a remote WAVE installation, override
+the installed `wave` MCP server URL in Codex MCP settings. Never put the token
+in Git, plugin files, command transcripts, or issue/PR text.
+
+After installation, validation must include an MCP `initialize`, `tools/list`,
+and one authenticated read-only call such as `projects_get`. Static manifest
+validation alone does not prove that a WAVE backend or token is reachable.
 
 ## Skills
 

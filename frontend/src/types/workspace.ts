@@ -10,6 +10,7 @@ export type ProjectSummary = {
   id: string;
   slug: string;
   workspace_id: string;
+  workspace_slug?: string;
   name: string;
   type: string;
   visibility?: "public" | "private";
@@ -50,4 +51,25 @@ export type WorkflowSpec = {
     outputs?: Record<string, unknown>;
   }>;
   outputs: Array<{ type: string; name: string; selector?: string }>;
+  /** 兼容早期保存格式的节点坐标。 */
+  _positions?: {
+    $inputs?: { x: number; y: number };
+    $outputs?: { x: number; y: number };
+    $emptyPrompt?: { x: number; y: number };
+    steps?: Record<number, { x: number; y: number }>;
+  };
+  /** 编辑器专用画布元数据；执行引擎会忽略此字段。 */
+  metadata?: {
+    ui?: {
+      nodes?: Record<string, { x: number; y: number }>;
+      edges?: Array<{
+        id: string;
+        source: string;
+        target: string;
+        sourceHandle?: string | null;
+        targetHandle?: string | null;
+      }>;
+      groups?: unknown[];
+    };
+  };
 };

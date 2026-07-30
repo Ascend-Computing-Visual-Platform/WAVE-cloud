@@ -46,9 +46,18 @@ os.environ["FUNCTIONGRAPH_ENDPOINT"] = ""
 os.environ["FUNCTIONGRAPH_URN"] = ""
 os.environ["VELA_ENABLED"] = "true"
 os.environ["VELA_LLM_PROVIDER"] = "deepseek"
+os.environ["VELA_DEEPSEEK_API_KEY"] = ""
+os.environ["VELA_DEEPSEEK_BASE_URL"] = "https://api.deepseek.com"
+os.environ["VELA_DEEPSEEK_MODEL"] = "deepseek-v4-flash"
+os.environ["VELA_PANGU_ENDPOINT"] = ""
+os.environ["VELA_PANGU_API_KEY"] = ""
+os.environ["VELA_PANGU_MODEL"] = ""
+os.environ["VELA_OPENAI_COMPATIBLE_BASE_URL"] = ""
+os.environ["VELA_OPENAI_COMPATIBLE_API_KEY"] = ""
+os.environ["VELA_OPENAI_COMPATIBLE_MODEL"] = ""
 os.environ["VELA_LLM_BASE_URL"] = ""
 os.environ["VELA_LLM_API_KEY"] = ""
-os.environ["VELA_LLM_MODEL"] = "deepseek-v4-flash"
+os.environ["VELA_LLM_MODEL"] = ""
 os.environ["VELA_PUBLIC_BASE_URL"] = "http://testserver"
 os.environ["AGENT_LLM_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
@@ -59,6 +68,14 @@ from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_settings_cache() -> Generator[None, None, None]:
+    """Keep environment-based settings isolated between tests."""
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)

@@ -12,6 +12,8 @@ export function WorkflowCanvasToolbar({
   assistMode,
   flowLocked,
   dirty,
+  saving,
+  publishing,
   onToggleHistory,
   onToggleRun,
   onAssistModeChange,
@@ -25,6 +27,8 @@ export function WorkflowCanvasToolbar({
   assistMode: BuilderAssistMode;
   flowLocked: boolean;
   dirty: boolean;
+  saving: boolean;
+  publishing: boolean;
   onToggleHistory: () => void;
   onToggleRun: () => void;
   onAssistModeChange: (mode: BuilderAssistMode) => void;
@@ -83,11 +87,24 @@ export function WorkflowCanvasToolbar({
               disabled={flowLocked}
             />
             <div className="h-8 w-px shrink-0 bg-border" aria-hidden />
-            <Button type="button" variant="outline" size="xs" onClick={onSave}>
-              {tc("save")}
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              aria-busy={saving}
+              disabled={saving || publishing}
+              onClick={onSave}
+            >
+              {saving ? t("saving") : tc("save")}
             </Button>
-            <Button type="button" size="xs" onClick={onPublish}>
-              {t("publish")}
+            <Button
+              type="button"
+              size="xs"
+              aria-busy={publishing}
+              disabled={saving || publishing}
+              onClick={onPublish}
+            >
+              {publishing ? t("publishing") : t("publish")}
             </Button>
           </div>
         </div>
