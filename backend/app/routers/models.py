@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.db_models import DeploymentService, ModelFile, Project, User
 from app.dependencies import get_current_user
@@ -115,7 +116,27 @@ def presign_download(
         raise HTTPException(status_code=404, detail="模型不存在")
     from app.auth_utils import create_media_token
 
-    url = obs_service.presign_get_url(mf.storage_key, 3600)
+    if mf.storage_key.startswith("obs://"):
+        raw = mf.storage_key.removeprefix("obs://")
+        bucket, separator, key = raw.partition("/")
+        url = (
+            obs_service.presign_bucket_get_url(
+                bucket,
+                key,
+                3600,
+                region=get_settings().hw_region,
+            )
+            if separator and bucket and key
+            else None
+        )
+    elif mf.storage_key.startswith("oss://"):
+        from app.services.aliyun_project_training import (
+            presign_aliyun_oss_get_url,
+        )
+
+        url = presign_aliyun_oss_get_url(mf.storage_key, 3600)
+    else:
+        url = obs_service.presign_get_url(mf.storage_key, 3600)
     if url:
         return {
             "ok": True,

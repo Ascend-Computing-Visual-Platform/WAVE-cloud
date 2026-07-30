@@ -99,3 +99,21 @@ export const TASK_LABELS: Record<ModelTask | "all", string> = {
   "Object Tracking": "目标跟踪",
   "Semantic Segmentation": "语义分割",
 };
+
+export function marketModelCheckpoint(
+  model: OpenSourceModel,
+  variant: string,
+): string | null {
+  const suffixByVariant: Record<string, string> = {
+    Nano: "n",
+    Small: "s",
+    Medium: "m",
+    Large: "l",
+    XLarge: "x",
+  };
+  const suffix = suffixByVariant[variant];
+  if (!suffix) return null;
+  if (model.id === "yolov8") return `yolov8${suffix}.pt`;
+  if (model.id === "yolo26") return `yolo26${suffix}.pt`;
+  return null;
+}

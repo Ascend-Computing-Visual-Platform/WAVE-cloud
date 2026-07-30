@@ -19,6 +19,7 @@ from app.db_models import (
     BillingAccount,
     BillingLedger,
     ComputeSession,
+    ModelFile,
     TrainingJob,
     User,
 )
@@ -61,6 +62,7 @@ from app.services.aliyun_project_training import (
     AliyunProjectTrainingError,
     PreparedAliyunDataset,
     list_aliyun_oss_objects,
+    presign_aliyun_oss_get_url,
     prepare_aliyun_yolo_training,
 )
 
@@ -490,13 +492,14 @@ def create_compute_session(
 
     if prepared_dataset:
         provider_payload["training"] = {
-            "mode": "project_dataset_yolo_test",
+            "mode": "project_dataset_yolo",
             "stage": "queued",
             "message": "Dataset validated; waiting for background dispatch",
             "dataset": prepared_dataset.summary(),
             "guardrails": {
-                "epochs_max": 3,
-                "model": "yolo11n.yaml",
+                "epochs": body.task_spec.train.epochs,
+                "model": body.task_spec.model.name,
+                "max_hours": body.max_hours,
                 "auto_power_off": settings.autodl_auto_power_off_after_training,
             },
         }
@@ -1009,26 +1012,65 @@ def _managed_provider_name(session: ComputeSession) -> str | None:
     return None
 
 
+def _linked_provider_name(session: ComputeSession) -> str | None:
+    if session.provider == "autodl":
+        return "autodl"
+    return _managed_provider_name(session)
+
+
+def _training_job_status(session_status: str) -> str:
+    normalized = session_status.strip().lower()
+    if normalized in {"succeeded", "completed"}:
+        return "succeeded"
+    if normalized in {"failed", "error"}:
+        return "failed"
+    if normalized in {"stopped", "released", "releasing", "stopping"}:
+        return "paused"
+    if normalized == "running":
+        return "running"
+    return "queued"
+
+
 def _sync_linked_training_job(db: Session, session: ComputeSession) -> None:
     if not session.job_id:
         return
     job = db.get(TrainingJob, session.job_id)
-    provider = _managed_provider_name(session)
+    provider = _linked_provider_name(session)
     if not job or job.owner_id != session.owner_id or not provider:
         return
     job.mode = "cloud"
-    job.remote_job_id = session.instance_id
+    live_execution = (
+        get_settings().wave_compute_provider_mode.lower() == "live"
+        and not str(session.instance_id or "").startswith("sim-")
+    )
+    job.remote_job_id = session.instance_id if live_execution else None
     job.accelerator = session.sku_id
-    job.status = session.status
+    job.status = _training_job_status(session.status) if live_execution else "queued"
     config = json.loads(job.config_json or "{}")
     task_spec = config.get("task_spec")
-    if isinstance(task_spec, dict):
+    if isinstance(task_spec, dict) and provider in {
+        "huawei_modelarts",
+        "aliyun_pai",
+    }:
         compute = task_spec.get("compute")
         if isinstance(compute, dict):
             compute["provider"] = provider
     config["managed_compute_session_id"] = session.id
     config["managed_compute_provider"] = provider
+    config["execution_mode"] = "live" if live_execution else "simulation"
     job.config_json = json.dumps(config, ensure_ascii=False)
+    if not live_execution:
+        from app.services import jobs as jobs_service
+
+        jobs_service.update_metrics_snapshot(
+            job,
+            {
+                "compute_session_id": session.id,
+                "provider": provider,
+                "execution_mode": "simulation",
+                "execution_started": False,
+            },
+        )
 
 
 def _extract_modelarts_log_content(log_data: object) -> str:
@@ -1173,6 +1215,8 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     payload["provider_status_response"] = result.data
     session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
     _sync_linked_training_job(db, session)
+    if artifact_items:
+        _sync_remote_training_artifacts(db, session, artifact_items)
     _record_session_lifecycle(
         session,
         "status_sync",
@@ -1182,6 +1226,113 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     )
     db.commit()
     db.refresh(session)
+
+
+def _sync_remote_training_artifacts(
+    db: Session,
+    session: ComputeSession,
+    artifacts: list[dict],
+) -> None:
+    """把托管训练产物接入统一测试/部署契约。"""
+    if not session.job_id:
+        return
+    job = db.get(TrainingJob, session.job_id)
+    if not job or job.owner_id != session.owner_id:
+        return
+
+    from app.services import jobs as jobs_service
+
+    patch: dict[str, object] = {
+        "artifacts": artifacts,
+        "provider": _managed_provider_name(session),
+        "compute_session_id": session.id,
+    }
+    onnx_artifact = next(
+        (
+            item
+            for item in artifacts
+            if str(item.get("name") or "").casefold().endswith(".onnx")
+            and str(item.get("uri") or "").startswith(("obs://", "oss://"))
+        ),
+        None,
+    )
+    if onnx_artifact and _training_job_status(session.status) == "succeeded":
+        uri = str(onnx_artifact["uri"])
+        model = db.execute(
+            select(ModelFile).where(
+                ModelFile.owner_id == job.owner_id,
+                ModelFile.storage_key == uri,
+            )
+        ).scalar_one_or_none()
+        if not model:
+            model = ModelFile(
+                owner_id=job.owner_id,
+                wave_project_id=job.wave_project_id,
+                filename=str(onnx_artifact.get("name") or "best.onnx"),
+                storage_key=uri,
+                size_bytes=int(
+                    onnx_artifact.get("size") or onnx_artifact.get("size_bytes") or 0
+                ),
+            )
+            db.add(model)
+            db.flush()
+        patch.update(
+            {
+                "output_model_id": model.id,
+                "output_model_filename": model.filename,
+                "output_model_runtime": "onnxruntime",
+            }
+        )
+
+    summary_artifact = next(
+        (
+            item
+            for item in artifacts
+            if str(item.get("name") or "") == "train_summary.json"
+            and str(item.get("uri") or "").startswith(("obs://", "oss://"))
+        ),
+        None,
+    )
+    if summary_artifact:
+        summary = _read_training_json(str(summary_artifact["uri"]))
+        if isinstance(summary, dict):
+            patch["training_summary"] = summary
+            test_results = summary.get("test_results") or summary.get("metrics")
+            if isinstance(test_results, dict):
+                patch["test_results"] = test_results
+                patch.update(test_results)
+    jobs_service.update_metrics_snapshot(job, patch)
+
+
+def _read_training_json(uri: str) -> dict | None:
+    if uri.startswith("obs://"):
+        raw = uri.removeprefix("obs://")
+        bucket, separator, key = raw.partition("/")
+        if not separator or not bucket or not key:
+            return None
+        url = presign_bucket_get_url(
+            bucket,
+            key,
+            300,
+            region=get_settings().hw_region,
+        )
+    elif uri.startswith("oss://"):
+        url = presign_aliyun_oss_get_url(uri, 300)
+    else:
+        return None
+    if not url:
+        return None
+    try:
+        import httpx
+
+        response = httpx.get(url, timeout=20.0)
+        response.raise_for_status()
+        if len(response.content) > 2 * 1024 * 1024:
+            return None
+        value = response.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def _stop_managed_cloud_session(db: Session, session: ComputeSession) -> dict:

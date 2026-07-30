@@ -84,6 +84,7 @@ export default defineConfig(({ mode }) => {
         allow: [path.resolve(__dirname, "..")],
       },
       proxy: {
+        "/health": apiDevProxy(apiTarget),
         "/api": apiDevProxy(apiTarget),
         "/socket.io": {
           ...apiDevProxy(apiTarget),

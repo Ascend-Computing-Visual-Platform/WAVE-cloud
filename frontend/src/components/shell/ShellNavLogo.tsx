@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { PRODUCT_NAME } from "@/brand";
 import { cn } from "@/lib/utils";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 
@@ -16,7 +17,7 @@ export function ShellNavLogo({ inDrawer = false }: { inDrawer?: boolean }) {
         <use href="#logomark" />
       </svg>
       <span className="shell-nav-link-text truncate text-sm font-medium tracking-wide text-foreground">
-        WAVE
+        {PRODUCT_NAME}
       </span>
     </Link>
   );

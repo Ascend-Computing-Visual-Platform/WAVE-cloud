@@ -139,6 +139,7 @@ def test_llm_client_sends_only_selected_provider_credential(
     assert VelaLlmClient(config).complete([{"role": "user", "content": "ping"}])
     assert captured["url"] == "https://api.deepseek.com/chat/completions"
     assert captured["headers"]["Authorization"] == "Bearer deepseek-only"
+    assert captured["json"]["thinking"] == {"type": "disabled"}
     assert "must-not-leak" not in str(captured)
 
 

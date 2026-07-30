@@ -97,11 +97,43 @@ def test_pipeline_preview_and_dry_run(
     command = dry_run.json()["data"]["command"]
     commands = dry_run.json()["data"]["commands"]
     assert "scripts/run-local-gpu-train.ps1" in command
-    assert "-Model yolo11n.yaml" in command
+    assert "-Model yolo26n.pt" in command
     assert any("docker run" in item for item in commands)
     assert any("--model yolo26" in item for item in commands)
     assert any("--output /workspace/artifacts" in item for item in commands)
     assert "E:\\test_drone_data" in command
+
+
+def test_local_gpu_agent_dry_run_honors_market_checkpoint(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    spec = _detect_spec()
+    spec["compute"]["provider"] = "local_gpu_agent"
+    spec["model"]["checkpoint"] = "yolo26s.pt"
+
+    response = client.post(
+        "/api/pipelines/dry-run",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["provider"] == "local_gpu_agent"
+    assert "--model yolo26s.pt" in data["command"]
+    assert "<agent-materialized-dataset>" in data["command"]
+
+
+def test_task_spec_rejects_untrusted_checkpoint_location(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    spec = _detect_spec()
+    spec["model"]["checkpoint"] = "https://attacker.invalid/model.pt"
+    response = client.post(
+        "/api/task-specs/validate",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert response.status_code == 422
 
 
 def test_pipeline_job_creation_persists_train_studio_config(
@@ -128,6 +160,53 @@ def test_pipeline_job_creation_persists_train_studio_config(
     assert job["hyperparams"]["dry_run"]["commands"]
 
 
+def test_pipeline_job_links_project_dataset_and_version(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    workspace = client.get("/api/workspaces/", headers=auth_headers).json()["data"][0]
+    project = client.post(
+        f"/api/workspaces/{workspace['slug']}/projects",
+        headers=auth_headers,
+        json={"name": "Linked Training Project", "visibility": "private"},
+    ).json()["data"]
+    dataset = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={
+            "name": "Linked Dataset",
+            "wave_project_id": int(project["id"]),
+        },
+    ).json()["data"]
+    version = client.post(
+        f"/api/workspaces/{workspace['slug']}/projects/{project['slug']}/versions",
+        headers=auth_headers,
+        json={
+            "name": "v1",
+            "image_ids": ["image-a", "image-b"],
+            "train_ratio": 0.5,
+            "valid_ratio": 0.5,
+        },
+    ).json()["data"]
+    spec = _detect_spec()
+    spec["dataset"].update(
+        {
+            "id": dataset["id"],
+            "version_id": version["id"],
+            "local_path": None,
+        }
+    )
+
+    response = client.post(
+        "/api/pipelines/jobs",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert response.status_code == 200
+    job = response.json()["data"]["job"]
+    assert job["wave_project_id"] == int(project["id"])
+    assert job["wave_version_id"] == version["id"]
+
+
 def test_cloud_pipeline_job_does_not_submit_remote_job(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:
@@ -149,6 +228,29 @@ def test_cloud_pipeline_job_does_not_submit_remote_job(
     assert data["remote_job_id"] is None
     assert data["job"]["remote_job_id"] is None
     assert any("ComputeSession" in warning for warning in data["warnings"])
+
+
+def test_client_policy_rejects_cloud_compute_provider(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    from app.services import local_only
+
+    monkeypatch.setattr(
+        local_only,
+        "get_settings",
+        lambda: type("ClientSettings", (), {"wave_local_only": True})(),
+    )
+    spec = _detect_spec()
+    spec["compute"]["provider"] = "huawei_modelarts"
+
+    response = client.post(
+        "/api/task-specs/validate",
+        headers=auth_headers,
+        json=spec,
+    )
+    assert response.status_code == 403
 
 
 def _detect_spec() -> dict[str, Any]:

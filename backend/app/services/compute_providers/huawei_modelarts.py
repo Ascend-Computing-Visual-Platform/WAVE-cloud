@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import shlex
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, NamedTuple
@@ -402,10 +403,11 @@ def build_modelarts_payload(
         else ""
     )
     obs_output_url = (output_obs_url or default_obs_output_url).strip()
+    selected_model = task_spec.model.checkpoint or task_spec.model.name or ""
     train_cmd = (
         "python tools/wave_train.py "
         f"--task {task_spec.task_type} "
-        f"--model {task_spec.model.name or ''} "
+        f"--model {shlex.quote(selected_model)} "
         "--data /home/ma-user/modelarts/inputs/data/ "
         "--output /home/ma-user/modelarts/outputs/ "
         f"--dataset-format {task_spec.dataset.format or 'yolo'} "
@@ -422,7 +424,7 @@ def build_modelarts_payload(
         "command": train_cmd,
         "parameters": [
             {"name": "task", "value": task_spec.task_type},
-            {"name": "model", "value": task_spec.model.name or ""},
+            {"name": "model", "value": selected_model},
             {"name": "epochs", "value": str(task_spec.train.epochs)},
             {"name": "batch", "value": str(task_spec.train.batch)},
             {"name": "imgsz", "value": str(task_spec.train.imgsz)},

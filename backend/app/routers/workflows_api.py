@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import SavedWorkflow, User
+from app.db_models import MarketplaceAsset, SavedWorkflow, User
 from app.dependencies import get_current_user
 
 router = APIRouter()
@@ -541,6 +541,77 @@ def save_workflow(
         db.add(row)
     db.commit()
     return {"ok": True, "data": {"saved": True}}
+
+
+@router.post("/{url_slug}/publish")
+def publish_workflow(
+    url_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    row = db.scalar(
+        select(SavedWorkflow).where(
+            SavedWorkflow.url_slug == url_slug,
+            SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.is_(None),
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="工作流不存在，请先保存")
+
+    try:
+        spec = json.loads(row.definition_json)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=422, detail="工作流内容无效，无法发布") from exc
+
+    asset = db.scalar(
+        select(MarketplaceAsset)
+        .where(
+            MarketplaceAsset.owner_id == user.id,
+            MarketplaceAsset.source_type == "workflow",
+            MarketplaceAsset.source_id == row.url_slug,
+        )
+        .order_by(MarketplaceAsset.updated_at.desc())
+        .limit(1)
+    )
+    step_count = len(spec.get("steps") or [])
+    config = {
+        "workflow_url": row.url_slug,
+        "spec": spec,
+    }
+    if asset:
+        asset.title = row.name
+        asset.summary = f"WAVE 低代码视觉工作流，共 {step_count} 个步骤。"
+        asset.description = "由 WAVE 工作流编辑器发布，可在资源市场查看和复用。"
+        asset.tags_json = json.dumps(["workflow", "low-code", "visual-ai"])
+        asset.config_json = json.dumps(config)
+    else:
+        asset = MarketplaceAsset(
+            owner_id=user.id,
+            kind="config",
+            title=row.name,
+            summary=f"WAVE 低代码视觉工作流，共 {step_count} 个步骤。",
+            description="由 WAVE 工作流编辑器发布，可在资源市场查看和复用。",
+            tags_json=json.dumps(["workflow", "low-code", "visual-ai"]),
+            source_type="workflow",
+            source_id=row.url_slug,
+            config_json=json.dumps(config),
+        )
+        db.add(asset)
+
+    asset.status = "published"
+    asset.visibility = "public"
+    db.commit()
+    db.refresh(asset)
+    return {
+        "ok": True,
+        "data": {
+            "asset_id": asset.id,
+            "url_slug": row.url_slug,
+            "status": "published",
+            "visibility": "public",
+        },
+    }
 
 
 @router.delete("/{url_slug}")

@@ -41,17 +41,24 @@ python backend/scripts/agent_ingest_demo.py --steps 5
 ```dotenv
 JOB_AGENT_SECRET=<secret>
 WAVE_TRAINING_AGENT_ENABLED=true
+WAVE_TRAINING_PYTHON=D:\path\to\cuda-env\python.exe
 ```
 
 后端生命周期会启动 `training_agent_worker.py`。worker 领取 `mode=local` 的任务，启动 `tools/wave_train.py`，解析 stdout 中的指标并回写任务。
+
+推荐生产和 Docker 开发环境让 API 保持
+`WAVE_TRAINING_AGENT_ENABLED=false`，在 GPU 宿主机单独运行：
+
+```powershell
+.venv\Scripts\python.exe backend\scripts\run_training_agent.py
+```
 
 已知限制：
 
 - 进程内线程和子进程无法在后端重启后恢复。
 - 取消、重试、租约、去重和资源隔离未完整实现。
-- 任务规格嵌套映射需要补齐。
 - 没有统一 GPU 调度与并发配额。
-- Gunicorn 多 Web worker 会各启动一份 lifespan worker；生产必须拆为独立服务或加分布式锁。
+- 把 Agent 放进 Web lifespan 时，多 Gunicorn worker 会各启动一份；独立进程模式可避免这一问题。
 
 ## AutoDL
 

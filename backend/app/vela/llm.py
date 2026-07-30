@@ -267,6 +267,17 @@ class VelaLlmClient:
             )
         authorization = self.config.authorization_value
         assert authorization is not None
+        request_payload: dict[str, Any] = {
+            "model": self.config.model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if self.config.provider == "deepseek":
+            # DeepSeek V4 enables thinking by default. WAVE's system-agent
+            # calls expect concise structured content, so keep reasoning from
+            # consuming the entire output budget before `message.content`.
+            request_payload["thinking"] = {"type": "disabled"}
         try:
             response = httpx.post(
                 self.config.endpoint,
@@ -274,12 +285,7 @@ class VelaLlmClient:
                     self.config.auth_header: authorization,
                     "Content-Type": "application/json",
                 },
-                json={
-                    "model": self.config.model,
-                    "messages": messages,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                },
+                json=request_payload,
                 timeout=self.config.timeout_seconds,
             )
             response.raise_for_status()

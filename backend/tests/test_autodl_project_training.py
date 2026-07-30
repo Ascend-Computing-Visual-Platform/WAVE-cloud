@@ -199,7 +199,7 @@ def test_resolve_remote_python_uses_discovered_absolute_path(
     assert _resolve_remote_python(object()) == "/root/miniconda3/bin/python"
 
 
-def test_remote_training_script_avoids_pretrained_download() -> None:
+def test_remote_training_script_honors_model_and_exports_onnx() -> None:
     task_spec = TaskSpec(
         task_type="detect",
         dataset={"id": "dataset-test", "format": "yolo"},
@@ -209,11 +209,13 @@ def test_remote_training_script_avoids_pretrained_download() -> None:
 
     script = _remote_training_script("/root/wave-runs/test", task_spec)
 
-    assert 'YOLO("yolo11n.yaml")' in script
-    assert "ultralytics==8.3.40" in script
+    assert "YOLO('yolo11n.pt')" in script
+    assert "ultralytics>=8.3.40" in script
+    assert "onnx>=1.16" in script
     assert "pypi.tuna.tsinghua.edu.cn" in script
     assert "timeout=600" in script
-    assert "yolo11n.pt" not in script
+    assert 'export(format="onnx"' in script
+    assert "training_metrics.json" in script
     assert "data_yaml.write_text" in script
     assert "path: {root / 'dataset'}" in script
 

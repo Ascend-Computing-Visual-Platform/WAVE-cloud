@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from app.auth_utils import create_media_token
 from app.db_models import AnnotationTask, Dataset, DatasetImage
-from app.services import obs as obs_service
 
 VALID_SPLITS = ("train", "val", "test", "unlabeled")
 VALID_SORTS = ("newest", "oldest", "name")
@@ -26,9 +25,6 @@ def _parse_json(value: str | None, default: Any) -> Any:
 
 
 def _preview_url(img: DatasetImage) -> str:
-    url = obs_service.presign_get_url(img.storage_key, 3600)
-    if url:
-        return url
     token = create_media_token(img.storage_key, 3600)
     return f"/api/media/dataset-image?tk={token}"
 

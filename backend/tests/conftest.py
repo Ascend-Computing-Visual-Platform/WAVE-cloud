@@ -71,6 +71,14 @@ get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)
+def _reset_settings_cache() -> Generator[None, None, None]:
+    """Keep environment-based settings isolated between tests."""
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _copilot_inmemory_ckpt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[None, None, None]:

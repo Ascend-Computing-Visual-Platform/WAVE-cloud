@@ -114,6 +114,98 @@ def test_owner_can_delete_marketplace_asset(
     assert all(item["id"] != asset_id for item in mine.json()["data"])
 
 
+def test_workflow_publish_upserts_a_public_marketplace_resource(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/workflows/",
+        headers=auth_headers,
+        json={"name": "Traffic Tracking Workflow"},
+    )
+    assert created.status_code == 200
+    slug = created.json()["data"]["url_slug"]
+    spec = {
+        "version": "1.0",
+        "inputs": [{"type": "WorkflowImage", "name": "frame"}],
+        "steps": [{"type": "Detect", "name": "detect", "inputs": {}}],
+        "outputs": [],
+        "metadata": {
+            "ui": {
+                "nodes": {
+                    "$inputs": {"x": 0, "y": 0},
+                    "$steps.detect": {"x": 0, "y": 240},
+                    "$outputs": {"x": 0, "y": 480},
+                },
+                "edges": [
+                    {
+                        "id": "input-detect",
+                        "source": "$inputs",
+                        "target": "$steps.detect",
+                    }
+                ],
+                "groups": [],
+            }
+        },
+    }
+    saved = client.post(
+        f"/api/workflows/{slug}",
+        headers=auth_headers,
+        json={"spec": spec},
+    )
+    assert saved.status_code == 200
+
+    first_publish = client.post(
+        f"/api/workflows/{slug}/publish",
+        headers=auth_headers,
+    )
+    assert first_publish.status_code == 200
+    publication = first_publish.json()["data"]
+    assert publication["status"] == "published"
+    assert publication["visibility"] == "public"
+
+    listed = client.get(
+        "/api/marketplace/assets?kind=config&q=Traffic",
+        headers=auth_headers,
+    )
+    assert listed.status_code == 200
+    workflow_assets = [
+        asset
+        for asset in listed.json()["data"]
+        if asset.get("source_type") == "workflow" and asset.get("source_id") == slug
+    ]
+    assert len(workflow_assets) == 1
+    assert workflow_assets[0]["status"] == "published"
+    assert workflow_assets[0]["config"]["spec"] == spec
+
+    updated_spec = {
+        **spec,
+        "steps": [
+            *spec["steps"],
+            {"type": "Track", "name": "track", "inputs": {}},
+        ],
+    }
+    client.post(
+        f"/api/workflows/{slug}",
+        headers=auth_headers,
+        json={"spec": updated_spec},
+    )
+    second_publish = client.post(
+        f"/api/workflows/{slug}/publish",
+        headers=auth_headers,
+    )
+    assert second_publish.status_code == 200
+    assert second_publish.json()["data"]["asset_id"] == publication["asset_id"]
+
+    mine = client.get("/api/marketplace/assets/mine", headers=auth_headers)
+    matching = [
+        asset
+        for asset in mine.json()["data"]
+        if asset.get("source_type") == "workflow" and asset.get("source_id") == slug
+    ]
+    assert len(matching) == 1
+    assert matching[0]["config"]["spec"] == updated_spec
+
+
 def test_community_threads_and_replies(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:

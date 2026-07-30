@@ -1,74 +1,151 @@
-import { useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { Rocket } from "lucide-react";
+
+import {
+  listDeploymentServices,
+  type DeploymentCredential,
+  type DeploymentService,
+} from "@/api/deploy";
+import { apiErrorMessage } from "@/api/client";
+import { listModels } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
+import type { ModelFileItem } from "@/types/api";
+import {
+  DeploymentCredentialsDialog,
+  PublishDeploymentDialog,
+} from "@/pages/Models/DeploymentDialogs";
+import { DeploymentServicesPanel } from "@/pages/Models/DeploymentServicesPanel";
 import { useResolveProject } from "../shared/useResolveProject";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 
-const DEPLOY_CARDS = [
-  {
-    icon: "fa-rocket",
-    titleKey: "deployApi",
-    descKey: "deployApiDesc",
-    actionKey: "deployApi",
-    variant: "default" as const,
-  },
-  {
-    icon: "fa-microchip",
-    titleKey: "deployEdge",
-    descKey: "deployEdgeDesc",
-    actionKey: "deployEdge",
-    variant: "secondary" as const,
-  },
-  {
-    icon: "fa-layer-group",
-    titleKey: "deployBatch",
-    descKey: "deployBatchDesc",
-    actionKey: "deployBatch",
-    variant: "secondary" as const,
-  },
-];
-
 export function ProjectDeployPage() {
-  const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
-  const { project } = useResolveProject(projectSlug);
+  const [search] = useSearchParams();
+  const requestedModelId = search.get("model");
+  const { project, loading: projectLoading } = useResolveProject(projectSlug);
+  const [models, setModels] = useState<ModelFileItem[]>([]);
+  const [services, setServices] = useState<DeploymentService[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [publishTarget, setPublishTarget] = useState<ModelFileItem | null>(null);
+  const [credential, setCredential] = useState<DeploymentCredential | null>(null);
+  const requestedModelOpenedRef = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (!project) return;
+    setLoading(true);
+    try {
+      const [projectModels, allServices] = await Promise.all([
+        listModels(Number(project.id)),
+        listDeploymentServices(),
+      ]);
+      const modelIds = new Set(projectModels.map((item) => item.id));
+      const projectServices = allServices.filter((item) => modelIds.has(item.model_id));
+      setModels(projectModels);
+      setServices(projectServices);
+      if (requestedModelId && !requestedModelOpenedRef.current) {
+        const requested = projectModels.find((model) => model.id === requestedModelId);
+        const alreadyPublished = projectServices.some(
+          (service) => service.model_id === requestedModelId,
+        );
+        if (requested && !alreadyPublished) {
+          requestedModelOpenedRef.current = true;
+          setPublishTarget(requested);
+        }
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "加载部署信息失败"));
+    } finally {
+      setLoading(false);
+    }
+  }, [project, requestedModelId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 首次进入页面后加载远端资源
+    void refresh();
+  }, [refresh]);
+
+  const deployableModels = useMemo(
+    () => models.filter((model) => model.filename.toLowerCase().endsWith(".onnx")),
+    [models],
+  );
+
+  if (projectLoading || !projectSlug) {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <Skeleton className="h-64 w-full max-w-4xl" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ProjectPageHeader icon="far fa-rocket" title={t("deploy.title")} />
+      <ProjectPageHeader icon="far fa-rocket" title="部署" />
       <ScrollAreaFill>
-        <div className="flex flex-col gap-6 p-4 md:p-6">
-          <p className="text-sm text-muted-foreground">
-            {t("deploy.description", { name: project?.name ?? projectSlug })}
-          </p>
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {DEPLOY_CARDS.map((card) => (
-              <div
-                key={card.titleKey}
-                className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]"
-              >
-                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <i className={`far ${card.icon}`} />
-                </div>
-                <h3 className="mt-4 text-sm font-semibold text-foreground">{t(`deploy.${card.titleKey}`)}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">{t(`deploy.${card.descKey}`)}</p>
-                <Button
-                  variant={card.variant}
-                  size="sm"
-                  className="mt-4 gap-1.5"
-                  onClick={() => toast.info(t("deploy.comingSoon"))}
-                >
-                  <i className={`far ${card.icon} text-xs`} />
-                  {t(`deploy.${card.actionKey}`)}
-                </Button>
+        <div className="flex flex-col gap-8 p-4 md:p-6">
+          <section className="grid gap-4">
+            <div>
+              <h2 className="text-base font-medium">选择可部署模型</h2>
+              <p className="text-sm text-muted-foreground">
+                发布 ONNX 模型后会生成独立调用地址和一次性 API Key。
+              </p>
+            </div>
+            {loading ? (
+              <Skeleton className="h-28 w-full" />
+            ) : deployableModels.length === 0 ? (
+              <div className="rounded-md border border-dashed border-[var(--outline-variant)] p-10 text-center text-sm text-muted-foreground">
+                还没有可部署的 ONNX 训练产物。请先完成训练和模型导出。
               </div>
-            ))}
-          </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {deployableModels.map((model) => (
+                  <div
+                    key={model.id}
+                    className="rounded-xl border border-[var(--outline-variant)] bg-[var(--surface-container)] p-4"
+                  >
+                    <p className="truncate text-sm font-medium">{model.filename}</p>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">
+                      {(model.size_bytes / 1024 / 1024).toFixed(2)} MB
+                    </p>
+                    <Button className="mt-4" size="sm" onClick={() => setPublishTarget(model)}>
+                      <Rocket className="size-4" />
+                      发布在线服务
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <DeploymentServicesPanel
+            services={services}
+            loading={loading}
+            onRefresh={refresh}
+            onCredential={setCredential}
+          />
         </div>
       </ScrollAreaFill>
+
+      <PublishDeploymentDialog
+        key={publishTarget?.id ?? "closed"}
+        model={publishTarget}
+        onOpenChange={(open) => {
+          if (!open) setPublishTarget(null);
+        }}
+        onCreated={(created) => {
+          setCredential(created);
+          void refresh();
+        }}
+      />
+      <DeploymentCredentialsDialog
+        credential={credential}
+        onOpenChange={(open) => {
+          if (!open) setCredential(null);
+        }}
+      />
     </div>
   );
 }

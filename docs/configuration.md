@@ -43,6 +43,7 @@ DATABASE_URL=postgresql+psycopg://...
 | `RATE_LIMIT_ENABLED` | 进程内 limiter 开关 |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | 登录/注册限制 |
 | `RATE_LIMIT_API_PER_MINUTE` | 普通 API 限制 |
+| `RATE_LIMIT_INFERENCE_PER_MINUTE` | 已发布模型按 API Key 独立计算的推理限制 |
 | `RATE_LIMIT_STRICT_PER_MINUTE` | 删除/停止等敏感操作限制 |
 | `PASSWORD_MAX_FAILED_ATTEMPTS` | 登录失败锁定阈值 |
 | `PASSWORD_LOCKOUT_MINUTES` | 锁定时间 |
@@ -143,14 +144,17 @@ ALIYUN_ACR_IMAGE=
 
 ```dotenv
 JOB_AGENT_SECRET=<shared-secret>
-WAVE_TRAINING_AGENT_ENABLED=true
+WAVE_TRAINING_AGENT_ENABLED=false
+WAVE_TRAINING_PYTHON=D:\path\to\cuda-env\python.exe
+WAVE_TRAINING_AGENT_RUNNER_ID=local-gpu
 WAVE_JOB_SYNC_INTERVAL_SECONDS=30
 ```
 
 - `JOB_AGENT_SECRET` 用于训练上报的 `X-Agent-Token`。
 - `WAVE_TRAINING_AGENT_ENABLED` 由 Training Agent worker 直接读取，不是 `Settings` 字段。
-- 启用后 lifespan 会认领本地 queued Job 并运行 `tools/wave_train.py`。
-- 多 Gunicorn worker 会启动多份 worker；生产必须拆为独立服务或加分布式锁。
+- 推荐让 Web/API 保持 `false`，用 `backend/scripts/run_training_agent.py` 作为独立进程启动 Agent。
+- `WAVE_TRAINING_PYTHON` 指向具备 CUDA、Ultralytics 和 ONNX 的训练解释器。
+- Agent 空闲时轮询 `/api/jobs/agent/claim`，训练过程中持续调用 `/api/jobs/agent/heartbeat`，并唯一领取本地 queued Job。
 
 ## WAVE Agent、兼容变量与 Executor
 

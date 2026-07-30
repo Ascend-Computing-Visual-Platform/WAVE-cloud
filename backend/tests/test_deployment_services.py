@@ -89,6 +89,9 @@ def test_deployment_lifecycle_api_key_and_persistence(
     listed = client.get("/api/deploy/services", headers=auth_headers).json()["data"]
     assert listed[0]["id"] == service_id
     assert "api_key" not in listed[0]
+    detail = client.get(f"/api/deploy/services/{service_id}", headers=auth_headers)
+    assert detail.status_code == 200
+    assert detail.json()["data"]["model_filename"] == "detector.onnx"
 
     def fake_inference(*_args, **_kwargs) -> InferenceResult:
         return InferenceResult(
@@ -107,6 +110,47 @@ def test_deployment_lifecycle_api_key_and_persistence(
         )
 
     monkeypatch.setattr("app.routers.deploy.execute_inference", fake_inference)
+    generic = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={"model_id": model_id, "confidence_threshold": 0.4},
+        files={"file": ("photo.png", b"image", "image/png")},
+    )
+    assert generic.status_code == 200
+    assert generic.json()["data"]["runtime"] == "onnxruntime-cpu"
+
+    dataset = client.post(
+        "/api/datasets",
+        headers=auth_headers,
+        json={"name": "Inference images"},
+    ).json()["data"]
+    uploaded_image = client.post(
+        f"/api/datasets/{dataset['id']}/images",
+        headers=auth_headers,
+        files={"file": ("project-photo.png", b"project-image", "image/png")},
+    )
+    assert uploaded_image.status_code == 200
+    image_id = uploaded_image.json()["data"]["image_id"]
+    generic_by_image_id = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={
+            "model_id": model_id,
+            "image_id": image_id,
+            "confidence_threshold": 0.4,
+        },
+    )
+    assert generic_by_image_id.status_code == 200
+    assert generic_by_image_id.json()["data"]["runtime"] == "onnxruntime-cpu"
+
+    jwt_test = client.post(
+        f"/api/deploy/services/{service_id}/test-inference",
+        headers=auth_headers,
+        files={"file": ("photo.png", b"image", "image/png")},
+    )
+    assert jwt_test.status_code == 200
+    assert jwt_test.json()["data"]["service_id"] == service_id
+
     unauthorized = client.post(
         f"/api/deploy/inference/{service_id}",
         files={"file": ("photo.png", b"image", "image/png")},
@@ -131,6 +175,11 @@ def test_deployment_lifecycle_api_key_and_persistence(
         files={"file": ("photo.png", b"image", "image/png")},
     )
     assert stopped_call.status_code == 409
+
+    started = client.post(
+        f"/api/deploy/services/{service_id}/start", headers=auth_headers
+    )
+    assert started.json()["data"]["status"] == "running"
 
     restarted = client.post(
         f"/api/deploy/services/{service_id}/restart", headers=auth_headers
@@ -193,3 +242,19 @@ def test_invalid_onnx_file_cannot_be_published(
     )
     assert response.status_code == 422
     assert "ONNX 模型不可用" in response.text
+
+
+def test_inference_upload_size_is_bounded_before_runtime(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    model_id = _upload_onnx(client, auth_headers)
+    monkeypatch.setattr("app.routers.deploy.MAX_IMAGE_BYTES", 4)
+    response = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={"model_id": model_id},
+        files={"file": ("oversized.png", b"12345", "image/png")},
+    )
+    assert response.status_code == 413

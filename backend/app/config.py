@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +50,10 @@ if _env_files:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(**_settings_kw)
 
+    # Cloud remains the default. WAVE-client sets edition=client and local_only=true.
+    wave_edition: str = "cloud"
+    wave_local_only: bool = False
+
     database_url: str = Field(default_factory=_default_sqlite_url)
     # GaussDB / RDS：CA 证书路径（可选）；MySQL 用 pymysql ssl.ca，PostgreSQL 用 sslrootcert
     database_ssl_ca: str | None = None
@@ -73,6 +77,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_auth_per_minute: int = 10  # 登录/注册每分钟最大请求数
     rate_limit_api_per_minute: int = 120  # 普通 API 每分钟最大请求数
+    rate_limit_inference_per_minute: int = 600  # 每个部署 API Key 每分钟推理数
     rate_limit_strict_per_minute: int = 10  # 敏感操作 (删除/停止) 每分钟
 
     # Password policy
@@ -276,6 +281,57 @@ class Settings(BaseSettings):
     copilot_model: str = "gpt-4o-mini"
     copilot_max_steps: int = 12
     copilot_require_approval: bool = True
+
+    @model_validator(mode="after")
+    def enforce_local_only_edition(self) -> "Settings":
+        if self.wave_edition.strip().lower() == "client":
+            self.wave_local_only = True
+        if not self.wave_local_only:
+            return self
+
+        self.wave_edition = "client"
+        if not self.database_url.startswith("sqlite:///"):
+            self.database_url = _default_sqlite_url()
+
+        # Local storage only.
+        self.obs_enabled = False
+        self.hw_ak = None
+        self.hw_sk = None
+        self.obs_bucket = None
+        self.obs_url = None
+
+        # No cloud/remote compute or billing credentials.
+        self.wave_compute_provider_mode = "local"
+        self.autodl_enable_real_create = False
+        self.autodl_smoke_training = False
+        self.autodl_project_training_enabled = False
+        self.autodl_token = None
+        self.modelarts_project_training_enabled = False
+        self.modelarts_project_id = None
+        self.modelarts_endpoint = None
+        self.huawei_billing_enabled = False
+        self.aliyun_project_training_enabled = False
+        self.aliyun_access_key_id = None
+        self.aliyun_access_key_secret = None
+        self.wave_ssh_host = None
+        self.wave_ssh_key_path = None
+
+        # Offline authentication and Agent behavior.
+        self.oidc_issuer = None
+        self.oidc_client_id = None
+        self.oidc_client_secret = None
+        self.github_client_id = None
+        self.github_client_secret = None
+        self.wechat_app_id = None
+        self.wechat_app_secret = None
+        self.huawei_consumer_client_id = None
+        self.huawei_consumer_client_secret = None
+        self.codearts_base_url = None
+        self.codearts_token = None
+        self.agent_enabled = False
+        self.vela_enabled = False
+        self.copilot_enabled = False
+        return self
 
     def copilot_checkpoint_path(self) -> str:
         return str(_BACKEND_ROOT / "data" / "copilot_checkpoints.db")

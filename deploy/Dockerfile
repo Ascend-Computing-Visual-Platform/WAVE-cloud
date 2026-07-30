@@ -45,6 +45,9 @@ COPY requirements.txt /app/requirements.txt
 COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
+COPY tools/wave_train.py /app/tools/wave_train.py
+COPY tools/modelarts_yolo_train.py /app/tools/modelarts_yolo_train.py
+COPY tools/aliyun_yolo_train.py /app/tools/aliyun_yolo_train.py
 
 # 复制前端构建产物到后端静态目录
 COPY --from=frontend-builder /src/frontend/dist /app/backend/static/dist

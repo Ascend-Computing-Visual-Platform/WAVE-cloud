@@ -185,12 +185,12 @@ def normalize_optimizer(value: str) -> str:
 
 def normalize_model(model: str) -> str:
     aliases = {
-        "yolo26": "yolo11n.yaml",
-        "yolov26": "yolo11n.yaml",
-        "yolov11": "yolo11n.yaml",
-        "yolo11": "yolo11n.yaml",
-        "yolov8": "yolov8n.yaml",
-        "yolo8": "yolov8n.yaml",
+        "yolo26": "yolo26n.pt",
+        "yolov26": "yolo26n.pt",
+        "yolov11": "yolo11n.pt",
+        "yolo11": "yolo11n.pt",
+        "yolov8": "yolov8n.pt",
+        "yolo8": "yolov8n.pt",
     }
     return aliases.get(model.lower(), model)
 
@@ -344,6 +344,30 @@ def compression_summary(args: argparse.Namespace) -> list[dict[str, Any]]:
     return items
 
 
+def training_metrics(result: Any) -> dict[str, Any]:
+    raw = getattr(result, "results_dict", None)
+    if not isinstance(raw, dict):
+        return {"evaluation_split": "validation"}
+
+    aliases = {
+        "metrics/precision(B)": "precision",
+        "metrics/recall(B)": "recall",
+        "metrics/mAP50(B)": "mAP50",
+        "metrics/mAP50-95(B)": "mAP50-95",
+        "fitness": "fitness",
+    }
+    metrics: dict[str, Any] = {"evaluation_split": "validation"}
+    for source, target in aliases.items():
+        value = raw.get(source)
+        if value is None:
+            continue
+        try:
+            metrics[target] = round(float(value), 8)
+        except (TypeError, ValueError):
+            continue
+    return metrics
+
+
 def main() -> int:
     args = parse_args()
     if args.dataset_format.lower() != "yolo":
@@ -392,6 +416,18 @@ def main() -> int:
     result = YOLO(model_name).train(**train_kwargs)
     run_dir = Path(getattr(result, "save_dir", output_dir / args.name))
     copy_best_artifacts(run_dir, output_dir)
+    test_results = training_metrics(result)
+    print(
+        json.dumps(
+            {
+                "type": "metrics",
+                "epoch": args.epochs,
+                **test_results,
+            },
+            ensure_ascii=False,
+        ),
+        flush=True,
+    )
 
     requested_exports = export_formats(args.export)
     exports = export_trained_model(
@@ -414,6 +450,7 @@ def main() -> int:
         "output_dir": str(output_dir),
         "duration_sec": round(time.time() - start, 3),
         "runtime": runtime,
+        "test_results": test_results,
         "exports": exports,
         "compression": compression,
         "artifacts": sorted(p.name for p in output_dir.iterdir() if p.is_file()),
