@@ -21,6 +21,7 @@ from app.db_models import (
     ModelFile,
     Project,
     ProjectVersion,
+    SavedWorkflow,
     TrainingJob,
     User,
     Workspace,
@@ -257,6 +258,66 @@ def test_builtin_overview_uses_live_scoped_data_and_shared_trace(
     )
     assert forbidden.status_code == 404
     assert "Hidden Project" not in forbidden.text
+
+
+def test_builtin_workflow_skill_clarifies_then_persists_editable_dag(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+) -> None:
+    data = _project_fixture(db)
+    session_id = _new_session(client, auth_headers, data)
+
+    question_response = client.post(
+        f"/api/v1/agent/sessions/{session_id}/messages",
+        headers=auth_headers,
+        json={"content": "构建停车区域车辆停留时长工作流"},
+    )
+    assert question_response.status_code == 200, question_response.text
+    question_turn = question_response.json()["data"]
+    assert question_turn["skill"] == "wave-build-workflow"
+    assert question_turn["status"] == "needs_input"
+    interaction = question_turn["response"]["interaction"]
+    assert interaction["type"] == "choice"
+    assert interaction["options"][0]["recommended"] is True
+
+    build_response = client.post(
+        f"/api/v1/agent/sessions/{session_id}/messages",
+        headers=auth_headers,
+        json={"content": "视频文件"},
+    )
+    assert build_response.status_code == 200, build_response.text
+    build_turn = build_response.json()["data"]
+    assert build_turn["skill"] == "wave-build-workflow"
+    assert build_turn["status"] == "completed"
+    assert build_turn["response"]["resources"][0]["kind"] == "workflow"
+    assert "proposal_id" not in build_turn["response"]
+
+    row = (
+        db.execute(
+            select(SavedWorkflow)
+            .where(SavedWorkflow.owner_id == data["owner"].id)
+            .order_by(SavedWorkflow.id.desc())
+        )
+        .scalars()
+        .first()
+    )
+    assert row is not None
+    spec = json.loads(row.definition_json)
+    assert spec["metadata"]["draft"] is True
+    assert spec["metadata"]["scenario"] == "dwell"
+    assert len(spec["steps"]) >= 8
+    assert len(spec["_positions"]["steps"]) == len(spec["steps"])
+    assert (
+        not db.execute(
+            select(CopilotPendingAction).where(
+                CopilotPendingAction.session_id == session_id,
+                CopilotPendingAction.decision == "pending",
+            )
+        )
+        .scalars()
+        .first()
+    )
 
 
 def test_builtin_training_requires_approval_and_executes_exactly_once(

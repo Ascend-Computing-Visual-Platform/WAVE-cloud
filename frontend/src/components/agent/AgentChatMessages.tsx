@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
-import { AskHumanCard } from "@/components/copilot/AskHumanCard";
+import {
+  AskHumanCard,
+  type HumanChoiceOption,
+} from "@/components/copilot/AskHumanCard";
 import { PlanCard } from "@/components/copilot/PlanCard";
 import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
 import { isAgentUserRole } from "./agentChatUtils";
@@ -17,6 +20,35 @@ function messageText(content: CopilotMessageItem["content"]): string {
 function messageReasoning(content: CopilotMessageItem["content"]): string | null {
   const r = content.reasoning;
   return typeof r === "string" && r.trim() ? r : null;
+}
+
+function messageInteraction(
+  content: CopilotMessageItem["content"],
+): {
+  question: string;
+  options: Array<string | HumanChoiceOption>;
+} | null {
+  const interaction = content.interaction;
+  if (
+    !interaction ||
+    typeof interaction !== "object" ||
+    (interaction as { type?: unknown }).type !== "choice"
+  ) {
+    return null;
+  }
+  const question = (interaction as { question?: unknown }).question;
+  const options = (interaction as { options?: unknown }).options;
+  if (typeof question !== "string" || !Array.isArray(options)) return null;
+  return {
+    question,
+    options: options.filter(
+      (option): option is string | HumanChoiceOption =>
+        typeof option === "string" ||
+        (Boolean(option) &&
+          typeof option === "object" &&
+          typeof (option as HumanChoiceOption).label === "string"),
+    ),
+  };
 }
 
 function AgentTurnMeta({
@@ -137,6 +169,10 @@ export function AgentChatMessages({
             const reasoning =
               messageReasoning(m.content) ??
               (m.id === lastAssistantId && liveReasoning ? liveReasoning : null);
+            const interaction =
+              m.id === lastAssistantId && !pending
+                ? messageInteraction(m.content)
+                : null;
 
             return (
               <div key={m.id}>
@@ -146,6 +182,16 @@ export function AgentChatMessages({
                   defaultReasoningOpen={m.id === lastAssistantId && Boolean(liveReasoning)}
                 />
                 <AgentTurnMeta content={m.content} />
+                {interaction ? (
+                  <div className="mt-3">
+                    <AskHumanCard
+                      question={interaction.question}
+                      options={interaction.options}
+                      busy={busy || approveBusy}
+                      onAnswer={(answer) => onAnswer?.(answer)}
+                    />
+                  </div>
+                ) : null}
               </div>
             );
           })}
@@ -167,7 +213,9 @@ export function AgentChatMessages({
           {pending && pending.tool_name === "ask_human" && (
             <AskHumanCard
               question={(pending.arguments?.question as string) || pending.summary || ""}
-              options={(pending.arguments?.options as string[]) || []}
+              options={
+                (pending.arguments?.options as Array<string | HumanChoiceOption>) || []
+              }
               busy={approveBusy}
               onAnswer={(answer) => onAnswer?.(answer)}
             />

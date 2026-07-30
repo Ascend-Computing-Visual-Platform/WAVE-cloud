@@ -34,7 +34,14 @@ artifacts/train-runs/
 *.deb
 .eslintcache
 
+# WAVE-client offline image bundles are generated locally.
+release/*.tar
+release/*.tar.sha256
+
 # LaTeX report build intermediates; keep source and intentional PDF only.
 docs/reports/*.aux
 docs/reports/*.log
 docs/reports/*.out
+
+# Playwright test artifacts
+.playwright-cli/

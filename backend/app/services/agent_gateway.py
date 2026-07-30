@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import math
+import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -28,6 +29,7 @@ from app.db_models import (
     ModelFile,
     Project,
     ProjectVersion,
+    SavedWorkflow,
     TrainingJob,
     User,
     Workspace,
@@ -49,6 +51,7 @@ from app.services.permission_resolver import (
     perm_at_least,
     resolve_project_permission,
 )
+from app.services.workflow_assistant import validate_workflow_draft
 from app.vela.policy import (
     ApprovalRequirement,
     ToolPolicyError,
@@ -1149,6 +1152,52 @@ class AgentToolGateway:
             "available": True,
             "onnx_ready": True,
             "validation": validation,
+        }
+
+    def _tool_workflow_create(
+        self,
+        principal: AgentPrincipal,
+        *,
+        spec: dict[str, Any],
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """Persist a validated editable draft after an explicit user request."""
+
+        clean_spec = validate_workflow_draft(spec)
+        incoming_metadata = spec.get("metadata")
+        if isinstance(incoming_metadata, dict):
+            clean_spec["metadata"] = redact(incoming_metadata)
+        clean_spec.setdefault("metadata", {})
+        clean_spec["metadata"]["draft"] = True
+        clean_spec["metadata"]["workspace_id"] = principal.workspace_id
+        if principal.project_id is not None:
+            clean_spec["metadata"]["project_id"] = principal.project_id
+        slug = secrets.token_urlsafe(9).replace("/", "-").replace("+", "-")
+        clean_name = (name or "Agent Workflow Draft").strip() or "Agent Workflow Draft"
+        row = SavedWorkflow(
+            url_slug=slug,
+            owner_id=principal.user_id,
+            definition_json=json.dumps(clean_spec, ensure_ascii=False),
+            name=clean_name[:200],
+        )
+        self.db.add(row)
+        self.db.flush()
+        self._audit(
+            principal,
+            action="workflow_create",
+            resource_kind="workflow",
+            resource_id=str(row.id),
+            risk_tier=1,
+            detail={"url_slug": slug, "step_count": len(clean_spec["steps"])},
+        )
+        return {
+            "id": row.id,
+            "url_slug": slug,
+            "name": row.name,
+            "step_count": len(clean_spec["steps"]),
+            "draft": True,
+            "resource_url": f"/workflows/{slug}",
+            "spec": clean_spec,
         }
 
     def _tool_deployment_prepare(

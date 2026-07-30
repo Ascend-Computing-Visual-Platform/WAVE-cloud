@@ -186,7 +186,7 @@ def get_agent_status() -> dict:
                 "names": [item.name for item in skills],
                 "error": skill_error,
             },
-            "tools": {"total": 15, "generic_executor": "disabled"},
+            "tools": {"total": 16, "generic_executor": "disabled"},
             "llm": {
                 "configured": status["configured"],
                 "provider": status["provider"],
