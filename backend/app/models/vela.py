@@ -56,7 +56,7 @@ class AgentTurnTrace(Base):
     )
     source: Mapped[str] = mapped_column(String(32))
     skill_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    tools_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    tools_json: Mapped[str] = mapped_column(Text, default="[]")
     input_summary_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     result_summary_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     proposal_id: Mapped[str | None] = mapped_column(

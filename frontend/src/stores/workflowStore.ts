@@ -12,6 +12,26 @@ import type { WorkflowSpec } from "@/types/workspace";
 
 type WorkflowOutputField = WorkflowSpec["outputs"][number];
 
+function flowSemanticsSignature(
+  nodes: Node<RFNodeData>[],
+  edges: Edge[],
+): string {
+  return JSON.stringify({
+    nodes: nodes.map((node) => ({
+      id: node.id,
+      type: node.type,
+      data: node.data,
+    })),
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.sourceHandle,
+      targetHandle: edge.targetHandle,
+    })),
+  });
+}
+
 type State = {
   workflow: WorkflowSpec;
   nodes: Node<RFNodeData>[];
@@ -25,8 +45,10 @@ type State = {
   /** 仅更新 outputs，不重建画布节点/连线（避免 Output 编辑时重置拓扑或 ghost 状态）。 */
   patchWorkflowOutputs: (outputs: WorkflowOutputField[]) => void;
   syncFromFlow: (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
-  /** 拖拽过程中仅更新节点坐标，跳过 spec 转换与历史记录。 */
+  /** 画布交互过程中仅更新节点，跳过 spec 转换与历史记录。 */
   setFlowNodes: (nodes: Node<RFNodeData>[]) => void;
+  /** 画布交互过程中仅更新连线，跳过 spec 转换与历史记录。 */
+  setFlowEdges: (edges: Edge[]) => void;
   markWorkflowSaved: () => void;
   discardWorkflowChanges: () => void;
   setSidebarOpen: (open: boolean) => void;
@@ -68,12 +90,18 @@ export const useWorkflowStore = create<State>((set, get) => ({
     });
   },
   syncFromFlow: (nodes, edges) => {
-    const { workflow } = get();
-    const outputs = syncOutputsWithUpstreamGraph(nodes, edges, workflow.outputs ?? []);
+    const { workflow, nodes: currentNodes, edges: currentEdges } = get();
+    const semanticsChanged =
+      flowSemanticsSignature(nodes, edges)
+      !== flowSemanticsSignature(currentNodes, currentEdges);
+    const outputs = semanticsChanged
+      ? syncOutputsWithUpstreamGraph(nodes, edges, workflow.outputs ?? [])
+      : workflow.outputs ?? [];
     const nextWorkflow = flowToSpec(nodes, workflow.inputs ?? [], outputs);
     set({ nodes, edges, workflow: nextWorkflow });
   },
   setFlowNodes: (nodes) => set({ nodes }),
+  setFlowEdges: (edges) => set({ edges }),
   markWorkflowSaved: () => {
     const { workflow, nodes, edges } = get();
     set({ savedSnapshot: captureWorkflowSnapshot(workflow, nodes, edges) });

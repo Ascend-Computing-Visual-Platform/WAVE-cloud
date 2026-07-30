@@ -95,8 +95,19 @@ export function WorkspaceApiKeysTab() {
 
   const mcpUrl = useMemo(() => {
     if (typeof window === "undefined") return "/api/v1/mcp/";
-    return `${window.location.origin}/api/v1/mcp/`;
+    const url = new URL("/api/v1/mcp/", window.location.origin);
+    if (
+      url.port === "5173" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+    ) {
+      url.port = "5000";
+    }
+    return url.toString();
   }, []);
+  const codexInstallCommand =
+    "codex plugin marketplace add <WAVE-cloud 仓库路径>\ncodex /plugins";
+  const tokenEnvTemplate =
+    "WAVE_AGENT_TOKEN=<粘贴刚创建的一次性 Token>";
 
   function toggleScope(scope: AgentTokenScope) {
     setScopes((current) => {
@@ -194,15 +205,134 @@ export function WorkspaceApiKeysTab() {
 
   return (
     <div className={settingsPageClass}>
-      <div>
-        <h2 className="text-base font-semibold text-foreground">
-          WAVE Agent Token
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          为 {workspaceName || workspaceSlug} 创建可吊销、可过期、带作用域的
-          PAT。完整 Token 只显示一次，WAVE 仅保存不可逆摘要。
-        </p>
-      </div>
+      <section
+        id="mcp-connect"
+        aria-labelledby="mcp-connect-title"
+        className="scroll-mt-6 rounded-xl border border-primary/20 bg-primary/[0.035] p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3
+              id="mcp-connect-title"
+              className="text-base font-semibold text-foreground"
+            >
+              MCP 快速接入
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {`当前工作区：${workspaceName || workspaceSlug}。按顺序完成以下三步，外部 Agent 即可安全访问。`}
+            </p>
+          </div>
+          <Chip
+            color="accent"
+            className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+          >
+            Streamable HTTP
+          </Chip>
+        </div>
+
+        <ol className="mt-5 grid gap-3 md:grid-cols-3">
+          {[
+            ["1", "创建 Token", "下方创建一个最小权限 Token，并立即安全保存。"],
+            ["2", "安装客户端", "在 Codex 中添加本地 Marketplace 并选择 WAVE Agent。"],
+            [
+              "3",
+              "配置连接",
+              "在客户端设置 MCP 地址，并通过本地环境变量提供 Token。",
+            ],
+          ].map(([step, title, description]) => (
+            <li
+              key={step}
+              className="rounded-lg border border-border bg-background p-4"
+            >
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                {step}
+              </span>
+              <h4 className="mt-3 text-sm font-medium text-foreground">
+                {title}
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {description}
+              </p>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-lg border border-border bg-background p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-muted-foreground">MCP 地址</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => copy(mcpUrl, "MCP 地址已复制")}
+              >
+                复制 MCP 地址
+              </Button>
+            </div>
+            <code className="mt-3 block break-all text-xs text-foreground">
+              {mcpUrl}
+            </code>
+          </div>
+          <div className="rounded-lg border border-border bg-background p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Codex 安装
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  copy(codexInstallCommand, "Codex 安装命令已复制")
+                }
+              >
+                复制安装命令
+              </Button>
+            </div>
+            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs text-foreground">
+              {codexInstallCommand}
+            </pre>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              本地插件默认连接 localhost:5000；远程部署请在 Codex MCP
+              设置中改为左侧地址。
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 rounded-lg border border-border bg-background p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                客户端本地环境变量
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Token 只保存在客户端本地，不要写入 JSON、Git 或聊天记录。
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                copy(tokenEnvTemplate, "Token 变量模板已复制")
+              }
+            >
+              复制 Token 变量
+            </Button>
+          </div>
+          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs text-foreground">
+            {tokenEnvTemplate}
+          </pre>
+        </div>
+
+        <a
+          href="#create-agent-token"
+          className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          创建接入 Token
+        </a>
+      </section>
 
       {oneTimeToken && (
         <section
@@ -237,7 +367,10 @@ export function WorkspaceApiKeysTab() {
         </section>
       )}
 
-      <section className="mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5">
+      <section
+        id="create-agent-token"
+        className="mt-6 scroll-mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5"
+      >
         <h3 className="text-sm font-semibold text-foreground">创建新 Token</h3>
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_180px]">
           <label
@@ -415,23 +548,11 @@ export function WorkspaceApiKeysTab() {
       </section>
 
       <section className="mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5">
-        <h3 className="text-sm font-semibold text-foreground">外部 Agent 安装</h3>
-        <p className="mt-2 text-sm text-muted-foreground">
-          本地 Marketplace 清单位于{" "}
-          <code>.agents/plugins/marketplace.json</code>，插件目录为{" "}
-          <code>plugins/wave-agent</code>。安装后 MCP 与内置 Agent 使用同一套
-          Skills、权限和 Tool Gateway。
-        </p>
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-background p-3 text-xs text-foreground">
-{`codex plugin marketplace add <WAVE-cloud 仓库路径>
-codex /plugins
-
-WAVE_MCP_URL=${mcpUrl}
-WAVE_AGENT_TOKEN=<仅粘贴刚创建的一次性 Token>`}
-        </pre>
-        <p className="mt-3 text-xs text-muted-foreground">
-          MCP 地址：<code>{mcpUrl}</code>。外部 Agent 只能创建 Tier 2
-          proposal，批准和拒绝必须回到 WAVE 页面完成。
+        <h3 className="text-sm font-semibold text-foreground">安全边界</h3>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          MCP 与内置 Agent 使用同一套 Skills、权限和 Tool Gateway。外部
+          Agent 只能创建 Tier 2 proposal；批准和拒绝必须回到 WAVE 页面完成。
+          完整 Token 只显示一次，WAVE 仅保存不可逆摘要。
         </p>
       </section>
     </div>

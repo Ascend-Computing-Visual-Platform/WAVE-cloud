@@ -92,7 +92,9 @@ _TRAINING_JOB_MISSING_COLUMNS = {
     "metrics_snapshot_json": "TEXT",
     "remote_job_id": "VARCHAR(256)",
     "accelerator": "VARCHAR(128)",
+    "wave_project_id": "INTEGER",
     "wave_version_id": "VARCHAR(64)",
+    "team_id": "INTEGER",
 }
 
 # Columns added to saved_workflows after the initial schema
@@ -127,6 +129,62 @@ def ensure_training_jobs_schema(engine: Engine) -> None:
             conn.execute(text(f"ALTER TABLE training_jobs ADD COLUMN {col} {dtype}"))
 
     logger.info("training_jobs_schema_updated", added_columns=list(missing.keys()))
+
+
+def ensure_datasets_schema(engine: Engine) -> None:
+    """Add post-initial-schema linkage columns to datasets."""
+    cols = _table_columns(engine, "datasets")
+    if not cols or "team_id" in cols:
+        return
+    with engine.begin() as conn:
+        logger.warning(
+            "adding_column",
+            table="datasets",
+            column="team_id",
+            action="ALTER TABLE ADD COLUMN",
+        )
+        conn.execute(text("ALTER TABLE datasets ADD COLUMN team_id INTEGER"))
+    logger.info("datasets_schema_updated", added_columns=["team_id"])
+
+
+_ANNOTATION_TASK_MISSING_COLUMNS = {
+    "assigned_to": "INTEGER",
+    "assigned_by": "INTEGER",
+    "assigned_at": "DATETIME",
+    "reviewer_id": "INTEGER",
+    "review_status": "VARCHAR(32)",
+    "review_notes": "TEXT",
+    "reviewed_at": "DATETIME",
+}
+
+
+def ensure_annotation_tasks_schema(engine: Engine) -> None:
+    """Add assignment and review columns to legacy annotation task tables."""
+    cols = _table_columns(engine, "annotation_tasks")
+    if not cols:
+        return
+    missing = {
+        column: data_type
+        for column, data_type in _ANNOTATION_TASK_MISSING_COLUMNS.items()
+        if column not in cols
+    }
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for column, data_type in missing.items():
+            logger.warning(
+                "adding_column",
+                table="annotation_tasks",
+                column=column,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(
+                text(f"ALTER TABLE annotation_tasks ADD COLUMN {column} {data_type}")
+            )
+    logger.info(
+        "annotation_tasks_schema_updated",
+        added_columns=list(missing),
+    )
 
 
 def ensure_saved_workflows_schema(engine: Engine) -> None:
@@ -546,6 +604,41 @@ def ensure_vela_schema(engine: Engine) -> None:
                 )
         changes[table] = list(missing)
 
+    model_columns = _table_columns(engine, "model_files")
+    if model_columns and "wave_project_id" not in model_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE model_files ADD COLUMN wave_project_id INTEGER")
+            )
+        changes["model_files"] = ["wave_project_id"]
+
+    for table, definitions in (
+        (
+            "agent_sessions",
+            {"title": "VARCHAR(256)", "messages_json": "TEXT"},
+        ),
+        (
+            "agent_action_proposals",
+            {"command_id": "VARCHAR(64)"},
+        ),
+    ):
+        columns = _table_columns(engine, table)
+        if not columns:
+            continue
+        missing = {
+            column: data_type
+            for column, data_type in definitions.items()
+            if column not in columns
+        }
+        if not missing:
+            continue
+        with engine.begin() as connection:
+            for column, data_type in missing.items():
+                connection.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN {column} {data_type}")
+                )
+        changes[table] = list(missing)
+
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -585,6 +678,12 @@ def ensure_vela_schema(engine: Engine) -> None:
                 "CREATE UNIQUE INDEX IF NOT EXISTS "
                 "ix_copilot_pending_actions_idempotency_key "
                 "ON copilot_pending_actions (idempotency_key)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_model_files_wave_project_id "
+                "ON model_files (wave_project_id)"
             )
         )
     if changes:

@@ -83,6 +83,8 @@ def storage_uri(storage_key: str) -> str:
 
 def obs_configured() -> bool:
     s = get_settings()
+    if s.wave_local_only:
+        return False
     if not s.obs_enabled or not (s.hw_ak and s.hw_sk and s.obs_url):
         return False
     try:

@@ -17,10 +17,13 @@ from app.services.agent_gateway import (
     AgentToolGateway,
 )
 from app.services.agent_tokens import AgentTokenError, authenticate_agent_token
+from app.vela.feature import is_vela_enabled
 
 
 class WaveAgentTokenVerifier(TokenVerifier):
     async def verify_token(self, token: str) -> AccessToken | None:
+        if not is_vela_enabled():
+            return None
         db = SessionLocal()
         try:
             authenticated = authenticate_agent_token(db, token)
@@ -259,13 +262,22 @@ class MCPRuntimeProxy:
 
     def __init__(self) -> None:
         self.target = None
+        self.disabled = False
 
     async def __call__(self, scope, receive, send) -> None:
-        if self.target is None:
+        if not is_vela_enabled() or self.target is None:
             from starlette.responses import JSONResponse
 
             await JSONResponse(
-                {"ok": False, "error": "mcp_runtime_unavailable"}, status_code=503
+                {
+                    "ok": False,
+                    "error": (
+                        "wave_agent_disabled"
+                        if self.disabled or not is_vela_enabled()
+                        else "mcp_runtime_unavailable"
+                    ),
+                },
+                status_code=503,
             )(scope, receive, send)
             return
         await self.target(scope, receive, send)

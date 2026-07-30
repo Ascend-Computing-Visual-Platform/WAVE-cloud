@@ -4,6 +4,7 @@ export type TaskType = "classify" | "detect" | "track" | "segment";
 export type DatasetFormat = "imagefolder" | "yolo" | "coco" | "coco-seg" | "mot";
 export type ComputeProviderName =
   | "local_docker"
+  | "local_gpu_agent"
   | "ssh_gpu"
   | "huawei_modelarts";
 export type ComputeMarketProvider = "autodl" | "huawei_cloud" | "aliyun_cloud";

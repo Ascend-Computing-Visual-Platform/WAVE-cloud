@@ -1,9 +1,11 @@
 import axios from "axios";
 import { api, unwrapApi } from "@/api/client";
+import { IS_WAVE_CLIENT } from "@/brand";
 import type { ApiEnvelope } from "@/types/api";
 
 /** Returns true if the unified WAVE Agent API is reachable and enabled. */
 export async function isCopilotAvailable(): Promise<boolean> {
+  if (IS_WAVE_CLIENT) return false;
   try {
     const status = await unwrapApi(
       api.get<ApiEnvelope<{ enabled: boolean }>>("/agent/status"),

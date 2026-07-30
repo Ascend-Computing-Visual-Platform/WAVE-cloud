@@ -25,6 +25,49 @@ export async function getJob(jobId: string): Promise<JobItem> {
   return unwrapApi(api.get<ApiEnvelope<JobItem>>(`/jobs/${jobId}`));
 }
 
+export type TrainingAgentStatus = {
+  provider: "local_gpu_agent";
+  configured: boolean;
+  online: boolean;
+  runner_id: string | null;
+  last_seen: string | null;
+  age_seconds: number | null;
+};
+
+export async function getTrainingAgentStatus(): Promise<TrainingAgentStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<TrainingAgentStatus>>("/jobs/agent/status"),
+  );
+}
+
+export type TrainingArtifact = {
+  name: string;
+  kind: string;
+  storage_key?: string;
+  size_bytes?: number;
+};
+
+export type TrainingJobResult = {
+  job: JobItem;
+  status: JobItem["status"];
+  test_results: Record<string, unknown>;
+  artifacts: TrainingArtifact[];
+  output_model: {
+    id: string;
+    filename: string;
+    size_bytes: number;
+    wave_project_id?: number | null;
+    created_at?: string | null;
+  } | null;
+  deployment_ready: boolean;
+};
+
+export async function getJobResult(jobId: string): Promise<TrainingJobResult> {
+  return unwrapApi(
+    api.get<ApiEnvelope<TrainingJobResult>>(`/jobs/${jobId}/result`),
+  );
+}
+
 export async function createJob(body: {
   name: string;
   git_commit?: string;

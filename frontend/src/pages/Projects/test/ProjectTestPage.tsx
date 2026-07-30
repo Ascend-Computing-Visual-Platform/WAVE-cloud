@@ -1,135 +1,284 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { ImageUp, LoaderCircle, Rocket } from "lucide-react";
 import { toast } from "sonner";
+
+import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
+import {
+  runDatasetImageInference,
+  runInference,
+  type ModelInferenceResult,
+} from "@/api/deploy";
+import {
+  getJobResult,
+  listJobs,
+  type TrainingJobResult,
+} from "@/api/jobs";
+import { listModels } from "@/api/models";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { JobItem } from "@/types/api";
-import { listJobs } from "@/api/jobs";
-import { useProjectVersions } from "../versions/useProjectVersions";
+import type { JobItem, ModelFileItem } from "@/types/api";
+import { cn } from "@/lib/utils";
 import { useProjectDataset } from "../shared/useProjectDataset";
-import { useHydrateProjectVersions } from "../versions/useHydrateProjectVersions";
-import { resolveMediaUrl } from "@/api/client";
 import { useResolveProject } from "../shared/useResolveProject";
 import { ProjectEmptyState } from "../shared/ProjectEmptyState";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
-import { cn } from "@/lib/utils";
 
-/* ── Metric gauge ── */
-
-function MetricGauge({ label, value, color }: { label: string; value: number; color: string }) {
-  const pct = value > 1 ? Math.min(100, value) : Math.min(100, value * 100);
+function MetricGauge({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
+  const percentage = value > 1 ? Math.min(100, value) : Math.min(100, value * 100);
   return (
-    <div className="flex flex-col items-center gap-2 min-w-[80px]">
+    <div className="flex min-w-[80px] flex-col items-center gap-2">
       <div className="relative size-12">
         <svg className="size-full -rotate-90" viewBox="0 0 48 48">
           <circle cx="24" cy="24" r="20" fill="none" stroke="var(--surface-container-highest)" strokeWidth="5" />
           <circle
-            cx="24" cy="24" r="20" fill="none" stroke={color} strokeWidth="5"
-            strokeDasharray={`${pct * 1.256} 125.6`} strokeLinecap="round"
+            cx="24"
+            cy="24"
+            r="20"
+            fill="none"
+            stroke={color}
+            strokeWidth="5"
+            strokeDasharray={`${percentage * 1.256} 125.6`}
+            strokeLinecap="round"
           />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-semibold text-foreground">
-          {pct.toFixed(0)}
+        <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-semibold">
+          {percentage.toFixed(0)}
         </span>
       </div>
-      <span className="text-[11px] text-muted-foreground text-center leading-tight">{label}</span>
+      <span className="text-center text-[11px] leading-tight text-muted-foreground">{label}</span>
     </div>
   );
 }
 
-/* ── Page ── */
+function metricValue(source: Record<string, unknown>, ...keys: string[]): number {
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return 0;
+}
+
+function outputModelId(job: JobItem): string | null {
+  const snapshot = job.metrics_summary ?? {};
+  if (typeof snapshot.output_model_id === "string") return snapshot.output_model_id;
+  const finalMetrics = snapshot.final_metrics;
+  if (finalMetrics && typeof finalMetrics === "object") {
+    const nested = (finalMetrics as Record<string, unknown>).output_model_id;
+    if (typeof nested === "string") return nested;
+  }
+  return null;
+}
+
+function modelDescription(job: JobItem | null): string {
+  const hyperparams = job?.hyperparams ?? {};
+  const rawSpec = hyperparams.task_spec;
+  if (!rawSpec || typeof rawSpec !== "object") return "ONNX Runtime";
+  const spec = rawSpec as Record<string, unknown>;
+  const model = spec.model && typeof spec.model === "object"
+    ? (spec.model as Record<string, unknown>)
+    : {};
+  const task = typeof spec.task_type === "string" ? spec.task_type : "model";
+  const modelName = typeof model.name === "string" ? model.name : "model";
+  return `${modelName} · ${task}`;
+}
 
 export function ProjectTestPage() {
   const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [search] = useSearchParams();
-  const ws = search.get("workspace") ?? "";
-
-  const { project, loading: projectLoading, workspaceSlug } = useResolveProject(projectSlug);
+  const workspace = search.get("workspace") ?? "";
+  const requestedJobId = search.get("job") ?? "";
+  const requestedModelId = search.get("model") ?? "";
+  const { project, loading: projectLoading } = useResolveProject(projectSlug);
   const dataset = useProjectDataset(projectSlug);
-  useHydrateProjectVersions(projectSlug, workspaceSlug);
-  const { versions, loading: versionsLoading } = useProjectVersions(projectSlug);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [trainingJobs, setTrainingJobs] = useState<JobItem[]>([]);
+  const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [projectModels, setProjectModels] = useState<ModelFileItem[]>([]);
   const [jobsLoaded, setJobsLoaded] = useState(false);
-  const jobsLoading = versionsLoading || !jobsLoaded;
-  const [selectedModelId, setSelectedModelId] = useState<string>("");
+  const [selectedJobId, setSelectedJobId] = useState(requestedJobId);
+  const [jobResult, setJobResult] = useState<TrainingJobResult | null>(null);
+  const [confidence, setConfidence] = useState(25);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [activeSampleUrl, setActiveSampleUrl] = useState("");
+  const [inference, setInference] = useState<ModelInferenceResult | null>(null);
+  const [running, setRunning] = useState(false);
 
-  const [confidence, setConfidence] = useState(50);
-  const [opacity, setOpacity] = useState(75);
-  const [labelMode, setLabelMode] = useState("predictions");
+  const samples = useMemo(
+    () =>
+      dataset.images.slice(0, 4).map((image) => ({
+        id: image.id,
+        url: image.previewUrl ? resolveMediaUrl(image.previewUrl) : "",
+      })),
+    [dataset.images],
+  );
+  const uploadPreview = useMemo(
+    () => (selectedFile ? URL.createObjectURL(selectedFile) : ""),
+    [selectedFile],
+  );
+  const displayedImage = uploadPreview || activeSampleUrl;
+  const activeSampleId =
+    samples.find((sample) => sample.url === activeSampleUrl)?.id ?? "";
 
-  const testImages = useMemo(() => {
-    const sampleImages = dataset.images.slice(0, 2);
-    return sampleImages.map((img) => ({
-      id: img.id,
-      url: img.previewUrl ? resolveMediaUrl(img.previewUrl) : "",
-    }));
-  }, [dataset.images]);
-
-  const [activeImageUrl, setActiveImageUrl] = useState<string>(() => testImages[0]?.url ?? "");
+  useEffect(
+    () => () => {
+      if (uploadPreview) URL.revokeObjectURL(uploadPreview);
+    },
+    [uploadPreview],
+  );
 
   useEffect(() => {
-    if (versionsLoading) return;
+    if (!project) return;
     let cancelled = false;
-    void (async () => {
-      try {
-        const versionIds = versions.map((v) => v.id);
-        let allJobs: JobItem[] = [];
-        if (versionIds.length > 0) {
-          for (const vid of versionIds.slice(0, 5)) {
-            if (cancelled) return;
-            const batch = await listJobs({ version_id: vid });
-            allJobs = allJobs.concat(batch.filter((j) => !allJobs.some((e) => e.id === j.id)));
-          }
-          if (allJobs.length === 0) {
-            const all = await listJobs();
-            allJobs = all.filter((j) => j.status === "succeeded" && projectSlug && j.name.includes(projectSlug));
-          }
-        } else {
-          allJobs = await listJobs();
-          if (projectSlug) allJobs = allJobs.filter((j) => j.name.includes(projectSlug));
-        }
-        if (!cancelled) {
-          const succeeded = allJobs.filter((j) => j.status === "succeeded");
-          setTrainingJobs(succeeded);
-          if (!selectedModelId && succeeded.length > 0 && succeeded[0]) setSelectedModelId(succeeded[0].id);
-        }
-      } catch { /* ignore */ } finally { if (!cancelled) setJobsLoaded(true); }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [versionsLoading, versions.length, projectSlug]);
-
-  const selectedJob = useMemo(() => trainingJobs.find((j) => j.id === selectedModelId) ?? null, [trainingJobs, selectedModelId]);
-  const metrics = useMemo(() => {
-    const snap: Record<string, unknown> = selectedJob?.metrics_summary ?? {};
-    return {
-      mAP50: typeof snap.mAP50 === "number" ? snap.mAP50 : (typeof snap.map === "number" ? snap.map : 0),
-      precision: typeof snap.precision === "number" ? snap.precision : 0,
-      recall: typeof snap.recall === "number" ? snap.recall : 0,
+    void Promise.all([
+      listJobs({ project_id: Number(project.id) }),
+      listModels(Number(project.id)),
+    ])
+      .then(([items, models]) => {
+        if (cancelled) return;
+        const succeeded = items.filter((job) => job.status === "succeeded");
+        setJobs(succeeded);
+        setProjectModels(models);
+        setSelectedJobId((current) => {
+          if (current) return current;
+          const requested = succeeded.find(
+            (job) => outputModelId(job) === requestedModelId,
+          );
+          return requested?.id ?? succeeded[0]?.id ?? "";
+        });
+      })
+      .catch((error) => toast.error(apiErrorMessage(error, "加载训练结果失败")))
+      .finally(() => {
+        if (!cancelled) setJobsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
     };
-  }, [selectedJob?.metrics_summary]);
+  }, [project, requestedModelId]);
 
-  const modelName = selectedJob?.name ?? `${projectSlug}-model`;
-  const hasImage = Boolean(activeImageUrl);
+  useEffect(() => {
+    if (!selectedJobId) return;
+    let cancelled = false;
+    void getJobResult(selectedJobId)
+      .then((value) => {
+        if (!cancelled) setJobResult(value);
+      })
+      .catch((error) => toast.error(apiErrorMessage(error, "读取测试指标失败")))
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedJobId]);
 
-  /* ── Loading ── */
+  useEffect(() => {
+    if (!activeSampleUrl && samples[0]?.url) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveSampleUrl(samples[0].url);
+    }
+  }, [activeSampleUrl, samples]);
+
+  const selectedJob = useMemo(
+    () => jobs.find((job) => job.id === selectedJobId) ?? null,
+    [jobs, selectedJobId],
+  );
+  const requestedModel = useMemo(
+    () => projectModels.find((model) => model.id === requestedModelId) ?? null,
+    [projectModels, requestedModelId],
+  );
+  const modelId = jobResult?.output_model?.id ?? requestedModelId;
+  const deploymentReady =
+    jobResult?.deployment_ready ??
+    Boolean(requestedModel?.filename.toLowerCase().endsWith(".onnx"));
+  const metrics = jobResult?.test_results ?? {};
+  const metricSummary = {
+    mAP50: metricValue(metrics, "mAP50", "map50", "map"),
+    precision: metricValue(metrics, "precision"),
+    recall: metricValue(metrics, "recall"),
+  };
+
+  function chooseFile(file: File | null) {
+    setSelectedFile(file);
+    setActiveSampleUrl("");
+    setInference(null);
+  }
+
+  async function infer(file: File) {
+    if (!modelId) {
+      toast.error("当前训练结果没有可测试的 ONNX 模型");
+      return;
+    }
+    setRunning(true);
+    try {
+      setInference(await runInference(file, modelId, confidence / 100));
+      toast.success("模型测试完成");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "模型测试失败"));
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function inferCurrent() {
+    if (selectedFile) {
+      await infer(selectedFile);
+      return;
+    }
+    if (!activeSampleUrl) {
+      fileInputRef.current?.click();
+      return;
+    }
+    if (activeSampleId) {
+      if (!modelId) {
+        toast.error("当前训练结果没有可测试的 ONNX 模型");
+        return;
+      }
+      setRunning(true);
+      try {
+        setInference(
+          await runDatasetImageInference(
+            activeSampleId,
+            modelId,
+            confidence / 100,
+          ),
+        );
+        toast.success("模型测试完成");
+      } catch (error) {
+        toast.error(apiErrorMessage(error, "模型测试失败"));
+      } finally {
+        setRunning(false);
+      }
+      return;
+    }
+    try {
+      const response = await fetch(activeSampleUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      await infer(new File([blob], "project-test-image.jpg", { type: blob.type }));
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "读取测试图片失败"));
+    }
+  }
+
   if (projectLoading || !projectSlug) {
     return (
       <div className="flex h-full items-center justify-center p-8">
-        <Skeleton className="h-64 w-full max-w-3xl" />
+        <Skeleton className="h-64 w-full max-w-4xl" />
       </div>
     );
   }
 
-  /* ── Empty state ── */
-  if (jobsLoaded && trainingJobs.length === 0) {
+  if (jobsLoaded && jobs.length === 0 && !requestedModelId) {
     return (
       <>
         <ProjectPageHeader icon="far fa-chart-bar" title={t("test.title")} />
@@ -139,9 +288,10 @@ export function ProjectTestPage() {
           title={t("test.emptyTitle")}
           description={t("test.emptyDescription")}
           actions={
-            <Button size="toolbar" className="gap-2" asChild>
-              <Link to={`/projects/${projectSlug}/train?workspace=${ws}`}>
-                <i className="far fa-bolt" aria-hidden />{t("test.goToTrain")}
+            <Button size="toolbar" asChild>
+              <Link to={`/projects/${projectSlug}/train?workspace=${workspace}`}>
+                <i className="far fa-bolt" />
+                {t("test.goToTrain")}
               </Link>
             </Button>
           }
@@ -150,223 +300,211 @@ export function ProjectTestPage() {
     );
   }
 
-  /* ── Main ── */
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--surface-container-lowest)]">
       <ProjectPageHeader icon="far fa-chart-bar" title={t("test.title")} />
-
       <ScrollAreaFill>
         <div className="flex flex-col gap-6 p-4 md:p-6">
-
-          {/* ── Model selector bar ── */}
           <div className="flex flex-wrap items-end gap-4">
-            <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-              <label className="text-xs font-medium text-muted-foreground">{t("test.selectModel")}</label>
+            <div className="min-w-64 flex-1">
+              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                {t("test.selectModel")}
+              </label>
               <M3Select
-                value={selectedModelId}
-                onValueChange={setSelectedModelId}
-                placeholder={jobsLoading ? t("test.loadingModels") : t("test.selectTrainedModel")}
-                options={jobsLoading ? [] : trainingJobs.map((j) => ({ value: j.id, label: j.name }))}
+                value={selectedJobId}
+                onValueChange={(jobId) => {
+                  setSelectedJobId(jobId);
+                  setJobResult(null);
+                  setInference(null);
+                }}
+                placeholder="选择已完成的训练任务"
+                options={jobs.map((job) => ({ value: job.id, label: job.name }))}
               />
             </div>
-            <div className="flex items-center gap-3 ml-auto">
-              <div className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{project?.name ?? projectSlug}</span>
-                <span className="mx-2">·</span>
-                <span>{t("test.imageCount", { count: dataset.serverImageTotal ?? dataset.images.length })}</span>
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              <strong className="text-foreground">{project?.name ?? projectSlug}</strong>
+              <span className="mx-2">·</span>
+              测试集 {dataset.serverImageTotal ?? dataset.images.length} 张图片
+            </p>
           </div>
 
-          {/* ── Top header card: info + metrics ── */}
-          <div className="rounded-[28px] bg-[var(--surface-container)] px-6 py-5">
-            <div className="flex flex-col lg:flex-row lg:items-center gap-5">
-              <div className="flex flex-col gap-1 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span className="text-muted-foreground">{t("test.model")}</span>
-                  <span className="font-medium text-foreground">{modelName}</span>
-                  <span className="rounded-full bg-[var(--surface-container-high)] px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                    {selectedJob?.mode === "cloud" ? t("test.cloudTraining") : t("test.localTraining")}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span className="text-muted-foreground">{t("test.type")}</span>
-                  <span className="text-foreground">Roboflow RF-DETR Object Detection (Small)</span>
-                </div>
+          <section className="rounded-2xl bg-[var(--surface-container)] px-6 py-5">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">模型</p>
+                <p className="truncate text-sm font-medium">
+                  {jobResult?.output_model?.filename ??
+                    requestedModel?.filename ??
+                    selectedJob?.name ??
+                    modelId}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {modelDescription(selectedJob)}
+                </p>
               </div>
-
-              <div className="flex flex-row flex-wrap items-center gap-6 px-4 py-3 rounded-2xl bg-[var(--surface-container-high)]">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("test.metrics")}</span>
-                <MetricGauge label={t("test.mAP50")} value={metrics.mAP50} color="var(--primary)" />
-                <MetricGauge label={t("test.precision")} value={metrics.precision} color="#38bdf8" />
-                <MetricGauge label={t("test.recall")} value={metrics.recall} color="#fbbf24" />
+              <div className="flex flex-wrap items-center gap-6 rounded-2xl bg-[var(--surface-container-high)] px-4 py-3">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  验证集指标
+                </span>
+                <MetricGauge label="mAP50" value={metricSummary.mAP50} color="var(--primary)" />
+                <MetricGauge label="Precision" value={metricSummary.precision} color="#38bdf8" />
+                <MetricGauge label="Recall" value={metricSummary.recall} color="#fbbf24" />
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* ── Body: preview + side panel ── */}
-          <div className="flex flex-1 min-h-0 flex-col lg:flex-row gap-4">
+          <div className="grid min-h-[520px] gap-4 lg:grid-cols-[180px_minmax(0,1fr)_280px]">
+            <aside className="flex flex-row gap-2 overflow-x-auto lg:flex-col">
+              {samples.map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  className={cn(
+                    "relative aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-xl ring-2 lg:w-full",
+                    activeSampleUrl === sample.url && !selectedFile
+                      ? "ring-primary"
+                      : "ring-transparent hover:ring-[var(--outline-variant)]",
+                  )}
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setActiveSampleUrl(sample.url);
+                    setInference(null);
+                  }}
+                >
+                  <img src={sample.url} alt="测试样本" className="size-full object-cover" />
+                </button>
+              ))}
+              <input
+                ref={fileInputRef}
+                className="hidden"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/bmp"
+                onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
+              />
+              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                <ImageUp className="size-4" />
+                上传图片
+              </Button>
+            </aside>
 
-            {/* ── Left sidebar (compact) ── */}
-            <div className="flex flex-row lg:flex-col gap-3 lg:w-48 xl:w-56 shrink-0 order-2 lg:order-1">
-              {/* Sample images */}
-              {testImages.length > 0 && (
-                <div className="flex lg:flex-col gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hidden lg:block">{t("test.testSamples")}</span>
-                  {testImages.map((img) => (
-                    <button
-                      key={img.id}
-                      type="button"
-                      className={cn(
-                        "relative aspect-[4/3] w-16 lg:w-full overflow-hidden rounded-xl",
-                        "ring-2 ring-transparent transition-all duration-200",
-                        activeImageUrl === img.url ? "ring-primary" : "hover:ring-[var(--outline-variant)]",
-                      )}
-                      onClick={() => setActiveImageUrl(img.url)}
-                    >
-                      {img.url ? (
-                        <img src={img.url} alt="" className="size-full object-cover" />
-                      ) : (
-                        <div className="flex size-full items-center justify-center bg-[var(--surface-container-high)] text-muted-foreground">
-                          <i className="far fa-image text-lg" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
+            <section className="flex min-h-[480px] items-center justify-center overflow-hidden rounded-2xl bg-black/90 p-3">
+              {displayedImage ? (
+                <div className="relative inline-block max-h-full max-w-full">
+                  <img
+                    src={displayedImage}
+                    alt="模型测试"
+                    className="block max-h-[620px] max-w-full object-contain"
+                  />
+                  {inference?.predictions.map((prediction, index) =>
+                    prediction.bbox ? (
+                      <div
+                        key={`${prediction.class_id}-${index}`}
+                        className="absolute border-2 border-lime-400"
+                        style={{
+                          left: `${(prediction.bbox.x / inference.image.width) * 100}%`,
+                          top: `${(prediction.bbox.y / inference.image.height) * 100}%`,
+                          width: `${(prediction.bbox.width / inference.image.width) * 100}%`,
+                          height: `${(prediction.bbox.height / inference.image.height) * 100}%`,
+                        }}
+                      >
+                        <span className="absolute left-0 top-0 whitespace-nowrap bg-lime-400 px-1 text-[10px] text-black">
+                          {prediction.class_name} {(prediction.confidence * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    ) : null,
+                  )}
+                  {inference ? (
+                    <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-3 py-1 text-xs text-white">
+                      {inference.predictions.length} 个目标
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="text-center text-sm text-white/60">
+                  上传图片或选择项目测试样本
                 </div>
               )}
+            </section>
 
-              {/* Quick actions */}
-              <div className="flex flex-row lg:flex-col gap-2">
-                <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start"
-                  onClick={() => toast.info(t("test.webcamWIP"))}>
-                  <i className="far fa-webcam text-sm" />{t("test.webcam")}
+            <aside className="flex flex-col gap-4">
+              <section className="rounded-2xl bg-[var(--surface-container)] p-5">
+                <label className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">置信度阈值</span>
+                  <span className="font-mono">{confidence}%</span>
+                </label>
+                <input
+                  type="range"
+                  className="mt-3 w-full accent-primary"
+                  min={1}
+                  max={99}
+                  value={confidence}
+                  onChange={(event) => setConfidence(Number(event.target.value))}
+                />
+                <Button
+                  className="mt-4 w-full"
+                  disabled={!displayedImage || !modelId || running}
+                  onClick={() => void inferCurrent()}
+                >
+                  {running ? <LoaderCircle className="size-4 animate-spin" /> : <ImageUp className="size-4" />}
+                  {running ? "测试中" : "运行模型测试"}
                 </Button>
-                <Button variant="outline" size="sm" className="gap-1.5 w-full justify-start"
-                  onClick={() => toast.info(t("test.localDeviceWIP"))}>
-                  <i className="far fa-code text-sm" />{t("test.localDevice")}
-                </Button>
-              </div>
+              </section>
 
-              <Link
-                to={`/projects/${projectSlug}/dataset?workspace=${ws}`}
-                className="text-[11px] text-primary hover:underline mt-auto hidden lg:block"
-              >
-                {t("test.viewTestSet")}
-              </Link>
-            </div>
-
-            {/* ── Center preview ── */}
-            <div className="flex-1 min-h-[400px] lg:min-h-[500px] order-1 lg:order-2">
-              <div className={cn(
-                "relative size-full min-h-[400px] lg:min-h-[500px] rounded-[28px] overflow-hidden",
-                hasImage ? "bg-black" : "bg-[var(--surface-container)]",
-              )}>
-                {hasImage ? (
-                  <img
-                    src={activeImageUrl}
-                    alt={t("test.title")}
-                    className="absolute inset-0 size-full object-contain"
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center">
-                    <div className="flex size-16 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-muted-foreground">
-                      <i className="far fa-image text-2xl" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-semibold text-foreground">{t("test.readyToTest")}</h3>
-                      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                        {t("test.readyToTestHint")}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2 justify-center">
-                      <Button variant="default" size="sm" className="gap-1.5">
-                        <i className="far fa-upload text-sm" />{t("test.chooseFile")}
-                      </Button>
-                      <form onSubmit={(e) => { e.preventDefault(); const inp = e.currentTarget.querySelector("input"); if (inp?.value) setActiveImageUrl(inp.value); }}>
-                        <div className="flex gap-2">
-                          <Input placeholder={t("test.pasteImageUrl")} className="h-9 w-48 text-xs" />
-                          <Button type="submit" variant="outline" size="sm">{t("test.load")}</Button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                )}
-
-                {hasImage && (
-                  <div className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 font-mono text-xs text-white/80">
-                    {t("test.objectCount", { count: 0 })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* ── Right panel ── */}
-            <div className="flex flex-col gap-5 lg:w-56 xl:w-64 shrink-0 order-3">
-              <div className="rounded-[28px] bg-[var(--surface-container)] p-5">
-                <h3 className="text-sm font-semibold text-foreground mb-4">{t("test.visualizationParams")}</h3>
-
-                <div className="flex flex-col gap-4">
-                  {/* Confidence slider */}
-                  <div>
-                    <label className="flex justify-between text-xs mb-1.5">
-                      <span className="text-muted-foreground">{t("test.confidenceThreshold")}</span>
-                      <span className="font-mono font-medium text-foreground">{confidence}%</span>
-                    </label>
-                    <input
-                      type="range" className="w-full accent-primary" min={1} max={99}
-                      value={confidence} onChange={(e) => setConfidence(Number(e.target.value))}
-                    />
-                  </div>
-
-                  {/* Opacity slider */}
-                  <div>
-                    <label className="flex justify-between text-xs mb-1.5">
-                      <span className="text-muted-foreground">{t("test.opacity")}</span>
-                      <span className="font-mono font-medium text-foreground">{opacity}%</span>
-                    </label>
-                    <input type="range" className="w-full accent-primary" min={1} max={99}
-                      value={opacity} onChange={(e) => setOpacity(Number(e.target.value))}
-                    />
-                  </div>
-
-                  {/* Label display */}
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1.5 block">{t("test.labelDisplay")}</label>
-                    <M3Select
-                      value={labelMode}
-                      onValueChange={setLabelMode}
-                      options={[
-                        { value: "predictions", label: t("test.showConfidence") },
-                        { value: "predictions-with-labels", label: t("test.showLabels") },
-                        { value: "boxes", label: t("test.boxesOnly") },
-                        { value: "censor", label: t("test.hideDetections") },
-                      ]}
-                    />
-                  </div>
-
-                  {/* Show ground truth */}
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <Checkbox id="showGroundTruth" />
-                    <span className="text-xs text-foreground">{t("test.showGroundTruth")}</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* JSON output */}
-              <div className="rounded-[28px] border border-white/[0.06] bg-[var(--surface-container)] p-5 flex-1 flex flex-col min-h-[120px]">
-                <h3 className="text-sm font-semibold text-foreground mb-3">{t("test.output")}</h3>
-                <ScrollAreaFill className="flex-1 min-h-0 rounded-xl bg-[var(--surface-container-high)] overflow-auto">
-                  <pre className="text-[11px] font-mono text-foreground whitespace-pre-wrap break-all p-3">{`{
-  "predictions": [],
-  "image": { "width": 525, "height": 700 },
-  "model": "${modelName}"
-}`}</pre>
+              <section className="flex min-h-48 flex-1 flex-col rounded-2xl bg-[var(--surface-container)] p-5">
+                <h3 className="mb-3 text-sm font-semibold">真实输出</h3>
+                <ScrollAreaFill className="min-h-0 flex-1 rounded-xl bg-[var(--surface-container-high)]">
+                  <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[11px]">
+                    {JSON.stringify(
+                      inference ?? {
+                        predictions: [],
+                        model_id: modelId || null,
+                        message: "运行测试后显示模型真实输出",
+                      },
+                      null,
+                      2,
+                    )}
+                  </pre>
                 </ScrollAreaFill>
-              </div>
-            </div>
+                {inference ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    推理耗时 {inference.latency_ms} ms · {inference.runtime}
+                  </p>
+                ) : null}
+              </section>
+            </aside>
           </div>
 
+          {jobResult?.artifacts.length ? (
+            <section className="rounded-2xl border border-[var(--outline-variant)] p-5">
+              <h2 className="text-sm font-medium">训练产物</h2>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {jobResult.artifacts.map((artifact) => (
+                  <div key={artifact.storage_key ?? artifact.name} className="rounded-md bg-muted/40 px-3 py-2 text-xs">
+                    <p className="truncate font-medium">{artifact.name}</p>
+                    <p className="text-muted-foreground">{artifact.kind}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <div className="flex justify-end border-t border-[var(--divider)] pt-5">
+            <Button size="lg" disabled={!deploymentReady || !modelId} asChild={Boolean(deploymentReady && modelId)}>
+              {deploymentReady && modelId ? (
+                <Link
+                  to={`/projects/${projectSlug}/deploy?workspace=${workspace}&model=${modelId}${selectedJobId ? `&job=${selectedJobId}` : ""}`}
+                >
+                  <Rocket className="size-4" />
+                  部署
+                </Link>
+              ) : (
+                <span>
+                  <Rocket className="size-4" />
+                  暂无可部署 ONNX
+                </span>
+              )}
+            </Button>
+          </div>
         </div>
       </ScrollAreaFill>
     </div>

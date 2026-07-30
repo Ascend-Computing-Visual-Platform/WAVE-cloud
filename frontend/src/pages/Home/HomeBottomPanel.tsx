@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { IS_WAVE_CLIENT } from "@/brand";
 import { listCopilotSessions } from "@/api/copilot";
 import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
@@ -58,13 +59,16 @@ export function HomeBottomPanel({
   onExampleSelect: (prompt: string) => void;
 }) {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("conversations");
+  const [tab, setTab] = useState<Tab>(
+    IS_WAVE_CLIENT ? "examples" : "conversations",
+  );
   const [sessions, setSessions] = useState<CopilotSessionSummary[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [animKey, setAnimKey] = useState(0);
   const [animDir, setAnimDir] = useState<1 | -1>(1);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     if (tab !== "conversations") return;
     let cancelled = false;
     void listCopilotSessions()
@@ -106,6 +110,7 @@ export function HomeBottomPanel({
     <div className="flex w-full flex-col gap-4 rounded-t-xl border border-white/[0.08] bg-[var(--surface-container)]/90 p-4 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] backdrop-blur-xl max-h-[50vh]">
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex gap-1 rounded-full bg-muted/50 p-0.5">
+          {!IS_WAVE_CLIENT ? (
           <Button
             type="button"
             size="xs"
@@ -115,6 +120,7 @@ export function HomeBottomPanel({
           >
             对话记录
           </Button>
+          ) : null}
           <Button
             type="button"
             size="xs"

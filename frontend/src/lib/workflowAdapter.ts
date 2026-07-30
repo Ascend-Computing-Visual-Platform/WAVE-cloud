@@ -43,31 +43,30 @@ export function buildAutoConnectedEdges(nodes: Node<RFNodeData>[]): Edge[] {
   return edges;
 }
 
-/** Persisted position metadata carried alongside the workflow spec. */
-type PositionMeta = { x: number; y: number };
-
-type SpecWithPositions = WorkflowSpec & {
-  _positions?: {
-    [INPUT_ID]?: PositionMeta;
-    [OUTPUT_ID]?: PositionMeta;
-    [EMPTY_ID]?: PositionMeta;
-    steps?: Record<number, PositionMeta>;
-  };
-};
-
 export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edges: Edge[] } {
-  const pos = (spec as SpecWithPositions)._positions;
+  const pos = spec._positions;
+  const uiNodes = spec.metadata?.ui?.nodes;
+  const uiEdges = spec.metadata?.ui?.edges;
+  const reservedNodeIds = new Set([
+    INPUT_ID,
+    OUTPUT_ID,
+    EMPTY_ID,
+    GHOST_NODE_ID,
+  ]);
+  const savedStepIds = Object.keys(uiNodes ?? {}).filter(
+    (id) => !reservedNodeIds.has(id),
+  );
   const nodes: Node<RFNodeData>[] = [
     {
       id: INPUT_ID,
       type: "workflowInput",
-      position: pos?.[INPUT_ID] ?? { x: 0, y: -250 },
+      position: uiNodes?.[INPUT_ID] ?? pos?.[INPUT_ID] ?? { x: 0, y: -250 },
       data: { label: "", blockType: "workflowInput", inputs: {} },
     },
     {
       id: OUTPUT_ID,
       type: "workflowOutput",
-      position: pos?.[OUTPUT_ID] ?? { x: 0, y: 500 },
+      position: uiNodes?.[OUTPUT_ID] ?? pos?.[OUTPUT_ID] ?? { x: 0, y: 500 },
       data: { label: "", blockType: "workflowOutput", outputs: {} },
     },
   ];
@@ -77,17 +76,23 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
     nodes.push({
       id: EMPTY_ID,
       type: "emptyPrompt",
-      position: pos?.[EMPTY_ID] ?? { x: -148, y: 75 },
+      position: uiNodes?.[EMPTY_ID] ?? pos?.[EMPTY_ID] ?? { x: -148, y: 75 },
       data: { label: "", blockType: "prompt" },
     });
   } else {
     spec.steps.forEach((step, i) => {
-      const id = workflowStepNodeId(step.name || String(i), i);
+      const canonicalId = workflowStepNodeId(step.name || String(i), i);
+      const id =
+        savedStepIds.find((savedId) => savedId === canonicalId) ??
+        (savedStepIds.length === spec.steps.length
+          ? savedStepIds[i]
+          : undefined) ??
+        canonicalId;
       const savedPos = pos?.steps?.[i];
       nodes.push({
         id,
         type: "workflowStep",
-        position: savedPos ?? { x: -100 + i * 220, y: 80 },
+        position: uiNodes?.[id] ?? savedPos ?? { x: -100 + i * 220, y: 80 },
         data: {
           label: step.name || step.type,
           blockType: step.type,
@@ -99,20 +104,24 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
       const prev =
         i === 0
           ? INPUT_ID
-          : workflowStepNodeId(
-            spec.steps[i - 1]?.name || String(i - 1),
-            i - 1,
-          );
+          : nodes[nodes.length - 2]!.id;
       edges.push({ id: `e-${prev}-${id}`, source: prev, target: id });
     });
-    const last = workflowStepNodeId(
-      spec.steps[spec.steps.length - 1]?.name ||
-      String(spec.steps.length - 1),
-      spec.steps.length - 1,
-    );
+    const last = nodes[nodes.length - 1]!.id;
     edges.push({ id: `e-${last}-out`, source: last, target: OUTPUT_ID });
   }
-  return { nodes, edges };
+
+  const restoredEdges = Array.isArray(uiEdges)
+    ? uiEdges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        sourceHandle: edge.sourceHandle ?? undefined,
+        targetHandle: edge.targetHandle ?? undefined,
+      }))
+    : edges;
+
+  return { nodes, edges: restoredEdges };
 }
 
 const DEFAULT_WORKFLOW_INPUTS: WorkflowSpec["inputs"] = [
@@ -157,7 +166,7 @@ export function flowToSpec(
     /** Outputs 仅由 Outputs 节点 UI 维护；画布 sync 时保留已有列表。 */
     outputs: existingOutputs,
     _positions: positions,
-  } as WorkflowSpec;
+  };
 }
 
 export { INPUT_ID, OUTPUT_ID, EMPTY_ID, GHOST_NODE_ID };

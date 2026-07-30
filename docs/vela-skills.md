@@ -39,12 +39,15 @@ frontmatter 的 `name` 和 `description`。启动索引不加载正文；选中�
 
 当前可计算图片数、标注完成率、类别分布、划分、空标注、异常框以及
 有证据的潜在泄漏。模糊度、视觉多样性、真实标签正确率等无法由现有
-数据证明的项目会列入 `not measured`。
+数据证明的项目会列入 `not measured`。畸形 JSON、非数值和非有限坐标
+会作为无效标注记录，不会中断审计；散点、类别、重复组和热力图图片 ID
+均有固定上限，并在截断时返回 `truncatedFields`。
 
 ### YOLO 训练
 
-校验项目版本、train/valid、不可变图片快照、标注完成度、至少一个有效
-检测框、模型、参数、Provider、SKU、readiness、余额和成本模式。用户
+校验项目版本、train/valid、不可变图片快照、标注完成度，并要求 train
+和 valid 各自至少有一个有效检测框；随后校验模型、参数、Provider、
+SKU、readiness、余额和成本模式。用户
 未提供的参数会在 proposal 的 `defaults_applied` 中明确标识；不会静默
 改成 `coco8.yaml`。缺少或失效的图片快照必须重新生成版本，Agent 不会
 用当前数据集冒充旧版本。自动化测试默认使用 Fake Provider，不创建真实
@@ -58,7 +61,7 @@ frontmatter 的 `name` 和 `description`。启动索引不加载正文；选中�
 
 ### ONNX 发布
 
-只为当前用户可访问、文件存在且能由生产使用的 ONNX Runtime CPU
+只为归属当前项目、当前用户可访问、文件存在且能由生产使用的 ONNX Runtime CPU
 Provider 实际加载的 `.onnx` 模型创建 proposal。内置 Agent 先调用
 `models_get`，再调用 `deployment_prepare`；批准时会重新校验并复用
 现有持久化 ONNX Runtime CPU 服务。它是单机 CPU 服务，不代表弹性云

@@ -21,8 +21,9 @@ from app.services.agent_tokens import (
     rotate_agent_token,
     token_public_dict,
 )
+from app.vela.feature import require_vela_enabled
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_vela_enabled)])
 
 
 class AgentTokenCreateBody(BaseModel):

@@ -53,3 +53,20 @@ export async function saveWorkflow(
     }),
   );
 }
+
+export type WorkflowMarketplacePublication = {
+  asset_id: string;
+  url_slug: string;
+  status: "published";
+  visibility: "public";
+};
+
+export async function publishWorkflowToMarketplace(
+  urlSlug: string,
+): Promise<WorkflowMarketplacePublication> {
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkflowMarketplacePublication>>(
+      `/workflows/${encodeURIComponent(urlSlug)}/publish`,
+    ),
+  );
+}

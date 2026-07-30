@@ -133,6 +133,12 @@ describe("home login flow", () => {
       expect(localStorage.getItem("username")).toBe("homeuser");
       expect(window.location.pathname).toBe("/home");
     });
+    expect(
+      await screen.findByRole("link", { name: /配置 MCP/ }),
+    ).toHaveAttribute(
+      "href",
+      "/workspace-settings/api#mcp-connect",
+    );
 
     unmount();
     await act(async () => {

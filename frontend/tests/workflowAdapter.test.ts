@@ -31,9 +31,68 @@ describe("workflowAdapter", () => {
 
   it("flowToSpec extracts steps from canvas nodes", () => {
     const { nodes } = specToFlow(minimalSpec);
-    const spec = flowToSpec(nodes);
+    const outputs = [{
+      type: "WorkflowDetections",
+      name: "result",
+      selector: "$steps.my-detect.predictions",
+    }];
+    const spec = flowToSpec(nodes, minimalSpec.inputs, outputs);
     expect(spec.steps).toHaveLength(1);
     expect(spec.steps[0]?.name).toBe("My Detect");
     expect(spec.steps[0]?.type).toBe("Detect");
+    expect(spec.outputs).toEqual(outputs);
+  });
+
+  it("specToFlow restores saved canvas positions and custom edge topology", () => {
+    const saved: WorkflowSpec = {
+      ...minimalSpec,
+      metadata: {
+        ui: {
+          nodes: {
+            $inputs: { x: 10, y: 20 },
+            "$steps.my-detect": { x: 300, y: 200 },
+            $outputs: { x: 620, y: 380 },
+          },
+          edges: [{
+            id: "custom-output",
+            source: "$steps.my-detect",
+            target: "$outputs",
+            sourceHandle: "predictions",
+            targetHandle: "result",
+          }],
+          groups: [],
+        },
+      },
+    };
+
+    const { nodes, edges } = specToFlow(saved);
+
+    expect(nodes.find((node) => node.id === "$inputs")?.position).toEqual({
+      x: 10,
+      y: 20,
+    });
+    expect(
+      nodes.find((node) => node.id === "$steps.my-detect")?.position,
+    ).toEqual({ x: 300, y: 200 });
+    expect(edges).toEqual([{
+      id: "custom-output",
+      source: "$steps.my-detect",
+      target: "$outputs",
+      sourceHandle: "predictions",
+      targetHandle: "result",
+    }]);
+  });
+
+  it("respects an intentionally disconnected saved canvas", () => {
+    const saved: WorkflowSpec = {
+      ...minimalSpec,
+      metadata: {
+        ui: {
+          edges: [],
+        },
+      },
+    };
+
+    expect(specToFlow(saved).edges).toEqual([]);
   });
 });

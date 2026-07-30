@@ -6,7 +6,20 @@ from pathlib import Path
 import subprocess
 import sys
 
-from sqlalchemy import create_engine, inspect, text
+import pytest
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    create_engine,
+    inspect,
+    text,
+)
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -14,99 +27,155 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 def _create_pre_vela_schema(database_url: str) -> None:
     engine = create_engine(database_url)
-    statements = [
-        "CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(128))",
-        (
-            "CREATE TABLE workspaces (id INTEGER PRIMARY KEY, slug VARCHAR(128), "
-            "display_name VARCHAR(256), owner_id INTEGER)"
-        ),
-        (
-            "CREATE TABLE workspace_members (id INTEGER PRIMARY KEY, "
-            "workspace_id INTEGER, user_id INTEGER, role VARCHAR(32))"
-        ),
-        (
-            "CREATE TABLE projects (id INTEGER PRIMARY KEY, workspace_id INTEGER, "
-            "slug VARCHAR(128), name VARCHAR(256))"
-        ),
-        (
-            "CREATE TABLE copilot_sessions (id VARCHAR(64) PRIMARY KEY, "
-            "owner_id INTEGER NOT NULL, status VARCHAR(32) NOT NULL, goal_text TEXT, "
-            "pipeline_config_json TEXT, job_id VARCHAR(64), "
-            "graph_thread_id VARCHAR(64) NOT NULL, current_step VARCHAR(64), "
-            "created_at DATETIME, updated_at DATETIME)"
-        ),
-        "CREATE INDEX ix_copilot_sessions_owner_id ON copilot_sessions(owner_id)",
-        "CREATE INDEX ix_copilot_sessions_job_id ON copilot_sessions(job_id)",
-        (
-            "CREATE TABLE copilot_messages (id VARCHAR(64) PRIMARY KEY, "
-            "session_id VARCHAR(64), role VARCHAR(32), content_json TEXT, "
-            "created_at DATETIME)"
-        ),
-        (
-            "CREATE INDEX ix_copilot_messages_session_id "
-            "ON copilot_messages(session_id)"
-        ),
-        (
-            "CREATE TABLE copilot_pending_actions (id VARCHAR(64) PRIMARY KEY, "
-            "session_id VARCHAR(64), tool_name VARCHAR(128), arguments_json TEXT, "
-            "risk VARCHAR(16), summary TEXT, decision VARCHAR(16), comment TEXT, "
-            "created_at DATETIME)"
-        ),
-        (
-            "CREATE INDEX ix_copilot_pending_actions_session_id "
-            "ON copilot_pending_actions(session_id)"
-        ),
-        (
-            "CREATE TABLE agent_sessions (id VARCHAR(64) PRIMARY KEY, "
-            "user_id INTEGER, compute_target_kind VARCHAR(16), "
-            "compute_target_id VARCHAR(128), title VARCHAR(256), messages_json TEXT, "
-            "created_at DATETIME, updated_at DATETIME)"
-        ),
-        (
-            "CREATE TABLE agent_action_proposals (id VARCHAR(64) PRIMARY KEY, "
-            "user_id INTEGER, session_id VARCHAR(64), tool_name VARCHAR(128), "
-            "risk_tier INTEGER, target_kind VARCHAR(16), target_id VARCHAR(128), "
-            "command_id VARCHAR(64), summary TEXT, payload_json TEXT, "
-            "status VARCHAR(32), created_at DATETIME, resolved_at DATETIME, "
-            "resolved_by INTEGER, execution_result_json TEXT)"
-        ),
-    ]
+    metadata = MetaData()
+    users = Table(
+        "users",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("username", String(128)),
+    )
+    workspaces = Table(
+        "workspaces",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("slug", String(128)),
+        Column("display_name", String(256)),
+        Column("owner_id", Integer),
+    )
+    members = Table(
+        "workspace_members",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("workspace_id", Integer),
+        Column("user_id", Integer),
+        Column("role", String(32)),
+    )
+    Table(
+        "projects",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("workspace_id", Integer),
+        Column("slug", String(128)),
+        Column("name", String(256)),
+    )
+    Table(
+        "model_files",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("owner_id", Integer, nullable=False),
+        Column("filename", String(512), nullable=False),
+        Column("storage_key", String(1024), nullable=False),
+        Column("size_bytes", Integer, nullable=False),
+        Column("created_at", DateTime),
+    )
+    sessions = Table(
+        "copilot_sessions",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("owner_id", Integer, nullable=False),
+        Column("status", String(32), nullable=False),
+        Column("goal_text", Text),
+        Column("pipeline_config_json", Text),
+        Column("job_id", String(64)),
+        Column("graph_thread_id", String(64), nullable=False),
+        Column("current_step", String(64)),
+        Column("created_at", DateTime),
+        Column("updated_at", DateTime),
+    )
+    Index("ix_copilot_sessions_owner_id", sessions.c.owner_id)
+    Index("ix_copilot_sessions_job_id", sessions.c.job_id)
+    messages = Table(
+        "copilot_messages",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("session_id", String(64)),
+        Column("role", String(32)),
+        Column("content_json", Text),
+        Column("created_at", DateTime),
+    )
+    Index("ix_copilot_messages_session_id", messages.c.session_id)
+    proposals = Table(
+        "copilot_pending_actions",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("session_id", String(64)),
+        Column("tool_name", String(128)),
+        Column("arguments_json", Text),
+        Column("risk", String(16)),
+        Column("summary", Text),
+        Column("decision", String(16)),
+        Column("comment", Text),
+        Column("created_at", DateTime),
+    )
+    Index("ix_copilot_pending_actions_session_id", proposals.c.session_id)
+    legacy_sessions = Table(
+        "agent_sessions",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("user_id", Integer),
+        Column("compute_target_kind", String(16)),
+        Column("compute_target_id", String(128)),
+        Column("title", String(256)),
+        Column("messages_json", Text),
+        Column("created_at", DateTime),
+        Column("updated_at", DateTime),
+    )
+    legacy_proposals = Table(
+        "agent_action_proposals",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("user_id", Integer),
+        Column("session_id", String(64)),
+        Column("tool_name", String(128)),
+        Column("risk_tier", Integer),
+        Column("target_kind", String(16)),
+        Column("target_id", String(128)),
+        Column("command_id", String(64)),
+        Column("summary", Text),
+        Column("payload_json", Text),
+        Column("status", String(32)),
+        Column("created_at", DateTime),
+        Column("resolved_at", DateTime),
+        Column("resolved_by", Integer),
+        Column("execution_result_json", Text),
+    )
+    metadata.create_all(engine)
     with engine.begin() as connection:
-        for statement in statements:
-            connection.exec_driver_sql(statement)
-        connection.execute(text("INSERT INTO users(id, username) VALUES (1, 'legacy')"))
+        connection.execute(users.insert().values(id=1, username="legacy"))
         connection.execute(
-            text(
-                "INSERT INTO workspaces(id, slug, display_name, owner_id) "
-                "VALUES (1, 'legacy', 'Legacy', 1)"
+            workspaces.insert().values(
+                id=1,
+                slug="legacy",
+                display_name="Legacy",
+                owner_id=1,
             )
         )
         connection.execute(
-            text(
-                "INSERT INTO workspace_members(id, workspace_id, user_id, role) "
-                "VALUES (1, 1, 1, 'owner')"
+            members.insert().values(
+                id=1,
+                workspace_id=1,
+                user_id=1,
+                role="owner",
             )
         )
         connection.execute(
-            text(
-                "INSERT INTO agent_sessions("
-                "id, user_id, title, messages_json"
-                ") VALUES (:id, 1, 'Old Agent session', :messages)"
-            ),
-            {
-                "id": "old-session",
-                "messages": json.dumps([{"role": "user", "content": "hello"}]),
-            },
+            legacy_sessions.insert().values(
+                id="old-session",
+                user_id=1,
+                title="Old Agent session",
+                messages_json=json.dumps([{"role": "user", "content": "hello"}]),
+            )
         )
         connection.execute(
-            text(
-                "INSERT INTO agent_action_proposals("
-                "id, user_id, session_id, tool_name, risk_tier, summary, "
-                "payload_json, status"
-                ") VALUES ("
-                "'old-proposal', 1, 'old-session', 'training_create', 2, "
-                "'Old proposal', '{}', 'pending'"
-                ")"
+            legacy_proposals.insert().values(
+                id="old-proposal",
+                user_id=1,
+                session_id="old-session",
+                tool_name="training_create",
+                risk_tier=2,
+                summary="Old proposal",
+                payload_json="{}",
+                status="pending",
             )
         )
 
@@ -136,10 +205,7 @@ def _alembic(database_url: str, *arguments: str) -> None:
     assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
-def test_vela_migration_moves_legacy_agent_data_and_downgrades(
-    tmp_path: Path,
-) -> None:
-    database_url = f"sqlite:///{(tmp_path / 'migration.db').as_posix()}"
+def _exercise_vela_migration(database_url: str) -> None:
     _create_pre_vela_schema(database_url)
     _alembic(database_url, "stamp", "f1a2b3c4d5e6")
     _alembic(database_url, "upgrade", "head")
@@ -150,7 +216,7 @@ def test_vela_migration_moves_legacy_agent_data_and_downgrades(
             connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            == "b7c9d1e3f5a7"
+            == "c8d0e2f4a6b8"
         )
         migrated = connection.execute(
             text(
@@ -182,6 +248,10 @@ def test_vela_migration_moves_legacy_agent_data_and_downgrades(
             "agent_turn_traces",
             "agent_audit_events",
         }.issubset(table_names)
+        model_columns = {
+            item["name"] for item in inspect(connection).get_columns("model_files")
+        }
+        assert "wave_project_id" in model_columns
 
     _alembic(database_url, "downgrade", "f1a2b3c4d5e6")
     with engine.connect() as connection:
@@ -193,9 +263,31 @@ def test_vela_migration_moves_legacy_agent_data_and_downgrades(
             item["name"] for item in inspect(connection).get_columns("copilot_sessions")
         }
         assert "selected_skill" not in columns
+        model_columns = {
+            item["name"] for item in inspect(connection).get_columns("model_files")
+        }
+        assert "wave_project_id" not in model_columns
         assert (
             connection.execute(
                 text("SELECT COUNT(*) FROM copilot_sessions")
             ).scalar_one()
             == 0
         )
+
+
+def test_vela_migration_moves_legacy_agent_data_and_downgrades(
+    tmp_path: Path,
+) -> None:
+    database_url = f"sqlite:///{(tmp_path / 'migration.db').as_posix()}"
+    _exercise_vela_migration(database_url)
+
+
+@pytest.mark.parametrize(
+    "database_env",
+    ["WAVE_TEST_POSTGRES_URL", "WAVE_TEST_MYSQL_URL"],
+)
+def test_vela_migration_on_declared_server_databases(database_env: str) -> None:
+    database_url = os.getenv(database_env)
+    if not database_url:
+        pytest.skip(f"{database_env} is not configured")
+    _exercise_vela_migration(database_url)

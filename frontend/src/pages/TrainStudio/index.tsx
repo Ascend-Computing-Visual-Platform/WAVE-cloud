@@ -20,7 +20,11 @@ import {
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
-import { getJob } from "@/api/jobs";
+import {
+  getJob,
+  getTrainingAgentStatus,
+  type TrainingAgentStatus,
+} from "@/api/jobs";
 import {
   Dialog,
   DialogContent,
@@ -49,6 +53,7 @@ import type {
   YoloDatasetCheck,
 } from "@/types/taskSpec";
 import { cn } from "@/lib/utils";
+import { IS_WAVE_CLIENT } from "@/brand";
 import { PageHeader } from "@/components/ui/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +98,12 @@ export type TrainStudioProjectBinding = {
   defaultVersionId?: string;
   versions?: TrainStudioVersionOption[];
   versionsLoading?: boolean;
+  modelPreset?: {
+    taskType: TaskType;
+    modelName: string;
+    variant?: string;
+    checkpoint?: string;
+  };
 };
 
 export function TrainStudioPanel({
@@ -129,6 +140,8 @@ export function TrainStudioPanel({
   const [huaweiWalletError, setHuaweiWalletError] = useState<string | null>(null);
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
+  const [trainingAgentStatus, setTrainingAgentStatus] =
+    useState<TrainingAgentStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
   const [computeSession, setComputeSession] = useState<ComputeSession | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -145,6 +158,7 @@ export function TrainStudioPanel({
   }>({});
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const jobIdRef = useRef(createdJob?.id);
+  const appliedModelPresetRef = useRef<string | null>(null);
 
   // Keep jobIdRef in sync so interval callback never reads stale closure
   useEffect(() => {
@@ -157,7 +171,6 @@ export function TrainStudioPanel({
 
     const shouldPoll =
       createdJob &&
-      createdJob.mode === "cloud" &&
       createdJob.id &&
       !TERMINAL_JOB_STATUSES.has(createdJob.status);
 
@@ -175,7 +188,15 @@ export function TrainStudioPanel({
 
       void (async () => {
         try {
-          const refresh = await refreshJobStatus(jobId);
+          const refresh =
+            createdJob.mode === "cloud"
+              ? await refreshJobStatus(jobId)
+              : {
+                  job: await getJob(jobId),
+                  remote_status: "local_gpu",
+                  mode: "local-agent",
+                  errors: [] as string[],
+                };
           setCreatedJob(refresh.job);
           setPollingActive(true);
           setPollingMeta({
@@ -220,6 +241,7 @@ export function TrainStudioPanel({
   }, []);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     if (form.marketProvider !== "autodl" && form.marketProvider !== "huawei_cloud") return;
     void (async () => {
       try {
@@ -247,6 +269,10 @@ export function TrainStudioPanel({
   }, [form, storageKey]);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) {
+      window.localStorage.removeItem(computeSessionStorageKey);
+      return;
+    }
     const sessionId = window.localStorage.getItem(computeSessionStorageKey);
     if (!sessionId) return;
     let cancelled = false;
@@ -272,12 +298,14 @@ export function TrainStudioPanel({
   }, [computeSessionStorageKey]);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     if (computeSession?.id) {
       window.localStorage.setItem(computeSessionStorageKey, computeSession.id);
     }
   }, [computeSession?.id, computeSessionStorageKey]);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     void (async () => {
       try {
         setComputeSkus(await listComputeSkus());
@@ -288,6 +316,7 @@ export function TrainStudioPanel({
   }, []);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     void (async () => {
       try {
         setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
@@ -298,6 +327,25 @@ export function TrainStudioPanel({
   }, [form.computeChip]);
 
   useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const status = await getTrainingAgentStatus();
+        if (!cancelled) setTrainingAgentStatus(status);
+      } catch {
+        if (!cancelled) setTrainingAgentStatus(null);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     const sessionId = computeSession?.id;
     const status = computeSession?.status;
     if (
@@ -335,10 +383,37 @@ export function TrainStudioPanel({
     setForm((prev) => {
       const datasetId = nextDatasetId || prev.datasetId || project.projectSlug;
       const datasetVersionId = prev.datasetVersionId || nextVersionId || "";
-      if (prev.datasetId === datasetId && prev.datasetVersionId === datasetVersionId) return prev;
-      return { ...prev, datasetId, datasetVersionId };
+      if (
+        prev.datasetId === datasetId &&
+        prev.datasetVersionId === datasetVersionId &&
+        prev.datasetPath === ""
+      ) return prev;
+      return { ...prev, datasetId, datasetVersionId, datasetPath: "" };
     });
   }, [project]);
+
+  useEffect(() => {
+    const preset = project?.modelPreset;
+    if (!preset || templates.length === 0) return;
+    const presetKey = `${preset.taskType}:${preset.modelName}:${preset.variant ?? ""}:${preset.checkpoint ?? ""}`;
+    if (appliedModelPresetRef.current === presetKey) return;
+    const template = templates.find((item) => item.task_type === preset.taskType);
+    if (
+      !template ||
+      !template.recommended_models.some((model) => model.name === preset.modelName)
+    ) return;
+    appliedModelPresetRef.current = presetKey;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm((previous) => ({
+      ...applyTemplate(previous, template),
+      modelName: preset.modelName,
+      modelCheckpoint: preset.checkpoint ?? "",
+    }));
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
+    setError(null);
+  }, [project?.modelPreset, templates]);
 
   const currentTemplate = useMemo(
     () => templates.find((item) => item.task_type === form.taskType) ?? null,
@@ -362,13 +437,18 @@ export function TrainStudioPanel({
     computeProviderStatus.autodl_project_training_enabled &&
     computeProviderStatus.providers.autodl?.configured === true &&
     (autodlWallet?.available_milli_cny ?? 0) > 0;
-  const selectedProviderReady =
-    computeProviderStatus?.mode !== 'live' ||
+  const selectedCloudProviderReady =
+    computeProviderStatus?.mode === 'live' &&
     (computeProviderStatus.providers[form.marketProvider]?.configured === true &&
       (form.marketProvider !== "huawei_cloud" ||
         computeProviderStatus.modelarts_project_training_enabled) &&
       (form.marketProvider !== "aliyun_cloud" ||
         computeProviderStatus.aliyun_project_training_enabled));
+  const selectedProviderReady =
+    form.provider === "local_gpu_agent"
+      ? trainingAgentStatus?.configured === true &&
+        trainingAgentStatus.online === true
+      : selectedCloudProviderReady;
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
       const base =
@@ -502,7 +582,9 @@ export function TrainStudioPanel({
       setPipeline(result.pipeline);
       setDryRun(result.dry_run);
       setCreatedJob(result.job);
-      await createComputeSessionForSpec(spec, result.job.id);
+      if (form.provider !== "local_gpu_agent") {
+        await createComputeSessionForSpec(spec, result.job.id);
+      }
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -530,7 +612,7 @@ export function TrainStudioPanel({
   }
 
   async function startComputeSession() {
-    if (!selectedProviderReady) {
+    if (!selectedCloudProviderReady) {
       setError(t("providerNotReady"));
       return;
     }
@@ -744,7 +826,12 @@ export function TrainStudioPanel({
           title={project ? t("projectTitle", { name: project.projectName }) : t("title")}
           actions={
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="default" onClick={() => void runYoloCheck()} disabled={busy === "yolo"}>
+              <Button
+                variant="secondary"
+                size="default"
+                onClick={() => void runYoloCheck()}
+                disabled={busy === "yolo" || !form.datasetPath}
+              >
                 <i className="fa-solid fa-list-check" />
                 {busy === "yolo" ? t("checking") : t("validateYolo")}
               </Button>
@@ -764,7 +851,7 @@ export function TrainStudioPanel({
                 variant="default"
                 size="default"
                 onClick={() => void createJobFromSpec()}
-                disabled={busy === "create-job"}
+                disabled={busy === "create-job" || !selectedProviderReady}
               >
                 <i className="fa-solid fa-circle-plus" />
                 {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
@@ -910,7 +997,8 @@ export function TrainStudioPanel({
                 </Field>
                 <Field label={t("datasetPath")} className="md:col-span-2">
                   <Input
-                    value={form.datasetPath}
+                    value={project ? "使用项目中已完成标注的数据集" : form.datasetPath}
+                    readOnly={Boolean(project)}
                     onChange={(event) => update({ datasetPath: event.target.value })}
                   />
                 </Field>
@@ -939,7 +1027,7 @@ export function TrainStudioPanel({
                   <M3Select
                         className="w-full"
                         value={form.modelName}
-                    onValueChange={(v) => update({ modelName: v })}
+                    onValueChange={(v) => update({ modelName: v, modelCheckpoint: "" })}
                     disabled={loadingTemplates}
                     options={modelOptions.map((model) => ({
                       value: model.name,
@@ -947,6 +1035,11 @@ export function TrainStudioPanel({
                     }))}
                   />
                 </Field>
+                {form.modelCheckpoint ? (
+                  <Field label="模型市场权重">
+                    <Input value={form.modelCheckpoint} readOnly />
+                  </Field>
+                ) : null}
                 <Field label={t("epochs")} className="max-w-[200px]">
                   <Input
                     type="number"
@@ -1072,6 +1165,30 @@ export function TrainStudioPanel({
             </Panel>
 
             <Panel title={t("computeAndExport")} icon="fa-cloud">
+              {IS_WAVE_CLIENT ? (
+                <div className="rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
+                  <div className="font-semibold text-foreground">
+                    <i className="fa-solid fa-shield-halved mr-2 text-primary" aria-hidden />
+                    WAVE Client 本机算力
+                  </div>
+                  <p className="mt-2 text-muted-foreground">
+                    训练、推理和测试仅在本机执行，不提供云算力入口，数据与模型保存在本地目录。
+                  </p>
+                  <div
+                    className={cn(
+                      "mt-3 text-xs",
+                      trainingAgentStatus?.online
+                        ? "text-green-600 dark:text-green-400"
+                        : "text-destructive",
+                    )}
+                  >
+                    {trainingAgentStatus?.online
+                      ? `${t("localAgentReady")}${trainingAgentStatus.runner_id ? ` · ${trainingAgentStatus.runner_id}` : ""}`
+                      : t("localAgentOffline")}
+                  </div>
+                </div>
+              ) : (
+                <>
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label={t("marketProvider")}>
                   <M3Select
@@ -1141,6 +1258,20 @@ export function TrainStudioPanel({
                       label: PROVIDER_LABELS[provider],
                     }))}
                   />
+                  {form.provider === "local_gpu_agent" ? (
+                    <div
+                      className={cn(
+                        "mt-1 text-xs",
+                        trainingAgentStatus?.online
+                          ? "text-green-600 dark:text-green-400"
+                          : "text-destructive",
+                      )}
+                    >
+                      {trainingAgentStatus?.online
+                        ? `${t("localAgentReady")}${trainingAgentStatus.runner_id ? ` · ${trainingAgentStatus.runner_id}` : ""}`
+                        : t("localAgentOffline")}
+                    </div>
+                  ) : null}
                 </Field>
                 <Field label={t("profileId")}>
                   <Input
@@ -1273,7 +1404,7 @@ export function TrainStudioPanel({
                       busy === "start-compute" ||
                       ["starting", "running"].includes(computeSession?.status ?? "") ||
                       (form.marketProvider === "autodl" && !autodlRealTrainingReady) ||
-                      !selectedProviderReady
+                      !selectedCloudProviderReady
                     }
                   >
                     <i className="fa-solid fa-power-off" />
@@ -1285,6 +1416,8 @@ export function TrainStudioPanel({
                   </Button>
                 </div>
               </div>
+                </>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 {exportFormats.map((format) => {
                   const active = form.exportFormats.includes(format);
@@ -1525,9 +1658,19 @@ export function TrainStudioPanel({
                   </div>
                   {pollingActive ? (
                     <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                      {t("syncingCloudStatus", {
-                        defaultValue: `正在同步云状态... (${pollingMeta.remoteStatus || createdJob.status}, ${pollingMeta.syncMode || "polling"})`,
-                      })}
+                      {createdJob.mode === "local"
+                        ? t("localAgentSyncing")
+                        : t("syncingCloudStatus", {
+                            defaultValue: `正在同步云状态... (${pollingMeta.remoteStatus || createdJob.status}, ${pollingMeta.syncMode || "polling"})`,
+                          })}
+                    </div>
+                  ) : createdJob.mode === "local" && createdJob.status === "succeeded" ? (
+                    <div className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700 dark:bg-green-950 dark:text-green-300">
+                      {t("localJobSucceeded")}
+                    </div>
+                  ) : createdJob.mode === "local" && createdJob.status === "failed" ? (
+                    <div className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
+                      本机 GPU 训练失败，请查看任务日志。
                     </div>
                   ) : createdJob.mode === "cloud" && TERMINAL_JOB_STATUSES.has(createdJob.status) ? (
                     <div className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700 dark:bg-green-950 dark:text-green-300">

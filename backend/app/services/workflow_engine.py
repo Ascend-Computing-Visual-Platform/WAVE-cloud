@@ -1655,6 +1655,8 @@ def _handle_http_request(step_def: dict, inputs: dict, *, _db=None) -> dict:
     """HTTP 请求步骤 — 发送 HTTP 请求并返回响应。"""
     import urllib.request as _urllib
 
+    from app.services.local_only import is_loopback_url, local_only_enabled
+
     url = inputs.get("url", "")
     method = inputs.get("method", "GET").upper()
     headers = inputs.get("headers", {})
@@ -1662,6 +1664,11 @@ def _handle_http_request(step_def: dict, inputs: dict, *, _db=None) -> dict:
 
     if not url:
         return {"error": "url is required", "status_code": 0}
+    if local_only_enabled() and not is_loopback_url(str(url)):
+        return {
+            "error": "WAVE-client 仅允许工作流访问本机地址",
+            "status_code": 0,
+        }
 
     try:
         data = None
@@ -1687,6 +1694,13 @@ def _handle_http_request(step_def: dict, inputs: dict, *, _db=None) -> dict:
 @register_step_handler("wave/python_exec@v1")
 def _handle_python_exec(step_def: dict, inputs: dict, *, _db=None) -> dict:
     """Python 代码执行步骤 — 在沙盒中执行一段 Python 代码。"""
+    from app.services.local_only import local_only_enabled
+
+    if local_only_enabled():
+        return {
+            "error": "WAVE-client 隐私模式已禁用任意 Python 执行",
+            "executed": False,
+        }
     code = inputs.get("code", "")
     if not code:
         return {"error": "code is required"}

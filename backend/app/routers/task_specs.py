@@ -9,6 +9,7 @@ from app.db_models import User
 from app.dependencies import get_current_user
 from app.schemas.task_spec import TaskSpec
 from app.services.dataset_structure import validate_yolo_dataset
+from app.services.local_only import require_local_compute_provider
 from app.services.task_templates import get_task_template, list_task_templates
 
 router = APIRouter()
@@ -44,6 +45,7 @@ def validate_task_spec(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     _ = user
+    require_local_compute_provider(body.compute.provider)
     return {
         "ok": True,
         "data": {
@@ -72,4 +74,6 @@ def _task_spec_warnings(task_spec: TaskSpec) -> list[str]:
         warnings.append("云 Provider 当前为 dry-run/stub，不会创建真实云资源")
     if task_spec.compute.provider == "ssh_gpu":
         warnings.append("SSH GPU Provider 真实远程执行前必须二次审批")
+    if task_spec.compute.provider == "local_gpu_agent":
+        warnings.append("任务会由已认证且在线的本机 GPU Training Agent 领取并真实执行")
     return warnings

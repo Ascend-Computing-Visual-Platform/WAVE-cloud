@@ -1,11 +1,7 @@
 {
-  "mcpServers": {
-    "wave": {
-      "type": "http",
-      "url": "${WAVE_MCP_URL:-http://localhost:5000/api/v1/mcp}",
-      "headers": {
-        "Authorization": "Bearer ${WAVE_AGENT_TOKEN}"
-      }
-    }
+  "wave": {
+    "url": "http://localhost:5000/api/v1/mcp/",
+    "bearer_token_env_var": "WAVE_AGENT_TOKEN",
+    "required": true
   }
 }

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import mimetypes
 from pathlib import Path
+import shlex
 from typing import Any
 from urllib.parse import urlparse
 import zipfile
@@ -152,14 +153,35 @@ def list_aliyun_oss_objects(
         ) from exc
 
 
+def presign_aliyun_oss_get_url(
+    uri: str,
+    expires_seconds: int = 3600,
+    settings: Settings | None = None,
+) -> str | None:
+    s = settings or get_settings()
+    try:
+        bucket_name, key = _parse_oss_uri(uri)
+        _require_credentials(s)
+        return str(
+            _bucket(bucket_name, s).sign_url(
+                "GET",
+                key,
+                max(60, min(int(expires_seconds), 86400)),
+            )
+        )
+    except Exception:
+        return None
+
+
 def _training_command(task_spec: TaskSpec) -> str:
     export_formats = ",".join(task_spec.export.formats)
+    selected_model = task_spec.model.checkpoint or task_spec.model.name or ""
     return (
         "python /mnt/data/code/aliyun_yolo_train.py "
         "--data /mnt/data/data.yaml "
         "--output /mnt/output "
         f"--task {task_spec.task_type} "
-        f"--model {task_spec.model.name or ''} "
+        f"--model {shlex.quote(selected_model)} "
         f"--epochs {task_spec.train.epochs} "
         f"--batch {task_spec.train.batch} "
         f"--imgsz {task_spec.train.imgsz} "
