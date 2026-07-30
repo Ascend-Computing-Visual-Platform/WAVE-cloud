@@ -32,6 +32,19 @@ _NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _EXPLICIT_RE = re.compile(r"(?<![\w-])\$([a-z0-9]+(?:-[a-z0-9]+)*)\b")
 
 _FALLBACK_TERMS: dict[str, tuple[str, ...]] = {
+    "wave-build-workflow": (
+        "build workflow",
+        "create workflow",
+        "workflow diagram",
+        "vision workflow",
+        "构建工作流",
+        "创建工作流",
+        "工作流",
+        "流程图",
+        "停留时长",
+        "车辆跟踪",
+        "视觉任务",
+    ),
     "wave-project-overview": (
         "project overview",
         "project status",
@@ -144,6 +157,7 @@ class SkillRegistry:
     ) -> None:
         self.root = Path(root) if root is not None else default_skills_root()
         self.required_tools = required_tools or {
+            "wave-build-workflow": {"workflow_create"},
             "wave-project-overview": {"project_overview"},
             "wave-dataset-audit": {"dataset_audit"},
             "wave-train-yolo": {"training_prepare", "proposals_get"},

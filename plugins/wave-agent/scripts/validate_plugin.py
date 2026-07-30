@@ -13,6 +13,7 @@ import yaml
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PLUGIN_ROOT.parents[1]
 EXPECTED_SKILLS = {
+    "wave-build-workflow",
     "wave-project-overview",
     "wave-dataset-audit",
     "wave-train-yolo",
@@ -124,4 +125,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"WAVE plugin validation failed: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
-    print("WAVE plugin validation passed: 5 Skills, client-specific MCP configs.")
+    print("WAVE plugin validation passed: 6 Skills, client-specific MCP configs.")

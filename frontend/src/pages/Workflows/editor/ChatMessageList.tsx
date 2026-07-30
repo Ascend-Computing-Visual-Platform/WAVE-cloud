@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAssistantMessage } from "@/components/agent/AgentAssistantMessage";
 import { AgentUserBubble } from "@/components/agent/AgentUserBubble";
+import { AskHumanCard } from "@/components/copilot/AskHumanCard";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/stores/chatStore";
 
@@ -47,10 +48,12 @@ export function ChatMessageList({
   messages,
   busy,
   onExampleSelect,
+  onInteractionSelect,
 }: {
   messages: ChatMessage[];
   busy: boolean;
   onExampleSelect: (text: string) => void;
+  onInteractionSelect: (text: string) => void;
 }) {
   const { t } = useTranslation("workflows");
   const showExamples = messages.length === 0 && !busy;
@@ -88,7 +91,19 @@ export function ChatMessageList({
               m.sender === "user" ? (
                 <AgentUserBubble key={m.id} text={m.content} />
               ) : (
-                <AgentAssistantMessage key={m.id} text={m.content} />
+                <div key={m.id}>
+                  <AgentAssistantMessage text={m.content} />
+                  {m.interaction && m.id === messages.at(-1)?.id ? (
+                    <div className="mt-3">
+                      <AskHumanCard
+                        question={m.interaction.question}
+                        options={m.interaction.options}
+                        busy={busy}
+                        onAnswer={onInteractionSelect}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               ),
             )}
 

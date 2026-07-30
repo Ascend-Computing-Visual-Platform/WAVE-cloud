@@ -7,7 +7,7 @@ def test_agent_status_no_auth(client):
     body = r.json()
     assert body["ok"] is True
     assert body["data"]["module"] == "wave-agent"
-    assert body["data"]["tools"]["total"] == 15
+    assert body["data"]["tools"]["total"] == 16
     assert body["data"]["tools"]["generic_executor"] == "disabled"
 
 

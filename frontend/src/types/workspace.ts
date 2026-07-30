@@ -60,6 +60,13 @@ export type WorkflowSpec = {
   };
   /** 编辑器专用画布元数据；执行引擎会忽略此字段。 */
   metadata?: {
+    generated_by?: string;
+    draft?: boolean;
+    scenario?: string;
+    original_request?: string;
+    required_configuration?: string[];
+    capability_boundary?: string;
+    capability_context?: Record<string, unknown>;
     ui?: {
       nodes?: Record<string, { x: number; y: number }>;
       edges?: Array<{
@@ -71,5 +78,6 @@ export type WorkflowSpec = {
       }>;
       groups?: unknown[];
     };
+    [key: string]: unknown;
   };
 };

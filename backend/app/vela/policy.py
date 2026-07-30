@@ -23,6 +23,7 @@ class ToolPolicy:
 
 
 _READ = frozenset({"agent:read"})
+_WORKFLOW_WRITE = frozenset({"agent:read", "agent:write"})
 _TRAINING_READ = frozenset({"agent:read", "training:read"})
 _DEPLOYMENT_READ = frozenset({"agent:read", "deployment:read"})
 
@@ -48,6 +49,13 @@ TOOL_POLICIES: dict[str, ToolPolicy] = {
         "deployment_status", 0, ApprovalRequirement.NONE, _DEPLOYMENT_READ
     ),
     "proposals_get": ToolPolicy("proposals_get", 0, ApprovalRequirement.NONE, _READ),
+    "workflow_create": ToolPolicy(
+        "workflow_create",
+        1,
+        ApprovalRequirement.EXPLICIT_REQUEST,
+        _WORKFLOW_WRITE,
+        True,
+    ),
     "training_prepare": ToolPolicy(
         "training_prepare",
         2,

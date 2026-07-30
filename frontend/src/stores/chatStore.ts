@@ -1,10 +1,12 @@
 import { create } from "zustand";
+import type { WorkflowChoiceInteraction } from "@/api/workflowChat";
 
 export type ChatMessage = {
   id: string;
   sender: "user" | "ai";
   timestamp: number;
   content: string;
+  interaction?: WorkflowChoiceInteraction;
   workflow_update?: unknown;
 };
 

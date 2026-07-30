@@ -96,6 +96,7 @@ def test_mcp_initialize_list_and_real_read_call(client, db: Session) -> None:
         "project_overview",
         "dataset_audit",
         "training_prepare",
+        "workflow_create",
         "deployment_prepare",
         "proposals_get",
     }.issubset(names)
