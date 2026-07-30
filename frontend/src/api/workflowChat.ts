@@ -9,10 +9,38 @@ const DEFAULT: WorkflowSpec = {
   outputs: [],
 };
 
+export type WorkflowChoiceOption = {
+  label: string;
+  value: string;
+  description?: string;
+  recommended?: boolean;
+};
+
+export type WorkflowChoiceInteraction = {
+  type: "choice";
+  id: string;
+  question: string;
+  options: WorkflowChoiceOption[];
+};
+
+export type WorkflowChatHistoryItem = {
+  role: "user" | "assistant";
+  content: string;
+  interaction?: WorkflowChoiceInteraction;
+};
+
+export type WorkflowChatResponse = {
+  reply: string;
+  recommendations?: string[];
+  interaction?: WorkflowChoiceInteraction;
+  updatedWorkflow?: WorkflowSpec;
+};
+
 export async function sendWorkflowChat(
   message: string,
   workflow: WorkflowSpec,
-): Promise<{ reply: string; updatedWorkflow?: WorkflowSpec }> {
+  history: WorkflowChatHistoryItem[] = [],
+): Promise<WorkflowChatResponse> {
   if (isMockEnabled()) {
     const steps = [...workflow.steps];
     if (message.includes("检测")) {
@@ -28,9 +56,9 @@ export async function sendWorkflowChat(
     };
   }
   return unwrapApi(
-    api.post<ApiEnvelope<{ reply: string; updatedWorkflow?: WorkflowSpec }>>(
+    api.post<ApiEnvelope<WorkflowChatResponse>>(
       "/workflows/chat",
-      { message, workflow },
+      { message, workflow, history },
     ),
   );
 }

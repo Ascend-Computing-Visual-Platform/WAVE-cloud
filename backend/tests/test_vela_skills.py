@@ -13,6 +13,7 @@ def test_registry_scans_single_repo_source_without_loading_body() -> None:
     registry = SkillRegistry()
     metadata = registry.scan()
     assert {item.name for item in metadata} == {
+        "wave-build-workflow",
         "wave-project-overview",
         "wave-dataset-audit",
         "wave-train-yolo",
@@ -32,7 +33,7 @@ def test_registry_scan_never_reads_skill_body(monkeypatch) -> None:
         return original(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "read_text", reject_full_skill_read)
-    assert len(SkillRegistry().scan()) == 5
+    assert len(SkillRegistry().scan()) == 6
 
 
 def test_explicit_skill_selection_and_progressive_load() -> None:
@@ -55,6 +56,7 @@ def test_explicit_skill_selection_and_progressive_load() -> None:
 @pytest.mark.parametrize(
     "name",
     [
+        "wave-build-workflow",
         "wave-project-overview",
         "wave-dataset-audit",
         "wave-train-yolo",
@@ -72,6 +74,7 @@ def test_every_skill_can_be_explicitly_selected(name: str) -> None:
 @pytest.mark.parametrize(
     ("prompt", "expected"),
     [
+        ("帮我构建车辆停留时长工作流", "wave-build-workflow"),
         ("分析当前项目状态并告诉我下一步", "wave-project-overview"),
         ("检查类别分布和标注质量", "wave-dataset-audit"),
         ("Use ModelArts to train YOLO", "wave-train-yolo"),
@@ -171,6 +174,7 @@ def test_unrelated_or_ambiguous_prompt_does_not_trigger() -> None:
 @pytest.mark.parametrize(
     ("excluded", "prompt", "selected_name"),
     [
+        ("wave-build-workflow", "检查标注质量和类别分布", "wave-dataset-audit"),
         ("wave-project-overview", "检查标注质量和类别分布", "wave-dataset-audit"),
         ("wave-dataset-audit", "开始训练 YOLO", "wave-train-yolo"),
         ("wave-train-yolo", "显示训练进度和日志", "wave-monitor-training"),
@@ -190,6 +194,7 @@ def test_each_skill_has_a_negative_routing_case(
 @pytest.mark.parametrize(
     "name",
     [
+        "wave-build-workflow",
         "wave-project-overview",
         "wave-dataset-audit",
         "wave-train-yolo",
@@ -201,6 +206,7 @@ def test_every_skill_defines_context_stop_and_success_contract(name: str) -> Non
     loaded = SkillRegistry().load(
         name,
         available_tools={
+            "workflow_create",
             "project_overview",
             "dataset_audit",
             "training_prepare",

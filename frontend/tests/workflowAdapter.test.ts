@@ -95,4 +95,42 @@ describe("workflowAdapter", () => {
 
     expect(specToFlow(saved).edges).toEqual([]);
   });
+
+  it("derives parallel canvas branches from step selectors", () => {
+    const branched: WorkflowSpec = {
+      version: "1.0",
+      inputs: [{ type: "WorkflowImage", name: "image" }],
+      steps: [
+        {
+          type: "Detect",
+          name: "detect",
+          inputs: { image: "$inputs.image" },
+        },
+        {
+          type: "Boxes",
+          name: "boxes",
+          inputs: { predictions: "$steps.detect.predictions" },
+        },
+        {
+          type: "Labels",
+          name: "labels",
+          inputs: { predictions: "$steps.detect.predictions" },
+        },
+      ],
+      outputs: [
+        { type: "WorkflowImage", name: "boxes", selector: "$steps.boxes.image" },
+        { type: "WorkflowImage", name: "labels", selector: "$steps.labels.image" },
+      ],
+    };
+
+    const { edges } = specToFlow(branched);
+    const pairs = edges.map((edge) => `${edge.source}->${edge.target}`);
+
+    expect(pairs).toContain("$inputs->$steps.detect");
+    expect(pairs).toContain("$steps.detect->$steps.boxes");
+    expect(pairs).toContain("$steps.detect->$steps.labels");
+    expect(pairs).not.toContain("$steps.boxes->$steps.labels");
+    expect(pairs).toContain("$steps.boxes->$outputs");
+    expect(pairs).toContain("$steps.labels->$outputs");
+  });
 });

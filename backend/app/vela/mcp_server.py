@@ -198,6 +198,16 @@ def models_get(model_id: str) -> dict:
 
 @_tool_template.tool(
     description=(
+        "Create a Tier 1 editable Workflow draft from a validated registered-block "
+        "spec after an explicit user request. This does not run the workflow."
+    )
+)
+def workflow_create(spec: dict, name: str | None = None) -> dict:
+    return _invoke("workflow_create", spec=spec, name=name)
+
+
+@_tool_template.tool(
+    description=(
         "Prepare a Tier 2 persistent ONNX Runtime CPU service proposal. This "
         "never approves or creates the service by itself."
     )

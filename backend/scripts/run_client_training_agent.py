@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,6 +25,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TRAIN_SCRIPT = REPO_ROOT / "tools" / "wave_train.py"
 DATA_ROOT = REPO_ROOT / "backend" / "data" / "files" / "trainings"
+OFFLINE_POLICY_DIR = REPO_ROOT / "backend" / "scripts" / "client_offline_policy"
 STOPPED = threading.Event()
 
 
@@ -52,17 +54,44 @@ class LocalApi:
             if payload is not None
             else None
         )
-        request = urllib.request.Request(
-            self.base_url + path,
-            data=data,
-            method=method or ("POST" if data is not None else "GET"),
-            headers={
-                "Content-Type": "application/json",
-                "X-Agent-Token": self.agent_token,
-            },
-        )
-        with self.opener.open(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
+        for attempt in range(6):
+            request = urllib.request.Request(
+                self.base_url + path,
+                data=data,
+                method=method or ("POST" if data is not None else "GET"),
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Agent-Token": self.agent_token,
+                },
+            )
+            try:
+                with self.opener.open(request, timeout=30) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                if exc.code not in {429, 502, 503, 504} or attempt == 5:
+                    raise
+                retry_after = exc.headers.get("Retry-After")
+                delay = (
+                    float(retry_after)
+                    if retry_after and retry_after.isdigit()
+                    else min(2**attempt, 10)
+                )
+                time.sleep(delay)
+            except (OSError, urllib.error.URLError):
+                if attempt == 5:
+                    raise
+                time.sleep(min(2**attempt, 10))
+        raise RuntimeError("本机 API 请求重试耗尽")
+
+    def best_effort_json(
+        self,
+        path: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            return self.json(path, payload)
+        except (OSError, urllib.error.URLError):
+            return {}
 
     def download(self, path: str, destination: Path) -> None:
         request = urllib.request.Request(
@@ -232,18 +261,28 @@ def _run_job(
             training_python,
             device,
         )
-        api.json(
+        api.best_effort_json(
             f"/api/jobs/{job_id}/logs",
             {"line": f"[client-agent] 使用本机设备 {device} 启动训练"},
         )
         process_env = os.environ.copy()
+        existing_pythonpath = process_env.get("PYTHONPATH", "").strip()
         process_env.update(
             {
                 "HF_HUB_OFFLINE": "1",
                 "TRANSFORMERS_OFFLINE": "1",
                 "WANDB_DISABLED": "true",
+                "YOLO_OFFLINE": "true",
                 "ULTRALYTICS_OFFLINE": "true",
+                "COMET_MODE": "DISABLED",
+                "COMET_START_ONLINE": "0",
+                "CLEARML_OFFLINE_MODE": "1",
                 "PYTHONUTF8": "1",
+                "PYTHONPATH": os.pathsep.join(
+                    part
+                    for part in (str(OFFLINE_POLICY_DIR), existing_pythonpath)
+                    if part
+                ),
             }
         )
         process = subprocess.Popen(
@@ -257,17 +296,27 @@ def _run_job(
             errors="replace",
         )
         records: list[dict[str, Any]] = []
+        output_line_count = 0
         assert process.stdout is not None
         for raw_line in process.stdout:
             line = raw_line.rstrip()
             if not line:
                 continue
             print(line, flush=True)
-            api.json(f"/api/jobs/{job_id}/logs", {"line": line})
+            output_line_count += 1
             metric = _metrics(line)
+            should_report_log = (
+                output_line_count % 20 == 0
+                or metric is not None
+                or "epochs completed" in line
+                or "export success" in line
+                or line.startswith("[client-agent]")
+            )
+            if should_report_log:
+                api.best_effort_json(f"/api/jobs/{job_id}/logs", {"line": line})
             if metric:
                 records.append(metric)
-                api.json(f"/api/jobs/{job_id}/metrics", metric)
+                api.best_effort_json(f"/api/jobs/{job_id}/metrics", metric)
         exit_code = process.wait()
         final_metrics: dict[str, Any] = {
             "total_metrics_records": len(records),

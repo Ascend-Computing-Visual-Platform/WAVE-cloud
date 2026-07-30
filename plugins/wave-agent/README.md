@@ -33,15 +33,19 @@ validation alone does not prove that a WAVE backend or token is reachable.
 
 ## Skills
 
+- `$wave-build-workflow`
 - `$wave-project-overview`
 - `$wave-dataset-audit`
 - `$wave-train-yolo`
 - `$wave-monitor-training`
 - `$wave-publish-onnx`
 
-The read-only Skills call live WAVE services directly. Training and deployment
-Skills create proposals; only an authenticated user in the WAVE UI can approve
-them. External MCP clients have no approval tool.
+The workflow Skill asks only for architecture-changing information, provides
+scenario advice, and creates a validated editable DAG draft from registered
+blocks. Generated custom blocks contain non-executable configuration
+placeholders. The read-only Skills call live WAVE services directly. Training
+and deployment Skills create proposals; only an authenticated user in the WAVE
+UI can approve them. External MCP clients have no approval tool.
 
 Training preparation verifies the immutable version image snapshot and
 annotation readiness. ONNX publication verifies that the stored file can
@@ -51,5 +55,7 @@ actually be loaded by WAVE's CPU ONNX Runtime before a proposal is created.
 
 WAVE's current persisted ONNX service is a single-machine ONNX Runtime CPU
 service. Fake Provider and simulation modes create no paid cloud resources.
+An Agent-generated canvas is a draft and may still require a model, data source,
+ROI, threshold, or block handler configuration.
 PAI, Ascend lifecycle orchestration, and the generic Executor are not exposed
 as executable Skills.

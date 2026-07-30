@@ -42,6 +42,8 @@ type State = {
   runSelectedFile: File | null;
   runPreviewUrl: string | null;
   setWorkflow: (wf: WorkflowSpec) => void;
+  /** 应用 Agent 生成的未保存草稿，保留保存基线以支持 Save / Discard。 */
+  applyWorkflowDraft: (wf: WorkflowSpec) => void;
   /** 仅更新 outputs，不重建画布节点/连线（避免 Output 编辑时重置拓扑或 ghost 状态）。 */
   patchWorkflowOutputs: (outputs: WorkflowOutputField[]) => void;
   syncFromFlow: (nodes: Node<RFNodeData>[], edges: Edge[]) => void;
@@ -81,6 +83,10 @@ export const useWorkflowStore = create<State>((set, get) => ({
       savedSnapshot: captureWorkflowSnapshot(wf, nodes, edges),
     });
   },
+  applyWorkflowDraft: (wf) => {
+    const { nodes, edges } = specToFlow(wf);
+    set({ workflow: wf, nodes, edges });
+  },
   patchWorkflowOutputs: (outputs) => {
     const { workflow, nodes, edges } = get();
     const wf = { ...workflow, outputs };
@@ -97,7 +103,12 @@ export const useWorkflowStore = create<State>((set, get) => ({
     const outputs = semanticsChanged
       ? syncOutputsWithUpstreamGraph(nodes, edges, workflow.outputs ?? [])
       : workflow.outputs ?? [];
-    const nextWorkflow = flowToSpec(nodes, workflow.inputs ?? [], outputs);
+    const nextWorkflow = flowToSpec(
+      nodes,
+      workflow.inputs ?? [],
+      outputs,
+      workflow.metadata,
+    );
     set({ nodes, edges, workflow: nextWorkflow });
   },
   setFlowNodes: (nodes) => set({ nodes }),
@@ -134,5 +145,7 @@ export function useWorkflowDirty(): boolean {
 export function getWorkflowSnapshot() {
   const { workflow, nodes, edges } = useWorkflowStore.getState();
   const outputs = syncOutputsWithUpstreamGraph(nodes, edges, workflow.outputs ?? []);
-  return flowToSpec(nodes, workflow.inputs ?? [], outputs) ?? workflow;
+  return (
+    flowToSpec(nodes, workflow.inputs ?? [], outputs, workflow.metadata) ?? workflow
+  );
 }
