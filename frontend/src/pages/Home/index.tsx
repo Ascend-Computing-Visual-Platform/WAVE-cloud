@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { IS_WAVE_CLIENT } from "@/brand";
 import { isCopilotAvailable } from "@/api/copilotHealth";
 import { useCopilotSend } from "@/hooks/useCopilotSend";
 import { getSessionUsername } from "@/lib/sessionUser";
@@ -11,10 +12,13 @@ export function HomePage() {
   const navigate = useNavigate();
   const username = getSessionUsername();
   const [input, setInput] = useState("");
-  const [copilotOk, setCopilotOk] = useState<boolean | null>(null);
+  const [copilotOk, setCopilotOk] = useState<boolean | null>(
+    IS_WAVE_CLIENT ? false : null,
+  );
   const { busy, error, startConversation } = useCopilotSend();
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     let cancelled = false;
     void (async () => {
       const ok = await isCopilotAvailable();
@@ -34,7 +38,9 @@ export function HomePage() {
 
   const copilotDisabled = copilotOk === false;
   const copilotError = copilotOk === false
-      ? "WAVE Agent 未启用。请设置 VELA_ENABLED=true；系统 LLM 未配置时仍可使用受控降级能力。"
+    ? IS_WAVE_CLIENT
+      ? "WAVE Client 离线隐私模式已禁用在线 Agent，请从项目页使用本机训练、测试和部署功能。"
+      : "WAVE Agent 未启用。请设置 VELA_ENABLED=true；系统 LLM 未配置时仍可使用受控降级能力。"
     : null;
 
   return (
