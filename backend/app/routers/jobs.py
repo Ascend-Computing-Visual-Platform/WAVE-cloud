@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -354,7 +355,7 @@ def download_agent_dataset(
         get_settings(),
         enforce_transfer_limits=False,
     )
-    archive_path = prepared.archive_path
+    archive_path = Path(prepared.archive_path)
     return FileResponse(
         archive_path,
         media_type="application/zip",

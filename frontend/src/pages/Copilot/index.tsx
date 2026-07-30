@@ -215,7 +215,11 @@ export function CopilotPage() {
   }
 
   function onAnswer(answer: string) {
-    void resolveApproval(true, answer);
+    if (session?.pending_action?.tool_name === "ask_human") {
+      void resolveApproval(true, answer);
+      return;
+    }
+    void onSend(answer);
   }
 
   function changeWorkspace(next: string) {

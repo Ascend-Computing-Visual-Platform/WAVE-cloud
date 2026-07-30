@@ -43,6 +43,75 @@ export function buildAutoConnectedEdges(nodes: Node<RFNodeData>[]): Edge[] {
   return edges;
 }
 
+type WorkflowReference = { kind: "steps" | "inputs"; name: string };
+
+function collectWorkflowReferences(value: unknown): WorkflowReference[] {
+  const references: WorkflowReference[] = [];
+  const visit = (current: unknown) => {
+    if (typeof current === "string") {
+      for (const match of current.matchAll(/\$(steps|inputs)\.([A-Za-z0-9_-]+)/g)) {
+        references.push({
+          kind: match[1] as WorkflowReference["kind"],
+          name: match[2]!,
+        });
+      }
+    } else if (Array.isArray(current)) {
+      current.forEach(visit);
+    } else if (current && typeof current === "object") {
+      Object.values(current).forEach(visit);
+    }
+  };
+  visit(value);
+  return references;
+}
+
+function buildDependencyEdges(
+  spec: WorkflowSpec,
+  stepNodeIds: Map<string, string>,
+): Edge[] {
+  const edges: Edge[] = [];
+  const seen = new Set<string>();
+  const outgoing = new Set<string>();
+  const push = (source: string, target: string) => {
+    const signature = `${source}->${target}`;
+    if (seen.has(signature)) return;
+    seen.add(signature);
+    outgoing.add(source);
+    edges.push({ id: `e-dep-${source}-${target}`, source, target });
+  };
+
+  spec.steps.forEach((step, index) => {
+    const target = stepNodeIds.get(step.name);
+    if (!target) return;
+    const references = collectWorkflowReferences(step.inputs);
+    const validSources = references.flatMap((reference) => {
+      if (reference.kind === "inputs") return [INPUT_ID];
+      const source = stepNodeIds.get(reference.name);
+      return source ? [source] : [];
+    });
+    if (validSources.length) {
+      validSources.forEach((source) => push(source, target));
+    } else {
+      const previous = index > 0 ? stepNodeIds.get(spec.steps[index - 1]!.name) : null;
+      push(previous ?? INPUT_ID, target);
+    }
+  });
+
+  const outputSources = collectWorkflowReferences(spec.outputs).flatMap((reference) => {
+    if (reference.kind === "inputs") return [INPUT_ID];
+    const source = stepNodeIds.get(reference.name);
+    return source ? [source] : [];
+  });
+  if (outputSources.length) {
+    outputSources.forEach((source) => push(source, OUTPUT_ID));
+  } else {
+    for (const nodeId of stepNodeIds.values()) {
+      if (!outgoing.has(nodeId)) push(nodeId, OUTPUT_ID);
+    }
+  }
+  return edges;
+}
+
 export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edges: Edge[] } {
   const pos = spec._positions;
   const uiNodes = spec.metadata?.ui?.nodes;
@@ -71,6 +140,7 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
     },
   ];
   const edges: Edge[] = [];
+  const stepNodeIds = new Map<string, string>();
   const hasSteps = (spec.steps?.length ?? 0) > 0;
   if (!hasSteps) {
     nodes.push({
@@ -101,14 +171,9 @@ export function specToFlow(spec: WorkflowSpec): { nodes: Node<RFNodeData>[]; edg
           outputs: step.outputs,
         },
       });
-      const prev =
-        i === 0
-          ? INPUT_ID
-          : nodes[nodes.length - 2]!.id;
-      edges.push({ id: `e-${prev}-${id}`, source: prev, target: id });
+      stepNodeIds.set(step.name, id);
     });
-    const last = nodes[nodes.length - 1]!.id;
-    edges.push({ id: `e-${last}-out`, source: last, target: OUTPUT_ID });
+    edges.push(...buildDependencyEdges(spec, stepNodeIds));
   }
 
   const restoredEdges = Array.isArray(uiEdges)
@@ -132,6 +197,7 @@ export function flowToSpec(
   nodes: Node<RFNodeData>[],
   existingInputs: WorkflowSpec["inputs"] = DEFAULT_WORKFLOW_INPUTS,
   existingOutputs: WorkflowSpec["outputs"] = [],
+  existingMetadata?: WorkflowSpec["metadata"],
 ): WorkflowSpec {
   const stepNodes = nodes.filter(
     (n) => isWorkflowStepNode(n) && n.id !== INPUT_ID && n.id !== OUTPUT_ID,
@@ -166,6 +232,7 @@ export function flowToSpec(
     /** Outputs 仅由 Outputs 节点 UI 维护；画布 sync 时保留已有列表。 */
     outputs: existingOutputs,
     _positions: positions,
+    ...(existingMetadata ? { metadata: existingMetadata } : {}),
   };
 }
 

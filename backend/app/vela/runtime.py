@@ -29,6 +29,10 @@ from app.services.agent_gateway import (
     AgentPrincipal,
     AgentToolGateway,
 )
+from app.services.workflow_assistant import (
+    build_workflow_assistant_reply,
+    is_workflow_choice_answer,
+)
 from app.vela.llm import VelaLlmClient, VelaLlmError, resolve_llm_config
 from app.vela.redaction import redact, safe_error_message
 from app.vela.skills import (
@@ -76,6 +80,29 @@ def _add_message(
     db.add(message)
     db.flush()
     return message
+
+
+def _message_history(db: Session, session_id: str) -> list[dict[str, Any]]:
+    rows = list(
+        db.execute(
+            select(CopilotMessage)
+            .where(CopilotMessage.session_id == session_id)
+            .order_by(CopilotMessage.created_at.asc(), CopilotMessage.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    history: list[dict[str, Any]] = []
+    for row in rows[-16:]:
+        try:
+            content = json.loads(row.content_json)
+        except (json.JSONDecodeError, TypeError):
+            content = {}
+        item = {"role": row.role, "content": content.get("text", "")}
+        if isinstance(content.get("interaction"), dict):
+            item["interaction"] = content["interaction"]
+        history.append(item)
+    return history
 
 
 def _visible_workspaces(db: Session, user_id: int) -> list[Workspace]:
@@ -334,7 +361,7 @@ class WaveAgentRuntime:
         self.llm_unavailable_reason = (
             None
             if config.configured
-            else ("系统 LLM 未配置，当前使用确定性只读/受控降级模式。")
+            else ("系统 LLM 未配置，当前使用确定性受控草稿/只读降级模式。")
         )
 
     def _select(self, prompt: str) -> tuple[SkillMetadata | None, bool, str | None]:
@@ -368,15 +395,22 @@ class WaveAgentRuntime:
     ) -> TurnResult:
         clean_prompt = prompt.strip()
         _add_message(db, session.id, "user", {"text": clean_prompt})
+        history = _message_history(db, session.id)
         events: list[dict[str, Any]] = []
         selected_name: str | None = None
         selected_degraded = False
         try:
-            selected, degraded, degraded_reason = self._select(clean_prompt)
+            if is_workflow_choice_answer(clean_prompt, history):
+                selected = self.registry.get_metadata("wave-build-workflow")
+                degraded = self.llm_client is None
+                degraded_reason = self.llm_unavailable_reason if degraded else None
+            else:
+                selected, degraded, degraded_reason = self._select(clean_prompt)
             if selected is None:
                 text = (
                     "我没有找到唯一匹配的 WAVE Skill。你可以明确使用 "
-                    "`$wave-project-overview`、`$wave-dataset-audit`、"
+                    "`$wave-build-workflow`、`$wave-project-overview`、"
+                    "`$wave-dataset-audit`、"
                     "`$wave-train-yolo`、`$wave-monitor-training` 或 "
                     "`$wave-publish-onnx`。"
                 )
@@ -397,6 +431,7 @@ class WaveAgentRuntime:
             loaded = self.registry.load(
                 selected.name,
                 available_tools={
+                    "workflow_create",
                     "project_overview",
                     "dataset_audit",
                     "training_prepare",
@@ -419,8 +454,26 @@ class WaveAgentRuntime:
             )
             workspace = _workspace_for_session(db, user, session)
             project = _project_for_session(
-                db, user, session, workspace, clean_prompt, required=True
+                db,
+                user,
+                session,
+                workspace,
+                clean_prompt,
+                required=selected.name != "wave-build-workflow",
             )
+            if selected.name == "wave-build-workflow":
+                return self._run_workflow_turn(
+                    db=db,
+                    user=user,
+                    session=session,
+                    workspace=workspace,
+                    project=project,
+                    prompt=clean_prompt,
+                    history=history,
+                    degraded=degraded,
+                    degraded_reason=degraded_reason,
+                    events=events,
+                )
             assert project is not None
             principal = AgentPrincipal(
                 user_id=user.id,
@@ -541,6 +594,140 @@ class WaveAgentRuntime:
                 [{"type": "error", "message": str(exc)}],
                 content,
             )
+
+    def _run_workflow_turn(
+        self,
+        *,
+        db: Session,
+        user: User,
+        session: CopilotSession,
+        workspace: Workspace,
+        project: Project | None,
+        prompt: str,
+        history: list[dict[str, Any]],
+        degraded: bool,
+        degraded_reason: str | None,
+        events: list[dict[str, Any]],
+    ) -> TurnResult:
+        gateway = AgentToolGateway(db)
+        principal = AgentPrincipal(
+            user_id=user.id,
+            workspace_id=workspace.id,
+            project_id=project.id if project else None,
+            session_id=session.id,
+            skill_name="wave-build-workflow",
+            source="builtin",
+            scopes=ALL_AGENT_SCOPES,
+        )
+        capabilities: dict[str, Any] = {
+            "workspace": {"id": workspace.id, "name": workspace.display_name},
+            "project_selected": project is not None,
+        }
+        invoked_tools: list[dict[str, str]] = []
+        if project is not None:
+            overview = gateway.invoke(
+                "project_overview", principal, project_id=project.id
+            )
+            capabilities["project"] = {
+                "id": project.id,
+                "name": project.name,
+                "dataset_count": len(overview.get("datasets") or []),
+                "model_count": len(overview.get("models") or []),
+                "missing_steps": overview.get("missing_steps") or [],
+            }
+            invoked_tools.append({"name": "project_overview", "status": "succeeded"})
+            events.append(
+                {
+                    "type": "tool_result",
+                    "tool": "project_overview",
+                    "result": redact(capabilities["project"]),
+                }
+            )
+
+        assistant_result = build_workflow_assistant_reply(
+            prompt,
+            history=history,
+            capabilities=capabilities,
+        )
+        interaction = assistant_result.get("interaction")
+        if isinstance(interaction, dict):
+            content = {
+                "text": assistant_result["reply"],
+                "skill": "wave-build-workflow",
+                "degraded_mode": degraded,
+                "degraded_reason": degraded_reason if degraded else None,
+                "tools": invoked_tools,
+                "interaction": interaction,
+                "recommendations": assistant_result.get("recommendations") or [],
+            }
+            _add_message(db, session.id, "assistant", content)
+            session.status = "active"
+            db.commit()
+            events.extend(
+                [
+                    {"type": "question", "interaction": interaction},
+                    {"type": "assistant_message", "content": content},
+                ]
+            )
+            return TurnResult(
+                "needs_input",
+                "wave-build-workflow",
+                degraded,
+                events,
+                content,
+            )
+
+        spec = assistant_result.get("updatedWorkflow")
+        if not isinstance(spec, dict):
+            raise RuntimeContextError("工作流助手没有生成有效草稿，请补充使用场景。")
+        scenario = str((spec.get("metadata") or {}).get("scenario") or "vision")
+        events.append({"type": "tool_started", "tool": "workflow_create"})
+        created = gateway.invoke(
+            "workflow_create",
+            principal,
+            spec=spec,
+            name=f"Agent {scenario} Workflow",
+        )
+        invoked_tools.append({"name": "workflow_create", "status": "succeeded"})
+        events.append(
+            {
+                "type": "tool_result",
+                "tool": "workflow_create",
+                "result": {
+                    "id": created["id"],
+                    "url_slug": created["url_slug"],
+                    "step_count": created["step_count"],
+                    "draft": True,
+                },
+            }
+        )
+        content = {
+            "text": assistant_result["reply"],
+            "skill": "wave-build-workflow",
+            "degraded_mode": degraded,
+            "degraded_reason": degraded_reason if degraded else None,
+            "tools": invoked_tools,
+            "recommendations": assistant_result.get("recommendations") or [],
+            "resources": [
+                {
+                    "kind": "workflow",
+                    "id": str(created["id"]),
+                    "label": "打开工作流草稿",
+                    "url": created["resource_url"],
+                }
+            ],
+        }
+        _add_message(db, session.id, "assistant", content)
+        session.status = "active"
+        db.commit()
+        events.append({"type": "assistant_message", "content": content})
+        return TurnResult(
+            "completed",
+            "wave-build-workflow",
+            degraded,
+            events,
+            content,
+        )
 
     @staticmethod
     def _should_fetch_training_logs(prompt: str, status_result: dict[str, Any]) -> bool:

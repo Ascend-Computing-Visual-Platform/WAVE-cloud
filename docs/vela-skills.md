@@ -19,15 +19,29 @@ frontmatter 的 `name` 和 `description`。启动索引不加载正文；选中�
 
 目录缺失、frontmatter 无效、Skill 未知或依赖工具缺失都会返回明确错误。
 
-## 第一批 Skills
+## 当前 Skills
 
 | Skill | 主要工具 | 风险与停止条件 |
 |---|---|---|
+| `wave-build-workflow` | `project_overview`, `workflow_create` | Tier 1；只生成可编辑草稿，架构变量不明时给出结构化选择 |
 | `wave-project-overview` | `project_overview` | Tier 0；项目不唯一时询问 |
 | `wave-dataset-audit` | `dataset_audit` | Tier 0；只报告现有数据可计算指标 |
 | `wave-train-yolo` | `training_prepare`, `proposals_get` | Tier 2；批准前不创建 Job/算力 |
 | `wave-monitor-training` | `training_status`, `training_logs` | Tier 0；日志最多返回有界 tail |
 | `wave-publish-onnx` | `models_get`, `deployment_prepare`, `deployment_status` | Tier 2；仅支持可访问的 ONNX |
+
+### 场景化工作流
+
+先读取当前项目可见能力，再识别用户业务场景。只有输入类型、任务类型等
+会改变 DAG 结构的信息不明确时，才返回带影响说明和推荐项的选择卡片。
+信息充分后，Agent 使用编辑器已注册块构建完整依赖图，并生成初始分层
+坐标；画布按 `$inputs.*`、`$steps.*` 和 outputs selector 恢复真实分支，
+不会把所有步骤强制串成直线。
+
+回复同时给出场景化采集、指标、阈值和联调建议，并列出仍需配置的模型、
+数据源、ROI 和处理器。自定义 Python 块只允许
+`generated_code_execution: false` 的配置占位符。生成结果是可编辑草稿；
+真实训练和部署继续走服务端 proposal 与人工审批。
 
 ### 项目概览
 

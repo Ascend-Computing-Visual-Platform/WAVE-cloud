@@ -16,27 +16,27 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import MarketplaceAsset, SavedWorkflow, User
+from app.db_models import Dataset, MarketplaceAsset, ModelFile, SavedWorkflow, User
 from app.dependencies import get_current_user
+from app.services.workflow_assistant import (
+    EMPTY_SPEC,
+    build_workflow_assistant_reply,
+)
 
 router = APIRouter()
 
-DEFAULT_SPEC: dict[str, Any] = {
-    "version": "1.0",
-    "inputs": [{"type": "WorkflowImage", "name": "image"}],
-    "steps": [],
-    "outputs": [],
-}
+DEFAULT_SPEC: dict[str, Any] = EMPTY_SPEC
 
 
 class ChatRequest(BaseModel):
     message: str
     workflow: dict[str, Any] | None = None
+    history: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class WorkflowSave(BaseModel):
@@ -115,24 +115,29 @@ def create_workflow(
 
 
 @router.post("/chat")
-async def workflow_chat(
+def workflow_chat(
     body: ChatRequest,
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    """智能工作流对话 — 使用 LLM 或规则引擎构建工作流。"""
+    """场景化工作流对话：澄清关键变量或生成经过校验的 DAG 草稿。"""
     wf = body.workflow or DEFAULT_SPEC
     msg = body.message.strip()
-
-    # 尝试使用 LLM 构建
-    try:
-        result = await _build_workflow_with_llm(msg, wf)
-        if result is not None:
-            return {"ok": True, "data": result}
-    except Exception:
-        pass  # LLM 不可用时降级到规则引擎
-
-    # 降级：规则引擎
-    result = _build_workflow_with_rules(msg, wf)
+    model_count = len(
+        db.scalars(select(ModelFile.id).where(ModelFile.owner_id == user.id)).all()
+    )
+    dataset_count = len(
+        db.scalars(select(Dataset.id).where(Dataset.owner_id == user.id)).all()
+    )
+    result = build_workflow_assistant_reply(
+        msg,
+        wf,
+        history=body.history[-12:],
+        capabilities={
+            "registered_models": model_count,
+            "available_datasets": dataset_count,
+        },
+    )
     return {"ok": True, "data": result}
 
 
