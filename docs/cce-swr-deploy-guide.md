@@ -1,487 +1,566 @@
-# CCE / SWR 低成本部署操作记录
+﻿# CCE / SWR / OBS 云端测试接手指南
 
-本文记录 WAVE-cloud 在华为云 CCE 上的测试部署流程，适合测试和部署工程师按步骤恢复环境、更新代码、验证服务状态。当前目标是低成本测试，不默认开启公网业务入口。
+这份文档给**已经能本地开发、但不负责测试部署**的同学使用。它不是从零购买 CCE、OBS、SWR 的教程，而是说明：在项目已有云端测试环境的前提下，如何把自己的代码更新到云端、如何验证系统、如何临时开放外部访问，以及不用时如何收尾省钱。
 
-## 当前部署结构
+当前项目的云端测试链路是：本地构建镜像 -> 推送到华为云 SWR -> CCE 拉取新镜像并运行 -> 数据集文件保存到 OBS -> 需要外部访问时临时绑定 EIP。
+
+## 一、先知道现有环境长什么样
 
 ```text
-本地 WSL / Windows
-  | build Docker image
-  | docker login / push
+本地电脑 / WSL
+  |
+  | 构建并推送 Docker 镜像
   v
-华为云 SWR 镜像仓库
-  | CCE 节点拉取镜像
+SWR 镜像仓库
+  |
+  | CCE 拉取镜像
   v
-CCE 集群 acvp-cloud-cce
-  namespace: acvp-cloud
-    - backend Deployment
-    - frontend Deployment
-    - backend-service ClusterIP:5000
-    - frontend-service ClusterIP:5173
-    - ConfigMap: 非敏感配置
-    - Secret: AK/SK/JWT 等敏感配置
-OBS 桶 example-bucket
-  - 存放数据集上传文件
+CCE 集群 / namespace: acvp-cloud
+  |
+  +-- backend Deployment  -> backend-service:5000
+  +-- frontend Deployment -> frontend-service:5173
+  +-- backend Service
+  +-- frontend Service
+  +-- ConfigMap           -> 非敏感配置
+  +-- Secret              -> 密钥、测试账号、OBS AK/SK
+  |
+  | 数据集上传
+  v
+OBS 桶
 ```
 
-## 关键结论
+几个东西的作用：
 
-- CCE 控制台显示 `frontend` / `backend` 为 `运行中 1/1`，说明 Pod 已正常运行。
-- CloudShell 报 `localhost:8080 refused` 时，不是 CCE 挂了，而是当前 CloudShell 没有 kubeconfig。
-- WSL 报 `context deadline exceeded` 时，多半是本地网络无法访问 CCE API Server 公网地址。
-- 推镜像时报 `Authenticate Error - Get user token error`，说明 SWR 登录失效，需要重新生成并执行登录命令。
-- 省钱测试阶段不需要 ELB / Ingress / EIP，优先用 `kubectl port-forward` 临时访问。
+- **本地电脑 / WSL**：写代码、跑本地测试、构建镜像、推送镜像。
+- **SWR**：华为云镜像仓库，保存后端和前端镜像。
+- **CCE**：运行后端和前端容器的 Kubernetes 集群。
+- **CloudShell**：华为云网页里的命令行，适合执行 `kubectl` 管理 CCE。
+- **OBS**：保存项目上传的数据集文件。
+- **EIP**：临时公网入口，只在需要别人访问或演示时开启，不用时释放。
 
-## 给本地开发者的首次配置路线
+## 二、接手前需要拿到的信息
 
-如果以前只在本地用 `docker compose up --build` 开发，需要先理解本地和云端的分工：
+接手云端测试的人不需要重新建 CCE、OBS、SWR，但要确认这些信息：
 
 ```text
-本地 WSL / Windows
-  - 改代码
-  - 本地测试
-  - 构建 Docker 镜像
-  - 推送镜像到 SWR
-
-华为云 SWR
-  - 保存镜像
-  - 供 CCE 节点拉取
-
-华为云 CCE / CloudShell
-  - 创建命名空间、ConfigMap、Secret
-  - 创建 Deployment / Service
-  - 重启应用、查看 Pod、验证服务
+CCE 集群名：已有集群
+命名空间：acvp-cloud
+SWR 区域：cn-east-3
+SWR 组织：acvp-cloud
+后端镜像：swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-backend:<tag>
+前端镜像：swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-frontend:<tag>
+OBS 桶访问域名：https://example-bucket.obs.cn-east-3.myhuaweicloud.com
+测试账号：由 Secret 中 SHARED_TEST_USERNAME / SHARED_TEST_PASSWORD 控制
 ```
 
-第一次从纯本地开发切到云端测试时，按这个顺序做：
-
-1. 在本地确认 Docker 能正常构建项目。
-2. 在华为云创建或确认 OBS 测试桶，例如 `example-bucket`。
-3. 在 SWR 创建组织，例如 `acvp-cloud`。
-4. 在本地 WSL 执行 SWR 登录命令。
-5. 在本地 WSL 构建并推送 backend / frontend 镜像。
-6. 在 CCE 控制台创建低成本测试集群和 1 个工作节点。
-7. 在 CloudShell 配置 kubeconfig。
-8. 在 CloudShell 创建 `acvp-cloud` 命名空间。
-9. 在 CloudShell 创建 ConfigMap 和 Secret。
-10. 在 CloudShell 应用 `k8s/` YAML 或手动创建 Deployment / Service。
-11. 用 `kubectl get pods -n acvp-cloud` 确认前后端为 `1/1 Running`。
-12. 用集群内 curl 或临时端口转发验证服务。
-
-日常更新代码时，不需要重新创建 CCE 集群、OBS 桶、SWR 组织、命名空间、ConfigMap 和 Secret。通常只需要：
+敏感信息不要写进普通文档和 Git：
 
 ```text
-本地 build + push 新镜像
-CloudShell rollout restart
-CloudShell 查看 Pod 和服务状态
+HW_AK
+HW_SK
+JWT_SECRET
+CREDENTIAL_ENCRYPTION_KEY
+SHARED_TEST_PASSWORD
 ```
 
-## 终端分工
+注意：`HW_AK`、`HW_SK`、`OBS_URL` 必须是一套。也就是这个 AK/SK 对应的 IAM 用户必须有访问当前 OBS 桶的权限。
 
-不要把所有命令都放在同一个地方执行。当前低成本测试环境建议这样分：
+## 三、日常接手测试流程
 
-| 操作 | 在哪里执行 | 原因 |
-|---|---|---|
-| `docker buildx build --push` | 本地 WSL | 本地有代码和 Docker Desktop |
-| `docker login swr...` | 本地 WSL | 推送镜像前需要登录 SWR |
-| `kubectl get pods` | CloudShell | CloudShell 更稳定地访问 CCE |
-| `kubectl patch/scale/rollout` | CloudShell | 这些命令直接操作 CCE 集群 |
-| 修改 `.env` 本地联调 | 本地 WSL / VS Code | 只影响本地 Docker 或本地后端 |
-| 修改 ConfigMap / Secret | CloudShell 或 CCE 控制台 | 影响云端 Pod |
+### 1. 本地确认代码可用
 
-如果 CloudShell 休眠后 `kubectl` 报 `localhost:8080 refused`，先按第 1 节恢复 kubeconfig。
-## 1. CloudShell 唤醒后的 kubectl 恢复
+在本地先做最基本确认，再上云：
 
-CloudShell 是临时环境，休眠或重新打开后可能丢失 `~/.kube/config`。先检查：
+```bash
+docker compose up --build
+```
+
+本地访问：
+
+```text
+前端：http://127.0.0.1:5173
+后端健康检查：http://127.0.0.1:5000/health
+```
+
+如果只是改文档，不需要上云。如果改了后端、前端、依赖、Dockerfile、环境变量读取逻辑，就需要重新走镜像更新流程。
+
+### 2. 登录 SWR
+
+在华为云控制台进入：
+
+```text
+容器镜像服务 SWR -> 我的镜像 -> 客户端上传 -> 生成登录指令
+```
+
+把生成的 `docker login ...` 命令复制到本地 WSL 执行。
+
+如果推送时报：
+
+```text
+Authenticate Error - Get user token error
+```
+
+说明 SWR 登录过期或登录命令不对，重新生成登录指令再登录。
+
+### 3. 给本次更新起一个镜像标签
+
+不要长期只用 `dev`，否则容易看不出来云端到底跑的是哪次代码。建议每次更新用清晰标签：
+
+```text
+obs-fix-v1
+workflow-dataset-v2
+login-config-v1
+20260801-backend
+20260801-frontend
+```
+
+下面命令里的 `<新标签>` 替换成你自己的标签。
+
+### 4. 构建并推送后端镜像
+
+在项目根目录执行：
+
+```bash
+docker buildx build --provenance=false --sbom=false \
+  -f backend/Dockerfile \
+  -t swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-backend:<新标签> \
+  --push .
+```
+
+### 5. 构建并推送前端镜像
+
+```bash
+docker buildx build --provenance=false --sbom=false \
+  -f frontend/Dockerfile \
+  -t swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-frontend:<新标签> \
+  --push .
+```
+
+`--provenance=false --sbom=false` 是为了避免 SWR 在部分场景下报 `Invalid image, fail to parse manifest.json`。
+
+## 四、把新镜像更新到 CCE
+
+这一步推荐在华为云 **CloudShell** 里执行。
+
+### 1. 确认 CloudShell 已连接 CCE
 
 ```bash
 kubectl config current-context
 kubectl get nodes
+kubectl get pods -n acvp-cloud
 ```
 
-如果看到：
+正常时能看到节点和 `backend`、`frontend` Pod。
+
+如果报：
 
 ```text
 The connection to the server localhost:8080 was refused
 ```
 
-说明 `kubectl` 没有加载 CCE 配置。处理方法：
-
-1. 打开华为云 CCE 控制台。
-2. 进入集群 `acvp-cloud-cce`。
-3. 进入 `集群访问配置` 或 `命令行工具 / kubectl 配置`。
-4. 选择 `内网访问`，复制完整 kubeconfig YAML。
-5. 在 CloudShell 执行：
-
-```bash
-mkdir -p ~/.kube
-nano ~/.kube/config
-```
-
-把完整 YAML 粘贴进去，不要直接把 YAML 当命令运行。
-
-保存 nano：
+说明当前 CloudShell 没有正确的 kubeconfig。回到 CCE 集群页面，打开 kubectl 配置，重新保存到 CloudShell 的：
 
 ```text
-Ctrl + O
-Enter
-Ctrl + X
+~/.kube/config
 ```
 
-然后设置权限并验证：
+如果本地 WSL 报 `context deadline exceeded`，优先换 CloudShell 操作。
+
+### 2. 更新后端
 
 ```bash
-chmod 600 ~/.kube/config
-kubectl config current-context
-kubectl get nodes
-kubectl get pods -n acvp-cloud
-```
+kubectl set image deployment/backend \
+  backend=swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-backend:<新标签> \
+  -n acvp-cloud
 
-正常结果示例：
-
-```text
-CloudShell
-NAME            STATUS   ROLES    AGE   VERSION
-192.168.0.248   Ready    <none>   4d    v1.35.3-r0-35.0.8
-
-NAME                         READY   STATUS    RESTARTS   AGE
-backend-xxxxxxxxxx-xxxxx     1/1     Running   0          1h
-frontend-xxxxxxxxxx-xxxxx    1/1     Running   0          1h
-```
-
-## 2. 本地 WSL 访问 CCE 的说明
-
-本地 WSL 的 `kubectl` 如果连接：
-
-```text
-https://123.60.xxx.xxx:5443
-```
-
-并报：
-
-```text
-context deadline exceeded
-```
-
-通常是本地网络无法访问 CCE API Server。可选处理：
-
-- 继续在 CloudShell 操作 CCE，最简单。
-- 临时开启 CCE API Server 公网访问，并下载公网 kubeconfig 到 WSL。
-- 用完后关闭公网访问，减少安全风险。
-
-注意这里的公网访问是 `kubectl` 管理集群用的 API Server 公网访问，不等于业务前端对外公网访问。
-
-## 3. SWR 登录方法
-
-本地推镜像前必须登录 SWR。登录失效时会出现：
-
-```text
-failed to fetch oauth token: denied: Authenticate Error - Get user token error
-```
-
-重新登录方法：
-
-1. 打开华为云 `容器镜像服务 SWR`。
-2. 进入 `我的镜像`。
-3. 点击 `客户端上传`。
-4. 点击或复制 `生成登录指令`。
-5. 在本地 WSL 执行控制台生成的命令。
-
-命令格式通常类似：
-
-```bash
-docker login -u <区域/账号信息> -p <临时登录密码或Token> swr.cn-east-3.myhuaweicloud.com
-```
-
-看到以下输出才算成功：
-
-```text
-Login Succeeded
-```
-
-不要把 SWR 登录密码、AK、SK 写入仓库文档或提交记录。
-
-## 4. 更新代码后的镜像构建与推送
-
-在本地仓库根目录执行。当前项目使用前后端两个镜像：
-
-```bash
-docker buildx build --provenance=false --sbom=false \
-  -f backend/Dockerfile \
-  -t swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-backend:dev \
-  --push .
-```
-
-```bash
-docker buildx build --provenance=false --sbom=false \
-  -f frontend/Dockerfile \
-  -t swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-frontend:dev \
-  --push .
-```
-
-如果只是第一次构建或依赖变更，等待时间会比较长；如果多数步骤显示 `CACHED`，说明复用了缓存。
-
-## 5. 在 CCE 中重启应用
-
-镜像推送成功后，在已配置好 kubeconfig 的 CloudShell 里执行：
-
-```bash
-kubectl rollout restart deployment backend -n acvp-cloud
-kubectl rollout restart deployment frontend -n acvp-cloud
-```
-
-观察滚动更新：
-
-```bash
-kubectl get pods -n acvp-cloud
 kubectl rollout status deployment/backend -n acvp-cloud
+```
+
+确认当前后端镜像：
+
+```bash
+kubectl get deployment backend -n acvp-cloud \
+  -o jsonpath='{.spec.template.spec.containers[0].image}'
+echo
+```
+
+### 3. 更新前端
+
+```bash
+kubectl set image deployment/frontend \
+  frontend=swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-frontend:<新标签> \
+  -n acvp-cloud
+
 kubectl rollout status deployment/frontend -n acvp-cloud
 ```
 
-目标状态：
-
-```text
-backend   1/1 Running
-frontend  1/1 Running
-```
-
-如果出现 `ImagePullBackOff`，优先检查：
-
-- 镜像是否成功 push 到 SWR。
-- Deployment 里的镜像地址是否写对。
-- CCE 镜像拉取密钥是否存在，例如 `default-secret`。
-- SWR 组织名、镜像名、tag 是否一致。
-
-如果出现 `CrashLoopBackOff`，优先查看日志：
+确认当前前端镜像：
 
 ```bash
-kubectl logs -n acvp-cloud deployment/backend --tail=200
-kubectl logs -n acvp-cloud deployment/frontend --tail=200
+kubectl get deployment frontend -n acvp-cloud \
+  -o jsonpath='{.spec.template.spec.containers[0].image}'
+echo
 ```
 
-## 6. 服务连通性验证
+### 4. 单节点 Pending 的处理
 
-查看服务：
-
-```bash
-kubectl get svc -n acvp-cloud
-```
-
-低成本测试版通常应看到：
-
-```text
-backend-service    ClusterIP   ...   5000/TCP
-frontend-service   ClusterIP   ...   5173/TCP
-```
-
-在集群内部测试后端：
-
-```bash
-kubectl run curl-test -n acvp-cloud --rm -it \
-  --image=curlimages/curl \
-  --restart=Never -- \
-  curl http://backend-service:5000/health
-```
-
-期望返回：
-
-```json
-{"ok":true}
-```
-
-## 7. 临时访问前端
-
-省钱测试阶段不配公网 ELB 时，可以使用端口转发。
-
-在 CloudShell 或本地可连 CCE 的终端执行：
-
-```bash
-kubectl port-forward -n acvp-cloud svc/frontend-service 5173:5173
-```
-
-然后访问：
-
-```text
-http://127.0.0.1:5173
-```
-
-后端也可以临时转发：
-
-```bash
-kubectl port-forward -n acvp-cloud svc/backend-service 5000:5000
-```
-
-访问：
-
-```text
-http://127.0.0.1:5000/health
-```
-
-CloudShell 的端口转发只适合临时验证。真正让团队外部访问时，再配置 ELB 或 Ingress。
-
-## 可选：让前端临时支持外部公网访问
-
-低成本测试默认不开放公网。如果确实需要让别人从浏览器访问，可以临时使用 `EIP + NodePort`，测试完成后及时解绑并释放 EIP。
-
-基本链路是：
-
-```text
-浏览器
-  -> EIP 公网 IP
-  -> CCE 工作节点
-  -> NodePort 端口
-  -> frontend-service
-  -> frontend Pod
-```
-
-操作要点：
-
-1. 给 CCE 工作节点绑定一个按需 EIP。
-2. 把 `frontend-service` 改成 `NodePort`，例如暴露 `30191`。
-3. 给节点安全组入方向放通 `TCP 30191`。
-4. 浏览器访问 `http://<EIP>:30191`。
-
-示例命令：
-
-```bash
-kubectl patch svc frontend-service -n acvp-cloud -p '{"spec":{"type":"NodePort","ports":[{"port":5173,"targetPort":5173,"protocol":"TCP","nodePort":30191}]}}'
-kubectl get svc -n acvp-cloud
-```
-
-如果看到：
-
-```text
-frontend-service   NodePort   ...   5173:30191/TCP
-```
-
-说明 Service 已经暴露节点端口。此时还必须在华为云安全组里放通 `30191/TCP`。
-
-常见误区：
-
-- 只访问 `http://<EIP>` 会走 80 端口，当前服务不会响应。
-- 只买 EIP 不够，还要绑定到节点或 ELB。
-- `frontend-service` 如果仍是 `ClusterIP`，外部不能通过节点端口访问。
-- 测试完成后要解绑并释放 EIP，否则会继续计费。
-
-如果以后要给团队长期访问，应优先改为 `ELB / Ingress / HTTPS`，不要长期使用裸 NodePort。
-
-## 单节点集群的更新策略
-
-当前省钱版 CCE 通常只有 1 个工作节点。默认 `RollingUpdate` 会先创建新 Pod，再删除旧 Pod；节点资源不够时，新 Pod 会 `Pending`，事件里会看到：
+当前测试集群通常只有一个节点。如果更新时新旧 Pod 同时占资源，可能出现：
 
 ```text
 0/1 nodes are available: 1 Insufficient cpu
 ```
 
-测试环境可以把 Deployment 更新策略改成 `Recreate`：先停旧 Pod，再起新 Pod。这样会短暂停服，但更适合低配单节点。
-
-在 CloudShell 执行：
+可以把 Deployment 更新策略改成 `Recreate`，意思是：更新时先停旧容器，再启动新容器，省资源，但中间会短暂不可用。
 
 ```bash
-kubectl patch deployment backend -n acvp-cloud --type='json' -p='[
-  {"op":"replace","path":"/spec/strategy","value":{"type":"Recreate"}}
-]'
+kubectl patch deployment backend -n acvp-cloud --type='json' \
+  -p='[{"op":"replace","path":"/spec/strategy","value":{"type":"Recreate"}}]'
 
-kubectl patch deployment frontend -n acvp-cloud --type='json' -p='[
-  {"op":"replace","path":"/spec/strategy","value":{"type":"Recreate"}}
-]'
+kubectl patch deployment frontend -n acvp-cloud --type='json' \
+  -p='[{"op":"replace","path":"/spec/strategy","value":{"type":"Recreate"}}]'
 ```
 
-如果只是临时处理一次资源不足，也可以先缩容再恢复：
+## 五、验证云端系统是否正常
+
+### 1. 看 Pod
 
 ```bash
-kubectl scale deployment backend -n acvp-cloud --replicas=0
-kubectl scale deployment frontend -n acvp-cloud --replicas=0
-kubectl scale deployment backend -n acvp-cloud --replicas=1
-kubectl scale deployment frontend -n acvp-cloud --replicas=1
+kubectl get pods -n acvp-cloud
 ```
-## 8. ConfigMap 和 Secret 配置
 
-非敏感配置放 ConfigMap：
+正常状态类似：
+
+```text
+backend-xxx    1/1   Running
+frontend-xxx   1/1   Running
+```
+
+### 2. 看 Service
 
 ```bash
-kubectl create configmap acvp-cloud-config \
-  -n acvp-cloud \
-  --from-literal=OBS_URL="https://example-bucket.obs.cn-east-3.myhuaweicloud.com" \
-  --from-literal=CORS_ORIGINS='["*"]' \
-  --from-literal=LOG_LEVEL="INFO" \
-  --from-literal=HUAWEI_IAM_DEMO="true" \
-  --dry-run=client -o yaml | kubectl apply -f -
+kubectl get svc -n acvp-cloud
 ```
 
-敏感配置放 Secret：
+常见结果：
+
+```text
+backend-service    ClusterIP   ...   5000/TCP
+frontend-service   NodePort    ...   5173:30191/TCP
+```
+
+其中 `30191` 是 NodePort，外部访问时会用到。
+
+### 3. 在集群内部测后端
 
 ```bash
-kubectl create secret generic acvp-cloud-secret \
-  -n acvp-cloud \
-  --from-literal=HW_AK="替换为测试 IAM 用户 AK" \
-  --from-literal=HW_SK="替换为测试 IAM 用户 SK" \
-  --from-literal=JWT_SECRET="替换为长随机字符串" \
-  --dry-run=client -o yaml | kubectl apply -f -
+kubectl run curl-test -n acvp-cloud --rm -it \
+  --image=curlimages/curl --restart=Never -- \
+  curl http://backend-service:5000/health
 ```
 
-配置变更后重启后端：
+看到下面结果说明后端正常：
+
+```json
+{"ok": true}
+```
+
+### 4. 登录测试
+
+如果前端能打开，但 `tester` 登录失败，优先检查后端是否读取到了 Secret：
+
+```bash
+kubectl get secret acvp-cloud-secret -n acvp-cloud \
+  -o jsonpath='{.data.SHARED_TEST_USERNAME}' | base64 -d
+echo
+
+kubectl get secret acvp-cloud-secret -n acvp-cloud \
+  -o jsonpath='{.data.SHARED_TEST_PASSWORD}' | base64 -d
+echo
+```
+
+再确认后端 Deployment 引用了 ConfigMap 和 Secret：
+
+```bash
+kubectl get deployment backend -n acvp-cloud -o yaml | grep -A 8 envFrom
+```
+
+如果刚改过 Secret，需要重启后端：
 
 ```bash
 kubectl rollout restart deployment backend -n acvp-cloud
 kubectl rollout status deployment/backend -n acvp-cloud
 ```
 
-## 9. 不用时如何省钱
+## 六、修改云端配置时怎么做
 
-只停应用 Pod：
+### 1. 改非敏感配置：ConfigMap
+
+例如改 OBS 地址、CORS、日志级别，用 ConfigMap。
+
+CloudShell 如果没有仓库文件，可以直接建临时文件：
+
+```bash
+mkdir -p ~/k8s
+
+cat > ~/k8s/configmap.yaml <<'EOF'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: acvp-cloud-config
+  namespace: acvp-cloud
+data:
+  OBS_URL: "https://example-bucket.obs.cn-east-3.myhuaweicloud.com"
+  CORS_ORIGINS: '["*"]'
+  LOG_LEVEL: "INFO"
+  HUAWEI_IAM_DEMO: "true"
+EOF
+
+kubectl apply -f ~/k8s/configmap.yaml
+```
+
+改完后重启会读取配置的服务。通常后端需要重启：
+
+```bash
+kubectl rollout restart deployment backend -n acvp-cloud
+```
+
+### 2. 改敏感配置：Secret
+
+例如测试账号密码、JWT、AK/SK、加密密钥，用 Secret。
+
+```bash
+mkdir -p ~/k8s
+
+cat > ~/k8s/secret.yaml <<'EOF'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: acvp-cloud-secret
+  namespace: acvp-cloud
+type: Opaque
+stringData:
+  JWT_SECRET: "<长期保留的 JWT 密钥>"
+  SHARED_TEST_USERNAME: "tester"
+  SHARED_TEST_PASSWORD: "<测试账号密码>"
+  SHARED_TEST_DISPLAY_NAME: "共享测试账号"
+  CREDENTIAL_ENCRYPTION_KEY: "<长期保留的加密密钥>"
+  HW_AK: "<OBS 对应 IAM 用户 AK>"
+  HW_SK: "<OBS 对应 IAM 用户 SK>"
+EOF
+
+kubectl apply -f ~/k8s/secret.yaml
+kubectl rollout restart deployment backend -n acvp-cloud
+```
+
+不要把真实 `secret.yaml` 提交到 Git。
+
+## 七、外部访问怎么开
+
+临时外部访问推荐用：
+
+```text
+EIP + CCE 节点 + frontend NodePort
+```
+
+### 1. 确认前端 NodePort
+
+```bash
+kubectl get svc frontend-service -n acvp-cloud
+```
+
+如果看到：
+
+```text
+5173:30191/TCP
+```
+
+外部访问端口就是 `30191`。
+
+### 2. 购买并绑定 EIP
+
+华为云控制台进入：
+
+```text
+网络控制台 -> 弹性公网 IP -> 购买弹性公网 IP
+```
+
+测试阶段建议：
+
+```text
+计费模式：按需计费
+线路：全动态 BGP
+公网带宽：按流量计费
+带宽大小：够测试即可，例如 5 Mbit/s
+```
+
+购买后绑定到 CCE 节点对应的云服务器。
+
+### 3. 配安全组规则
+
+进入节点关联的安全组，添加入方向规则：
+
+```text
+协议：TCP
+端口：前端 NodePort，例如 30191
+源地址：临时测试可用 0.0.0.0/0，正式或长期使用应限制为指定 IP
+```
+
+然后浏览器访问：
+
+```text
+http://<EIP>:<NodePort>
+```
+
+例如：
+
+```text
+http://203.0.113.10:30191
+```
+
+## 八、不同更新场景怎么选
+
+### 只改后端代码
+
+```text
+本地测试 -> 构建后端镜像 -> 推 SWR -> kubectl set image backend -> 验证 /health 和页面功能
+```
+
+### 只改前端代码
+
+```text
+本地测试 -> 构建前端镜像 -> 推 SWR -> kubectl set image frontend -> 刷新页面验证
+```
+
+### 前后端都改
+
+```text
+本地测试 -> 分别构建后端/前端镜像 -> 都推 SWR -> 先更新后端再更新前端 -> 验证完整流程
+```
+
+### 只改 OBS 地址、测试账号、AK/SK
+
+```text
+改 ConfigMap 或 Secret -> kubectl apply -> rollout restart backend -> 验证登录和上传
+```
+
+### 只开外部访问
+
+```text
+确认 Pod 正常 -> 购买/绑定 EIP -> 放通 NodePort -> 浏览器访问
+```
+
+不需要重新构建镜像。
+
+## 九、不用时怎么省钱
+
+临时测试结束后，建议按这个顺序收尾：
+
+### 1. 关闭工作负载
+
+如果短时间不用系统：
 
 ```bash
 kubectl scale deployment backend -n acvp-cloud --replicas=0
 kubectl scale deployment frontend -n acvp-cloud --replicas=0
 ```
 
-恢复应用 Pod：
+恢复时：
 
 ```bash
 kubectl scale deployment backend -n acvp-cloud --replicas=1
 kubectl scale deployment frontend -n acvp-cloud --replicas=1
 ```
 
-注意：缩容 Deployment 只停止应用容器，不会停止 CCE 节点、云硬盘、OBS、ELB、EIP、NAT 等资源计费。
+### 2. 解绑并释放 EIP
 
-长时间不用时，应在华为云控制台检查并处理：
-
-- CCE 工作节点是否仍在计费。
-- 是否存在 ELB / EIP / NAT。
-- 是否存在运行中的 ModelArts 训练任务。
-- EVS 云硬盘和 OBS 是否仍保留数据。
-
-测试阶段尽量避免长期保留公网 ELB、EIP、NAT。
-
-## 10. 快速排错表
-
-| 现象 | 含义 | 处理 |
-|---|---|---|
-| `localhost:8080 refused` | 当前终端没有 kubeconfig | 重新把 CCE kubeconfig 写入 `~/.kube/config` |
-| `context deadline exceeded` | 本地到 CCE API Server 网络不通 | 用 CloudShell，或临时开启 API Server 公网访问 |
-| `ImagePullBackOff` | CCE 拉不到镜像 | 检查 SWR 镜像、tag、拉取密钥 |
-| `Authenticate Error - Get user token error` | SWR 登录过期或错误 | 重新在 SWR 控制台生成登录命令并执行 |
-| `CrashLoopBackOff` | 容器启动后崩溃 | 查看 `kubectl logs`，重点看环境变量、数据库、OBS 配置 |
-| `frontend/backend Running 1/1` | Pod 正常运行 | 继续测 Service 和接口 |
-| OBS 有文件但页面失败 | 后端上传成功但预览/预签名失败 | 看后端日志和 OBS URL/AK/SK 配置 |
-
-## 11. 日常操作顺序
-
-CloudShell 唤醒：
+EIP 不用时要处理，否则会继续产生费用：
 
 ```text
-检查 current-context -> 如丢失则重写 kubeconfig -> get nodes -> get pods
+网络控制台 -> 弹性公网 IP -> 找到当前 EIP -> 解绑 -> 释放
 ```
 
-代码更新：
+如果只是暂时不用公网，但后面还要继续测试，也至少先解绑或确认费用策略。
+
+### 3. 不建议随便删这些
+
+不要随便删除：
 
 ```text
-本地修改代码 -> docker login SWR -> buildx push backend/frontend -> rollout restart -> get pods -> curl /health
+CCE 集群
+SWR 组织
+OBS 桶
+Secret / ConfigMap
 ```
 
-配置更新：
+除非确认所有人都不用。测试同学日常一般只需要停工作负载、释放 EIP。
 
-```text
-更新 ConfigMap/Secret -> rollout restart backend -> 查看日志 -> 验证接口
+## 十、常见问题
+
+### 1. CloudShell 里 `k8s/configmap.yaml does not exist`
+
+说明 CloudShell 当前目录没有项目仓库文件。可以用本文的 `cat > ~/k8s/configmap.yaml` 方式临时创建，也可以把仓库克隆到 CloudShell。
+
+如果已经 `cd ~/k8s`，就执行：
+
+```bash
+kubectl apply -f configmap.yaml
+```
+
+不要再写 `k8s/configmap.yaml`。
+
+### 2. 云端还是旧代码
+
+按顺序检查：
+
+```bash
+kubectl get deployment backend -n acvp-cloud -o jsonpath='{.spec.template.spec.containers[0].image}'
+echo
+kubectl get deployment frontend -n acvp-cloud -o jsonpath='{.spec.template.spec.containers[0].image}'
+echo
+```
+
+如果还是旧 tag，说明没有 `kubectl set image` 成功。
+
+如果 tag 是新的但页面像旧的，可能是浏览器缓存，先强制刷新，或确认前端镜像是否真的重新构建并推送成功。
+
+### 3. Pod 是 Pending
+
+看事件：
+
+```bash
+kubectl describe pod <pod-name> -n acvp-cloud
+```
+
+如果是 `Insufficient cpu`，通常是单节点资源不够，可以使用 `Recreate` 策略，或先手动缩容旧 Pod。
+
+### 4. Pod 是 ImagePullBackOff
+
+通常是镜像地址、tag、SWR 权限或镜像拉取密钥问题。检查：
+
+```bash
+kubectl describe pod <pod-name> -n acvp-cloud
+```
+
+确认镜像是否存在于 SWR，Deployment 中的镜像地址是否写对。
+
+### 5. OBS 上传后页面显示失败
+
+先确认 OBS 桶里是否已经有文件。如果 OBS 有文件但页面失败，多半是后端预签名、返回格式或前端显示链路问题。查看后端日志：
+
+```bash
+kubectl logs deployment/backend -n acvp-cloud --tail=200
+```
+
+### 6. 本地 WSL 不能连 CCE
+
+如果本地执行 `kubectl get nodes` 报超时，但 CloudShell 正常，说明本地访问 CCE API 网络不通。测试部署优先使用 CloudShell，不必纠结本地 kubectl。
+
+## 十一、日常最快检查命令
+
+```bash
+kubectl get pods -n acvp-cloud
+kubectl get svc -n acvp-cloud
+kubectl get deployment backend -n acvp-cloud -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
+kubectl get deployment frontend -n acvp-cloud -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
+kubectl run curl-test -n acvp-cloud --rm -it --image=curlimages/curl --restart=Never -- curl http://backend-service:5000/health
 ```
