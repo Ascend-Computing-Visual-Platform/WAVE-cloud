@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -47,8 +50,19 @@ def create_pipeline_job(
     body: TaskSpec,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> dict:
     require_local_compute_provider(body.compute.provider)
+    normalized_key = _normalize_idempotency_key(idempotency_key)
+    request_fingerprint = _task_spec_fingerprint(body)
+    deterministic_job_id = (
+        _idempotent_job_id(user.id, normalized_key) if normalized_key else None
+    )
+    if deterministic_job_id:
+        existing = db.get(TrainingJob, deterministic_job_id)
+        if existing:
+            return _idempotent_replay(existing, body, request_fingerprint, user.id)
+
     preview = build_pipeline_preview(body)
     command = build_dry_run_command(body)
     provider = body.compute.provider
@@ -73,7 +87,22 @@ def create_pipeline_job(
         if version:
             wave_project_id = wave_project_id or version.project_id
 
+    config = {
+        "source": "train_studio",
+        "task_spec": body.model_dump(mode="json"),
+        "pipeline_preview": preview.model_dump(mode="json"),
+        "dry_run": command.model_dump(mode="json"),
+        "submit_result": None,
+        "warnings": warnings,
+    }
+    if normalized_key:
+        config["idempotency"] = {
+            "key_hash": hashlib.sha256(normalized_key.encode("utf-8")).hexdigest(),
+            "request_fingerprint": request_fingerprint,
+        }
+
     job = TrainingJob(
+        id=deterministic_job_id,
         owner_id=user.id,
         name=job_name,
         mode=mode,
@@ -83,32 +112,97 @@ def create_pipeline_job(
         db_meta_version="meta-1",
         wave_project_id=wave_project_id,
         wave_version_id=wave_version_id,
-        config_json=json.dumps(
-            {
-                "source": "train_studio",
-                "task_spec": body.model_dump(mode="json"),
-                "pipeline_preview": preview.model_dump(mode="json"),
-                "dry_run": command.model_dump(mode="json"),
-                "submit_result": None,
-                "warnings": warnings,
-            },
-            ensure_ascii=False,
-        ),
+        config_json=json.dumps(config, ensure_ascii=False),
     )
     db.add(job)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if not deterministic_job_id:
+            raise
+        existing = db.get(TrainingJob, deterministic_job_id)
+        if not existing:
+            raise
+        return _idempotent_replay(existing, body, request_fingerprint, user.id)
     db.refresh(job)
+    return _job_creation_response(
+        job, preview.model_dump(), command.model_dump(), warnings, False
+    )
+
+
+def _job_creation_response(
+    job: TrainingJob,
+    pipeline: dict,
+    dry_run: dict,
+    warnings: list[str],
+    idempotent_replay: bool,
+) -> dict:
     return {
         "ok": True,
         "data": {
             "job": jobs_service.job_to_dict(job),
-            "pipeline": preview.model_dump(),
-            "dry_run": command.model_dump(),
+            "pipeline": pipeline,
+            "dry_run": dry_run,
             "warnings": warnings,
             "remote_job_id": None,
             "accelerator": None,
+            "idempotent_replay": idempotent_replay,
         },
     }
+
+
+def _normalize_idempotency_key(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip()
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", normalized):
+        raise HTTPException(
+            status_code=422,
+            detail="Idempotency-Key 必须为 8 至 128 位安全字符",
+        )
+    return normalized
+
+
+def _task_spec_fingerprint(body: TaskSpec) -> str:
+    canonical = json.dumps(
+        body.model_dump(mode="json"),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _idempotent_job_id(user_id: int, key: str) -> str:
+    digest = hashlib.sha256(f"{user_id}:{key}".encode("utf-8")).hexdigest()
+    return f"mobile-{digest[:48]}"
+
+
+def _idempotent_replay(
+    job: TrainingJob,
+    body: TaskSpec,
+    request_fingerprint: str,
+    user_id: int,
+) -> dict:
+    if job.owner_id != user_id:
+        raise HTTPException(status_code=404, detail="训练任务不存在")
+    try:
+        config = json.loads(job.config_json or "{}")
+    except json.JSONDecodeError:
+        config = {}
+    stored_fingerprint = (config.get("idempotency") or {}).get("request_fingerprint")
+    if stored_fingerprint != request_fingerprint:
+        raise HTTPException(
+            status_code=409,
+            detail="同一 Idempotency-Key 已用于不同训练参数",
+        )
+    preview = (
+        config.get("pipeline_preview") or build_pipeline_preview(body).model_dump()
+    )
+    command = config.get("dry_run") or build_dry_run_command(body).model_dump()
+    warnings = config.get("warnings") or _pipeline_job_warnings(body)
+    return _job_creation_response(job, preview, command, warnings, True)
 
 
 def _job_name(task_spec: TaskSpec) -> str:
