@@ -19,7 +19,8 @@
 | 原生客户端 | [Ascend-Computing-Visual-Platform/WAVE-app](https://github.com/Ascend-Computing-Visual-Platform/WAVE-app)（HarmonyOS 工程与验证文档） |
 | 训练与发布 | [train-studio.md](train-studio.md)、[model-serving.md](model-serving.md) |
 | 云与集成 | [cloud-compute-integration.md](cloud-compute-integration.md)、[modelarts-live-operations.md](modelarts-live-operations.md)、[backend-b-cloud.md](backend-b-cloud.md)、[integrations.md](integrations.md) |
-| 配置与网络 | [configuration.md](configuration.md)、[deploy-network.md](deploy-network.md) |
+| 配置与网络 | [configuration.md](configuration.md)、[deploy-network.md](deploy-network.md)、[production-readiness.md](production-readiness.md) |
+| 华为云网站部署 | [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md) |
 | 其他产品能力 | [marketplace-community.md](marketplace-community.md)、[tenant-tiers.md](tenant-tiers.md) |
 | 工程证据 | [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md)、[workflows-block-source-index.md](workflows-block-source-index.md)、[members.md](members.md) |
 

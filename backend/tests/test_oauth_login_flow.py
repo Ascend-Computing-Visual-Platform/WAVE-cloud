@@ -90,15 +90,117 @@ def test_login_callbacks_and_test_account_have_production_guards() -> None:
             wave_production=True,
             auth_test_login_enabled=True,
             huawei_iam_demo=False,
+            JWT_SECRET="x" * 64,
+            database_url="postgresql+psycopg://wave:password@db/wave",
+            cors_origins=["https://wave.example.com"],
             oauth_web_callback_uri="https://web.example/auth/callback",
+            github_client_id=None,
+            github_client_secret=None,
+            github_redirect_uri=None,
+            wechat_app_id=None,
+            wechat_app_secret=None,
+            wechat_redirect_uri=None,
+            huawei_consumer_client_id=None,
+            huawei_consumer_client_secret=None,
+            huawei_consumer_redirect_uri=None,
         )
 
     with pytest.raises(ValueError, match="必须使用 HTTPS"):
         Settings(
             wave_production=True,
             huawei_iam_demo=False,
+            JWT_SECRET="x" * 64,
+            database_url="postgresql+psycopg://wave:password@db/wave",
+            cors_origins=["https://wave.example.com"],
             oauth_web_callback_uri="http://web.example/auth/callback",
+            github_client_id=None,
+            github_client_secret=None,
+            github_redirect_uri=None,
+            wechat_app_id=None,
+            wechat_app_secret=None,
+            wechat_redirect_uri=None,
+            huawei_consumer_client_id=None,
+            huawei_consumer_client_secret=None,
+            huawei_consumer_redirect_uri=None,
         )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"JWT_SECRET": "short"}, "JWT_SECRET"),
+        ({"database_url": "sqlite:///data/app.db"}, "DATABASE_URL"),
+        ({"cors_origins": ["*"]}, "CORS_ORIGINS"),
+        ({"cors_origins": ["http://wave.example.com"]}, "HTTPS"),
+        (
+            {
+                "github_client_id": "client-id",
+                "github_client_secret": None,
+                "github_redirect_uri": "https://wave.example.com/api/v1/auth/oauth/github/callback",
+            },
+            "GitHub OAuth 配置必须完整",
+        ),
+        (
+            {
+                "wechat_mobile_app_id": "mobile-app-id",
+                "wechat_mobile_app_secret": None,
+            },
+            "WeChat Mobile OAuth 配置必须完整",
+        ),
+    ],
+)
+def test_production_rejects_unsafe_runtime_config(
+    overrides: dict[str, object], message: str
+) -> None:
+    values: dict[str, object] = {
+        "wave_production": True,
+        "huawei_iam_demo": False,
+        "auth_test_login_enabled": False,
+        "JWT_SECRET": "x" * 64,
+        "database_url": "postgresql+psycopg://wave:password@db/wave",
+        "cors_origins": ["https://wave.example.com"],
+        "oauth_web_callback_uri": "https://wave.example.com/auth/callback",
+        "github_client_id": None,
+        "github_client_secret": None,
+        "github_redirect_uri": None,
+        "wechat_app_id": None,
+        "wechat_app_secret": None,
+        "wechat_redirect_uri": None,
+        "huawei_consumer_client_id": None,
+        "huawei_consumer_client_secret": None,
+        "huawei_consumer_redirect_uri": None,
+        "wechat_mobile_app_id": None,
+        "wechat_mobile_app_secret": None,
+    }
+    values.update(overrides)
+    with pytest.raises(ValueError, match=message):
+        Settings(**values)
+
+
+def test_production_accepts_complete_github_and_huawei_cloud_config() -> None:
+    settings = Settings(
+        wave_production=True,
+        huawei_iam_demo=False,
+        auth_test_login_enabled=False,
+        JWT_SECRET="x" * 64,
+        database_url="postgresql+psycopg://wave:password@rds.internal/wave",
+        cors_origins=["https://wave.example.com"],
+        oauth_web_callback_uri="https://wave.example.com/auth/callback",
+        github_client_id="github-client-id",
+        github_client_secret="github-client-secret",
+        github_redirect_uri=(
+            "https://wave.example.com/api/v1/auth/oauth/github/callback"
+        ),
+        wechat_app_id=None,
+        wechat_app_secret=None,
+        wechat_redirect_uri=None,
+        wechat_mobile_app_id=None,
+        wechat_mobile_app_secret=None,
+        huawei_consumer_client_id=None,
+        huawei_consumer_client_secret=None,
+        huawei_consumer_redirect_uri=None,
+    )
+    assert settings.wave_production is True
 
 
 def test_web_oauth_state_callback_and_one_time_grant(

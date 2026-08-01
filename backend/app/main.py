@@ -14,7 +14,6 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from app.middleware import LocalOnlyPolicyMiddleware, RateLimitMiddleware
 from sqlalchemy import text
 
@@ -50,6 +49,7 @@ from app.logging import (
     set_request_context,
     clear_request_context,
 )
+from app.spa_static import SPAStaticFiles
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
     activity,
@@ -598,7 +598,7 @@ def health() -> dict:
 _static_dir = os.path.join(os.path.dirname(__file__), "..", "static", "dist")
 logger.info(f"Static dir: {_static_dir} exists={os.path.isdir(_static_dir)}")
 if os.path.isdir(_static_dir):
-    app.mount("/", StaticFiles(directory=_static_dir, html=True), name="static")
+    app.mount("/", SPAStaticFiles(directory=_static_dir, html=True), name="static")
 else:
     logger.warning(f"Static directory not found: {_static_dir}")
 

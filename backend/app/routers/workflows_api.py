@@ -585,6 +585,7 @@ def publish_workflow(
         "spec": spec,
     }
     if asset:
+        asset.kind = "workflow"
         asset.title = row.name
         asset.summary = f"WAVE 低代码视觉工作流，共 {step_count} 个步骤。"
         asset.description = "由 WAVE 工作流编辑器发布，可在资源市场查看和复用。"
@@ -593,7 +594,7 @@ def publish_workflow(
     else:
         asset = MarketplaceAsset(
             owner_id=user.id,
-            kind="config",
+            kind="workflow",
             title=row.name,
             summary=f"WAVE 低代码视觉工作流，共 {step_count} 个步骤。",
             description="由 WAVE 工作流编辑器发布，可在资源市场查看和复用。",

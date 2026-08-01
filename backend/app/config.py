@@ -373,8 +373,62 @@ class Settings(BaseSettings):
             raise ValueError("生产环境禁止启用 AUTH_TEST_LOGIN_ENABLED")
         if self.huawei_iam_demo:
             raise ValueError("生产环境禁止启用 HUAWEI_IAM_DEMO")
+        normalized_jwt_secret = self.jwt_secret.strip().lower()
+        if (
+            len(self.jwt_secret.strip()) < 32
+            or normalized_jwt_secret.startswith("change-me")
+            or normalized_jwt_secret.startswith("replace-")
+            or self.jwt_secret == "change-me-in-production-use-long-random"
+        ):
+            raise ValueError("生产环境 JWT_SECRET 必须为至少 32 字符的随机密钥")
+        if not self.database_url.strip() or self.database_url.lower().startswith(
+            "sqlite"
+        ):
+            raise ValueError("生产环境 DATABASE_URL 必须使用 RDS/GaussDB 等外部数据库")
+        if not self.cors_origins or any(
+            origin.strip() == "*" for origin in self.cors_origins
+        ):
+            raise ValueError("生产环境 CORS_ORIGINS 禁止使用通配符")
+        if any(
+            not origin.strip().lower().startswith("https://")
+            for origin in self.cors_origins
+        ):
+            raise ValueError("生产环境 CORS_ORIGINS 必须全部使用 HTTPS")
         if not self.oauth_web_callback_uri.lower().startswith("https://"):
             raise ValueError("生产环境 OAUTH_WEB_CALLBACK_URI 必须使用 HTTPS")
+        provider_configs = (
+            (
+                "GitHub",
+                self.github_client_id,
+                self.github_client_secret,
+                self.github_redirect_uri,
+            ),
+            (
+                "WeChat",
+                self.wechat_app_id,
+                self.wechat_app_secret,
+                self.wechat_redirect_uri,
+            ),
+            (
+                "Huawei Consumer",
+                self.huawei_consumer_client_id,
+                self.huawei_consumer_client_secret,
+                self.huawei_consumer_redirect_uri,
+            ),
+        )
+        for name, client_id, client_secret, redirect_uri in provider_configs:
+            configured = tuple(
+                bool(value and value.strip())
+                for value in (client_id, client_secret, redirect_uri)
+            )
+            if any(configured) and not all(configured):
+                raise ValueError(f"生产环境 {name} OAuth 配置必须完整")
+        wechat_mobile_configured = tuple(
+            bool(value and value.strip())
+            for value in (self.wechat_mobile_app_id, self.wechat_mobile_app_secret)
+        )
+        if any(wechat_mobile_configured) and not all(wechat_mobile_configured):
+            raise ValueError("生产环境 WeChat Mobile OAuth 配置必须完整")
         provider_callbacks = (
             self.github_redirect_uri,
             self.wechat_redirect_uri,

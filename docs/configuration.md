@@ -234,3 +234,4 @@ VELA_MCP_ALLOWED_ORIGINS=["http://127.0.0.1:*","http://localhost:*"]
 3. readiness 只报告缺失项，不能返回 secret 值。
 4. 模拟/preview/live 必须显式区分，真实计费开关默认关闭。
 5. 配置模板不是生产验收；生产清单见 [production-readiness.md](production-readiness.md)。
+6. 华为云网站部署变量模板见 `deploy/huawei-cloud/.env.runtime.example`，目标拓扑见 [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md)。

@@ -1,6 +1,7 @@
 .env
 .env.local
 .env.*.local
+deploy/huawei-cloud/.env.runtime
 __pycache__/
 *.pyc
 node_modules/
