@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -87,6 +88,12 @@ class Settings(BaseSettings):
     password_max_failed_attempts: int = 5  # 锁定阈值
     password_lockout_minutes: int = 15  # 锁定时间
 
+    # Explicitly enabled passwordless test account for integration builds.
+    # Keep disabled on every public/production deployment.
+    auth_test_login_enabled: bool = False
+    auth_test_username: str = "wave_test"
+    auth_test_display_name: str = "WAVE 测试账号"
+
     # Database connection pool (PostgreSQL/MySQL)
     database_pool_size: int = 10
     database_max_overflow: int = 20
@@ -134,11 +141,22 @@ class Settings(BaseSettings):
     wechat_app_id: str | None = None
     wechat_app_secret: str | None = None
     wechat_redirect_uri: str | None = None
+    # WeChat Open Platform reviewed HarmonyOS/mobile application.
+    # Mobile and website applications normally have different AppIDs.
+    wechat_mobile_app_id: str | None = None
+    wechat_mobile_app_secret: str | None = None
 
     # Huawei Consumer Account (optional)
     huawei_consumer_client_id: str | None = None
     huawei_consumer_client_secret: str | None = None
     huawei_consumer_redirect_uri: str | None = None
+
+    # OAuth completion targets. Provider redirect URIs above must point to
+    # /api/v1/auth/oauth/<provider>/callback on this backend.
+    oauth_web_callback_uri: str = "http://localhost:5173/auth/callback"
+    oauth_app_callback_uri: str = "waveapp://oauth/callback"
+    oauth_flow_expire_minutes: int = 10
+    oauth_grant_expire_seconds: int = 90
 
     # CodeArts Repo API (optional)
     codearts_base_url: str | None = (
@@ -325,13 +343,48 @@ class Settings(BaseSettings):
         self.github_client_secret = None
         self.wechat_app_id = None
         self.wechat_app_secret = None
+        self.wechat_mobile_app_id = None
+        self.wechat_mobile_app_secret = None
         self.huawei_consumer_client_id = None
         self.huawei_consumer_client_secret = None
+        self.auth_test_login_enabled = False
         self.codearts_base_url = None
         self.codearts_token = None
         self.agent_enabled = False
         self.vela_enabled = False
         self.copilot_enabled = False
+        return self
+
+    @model_validator(mode="after")
+    def validate_login_safety(self) -> "Settings":
+        app_callback = urlparse(self.oauth_app_callback_uri)
+        if (
+            app_callback.scheme.lower() != "waveapp"
+            or app_callback.netloc.lower() != "oauth"
+            or app_callback.path != "/callback"
+            or app_callback.params
+            or app_callback.query
+            or app_callback.fragment
+        ):
+            raise ValueError("OAUTH_APP_CALLBACK_URI 必须为 waveapp://oauth/callback")
+        if not self.wave_production:
+            return self
+        if self.auth_test_login_enabled:
+            raise ValueError("生产环境禁止启用 AUTH_TEST_LOGIN_ENABLED")
+        if self.huawei_iam_demo:
+            raise ValueError("生产环境禁止启用 HUAWEI_IAM_DEMO")
+        if not self.oauth_web_callback_uri.lower().startswith("https://"):
+            raise ValueError("生产环境 OAUTH_WEB_CALLBACK_URI 必须使用 HTTPS")
+        provider_callbacks = (
+            self.github_redirect_uri,
+            self.wechat_redirect_uri,
+            self.huawei_consumer_redirect_uri,
+        )
+        if any(
+            callback and not callback.lower().startswith("https://")
+            for callback in provider_callbacks
+        ):
+            raise ValueError("生产环境 Provider OAuth 回调必须使用 HTTPS")
         return self
 
     def copilot_checkpoint_path(self) -> str:

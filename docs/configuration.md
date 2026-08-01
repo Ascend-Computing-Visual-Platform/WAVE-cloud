@@ -75,7 +75,23 @@ OBS 配置不完整时回退本地文件。生产多实例必须使用共享存�
 
 ## OAuth / OIDC 与 CodeArts
 
-后端支持通用 OIDC，以及 GitHub、微信和华为消费者账号相关 client 配置；CodeArts 使用 `CODEARTS_BASE_URL` / `CODEARTS_TOKEN`。详细行为见 [integrations.md](integrations.md)。所有 client secret 和 token 仅在服务端配置。
+后端支持通用 OIDC，以及 GitHub、微信和华为 Account Kit 授权码登录；CodeArts 使用 `CODEARTS_BASE_URL` / `CODEARTS_TOKEN`。详细行为见 [integrations.md](integrations.md)。所有 client secret 和 Provider token 仅在服务端配置。
+
+三方平台登记的回调必须指向后端，而不是前端：
+
+```dotenv
+GITHUB_REDIRECT_URI=https://api.wave.example.com/api/v1/auth/oauth/github/callback
+WECHAT_REDIRECT_URI=https://api.wave.example.com/api/v1/auth/oauth/wechat/callback
+HUAWEI_CONSUMER_REDIRECT_URI=https://api.wave.example.com/api/v1/auth/oauth/huawei-consumer/callback
+OAUTH_WEB_CALLBACK_URI=https://wave.example.com/auth/callback
+OAUTH_APP_CALLBACK_URI=waveapp://oauth/callback
+WECHAT_MOBILE_APP_ID=<reviewed HarmonyOS mobile application AppID>
+WECHAT_MOBILE_APP_SECRET=<server-side secret>
+```
+
+`AUTH_TEST_LOGIN_ENABLED` 默认关闭。它开启后允许任何能访问 API 的人进入固定测试账号，只能用于隔离的联调环境。`WAVE_PRODUCTION=true` 时后端会拒绝启动测试账号或 IAM demo，并强制 Web/Provider OAuth 回调使用 HTTPS。
+
+HarmonyOS 微信登录必须使用微信开放平台中审核通过的移动应用及其 Bundle ID、Identifier 和签名配置。`WECHAT_MOBILE_APP_SECRET` 只配置在后端；App 通过 `/auth/wechat/native/authorize` 获取公开 AppID 和一次性 state，OpenSDK 返回的 code 再交给后端交换。
 
 ## AutoDL
 
