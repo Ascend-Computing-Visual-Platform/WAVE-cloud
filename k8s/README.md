@@ -1,140 +1,84 @@
-# WAVE-cloud 华为云 CCE 低成本测试部署
+﻿# Kubernetes Manifests
 
-> 本目录只保存 Kubernetes 配置样例，不作为新人教程主入口。日常部署、从本地开发切换到 CCE 测试、CloudShell 唤醒后 kubeconfig 恢复、SWR 登录、镜像推送、外部访问和省钱释放流程统一见 [docs/cce-swr-deploy-guide.md](../docs/cce-swr-deploy-guide.md)。
+这个目录保存项目部署到 CCE / Kubernetes 时用到的配置模板。
 
-该目录默认部署一个前后端整合镜像，适合功能测试，不用于高可用生产环境。
-
-## 默认低成本结构
-
-- 1 个 CCE 工作节点
-- 1 个应用 Pod、1 个副本
-- 前端静态文件和后端 API 位于同一个容器
-- SQLite 数据库保存在 10Gi EVS PVC
-- Dataset 文件上传到一个私有 OBS 测试桶
-- Service 使用 ClusterIP，不创建 ELB 和公网 EIP
-- 云算力提供器保持 `simulation`，不会创建 ModelArts 等计费资源
-- 通过 `kubectl port-forward` 临时访问系统
-
-## 1. 构建并推送整合镜像
-
-在仓库根目录执行，替换组织名和版本号：
-
-```bash
-IMAGE_TAG=test-v1
-SWR_NAMESPACE=你的SWR组织名
-IMAGE=swr.cn-east-3.myhuaweicloud.com/${SWR_NAMESPACE}/acvp-cloud:${IMAGE_TAG}
-
-docker build -f deploy/Dockerfile -t "$IMAGE" .
-docker push "$IMAGE"
-```
-
-在 `k8s/deployment.yaml` 中把镜像地址替换为上面的 `IMAGE`。
-每次代码更新都使用新标签，例如 `test-v2`，避免节点继续使用旧缓存。
-
-## 2. 配置 OBS 地址
-
-编辑 `k8s/configmap.yaml`：
-
-```yaml
-OBS_URL: "https://你的桶名.obs.cn-east-3.myhuaweicloud.com"
-```
-
-测试桶建议使用私有桶，并仅给测试 IAM 用户授予该桶所需的列举、上传、下载和删除权限。
-
-## 3. 创建命名空间和 Secret
-
-不要把真实 Secret 写入仓库。先创建命名空间：
-
-```bash
-kubectl apply -f k8s/namespace.yaml
-```
-
-先生成用于加密账号 AK/SK 的 Fernet 主密钥：
-
-```bash
-CREDENTIAL_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
-```
-
-该值必须长期保留。更换或丢失后，数据库中的既有 AK/SK 密文将无法解密。
-
-再直接创建 Secret：
-
-```bash
-kubectl -n wave-cloud create secret generic wave-cloud-secret \
-  --from-literal=JWT_SECRET='替换为长随机字符串' \
-  --from-literal=SHARED_TEST_USERNAME='tester' \
-  --from-literal=SHARED_TEST_PASSWORD='替换为强密码' \
-  --from-literal=CREDENTIAL_ENCRYPTION_KEY="$CREDENTIAL_ENCRYPTION_KEY" \
-  --from-literal=HW_AK='替换为测试IAM用户AK' \
-  --from-literal=HW_SK='替换为测试IAM用户SK'
-```
-
-如果 Secret 已存在，使用以下幂等方式更新：
-
-```bash
-kubectl -n wave-cloud create secret generic wave-cloud-secret \
-  --from-literal=JWT_SECRET='替换为长随机字符串' \
-  --from-literal=SHARED_TEST_USERNAME='tester' \
-  --from-literal=SHARED_TEST_PASSWORD='替换为强密码' \
-  --from-literal=CREDENTIAL_ENCRYPTION_KEY="$CREDENTIAL_ENCRYPTION_KEY" \
-  --from-literal=HW_AK='替换为测试IAM用户AK' \
-  --from-literal=HW_SK='替换为测试IAM用户SK' \
-  --dry-run=client -o yaml | kubectl apply -f -
-```
-
-应用启动时会把 Secret 中的 AK/SK 和 ConfigMap 中的 OBS_URL 加密绑定到共享测试账号。数据库只保存密文；明文 SK 不会写入账号表、接口响应或浏览器。Kubernetes Secret 中的 AK/SK 作为启动导入源保留，便于重建 PVC 或轮换密钥。
-
-## 4. 部署与检查
-
-```bash
-kubectl apply -k k8s/
-kubectl -n wave-cloud rollout status deployment/wave-cloud
-kubectl -n wave-cloud get pods,svc,pvc
-kubectl -n wave-cloud logs deployment/wave-cloud --tail=100
-```
-
-后端健康检查：
-
-```bash
-kubectl -n wave-cloud port-forward service/wave-cloud 5000:80
-```
-
-然后浏览器访问：
+如果你只是接手已有云端测试环境，不需要从头创建所有云资源。完整接手流程请看：
 
 ```text
-http://127.0.0.1:5000
-http://127.0.0.1:5000/health
+docs/cce-swr-deploy-guide.md
 ```
 
-登录账号为 Secret 中的 `SHARED_TEST_USERNAME` 和 `SHARED_TEST_PASSWORD`。
+## 当前云端测试结构
 
-## 5. 修改配置后重启
+```text
+namespace: acvp-cloud
+  |
+  +-- backend Deployment
+  +-- frontend Deployment
+  +-- backend Service
+  +-- frontend Service
+  +-- ConfigMap
+  +-- Secret
+```
 
-ConfigMap 或 Secret 更新后执行：
+其中：
+
+- 后端镜像来自 SWR：`swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-backend:<tag>`。
+- 前端镜像来自 SWR：`swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-frontend:<tag>`。
+- 数据集文件保存到 OBS。
+- 临时外部访问使用 `EIP + CCE 节点 + frontend NodePort`。
+
+## 接手同学通常要做什么
+
+一般只需要做这些：
+
+```text
+1. 本地确认代码可运行
+2. 构建后端/前端镜像
+3. 推送镜像到 SWR
+4. 在 CloudShell 中 kubectl set image 更新 Deployment
+5. 验证 Pod、Service、后端 /health 和页面功能
+6. 需要外部访问时临时绑定 EIP
+7. 测试结束后缩容工作负载并释放 EIP
+```
+
+不需要重复创建 CCE 集群、SWR 组织、OBS 桶，除非团队明确要新建一套环境。
+
+## 不要提交真实密钥
+
+下面这些内容只能放在 `.env`、CloudShell 临时文件或 Kubernetes Secret 中，不要提交到 Git：
+
+- `HW_AK`
+- `HW_SK`
+- `JWT_SECRET`
+- `CREDENTIAL_ENCRYPTION_KEY`
+- 测试账号密码
+
+如果需要给其他人示例，请使用 `secret.example.yaml` 这类占位文件。
+
+## 常用命令
+
+查看资源：
 
 ```bash
-kubectl -n wave-cloud rollout restart deployment/wave-cloud
-kubectl -n wave-cloud rollout status deployment/wave-cloud
+kubectl get pods -n acvp-cloud
+kubectl get svc -n acvp-cloud
+kubectl get configmap -n acvp-cloud
+kubectl get secret -n acvp-cloud
 ```
 
-## 6. 不使用时如何省钱
-
-先停止应用 Pod：
+查看当前镜像：
 
 ```bash
-kubectl -n wave-cloud scale deployment/wave-cloud --replicas=0
+kubectl get deployment backend -n acvp-cloud -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
+kubectl get deployment frontend -n acvp-cloud -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
 ```
 
-恢复：
+更新镜像：
 
 ```bash
-kubectl -n wave-cloud scale deployment/wave-cloud --replicas=1
+kubectl set image deployment/backend backend=<新的后端镜像> -n acvp-cloud
+kubectl set image deployment/frontend frontend=<新的前端镜像> -n acvp-cloud
 ```
 
-注意：缩容为 0 只停止应用，不会停止 CCE 工作节点、EVS 云硬盘或其他云资源的计费。长时间不用时还需要在华为云控制台停止或删除工作节点，并确认没有 ELB、EIP、NAT、ModelArts 实例等资源继续运行。PVC 对应的 EVS 和 OBS 存储仍可能产生少量费用。
-
-不要直接删除 PVC，除非确认可以丢弃 SQLite 中的账号、项目和标注元数据。
-
-## 生产环境差异
-
-正式多人或高可用部署应改用 GaussDB/RDS、多个副本、Ingress/ELB、HTTPS、独立日志服务和更严格的 Secret/KMS 管理。本目录默认值仅面向低成本测试。
+如果是在华为云 CloudShell 中操作，要注意 CloudShell 默认没有本地仓库文件。可以手动创建 `~/k8s/*.yaml`，也可以把仓库克隆到 CloudShell 后再执行 `kubectl apply -f`。

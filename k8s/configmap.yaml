@@ -1,16 +1,11 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: wave-cloud-config
-  namespace: wave-cloud
+  name: acvp-cloud-config
+  namespace: acvp-cloud
 data:
-  DATABASE_URL: "sqlite:////app/backend/data/app.db"
-  DATA_DIR: "/app/backend/data/files"
+  OBS_URL: "https://test-acvp-cloud.obs.cn-east-3.myhuaweicloud.com"
+  CORS_ORIGINS: '["*"]'
   LOG_LEVEL: "INFO"
-  LOG_FILE_ENABLED: "false"
-  LOG_DB_ENABLED: "false"
-  HUAWEI_IAM_DEMO: "false"
-  HW_REGION: "cn-east-3"
-  OBS_URL: ""
-  WAVE_COMPUTE_PROVIDER_MODE: "simulation"
+  HUAWEI_IAM_DEMO: "true"
   SHARED_TEST_DISPLAY_NAME: "共享测试账号"
