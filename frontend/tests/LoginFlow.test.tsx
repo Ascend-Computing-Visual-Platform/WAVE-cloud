@@ -87,11 +87,10 @@ vi.mock("@/api/auth", () => ({
   huaweiExchangeCode: vi.fn(),
   huaweiDemoLogin: vi.fn(),
   githubAuthorize: vi.fn(),
-  githubExchangeCode: vi.fn(),
   wechatAuthorize: vi.fn(),
-  wechatExchangeCode: vi.fn(),
   huaweiConsumerAuthorize: vi.fn(),
-  huaweiConsumerExchangeCode: vi.fn(),
+  exchangeOAuthGrant: vi.fn(),
+  verifyAndConsumeOAuthFlow: vi.fn(),
 }));
 
 vi.mock("@/socket/socketClient", () => ({

@@ -14,7 +14,12 @@ GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
 GITHUB_USERINFO_URL = "https://api.github.com/user"
 
 
-def build_authorize_url(client_id: str, redirect_uri: str, state: str = "") -> str:
+def build_authorize_url(
+    client_id: str,
+    redirect_uri: str,
+    state: str = "",
+    code_challenge: str | None = None,
+) -> str:
     """Build GitHub OAuth authorization URL."""
     params = {
         "client_id": client_id,
@@ -22,6 +27,9 @@ def build_authorize_url(client_id: str, redirect_uri: str, state: str = "") -> s
         "scope": "read:user user:email",
         "state": state,
     }
+    if code_challenge:
+        params["code_challenge"] = code_challenge
+        params["code_challenge_method"] = "S256"
     return f"{GITHUB_AUTHORIZE_URL}?{urlencode(params)}"
 
 
@@ -30,25 +38,37 @@ async def exchange_code(
     code: str,
     client_id: str,
     client_secret: str,
+    redirect_uri: str | None = None,
+    code_verifier: str | None = None,
 ) -> dict:
     """Exchange authorization code for access token.
 
     Returns dict with 'access_token' on success, or 'error' on failure.
     """
+    data = {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "code": code,
+    }
+    if redirect_uri:
+        data["redirect_uri"] = redirect_uri
+    if code_verifier:
+        data["code_verifier"] = code_verifier
     resp = await client.post(
         GITHUB_TOKEN_URL,
-        data={
-            "client_id": client_id,
-            "client_secret": client_secret,
-            "code": code,
-        },
+        data=data,
         headers={"Accept": "application/json"},
     )
     if resp.status_code >= 400:
         return {
             "error": f"GitHub token exchange failed: {resp.status_code} {resp.text[:200]}"
         }
-    data = resp.json()
+    try:
+        data = resp.json()
+    except ValueError:
+        return {"error": "GitHub token exchange returned invalid JSON"}
+    if not isinstance(data, dict):
+        return {"error": "GitHub token exchange returned an invalid payload"}
     if "error" in data:
         return {
             "error": f"GitHub error: {data.get('error_description', data['error'])}"
@@ -66,11 +86,16 @@ async def fetch_user_info(
         headers={
             "Authorization": f"Bearer {access_token}",
             "Accept": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
         },
     )
     if resp.status_code >= 400:
         return None
-    return resp.json()
+    try:
+        data = resp.json()
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 async def fetch_user_email(
@@ -83,12 +108,26 @@ async def fetch_user_email(
         headers={
             "Authorization": f"Bearer {access_token}",
             "Accept": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
         },
     )
     if resp.status_code >= 400:
         return None
-    emails = resp.json()
+    try:
+        emails = resp.json()
+    except ValueError:
+        return None
+    if not isinstance(emails, list):
+        return None
     for entry in emails:
-        if entry.get("primary") and entry.get("verified"):
-            return entry["email"]
+        if not isinstance(entry, dict):
+            continue
+        email = entry.get("email")
+        if (
+            entry.get("primary")
+            and entry.get("verified")
+            and isinstance(email, str)
+            and email.strip()
+        ):
+            return email.strip()
     return None

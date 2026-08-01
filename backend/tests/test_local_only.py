@@ -21,6 +21,8 @@ def test_client_edition_forces_offline_local_settings(tmp_path) -> None:
         aliyun_project_training_enabled=True,
         wave_ssh_host="remote.invalid",
         github_client_id="github",
+        wechat_mobile_app_id="wechat-mobile",
+        wechat_mobile_app_secret="wechat-secret",
         codearts_token="token",
         vela_enabled=True,
         copilot_enabled=True,
@@ -39,6 +41,8 @@ def test_client_edition_forces_offline_local_settings(tmp_path) -> None:
     assert settings.aliyun_project_training_enabled is False
     assert settings.wave_ssh_host is None
     assert settings.github_client_id is None
+    assert settings.wechat_mobile_app_id is None
+    assert settings.wechat_mobile_app_secret is None
     assert settings.codearts_token is None
     assert settings.vela_enabled is False
     assert settings.copilot_enabled is False

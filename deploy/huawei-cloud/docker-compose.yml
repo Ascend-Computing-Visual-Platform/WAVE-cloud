@@ -1,0 +1,50 @@
+# 华为云 ECS 单实例运行模板。
+# 公网入口推荐使用 ELB 终止 HTTPS，仅允许 ELB 安全组访问 ECS:5000。
+services:
+  wave:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+      args:
+        PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+        PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
+    image: wave-cloud:latest
+    command:
+      [
+        "gunicorn",
+        "app.main:asgi_app",
+        "--bind",
+        "0.0.0.0:5000",
+        "--workers",
+        "1",
+        "--worker-class",
+        "uvicorn.workers.UvicornWorker",
+        "--timeout",
+        "120",
+      ]
+    ports:
+      - "5000:5000"
+    env_file:
+      - ${WAVE_RUNTIME_ENV_FILE:-.env.runtime}
+    volumes:
+      - wave_runtime_data:/app/backend/data
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  wave_runtime_data:

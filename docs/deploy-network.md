@@ -1,6 +1,6 @@
 # 部署网络可达性排查（FastAPI）
 
-当服务已启动，但客户端无法访问 `http://<server-ip>:5000` 时，按下面顺序排查。生产环境应通过配置了真实证书的 Nginx 暴露 443，而不是直接把 5000 端口长期开放到公网。
+当服务已启动，但客户端无法访问 `http://<server-ip>:5000` 时，按下面顺序排查。生产环境应通过配置了真实证书的 ELB 或 Nginx 暴露 443，而不是直接把 5000 端口长期开放到公网。华为云目标拓扑见 [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md)。
 
 ## 1. 确认监听地址
 

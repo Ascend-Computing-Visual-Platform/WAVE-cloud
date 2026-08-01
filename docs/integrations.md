@@ -8,9 +8,9 @@
 |---|---|---|
 | 本地账号 + JWT | 已实现 | 生产模式会拒绝默认 secret；资源仍需 owner/workspace 校验 |
 | 通用 OIDC / 华为 IAM | 部分实现 | 代码和配置存在，依赖真实 IdP 验收；demo 仅用于开发 |
-| GitHub OAuth | 部分实现 | 依赖 OAuth App、回调和真实账号验收 |
-| 微信开放平台 | 部分实现 | 依赖网站应用资质，通常没有可用于合并的邮箱 |
-| 华为消费者账号 | 部分实现 | 与企业 IAM 是不同身份系统 |
+| GitHub OAuth | 后端协议已实现 | state、PKCE、授权码交换、可信邮箱和一次性 WAVE grant 已测试；仍依赖 OAuth App 凭据和真实账号验收 |
+| 微信开放平台 | 后端协议已实现 | Web 使用网站扫码 OAuth；HarmonyOS 使用原生 OpenSDK；两者均由后端交换 code 并解析 openid/unionid，分别依赖已审核网站/移动应用 |
+| 华为账号 Account Kit | 后端协议已实现 | 使用当前 token 与 userinfo 服务；不再读取未验签 ID token；依赖 AGC 应用配置 |
 | Huawei OBS | 已实现 | 配置完整时上传/预签名，否则回退本地 |
 | 本地媒体 token | 已实现 | 只允许访问 token 指定 storage key |
 | CodeArts Repo | 部分实现 | 仓库绑定和元数据读取；提交、审查和原子版本事务未闭环 |
@@ -30,18 +30,19 @@ Authorization: Bearer <token>
 
 ```mermaid
 sequenceDiagram
-  participant UI as Browser
+  participant UI as Browser / HarmonyOS App
   participant API as FastAPI
   participant IdP as OAuth / OIDC
   participant DB as Database
 
-  UI->>API: request authorization URL
+  UI->>API: request authorization URL (+ App binding challenge)
   API-->>UI: authorization URL
   UI->>IdP: redirect and authorize
-  IdP-->>UI: callback code
-  UI->>API: exchange code
+  IdP-->>API: callback code + state
   API->>IdP: token / userinfo / JWKS
   API->>DB: resolve User and OAuthAccount
+  API-->>UI: 90 秒一次性 grant
+  UI->>API: exchange grant + matching flow (+ App verifier)
   API-->>UI: WAVE JWT
 ```
 
@@ -52,8 +53,15 @@ sequenceDiagram
 - 设置 `WAVE_PRODUCTION=true` 和足够长的随机 `JWT_SECRET`；
 - 回调 URL、Issuer、client 和 secret 与 Provider 控制台完全一致；
 - OIDC ID token 使用 JWKS 验签；
+- GitHub 使用 S256 PKCE，所有 Provider 都校验一次性随机 `state`；
+- HarmonyOS 微信 OpenSDK 只接收公开移动 AppID，AppSecret 和 access token 始终留在后端；
+- Web 使用 sessionStorage 校验 flow；App 另生成 256-bit verifier，后端只保存 SHA-256 challenge，verifier 仅存 Asset Store 并在 grant 兑换时提交；
+- 即使其他应用截获 `waveapp://` 回调中的 grant 与 flow，没有 verifier 也无法兑换 WAVE JWT；
+- WAVE JWT 不得出现在 Provider 回调、浏览器历史或 App Deep Link；
 - 禁止在 URL、前端存储、日志、截图或 issue 中泄露 token/secret；
 - `HUAWEI_IAM_DEMO` 必须关闭。
+
+华为 Account Kit 的华为账号与华为云企业 IAM 子用户不是同一种身份。企业 IAM 登录继续使用通用 OIDC/联邦 IdP 配置；普通用户按钮使用 Account Kit。
 
 ## OBS 与本地文件
 

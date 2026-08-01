@@ -164,7 +164,7 @@ def test_workflow_publish_upserts_a_public_marketplace_resource(
     assert publication["visibility"] == "public"
 
     listed = client.get(
-        "/api/marketplace/assets?kind=config&q=Traffic",
+        "/api/marketplace/assets?kind=workflow&q=Traffic",
         headers=auth_headers,
     )
     assert listed.status_code == 200
@@ -174,6 +174,7 @@ def test_workflow_publish_upserts_a_public_marketplace_resource(
         if asset.get("source_type") == "workflow" and asset.get("source_id") == slug
     ]
     assert len(workflow_assets) == 1
+    assert workflow_assets[0]["kind"] == "workflow"
     assert workflow_assets[0]["status"] == "published"
     assert workflow_assets[0]["config"]["spec"] == spec
 
@@ -204,6 +205,65 @@ def test_workflow_publish_upserts_a_public_marketplace_resource(
     ]
     assert len(matching) == 1
     assert matching[0]["config"]["spec"] == updated_spec
+
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "workflow_importer",
+            "password": "password1",
+            "display_name": "Workflow Importer",
+        },
+    )
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "workflow_importer", "password": "password1"},
+    )
+    importer_headers = {
+        "Authorization": f"Bearer {login_res.json()['data']['access_token']}"
+    }
+
+    imported = client.post(
+        f"/api/marketplace/assets/{publication['asset_id']}/import",
+        headers=importer_headers,
+    )
+    assert imported.status_code == 200
+    imported_data = imported.json()["data"]
+    assert imported_data["imported"] is True
+    assert imported_data["name"] == "Traffic Tracking Workflow"
+    assert imported_data["url_slug"] != slug
+
+    imported_spec = client.get(
+        f"/api/workflows/{imported_data['url_slug']}", headers=importer_headers
+    )
+    assert imported_spec.status_code == 200
+    assert imported_spec.json()["data"] == updated_spec
+
+    importer_workflows = client.get("/api/workflows/", headers=importer_headers)
+    assert importer_workflows.status_code == 200
+    assert [row["name"] for row in importer_workflows.json()["data"]] == [
+        "Traffic Tracking Workflow"
+    ]
+
+    listed_after_import = client.get(
+        "/api/marketplace/assets?kind=workflow&q=Traffic",
+        headers=importer_headers,
+    )
+    imported_asset = next(
+        asset
+        for asset in listed_after_import.json()["data"]
+        if asset["id"] == publication["asset_id"]
+    )
+    assert imported_asset["downloads"] == 1
+
+
+def test_non_workflow_asset_cannot_be_imported(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    response = client.post(
+        "/api/marketplace/assets/builtin:model:yolov8n/import",
+        headers=auth_headers,
+    )
+    assert response.status_code == 404
 
 
 def test_community_threads_and_replies(
