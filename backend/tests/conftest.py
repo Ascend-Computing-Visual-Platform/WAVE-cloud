@@ -19,6 +19,7 @@ os.environ["DATA_DIR"] = str(_test_root / "files")
 os.environ["JOB_AGENT_SECRET"] = "test-agent-secret"
 os.environ["COPILOT_ENABLED"] = "true"
 os.environ["WAVE_COMPUTE_PROVIDER_MODE"] = "simulation"
+os.environ["COMPUTE_MOCK_GRANT_ENABLED"] = "true"
 os.environ["HUAWEI_BILLING_ENABLED"] = "false"
 os.environ["MODELARTS_PROJECT_TRAINING_ENABLED"] = "false"
 os.environ["ALIYUN_PROJECT_TRAINING_ENABLED"] = "false"

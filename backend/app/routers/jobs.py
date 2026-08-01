@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,6 +40,10 @@ class JobPatch(BaseModel):
     status: str | None = None
     git_commit: str | None = None
     obs_checkpoint_key: str | None = None
+
+
+class JobControlRequest(BaseModel):
+    action: Literal["pause", "resume", "retry", "cancel"]
 
 
 class JobMetricsIngest(BaseModel):
@@ -421,6 +425,55 @@ def patch_job(
     return {"ok": True, "data": jobs_service.job_to_dict(job)}
 
 
+@router.post("/{job_id}/control")
+async def control_job(
+    job_id: str,
+    body: JobControlRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Apply a constrained control-plane transition for non-provider controls.
+
+    This fixed-schema route keeps native clients away from the broad Job PATCH
+    surface. It never claims to pause, resume, or retry a training process by
+    itself.
+    """
+    job = _get_owned_job(db, user, job_id)
+    transitions = {
+        "pause": ({"running"}, "paused"),
+        "resume": ({"paused"}, "queued"),
+        "retry": ({"failed", "stopped"}, "queued"),
+        "cancel": ({"queued"}, "stopped"),
+    }
+    allowed_from, target = transitions[body.action]
+    if job.status not in allowed_from:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"任务状态 {job.status} 不允许执行 {body.action}; "
+                f"仅允许从 {', '.join(sorted(allowed_from))} 迁移。"
+            ),
+        )
+    previous = job.status
+    job.status = target
+    db.commit()
+    db.refresh(job)
+    await emit_job_log(
+        job.id,
+        job.owner_id,
+        f"[control-plane] {body.action}: {previous} -> {target}; 未直接控制训练进程",
+    )
+    return {
+        "ok": True,
+        "data": {
+            "job": jobs_service.job_to_dict(job),
+            "action": body.action,
+            "previous_status": previous,
+            "control_plane_only": True,
+        },
+    }
+
+
 @router.post("/{job_id}/metrics")
 async def ingest_metrics(
     job_id: str,
@@ -438,9 +491,15 @@ async def ingest_metrics(
         job_id=job.id,
     )
     payload.update(incoming)
+    metric_history = snapshot.get("metric_history")
+    if not isinstance(metric_history, list):
+        metric_history = []
+    history = [point for point in metric_history if isinstance(point, dict)]
+    history.append(payload)
     patch: dict[str, Any] = {
         "agent_state": "running",
         "latest_metrics": payload,
+        "metric_history": history[-100:],
     }
     patch.update(incoming)
     jobs_service.update_metrics_snapshot(
@@ -469,12 +528,19 @@ async def ingest_logs(
         raise HTTPException(status_code=400, detail="line 或 lines 不能为空")
     snapshot = jobs_service.load_json_object(job.metrics_snapshot_json)
     log_count = int(snapshot.get("log_count") or 0) + len(lines)
+    recent_logs = snapshot.get("recent_logs")
+    if not isinstance(recent_logs, list):
+        recent_logs = []
+    recent_lines = [str(line) for line in recent_logs if isinstance(line, str)]
+    recent_lines.extend(lines)
+    recent_lines = recent_lines[-100:]
     jobs_service.update_metrics_snapshot(
         job,
         {
             "agent_state": "running",
             "last_log": lines[-1],
             "log_count": log_count,
+            "recent_logs": recent_lines,
         },
     )
     db.commit()
@@ -483,6 +549,40 @@ async def ingest_logs(
     return {
         "ok": True,
         "data": {"accepted": True, "job_id": job.id, "count": len(lines)},
+    }
+
+
+@router.get("/{job_id}/logs")
+def read_recent_logs(
+    job_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    """Return the persisted recent log tail for the owning user.
+
+    Agent ingest keeps only the latest 100 lines in the metrics snapshot. This
+    is intentionally a bounded mobile summary, not a full log archive.
+    """
+    job = _get_owned_job(db, user, job_id)
+    snapshot = jobs_service.load_json_object(job.metrics_snapshot_json)
+    recent_logs = snapshot.get("recent_logs")
+    lines = (
+        [str(line) for line in recent_logs if isinstance(line, str)]
+        if isinstance(recent_logs, list)
+        else []
+    )
+    if not lines and isinstance(snapshot.get("last_log"), str):
+        lines = [str(snapshot["last_log"])]
+    return {
+        "ok": True,
+        "data": {
+            "lines": lines[-limit:],
+            "log_count": int(snapshot.get("log_count") or len(lines)),
+            "retained_count": len(lines),
+            "truncated": int(snapshot.get("log_count") or 0) > len(lines),
+            "summary_only": True,
+        },
     }
 
 

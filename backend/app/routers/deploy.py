@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from time import perf_counter
 from typing import Annotated, Any
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
@@ -43,6 +45,8 @@ from app.services.deployment_application import (
 from app.storage_local import local_path_for_key
 
 router = APIRouter()
+
+INFERENCE_IMAGE_MIME_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 
 
 # ---------------------------------------------------------------------------
@@ -192,10 +196,24 @@ class FunctionGraphTriggerRequest(BaseModel):
 async def _read_inference_image(file: UploadFile | None) -> bytes:
     if file is None:
         raise HTTPException(status_code=400, detail="请上传图片")
+    content_type = (file.content_type or "").casefold()
+    if content_type not in INFERENCE_IMAGE_MIME_TYPES:
+        raise HTTPException(
+            status_code=415,
+            detail="仅支持 JPEG、PNG 或 WebP 图片",
+        )
     content = await file.read(MAX_IMAGE_BYTES + 1)
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="图片不能超过 20 MB")
+    if not content:
+        raise HTTPException(status_code=422, detail="推理图片为空")
     return content
+
+
+def _inference_task_type(result: InferenceResult) -> str:
+    if any(item.get("bbox") is not None for item in result.predictions):
+        return "object_detection"
+    return "classification_or_raw_output"
 
 
 def _read_dataset_image_bytes(storage_key: str) -> bytes:
@@ -453,6 +471,8 @@ async def run_inference(
     confidence_threshold: Annotated[float, Query(ge=0.0, le=1.0)] = 0.25,
     file: UploadFile | None = File(None),
 ) -> dict:
+    request_id = str(uuid4())
+    started_at = perf_counter()
     if not model_id:
         candidates = list(
             db.execute(
@@ -502,12 +522,21 @@ async def run_inference(
     return {
         "ok": True,
         "data": {
+            "request_id": request_id,
             "predictions": result.predictions,
             "image": result.image,
             "runtime": result.runtime,
             "latency_ms": result.latency_ms,
+            "server_total_latency_ms": round(
+                (perf_counter() - started_at) * 1000,
+                3,
+            ),
             "output_shape": result.output_shape,
             "model_id": model.id,
+            "model_version": (
+                model.created_at.isoformat() if model.created_at else None
+            ),
+            "task_type": _inference_task_type(result),
         },
     }
 

@@ -83,6 +83,7 @@ OBS 配置不完整时回退本地文件。生产多实例必须使用共享存�
 
 ```dotenv
 WAVE_COMPUTE_PROVIDER_MODE=simulation
+COMPUTE_MOCK_GRANT_ENABLED=false
 AUTODL_API_BASE=https://api.autodl.com
 AUTODL_TOKEN=
 AUTODL_ENABLE_REAL_CREATE=false
@@ -97,6 +98,8 @@ AUTODL_MAX_DATASET_BYTES=268435456
 AUTODL_IMAGE_UUID=
 AUTODL_DEFAULT_DATA_CENTERS=
 ```
+
+`COMPUTE_MOCK_GRANT_ENABLED` 只控制平台开发/演示账本充值，默认关闭。即使开启也不会连接支付渠道或 Provider 钱包；生产环境必须保持 `false`。
 
 GPU 规格通过 `AUTODL_GPU_SPEC_UUID_*` 配置。真实 create/training 可能立即产生费用；仅在受控验收期间开启，并在结束后确认实例已关机/释放。完整边界见 [cloud-compute-integration.md](cloud-compute-integration.md)。
 

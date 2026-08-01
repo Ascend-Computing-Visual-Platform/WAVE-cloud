@@ -160,6 +160,51 @@ def test_pipeline_job_creation_persists_train_studio_config(
     assert job["hyperparams"]["dry_run"]["commands"]
 
 
+def test_pipeline_job_creation_is_idempotent_for_mobile_retry(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    spec = _detect_spec()
+    headers = {**auth_headers, "Idempotency-Key": "harmony-training-retry-001"}
+
+    first = client.post("/api/pipelines/jobs", headers=headers, json=spec)
+    replay = client.post("/api/pipelines/jobs", headers=headers, json=spec)
+
+    assert first.status_code == 200
+    assert replay.status_code == 200
+    first_data = first.json()["data"]
+    replay_data = replay.json()["data"]
+    assert first_data["idempotent_replay"] is False
+    assert replay_data["idempotent_replay"] is True
+    assert replay_data["job"]["id"] == first_data["job"]["id"]
+
+
+def test_pipeline_job_idempotency_key_rejects_parameter_change(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    headers = {**auth_headers, "Idempotency-Key": "harmony-training-conflict-001"}
+    spec = _detect_spec()
+    first = client.post("/api/pipelines/jobs", headers=headers, json=spec)
+    assert first.status_code == 200
+
+    changed = _detect_spec()
+    changed["train"]["epochs"] = 99
+    conflict = client.post("/api/pipelines/jobs", headers=headers, json=changed)
+
+    assert conflict.status_code == 409
+    assert "不同训练参数" in conflict.json()["detail"]
+
+
+def test_pipeline_job_rejects_unsafe_idempotency_key(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    response = client.post(
+        "/api/pipelines/jobs",
+        headers={**auth_headers, "Idempotency-Key": "short"},
+        json=_detect_spec(),
+    )
+    assert response.status_code == 422
+
+
 def test_pipeline_job_links_project_dataset_and_version(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
