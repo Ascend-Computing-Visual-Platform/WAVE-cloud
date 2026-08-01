@@ -4,6 +4,40 @@ import type { ApiEnvelope, HuaweiAuthorizeResponse, UserProfile } from "@/types/
 
 export type LoginResult = { access_token: string; user: UserProfile };
 
+const OAUTH_FLOW_KEY = "wave.oauth.flow";
+
+type OAuthFlowMarker = {
+  flow_nonce: string;
+  provider: string;
+  expires_at: number;
+};
+
+function rememberOAuthFlow(info: HuaweiAuthorizeResponse): HuaweiAuthorizeResponse {
+  if (info.flow_nonce && info.provider) {
+    const marker: OAuthFlowMarker = {
+      flow_nonce: info.flow_nonce,
+      provider: info.provider,
+      expires_at: Date.now() + (info.expires_in ?? 600) * 1000,
+    };
+    sessionStorage.setItem(OAUTH_FLOW_KEY, JSON.stringify(marker));
+  }
+  return info;
+}
+
+export function verifyAndConsumeOAuthFlow(flowNonce: string, provider: string): boolean {
+  const raw = sessionStorage.getItem(OAUTH_FLOW_KEY);
+  sessionStorage.removeItem(OAUTH_FLOW_KEY);
+  if (!raw) return false;
+  try {
+    const marker = JSON.parse(raw) as OAuthFlowMarker;
+    return marker.flow_nonce === flowNonce
+      && marker.provider === provider
+      && marker.expires_at > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export function persistUserSession(res: LoginResult, authProvider?: string) {
   localStorage.setItem("access_token", res.access_token);
   localStorage.setItem("username", res.user.username);
@@ -91,11 +125,10 @@ export async function huaweiDemoLogin(): Promise<LoginResult> {
 // ---------------------------------------------------------------------------
 
 export async function githubAuthorize(): Promise<HuaweiAuthorizeResponse> {
-  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/github/authorize"));
-}
-
-export async function githubExchangeCode(code: string): Promise<LoginResult> {
-  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/github/token", { code }));
+  const info = await unwrapApi(
+    api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/github/authorize?client=web"),
+  );
+  return rememberOAuthFlow(info);
 }
 
 // ---------------------------------------------------------------------------
@@ -103,11 +136,10 @@ export async function githubExchangeCode(code: string): Promise<LoginResult> {
 // ---------------------------------------------------------------------------
 
 export async function wechatAuthorize(): Promise<HuaweiAuthorizeResponse> {
-  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/wechat/authorize"));
-}
-
-export async function wechatExchangeCode(code: string): Promise<LoginResult> {
-  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/wechat/token", { code }));
+  const info = await unwrapApi(
+    api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/wechat/authorize?client=web"),
+  );
+  return rememberOAuthFlow(info);
 }
 
 // ---------------------------------------------------------------------------
@@ -115,9 +147,21 @@ export async function wechatExchangeCode(code: string): Promise<LoginResult> {
 // ---------------------------------------------------------------------------
 
 export async function huaweiConsumerAuthorize(): Promise<HuaweiAuthorizeResponse> {
-  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/huawei-consumer/authorize"));
+  const info = await unwrapApi(
+    api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/huawei-consumer/authorize?client=web"),
+  );
+  return rememberOAuthFlow(info);
 }
 
-export async function huaweiConsumerExchangeCode(code: string): Promise<LoginResult> {
-  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/huawei-consumer/token", { code }));
+export async function exchangeOAuthGrant(
+  grant: string,
+  flowNonce: string,
+): Promise<LoginResult> {
+  return unwrapApi(
+    api.post<ApiEnvelope<LoginResult>>("/auth/oauth/grant", {
+      grant,
+      flow_nonce: flowNonce,
+      client: "web",
+    }),
+  );
 }

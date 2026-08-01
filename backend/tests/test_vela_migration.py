@@ -216,7 +216,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            == "c8d0e2f4a6b8"
+            == "f0a2b4c6d8e0"
         )
         migrated = connection.execute(
             text(
@@ -247,11 +247,17 @@ def _exercise_vela_migration(database_url: str) -> None:
             "agent_tokens",
             "agent_turn_traces",
             "agent_audit_events",
+            "oauth_login_flows",
         }.issubset(table_names)
         model_columns = {
             item["name"] for item in inspect(connection).get_columns("model_files")
         }
         assert "wave_project_id" in model_columns
+        oauth_columns = {
+            item["name"]
+            for item in inspect(connection).get_columns("oauth_login_flows")
+        }
+        assert "client_binding_hash" in oauth_columns
 
     _alembic(database_url, "downgrade", "f1a2b3c4d5e6")
     with engine.connect() as connection:

@@ -198,6 +198,10 @@ export type HuaweiAuthorizeResponse = {
   mode: string;
   url?: string;
   message?: string;
+  provider?: "github" | "wechat" | "huawei-consumer";
+  client?: "web" | "app";
+  flow_nonce?: string;
+  expires_in?: number;
 };
 
 export type CodeArtsRepoItem = {

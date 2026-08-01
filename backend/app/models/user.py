@@ -70,6 +70,46 @@ class OAuthAccount(Base):
     user: Mapped[User] = relationship(back_populates="oauth_accounts")
 
 
+class OAuthLoginFlow(Base):
+    """Short-lived OAuth state and one-time WAVE login grant.
+
+    Provider access tokens are never persisted here.  Only hashes of the
+    provider state and final one-time grant are stored, so browser/deep-link
+    callbacks cannot leak a reusable WAVE access token.
+    """
+
+    __tablename__ = "oauth_login_flows"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    provider: Mapped[str] = mapped_column(String(32), index=True)
+    client_type: Mapped[str] = mapped_column(String(16))  # web | app
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    code_verifier: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # SHA-256 of an App-generated verifier.  It binds the final one-time
+    # grant to the initiating App instance even if a custom Deep Link is
+    # intercepted by another application.
+    client_binding_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    grant_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    authorized_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    grant_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    grant_consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class DeployApiKey(Base):
     """Persisted deploy API keys — survives server restarts."""
 

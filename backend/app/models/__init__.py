@@ -33,7 +33,7 @@ from app.models.project import (
 from app.models.resource_file import ResourceFile
 from app.models.system import SystemLog, UserPreference
 from app.models.team import Team, TeamMember, TeamProjectPermission
-from app.models.user import OAuthAccount, User
+from app.models.user import OAuthAccount, OAuthLoginFlow, User
 from app.models.vela import AgentAuditEvent, AgentToken, AgentTurnTrace
 from app.models.workflow import SavedWorkflow
 from app.models.workspace import (
@@ -77,6 +77,7 @@ __all__ = [
     "MarketplaceSave",
     "ModelFile",
     "OAuthAccount",
+    "OAuthLoginFlow",
     "Project",
     "ProjectCollaborator",
     "ProjectFolder",
