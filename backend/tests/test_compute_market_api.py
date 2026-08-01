@@ -130,6 +130,66 @@ def test_compute_market_dev_grant_adds_mock_balance(
     assert data["mock"] is True
 
 
+def test_compute_market_mock_grant_is_integer_and_idempotent(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    payload = {"amount_cents": 2501, "idempotency_key": "harmony-test-grant-0001"}
+    first = client.post(
+        "/api/compute/account/mock-grant", headers=auth_headers, json=payload
+    )
+    assert first.status_code == 200
+    first_data = first.json()["data"]
+    assert first_data["amount_cents"] == 2501
+    assert first_data["balance_before_cents"] == 10000
+    assert first_data["balance_after_cents"] == 12501
+    assert first_data["idempotent_replay"] is False
+    assert first_data["mock"] is True
+
+    replay = client.post(
+        "/api/compute/account/mock-grant", headers=auth_headers, json=payload
+    )
+    assert replay.status_code == 200
+    replay_data = replay.json()["data"]
+    assert replay_data["ledger_id"] == first_data["ledger_id"]
+    assert replay_data["idempotent_replay"] is True
+    assert replay_data["account"]["balance_cents"] == 12501
+
+    conflict = client.post(
+        "/api/compute/account/mock-grant",
+        headers=auth_headers,
+        json={"amount_cents": 1, "idempotency_key": payload["idempotency_key"]},
+    )
+    assert conflict.status_code == 409
+
+    ledger = client.get("/api/compute/account/ledger", headers=auth_headers)
+    assert ledger.status_code == 200
+    matching = [
+        row for row in ledger.json()["data"] if row["id"] == first_data["ledger_id"]
+    ]
+    assert len(matching) == 1
+    assert matching[0]["mock"] is True
+
+
+def test_compute_market_mock_grant_requires_auth_and_switch(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    payload = {"amount_cents": 100, "idempotency_key": "harmony-switch-test"}
+    assert (
+        client.post("/api/compute/account/mock-grant", json=payload).status_code == 401
+    )
+
+    monkeypatch.setenv("COMPUTE_MOCK_GRANT_ENABLED", "false")
+    get_settings.cache_clear()
+    try:
+        disabled = client.post(
+            "/api/compute/account/mock-grant", headers=auth_headers, json=payload
+        )
+        assert disabled.status_code == 403
+        assert "仅可在本地开发环境" in disabled.json()["detail"]
+    finally:
+        get_settings.cache_clear()
+
+
 def test_autodl_wallet_returns_normalized_real_balance(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:

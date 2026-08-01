@@ -135,5 +135,6 @@ def job_to_dict(job: TrainingJob) -> dict:
         "wave_version_id": job.wave_version_id,
         "hyperparams": hyperparams,
         "metrics_summary": metrics_summary,
+        "created_at": job.created_at.isoformat() if job.created_at else None,
         "updated_at": updated.isoformat() if updated else None,
     }

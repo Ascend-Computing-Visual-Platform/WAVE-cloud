@@ -117,7 +117,12 @@ def test_deployment_lifecycle_api_key_and_persistence(
         files={"file": ("photo.png", b"image", "image/png")},
     )
     assert generic.status_code == 200
-    assert generic.json()["data"]["runtime"] == "onnxruntime-cpu"
+    generic_data = generic.json()["data"]
+    assert generic_data["runtime"] == "onnxruntime-cpu"
+    assert generic_data["request_id"]
+    assert generic_data["model_version"]
+    assert generic_data["task_type"] == "object_detection"
+    assert generic_data["server_total_latency_ms"] >= 0
 
     dataset = client.post(
         "/api/datasets",
@@ -258,3 +263,24 @@ def test_inference_upload_size_is_bounded_before_runtime(
         files={"file": ("oversized.png", b"12345", "image/png")},
     )
     assert response.status_code == 413
+
+
+def test_inference_upload_rejects_empty_and_unsupported_files(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    model_id = _upload_onnx(client, auth_headers)
+    empty = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={"model_id": model_id},
+        files={"file": ("empty.jpg", b"", "image/jpeg")},
+    )
+    assert empty.status_code == 422
+    unsupported = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={"model_id": model_id},
+        files={"file": ("notes.txt", b"not-an-image", "text/plain")},
+    )
+    assert unsupported.status_code == 415

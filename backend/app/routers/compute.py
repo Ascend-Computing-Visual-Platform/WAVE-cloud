@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from hashlib import sha256
 import json
 import re
 from pathlib import Path
@@ -11,6 +12,7 @@ from uuid import uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -28,6 +30,7 @@ from app.schemas.compute_market import (
     AutoDLWalletBalanceOut,
     BillingAccountOut,
     BillingGrantRequest,
+    BillingMockGrantRequest,
     ComputeChip,
     ComputeArtifactDownloadRequest,
     ComputeQuoteRequest,
@@ -228,6 +231,11 @@ def grant_mock_balance(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    if not get_settings().compute_mock_grant_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="模拟充值未启用；仅可在本地开发环境显式开启。",
+        )
     account = _get_or_create_account(db, user.id)
     cents = int(round(body.amount_cny * 100))
     account.balance_cents += cents
@@ -243,6 +251,96 @@ def grant_mock_balance(
     db.commit()
     db.refresh(account)
     return {"ok": True, "data": _account_to_out(account).model_dump()}
+
+
+@router.post("/account/mock-grant")
+def grant_idempotent_mock_balance(
+    body: BillingMockGrantRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Add integer cents to the mock ledger with owner-scoped idempotency.
+
+    The deterministic primary key makes concurrent retries roll back atomically;
+    this route never contacts a payment provider and is disabled by default.
+    """
+    if not get_settings().compute_mock_grant_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="模拟充值未启用；仅可在本地开发环境显式开启。",
+        )
+    digest = sha256(f"{user.id}:{body.idempotency_key}".encode("utf-8")).hexdigest()
+    ledger_id = f"mockgrant-{digest[:48]}"
+    account = _get_or_create_account(db, user.id)
+    existing = db.get(BillingLedger, ledger_id)
+    if existing:
+        if existing.amount_cents != body.amount_cents:
+            raise HTTPException(status_code=409, detail="幂等键已用于其他金额。")
+        return _mock_grant_response(account, existing, True)
+
+    balance_before = account.balance_cents
+    account.balance_cents += body.amount_cents
+    ledger = BillingLedger(
+        id=ledger_id,
+        owner_id=user.id,
+        session_id=None,
+        entry_type="mock_grant",
+        amount_cents=body.amount_cents,
+        balance_after_cents=account.balance_cents,
+        frozen_after_cents=account.frozen_cents,
+        description="模拟充值，仅用于开发和演示，不代表真实支付。",
+    )
+    db.add(ledger)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        replay = db.get(BillingLedger, ledger_id)
+        replay_account = _get_or_create_account(db, user.id)
+        if replay is None:
+            raise
+        if replay.amount_cents != body.amount_cents:
+            raise HTTPException(status_code=409, detail="幂等键已用于其他金额。")
+        return _mock_grant_response(replay_account, replay, True)
+    db.refresh(account)
+    db.refresh(ledger)
+    response = _mock_grant_response(account, ledger, False)
+    response["data"]["balance_before_cents"] = balance_before
+    return response
+
+
+@router.get("/account/ledger")
+def list_mock_billing_ledger(
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    rows = (
+        db.execute(
+            select(BillingLedger)
+            .where(BillingLedger.owner_id == user.id)
+            .order_by(BillingLedger.created_at.desc(), BillingLedger.id.desc())
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "ok": True,
+        "data": [
+            {
+                "id": row.id,
+                "entry_type": row.entry_type,
+                "amount_cents": row.amount_cents,
+                "balance_after_cents": row.balance_after_cents,
+                "frozen_after_cents": row.frozen_after_cents,
+                "description": row.description,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "mock": row.entry_type in {"grant", "mock_grant"},
+            }
+            for row in rows
+        ],
+    }
 
 
 @router.post("/quote")
@@ -1491,6 +1589,27 @@ def _add_ledger(
             description=description,
         )
     )
+
+
+def _mock_grant_response(
+    account: BillingAccount,
+    ledger: BillingLedger,
+    replay: bool,
+) -> dict:
+    if ledger.entry_type != "mock_grant":
+        raise HTTPException(status_code=409, detail="幂等键与账本类型冲突。")
+    return {
+        "ok": True,
+        "data": {
+            "ledger_id": ledger.id,
+            "amount_cents": ledger.amount_cents,
+            "balance_before_cents": ledger.balance_after_cents - ledger.amount_cents,
+            "balance_after_cents": ledger.balance_after_cents,
+            "idempotent_replay": replay,
+            "mock": True,
+            "account": _account_to_out(account).model_dump(),
+        },
+    }
 
 
 def _account_to_out(account: BillingAccount) -> BillingAccountOut:

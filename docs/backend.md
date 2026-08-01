@@ -49,9 +49,9 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 | `/api/auth` | 本地登录、注册、OAuth/OIDC |
 | `/api/datasets` | 数据集、图片、标注、批处理、analytics 和 COCO 导出 |
 | `/api/models` | 模型文件上传、列表和下载 |
-| `/api/train`, `/api/jobs` | 仓库绑定、TrainingJob、迁移、Agent claim/logs/metrics/finish、checkpoint |
+| `/api/train`, `/api/jobs` | 仓库绑定、TrainingJob、固定 schema 原生控制、迁移、Agent claim/logs/metrics/finish、checkpoint |
 | `/api/task-*`, `/api/pipelines` | TrainStudio 模板、TaskSpec、preview/dry-run 和 Job 创建 |
-| `/api/compute` | Provider readiness、会话、钱包、AutoDL/ModelArts/PAI submit 与生命周期 |
+| `/api/compute` | Provider readiness、会话、Mock 账户/幂等开发账变、AutoDL/ModelArts/PAI submit 与生命周期 |
 | `/api/model` | 模型图校验和线性 DSL→PyTorch；不是模型文件 API |
 | `/api/media` | 本地文件媒体 token |
 | `/api/copilot` | Copilot 会话、流式响应、审批和 LLM 状态 |
