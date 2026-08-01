@@ -25,7 +25,6 @@ export const PROVIDER_LABELS: Record<ComputeProviderName, string> = {
   local_docker: "本地 Docker",
   ssh_gpu: "SSH GPU",
   huawei_modelarts: "ModelArts",
-  aliyun_pai: "PAI Provider",
 };
 
 export const EXPORT_LABELS: Record<ExportFormat, string> = {
@@ -39,7 +38,6 @@ export const PROVIDERS: ComputeProviderName[] = [
   "local_docker",
   "ssh_gpu",
   "huawei_modelarts",
-  "aliyun_pai",
 ];
 
 export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, string> = {
@@ -61,7 +59,31 @@ export const COMPUTE_CHIPS: ComputeChip[] = [
   "RTX 4090",
   "RTX 5090",
   "RTX 5090D",
+  "H800",
+  "RTX PRO 6000",
+  "RTX 4090D",
+  "Ascend 910B",
+  "Ascend 910B2",
+  "Ascend 310P",
 ];
+
+export function computeChipLabel(
+  provider: ComputeMarketProvider,
+  chip: ComputeChip,
+): string {
+  if (provider !== "autodl") return chip;
+  const labels: Partial<Record<ComputeChip, string>> = {
+    "RTX 3090": "RTX 3090-48G",
+    "RTX 4080": "RTX 4080(S)-32G",
+    "RTX 4090": "RTX 4090-48G",
+    "RTX 5090": "RTX 5090-32G",
+    H800: "H800-80G",
+    "RTX PRO 6000": "RTX PRO 6000-96G",
+    "RTX 4090D": "RTX 4090D",
+  };
+  if (labels[chip]) return labels[chip];
+  return chip;
+}
 
 export const AUTODL_IMAGE_ENVIRONMENTS = [
   {

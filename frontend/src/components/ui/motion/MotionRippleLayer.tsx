@@ -13,7 +13,7 @@ export function MotionRippleLayer({
     <span
       data-slot="motion-ripple"
       aria-hidden
-      className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
+      className={cn("pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]", className)}
     >
       {ripples.map((ripple) => (
         <span

@@ -130,10 +130,6 @@ const WorkflowEditorPage = lazy(async () => {
   const m = await import("@/pages/Workflows");
   return { default: m.WorkflowEditorPage };
 });
-const VisionEventsPage = lazy(async () => {
-  const m = await import("@/pages/VisionEvents/index");
-  return { default: m.VisionEventsPage };
-});
 
 function RouteFallback() {
   return (
@@ -176,14 +172,12 @@ export default function App() {
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
-              <Route path="vision-events" element={<VisionEventsPage />} />
-              <Route path="vision-events/:useCaseId" element={<VisionEventsPage />} />
-              <Route path="universe" element={<UniversePage />} />
+             <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
               <Route path="join/:token" element={<JoinWorkspacePage />} />
+              <Route path="workspace-settings/account" element={<AccountLoginTab />} />
               <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
-                <Route index element={<Navigate to="account" replace />} />
-                <Route path="account" element={<AccountLoginTab />} />
+                <Route index element={<Navigate to="members" replace />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
                 <Route path="teams/:teamSlug" element={<TeamDetailPage />} />

@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -170,6 +171,12 @@ def _resolve_inputs(
             resolved[key] = _resolve_ref(val, context)
         else:
             resolved[key] = val
+
+    # Runtime metadata is injected by the API and must not be configured by
+    # workflow authors. Propagate only private keys to step handlers.
+    for key, val in context.get("inputs", {}).items():
+        if key.startswith("_"):
+            resolved.setdefault(key, val)
     return resolved
 
 
@@ -198,13 +205,75 @@ def _resolve_ref(ref: str, context: dict[str, Any]) -> Any:
 
 
 @register_step_handler("wave/dataset_import@v1")
-def _handle_dataset_import(step_def: dict, inputs: dict) -> dict:
-    """数据集导入步骤。"""
-    project_id = inputs.get("project_id", "")
+def _handle_dataset_import(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
+    """Resolve a project dataset and return its real image records."""
+    if _db is None:
+        raise ValueError("Dataset Import requires a database connection")
+
+    from app.db_models import AnnotationTask, Dataset, DatasetImage, Project
+
+    project_ref = str(inputs.get("project_id", "")).strip()
+    if not project_ref:
+        raise ValueError("Project is required")
+
+    dataset = None
+    if project_ref.isdigit():
+        dataset = _db.scalar(
+            select(Dataset).where(Dataset.wave_project_id == int(project_ref))
+        )
+    if dataset is None:
+        project = _db.scalar(select(Project).where(Project.slug == project_ref))
+        if project is not None:
+            dataset = _db.scalar(
+                select(Dataset).where(Dataset.wave_project_id == project.id)
+            )
+    if dataset is None:
+        dataset = _db.get(Dataset, project_ref)
+    if dataset is None:
+        raise ValueError(f"No dataset found for project '{project_ref}'")
+
+    user_id = inputs.get("_user_id")
+    if user_id is not None and dataset.owner_id != int(user_id):
+        raise PermissionError("You do not have access to this dataset")
+
     split = inputs.get("split", "all")
+    scope = inputs.get("scope", "all")
+    image_query = select(DatasetImage).where(DatasetImage.dataset_id == dataset.id)
+    if split != "all":
+        image_query = image_query.where(DatasetImage.split == split)
+    if scope == "unannotated":
+        image_query = image_query.outerjoin(
+            AnnotationTask, AnnotationTask.image_id == DatasetImage.id
+        ).where(AnnotationTask.id.is_(None))
+
+    images = _db.scalars(
+        image_query.order_by(DatasetImage.created_at, DatasetImage.id)
+    ).all()
     return {
-        "dataset": {"id": project_id or "default", "split": split, "count": 100},
-        "images": [f"dataset://{project_id}/image_{i}.jpg" for i in range(3)],
+        "dataset": {
+            "id": dataset.id,
+            "project_id": dataset.wave_project_id,
+            "name": dataset.name,
+            "split": split,
+            "scope": scope,
+            "count": len(images),
+        },
+        "images": [
+            {
+                "id": image.id,
+                "dataset_id": image.dataset_id,
+                "filename": image.filename,
+                "storage_key": image.storage_key,
+                "content_type": image.content_type,
+                "split": image.split,
+            }
+            for image in images
+        ],
     }
 
 
@@ -231,24 +300,95 @@ def _handle_api_datasource(step_def: dict, inputs: dict) -> dict:
 
 
 @register_step_handler("wave/bounding_box_annotation@v1")
-def _handle_bbox_annotation(step_def: dict, inputs: dict) -> dict:
-    """Bounding Box标注步骤。"""
+def _handle_bbox_annotation(
+    step_def: dict,
+    inputs: dict,
+    *,
+    _db: Session | None = None,
+) -> dict:
+    """Create pending manual annotation tasks for dataset images."""
+    if _db is None:
+        raise ValueError("Bounding Box Annotation requires a database connection")
+
+    from app.db_models import AnnotationTask, Dataset, DatasetImage
+
+    images = inputs.get("images") or []
+    if not isinstance(images, list):
+        raise ValueError("Images must be a list")
+
     label_classes = inputs.get("label_classes", "")
     classes = [c.strip() for c in label_classes.split(",") if c.strip()]
+    classes = list(dict.fromkeys(classes))
+    if not classes:
+        raise ValueError("At least one label class is required")
+
+    created = 0
+    reused = 0
+    task_ids: list[str] = []
+    dataset_ids: set[str] = set()
+
+    for image_ref in images:
+        image_id = image_ref.get("id") if isinstance(image_ref, dict) else None
+        if not image_id:
+            raise ValueError("Dataset images must include an id")
+        image = _db.get(DatasetImage, image_id)
+        if image is None:
+            raise ValueError(f"Dataset image '{image_id}' does not exist")
+
+        dataset = _db.get(Dataset, image.dataset_id)
+        if dataset is None:
+            raise ValueError(f"Dataset '{image.dataset_id}' does not exist")
+        user_id = inputs.get("_user_id")
+        if user_id is not None and dataset.owner_id != int(user_id):
+            raise PermissionError("You do not have access to this dataset")
+
+        dataset_ids.add(dataset.id)
+        task = _db.scalar(
+            select(AnnotationTask).where(AnnotationTask.image_id == image.id)
+        )
+        if task is None:
+            task = AnnotationTask(
+                dataset_id=dataset.id,
+                image_id=image.id,
+                status="pending",
+            )
+            _db.add(task)
+            _db.flush()
+            created += 1
+        else:
+            reused += 1
+        task_ids.append(task.id)
+
+    for dataset_id in dataset_ids:
+        dataset = _db.get(Dataset, dataset_id)
+        if dataset is None:
+            continue
+        try:
+            config = json.loads(dataset.label_config_json or "{}")
+        except json.JSONDecodeError:
+            config = {}
+        existing = config.get("labels")
+        merged = list(existing) if isinstance(existing, list) else []
+        for label in classes:
+            if label not in merged:
+                merged.append(label)
+        config["labels"] = merged
+        dataset.label_config_json = json.dumps(config, ensure_ascii=False)
+
+    _db.commit()
     return {
-        "annotations": [
-            {
-                "type": "bbox",
-                "class": c,
-                "x": 10,
-                "y": 10,
-                "w": 50,
-                "h": 50,
-                "confidence": 0.95,
-            }
-            for c in classes or ["object"]
-        ],
-        "dataset": {"annotated_count": len(classes) or 1},
+        "annotations": {
+            "status": "waiting_for_annotation",
+            "task_ids": task_ids,
+            "created": created,
+            "reused": reused,
+            "label_classes": classes,
+        },
+        "dataset": {
+            "ids": sorted(dataset_ids),
+            "task_count": len(task_ids),
+            "status": "waiting_for_annotation",
+        },
     }
 
 

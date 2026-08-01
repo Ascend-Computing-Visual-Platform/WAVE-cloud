@@ -1,6 +1,8 @@
 import { api, unwrapApi } from "@/api/client";
-import type { ApiEnvelope } from "@/types/api";
+import type { ApiEnvelope, JobItem } from "@/types/api";
 import type {
+  AutoDLWalletBalance,
+  HuaweiWalletBalance,
   BillingAccount,
   ComputeChip,
   ComputeMarketProvider,
@@ -68,8 +70,24 @@ export async function getComputeAccount(): Promise<BillingAccount> {
   return unwrapApi(api.get<ApiEnvelope<BillingAccount>>("/compute/account"));
 }
 
-export async function getComputeProviderStatus(): Promise<ComputeProviderStatus> {
-  return unwrapApi(api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status"));
+export async function getComputeProviderStatus(chip: ComputeChip): Promise<ComputeProviderStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeProviderStatus>>("/compute/providers/status", {
+      params: { chip },
+    }),
+  );
+}
+
+export async function getAutoDLWalletBalance(): Promise<AutoDLWalletBalance> {
+  return unwrapApi(
+    api.get<ApiEnvelope<AutoDLWalletBalance>>("/compute/autodl/wallet"),
+  );
+}
+
+export async function getHuaweiWalletBalance(): Promise<HuaweiWalletBalance> {
+  return unwrapApi(
+    api.get<ApiEnvelope<HuaweiWalletBalance>>("/compute/huawei/wallet"),
+  );
 }
 
 export async function grantMockBalance(amountCny: number): Promise<BillingAccount> {
@@ -109,5 +127,54 @@ export async function createComputeSession(body: {
       max_hours: body.maxHours,
       job_id: body.jobId ?? null,
     }),
+  );
+}
+
+export async function getComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeSession>>(`/compute/sessions/${sessionId}`),
+  );
+}
+
+/** Phase 3: 轮询云 Provider 真实作业状态。
+ *
+ * 仅 cloud 模式任务可用；返回同步后的 job 与 remote status。
+ * 前端应在云作业提交后周期性调用此端点（如每 10s），直到状态变为终态。
+ */
+export async function refreshJobStatus(jobId: string): Promise<{
+  job: JobItem;
+  synced: boolean;
+  remote_status: string;
+  provider: string;
+  mode: string;
+  warnings: string[];
+  errors: string[];
+}> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{
+      job: JobItem;
+      synced: boolean;
+      remote_status: string;
+      provider: string;
+      mode: string;
+      warnings: string[];
+      errors: string[];
+    }>>(`/jobs/${jobId}/refresh`),
+  );
+}
+
+export async function powerOffComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.post<ApiEnvelope<ComputeSession>>(
+      `/compute/sessions/${sessionId}/power-off`,
+    ),
+  );
+}
+
+export async function releaseComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(
+    api.post<ApiEnvelope<ComputeSession>>(
+      `/compute/sessions/${sessionId}/release`,
+    ),
   );
 }

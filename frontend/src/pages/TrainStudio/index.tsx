@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import {
   createComputeSession,
   createPipelineJob,
   generateDryRun,
-  getComputeAccount,
+  getAutoDLWalletBalance,
   getComputeProviderStatus,
-  grantMockBalance,
+  getComputeSession,
+  getHuaweiWalletBalance,
   listComputeSkus,
   listTaskTemplates,
+  powerOffComputeSession,
   previewPipeline,
   quoteCompute,
+  refreshJobStatus,
+  releaseComputeSession,
   validateTaskSpec,
   validateYoloDataset,
 } from "@/api/trainStudio";
@@ -23,7 +28,8 @@ import {
 import { apiErrorMessage } from "@/api/client";
 import type { JobItem } from "@/types/api";
 import type {
-  BillingAccount,
+  AutoDLWalletBalance,
+  HuaweiWalletBalance,
   ComputeChip,
   ComputeMarketProvider,
   ComputeProviderStatus,
@@ -40,15 +46,20 @@ import type {
   YoloDatasetCheck,
 } from "@/types/taskSpec";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   applyTemplate,
   AUTODL_IMAGE_ENVIRONMENTS,
   buildTaskSpec,
+  computeChipLabel,
   COMPUTE_CHIPS,
   COMPUTE_MARKET_PROVIDER_LABELS,
   COMPUTE_MARKET_PROVIDERS,
   deleteSavedTrainStudioConfig,
-  DEFAULT_LOCAL_DATASET_PATH,
   EXPORT_LABELS,
   loadSavedTrainStudioConfigs,
   loadStoredTrainStudioForm,
@@ -62,6 +73,8 @@ import {
 
 const TASK_ORDER: TaskType[] = ["classify", "detect", "track", "segment"];
 const EXPORT_ORDER: ExportFormat[] = ["torchscript", "onnx", "tensorrt", "ascend_om"];
+const POLL_INTERVAL_MS = 10_000;
+const TERMINAL_JOB_STATUSES = new Set(["succeeded", "failed", "stopped"]);
 
 export type TrainStudioVersionOption = {
   id: string;
@@ -104,7 +117,10 @@ export function TrainStudioPanel({
   const [dryRun, setDryRun] = useState<DryRunCommand | null>(null);
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
   const [computeSkus, setComputeSkus] = useState<ComputeSku[]>([]);
-  const [computeAccount, setComputeAccount] = useState<BillingAccount | null>(null);
+  const [autodlWallet, setAutoDLWallet] = useState<AutoDLWalletBalance | null>(null);
+  const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
+  const [huaweiWallet, setHuaweiWallet] = useState<HuaweiWalletBalance | null>(null);
+  const [huaweiWalletError, setHuaweiWalletError] = useState<string | null>(null);
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
@@ -113,6 +129,77 @@ export function TrainStudioPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // ---- cloud job polling ----
+  const [pollingActive, setPollingActive] = useState(false);
+  const [pollingMeta, setPollingMeta] = useState<{
+    remoteStatus?: string;
+    syncMode?: string;
+    pollErrors?: string[];
+  }>({});
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const jobIdRef = useRef(createdJob?.id);
+
+  // Keep jobIdRef in sync so interval callback never reads stale closure
+  useEffect(() => {
+    jobIdRef.current = createdJob?.id;
+  }, [createdJob?.id]);
+
+  // Manage polling interval lifecycle
+  useEffect(() => {
+    cleanupPolling();
+
+    const shouldPoll =
+      createdJob &&
+      createdJob.mode === "cloud" &&
+      createdJob.id &&
+      !TERMINAL_JOB_STATUSES.has(createdJob.status);
+
+    if (!shouldPoll) {
+      return;
+    }
+
+    // Seed initial meta before first tick
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPollingMeta({ remoteStatus: createdJob.status, syncMode: "polling" });
+
+    pollRef.current = setInterval(() => {
+      const jobId = jobIdRef.current;
+      if (!jobId) return;
+
+      void (async () => {
+        try {
+          const refresh = await refreshJobStatus(jobId);
+          setCreatedJob(refresh.job);
+          setPollingActive(true);
+          setPollingMeta({
+            remoteStatus: refresh.remote_status,
+            syncMode: refresh.mode,
+            pollErrors: refresh.errors?.length ? refresh.errors : undefined,
+          });
+          if (TERMINAL_JOB_STATUSES.has(refresh.job.status)) {
+            cleanupPolling();
+          }
+        } catch {
+          // Keep polling on transient errors
+        }
+      })();
+    }, POLL_INTERVAL_MS);
+
+    return cleanupPolling;
+
+    function cleanupPolling() {
+      if (pollRef.current !== null) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      setPollingActive(false);
+      setPollingMeta((prev) =>
+        prev.remoteStatus ? { remoteStatus: prev.remoteStatus, syncMode: prev.syncMode } : {},
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createdJob?.id, createdJob?.mode, createdJob?.status]);
 
   useEffect(() => {
     void (async () => {
@@ -127,25 +214,77 @@ export function TrainStudioPanel({
   }, []);
 
   useEffect(() => {
+    if (form.marketProvider !== "autodl" && form.marketProvider !== "huawei_cloud") return;
+    void (async () => {
+      try {
+        if (form.marketProvider === "autodl") {
+          setAutoDLWallet(await getAutoDLWalletBalance());
+          setAutoDLWalletError(null);
+        } else {
+          setHuaweiWallet(await getHuaweiWalletBalance());
+          setHuaweiWalletError(null);
+        }
+      } catch (err) {
+        if (form.marketProvider === "autodl") {
+          setAutoDLWallet(null);
+          setAutoDLWalletError(apiErrorMessage(err));
+        } else {
+          setHuaweiWallet(null);
+          setHuaweiWalletError(apiErrorMessage(err));
+        }
+      }
+    })();
+  }, [form.marketProvider]);
+
+  useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
 
   useEffect(() => {
     void (async () => {
       try {
-        const [skus, account, providerStatus] = await Promise.all([
-          listComputeSkus(),
-          getComputeAccount(),
-          getComputeProviderStatus(),
-        ]);
-        setComputeSkus(skus);
-        setComputeAccount(account);
-        setComputeProviderStatus(providerStatus);
+        setComputeSkus(await listComputeSkus());
       } catch (err) {
         setError(apiErrorMessage(err));
       }
     })();
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+      } catch (err) {
+        setError(apiErrorMessage(err));
+      }
+    })();
+  }, [form.computeChip]);
+
+  useEffect(() => {
+    const sessionId = computeSession?.id;
+    const status = computeSession?.status;
+    if (
+      !sessionId ||
+      !["queued", "starting", "running", "stopping", "releasing"].includes(status ?? "")
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const latest = await getComputeSession(sessionId);
+        if (!cancelled) setComputeSession(latest);
+      } catch (err) {
+        if (!cancelled) setError(apiErrorMessage(err));
+      }
+    };
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [computeSession?.id, computeSession?.status]);
 
   useEffect(() => {
     if (!project) return;
@@ -177,7 +316,15 @@ export function TrainStudioPanel({
   const selectedConfigId = savedConfigs.some((item) => item.id === activeSavedConfigsUi.selectedConfigId)
     ? activeSavedConfigsUi.selectedConfigId
     : "";
-
+  const autodlRealTrainingReady =
+    computeProviderStatus?.mode === 'live' &&
+    computeProviderStatus.autodl_real_create_enabled &&
+    computeProviderStatus.autodl_project_training_enabled &&
+    computeProviderStatus.providers.autodl?.configured === true &&
+    (autodlWallet?.available_milli_cny ?? 0) > 0;
+  const selectedProviderReady =
+    computeProviderStatus?.mode !== 'live' ||
+    computeProviderStatus.providers[form.marketProvider]?.configured === true;
   function updateSavedConfigsUi(patch: Partial<typeof activeSavedConfigsUi>) {
     setSavedConfigsUi((prev) => {
       const base =
@@ -330,21 +477,53 @@ export function TrainStudioPanel({
   }
 
   async function startComputeSession() {
+    if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
+      setError("AutoDL 真实训练尚未就绪，请先完成页面“真实接入状态”列出的配置。");
+      return;
+    }
     setBusy("start-compute");
     setError(null);
     try {
       const spec = buildTaskSpec(form);
-      const quote =
-        computeQuote ??
-        (await quoteCompute(
-          spec,
-          form.marketProvider,
-          form.computeChip,
-          form.maxHours === "" ? null : Number(form.maxHours),
-        ));
+      const quote = await quoteCompute(
+        spec,
+        form.marketProvider,
+        form.computeChip,
+        form.maxHours === "" ? null : Number(form.maxHours),
+      );
       setComputeQuote(quote);
       if (!quote.selected_sku) {
         setWarnings(quote.warnings);
+        return;
+      }
+      if (form.marketProvider === "autodl" && quote.enough_balance === false) {
+        setWarnings(quote.warnings);
+        setError("授权 AutoDL 账号真实余额不足，无法创建实例。");
+        return;
+      }
+      if (form.marketProvider === "huawei_cloud" && quote.enough_balance === false) {
+        setWarnings(quote.warnings);
+        setError("华为云账号真实可用余额不足，无法创建训练任务。");
+        return;
+      }
+      if (
+        form.marketProvider === "autodl" &&
+        !window.confirm(
+          `将创建真实 AutoDL ${computeChipLabel(form.marketProvider, form.computeChip)} 实例，` +
+            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+            "实际费用以 AutoDL 账单为准，是否继续？",
+        )
+      ) {
+        return;
+      }
+      if (
+        form.marketProvider === "huawei_cloud" &&
+        !window.confirm(
+          `将创建真实华为云 ModelArts ${computeChipLabel(form.marketProvider, form.computeChip)} 训练任务，` +
+            `本地预计费用 ${formatCny(quote.estimated_cost_cents)}，最长 ${quote.max_hours} 小时。` +
+            "实际费用以华为云账单为准，是否继续？",
+        )
+      ) {
         return;
       }
       const session = await createComputeSession({
@@ -354,7 +533,13 @@ export function TrainStudioPanel({
         jobId: createdJob?.id ?? null,
       });
       setComputeSession(session);
-      setComputeAccount(await getComputeAccount());
+      if (form.marketProvider === "autodl") {
+        setAutoDLWallet(await getAutoDLWalletBalance());
+        setAutoDLWalletError(null);
+      } else if (form.marketProvider === "huawei_cloud") {
+        setHuaweiWallet(await getHuaweiWalletBalance());
+        setHuaweiWalletError(null);
+      }
       setWarnings(quote.warnings);
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -363,18 +548,104 @@ export function TrainStudioPanel({
     }
   }
 
-  async function addMockBalance() {
-    setBusy("grant-balance");
+  async function powerOffRealComputeSession() {
+    if (!computeSession?.id || !computeSession.instance_id) return;
+    const provider = COMPUTE_MARKET_PROVIDER_LABELS[computeSession.provider];
+    if (!window.confirm(`确定关闭 ${provider} 会话 ${computeSession.instance_id} 吗？训练任务可能会被中断。`)) return;
+    setBusy('power-off-compute');
     setError(null);
     try {
-      setComputeAccount(await grantMockBalance(100));
+      setComputeSession(await powerOffComputeSession(computeSession.id));
     } catch (err) {
       setError(apiErrorMessage(err));
+      try {
+        setComputeSession(await getComputeSession(computeSession.id));
+      } catch {
+        // Keep the original lifecycle error visible.
+      }
     } finally {
       setBusy(null);
     }
   }
 
+  async function releaseRealComputeSession() {
+    if (!computeSession?.id || !computeSession.instance_id) return;
+    const provider = COMPUTE_MARKET_PROVIDER_LABELS[computeSession.provider];
+    if (!window.confirm(`确定释放 ${provider} 会话 ${computeSession.instance_id} 吗？释放后不能恢复。`)) return;
+    setBusy('release-compute');
+    setError(null);
+    try {
+      setComputeSession(await releaseComputeSession(computeSession.id));
+      if (computeSession.provider === 'autodl') {
+        try {
+          setAutoDLWallet(await getAutoDLWalletBalance());
+          setAutoDLWalletError(null);
+        } catch (err) {
+          setAutoDLWalletError(apiErrorMessage(err));
+        }
+      } else if (computeSession.provider === 'huawei_cloud') {
+        try {
+          setHuaweiWallet(await getHuaweiWalletBalance());
+          setHuaweiWalletError(null);
+        } catch (err) {
+          setHuaweiWalletError(apiErrorMessage(err));
+        }
+      }
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      try {
+        setComputeSession(await getComputeSession(computeSession.id));
+      } catch {
+        // Keep the original lifecycle error visible.
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function refreshAutoDLWallet() {
+    setBusy('refresh-autodl-wallet');
+    setAutoDLWalletError(null);
+    try {
+      setAutoDLWallet(await getAutoDLWalletBalance());
+    } catch (err) {
+      setAutoDLWallet(null);
+      setAutoDLWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function refreshHuaweiWallet() {
+    setBusy('refresh-huawei-wallet');
+    setHuaweiWalletError(null);
+    try {
+      setHuaweiWallet(await getHuaweiWalletBalance());
+    } catch (err) {
+      setHuaweiWallet(null);
+      setHuaweiWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+  const computeTraining = readComputeTraining(computeSession);
+  const isManagedCloudSession =
+    computeSession?.provider === 'huawei_cloud' ||
+    computeSession?.provider === 'aliyun_cloud';
+  const isRealCloudSession =
+    Boolean(computeSession?.instance_id) &&
+    computeSession?.instance_id?.startsWith('sim-') === false &&
+    (isManagedCloudSession ||
+      (computeSession?.provider === 'autodl' &&
+        computeSession?.instance_id?.startsWith('pro-') === true));
+  const lifecycleBusy =
+    busy === 'power-off-compute' || busy === 'release-compute';
+  const canPowerOffRealSession =
+    isRealCloudSession &&
+    !['stopping', 'stopped', 'succeeded', 'failed', 'releasing', 'released'].includes(
+      computeSession?.status ?? '',
+    );
+  const canReleaseRealSession =
+    isRealCloudSession &&
+    ['stopped', 'succeeded', 'failed'].includes(computeSession?.status ?? '');
   return (
     <div
       className={cn(
@@ -383,38 +654,34 @@ export function TrainStudioPanel({
       )}
     >
       <div className="mx-auto flex max-w-7xl flex-col gap-5">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("eyebrow")}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">
-              {project ? t("projectTitle", { name: project.projectName }) : t("title")}
-            </h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button className={secondaryButton} onClick={() => void runYoloCheck()} disabled={busy === "yolo"}>
-              <i className="fa-solid fa-list-check" />
-              {busy === "yolo" ? t("checking") : t("validateYolo")}
-            </button>
-            <button className={secondaryButton} onClick={() => { void runPreview(); setPreviewOpen(true); }} disabled={busy === "preview"}>
-              <i className="fa-solid fa-diagram-project" />
-              {busy === "preview" ? t("generating") : t("previewPipeline")}
-            </button>
-            <button className={secondaryButton} onClick={() => { void runDryRun(); setPreviewOpen(true); }} disabled={busy === "dry-run"}>
-              <i className="fa-solid fa-terminal" />
-              {busy === "dry-run" ? t("generating") : t("dryRun")}
-            </button>
-            <button className={secondaryButton} onClick={() => setPreviewOpen(true)}>
-              <i className="fa-solid fa-magnifying-glass" />
-              预览
-            </button>
-            <button className={primaryButton} onClick={() => void createJobFromSpec()} disabled={busy === "create-job" || !pipeline || !dryRun}>
-              <i className="fa-solid fa-circle-plus" />
-              {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
-            </button>
-          </div>
-        </header>
+        <PageHeader
+          eyebrow={t("eyebrow")}
+          title={project ? t("projectTitle", { name: project.projectName }) : t("title")}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="default" onClick={() => void runYoloCheck()} disabled={busy === "yolo"}>
+                <i className="fa-solid fa-list-check" />
+                {busy === "yolo" ? t("checking") : t("validateYolo")}
+              </Button>
+              <Button variant="secondary" size="default" onClick={() => { void runPreview(); setPreviewOpen(true); }} disabled={busy === "preview"}>
+                <i className="fa-solid fa-diagram-project" />
+                {busy === "preview" ? t("generating") : t("previewPipeline")}
+              </Button>
+              <Button variant="secondary" size="default" onClick={() => { void runDryRun(); setPreviewOpen(true); }} disabled={busy === "dry-run"}>
+                <i className="fa-solid fa-terminal" />
+                {busy === "dry-run" ? t("generating") : t("dryRun")}
+              </Button>
+              <Button variant="secondary" size="default" onClick={() => setPreviewOpen(true)}>
+                <i className="fa-solid fa-magnifying-glass" />
+                预览
+              </Button>
+              <Button variant="default" size="default" onClick={() => void createJobFromSpec()} disabled={busy === "create-job" || !pipeline || !dryRun}>
+                <i className="fa-solid fa-circle-plus" />
+                {busy === "create-job" ? t("creatingJob") : t("createTrainingJob")}
+              </Button>
+            </div>
+          }
+        />
 
         {error ? <StatusBanner tone="error" lines={[error]} /> : null}
         {warnings.length ? <StatusBanner tone="warn" lines={warnings} /> : null}
@@ -424,50 +691,46 @@ export function TrainStudioPanel({
             <Panel title={t("savedConfigs")} icon="fa-floppy-disk">
               <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
                 <Field label={t("configName")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     placeholder={t("configNamePlaceholder")}
                     value={configName}
                     onChange={(event) => updateSavedConfigsUi({ configName: event.target.value })}
                   />
                 </Field>
                 <Field label={t("savedConfigs")}>
-                  <select
-                    className={selectClass}
-                    value={selectedConfigId}
-                    onChange={(event) => updateSavedConfigsUi({ selectedConfigId: event.target.value })}
-                  >
-                    <option value="">{t("noSavedConfig")}</option>
-                    {savedConfigs.map((config) => (
-                      <option key={config.id} value={config.id}>
-                        {config.name}
-                      </option>
-                    ))}
-                  </select>
+                  <M3Select
+                        className="w-full"
+                        value={selectedConfigId}
+                    onValueChange={(v) => updateSavedConfigsUi({ selectedConfigId: v })}
+                    placeholder={t("noSavedConfig")}
+                    options={savedConfigs.map((config) => ({ value: config.id, label: config.name }))}
+                  />
                 </Field>
-                <button className={`${primaryButton} self-end`} type="button" onClick={saveCurrentConfig}>
+                <Button variant="default" size="default" className="self-end" type="button" onClick={saveCurrentConfig}>
                   <i className="fa-solid fa-floppy-disk" />
                   {t("saveConfig")}
-                </button>
+                </Button>
                 <div className="flex self-end gap-2">
-                  <button
-                    className={secondaryButton}
+                  <Button
+                    variant="secondary"
+                    size="default"
                     type="button"
                     onClick={loadSelectedConfig}
                     disabled={!selectedConfigId}
                   >
                     <i className="fa-solid fa-upload" />
                     {t("loadConfig")}
-                  </button>
-                  <button
-                    className={secondaryButton}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="default"
                     type="button"
                     onClick={deleteSelectedConfig}
                     disabled={!selectedConfigId}
                   >
                     <i className="fa-solid fa-trash" />
                     {t("deleteConfig")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </Panel>
@@ -493,29 +756,62 @@ export function TrainStudioPanel({
             <Panel title={t("dataset")} icon="fa-database">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label={t("datasetId")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.datasetId}
                     onChange={(event) => update({ datasetId: event.target.value })}
                   />
                 </Field>
                 <Field label={t("datasetVersion")}>
                   {project?.versions?.length ? (
-                    <select
-                      className={selectClass}
-                      value={form.datasetVersionId}
-                      onChange={(event) => update({ datasetVersionId: event.target.value })}
-                    >
-                      <option value="">{t("noDatasetVersion")}</option>
-                      {project.versions.map((version) => (
-                        <option key={version.id} value={version.id}>
-                          {version.label}
-                        </option>
-                      ))}
-                    </select>
+                    <M3Select
+                        className="w-full"
+                          value={form.datasetVersionId}
+                      onValueChange={(v) => update({ datasetVersionId: v })}
+                      placeholder={t("noDatasetVersion")}
+                      options={(project?.versions ?? []).map((version) => ({
+                        value: version.id,
+                        label: version.label,
+                      }))}
+                    />
+                  ) : form.marketProvider === "huawei_cloud" ? (
+                    <>
+                      <span className="text-muted-foreground">
+                        华为云真实可用余额：{" "}
+                        {huaweiWallet ? formatMilliCny(huaweiWallet.available_milli_cny) : "--"}
+                        {huaweiWallet?.bonus_balance_milli_cny
+                          ? ` / 奖励金：${formatMilliCny(huaweiWallet.bonus_balance_milli_cny)}`
+                          : ""}
+                      </span>
+                      {huaweiWallet && huaweiWallet.debt_milli_cny > 0 ? (
+                        <div className="w-full text-xs text-destructive">
+                          当前欠款：{formatMilliCny(huaweiWallet.debt_milli_cny)}
+                        </div>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          type="button"
+                          onClick={() => void refreshHuaweiWallet()}
+                          disabled={busy === "refresh-huawei-wallet"}
+                        >
+                          <RefreshCw className="size-4" />
+                          {busy === "refresh-huawei-wallet" ? "刷新中" : "刷新余额"}
+                        </Button>
+                        <Button variant="secondary" size="default" asChild>
+                          <a
+                            href={huaweiWallet?.recharge_url ?? "https://account.huaweicloud.com/usercenter/"}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <ExternalLink className="size-4" />
+                            前往华为云充值
+                          </a>
+                        </Button>
+                      </div>
+                    </>
                   ) : (
-                    <input
-                      className={inputClass}
+                    <Input
                       placeholder={project?.versionsLoading ? t("versionsLoading") : "v1 / optional"}
                       value={form.datasetVersionId}
                       onChange={(event) => update({ datasetVersionId: event.target.value })}
@@ -523,30 +819,23 @@ export function TrainStudioPanel({
                   )}
                 </Field>
                 <Field label={t("datasetPath")} className="md:col-span-2">
-                  <input
-                    className={inputClass}
-                    list="train-studio-dataset-paths"
+                  <Input
                     value={form.datasetPath}
                     onChange={(event) => update({ datasetPath: event.target.value })}
                   />
-                  <datalist id="train-studio-dataset-paths">
-                    <option value={DEFAULT_LOCAL_DATASET_PATH} />
-                  </datalist>
                 </Field>
                 <Field label={t("datasetFormat")}>
-                  <select
-                    className={selectClass}
-                    value={form.datasetFormat}
-                    onChange={(event) =>
-                      update({ datasetFormat: event.target.value as DatasetFormat })
+                  <M3Select
+                        className="w-full"
+                        value={form.datasetFormat}
+                    onValueChange={(v) =>
+                      update({ datasetFormat: v as DatasetFormat })
                     }
-                  >
-                    {datasetFormats.map((format) => (
-                      <option key={format} value={format}>
-                        {format}
-                      </option>
-                    ))}
-                  </select>
+                    options={datasetFormats.map((format) => ({
+                      value: format,
+                      label: format,
+                    }))}
+                  />
                 </Field>
                 <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                   {renderYoloCheck(yoloCheck)}
@@ -557,22 +846,19 @@ export function TrainStudioPanel({
             <Panel title={t("modelAndTrain")} icon="fa-microchip">
               <div className="grid gap-3 md:grid-cols-3">
                 <Field label={t("model")}>
-                  <select
-                    className={selectClass}
-                    value={form.modelName}
+                  <M3Select
+                        className="w-full"
+                        value={form.modelName}
+                    onValueChange={(v) => update({ modelName: v })}
                     disabled={loadingTemplates}
-                    onChange={(event) => update({ modelName: event.target.value })}
-                  >
-                    {modelOptions.map((model) => (
-                      <option key={model.name} value={model.name}>
-                        {model.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={modelOptions.map((model) => ({
+                      value: model.name,
+                      label: model.label,
+                    }))}
+                  />
                 </Field>
                 <Field label={t("epochs")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     min={1}
                     value={form.train.epochs}
@@ -580,26 +866,25 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("batch")}>
-                  <select
-                    className={selectClass}
-                    value={String(form.train.batch)}
-                    onChange={(event) =>
+                  <M3Select
+                        className="w-full"
+                        value={String(form.train.batch)}
+                    onValueChange={(v) =>
                       updateTrain({
-                        batch: event.target.value === "auto" ? "auto" : Number(event.target.value),
+                        batch: v === "auto" ? "auto" : Number(v),
                       })
                     }
-                  >
-                    <option value="auto">auto</option>
-                    {[4, 8, 16, 32, 64].map((batch) => (
-                      <option key={batch} value={batch}>
-                        {batch}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "auto", label: "auto" },
+                      ...[4, 8, 16, 32, 64].map((batch) => ({
+                        value: String(batch),
+                        label: String(batch),
+                      })),
+                    ]}
+                  />
                 </Field>
                 <Field label={t("imageSize")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     min={32}
                     value={form.train.imgsz}
@@ -607,15 +892,13 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("optimizer")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.train.optimizer}
                     onChange={(event) => updateTrain({ optimizer: event.target.value })}
                   />
                 </Field>
                 <Field label={t("learningRate")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     step="0.0001"
                     value={form.train.lr}
@@ -632,8 +915,7 @@ export function TrainStudioPanel({
                   title={t("distill")}
                   onChange={(checked) => update({ distillEnabled: checked })}
                 >
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.distillTeacher}
                     onChange={(event) => update({ distillTeacher: event.target.value })}
                   />
@@ -643,20 +925,20 @@ export function TrainStudioPanel({
                   title={t("prune")}
                   onChange={(checked) => update({ pruneEnabled: checked })}
                 >
-                  <select
-                    className={selectClass}
-                    value={form.pruneMethod}
-                    onChange={(event) =>
-                      update({ pruneMethod: event.target.value as TrainStudioFormState["pruneMethod"] })
+                  <M3Select
+                        className="w-full"
+                        value={form.pruneMethod}
+                    onValueChange={(v) =>
+                      update({ pruneMethod: v as TrainStudioFormState["pruneMethod"] })
                     }
-                  >
-                    <option value="magnitude">magnitude</option>
-                    <option value="structured">structured</option>
-                    <option value="unstructured">unstructured</option>
-                    <option value="bn_channel">bn_channel</option>
-                  </select>
-                  <input
-                    className={inputClass}
+                    options={[
+                      { value: "magnitude", label: "magnitude" },
+                      { value: "structured", label: "structured" },
+                      { value: "unstructured", label: "unstructured" },
+                      { value: "bn_channel", label: "bn_channel" },
+                    ]}
+                  />
+                  <Input
                     type="number"
                     min={0}
                     max={0.95}
@@ -670,29 +952,31 @@ export function TrainStudioPanel({
                   title={t("quantize")}
                   onChange={(checked) => update({ quantizeEnabled: checked })}
                 >
-                  <select
-                    className={selectClass}
-                    value={form.quantizeMethod}
-                    onChange={(event) =>
-                      update({ quantizeMethod: event.target.value as TrainStudioFormState["quantizeMethod"] })
+                  <M3Select
+                        className="w-full"
+                        value={form.quantizeMethod}
+                    onValueChange={(v) =>
+                      update({ quantizeMethod: v as TrainStudioFormState["quantizeMethod"] })
                     }
-                  >
-                    <option value="fp16">fp16</option>
-                    <option value="int8_ptq">int8_ptq</option>
-                    <option value="int8_qat">int8_qat</option>
-                  </select>
-                  <select
-                    className={selectClass}
-                    value={form.quantizeBackend}
-                    onChange={(event) =>
-                      update({ quantizeBackend: event.target.value as TrainStudioFormState["quantizeBackend"] })
+                    options={[
+                      { value: "fp16", label: "fp16" },
+                      { value: "int8_ptq", label: "int8_ptq" },
+                      { value: "int8_qat", label: "int8_qat" },
+                    ]}
+                  />
+                  <M3Select
+                        className="w-full"
+                        value={form.quantizeBackend}
+                    onValueChange={(v) =>
+                      update({ quantizeBackend: v as TrainStudioFormState["quantizeBackend"] })
                     }
-                  >
-                    <option value="torch">torch</option>
-                    <option value="onnxruntime">onnxruntime</option>
-                    <option value="tensorrt">tensorrt</option>
-                    <option value="ascend">ascend</option>
-                  </select>
+                    options={[
+                      { value: "torch", label: "torch" },
+                      { value: "onnxruntime", label: "onnxruntime" },
+                      { value: "tensorrt", label: "tensorrt" },
+                      { value: "ascend", label: "ascend" },
+                    ]}
+                  />
                 </ToggleBox>
               </div>
             </Panel>
@@ -700,57 +984,57 @@ export function TrainStudioPanel({
             <Panel title={t("computeAndExport")} icon="fa-cloud">
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label={t("marketProvider")}>
-                  <select
-                    className={selectClass}
-                    value={form.marketProvider}
-                    onChange={(event) =>
-                      update({ marketProvider: event.target.value as ComputeMarketProvider })
+                  <M3Select
+                        className="w-full"
+                        value={form.marketProvider}
+                    onValueChange={(v) =>
+                      update({ marketProvider: v as ComputeMarketProvider })
                     }
-                  >
-                    {COMPUTE_MARKET_PROVIDERS.map((provider) => (
-                      <option key={provider} value={provider}>
-                        {COMPUTE_MARKET_PROVIDER_LABELS[provider]}
-                      </option>
-                    ))}
-                  </select>
+                    options={COMPUTE_MARKET_PROVIDERS.map((provider) => ({
+                      value: provider,
+                      label: COMPUTE_MARKET_PROVIDER_LABELS[provider],
+                    }))}
+                  />
                 </Field>
                 <Field label={t("computeChip")}>
-                  <select
-                    className={selectClass}
-                    value={form.computeChip}
-                    onChange={(event) => update({ computeChip: event.target.value as ComputeChip })}
-                  >
-                    {COMPUTE_CHIPS.map((chip) => (
-                      <option key={chip} value={chip}>
-                        {chip}
-                      </option>
-                    ))}
-                  </select>
+                  <M3Select
+                        className="w-full"
+                        value={form.computeChip}
+                    onValueChange={(v) => update({ computeChip: v as ComputeChip })}
+                    options={COMPUTE_CHIPS.map((chip) => {
+                      const sku = computeSkus.find(
+                        (item) => item.provider === form.marketProvider && item.chip === chip,
+                      );
+                      const unavailable = computeSkus.length > 0 && (!sku || sku.available_count <= 0);
+                      return {
+                        value: chip,
+                        label: `${computeChipLabel(form.marketProvider, chip)}${unavailable ? " (不可用)" : ""}`,
+                        disabled: unavailable,
+                      };
+                    })}
+                  />
                 </Field>
                 <Field label={t("runtimeImage")}>
-                  <select
-                    className={selectClass}
-                    value={form.runtimeImageId}
-                    onChange={(event) => {
+                  <M3Select
+                        className="w-full"
+                        value={form.runtimeImageId}
+                    onValueChange={(v) => {
                       const image = AUTODL_IMAGE_ENVIRONMENTS.find(
-                        (item) => item.id === event.target.value,
+                        (item) => item.id === v,
                       );
                       update({
-                        runtimeImageId: event.target.value,
+                        runtimeImageId: v,
                         runtimeImageLabel: image?.label ?? "",
                       });
                     }}
-                  >
-                    {AUTODL_IMAGE_ENVIRONMENTS.map((image) => (
-                      <option key={image.id} value={image.id}>
-                        {image.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={AUTODL_IMAGE_ENVIRONMENTS.map((image) => ({
+                      value: image.id,
+                      label: image.label,
+                    }))}
+                  />
                 </Field>
                 <Field label={t("customRuntimeImage")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     disabled={form.runtimeImageId !== "custom"}
                     placeholder="image-xxxxxxxxxx"
                     value={form.customRuntimeImageId}
@@ -758,28 +1042,24 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("provider")}>
-                  <select
-                    className={selectClass}
-                    value={form.provider}
-                    onChange={(event) => update({ provider: event.target.value as ComputeProviderName })}
-                  >
-                    {PROVIDERS.map((provider) => (
-                      <option key={provider} value={provider}>
-                        {PROVIDER_LABELS[provider]}
-                      </option>
-                    ))}
-                  </select>
+                  <M3Select
+                        className="w-full"
+                        value={form.provider}
+                    onValueChange={(v) => update({ provider: v as ComputeProviderName })}
+                    options={PROVIDERS.map((provider) => ({
+                      value: provider,
+                      label: PROVIDER_LABELS[provider],
+                    }))}
+                  />
                 </Field>
                 <Field label={t("profileId")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     value={form.profileId}
                     onChange={(event) => update({ profileId: event.target.value })}
                   />
                 </Field>
                 <Field label={t("maxBudget")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     value={form.maxBudget}
                     onChange={(event) =>
@@ -788,8 +1068,7 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <Field label={t("maxHours")}>
-                  <input
-                    className={inputClass}
+                  <Input
                     type="number"
                     value={form.maxHours}
                     onChange={(event) =>
@@ -800,66 +1079,134 @@ export function TrainStudioPanel({
               </div>
               <div className="mt-3 rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-muted-foreground">
-                    {t("mockBalance")}: {computeAccount ? formatCny(computeAccount.available_cents) : "--"}
-                    {computeAccount?.frozen_cents ? ` / ${t("frozen")}: ${formatCny(computeAccount.frozen_cents)}` : ""}
-                  </span>
-                  <button
-                    className={secondaryButton}
-                    type="button"
-                    onClick={() => void addMockBalance()}
-                    disabled={busy === "grant-balance"}
-                  >
-                    <i className="fa-solid fa-coins" />
-                    {t("mockTopUp")}
-                  </button>
+                  {form.marketProvider === "autodl" ? (
+                    <>
+                      <span className="text-muted-foreground">
+                        {t("autodlRealBalance")}: {" "}
+                        {autodlWallet ? formatMilliCny(autodlWallet.available_milli_cny) : "--"}
+                        {autodlWallet?.voucher_balance_milli_cny
+                          ? ` / ${t("autodlVoucher")}: ${formatMilliCny(autodlWallet.voucher_balance_milli_cny)}`
+                          : ""}
+                      </span>
+                      {autodlWallet && autodlWallet.available_milli_cny <= 0 ? (
+                        <div className="w-full text-xs text-destructive">
+                          {t("autodlNegativeBalance")}
+                        </div>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          type="button"
+                          onClick={() => void refreshAutoDLWallet()}
+                          disabled={busy === "refresh-autodl-wallet"}
+                        >
+                          <i className="fa-solid fa-rotate" />
+                          {busy === "refresh-autodl-wallet"
+                            ? t("refreshingBalance")
+                            : t("refreshBalance")}
+                        </Button>
+                        <Button variant="secondary" size="default" asChild>
+                          <a
+                            href={
+                              autodlWallet?.recharge_url ??
+                              "https://www.autodl.com/console/homepage/personal"
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <i className="fa-solid fa-arrow-up-right-from-square" />
+                            {t("autodlRecharge")}
+                          </a>
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-muted-foreground">
+                        云平台余额、账单和任务费用由 {COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider]} 管理，请在云控制台查看。
+                      </span>
+                      <Button variant="secondary" size="default" asChild>
+                        <a
+                          href={
+                            form.marketProvider === "huawei_cloud"
+                              ? "https://console.huaweicloud.com/modelarts/"
+                              : "https://pai.console.aliyun.com/"
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <i className="fa-solid fa-arrow-up-right-from-square" />
+                          打开云控制台
+                        </a>
+                      </Button>
+                    </>
+                  )}
                 </div>
+                {form.marketProvider === "autodl" && autodlWalletError ? (
+                  <div className="mt-2 text-xs text-destructive">{autodlWalletError}</div>
+                ) : null}
+                {form.marketProvider === "huawei_cloud" && huaweiWalletError ? (
+                  <div className="mt-2 text-xs text-destructive">{huaweiWalletError}</div>
+                ) : null}
                 <div className="mt-2 text-xs text-muted-foreground">
-                  {t("availableInventory")}: {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
+                  {form.marketProvider === "autodl"
+                    ? t("autodlSkuEstimate")
+                    : t("availableInventory")}
+                  : {computeInventoryLabel(computeSkus, form.marketProvider, form.computeChip)}
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground">
                   {renderProviderReadiness(computeProviderStatus, form.marketProvider, t)}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    className={secondaryButton}
+                  <Button
+                    variant="secondary"
+                    size="default"
                     type="button"
                     onClick={() => void refreshComputeQuote()}
                     disabled={busy === "quote-compute"}
                   >
                     <i className="fa-solid fa-rotate" />
                     {busy === "quote-compute" ? t("quotingCompute") : t("quoteCompute")}
-                  </button>
-                  <button
-                    className={primaryButton}
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="default"
                     type="button"
                     onClick={() => void startComputeSession()}
-                    disabled={busy === "start-compute" || computeSession?.status === "running"}
+                    disabled={
+                      busy === "start-compute" ||
+                      ["starting", "running"].includes(computeSession?.status ?? "") ||
+                      (form.marketProvider === "autodl" && !autodlRealTrainingReady) ||
+                      !selectedProviderReady
+                    }
                   >
                     <i className="fa-solid fa-power-off" />
-                    {busy === "start-compute" ? t("startingCompute") : t("startCompute")}
-                  </button>
+                    {busy === "start-compute"
+                      ? t("startingCompute")
+                      : form.marketProvider === "autodl"
+                        ? t("startRealCompute")
+                        : t("startCompute")}
+                  </Button>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {exportFormats.map((format) => (
-                  <label key={format} className={chipClass}>
-                    <input
-                      type="checkbox"
+                  <span key={format} className={chipClass}>
+                    <Checkbox
                       checked={form.exportFormats.includes(format)}
-                      onChange={() => toggleExport(format)}
+                      onCheckedChange={() => toggleExport(format)}
                     />
                     {EXPORT_LABELS[format]}
-                  </label>
+                  </span>
                 ))}
-                <label className={chipClass}>
-                  <input
-                    type="checkbox"
+                <span className={chipClass}>
+                  <Checkbox
                     checked={form.benchmark}
-                    onChange={(event) => update({ benchmark: event.target.checked })}
+                    onCheckedChange={(checked) => update({ benchmark: checked === true })}
                   />
                   Benchmark
-                </label>
+                </span>
               </div>
             </Panel>
           </section>
@@ -876,7 +1223,11 @@ export function TrainStudioPanel({
                   {computeQuote.selected_sku ? (
                     <div className="rounded-md border border-[var(--outline-variant)] p-3">
                       <div className="font-semibold">
-                        {computeQuote.selected_sku.provider_label} / {computeQuote.selected_sku.chip}
+                        {computeQuote.selected_sku.provider_label} /{" "}
+                        {computeChipLabel(
+                          computeQuote.selected_sku.provider,
+                          computeQuote.selected_sku.chip,
+                        )}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">
                         {computeQuote.selected_sku.gpu_memory_gb}GB VRAM / {computeQuote.selected_sku.cpu_cores} CPU / {computeQuote.selected_sku.memory_gb}GB RAM
@@ -921,7 +1272,8 @@ export function TrainStudioPanel({
                       <div className="font-medium text-foreground">{t("alternatives")}</div>
                       {computeQuote.alternatives.slice(0, 3).map((sku) => (
                         <div key={sku.id}>
-                          {sku.provider_label} / {sku.chip} / {formatCny(sku.price_cents_per_hour)}/h
+                          {sku.provider_label} / {computeChipLabel(sku.provider, sku.chip)} /{" "}
+                          {formatCny(sku.price_cents_per_hour)}/h
                         </div>
                       ))}
                     </div>
@@ -947,6 +1299,66 @@ export function TrainStudioPanel({
                   <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
                     {t("computeSessionNote")}
                   </div>
+                  {isRealCloudSession ? (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="default"
+                        onClick={() => void powerOffRealComputeSession()}
+                        disabled={!canPowerOffRealSession || lifecycleBusy}
+                        aria-label={t("powerOffRealCompute")}
+                        title={t("powerOffRealCompute")}
+                      >
+                        <i className="fa-solid fa-power-off" aria-hidden="true" />
+                        {busy === "power-off-compute"
+                          ? t("poweringOffRealCompute")
+                          : t("powerOffRealCompute")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="default"
+                        onClick={() => void releaseRealComputeSession()}
+                        disabled={!canReleaseRealSession || lifecycleBusy}
+                        aria-label={t("releaseRealCompute")}
+                        title={
+                          canReleaseRealSession
+                            ? t("releaseRealCompute")
+                            : t("releaseRequiresStopped")
+                        }
+                      >
+                        <i className="fa-solid fa-trash-can" aria-hidden="true" />
+                        {busy === "release-compute"
+                          ? t("releasingRealCompute")
+                          : t("releaseRealCompute")}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {computeTraining ? (
+                    <div className="space-y-2 rounded-md border border-[var(--outline-variant)] p-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+                        <span>训练阶段</span>
+                        <span className="text-foreground">{computeTraining.stage ?? "--"}</span>
+                        <span>进度</span>
+                        <span className="text-foreground">{computeTraining.message ?? "--"}</span>
+                      </div>
+                      {computeTraining.logTail ? (
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-950 p-3 text-[11px] text-zinc-100">
+                          {computeTraining.logTail}
+                        </pre>
+                      ) : null}
+                      {computeTraining.artifacts.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {computeTraining.artifacts.map((artifact) => (
+                            <span key={artifact.path || artifact.name} className={artifactClass}>
+                              {artifact.name || artifact.path}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </Panel>
             ) : null}
@@ -959,13 +1371,57 @@ export function TrainStudioPanel({
                     <span>ID</span>
                     <span className="break-all text-foreground">{createdJob.id}</span>
                     <span>{t("jobStatus")}</span>
-                    <span className="text-foreground">{createdJob.status}</span>
+                    <span className="text-foreground">
+                      {createdJob.status}
+                      {pollingActive ? (
+                        <span className="ml-1 inline-block size-2 rounded-full bg-amber-400 align-middle" />
+                      ) : null}
+                    </span>
                     <span>{t("jobMode")}</span>
                     <span className="text-foreground">{createdJob.mode}</span>
+                    {createdJob.remote_job_id ? (
+                      <>
+                        <span>Provider ID</span>
+                        <span className="break-all font-mono text-foreground">
+                          {createdJob.remote_job_id}
+                        </span>
+                      </>
+                    ) : null}
+                    {createdJob.accelerator ? (
+                      <>
+                        <span>Accelerator</span>
+                        <span className="text-foreground">{createdJob.accelerator}</span>
+                      </>
+                    ) : null}
                   </div>
-                  <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
-                    {t("createdJobNextStep")}
-                  </div>
+                  {pollingActive ? (
+                    <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                      {t("syncingCloudStatus", {
+                        defaultValue: `正在同步云状态... (${pollingMeta.remoteStatus || createdJob.status}, ${pollingMeta.syncMode || "polling"})`,
+                      })}
+                    </div>
+                  ) : createdJob.mode === "cloud" && TERMINAL_JOB_STATUSES.has(createdJob.status) ? (
+                    <div className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700 dark:bg-green-950 dark:text-green-300">
+                      {createdJob.status === "succeeded"
+                        ? t("cloudJobSucceeded", { defaultValue: "云作业已完成，状态同步结束。" })
+                        : t("cloudJobTerminal", { defaultValue: `云作业已结束: ${createdJob.status}` })}
+                    </div>
+                  ) : createdJob.mode === "cloud" ? (
+                    <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                      {t("cloudJobQueuedNote", { defaultValue: "云作业已排队，将在下一轮轮询中同步状态。" })}
+                    </div>
+                  ) : (
+                    <div className="rounded-md bg-[var(--surface-container-high)] px-3 py-2 text-xs text-muted-foreground">
+                      {pollingMeta.syncMode === "simulation"
+                        ? t("simulatedJobNote", { defaultValue: "模拟模式 — 任务未在真实云平台运行。设置 WAVE_COMPUTE_PROVIDER_MODE=live 启用真实提交。" })
+                        : t("createdJobNextStep")}
+                    </div>
+                  )}
+                  {pollingMeta.pollErrors?.length ? (
+                    <div className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
+                      {pollingMeta.pollErrors.join("; ")}
+                    </div>
+                  ) : null}
                 </div>
               </Panel>
             ) : null}
@@ -1099,11 +1555,7 @@ function ToggleBox({
     <div className="rounded-md border border-[var(--outline-variant)] p-3">
       <label className="mb-3 flex items-center justify-between gap-3 text-sm font-semibold">
         <span>{title}</span>
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-        />
+        <Checkbox checked={checked} onCheckedChange={onChange} />
       </label>
       <div className={checked ? "grid gap-2" : "pointer-events-none grid gap-2 opacity-45"}>
         {children}
@@ -1138,6 +1590,10 @@ function formatCny(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
 }
 
+function formatMilliCny(milliCny: number): string {
+  return `¥${(milliCny / 1000).toFixed(2)}`;
+}
+
 function computeInventoryLabel(
   skus: ComputeSku[],
   provider: ComputeMarketProvider,
@@ -1159,7 +1615,12 @@ function renderProviderReadiness(
   const state = readiness.configured
     ? t("providerReady")
     : `${t("providerMissing")}: ${readiness.missing.join(", ") || "--"}`;
-  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode} / ${state}`;
+  const createState =
+    provider === "autodl"
+      ? ` / AUTODL_ENABLE_REAL_CREATE=${status.autodl_real_create_enabled}` +
+        ` / AUTODL_PROJECT_TRAINING_ENABLED=${status.autodl_project_training_enabled}`
+      : "";
+  return `${t("providerReadiness")}: ${readiness.label} / ${t("providerMode")} ${status.mode}${createState} / ${state}`;
 }
 
 function renderYoloCheck(check: YoloDatasetCheck | null) {
@@ -1187,14 +1648,36 @@ function renderYoloCheck(check: YoloDatasetCheck | null) {
   );
 }
 
-const primaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-primary px-6 text-sm font-medium text-primary-foreground shadow-none transition-colors hover:bg-[var(--primary-interactive-hover)] disabled:opacity-50";
-const secondaryButton =
-  "inline-flex h-10 items-center gap-2 rounded-[var(--radius-full)] bg-secondary px-6 text-sm font-medium text-secondary-foreground shadow-none transition-colors hover:bg-[var(--secondary-interactive-hover)] disabled:opacity-50";
-const inputClass =
-  "h-10 w-full rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-2 focus:border-primary disabled:opacity-50";
-const selectClass =
-  "h-10 w-full appearance-none rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-background px-4 pr-8 text-sm text-foreground outline-none transition-colors focus:border-2 focus:border-primary disabled:opacity-50";
+type ComputeTrainingView = {
+  stage?: string;
+  message?: string;
+  logTail?: string;
+  artifacts: Array<{ name?: string; path?: string }>;
+};
+
+function readComputeTraining(session: ComputeSession | null): ComputeTrainingView | null {
+  if (!session) return null;
+  const value = session.provider_payload.training;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const training = value as Record<string, unknown>;
+  const rawArtifacts = Array.isArray(training.artifacts) ? training.artifacts : [];
+  const artifacts = rawArtifacts.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const artifact = item as Record<string, unknown>;
+    return [{
+      name: typeof artifact.name === "string" ? artifact.name : undefined,
+      path: typeof artifact.path === "string" ? artifact.path : undefined,
+    }];
+  });
+  return {
+    stage: typeof training.stage === "string" ? training.stage : undefined,
+    message: typeof training.message === "string" ? training.message : undefined,
+    logTail: typeof training.log_tail === "string" ? training.log_tail : undefined,
+    artifacts,
+  };
+}
+
+
 const tile =
   "flex min-h-28 flex-col gap-2 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-3 text-left shadow-none transition-colors hover:border-white/[0.12]";
 const selectedTile =
