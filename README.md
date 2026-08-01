@@ -6,6 +6,7 @@ WAVE 的 Web 控制台 monorepo：React（`frontend/`）+ FastAPI（`backend/`�
 - **当前进度与生产阻塞项**：[docs/project-progress.md](docs/project-progress.md)
 - **系统架构**：[docs/architecture-overview.md](docs/architecture-overview.md)
 - **WAVE Agent**：[docs/agent.md](docs/agent.md)
+- **HarmonyOS 客户端**：[Ascend-Computing-Visual-Platform/WAVE-app](https://github.com/Ascend-Computing-Visual-Platform/WAVE-app)
 - **开发、测试与部署**：[docs/development-and-ci.md](docs/development-and-ci.md)
 
 ## 运行环境
