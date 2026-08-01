@@ -5,7 +5,15 @@ import json
 import pytest
 from sqlalchemy.orm import Session
 
-from app.db_models import AnnotationTask, Dataset, DatasetImage
+from app.db_models import (
+    AnnotationTask,
+    Dataset,
+    DatasetImage,
+    Project,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 from app.services.workflow_engine import (
     _handle_bbox_annotation,
     _handle_dataset_import,
@@ -13,8 +21,51 @@ from app.services.workflow_engine import (
 )
 
 
+def _ensure_project(db: Session, *, owner_id: int, project_id: int = 444) -> Project:
+    user = db.get(User, owner_id)
+    if user is None:
+        user = User(id=owner_id, username=f"workflow-user-{owner_id}")
+        db.add(user)
+        db.flush()
+
+    workspace = (
+        db.query(Workspace)
+        .filter(Workspace.slug == f"workflow-workspace-{owner_id}")
+        .one_or_none()
+    )
+    if workspace is None:
+        workspace = Workspace(
+            slug=f"workflow-workspace-{owner_id}",
+            display_name=f"Workflow Workspace {owner_id}",
+            owner_id=user.id,
+        )
+        db.add(workspace)
+        db.flush()
+        db.add(
+            WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="owner")
+        )
+        db.flush()
+
+    project = db.get(Project, project_id)
+    if project is None:
+        project = Project(
+            id=project_id,
+            workspace_id=workspace.id,
+            slug=f"workflow-project-{project_id}",
+            name=f"Workflow Project {project_id}",
+            project_type="object_detection",
+            created_by=user.id,
+        )
+        db.add(project)
+        db.flush()
+    return project
+
+
 def _dataset_with_images(db: Session, *, owner_id: int = 7) -> Dataset:
-    dataset = Dataset(owner_id=owner_id, name="Workflow dataset", wave_project_id=444)
+    project = _ensure_project(db, owner_id=owner_id)
+    dataset = Dataset(
+        owner_id=owner_id, name="Workflow dataset", wave_project_id=project.id
+    )
     db.add(dataset)
     db.flush()
     db.add_all(
