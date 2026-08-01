@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from hashlib import sha256
 from urllib.parse import parse_qs, urlparse
 from typing import cast
 
@@ -8,6 +9,10 @@ import pytest
 
 from app.config import Settings, get_settings
 from app.services.oauth_flow import OAuthIdentity, OAuthProvider
+
+
+APP_BINDING_VERIFIER = "a" * 64
+APP_BINDING_CHALLENGE = sha256(APP_BINDING_VERIFIER.encode("utf-8")).hexdigest()
 
 
 def _configure_github(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -33,7 +38,10 @@ async def _github_identity(*_args, **_kwargs) -> OAuthIdentity:
 
 
 def _start_github(client: TestClient, client_type: str = "web") -> tuple[str, str]:
-    response = client.get("/api/auth/github/authorize", params={"client": client_type})
+    params = {"client": client_type}
+    if client_type == "app":
+        params["binding_challenge"] = APP_BINDING_CHALLENGE
+    response = client.get("/api/auth/github/authorize", params=params)
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is True
@@ -148,6 +156,54 @@ def test_app_oauth_returns_only_one_time_grant_in_deep_link(
     assert params["flow"] == [flow_nonce]
     assert "access_token" not in location
     assert "grant" in params
+    assert APP_BINDING_VERIFIER not in location
+
+    grant = params["grant"][0]
+    missing_binding = client.post(
+        "/api/auth/oauth/grant",
+        json={"grant": grant, "flow_nonce": flow_nonce, "client": "app"},
+    ).json()
+    assert missing_binding["ok"] is False
+
+    intercepted = client.post(
+        "/api/auth/oauth/grant",
+        json={
+            "grant": grant,
+            "flow_nonce": flow_nonce,
+            "client": "app",
+            "binding_verifier": "b" * 64,
+        },
+    ).json()
+    assert intercepted["ok"] is False
+
+    legitimate_app = client.post(
+        "/api/auth/oauth/grant",
+        json={
+            "grant": grant,
+            "flow_nonce": flow_nonce,
+            "client": "app",
+            "binding_verifier": APP_BINDING_VERIFIER,
+        },
+    ).json()
+    assert legitimate_app["ok"] is True
+    assert legitimate_app["data"]["access_token"]
+
+
+def test_app_oauth_requires_a_valid_client_binding_challenge(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _configure_github(monkeypatch)
+    missing = client.get("/api/auth/github/authorize", params={"client": "app"}).json()
+    invalid = client.get(
+        "/api/auth/github/authorize",
+        params={"client": "app", "binding_challenge": "not-a-sha256"},
+    ).json()
+    assert missing == {
+        "ok": False,
+        "error": "App OAuth 客户端绑定 challenge 无效",
+    }
+    assert invalid == missing
 
 
 def test_oauth_grant_before_provider_callback_is_rejected_cleanly(

@@ -85,6 +85,10 @@ class OAuthLoginFlow(Base):
     client_type: Mapped[str] = mapped_column(String(16))  # web | app
     state_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     code_verifier: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # SHA-256 of an App-generated verifier.  It binds the final one-time
+    # grant to the initiating App instance even if a custom Deep Link is
+    # intercepted by another application.
+    client_binding_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True, index=True
     )

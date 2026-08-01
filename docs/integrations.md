@@ -35,14 +35,14 @@ sequenceDiagram
   participant IdP as OAuth / OIDC
   participant DB as Database
 
-  UI->>API: request authorization URL
+  UI->>API: request authorization URL (+ App binding challenge)
   API-->>UI: authorization URL
   UI->>IdP: redirect and authorize
   IdP-->>API: callback code + state
   API->>IdP: token / userinfo / JWKS
   API->>DB: resolve User and OAuthAccount
   API-->>UI: 90 秒一次性 grant
-  UI->>API: exchange grant + matching flow
+  UI->>API: exchange grant + matching flow (+ App verifier)
   API-->>UI: WAVE JWT
 ```
 
@@ -55,7 +55,8 @@ sequenceDiagram
 - OIDC ID token 使用 JWKS 验签；
 - GitHub 使用 S256 PKCE，所有 Provider 都校验一次性随机 `state`；
 - HarmonyOS 微信 OpenSDK 只接收公开移动 AppID，AppSecret 和 access token 始终留在后端；
-- Web 使用 sessionStorage、App 使用本地非敏感 flow nonce 将回调绑定到发起端；
+- Web 使用 sessionStorage 校验 flow；App 另生成 256-bit verifier，后端只保存 SHA-256 challenge，verifier 仅存 Asset Store 并在 grant 兑换时提交；
+- 即使其他应用截获 `waveapp://` 回调中的 grant 与 flow，没有 verifier 也无法兑换 WAVE JWT；
 - WAVE JWT 不得出现在 Provider 回调、浏览器历史或 App Deep Link；
 - 禁止在 URL、前端存储、日志、截图或 issue 中泄露 token/secret；
 - `HUAWEI_IAM_DEMO` 必须关闭。

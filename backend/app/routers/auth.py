@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import re
 import secrets
 from typing import cast
 from urllib.parse import urlencode
@@ -526,9 +527,11 @@ def huawei_demo(db: Session = Depends(get_db)) -> dict:
 
 @router.get("/github/authorize")
 def github_authorize(
-    client: OAuthClientType = "web", db: Session = Depends(get_db)
+    client: OAuthClientType = "web",
+    binding_challenge: str | None = None,
+    db: Session = Depends(get_db),
 ) -> dict:
-    return _begin_oauth(db, "github", client)
+    return _begin_oauth(db, "github", client, binding_challenge)
 
 
 class OAuthCodeBody(BaseModel):
@@ -547,9 +550,11 @@ async def github_token(body: OAuthCodeBody) -> dict:
 
 @router.get("/wechat/authorize")
 def wechat_authorize(
-    client: OAuthClientType = "web", db: Session = Depends(get_db)
+    client: OAuthClientType = "web",
+    binding_challenge: str | None = None,
+    db: Session = Depends(get_db),
 ) -> dict:
-    return _begin_oauth(db, "wechat", client)
+    return _begin_oauth(db, "wechat", client, binding_challenge)
 
 
 @router.post("/wechat/token")
@@ -564,9 +569,11 @@ async def wechat_token(body: OAuthCodeBody) -> dict:
 
 @router.get("/huawei-consumer/authorize")
 def huawei_consumer_authorize(
-    client: OAuthClientType = "web", db: Session = Depends(get_db)
+    client: OAuthClientType = "web",
+    binding_challenge: str | None = None,
+    db: Session = Depends(get_db),
 ) -> dict:
-    return _begin_oauth(db, "huawei-consumer", client)
+    return _begin_oauth(db, "huawei-consumer", client, binding_challenge)
 
 
 @router.post("/huawei-consumer/token")
@@ -580,6 +587,7 @@ class OAuthGrantBody(BaseModel):
     grant: str
     flow_nonce: str
     client: OAuthClientType
+    binding_verifier: str | None = None
 
 
 def _legacy_oauth_exchange_disabled(body: OAuthCodeBody) -> dict:
@@ -597,7 +605,10 @@ def _secret_hash(value: str) -> str:
 
 
 def _begin_oauth(
-    db: Session, provider: OAuthProvider, client_type: OAuthClientType
+    db: Session,
+    provider: OAuthProvider,
+    client_type: OAuthClientType,
+    binding_challenge: str | None,
 ) -> dict:
     settings = get_settings()
     if not provider_configured(settings, provider):
@@ -607,6 +618,14 @@ def _begin_oauth(
             "huawei-consumer": "华为账号服务",
         }
         return {"ok": False, "error": f"{labels[provider]} 未完整配置"}
+
+    if client_type == "app":
+        if not binding_challenge or not re.fullmatch(
+            r"[0-9a-f]{64}", binding_challenge
+        ):
+            return {"ok": False, "error": "App OAuth 客户端绑定 challenge 无效"}
+    elif binding_challenge is not None:
+        return {"ok": False, "error": "Web OAuth 不接受客户端绑定 challenge"}
 
     state = secrets.token_urlsafe(32)
     verifier = None
@@ -620,6 +639,7 @@ def _begin_oauth(
         client_type=client_type,
         state_hash=_secret_hash(state),
         code_verifier=verifier,
+        client_binding_hash=binding_challenge,
         expires_at=now + timedelta(minutes=expire_minutes),
     )
     db.add(flow)
@@ -765,9 +785,20 @@ async def oauth_provider_callback(
 def exchange_oauth_grant(body: OAuthGrantBody, db: Session = Depends(get_db)) -> dict:
     flow = db.get(OAuthLoginFlow, body.flow_nonce)
     now = datetime.now(timezone.utc)
+    binding_valid = True
+    if flow and flow.client_type == "app":
+        binding_valid = bool(
+            flow.client_binding_hash
+            and body.binding_verifier
+            and 43 <= len(body.binding_verifier) <= 128
+            and secrets.compare_digest(
+                flow.client_binding_hash, _secret_hash(body.binding_verifier)
+            )
+        )
     if (
         not flow
         or flow.client_type != body.client
+        or not binding_valid
         or flow.grant_hash is None
         or not secrets.compare_digest(flow.grant_hash, _secret_hash(body.grant))
         or flow.user_id is None
