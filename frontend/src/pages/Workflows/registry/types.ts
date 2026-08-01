@@ -85,6 +85,7 @@ export type StepField =
       required?: boolean;
       hintKey?: string;
       componentKey: string;
+      placeholder?: string;
     };
 
 export type StepOutput = {

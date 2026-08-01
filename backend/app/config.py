@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production-use-long-random"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
+    shared_test_username: str | None = None
+    shared_test_password: str | None = None
+    shared_test_display_name: str = "Shared Tester"
+    credential_encryption_key: str | None = None
 
     # CORS 允许的源（逗号分隔或 JSON 数组）；默认 ["*"]
     cors_origins: list[str] = Field(default_factory=_default_cors_origins)
@@ -116,9 +120,18 @@ class Settings(BaseSettings):
     modelarts_endpoint: str | None = None
     huawei_modelarts_workspace_id: str | None = None
     huawei_modelarts_pool_id: str | None = None
+    modelarts_flavor_id: str | None = None
+    modelarts_flavor_map: str | None = None
     huawei_obs_data_bucket: str | None = None
     huawei_obs_artifact_bucket: str | None = None
+    huawei_billing_enabled: bool = True
+    huawei_bss_endpoint: str = "https://bss.myhuaweicloud.com"
+    huawei_billing_portal_url: str = "https://account.huaweicloud.com/usercenter/"
     huawei_swr_image: str | None = None
+    # Preset ModelArts engine + OBS code directory can be used without building SWR.
+    modelarts_engine_id: str | None = None
+    huawei_obs_code_uri: str | None = None
+    modelarts_boot_file: str | None = None
     swr_endpoint: str | None = None
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None
@@ -130,21 +143,36 @@ class Settings(BaseSettings):
     autodl_api_base: str = "https://api.autodl.com"
     autodl_enable_real_create: bool = False
     autodl_smoke_training: bool = False
+    autodl_project_training_enabled: bool = False
+    autodl_auto_power_off_after_training: bool = True
+    autodl_ssh_wait_seconds: int = 300
+    autodl_lifecycle_wait_seconds: int = 300
+    autodl_training_timeout_seconds: int = 1800
+    autodl_max_dataset_images: int = 100
+    autodl_max_dataset_bytes: int = 256 * 1024 * 1024
     autodl_token: str | None = None
     autodl_default_data_centers: str | None = None
     autodl_image_uuid: str | None = None
     autodl_gpu_spec_uuid_rtx_3080: str | None = None
-    autodl_gpu_spec_uuid_rtx_3090: str | None = None
-    autodl_gpu_spec_uuid_rtx_4080: str | None = None
-    autodl_gpu_spec_uuid_rtx_4090: str | None = None
-    autodl_gpu_spec_uuid_rtx_5090: str | None = None
+    autodl_gpu_spec_uuid_rtx_3090: str | None = "v-48g-350w"
+    autodl_gpu_spec_uuid_rtx_4080: str | None = "v-32g-p"
+    autodl_gpu_spec_uuid_rtx_4090: str | None = "v-48g"
+    autodl_gpu_spec_uuid_rtx_5090: str | None = "5090-p"
     autodl_gpu_spec_uuid_rtx_5090d: str | None = None
+    autodl_gpu_spec_uuid_h800: str | None = "h800"
+    autodl_gpu_spec_uuid_rtx_pro_6000: str | None = "pro6000-p"
+    autodl_gpu_spec_uuid_rtx_4090d: str | None = "4090D"
+
+    # Alibaba Cloud PAI-DLC managed training (optional)
     aliyun_region: str = "cn-hangzhou"
     aliyun_access_key_id: str | None = None
     aliyun_access_key_secret: str | None = None
+    aliyun_pai_endpoint: str | None = None
     aliyun_pai_workspace_id: str | None = None
     aliyun_pai_resource_id: str | None = None
+    aliyun_pai_ecs_spec: str | None = None
     aliyun_oss_data_uri: str | None = None
+    aliyun_oss_artifact_uri: str | None = None
     aliyun_acr_image: str | None = None
 
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
@@ -158,6 +186,9 @@ class Settings(BaseSettings):
         None  # path to private key, or use ~/.ssh/id_rsa if unset
     )
     wave_ssh_remote_root: str = "~/wave-runs"
+
+    # 后台云作业同步 worker 轮询间隔 (秒)
+    wave_job_sync_interval_seconds: float = 30.0
 
     data_dir: str = Field(default_factory=_default_data_dir)
 

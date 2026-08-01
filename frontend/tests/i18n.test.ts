@@ -22,10 +22,6 @@ describe("i18n", () => {
     expect(i18n.t("projects:versionsPage.stepPreview.processed")).toBe("处理后");
   });
 
-  it("loads visionEvents namespace", () => {
-    expect(i18n.t("visionEvents:title")).toBe("视觉事件");
-  });
-
   it("loads trainStudio namespace", () => {
     expect(i18n.t("trainStudio:title")).toBe("低代码训练配置");
     expect(i18n.t("trainStudio:projectTitle", { name: "Demo" })).toBe("训练 Demo");

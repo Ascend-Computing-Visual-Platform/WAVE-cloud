@@ -13,7 +13,6 @@ import {
 import { Chip } from "@/components/ui/chip";
 import { EmptyStateHero } from "@/components/ui/empty-state";
 import { InputField } from "@/components/ui/input";
-import { PageContainer } from "@/components/ui/layout";
 import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,7 +43,7 @@ import { RebalanceDialog } from "./RebalanceDialog";
 import { SplitDisplay } from "./SplitDisplay";
 import { VersionWizardSection, WizardSummaryItem } from "./VersionWizardSection";
 import { VersionDetailView } from "./VersionDetailView";
-import { VersionsPageHeader } from "./VersionsPageHeader";
+import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 import { STEP_ORDER } from "./wizard/versionWizardConstants";
 import { useProjectVersions } from "./useProjectVersions";
 import {
@@ -287,25 +286,22 @@ export function VersionsGenerateView({
     return (
       <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
         <ScrollAreaFill>
-          <VersionsPageHeader iconClassName="fa-solid fa-code-branch" />
-          <PageContainer className="flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-2 sm:px-6">
+          <ProjectPageHeader icon="fa-solid fa-code-branch" title={t("versionsPage.title")} />
+          <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center gap-8 px-4 pb-10 pt-2 sm:px-6">
             <ProjectNoImagesEmptyPanel uploadHref={`${base}/upload${ws}`} />
-          </PageContainer>
+          </div>
         </ScrollAreaFill>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <ScrollAreaFill>
-        <VersionsPageHeader iconClassName="fa-solid fa-code-branch" />
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+        <ScrollAreaFill>
+          <ProjectPageHeader icon="fa-solid fa-code-branch" title={t("versionsPage.title")} />
 
-        <PageContainer className="flex flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 sm:pt-6 lg:flex-row lg:items-start">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 sm:pt-6 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-56" aria-label={t("versionsPage.versionList")}>
-            <div className="flex flex-col gap-1.5 bg-[var(--surface-container-low)] px-4 py-3">
-              <span className="font-medium text-sm">{t("versionsPage.title")}</span>
-            </div>
             <Card padding={false} className="overflow-hidden">
               <CardContent className="p-0">
                 {versionsLoading ? (
@@ -678,7 +674,7 @@ export function VersionsGenerateView({
               </div>
             ) : (
               <EmptyStateHero
-                icon="far fa-layer-plus"
+                icon="far fa-code-branch"
                 title="暂无版本"
                 description="创建数据集版本以开始训练模型或导出数据。"
                 action={
@@ -690,8 +686,8 @@ export function VersionsGenerateView({
               />
             )}
           </div>
-        </PageContainer>
-      </ScrollAreaFill >
+        </div>
+      </ScrollAreaFill>
 
       <RebalanceDialog
         key={rebalanceOpen ? "open" : "closed"}

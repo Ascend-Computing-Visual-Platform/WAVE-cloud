@@ -64,9 +64,9 @@ export function AnnotateBoard({
       <div className="m3-annotate-columns flex-1">
         <section className="m3-annotate-column whitespace-normal">
           <div className="flex w-full min-w-0 items-start justify-between gap-2 pt-1">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
               <div className="flex flex-row items-baseline gap-1">
-                <h2 className={pe.titleSm}>{t("annotateBoard.columnUnassigned")}</h2>
+                <h2 className="text-lg font-semibold text-foreground">{t("annotateBoard.columnUnassigned")}</h2>
               </div>
               <span className="font-mono text-xs text-muted-foreground">
                 {t("annotateBoard.batch", { count: unassignedBatches.length })}
@@ -114,9 +114,9 @@ export function AnnotateBoard({
 
         <section className="m3-annotate-column">
           <div className="flex w-full min-w-0 items-start justify-between gap-2 py-1">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-0">
-              <h2 className={pe.titleSm}>{t("annotateBoard.columnAnnotating")}</h2>
-              <span className={cn(pe.sidebarBadge, "font-mono text-xs")}>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+              <h2 className="text-lg font-semibold text-foreground">{t("annotateBoard.columnAnnotating")}</h2>
+              <span className="font-mono text-xs text-muted-foreground">
                 {t("annotateBoard.job", { count: annotatingBatches.length })}
               </span>
             </div>
@@ -139,9 +139,9 @@ export function AnnotateBoard({
 
         <section className="m3-annotate-column">
           <div className="flex w-full min-w-0 items-start justify-between gap-2 py-1">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-0">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
               <div className="flex flex-row items-baseline gap-1">
-                <h2 className={pe.titleSm}>{t("annotateBoard.columnDataset")}</h2>
+                <h2 className="text-lg font-semibold text-foreground">{t("annotateBoard.columnDataset")}</h2>
               </div>
               <span className="font-mono text-xs text-muted-foreground">
                 {t("annotateBoard.job", { count: datasetJobs.length })}

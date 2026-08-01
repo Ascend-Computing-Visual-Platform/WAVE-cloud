@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
+from pathlib import Path
+from time import monotonic, sleep
 from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,11 +22,14 @@ from app.db_models import (
 )
 from app.dependencies import get_current_user
 from app.schemas.compute_market import (
+    AutoDLWalletBalanceOut,
     BillingAccountOut,
     BillingGrantRequest,
+    ComputeChip,
     ComputeQuoteRequest,
     ComputeSessionCreate,
     ComputeSessionOut,
+    HuaweiWalletBalanceOut,
 )
 from app.services.compute_market import (
     estimate_cost_cents,
@@ -37,9 +43,36 @@ from app.services.compute_providers.live_preflight import (
     compute_provider_status,
     missing_for_provider,
 )
-from app.services.compute_providers.autodl import AutoDLClient, AutoDLError
+from app.services.compute_providers.autodl import (
+    AutoDLClient,
+    AutoDLError,
+    redact_autodl_snapshot,
+)
+from app.services.autodl_project_training import (
+    AutoDLProjectTrainingError,
+    PreparedAutoDLDataset,
+    prepare_autodl_yolo_dataset,
+    run_autodl_project_training,
+)
+
+from app.services.compute_providers.aliyun_pai import build_aliyun_pai_payload
+from app.services.compute_providers.huawei_modelarts import build_modelarts_payload
+from app.services.compute_providers.huawei_billing import (
+    HuaweiBillingClient,
+    HuaweiBillingError,
+)
+from app.services.obs import list_bucket_objects
+from app.services.compute_providers.provider_registry import (
+    query_job_status,
+    stop_job,
+    submit_job,
+)
 
 router = APIRouter()
+
+
+class AutoDLPowerOnRequest(BaseModel):
+    start_command: str | None = None
 
 
 @router.get("/skus")
@@ -66,9 +99,107 @@ def get_compute_account(
 @router.get("/providers/status")
 def get_compute_provider_status(
     user: Annotated[User, Depends(get_current_user)],
+    chip: ComputeChip = Query(default="RTX 4090"),
 ) -> dict:
     _ = user
-    return {"ok": True, "data": compute_provider_status()}
+    return {"ok": True, "data": compute_provider_status(autodl_chip=chip)}
+
+
+@router.get("/autodl/wallet")
+def get_autodl_wallet_balance(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    wallet = _autodl_wallet_out(_autodl_call("wallet"))
+    return {"ok": True, "data": wallet.model_dump()}
+
+
+@router.get("/huawei/wallet")
+def get_huawei_wallet_balance(
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    wallet = _huawei_wallet_out(_huawei_billing_call())
+    return {"ok": True, "data": wallet.model_dump()}
+
+
+@router.get("/autodl/instances")
+def list_autodl_instances(
+    user: Annotated[User, Depends(get_current_user)],
+    page_index: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("list", page_index, page_size)}
+
+
+@router.get("/autodl/images/private")
+def list_autodl_private_images(
+    user: Annotated[User, Depends(get_current_user)],
+    page_index: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("images", page_index, page_size)}
+
+
+@router.get("/autodl/instances/{instance_uuid}/status")
+def get_autodl_instance_status(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("status", instance_uuid)}
+
+
+@router.get("/autodl/instances/{instance_uuid}/snapshot")
+def get_autodl_instance_snapshot(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    return {"ok": True, "data": _autodl_call("snapshot", instance_uuid)}
+
+
+@router.post("/autodl/instances/{instance_uuid}/power-on")
+def power_on_autodl_instance(
+    instance_uuid: str,
+    body: AutoDLPowerOnRequest,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    settings = _require_autodl_live("开机 AutoDL 实例")
+    if not settings.autodl_enable_real_create:
+        raise HTTPException(
+            status_code=409,
+            detail="AutoDL 开机可能产生费用，需设置 AUTODL_ENABLE_REAL_CREATE=true",
+        )
+    return {
+        "ok": True,
+        "data": _autodl_call(
+            "power_on", instance_uuid, start_command=body.start_command
+        ),
+    }
+
+
+@router.post("/autodl/instances/{instance_uuid}/power-off")
+def power_off_autodl_instance(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    _require_autodl_live("关机 AutoDL 实例")
+    return {"ok": True, "data": _autodl_call("power_off", instance_uuid)}
+
+
+@router.post("/autodl/instances/{instance_uuid}/release")
+def release_autodl_instance(
+    instance_uuid: str,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    _require_autodl_live("释放 AutoDL 实例")
+    return {"ok": True, "data": _autodl_call("release", instance_uuid)}
 
 
 @router.post("/account/dev-grant")
@@ -101,12 +232,23 @@ def quote_compute_session(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     account = _get_or_create_account(db, user.id)
+    uses_real_autodl_balance = _uses_real_autodl_billing(body.provider)
+    uses_real_huawei_balance = _uses_real_huawei_billing(body.provider)
+    available_balance_cents = _available_cents(account)
+    if uses_real_autodl_balance:
+        wallet = _autodl_wallet_out(_autodl_call("wallet"))
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_huawei_balance:
+        wallet = _huawei_wallet_out(_huawei_billing_call())
+        available_balance_cents = wallet.available_milli_cny // 10
     quote = quote_compute(
         body.task_spec,
         provider=body.provider,
         chip=body.chip,
         max_hours=body.max_hours,
-        available_balance_cents=_available_cents(account),
+        available_balance_cents=available_balance_cents,
+        real_autodl_balance=uses_real_autodl_balance,
+        real_balance_provider="华为云" if uses_real_huawei_balance else None,
     )
     db.commit()
     return {"ok": True, "data": quote.model_dump()}
@@ -115,6 +257,7 @@ def quote_compute_session(
 @router.post("/sessions")
 def create_compute_session(
     body: ComputeSessionCreate,
+    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
@@ -130,12 +273,26 @@ def create_compute_session(
             raise HTTPException(status_code=404, detail="训练任务不存在或无权访问")
 
     account = _get_or_create_account(db, user.id)
+    uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
+    uses_real_huawei_billing = _uses_real_huawei_billing(sku.provider)
+    uses_real_provider_billing = _uses_real_provider_billing(sku.provider)
+    available_balance_cents = _available_cents(account)
+    if uses_real_autodl_billing:
+        wallet = _autodl_wallet_out(_autodl_call("wallet"))
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_huawei_billing:
+        wallet = _huawei_wallet_out(_huawei_billing_call())
+        available_balance_cents = wallet.available_milli_cny // 10
+    elif uses_real_provider_billing:
+        available_balance_cents = None
     quote = quote_compute(
         body.task_spec,
         provider=sku.provider,
         chip=sku.chip,
         max_hours=body.max_hours,
-        available_balance_cents=_available_cents(account),
+        available_balance_cents=available_balance_cents,
+        real_autodl_balance=uses_real_autodl_billing,
+        real_balance_provider="华为云" if uses_real_huawei_billing else None,
     )
     if not quote.selected_sku or quote.selected_sku.id != sku.id:
         raise HTTPException(
@@ -143,10 +300,39 @@ def create_compute_session(
         )
 
     hold_cents = quote.estimated_cost_cents
-    if _available_cents(account) < hold_cents:
+    if uses_real_autodl_billing and quote.enough_balance is False:
+        raise HTTPException(
+            status_code=409,
+            detail="授权 AutoDL 账号真实余额不足，无法创建实例。",
+        )
+    if uses_real_huawei_billing and quote.enough_balance is False:
+        raise HTTPException(
+            status_code=409,
+            detail="华为云账号真实可用余额不足，无法创建训练任务。",
+        )
+    if not uses_real_provider_billing and _available_cents(account) < hold_cents:
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
+    settings = get_settings()
+    prepared_dataset: PreparedAutoDLDataset | None = None
+    project_training_enabled = (
+        sku.provider == "autodl"
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and settings.autodl_enable_real_create
+        and settings.autodl_project_training_enabled
+    )
+    if project_training_enabled:
+        try:
+            prepared_dataset = prepare_autodl_yolo_dataset(
+                db,
+                user.id,
+                body.task_spec,
+                settings,
+            )
+        except AutoDLProjectTrainingError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     provider_payload = build_live_provider_payload(
         provider=sku.provider,
         sku=sku,
@@ -155,8 +341,59 @@ def create_compute_session(
     )
     instance_id = f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}"
     status = "running"
+    cloud_result = None
+    if settings.wave_compute_provider_mode.lower() == "live" and sku.provider in {
+        "huawei_cloud",
+        "aliyun_cloud",
+    }:
+        provider_name = (
+            "huawei_modelarts" if sku.provider == "huawei_cloud" else "aliyun_pai"
+        )
+        if sku.provider == "huawei_cloud":
+            try:
+                cloud_payload = build_modelarts_payload(
+                    body.task_spec,
+                    job_name=f"wave-{body.task_spec.task_type}",
+                    settings=settings,
+                )
+            except (ValueError, RuntimeError) as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+        else:
+            cloud_payload = build_aliyun_pai_payload(
+                body.task_spec,
+                job_name=f"wave-{body.task_spec.task_type}",
+                max_hours=body.max_hours,
+                settings=settings,
+            )
+        cloud_result = submit_job(provider_name, cloud_payload, settings=settings)
+        if not cloud_result.ok or not cloud_result.remote_job_id:
+            detail = (
+                "; ".join(cloud_result.errors) or "cloud provider submission failed"
+            )
+            status_code = 409 if cloud_result.mode == "live_preflight" else 502
+            raise HTTPException(status_code=status_code, detail=detail)
+        output_uri = ""
+        outputs = cloud_payload.get("algorithm", {}).get("outputs", [])
+        if isinstance(outputs, list) and outputs:
+            remote = outputs[0].get("remote", {})
+            obs = remote.get("obs", {}) if isinstance(remote, dict) else {}
+            output_uri = str(obs.get("obs_url") or "")
+        provider_payload = {
+            **provider_payload,
+            "mode": "live_create_submitted",
+            "remote_job_id": cloud_result.remote_job_id,
+            "provider_response": cloud_result.data,
+            "artifact_uri": output_uri,
+        }
+        instance_id = cloud_result.remote_job_id
+        status = cloud_result.status
     if sku.provider == "autodl":
-        live_result = _maybe_create_autodl_instance(sku, body.task_spec)
+        try:
+            live_result = _maybe_create_autodl_instance(sku, body.task_spec)
+        except Exception:
+            if prepared_dataset:
+                Path(prepared_dataset.archive_path).unlink(missing_ok=True)
+            raise
         if live_result is not None:
             instance_id = live_result["instance_id"]
             status = "starting"
@@ -165,10 +402,28 @@ def create_compute_session(
                 "mode": "live_create_submitted",
                 "autodl_instance_uuid": instance_id,
                 "autodl_response": live_result["response"],
+                "billing": {
+                    "source": "autodl_wallet",
+                    "local_mock_hold_applied": False,
+                },
                 "next_step": "AutoDL 实例创建请求已提交，后续应轮询 status/snapshot 并同步训练日志。",
             }
 
-    account.frozen_cents += hold_cents
+    if prepared_dataset:
+        provider_payload["training"] = {
+            "mode": "project_dataset_yolo_test",
+            "stage": "queued",
+            "message": "Dataset validated; waiting for background dispatch",
+            "dataset": prepared_dataset.summary(),
+            "guardrails": {
+                "epochs_max": 3,
+                "model": "yolo11n.yaml",
+                "auto_power_off": settings.autodl_auto_power_off_after_training,
+            },
+        }
+
+    if not uses_real_provider_billing:
+        account.frozen_cents += hold_cents
     session = ComputeSession(
         owner_id=user.id,
         job_id=body.job_id,
@@ -195,17 +450,25 @@ def create_compute_session(
     )
     db.add(session)
     db.flush()
-    _add_ledger(
-        db,
-        user.id,
-        account,
-        "hold",
-        0,
-        session.id,
-        f"冻结 {hold_cents / 100:.2f} CNY 用于 {sku.provider_label} {sku.chip} 模拟会话。",
-    )
+    if not uses_real_provider_billing:
+        _add_ledger(
+            db,
+            user.id,
+            account,
+            "hold",
+            0,
+            session.id,
+            f"冻结 {hold_cents / 100:.2f} CNY 用于 {sku.provider_label} {sku.chip} 模拟会话。",
+        )
     db.commit()
     db.refresh(session)
+    if prepared_dataset:
+        background_tasks.add_task(
+            run_autodl_project_training,
+            session.id,
+            prepared_dataset.archive_path,
+            body.task_spec.model_dump(mode="json"),
+        )
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
@@ -215,7 +478,7 @@ def _maybe_create_autodl_instance(sku, task_spec) -> dict | None:
         return None
     if not settings.autodl_enable_real_create:
         return None
-    missing = missing_for_provider("autodl", settings)
+    missing = missing_for_provider("autodl", settings, sku)
     if task_spec.compute.image_id:
         missing = [item for item in missing if item != "AUTODL_IMAGE_UUID"]
     if missing:
@@ -229,13 +492,166 @@ def _maybe_create_autodl_instance(sku, task_spec) -> dict | None:
     try:
         response = AutoDLClient(settings).create_instance(payload)
     except AutoDLError as exc:
+        message = str(exc)
+        status_code = (
+            409
+            if any(
+                marker in message.lower()
+                for marker in (
+                    "暂无库存",
+                    "库存不足",
+                    "no stock",
+                    "insufficient capacity",
+                )
+            )
+            else 502
+        )
         raise HTTPException(
-            status_code=502, detail=f"AutoDL 创建实例失败：{exc}"
+            status_code=status_code,
+            detail=f"AutoDL 创建实例失败：{message}",
         ) from exc
     instance_id = response.get("data")
     if not instance_id:
         raise HTTPException(status_code=502, detail="AutoDL 创建实例未返回实例 ID")
     return {"instance_id": str(instance_id), "response": response}
+
+
+def _autodl_call(action: str, *args, **kwargs) -> dict:
+    settings = get_settings()
+    if not settings.autodl_token:
+        raise HTTPException(status_code=409, detail="AUTODL_TOKEN 未配置")
+    try:
+        client = AutoDLClient(settings)
+        if action == "wallet":
+            return client.wallet_balance()
+        if action == "list":
+            return redact_autodl_snapshot(client.list_instances(*args))
+        if action == "images":
+            return redact_autodl_snapshot(client.list_private_images(*args))
+        if action == "status":
+            return client.status(*args)
+        if action == "snapshot":
+            return redact_autodl_snapshot(client.snapshot(*args))
+        if action == "power_on":
+            return redact_autodl_snapshot(client.power_on(*args, **kwargs))
+        if action == "power_off":
+            return redact_autodl_snapshot(client.power_off(*args))
+        if action == "release":
+            return redact_autodl_snapshot(client.release(*args))
+    except AutoDLError as exc:
+        raise HTTPException(status_code=502, detail=f"AutoDL 请求失败：{exc}") from exc
+    raise HTTPException(status_code=400, detail=f"未知 AutoDL 操作：{action}")
+
+
+def _autodl_wallet_out(response: dict) -> AutoDLWalletBalanceOut:
+    data = response.get("data")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=502, detail="AutoDL 余额响应缺少 data")
+    try:
+        # AutoDL may return a negative cash balance after an account debt.
+        # Preserve it so the UI cannot mistake an overdrawn account for zero.
+        cash = int(data["assets"])
+        voucher = max(0, int(data.get("voucher_balance", 0)))
+        accumulate = max(0, int(data.get("accumulate", 0)))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="AutoDL 余额响应格式无效") from exc
+    return AutoDLWalletBalanceOut(
+        cash_balance_milli_cny=cash,
+        voucher_balance_milli_cny=voucher,
+        available_milli_cny=cash + voucher,
+        accumulate_milli_cny=accumulate,
+    )
+
+
+def _huawei_billing_call() -> dict:
+    try:
+        return HuaweiBillingClient(get_settings()).account_balance()
+    except HuaweiBillingError as exc:
+        raise HTTPException(
+            status_code=502, detail=f"华为云余额查询失败：{exc}"
+        ) from exc
+
+
+def _cny_to_milli(value: object) -> int:
+    try:
+        return int(
+            (Decimal(str(value or "0")) * 1000).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=502, detail="华为云余额响应金额格式无效"
+        ) from exc
+
+
+def _huawei_wallet_out(response: dict) -> HuaweiWalletBalanceOut:
+    balances = response.get("account_balances")
+    if not isinstance(balances, list):
+        raise HTTPException(
+            status_code=502, detail="华为云余额响应缺少 account_balances"
+        )
+    by_type = {1: 0, 2: 0, 5: 0, 7: 0}
+    try:
+        for item in balances:
+            account_type = int(item.get("account_type"))
+            if account_type in by_type:
+                by_type[account_type] += _cny_to_milli(item.get("amount"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="华为云余额响应格式无效") from exc
+    debt = _cny_to_milli(response.get("debt_amount"))
+    available = by_type[1] + by_type[5] + by_type[7] - debt
+    settings = get_settings()
+    portal_url = settings.huawei_billing_portal_url
+    return HuaweiWalletBalanceOut(
+        currency=str(response.get("currency") or "CNY"),
+        cash_balance_milli_cny=by_type[1],
+        bonus_balance_milli_cny=by_type[5],
+        deposit_balance_milli_cny=by_type[7],
+        credit_limit_milli_cny=by_type[2],
+        debt_milli_cny=debt,
+        available_milli_cny=available,
+        billing_url=portal_url,
+        recharge_url=portal_url,
+    )
+
+
+def _uses_real_autodl_billing(provider: str | None) -> bool:
+    settings = get_settings()
+    return (
+        provider == "autodl"
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and settings.autodl_enable_real_create
+    )
+
+
+def _uses_real_huawei_billing(provider: str | None) -> bool:
+    settings = get_settings()
+    return (
+        provider == "huawei_cloud"
+        and settings.huawei_billing_enabled
+        and settings.wave_compute_provider_mode.lower() == "live"
+        and HuaweiBillingClient(settings).configured
+    )
+
+
+def _uses_real_provider_billing(provider: str | None) -> bool:
+    settings = get_settings()
+    if settings.wave_compute_provider_mode.lower() != "live":
+        return False
+    if provider == "autodl":
+        return settings.autodl_enable_real_create
+    return provider in {"huawei_cloud", "aliyun_cloud"}
+
+
+def _require_autodl_live(action: str):
+    settings = get_settings()
+    if settings.wave_compute_provider_mode.lower() != "live":
+        raise HTTPException(
+            status_code=409,
+            detail=f"{action} 需要设置 WAVE_COMPUTE_PROVIDER_MODE=live",
+        )
+    return settings
 
 
 @router.get("/sessions/{session_id}")
@@ -245,6 +661,147 @@ def get_compute_session(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     session = _get_owned_session(db, user.id, session_id)
+    _refresh_managed_cloud_session(db, session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+@router.post("/sessions/{session_id}/power-off")
+def power_off_compute_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    settings = _require_autodl_live("关闭真实算力会话")
+    session = _get_owned_session(db, user.id, session_id)
+    if session.provider in {"huawei_cloud", "aliyun_cloud"}:
+        return _stop_managed_cloud_session(db, session)
+    instance_id = _real_autodl_instance_id(session)
+    if session.status == "released":
+        raise HTTPException(status_code=409, detail="AutoDL 实例已经释放，无法再次关机")
+
+    previous_status = session.status
+    session.status = "stopping"
+    _record_session_lifecycle(session, "power_off", "requested")
+    db.commit()
+
+    try:
+        provider_state = _autodl_instance_state(_autodl_call("status", instance_id))
+        response: dict | None = None
+        if provider_state not in _AUTODL_STOPPED_STATES:
+            response = _autodl_call("power_off", instance_id)
+            provider_state = _wait_for_autodl_shutdown(
+                instance_id,
+                settings.autodl_lifecycle_wait_seconds,
+            )
+    except HTTPException as exc:
+        db.refresh(session)
+        session.status = previous_status
+        _record_session_lifecycle(
+            session,
+            "power_off",
+            "failed",
+            error=str(exc.detail),
+        )
+        db.commit()
+        raise
+
+    if provider_state in _AUTODL_RELEASED_STATES:
+        session.status = "released"
+    else:
+        session.status = "stopped"
+    session.stopped_at = datetime.now(timezone.utc)
+    _record_session_lifecycle(
+        session,
+        "power_off",
+        "completed",
+        provider_state=provider_state,
+        response=response,
+    )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
+@router.post("/sessions/{session_id}/release")
+def release_compute_session(
+    session_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _require_autodl_live("释放真实算力会话")
+    session = _get_owned_session(db, user.id, session_id)
+    if session.provider in {"huawei_cloud", "aliyun_cloud"}:
+        if session.status not in {"stopped", "succeeded", "failed", "released"}:
+            raise HTTPException(
+                status_code=409,
+                detail="Stop the managed cloud job before releasing the WAVE session",
+            )
+        session.status = "released"
+        session.stopped_at = session.stopped_at or datetime.now(timezone.utc)
+        _record_session_lifecycle(
+            session, "release", "completed", provider_state="released"
+        )
+        db.commit()
+        db.refresh(session)
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+    instance_id = _real_autodl_instance_id(session)
+    if session.status == "released":
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+    provider_state = _autodl_instance_state(_autodl_call("status", instance_id))
+    if provider_state in _AUTODL_RELEASED_STATES:
+        session.status = "released"
+        session.stopped_at = session.stopped_at or datetime.now(timezone.utc)
+        _record_session_lifecycle(
+            session,
+            "release",
+            "completed",
+            provider_state=provider_state,
+        )
+        db.commit()
+        db.refresh(session)
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+    if provider_state not in _AUTODL_STOPPED_STATES:
+        raise HTTPException(
+            status_code=409,
+            detail="请先关闭真实实例，并等待会话状态变为 stopped 后再释放",
+        )
+
+    previous_status = session.status
+    session.status = "releasing"
+    _record_session_lifecycle(
+        session,
+        "release",
+        "requested",
+        provider_state=provider_state,
+    )
+    db.commit()
+    try:
+        response = _autodl_call("release", instance_id)
+    except HTTPException as exc:
+        db.refresh(session)
+        session.status = previous_status
+        _record_session_lifecycle(
+            session,
+            "release",
+            "failed",
+            provider_state=provider_state,
+            error=str(exc.detail),
+        )
+        db.commit()
+        raise
+
+    session.status = "released"
+    session.stopped_at = session.stopped_at or datetime.now(timezone.utc)
+    _record_session_lifecycle(
+        session,
+        "release",
+        "completed",
+        provider_state="released",
+        response=response,
+    )
+    db.commit()
+    db.refresh(session)
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
@@ -298,6 +855,131 @@ def stop_compute_session(
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
+def _managed_provider_name(session: ComputeSession) -> str | None:
+    if session.provider == "huawei_cloud":
+        return "huawei_modelarts"
+    if session.provider == "aliyun_cloud":
+        return "aliyun_pai"
+    return None
+
+
+def _extract_modelarts_log_content(log_data: object) -> str:
+    if not isinstance(log_data, dict):
+        return ""
+    content = log_data.get("content")
+    if isinstance(content, str):
+        return content
+    return str(log_data.get("log") or log_data.get("message") or "")
+
+
+def _artifact_listing_from_uri(uri: object) -> list[dict]:
+    if not isinstance(uri, str) or not uri.startswith("obs://"):
+        return []
+    raw = uri[6:]
+    bucket, separator, prefix = raw.partition("/")
+    if not bucket:
+        return []
+    try:
+        objects = list_bucket_objects(
+            bucket,
+            prefix.rstrip("/") if separator else "",
+            region=get_settings().hw_region,
+        )
+    except RuntimeError:
+        return []
+    if not objects:
+        return []
+    artifacts = []
+    for item in objects:
+        key = str(item.get("key") or "")
+        if not key or key.endswith("/"):
+            continue
+        obs_uri = f"obs://{bucket}/{key}"
+        artifacts.append(
+            {
+                **item,
+                "name": key.rsplit("/", 1)[-1],
+                "path": obs_uri,
+                "uri": obs_uri,
+            }
+        )
+    return artifacts
+
+
+def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None:
+    provider = _managed_provider_name(session)
+    if (
+        not provider
+        or not session.instance_id
+        or session.status in {"released", "succeeded", "failed", "stopped"}
+    ):
+        return
+    if get_settings().wave_compute_provider_mode.lower() != "live":
+        return
+    result = query_job_status(provider, session.instance_id)
+    if not result.ok:
+        return
+    session.status = result.status
+    payload = json.loads(session.provider_payload_json)
+    training = payload.get("training")
+    if not isinstance(training, dict):
+        training = {}
+    training["stage"] = result.status
+    training["message"] = (
+        f"ModelArts status: {result.data.get('raw_status', result.status)}"
+    )
+    logs = _extract_modelarts_log_content(result.data.get("modelarts_logs"))
+    if logs:
+        training["log_tail"] = logs[-12000:]
+    if result.data.get("task_id"):
+        training["taskId"] = result.data["task_id"]
+    if result.data.get("log_url"):
+        training["logUrlAvailable"] = True
+    artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
+    if artifact_items:
+        training["artifacts"] = artifact_items
+    payload["training"] = training
+    payload["remote_status"] = result.data.get("raw_status", result.status)
+    payload["provider_status_response"] = result.data
+    session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
+    _record_session_lifecycle(
+        session,
+        "status_sync",
+        "completed",
+        provider_state=result.status,
+        response=result.data,
+    )
+    db.commit()
+    db.refresh(session)
+
+
+def _stop_managed_cloud_session(db: Session, session: ComputeSession) -> dict:
+    provider = _managed_provider_name(session)
+    if not provider or not session.instance_id:
+        raise HTTPException(
+            status_code=409, detail="The session is not a manageable cloud training job"
+        )
+    if session.status in {"stopped", "succeeded", "failed", "released"}:
+        return {"ok": True, "data": _session_to_out(session).model_dump()}
+    result = stop_job(provider, session.instance_id)
+    if not result.ok:
+        raise HTTPException(
+            status_code=502, detail="; ".join(result.errors) or "Cloud job stop failed"
+        )
+    session.status = "stopped"
+    session.stopped_at = datetime.now(timezone.utc)
+    _record_session_lifecycle(
+        session,
+        "power_off",
+        "completed",
+        provider_state=result.status,
+        response=result.data,
+    )
+    db.commit()
+    db.refresh(session)
+    return {"ok": True, "data": _session_to_out(session).model_dump()}
+
+
 def _get_or_create_account(db: Session, owner_id: int) -> BillingAccount:
     account = db.execute(
         select(BillingAccount).where(BillingAccount.owner_id == owner_id)
@@ -324,6 +1006,86 @@ def _get_owned_session(db: Session, owner_id: int, session_id: str) -> ComputeSe
     if not session or session.owner_id != owner_id:
         raise HTTPException(status_code=404, detail="算力会话不存在或无权访问")
     return session
+
+
+_AUTODL_STOPPED_STATES = {"shutdown", "stopped", "off", "powered_off"}
+_AUTODL_RELEASED_STATES = {"released", "deleted"}
+_AUTODL_TRANSITIONAL_STATES = {
+    "creating",
+    "starting",
+    "running",
+    "powering_off",
+    "shutting_down",
+    "stopping",
+}
+
+
+def _real_autodl_instance_id(session: ComputeSession) -> str:
+    if (
+        session.provider != "autodl"
+        or not session.instance_id
+        or not session.instance_id.startswith("pro-")
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="该算力会话不是可管理的 AutoDL 真实实例",
+        )
+    return session.instance_id
+
+
+def _autodl_instance_state(response: dict) -> str:
+    state = response.get("data")
+    if not isinstance(state, str) or not state.strip():
+        raise HTTPException(status_code=502, detail="AutoDL 状态响应格式无效")
+    return state.strip().lower()
+
+
+def _wait_for_autodl_shutdown(instance_id: str, timeout_seconds: int) -> str:
+    deadline = monotonic() + max(1, timeout_seconds)
+    while True:
+        state = _autodl_instance_state(_autodl_call("status", instance_id))
+        if state in _AUTODL_STOPPED_STATES | _AUTODL_RELEASED_STATES:
+            return state
+        if state not in _AUTODL_TRANSITIONAL_STATES:
+            raise HTTPException(
+                status_code=409,
+                detail=f"AutoDL 实例处于无法关机的状态：{state}",
+            )
+        if monotonic() >= deadline:
+            raise HTTPException(
+                status_code=504,
+                detail=f"等待 AutoDL 实例关机超时，当前状态：{state}",
+            )
+        sleep(2)
+
+
+def _record_session_lifecycle(
+    session: ComputeSession,
+    action: str,
+    state: str,
+    *,
+    provider_state: str | None = None,
+    response: dict | None = None,
+    error: str | None = None,
+) -> None:
+    payload = json.loads(session.provider_payload_json)
+    lifecycle = payload.get("lifecycle")
+    if not isinstance(lifecycle, dict):
+        lifecycle = {}
+    event: dict[str, object] = {
+        "action": action,
+        "state": state,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if provider_state is not None:
+        event["provider_state"] = provider_state
+    if response is not None:
+        event["response"] = response
+    if error is not None:
+        event["error"] = error
+    lifecycle[action] = event
+    payload["lifecycle"] = lifecycle
+    session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
 
 
 def _add_ledger(

@@ -125,10 +125,34 @@ async def lifespan(_: FastAPI):
     ensure_user_preferences_schema(engine)
     ensure_marketplace_schema(engine)
     ensure_resource_files_schema(engine)
+    from app.services.shared_test_user import ensure_shared_test_user
+    from app.services.user_cloud_credentials import (
+        import_shared_test_user_obs_credentials,
+    )
+
+    with SessionLocal() as db:
+        startup_settings = get_settings()
+        shared_test_user = ensure_shared_test_user(db, startup_settings)
+        if shared_test_user:
+            credential = import_shared_test_user_obs_credentials(
+                db, shared_test_user, startup_settings
+            )
+            logger.info(
+                "shared_test_user_ready",
+                username=shared_test_user.username,
+                obs_credentials_bound=credential is not None,
+            )
     # 配置数据库日志持久化
     settings = get_settings()
     if settings.log_db_enabled:
         configure_db_logging(SessionLocal, db_models.SystemLog)
+    # 启动后台云作业同步 worker (Phase 3)
+    from app.tasks.job_sync_worker import start_sync_worker, stop_sync_worker
+
+    sync_interval = float(
+        getattr(settings, "wave_job_sync_interval_seconds", None) or 30
+    )
+    start_sync_worker(interval_seconds=sync_interval)
     logger.info(
         "app_started",
         database_url=settings.database_url.split("@")[-1],
@@ -136,6 +160,8 @@ async def lifespan(_: FastAPI):
         log_db_enabled=settings.log_db_enabled,
     )
     yield
+    # 停止后台 worker
+    stop_sync_worker()
     # 停止 DB 日志写入线程
     get_db_log_handler().stop()
     logger.info("app_stopping")
