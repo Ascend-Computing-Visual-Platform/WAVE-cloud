@@ -112,6 +112,102 @@ def test_patch_job_status(client: TestClient, auth_headers: dict[str, str]) -> N
     assert patched.json()["data"]["status"] == "succeeded"
 
 
+def test_native_job_control_has_fixed_transitions(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "native controls", "status": "running"},
+    )
+    job_id = created.json()["data"]["id"]
+
+    paused = client.post(
+        f"/api/jobs/{job_id}/control",
+        headers=auth_headers,
+        json={"action": "pause"},
+    )
+    assert paused.status_code == 200
+    assert paused.json()["data"]["job"]["status"] == "paused"
+    assert paused.json()["data"]["control_plane_only"] is True
+
+    resumed = client.post(
+        f"/api/jobs/{job_id}/control",
+        headers=auth_headers,
+        json={"action": "resume"},
+    )
+    assert resumed.status_code == 200
+    assert resumed.json()["data"]["job"]["status"] == "queued"
+
+    invalid = client.post(
+        f"/api/jobs/{job_id}/control",
+        headers=auth_headers,
+        json={"action": "pause"},
+    )
+    assert invalid.status_code == 409
+
+    unknown_action = client.post(
+        f"/api/jobs/{job_id}/control",
+        headers=auth_headers,
+        json={"action": "terminate"},
+    )
+    assert unknown_action.status_code == 422
+
+    cancel_candidate = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "cancel queued", "status": "queued"},
+    ).json()["data"]
+    cancelled = client.post(
+        f"/api/jobs/{cancel_candidate['id']}/control",
+        headers=auth_headers,
+        json={"action": "cancel"},
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["data"]["job"]["status"] == "stopped"
+
+
+def test_native_job_control_requires_owner(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "owner only", "status": "failed"},
+    )
+    job_id = created.json()["data"]["id"]
+    assert (
+        client.post(f"/api/jobs/{job_id}/control", json={"action": "retry"}).status_code
+        == 401
+    )
+
+
+def test_job_owner_can_read_bounded_recent_log_tail(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "mobile logs", "status": "running"},
+    )
+    job_id = created.json()["data"]["id"]
+    ingested = client.post(
+        f"/api/jobs/{job_id}/logs",
+        headers={"X-Agent-Token": "test-agent-secret"},
+        json={"lines": ["epoch 1", "loss 0.4", "map50 0.8"]},
+    )
+    assert ingested.status_code == 200
+
+    tail = client.get(f"/api/jobs/{job_id}/logs?limit=2", headers=auth_headers)
+    assert tail.status_code == 200
+    data = tail.json()["data"]
+    assert data["lines"] == ["loss 0.4", "map50 0.8"]
+    assert data["log_count"] == 3
+    assert data["retained_count"] == 3
+    assert data["summary_only"] is True
+    assert client.get(f"/api/jobs/{job_id}/logs").status_code == 401
+
+
 def test_get_job_and_start_local(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
