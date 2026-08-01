@@ -16,6 +16,7 @@
 | 领域 | 文档 |
 |---|---|
 | 前后端 | [frontend.md](frontend.md)、[backend.md](backend.md)、[ui.md](ui.md)、[mobile-guide.md](mobile-guide.md) |
+| 原生客户端 | [Ascend-Computing-Visual-Platform/WAVE-app](https://github.com/Ascend-Computing-Visual-Platform/WAVE-app)（HarmonyOS 工程与验证文档） |
 | 训练与发布 | [train-studio.md](train-studio.md)、[model-serving.md](model-serving.md) |
 | 云与集成 | [cloud-compute-integration.md](cloud-compute-integration.md)、[modelarts-live-operations.md](modelarts-live-operations.md)、[backend-b-cloud.md](backend-b-cloud.md)、[integrations.md](integrations.md) |
 | 配置与网络 | [configuration.md](configuration.md)、[deploy-network.md](deploy-network.md) |
