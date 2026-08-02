@@ -45,7 +45,8 @@ def model_config_agent_node(state: CopilotGraphState) -> dict[str, Any]:
             {
                 "type": "tool",
                 "tool": "translate_dsl",
-                "message": f"已生成 DSL 草稿并校验（valid={valid}）",
+                "valid": valid,
+                "message": f"DSL generated, valid={valid}",
             }
         ],
     }

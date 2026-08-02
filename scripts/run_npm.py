@@ -7,7 +7,7 @@ import sys
 
 
 def _npm_executable() -> str:
-    candidates = ("npm.cmd", "npm") if os.name == "nt" else ("npm", "npm.cmd")
+    candidates = ("npm.cmd", "npm") if os.name == "nt" else ("npm",)
     for candidate in candidates:
         path = shutil.which(candidate)
         if path:
@@ -16,7 +16,8 @@ def _npm_executable() -> str:
 
 
 def main() -> int:
-    return subprocess.call([_npm_executable(), *sys.argv[1:]])
+    npm_path = _npm_executable()
+    return subprocess.run([npm_path, *sys.argv[1:]], check=False).returncode
 
 
 if __name__ == "__main__":

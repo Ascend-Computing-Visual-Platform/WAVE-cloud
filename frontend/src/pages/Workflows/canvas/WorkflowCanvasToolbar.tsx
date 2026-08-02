@@ -12,6 +12,8 @@ export function WorkflowCanvasToolbar({
   assistMode,
   flowLocked,
   dirty,
+  saving,
+  publishing,
   onToggleHistory,
   onToggleRun,
   onAssistModeChange,
@@ -25,6 +27,8 @@ export function WorkflowCanvasToolbar({
   assistMode: BuilderAssistMode;
   flowLocked: boolean;
   dirty: boolean;
+  saving: boolean;
+  publishing: boolean;
   onToggleHistory: () => void;
   onToggleRun: () => void;
   onAssistModeChange: (mode: BuilderAssistMode) => void;
@@ -45,15 +49,15 @@ export function WorkflowCanvasToolbar({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="relative bg-destructive/15 text-destructive hover:bg-destructive/25"
+                className="bg-destructive/15 text-destructive hover:bg-destructive/25"
                 aria-label={t("validationIssues", { count: issueCount })}
                 onClick={() => toast.info(t("issuesToFix", { count: issueCount }))}
               >
                 <i className="far fa-exclamation-triangle text-sm text-destructive" aria-hidden />
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-                  {issueCount}
-                </span>
               </Button>
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground pointer-events-none">
+                {issueCount}
+              </span>
             </div>
           ) : null}
           <div className="flex items-center gap-2">
@@ -83,11 +87,24 @@ export function WorkflowCanvasToolbar({
               disabled={flowLocked}
             />
             <div className="h-8 w-px shrink-0 bg-border" aria-hidden />
-            <Button type="button" variant="outline" size="xs" onClick={onSave}>
-              {tc("save")}
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              aria-busy={saving}
+              disabled={saving || publishing}
+              onClick={onSave}
+            >
+              {saving ? t("saving") : tc("save")}
             </Button>
-            <Button type="button" size="xs" onClick={onPublish}>
-              {t("publish")}
+            <Button
+              type="button"
+              size="xs"
+              aria-busy={publishing}
+              disabled={saving || publishing}
+              onClick={onPublish}
+            >
+              {publishing ? t("publishing") : t("publish")}
             </Button>
           </div>
         </div>

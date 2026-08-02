@@ -9,6 +9,7 @@ import type {
   TaskType,
   TrainConfig,
 } from "@/types/taskSpec";
+import { IS_WAVE_CLIENT } from "@/brand";
 
 export const TRAIN_STUDIO_STORAGE_KEY = "wave.trainStudio.form.v1";
 export const TRAIN_STUDIO_CONFIGS_STORAGE_KEY = "wave.trainStudio.savedConfigs.v1";
@@ -23,6 +24,7 @@ export const TASK_LABELS: Record<TaskType, string> = {
 
 export const PROVIDER_LABELS: Record<ComputeProviderName, string> = {
   local_docker: "本地 Docker",
+  local_gpu_agent: "本机 GPU Agent",
   ssh_gpu: "SSH GPU",
   huawei_modelarts: "ModelArts",
 };
@@ -34,11 +36,9 @@ export const EXPORT_LABELS: Record<ExportFormat, string> = {
   ascend_om: "Ascend OM",
 };
 
-export const PROVIDERS: ComputeProviderName[] = [
-  "local_docker",
-  "ssh_gpu",
-  "huawei_modelarts",
-];
+export const PROVIDERS: ComputeProviderName[] = IS_WAVE_CLIENT
+  ? ["local_gpu_agent"]
+  : ["local_gpu_agent", "local_docker", "ssh_gpu", "huawei_modelarts"];
 
 export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, string> = {
   autodl: "AutoDL",
@@ -111,6 +111,7 @@ export type TrainStudioFormState = {
   datasetFormat: DatasetFormat;
   datasetPath: string;
   modelName: string;
+  modelCheckpoint: string;
   train: TrainConfig;
   distillEnabled: boolean;
   distillTeacher: string;
@@ -151,6 +152,7 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
     datasetFormat: "yolo",
     datasetPath: DEFAULT_LOCAL_DATASET_PATH,
     modelName: "yolo26",
+    modelCheckpoint: "",
     train: {
       epochs: 50,
       batch: "auto",
@@ -166,10 +168,10 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
     pruneMethod: "magnitude",
     pruneRatio: 0.2,
     pruneFinetuneEpochs: 5,
-    quantizeEnabled: true,
+    quantizeEnabled: false,
     quantizeMethod: "int8_ptq",
     quantizeBackend: "ascend",
-    provider: "local_docker",
+    provider: IS_WAVE_CLIENT ? "local_gpu_agent" : "local_docker",
     marketProvider: "autodl",
     computeChip: "RTX 4090",
     profileId: "",
@@ -179,12 +181,13 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
     runtimeImageId: "base-image-l2t43iu6uk",
     runtimeImageLabel: "PyTorch 2.0 / CUDA 11.8 / Ubuntu 20.04",
     customRuntimeImageId: "",
-    exportFormats: ["onnx", "ascend_om"],
+    exportFormats: ["onnx"],
     benchmark: true,
   };
 }
 
 export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
+  form = enforceClientLocalCompute(form);
   return {
     task_type: form.taskType,
     dataset: {
@@ -196,7 +199,7 @@ export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
     model: {
       name: form.modelName,
       pretrained: true,
-      checkpoint: null,
+      checkpoint: form.modelCheckpoint.trim() || null,
     },
     train: {
       ...form.train,
@@ -241,6 +244,21 @@ export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
   };
 }
 
+export function enforceClientLocalCompute(
+  form: TrainStudioFormState,
+  localOnly = IS_WAVE_CLIENT,
+): TrainStudioFormState {
+  if (!localOnly) return form;
+  return {
+    ...form,
+    provider: "local_gpu_agent",
+    profileId: "",
+    maxBudget: "",
+    maxHours: "",
+    customRuntimeImageId: "",
+  };
+}
+
 export function resolveRuntimeImageId(form: TrainStudioFormState): string | null {
   const imageId =
     form.runtimeImageId === "custom" ? form.customRuntimeImageId : form.runtimeImageId;
@@ -264,10 +282,13 @@ export function applyTemplate(
     taskType: template.task_type,
     datasetFormat: template.dataset_formats[0] ?? form.datasetFormat,
     modelName: template.default_model,
+    modelCheckpoint: "",
     train: template.default_train,
-    exportFormats: template.export_formats.includes("ascend_om")
-      ? ["onnx", "ascend_om"]
-      : [template.export_formats[0] ?? "onnx"],
+    exportFormats: [
+      template.export_formats.includes("onnx")
+        ? "onnx"
+        : (template.export_formats[0] ?? "onnx"),
+    ],
   };
 }
 
@@ -277,7 +298,7 @@ export function loadStoredTrainStudioForm(storageKey = TRAIN_STUDIO_STORAGE_KEY)
   if (!raw) return defaultTrainStudioForm();
   try {
     const parsed = JSON.parse(raw) as Partial<TrainStudioFormState>;
-    return { ...defaultTrainStudioForm(), ...parsed };
+    return enforceClientLocalCompute({ ...defaultTrainStudioForm(), ...parsed });
   } catch {
     return defaultTrainStudioForm();
   }
@@ -288,7 +309,10 @@ export function saveTrainStudioForm(
   storageKey = TRAIN_STUDIO_STORAGE_KEY,
 ): void {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(storageKey, JSON.stringify(form));
+  window.localStorage.setItem(
+    storageKey,
+    JSON.stringify(enforceClientLocalCompute(form)),
+  );
 }
 
 export function loadSavedTrainStudioConfigs(
@@ -304,7 +328,7 @@ export function loadSavedTrainStudioConfigs(
       .filter((item) => item && typeof item.id === "string" && typeof item.name === "string")
       .map((item) => ({
         ...item,
-        form: { ...defaultTrainStudioForm(), ...item.form },
+        form: enforceClientLocalCompute({ ...defaultTrainStudioForm(), ...item.form }),
       }));
   } catch {
     return [];
@@ -323,7 +347,9 @@ export function saveNamedTrainStudioConfig(
   const match = existing.find((item) => item.name === trimmedName);
   const next = match
     ? existing.map((item) =>
-        item.id === match.id ? { ...item, form, updatedAt: now } : item,
+        item.id === match.id
+          ? { ...item, form: enforceClientLocalCompute(form), updatedAt: now }
+          : item,
       )
     : [
         {
@@ -331,7 +357,7 @@ export function saveNamedTrainStudioConfig(
           name: trimmedName,
           createdAt: now,
           updatedAt: now,
-          form,
+          form: enforceClientLocalCompute(form),
         },
         ...existing,
       ];

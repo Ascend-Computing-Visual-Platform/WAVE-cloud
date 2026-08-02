@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -179,6 +180,37 @@ async def ainvoke_llm_prompt(
     return str(content).strip() if content is not None else None
 
 
+async def astream_llm_prompt(
+    prompt: str,
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    temperature: float | None = None,
+    on_token: Callable[[str], None] | None = None,
+    on_reasoning: Callable[[str], None] | None = None,
+) -> str | None:
+    """Async streaming prompt → collected text. Calls on_token / on_reasoning per chunk."""
+    llm = get_chat_model(provider=provider, model=model, temperature=temperature)
+    if llm is None:
+        return None
+    from langchain_core.messages import HumanMessage
+
+    full: list[str] = []
+    reasoning_parts: list[str] = []
+    async for chunk in llm.astream([HumanMessage(content=prompt)]):
+        # DeepSeek-style reasoning_content
+        reasoning = getattr(chunk, "reasoning_content", None)
+        if reasoning and on_reasoning:
+            reasoning_parts.append(reasoning)
+            on_reasoning(reasoning)
+        content = chunk.content
+        if isinstance(content, str) and content:
+            full.append(content)
+            if on_token:
+                on_token(content)
+    return "".join(full).strip() or None
+
+
 def invoke_llm_json(
     prompt: str,
     *,
@@ -214,6 +246,31 @@ async def ainvoke_llm_json(
         return json.loads(extract_json_from_llm_content(raw))
     except (json.JSONDecodeError, TypeError):
         return None
+
+
+def is_balance_error(exc: Exception) -> bool:
+    """Check if an exception from the LLM provider is a balance/quota issue."""
+    msg = str(exc).lower()
+    indicators = (
+        "insufficient",
+        "balance",
+        "quota",
+        "billing",
+        "余额",
+        "欠费",
+        "exceeded",
+        "402",
+        "429",
+        "rate limit",
+        "too many requests",
+    )
+    return any(k in msg for k in indicators)
+
+
+BALANCE_FALLBACK = (
+    "API 余额不足或请求受限，请检查 API Key 的额度。"
+    "当前无法使用 AI 助手，请充值或更换 API Key 后重试。"
+)
 
 
 async def test_llm_connection(

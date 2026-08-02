@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -50,6 +50,7 @@ def create_version(
     workspace_slug: str,
     project_slug: str,
     body: VersionCreate,
+    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     project: Annotated[Project, Depends(require_project_write)],
@@ -119,7 +120,21 @@ def create_version(
         preprocessing=body.preprocessing,
         augmentation=body.augmentation,
     )
-    return {"ok": True, "data": version_service.version_dict(ver, db=db)}
+
+    result = version_service.version_dict(ver, db=db)
+
+    # 实时通知工作区内的其他成员
+    from app.realtime import emit_project_version_changed
+
+    ws_id: int = getattr(project, "workspace_id", 0)
+    background_tasks.add_task(
+        emit_project_version_changed,
+        ws_id,
+        project.id,
+        {"action": "created", "version": result, "by_user_id": user.id},
+    )
+
+    return {"ok": True, "data": result}
 
 
 @router.get("/{project_slug}/versions/{version_id}")
@@ -161,6 +176,7 @@ def delete_version(
     workspace_slug: str,
     project_slug: str,
     version_id: str,
+    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     project: Annotated[Project, Depends(require_project_write)],
@@ -169,6 +185,18 @@ def delete_version(
     if not ver or ver.project_id != project.id:
         raise HTTPException(status_code=404, detail="版本不存在")
     version_service.delete_version(db, version_id)
+
+    # 实时通知工作区成员
+    from app.realtime import emit_project_version_changed
+
+    ws_id: int = getattr(project, "workspace_id", 0)
+    background_tasks.add_task(
+        emit_project_version_changed,
+        ws_id,
+        project.id,
+        {"action": "deleted", "version_id": version_id, "by_user_id": user.id},
+    )
+
     return {"ok": True, "data": None}
 
 

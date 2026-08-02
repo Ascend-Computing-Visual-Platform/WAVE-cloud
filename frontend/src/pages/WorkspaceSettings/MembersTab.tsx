@@ -6,9 +6,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { InviteRoleMenu } from "./InviteRoleMenu";
-import { displayMemberRole, inviteRoleLabel, settingsPageClass } from "./membersConstants";
+import { displayMemberRole, inviteRoleLabel } from "./membersConstants";
+import { settingsPageClass } from "./planBillingConstants";
 import type { WorkspaceMember } from "@/api/workspaces";
 import { useWorkspaceMembers } from "./useWorkspaceMembers";
 
@@ -120,17 +120,13 @@ export function WorkspaceMembersTab() {
 
   return (
     <div className={settingsPageClass}>
-
-      {/* INVITE SECTION */}
-      <Card className="mb-6">
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("inviteTeamMembers")}</h2>
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <i className="far fa-envelope" aria-hidden />
-            {t("seatsAvailable", { count: seatsAvailable })}
-          </p>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("inviteTeamMembers")}</h2>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+        <i className="far fa-envelope" aria-hidden />
+        {t("seatsAvailable", { count: seatsAvailable })}
+      </p>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
             <Input
               className="min-w-0 flex-1 font-normal"
@@ -176,52 +172,47 @@ export function WorkspaceMembersTab() {
               />
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      {/* MEMBERS LIST */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-foreground">{t("teamMembersWithAccess")}</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <M3Select
-                value={sortBy}
-                onValueChange={(v) => setSortBy(v as "name" | "role")}
-                aria-label={t("sortByName")}
-                options={[
-                  { value: "name", label: t("sortByName") },
-                  { value: "role", label: t("sortByRole") },
-                ]}
-              />
-              <M3Select
-                value={roleFilter || "_all"}
-                onValueChange={(v) => setRoleFilter(v === "_all" ? "" : v)}
-                aria-label={t("allRoles")}
-                options={[
-                  { value: "_all", label: t("allRoles") },
-                  { value: t("roleAdmin"), label: t("roleAdmin") },
-                  { value: t("roleMember"), label: t("roleMember") },
-                ]}
-              />
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 className="text-base font-semibold text-foreground">{t("teamMembersWithAccess")}</h2>
+        <div className="flex items-center gap-2">
+          <M3Select
+            value={sortBy}
+            onValueChange={(v) => setSortBy(v as "name" | "role")}
+            aria-label={t("sortByName")}
+            options={[
+              { value: "name", label: t("sortByName") },
+              { value: "role", label: t("sortByRole") },
+            ]}
+          />
+          <M3Select
+            value={roleFilter || "_all"}
+            onValueChange={(v) => setRoleFilter(v === "_all" ? "" : v)}
+            aria-label={t("allRoles")}
+            options={[
+              { value: "_all", label: t("allRoles") },
+              { value: t("roleAdmin"), label: t("roleAdmin") },
+              { value: t("roleMember"), label: t("roleMember") },
+            ]}
+          />
+        </div>
+      </div>
 
-          {loading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : sortedMembers.length === 0 ? (
-            <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
-          ) : (
-            <DataGrid
-              rows={sortedMembers}
-              columns={memberColumns}
-              getRowId={(row) => row.id}
-              autoHeight
-              hideFooter
-            />
-          )}
-        </CardContent>
-      </Card>
+      {loading ? (
+        <Skeleton className="h-32 w-full" />
+      ) : sortedMembers.length === 0 ? (
+        <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
+      ) : (
+        <DataGrid
+          rows={sortedMembers}
+          columns={memberColumns}
+          getRowId={(row) => row.id}
+          autoHeight
+          hideFooter
+        />
+      )}
     </div>
   );
 }

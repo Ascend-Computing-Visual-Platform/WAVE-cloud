@@ -38,7 +38,6 @@ export function DeployPage() {
     <PageContainer>
       <PageHeader
         title={t("title")}
-        description={t("subtitle")}
         tabs={deployTabs}
         activeTab={tab}
         onTabChange={(id) => setTab(id as DeployTab)}

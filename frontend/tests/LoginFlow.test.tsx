@@ -87,11 +87,10 @@ vi.mock("@/api/auth", () => ({
   huaweiExchangeCode: vi.fn(),
   huaweiDemoLogin: vi.fn(),
   githubAuthorize: vi.fn(),
-  githubExchangeCode: vi.fn(),
   wechatAuthorize: vi.fn(),
-  wechatExchangeCode: vi.fn(),
   huaweiConsumerAuthorize: vi.fn(),
-  huaweiConsumerExchangeCode: vi.fn(),
+  exchangeOAuthGrant: vi.fn(),
+  verifyAndConsumeOAuthFlow: vi.fn(),
 }));
 
 vi.mock("@/socket/socketClient", () => ({
@@ -133,6 +132,12 @@ describe("home login flow", () => {
       expect(localStorage.getItem("username")).toBe("homeuser");
       expect(window.location.pathname).toBe("/home");
     });
+    expect(
+      await screen.findByRole("link", { name: /配置 MCP/ }),
+    ).toHaveAttribute(
+      "href",
+      "/workspace-settings/api#mcp-connect",
+    );
 
     unmount();
     await act(async () => {

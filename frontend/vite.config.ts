@@ -4,6 +4,7 @@ import type { IncomingMessage } from "node:http";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
+import { isBackendOnlyRedirectHost } from "./src/lib/proxyRedirect";
 
 /** 307 若指向 Docker 服务名 api:5000，浏览器无法解析；改写为相对路径走 Vite 代理 */
 function rewriteDockerRedirectLocation(proxyRes: IncomingMessage): void {
@@ -15,7 +16,7 @@ function rewriteDockerRedirectLocation(proxyRes: IncomingMessage): void {
   const rewritten: string[] = locations.map((loc: string) => {
     try {
       const u = new URL(loc);
-      if (u.hostname === "api" || u.hostname === "web") {
+      if (isBackendOnlyRedirectHost(u.hostname)) {
         return `${u.pathname}${u.search}${u.hash}`;
       }
     } catch {
@@ -83,6 +84,7 @@ export default defineConfig(({ mode }) => {
         allow: [path.resolve(__dirname, "..")],
       },
       proxy: {
+        "/health": apiDevProxy(apiTarget),
         "/api": apiDevProxy(apiTarget),
         "/socket.io": {
           ...apiDevProxy(apiTarget),
@@ -127,6 +129,9 @@ export default defineConfig(({ mode }) => {
         ],
         exclude: ["src/**/*.d.ts", "src/mocks/**"],
         thresholds: {
+          statements: 60,
+          branches: 50,
+          functions: 50,
           lines: 70,
         },
       },

@@ -10,9 +10,11 @@ WORKFLOW_ACTION_KEYWORDS = (
     "创建",
     "新建",
     "建立",
+    "生成",
     "create",
     "make",
     "build",
+    "generate",
     "列出",
     "查看",
     "显示",
@@ -25,7 +27,16 @@ WORKFLOW_ACTION_KEYWORDS = (
     "execute",
 )
 
-CREATE_KEYWORDS = ("创建", "新建", "建立", "create", "make", "build")
+CREATE_KEYWORDS = (
+    "创建",
+    "新建",
+    "建立",
+    "生成",
+    "create",
+    "make",
+    "build",
+    "generate",
+)
 LIST_KEYWORDS = ("列出", "查看", "显示", "list", "show", "get")
 RUN_KEYWORDS = ("运行", "执行", "跑", "run", "execute", "start")
 
@@ -89,7 +100,7 @@ def parse_workflow_intent(text: str) -> dict[str, Any]:
     )
 
     name = None
-    for prefix in ("叫", "名为", "名称", "name", "called", "named"):
+    for prefix in ("叫做", "名为", "名称", "叫", "named", "called", "name"):
         if prefix in t:
             idx = t.index(prefix) + len(prefix)
             rest = text[idx:].strip()
@@ -110,6 +121,44 @@ def parse_workflow_intent(text: str) -> dict[str, Any]:
                     .strip()[:50]
                 )
             break
+
+    # Fallback: extract meaningful phrase by stripping action + workflow keywords
+    if not name and wants_create:
+        raw = text
+        # Remove common prefixes
+        for kw in (
+            "生成一个",
+            "创建一个",
+            "新建一个",
+            "建立一个",
+            "生成",
+            "创建",
+            "新建",
+            "建立",
+            "generate a",
+            "create a",
+            "build a",
+            "make a",
+            "generate",
+            "create",
+            "build",
+            "make",
+        ):
+            if raw.lower().startswith(kw):
+                raw = raw[len(kw) :].strip()
+                break
+        # Remove workflow keywords at end
+        for kw in ("workflow", "工作流", "的流程", "流程"):
+            kw_lower = kw.lower()
+            idx = raw.lower().rfind(kw_lower)
+            if idx >= 0:
+                before = raw[:idx].strip()
+                if before:
+                    raw = before
+                break
+        raw = raw.strip().strip("。，,.的").strip()
+        if raw and len(raw) >= 2:
+            name = raw[:50]
 
     return {
         "wants_create": wants_create,

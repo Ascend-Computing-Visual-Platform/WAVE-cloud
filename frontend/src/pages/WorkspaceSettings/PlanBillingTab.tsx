@@ -6,7 +6,6 @@ import {
   patchWorkspaceTier,
 } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlanTierSection } from "./PlanTierSection";
 import { BillingSettingsSection } from "./BillingSettingsSection";
@@ -56,7 +55,7 @@ export function WorkspacePlanBillingTab() {
 
   if (!wsSlug) {
     return (
-      <div className={settingsPageClass}>
+    <div className={settingsPageClass}>
         <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
       </div>
     );
@@ -64,23 +63,14 @@ export function WorkspacePlanBillingTab() {
 
   return (
     <div className={settingsPageClass}>
-      <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("planBilling")}</h2>
-          <p className="text-sm text-muted-foreground">{t("planBillingDesc")}</p>
-        </CardHeader>
-
-        <CardContent className="flex flex-col gap-8">
-          <PlanTierSection
-            planName={planName}
-            planTier={planTier}
-            selectedPack={selectedPack}
-            onSelectPack={setSelectedPack}
-            onChangePlan={onTogglePlan}
-          />
-          <BillingSettingsSection />
-        </CardContent>
-      </Card>
+      <PlanTierSection
+        planName={planName}
+        planTier={planTier}
+        selectedPack={selectedPack}
+        onSelectPack={setSelectedPack}
+        onChangePlan={onTogglePlan}
+      />
+      <BillingSettingsSection />
     </div>
   );
 }

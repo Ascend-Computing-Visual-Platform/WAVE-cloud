@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ensureDatasetForProject } from "@/api/datasets";
 import { TrainStudioPanel, type TrainStudioProjectBinding } from "@/pages/TrainStudio";
@@ -11,6 +11,7 @@ import { PipelineCards } from "./canvas/PipelineCards";
 
 export function ProjectTrainPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
+  const [search] = useSearchParams();
   const { project, loading, routeQuery, workspaceSlug } = useResolveProject(projectSlug);
   const [linkedDatasetId, setLinkedDatasetId] = useState<string | undefined>();
 
@@ -58,8 +59,19 @@ export function ProjectTrainPage() {
         status: version.status,
       })),
       versionsLoading: versionState.loading,
+      modelPreset:
+        search.get("source") === "market" && search.get("model") && search.get("task")
+          ? {
+              modelName: search.get("model")!,
+              taskType: search.get("task")! as NonNullable<
+                TrainStudioProjectBinding["modelPreset"]
+              >["taskType"],
+              variant: search.get("variant") ?? undefined,
+              checkpoint: search.get("checkpoint") ?? undefined,
+            }
+          : undefined,
     };
-  }, [linkedDatasetId, projectSlug, resolvedProject, sortedVersions, versionState.loading]);
+  }, [linkedDatasetId, projectSlug, resolvedProject, search, sortedVersions, versionState.loading]);
 
   if (!projectSlug) {
     return <Navigate to={buildProjectsListHref(routeQuery)} replace />;

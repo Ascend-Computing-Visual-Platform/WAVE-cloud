@@ -232,7 +232,7 @@ export function BatchDetailView({
                   }
                   badge={
                     <span className="m3-assist-chip">
-                      <i className="far fa-sparkles text-xs" aria-hidden />
+                      <i className="fas fa-wand-magic text-xs" aria-hidden />
                       <span>{t("annotateBoard.trySam3")}</span>
                     </span>
                   }

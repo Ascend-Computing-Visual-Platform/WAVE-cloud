@@ -19,7 +19,7 @@ export function ChatPanel({
   const { t: tc } = useTranslation("common");
   const { messages, addMessage } = useChatStore();
   const workflow = useWorkflowStore((s) => s.workflow);
-  const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
+  const applyWorkflowDraft = useWorkflowStore((s) => s.applyWorkflowDraft);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollEndRef = useRef<HTMLDivElement>(null);
@@ -49,15 +49,21 @@ export function ChatPanel({
       abortRef.current = controller;
 
       try {
-        const res = await sendWorkflowChat(trimmed, workflow);
+        const history = messages.slice(-12).map((message) => ({
+          role: message.sender === "ai" ? ("assistant" as const) : ("user" as const),
+          content: message.content,
+          interaction: message.interaction,
+        }));
+        const res = await sendWorkflowChat(trimmed, workflow, history);
         if (controller.signal.aborted) return;
         addMessage({
           id: `a-${Date.now()}`,
           sender: "ai",
           timestamp: Date.now(),
           content: res.reply,
+          interaction: res.interaction,
         });
-        if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
+        if (res.updatedWorkflow) applyWorkflowDraft(res.updatedWorkflow);
       } catch (e) {
         if (controller.signal.aborted) return;
         toast.error(e instanceof Error ? e.message : tc("sendFailed"));
@@ -68,7 +74,7 @@ export function ChatPanel({
         }
       }
     },
-    [addMessage, busy, setWorkflow, tc, workflow],
+    [addMessage, applyWorkflowDraft, busy, messages, tc, workflow],
   );
 
   useEffect(() => {
@@ -115,6 +121,7 @@ export function ChatPanel({
               setInput(label);
               void send(label);
             }}
+            onInteractionSelect={(label) => void send(label)}
           />
           <div ref={scrollEndRef} className="h-0" />
         </ScrollAreaFill>

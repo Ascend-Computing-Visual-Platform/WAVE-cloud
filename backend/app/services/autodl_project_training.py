@@ -65,6 +65,8 @@ def prepare_autodl_yolo_dataset(
     owner_id: int,
     task_spec: TaskSpec,
     settings: Settings | None = None,
+    *,
+    enforce_transfer_limits: bool = True,
 ) -> PreparedAutoDLDataset:
     s = settings or get_settings()
     if task_spec.task_type != "detect" or task_spec.model.family != "yolo":
@@ -106,7 +108,7 @@ def prepare_autodl_yolo_dataset(
         raise AutoDLProjectTrainingError(
             "At least 2 annotated images are required for train/validation splitting"
         )
-    if len(annotated) > s.autodl_max_dataset_images:
+    if enforce_transfer_limits and len(annotated) > s.autodl_max_dataset_images:
         raise AutoDLProjectTrainingError(
             "Dataset is too large for the guarded AutoDL test path "
             f"({len(annotated)} > {s.autodl_max_dataset_images} images)"
@@ -146,7 +148,10 @@ def prepare_autodl_yolo_dataset(
             for index, (image, annotation, boxes) in enumerate(parsed):
                 image_bytes = _read_image_bytes(image.storage_key)
                 total_source_bytes += len(image_bytes)
-                if total_source_bytes > s.autodl_max_dataset_bytes:
+                if (
+                    enforce_transfer_limits
+                    and total_source_bytes > s.autodl_max_dataset_bytes
+                ):
                     raise AutoDLProjectTrainingError(
                         "Dataset exceeds the guarded AutoDL transfer limit "
                         f"({s.autodl_max_dataset_bytes} bytes)"
@@ -241,7 +246,7 @@ def run_autodl_project_training(
             session_id,
             status="completed",
             stage="completed",
-            message="Test training completed and artifacts were downloaded",
+            message="Training completed and deployable artifacts were downloaded",
             log_tail=log_tail,
             artifacts=artifacts,
         )
@@ -361,7 +366,7 @@ def _train_over_ssh(
         _update_session(
             session_id,
             stage="training",
-            message="Dataset uploaded; running a guarded YOLO11n test training",
+            message="Dataset uploaded; running the selected YOLO training configuration",
         )
         script = _remote_training_script(remote_root, task_spec)
         encoded = base64.b64encode(script.encode("utf-8")).decode("ascii")
@@ -444,14 +449,21 @@ def _connect_ssh_with_retry(
 
 
 def _remote_training_script(remote_root: str, task_spec: TaskSpec) -> str:
-    epochs = min(max(task_spec.train.epochs, 1), 3)
+    epochs = task_spec.train.epochs
     batch = task_spec.train.batch
-    guarded_batch = 4 if batch == "auto" else min(max(int(batch), 1), 16)
-    imgsz = min(max(task_spec.train.imgsz, 320), 640)
-    workers = min(max(task_spec.train.workers, 0), 4)
+    resolved_batch = 4 if batch == "auto" else int(batch)
+    imgsz = task_spec.train.imgsz
+    workers = task_spec.train.workers
+    model_name = task_spec.model.checkpoint or {
+        "yolov5": "yolov5nu.pt",
+        "yolov8": "yolov8n.pt",
+        "yolov11": "yolo11n.pt",
+        "yolo26": "yolo26n.pt",
+    }.get(task_spec.model.name or "", task_spec.model.name or "yolo11n.pt")
     return f"""
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -472,7 +484,8 @@ subprocess.run(
         "60",
         "--retries",
         "2",
-        "ultralytics==8.3.40",
+        "ultralytics>=8.3.40",
+        "onnx>=1.16",
     ],
     check=True,
     timeout=600,
@@ -487,11 +500,11 @@ data_yaml.write_text(
         1,
     )
 )
-model = YOLO("yolo11n.yaml")
+model = YOLO({model_name!r})
 result = model.train(
     data=str(data_yaml),
     epochs={epochs},
-    batch={guarded_batch},
+    batch={resolved_batch},
     imgsz={imgsz},
     workers={workers},
     device=0,
@@ -500,7 +513,30 @@ result = model.train(
     exist_ok=True,
     seed={task_spec.train.seed},
 )
-print(json.dumps({{"wave_training_complete": True, "save_dir": str(result.save_dir)}}))
+best = root / "runs" / "train" / "weights" / "best.pt"
+if not best.is_file():
+    raise RuntimeError("Training completed without best.pt")
+exported = Path(YOLO(str(best)).export(format="onnx", imgsz={imgsz}, device=0))
+target_onnx = best.with_suffix(".onnx")
+if exported.resolve() != target_onnx.resolve():
+    shutil.copy2(exported, target_onnx)
+raw_metrics = result.results_dict if isinstance(result.results_dict, dict) else {{}}
+numeric_metrics = {{
+    "precision": raw_metrics.get("metrics/precision(B)"),
+    "recall": raw_metrics.get("metrics/recall(B)"),
+    "mAP50": raw_metrics.get("metrics/mAP50(B)"),
+    "mAP50-95": raw_metrics.get("metrics/mAP50-95(B)"),
+    "fitness": raw_metrics.get("fitness"),
+}}
+metrics = {{"evaluation_split": "validation"}}
+metrics.update({{key: float(value) for key, value in numeric_metrics.items() if value is not None}})
+(root / "training_metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+print(json.dumps({{
+    "wave_training_complete": True,
+    "save_dir": str(result.save_dir),
+    "model": {model_name!r},
+    "metrics": metrics,
+}}))
 """
 
 
@@ -561,8 +597,10 @@ def _download_artifacts(
     candidates = [
         ("runs/train/weights/best.pt", "best.pt"),
         ("runs/train/weights/last.pt", "last.pt"),
+        ("runs/train/weights/best.onnx", "best.onnx"),
         ("runs/train/results.csv", "results.csv"),
         ("runs/train/args.yaml", "args.yaml"),
+        ("training_metrics.json", "training_metrics.json"),
     ]
     downloaded: list[dict[str, Any]] = []
     sftp = ssh.open_sftp()
@@ -584,7 +622,9 @@ def _download_artifacts(
             )
     finally:
         sftp.close()
-    return downloaded
+    from app.services.training_artifacts import collect_local_artifacts
+
+    return collect_local_artifacts(local_root)
 
 
 def _session_instance_uuid(session_id: str) -> str:
@@ -633,14 +673,63 @@ def _update_session(
                     job.status = "succeeded"
                 elif status == "failed":
                     job.status = "failed"
-                job.metrics_snapshot_json = json.dumps(
-                    {
-                        "compute_session_id": session.id,
-                        "provider": "autodl",
-                        "training": training,
-                    },
-                    ensure_ascii=False,
+                from app.services import jobs as jobs_service
+                from app.services.training_artifacts import (
+                    register_local_model_artifact,
                 )
+
+                metrics_patch: dict[str, Any] = {
+                    "compute_session_id": session.id,
+                    "provider": "autodl",
+                    "training": training,
+                }
+                artifacts = training.get("artifacts")
+                if isinstance(artifacts, list):
+                    metrics_patch["artifacts"] = artifacts
+                    onnx_artifact = next(
+                        (
+                            item
+                            for item in artifacts
+                            if isinstance(item, dict)
+                            and str(item.get("name") or "").casefold().endswith(".onnx")
+                        ),
+                        None,
+                    )
+                    if onnx_artifact and onnx_artifact.get("path"):
+                        model = register_local_model_artifact(
+                            db,
+                            job,
+                            Path(str(onnx_artifact["path"])),
+                        )
+                        metrics_patch.update(
+                            {
+                                "output_model_id": model.id,
+                                "output_model_filename": model.filename,
+                                "output_model_runtime": "onnxruntime",
+                            }
+                        )
+                    metrics_artifact = next(
+                        (
+                            item
+                            for item in artifacts
+                            if isinstance(item, dict)
+                            and item.get("name") == "training_metrics.json"
+                        ),
+                        None,
+                    )
+                    if metrics_artifact and metrics_artifact.get("path"):
+                        try:
+                            test_results = json.loads(
+                                Path(str(metrics_artifact["path"])).read_text(
+                                    encoding="utf-8"
+                                )
+                            )
+                        except (OSError, json.JSONDecodeError):
+                            test_results = None
+                        if isinstance(test_results, dict):
+                            metrics_patch["test_results"] = test_results
+                            metrics_patch.update(test_results)
+                jobs_service.update_metrics_snapshot(job, metrics_patch)
         db.commit()
 
 
@@ -794,17 +883,20 @@ def _assign_splits(images: list[DatasetImage]) -> dict[str, str]:
 
 
 def _read_image_bytes(storage_key: str) -> bytes:
+    path = local_path_for_key(storage_key)
+    if path.is_file():
+        return path.read_bytes()
     url = obs_service.presign_get_url(storage_key, 600)
     if url:
-        response = httpx.get(url, timeout=60.0)
-        response.raise_for_status()
-        return response.content
-    path = local_path_for_key(storage_key)
-    if not path.is_file():
-        raise AutoDLProjectTrainingError(
-            f"Dataset image file is missing: {storage_key}"
-        )
-    return path.read_bytes()
+        try:
+            response = httpx.get(url, timeout=60.0)
+            response.raise_for_status()
+            return response.content
+        except httpx.HTTPError as exc:
+            raise AutoDLProjectTrainingError(
+                f"Dataset image file is unavailable: {storage_key} ({exc})"
+            ) from exc
+    raise AutoDLProjectTrainingError(f"Dataset image file is missing: {storage_key}")
 
 
 def _image_suffix(filename: str) -> str:

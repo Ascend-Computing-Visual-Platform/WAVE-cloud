@@ -70,7 +70,7 @@ export function useTemplateInlineCopilot({
   const sessionId = session?.id ?? storedSessionId;
 
   const agentHistoryHref = useMemo(
-    () => (sessionId ? `/copilot?session=${encodeURIComponent(sessionId)}` : "/copilot"),
+    () => (sessionId ? `/agent?session=${encodeURIComponent(sessionId)}` : "/agent"),
     [sessionId],
   );
 

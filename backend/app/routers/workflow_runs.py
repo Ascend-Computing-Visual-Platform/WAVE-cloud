@@ -120,7 +120,7 @@ async def run_workflow(
 
 
 @router.post("/{url_slug}/run/step")
-async def run_workflow_step(
+def run_workflow_step(
     url_slug: str,
     body: RunStepBody,
     db: Annotated[Session, Depends(get_db)],
@@ -203,7 +203,7 @@ async def run_workflow_step(
 
 
 @router.post("/{url_slug}/validate")
-async def validate_workflow(
+def validate_workflow(
     url_slug: str,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],

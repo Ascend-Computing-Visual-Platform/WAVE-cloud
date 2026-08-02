@@ -45,7 +45,7 @@
 | `audit_log_enabled` | `false` | `true` | 审计能力开关 |
 | `audit_log_retention_days` | `90` | `90` | 审计保留期策略 |
 | `audit_log_immutable` | `true` | `true` | 不可变审计策略标志 |
-| `obs_sts_enabled` | `false` | `true` | OBS STS 功能标志；真实凭据签发尚未实现 |
+| `obs_sts_enabled` | `false` | `true` | OBS 临时访问功能标志；IAM/代理契约存在，但尚无客户端可用的路径级临时 AK/SK |
 | `obs_sts_token_ttl_seconds` | `900` | `900` | 目标 STS 有效期，单位秒 |
 | `byok_kms_key_id` | `null` | `null` | 可选 BYOK 绑定标识 |
 | `dedicated_queue_enabled` | `false` | `false` | 专属队列标志；执行层尚未实现 |
@@ -107,6 +107,8 @@
 
 ## API
 
+表中使用兼容前缀 `/api`；相同端点也挂载在 `/api/v1`，新客户端优先使用版本化前缀。
+
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/api/workspaces/{slug}/tier` | 工作区成员 | 返回档位、完整配置和 `upgrade_url` |
@@ -143,7 +145,7 @@ Business 降级到 Standard 前会检查：
 | PlanBillingTab 档位展示与切换 | 部分实现；支付和账单未接 |
 | 审计日志策略字段 | 已实现 |
 | append-only 审计记录与导出 | 未实现 |
-| OBS STS 配置和契约端点 | 部分实现；端点返回 501，不签发真实凭据 |
+| OBS 临时访问配置和契约端点 | 部分实现；会尝试 IAM token 并提供代理回退，但返回 AK/SK 为脱敏值，不是完整客户端 STS |
 | Copilot confidential 策略 | 部分实现；策略函数存在，执行点和 UI 未闭环 |
 | BYOK 与专属队列执行层 | 未实现 |
 

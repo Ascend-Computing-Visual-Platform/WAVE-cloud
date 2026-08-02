@@ -7,14 +7,12 @@ import { batchPresignImages } from "@/api/datasets";
 import type { HeatmapChartRow } from "@/components/ui/charts";
 import { BarChart, HeatmapChart, ScatterChart } from "@/components/ui/charts";
 import type { ScatterChartRow } from "@/components/ui/charts/ScatterChart";
-import { M3Button } from "@/components/ui/m3-button/M3Button";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select/M3Select";
 import { SearchInput } from "@/components/ui/input/SearchInput";
 import { Skeleton } from "@/components/ui/skeleton/Skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
-import { SectionHeader } from "@/components/ui/section-header";
 import { BatchImagePreviewLightbox } from "../annotate/BatchImagePreviewLightbox";
 import { buildProjectSegmentHref } from "../shared/projectRouteQuery";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
@@ -89,7 +87,6 @@ function ImagePanel({
       const containerH = container.getBoundingClientRect().height;
       if (containerH === 0) return;
       const available = containerH - headerH;
-      // 不需要外部状态管理，直接操作样式
       if (grid.scrollHeight > available + 2) {
         grid.style.overflowY = "auto";
       } else {
@@ -144,15 +141,15 @@ function ImagePanel({
           <h1 className="text-base font-semibold text-foreground">{t("analytics.images")}</h1>
           <div className="flex gap-2">
             {onReset && (
-              <M3Button variant="outlined" size="sm" onClick={onReset}>
+              <Button variant="outline" size="sm" onClick={onReset}>
                 <i className="fas fa-undo-alt" />
                 {t("analytics.reset")}
-              </M3Button>
+              </Button>
             )}
-            <M3Button variant="filled" size="sm">
+            <Button variant="default" size="sm">
               <i className="far fa-tag" />
               {t("analytics.addTagsToNImages", { count: loadedImages.length })}
-            </M3Button>
+            </Button>
           </div>
         </div>
         <div className="flex-1 min-h-0 relative overflow-hidden">
@@ -334,8 +331,6 @@ export function DatasetAnalyticsView({
     return data.classes.reduce((sum, cls) => sum + cls.count, 0);
   }, [data]);
 
-  // Prefer client-side heatmap (supports dynamic grid size via the selector).
-  // Falls back to the API's area-based heatmap when the raw dataset lacks annotation data.
   const heatmapData = useMemo(() => {
     if (rawDataset && rawDataset.images.length > 0) {
       const clientHeatmap = buildAnnotationHeatmap(rawDataset, selectedClassFilter, gridSize, gridSize);
@@ -411,12 +406,12 @@ export function DatasetAnalyticsView({
         <div className="flex flex-col items-center gap-4">
           <i className="far fa-exclamation-triangle text-5xl text-amber-600/60" />
           <p className="text-muted-foreground">{error}</p>
-          <M3Button variant="filled" onClick={onRegenerate}>
+          <Button variant="default" onClick={onRegenerate}>
             <i className="far fa-sync-alt" />
             {t("analytics.retry")}
-          </M3Button>
+          </Button>
         </div>
-      </div >
+      </div>
     );
   }
 
@@ -426,12 +421,12 @@ export function DatasetAnalyticsView({
         <div className="flex flex-col items-center gap-4">
           <i className="far fa-chart-bar text-5xl text-muted-foreground/30" />
           <p className="text-muted-foreground">{t("analytics.noData")}</p>
-          <M3Button variant="filled" onClick={onRegenerate}>
+          <Button variant="default" onClick={onRegenerate}>
             <i className="far fa-sync-alt" />
             {t("analytics.generateReport")}
-          </M3Button>
+          </Button>
         </div>
-      </div >
+      </div>
     );
   }
 
@@ -470,23 +465,21 @@ export function DatasetAnalyticsView({
           </StatCard>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-            <SectionHeader title={t("analytics.classes")} info={t("analytics.classesInfo")} titleClassName="text-base" />
-            <div className="flex gap-2">
-              <M3Button variant="outlined" size="sm" onClick={() => {
-                if (projectSlug) { void navigate(buildProjectSegmentHref(projectSlug, "versions")); }
-              }}>
-                <i className="far fa-balance-scale-right" />
-                {t("analytics.rebalanceSplits")}
-              </M3Button>
-              <M3Button variant="outlined" size="sm" onClick={() => downloadCsv(data.classes)}>
-                <i className="far fa-circle-down" />
-                {t("analytics.downloadCsv")}
-              </M3Button>
-            </div>
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.classes")}</h2>
+        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+          <div className="flex justify-end gap-2 mb-4">
+            <Button variant="outline" size="sm" onClick={() => {
+              if (projectSlug) { void navigate(buildProjectSegmentHref(projectSlug, "versions")); }
+            }}>
+              <i className="far fa-balance-scale-right" />
+              {t("analytics.rebalanceSplits")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => downloadCsv(data.classes)}>
+              <i className="far fa-circle-down" />
+              {t("analytics.downloadCsv")}
+            </Button>
           </div>
-          <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-3">
             <SearchInput value={classSearch} onChange={handleClassSearchChange} placeholder={t("analytics.searchByClassName")} />
             <div className="flex items-center justify-between pb-2">
               <div className="flex flex-wrap gap-2">
@@ -509,12 +502,12 @@ export function DatasetAnalyticsView({
                   );
                 })}
               </div>
-              <M3Button variant="outlined" size="sm" onClick={() => {
+              <Button variant="outline" size="sm" onClick={() => {
                 const next: Record<string, typeof classSort> = { "count-desc": "count-asc", "count-asc": "name-asc", "name-asc": "name-desc", "name-desc": "count-desc" };
                 setClassSort(next[classSort]!);
               }}>
                 {t("analytics.sort")} <i className="far fa-arrow-down-wide-short" />
-              </M3Button>
+              </Button>
             </div>
             <div className="flex flex-col gap-1">
               {filteredClasses.map((cls) => (
@@ -524,21 +517,13 @@ export function DatasetAnalyticsView({
           </div>
         </div>
 
-        {/* ─── Dimension Insights ─── */}
-        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
-            <SectionHeader
-              title={t("analytics.dimensionInsights")}
-              info={t("analytics.dimensionInsightsInfo")}
-              description={
-                t("analytics.dimensionInsightsDesc", { medianWidth: data.medianWidth, medianHeight: data.medianHeight })
-              }
-              titleClassName="text-base"
-            />
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.dimensionInsights")}</h2>
+        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+          <div className="flex justify-end mb-4">
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>
 
-          <div className="flex flex-col gap-5 p-4 lg:flex-row lg:items-stretch">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
             <div className="flex flex-1 flex-col gap-4 min-w-0">
               <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)]">
                 <ScatterChart
@@ -612,7 +597,7 @@ export function DatasetAnalyticsView({
               </div>
             </div>
 
-            <div className="!p-0 flex-1 min-w-0 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none flex flex-col">
+            <div className="flex-1 min-w-0 flex flex-col">
               <ImagePanel
                 imageIds={scatterImageIds}
                 presignUrls={scatterPresignUrls}
@@ -624,18 +609,13 @@ export function DatasetAnalyticsView({
           </div>
         </div>
 
-        {/* ─── Annotation Heat Map ─── */}
-        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
-            <SectionHeader
-              title={t("analytics.annotationHeatmap")}
-              info={t("analytics.heatmapInfo")}
-              titleClassName="text-base"
-            />
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.annotationHeatmap")}</h2>
+        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+          <div className="flex justify-end mb-4">
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>
 
-          <div className="flex flex-col gap-5 p-4 lg:flex-row lg:items-stretch">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
             <div className="flex flex-1 flex-col gap-4 min-w-0">
               <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)]">
                 {heatmapChartRows.length > 0 ? (
@@ -645,7 +625,6 @@ export function DatasetAnalyticsView({
                     rows={heatmapData?.rows ?? 50}
                     height={500}
                     onBrushSelect={(cells) => {
-                      // Prefer client-built cellImageMap; fall back to API-provided one
                       const imageMap = Object.keys(cellImageMap).length > 0
                         ? cellImageMap
                         : heatmapData?.cellImageMap ?? {};
@@ -712,7 +691,7 @@ export function DatasetAnalyticsView({
               )}
             </div>
 
-            <div className="!p-0 flex-1 min-w-0 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none flex flex-col">
+            <div className="flex-1 min-w-0 flex flex-col">
               <ImagePanel
                 imageIds={heatmapImageIds}
                 presignUrls={heatmapPresignUrls}
@@ -724,14 +703,13 @@ export function DatasetAnalyticsView({
           </div>
         </div>
 
-        {/* ─── Histogram of Object Count by Image ─── */}
-        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-          <div className="flex flex-wrap items-start justify-between gap-4 p-4">
-            <SectionHeader title={t("analytics.histogramOfObjectCount")} info={t("analytics.histogramInfo")} titleClassName="text-base" />
+        <h2 className="text-base font-semibold text-foreground">{t("analytics.histogramOfObjectCount")}</h2>
+        <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+          <div className="flex justify-end mb-4">
             <M3Select value={selectedClassFilter ?? "all"} onValueChange={(v) => setSelectedClassFilter(v === "all" ? null : v)} options={classFilterOptions} />
           </div>
 
-          <div className="flex flex-col gap-5 p-4 lg:flex-row lg:items-stretch">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
             <div className="flex flex-1 flex-col min-w-0">
               <BarChart
                 dataset={histogramChartRows}
@@ -741,7 +719,7 @@ export function DatasetAnalyticsView({
                 onBarClick={() => { setHistogramImageIds([]); setHistogramPresignUrls({}); }}
               />
             </div>
-            <div className="!p-0 flex-1 min-w-0 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none flex flex-col">
+            <div className="flex-1 min-w-0 flex flex-col">
               <ImagePanel
                 imageIds={histogramImageIds}
                 presignUrls={histogramPresignUrls}

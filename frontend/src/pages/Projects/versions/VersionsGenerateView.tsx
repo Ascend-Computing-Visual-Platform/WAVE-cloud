@@ -4,13 +4,6 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
 import { EmptyStateHero } from "@/components/ui/empty-state";
 import { InputField } from "@/components/ui/input";
 import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
@@ -18,8 +11,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { createProjectVersion } from "@/api/versions";
-import type { ProjectVersionItem } from "@/types/api";
+import type { ProjectVersionItem, JobItem } from "@/types/api";
 import { apiErrorMessage } from "@/api/client";
+import { listJobs } from "@/api/jobs";
 import { ProjectNoImagesEmptyPanel } from "../shared/ProjectNoImagesEmptyPanel";
 import type { ProjectDataset } from "../shared/projectDatasetStore";
 import {
@@ -139,6 +133,22 @@ export function VersionsGenerateView({
   const [augmentationSampleUrl, setAugmentationSampleUrl] = useState<
     string | undefined
   >();
+  const [trainingJobs, setTrainingJobs] = useState<JobItem[]>([]);
+
+  // 加载训练任务 — 按当前版本过滤
+  useEffect(() => {
+    if (!selectedVersionId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const jobs = await listJobs({ version_id: selectedVersionId });
+        if (!cancelled) setTrainingJobs(jobs);
+      } catch {
+        // ignore
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedVersionId]);
 
   function pickSampleImageUrl() {
     if (dataset.images.length === 0) return undefined;
@@ -165,6 +175,24 @@ export function VersionsGenerateView({
     () => versions.find((v) => v.id === selectedVersionId) ?? null,
     [versions, selectedVersionId],
   );
+
+  // 查找与当前版本关联的训练任务（包括运行中、排队、已完成）
+  const trainingJob = useMemo(() => {
+    if (!selectedVersion) return null;
+    // 优先按 wave_version_id 精确匹配
+    const exact = trainingJobs.find((j) => j.wave_version_id === selectedVersion.id);
+    if (exact && (exact.status === "running" || exact.status === "queued" || exact.status === "succeeded" || exact.status === "failed")) return exact;
+    // 回退：按名称模糊匹配
+    return trainingJobs.find((j) => {
+      const projectMatch = j.name.includes(projectSlug);
+      const versionMatch = j.name.includes(selectedVersion.version_num.toString());
+      return projectMatch && versionMatch && (j.status === "running" || j.status === "queued" || j.status === "succeeded" || j.status === "failed");
+    }) ?? null;
+  }, [selectedVersion, trainingJobs, projectSlug]);
+
+  function handleTrainingJobChanged(updated: JobItem) {
+    setTrainingJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
+  }
 
   // 有版本时默认选中 v1（version_num 最小），仅无版本时显示空状态
   useEffect(() => {
@@ -302,24 +330,22 @@ export function VersionsGenerateView({
 
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 sm:pt-6 lg:flex-row lg:items-start">
           <aside className="w-full shrink-0 lg:sticky lg:top-[4.5rem] lg:w-56" aria-label={t("versionsPage.versionList")}>
-            <Card padding={false} className="overflow-hidden">
-              <CardContent className="p-0">
-                {versionsLoading ? (
-                  <p className="p-4 text-sm text-muted-foreground">...</p>
-                ) : versions.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">{t("versionsPage.noVersionsYet")}</p>
-                ) : (
-                  <div className="flex flex-col">
+              {versionsLoading ? (
+                <p className="p-4 text-sm text-muted-foreground">...</p>
+              ) : versions.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">{t("versionsPage.noVersionsYet")}</p>
+              ) : (
+                <div className="flex flex-col gap-0.5">
                     {versions.map((ver) => {
                       const selected = ver.id === selectedVersionId && !showWizard;
                       return (
-                        <Card
+                        <div
                           key={ver.id}
-                          interactive
-                          padding={false}
                           className={cn(
-                            "gap-2 rounded-none border-0 shadow-none last:border-b-0",
-                            selected && "bg-primary/5",
+                            "cursor-pointer rounded-lg px-3 py-2.5 transition-colors",
+                            selected
+                              ? "bg-[var(--surface-container-high)]"
+                              : "hover:bg-[var(--state-hover)]",
                           )}
                           onClick={() => handleSelectVersion(ver.id)}
                           onKeyDown={(e) => {
@@ -328,32 +354,30 @@ export function VersionsGenerateView({
                               handleSelectVersion(ver.id);
                             }
                           }}
+                          role="button"
+                          tabIndex={0}
                         >
-                          <CardContent className="space-y-2 p-3">
-                            <p className="truncate text-sm font-medium">{ver.name}</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              <Chip color="muted" className="font-mono text-[11px]">
-                                v{ver.version_num}
-                              </Chip>
-                              <Chip color="muted" className="gap-1 text-[11px]">
-                                <i className="far fa-images text-[10px]" aria-hidden />
-                                {ver.image_count}
-                              </Chip>
-                              {ver.resize_strategy ? (
-                                <Chip color="muted" className="gap-1 text-[11px]">
-                                  <i className="far fa-expand text-[10px]" aria-hidden />
-                                  {ver.resize_strategy.replace("stretch_", "").replace("x", "\u00d7")}
-                                </Chip>
-                              ) : null}
-                            </div>
-                          </CardContent>
-                        </Card>
+                          <p className="truncate text-sm font-medium">{ver.name}</p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            <span className="rounded-full bg-[var(--surface-container-highest)] px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                              v{ver.version_num}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-container-highest)] px-2 py-0.5 text-[10px] text-muted-foreground">
+                              <i className="far fa-images text-[9px]" aria-hidden />
+                              {ver.image_count}
+                            </span>
+                            {ver.resize_strategy ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-container-highest)] px-2 py-0.5 text-[10px] text-muted-foreground">
+                                <i className="far fa-expand text-[9px]" aria-hidden />
+                                {ver.resize_strategy.replace("stretch_", "").replace("x", "\u00d7")}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
                 )}
-              </CardContent>
-            </Card>
 
             <Button variant="secondary" size="toolbar" className="mt-3 w-full gap-2" onClick={handleShowWizard}>
               <i className="fas fa-plus" aria-hidden />
@@ -365,25 +389,23 @@ export function VersionsGenerateView({
 
           <div className="min-w-0 flex-1">
             {showWizard ? (
-              <Card className="gap-0 overflow-hidden rounded-lg border-0 p-0 shadow-none">
-                <CardHeader className="px-4 pt-5 pb-6 sm:px-6 sm:pt-6">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    {t("versionsPage.createNewVersion")}
-                    <Badge variant="secondary" className="gap-1.5">
-                      <i className="far fa-coins" aria-hidden />
-                      {t("versionsPage.usesCredits")}
-                    </Badge>
-                  </CardTitle>
-                  <InputField
-                    id="versionName"
-                    label={t("versionsPage.versionNameLabel")}
-                    value={versionName}
-                    maxLength={50}
-                    placeholder={defaultVersionName()}
-                    fieldClassName="mt-6 max-w-lg"
-                    onChange={(e) => setVersionName(e.target.value)}
-                  />
-                </CardHeader>
+              <div className="flex flex-col gap-5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-semibold">{t("versionsPage.createNewVersion")}</h2>
+                  <Badge variant="secondary" className="gap-1.5">
+                    <i className="far fa-coins" aria-hidden />
+                    {t("versionsPage.usesCredits")}
+                  </Badge>
+                </div>
+                <InputField
+                  id="versionName"
+                  label={t("versionsPage.versionNameLabel")}
+                  value={versionName}
+                  maxLength={50}
+                  placeholder={defaultVersionName()}
+                  fieldClassName="max-w-lg"
+                  onChange={(e) => setVersionName(e.target.value)}
+                />
 
                 <VersionWizardSection
                   step="images"
@@ -653,7 +675,7 @@ export function VersionsGenerateView({
                     </Button>
                   </div>
                 </VersionWizardSection>
-              </Card>
+              </div>
             ) : selectedVersion ? (
               <VersionDetailView
                 key={selectedVersion.id}
@@ -665,6 +687,8 @@ export function VersionsGenerateView({
                 trainHref={`${base}/train?version=${selectedVersion.version_num}`}
                 onRenamed={handleVersionRenamed}
                 onDeleted={handleVersionDeleted}
+                trainingJob={trainingJob}
+                onTrainingJobChanged={handleTrainingJobChanged}
               />
             ) : versionsLoading ? (
               <div className="flex flex-col gap-4 p-6">

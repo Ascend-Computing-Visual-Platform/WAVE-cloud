@@ -1,15 +1,91 @@
 from __future__ import annotations
 
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
 from app.database import engine
 from app.db_migrate import (
+    ensure_annotation_tasks_schema,
+    ensure_datasets_schema,
     ensure_project_trash_schema,
     ensure_saved_workflows_schema,
+    ensure_training_jobs_schema,
     ensure_workspace_schema,
     _table_columns,
     _workspace_columns,
 )
+
+
+def test_ensure_annotation_tasks_schema_adds_collaboration_columns() -> None:
+    isolated_engine = create_engine("sqlite://")
+    with isolated_engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE annotation_tasks (
+                    id VARCHAR(64) PRIMARY KEY,
+                    dataset_id VARCHAR(64) NOT NULL,
+                    image_id VARCHAR(64) NOT NULL,
+                    status VARCHAR(32) NOT NULL
+                )
+                """
+            )
+        )
+
+    ensure_annotation_tasks_schema(isolated_engine)
+
+    columns = _table_columns(isolated_engine, "annotation_tasks")
+    assert {
+        "assigned_to",
+        "assigned_by",
+        "assigned_at",
+        "reviewer_id",
+        "review_status",
+        "review_notes",
+        "reviewed_at",
+    }.issubset(columns)
+
+
+def test_ensure_datasets_schema_adds_team_link() -> None:
+    isolated_engine = create_engine("sqlite://")
+    with isolated_engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE datasets (
+                    id VARCHAR(64) PRIMARY KEY,
+                    owner_id INTEGER NOT NULL,
+                    name VARCHAR(256) NOT NULL
+                )
+                """
+            )
+        )
+
+    ensure_datasets_schema(isolated_engine)
+
+    assert "team_id" in _table_columns(isolated_engine, "datasets")
+
+
+def test_ensure_training_jobs_schema_adds_project_and_team_links() -> None:
+    isolated_engine = create_engine("sqlite://")
+    with isolated_engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE training_jobs (
+                    id VARCHAR(64) PRIMARY KEY,
+                    owner_id INTEGER NOT NULL,
+                    name VARCHAR(256) NOT NULL,
+                    status VARCHAR(32) NOT NULL,
+                    mode VARCHAR(16) NOT NULL
+                )
+                """
+            )
+        )
+
+    ensure_training_jobs_schema(isolated_engine)
+
+    columns = _table_columns(isolated_engine, "training_jobs")
+    assert {"wave_project_id", "wave_version_id", "team_id"}.issubset(columns)
 
 
 def test_rebuilds_legacy_workspace_table() -> None:
