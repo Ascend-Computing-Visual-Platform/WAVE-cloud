@@ -89,21 +89,18 @@ body {
 .fas,
 .far,
 .fal,
+.fab,
 .fa-solid,
 .fa-regular,
+.fa-brands,
 .fa,
 i.fas,
 i.far,
 i.fal,
+i.fab,
 i.fa-solid,
 i.fa-regular {
   font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome !important;
-}
-.fab,
-.fa-brands,
-i.fab,
-i.fa-brands {
-  font-family: "Font Awesome 6 Brands", "Font Awesome 5 Brands", FontAwesome !important;
 }
 /* fal锛圥ro锛夊湪鍏嶈垂鐗堜腑鎸?regular 瀛楅噸娓叉煋 */
 .fal,
@@ -260,7 +257,7 @@ i.fa-solid,
     position: absolute;
     border-radius: 50%;
     pointer-events: none;
-    animation: motion-ripple-expand var(--motion-duration-medium) var(--motion-easing-standard) forwards;
+    animation: motion-ripple-expand var(--motion-duration-medium) var(--motion-easing-standard);
   }
 
   html.motion-route-enter [data-slot="motion-state-layer"] {

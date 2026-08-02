@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 
 const settingsPageClass = "w-full p-6 pb-10 md:px-8";
 
@@ -68,6 +69,7 @@ export function WorkspaceRolesTab() {
 
   return (
     <div className={settingsPageClass}>
+      <WorkspaceSettingsTitle workspaceName={wsSlug} />
 
       <Card>
         <CardHeader>

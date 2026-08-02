@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { getWorkspaceUsage } from "@/api/workspaces";
+import { getWorkspace, getWorkspaceUsage } from "@/api/workspaces";
 import type { WorkspaceUsage } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
@@ -9,25 +9,29 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
+import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { settingsPageClass } from "./membersConstants";
 
 export function WorkspaceUsageTab() {
   const { t } = useTranslation("workspace");
   const wsSlug = getActiveWorkspaceId();
+  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
   const [usage, setUsage] = useState<WorkspaceUsage | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!wsSlug) return;
     let cancelled = false;
-    getWorkspaceUsage(wsSlug)
-      .then((u) => {
-        if (!cancelled) setUsage(u);
+    Promise.all([getWorkspace(wsSlug), getWorkspaceUsage(wsSlug)])
+      .then(([ws, u]) => {
+        if (!cancelled) { setWorkspaceName(ws.name); setUsage(u); }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setWorkspaceName(t("defaultWorkspaceName"));
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [wsSlug]);
+  }, [wsSlug, t]);
 
   if (!wsSlug) {
     return (
@@ -55,6 +59,7 @@ export function WorkspaceUsageTab() {
 
   return (
     <div className={settingsPageClass}>
+      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
       <div className="flex flex-col gap-6">
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">

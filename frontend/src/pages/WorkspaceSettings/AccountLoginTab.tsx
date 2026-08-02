@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { getMe } from "@/api/auth";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
@@ -86,17 +85,13 @@ export function AccountLoginTab() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[900px] p-6 pb-10 md:px-8">
-      <div className="flex items-center gap-3 pb-6">
-        <Link to="/home" className="flex size-10 items-center justify-center rounded-full transition-colors hover:bg-[var(--state-hover)] text-muted-foreground hover:text-foreground" aria-label="返回首页">
-          <i className="far fa-arrow-left text-lg" aria-hidden />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("yourProfile")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
-        </div>
-      </div>
+    <div className="w-full p-6 pb-10 md:px-8">
       <Card>
+        <CardHeader>
+          <h2 className="text-lg font-semibold text-foreground">{t("yourProfile")}</h2>
+          <p className="text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
+        </CardHeader>
+
         <CardContent className="flex flex-col gap-6">
           <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container)]  p-4 md:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -155,11 +150,12 @@ export function AccountLoginTab() {
           <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
             <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
             <div className="flex items-start gap-3">
-              <Checkbox
+              <input
+                type="checkbox"
                 id={privacyId}
                 checked={privacyOptOut}
-                onCheckedChange={(c) => onPrivacyChange(c === true)}
-                className="mt-0.5"
+                onChange={(e) => onPrivacyChange(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
               />
               <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
                 <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>

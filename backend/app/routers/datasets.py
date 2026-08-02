@@ -20,11 +20,10 @@ from app.services.resource_access import (
 from app.services.resource_files import delete_resource_files, record_resource_file
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services import obs as obs_service
-from app.services.user_cloud_credentials import get_user_obs_credentials
 from app.services.annotation_detection import detect_annotations_batch
 from app.services.dataset_browse import browse_dataset_images
 from app.services.dataset_bulk import fetch_images_by_ids
-from app.storage_local import new_storage_key, storage_path_segment, write_local_file
+from app.storage_local import new_storage_key, write_local_file
 
 router = APIRouter()
 
@@ -277,11 +276,9 @@ def browse_dataset(
         user=user,
     )
     require_dataset_read(db, user, d)
-    obs_client = obs_service.UserObsClient(get_user_obs_credentials(db, user))
     data = browse_dataset_images(
         db,
         d,
-        obs_client=obs_client,
         search_query=q,
         filename_filter=filename,
         split_filter=split,
@@ -352,21 +349,12 @@ async def upload_image(
     if not raw:
         return {"ok": False, "error": "空文件"}
     fname = file.filename or "image.bin"
-    project_name = None
-    if d.wave_project_id is not None:
-        project_name = db.scalar(
-            select(Project.name).where(Project.id == d.wave_project_id)
-        )
-    project_segment = storage_path_segment(project_name or d.name)
-    key = new_storage_key(f"datasets/{project_segment}", fname)
+    key = new_storage_key(f"datasets/{dataset_id}", fname)
     content_type = file.content_type
-    obs_client = obs_service.UserObsClient(get_user_obs_credentials(db, user))
-    if obs_client.configured():
-        obs_client.put_object_bytes(key, raw, content_type)
-        storage_backend = "obs"
+    if obs_service.obs_configured():
+        obs_service.put_object_bytes(key, raw, content_type)
     else:
         write_local_file(key, raw, content_type)
-        storage_backend = "local"
 
     img = DatasetImage(
         dataset_id=dataset_id,
@@ -385,7 +373,6 @@ async def upload_image(
         filename=fname,
         content_type=content_type,
         size_bytes=len(raw),
-        storage_backend_override=storage_backend,
     )
     task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
     db.add(task)
@@ -439,8 +426,7 @@ def presign_image(
     img = db.get(DatasetImage, image_id)
     if not img or img.dataset_id != d.id:
         raise HTTPException(status_code=404, detail="图片不存在")
-    obs_client = obs_service.UserObsClient(get_user_obs_credentials(db, user))
-    url = obs_client.presign_get_url(img.storage_key, 3600)
+    url = obs_service.presign_get_url(img.storage_key, 3600)
     exp = obs_service.expires_at_iso(3600)
     if url:
         return {"ok": True, "data": {"url": url, "expires_at": exp}}

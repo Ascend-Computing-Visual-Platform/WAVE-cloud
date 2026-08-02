@@ -8,7 +8,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db_models import AnnotationTask, Dataset, DatasetImage, Project
-from app.services.dataset_browse import browse_dataset_images
 
 
 def _create_dataset(client: TestClient, headers: dict[str, str]) -> str:
@@ -231,28 +230,3 @@ def test_create_dataset_reuses_existing_project_dataset(
         .scalars()
         .all()
     ).__len__() == 1
-
-
-def test_browse_uses_supplied_account_obs_client(db: Session) -> None:
-    dataset = Dataset(owner_id=1, name="Account OBS")
-    db.add(dataset)
-    db.flush()
-    image = DatasetImage(
-        dataset_id=dataset.id,
-        filename="account.jpg",
-        storage_key="datasets/account.jpg",
-    )
-    db.add(image)
-    db.commit()
-
-    class AccountObsClient:
-        def presign_get_url(self, storage_key: str, expires_seconds: int) -> str:
-            assert storage_key == "datasets/account.jpg"
-            assert expires_seconds == 3600
-            return "https://account-specific.example/signed"
-
-    data = browse_dataset_images(db, dataset, obs_client=AccountObsClient())
-
-    assert data["images"][0]["preview_url"] == (
-        "https://account-specific.example/signed"
-    )

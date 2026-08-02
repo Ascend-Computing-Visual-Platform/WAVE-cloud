@@ -1,5 +1,4 @@
 import { createElement, useState } from "react";
-import { useStore } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -61,7 +60,6 @@ export function WorkflowStepFieldRow({
   const { t } = useTranslation("workflows");
   const [dragOver, setDragOver] = useState(false);
   const [modelDialogOpen, setModelDialogOpen] = useState(false);
-  const canvasZoom = useStore((state) => state.transform[2]);
   const required = "required" in field && field.required;
   const acceptsInputRef = isPortBindableField(field);
   const fieldHint = resolveStepFieldHint(field, t);
@@ -218,8 +216,6 @@ export function WorkflowStepFieldRow({
           onValueChange={onChange}
           triggerClassName="nodrag nowheel w-full"
           contentClassName="nodrag nowheel"
-          itemClassName="py-1.5 text-xs"
-          contentScale={canvasZoom}
           options={field.options.map((o) => ({ value: o.value, label: o.label }))}
         />
       ) : null}

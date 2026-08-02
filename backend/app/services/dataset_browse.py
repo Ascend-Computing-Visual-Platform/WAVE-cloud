@@ -25,14 +25,8 @@ def _parse_json(value: str | None, default: Any) -> Any:
         return default
 
 
-def _preview_url(
-    img: DatasetImage, obs_client: obs_service.UserObsClient | None = None
-) -> str:
-    url = (
-        obs_client.presign_get_url(img.storage_key, 3600)
-        if obs_client
-        else obs_service.presign_get_url(img.storage_key, 3600)
-    )
+def _preview_url(img: DatasetImage) -> str:
+    url = obs_service.presign_get_url(img.storage_key, 3600)
     if url:
         return url
     token = create_media_token(img.storage_key, 3600)
@@ -72,7 +66,6 @@ def _serialize_image(
     *,
     annotated: bool,
     classes: list[str],
-    obs_client: obs_service.UserObsClient | None = None,
 ) -> dict[str, Any]:
     return {
         "id": img.id,
@@ -84,7 +77,7 @@ def _serialize_image(
         "split": img.split,
         "is_empty": img.is_empty,
         "classes": classes,
-        "preview_url": _preview_url(img, obs_client),
+        "preview_url": _preview_url(img),
     }
 
 
@@ -194,7 +187,6 @@ def browse_dataset_images(
     sort_by: str = "newest",
     page: int = 1,
     page_size: int = 50,
-    obs_client: obs_service.UserObsClient | None = None,
 ) -> dict[str, Any]:
     if sort_by not in VALID_SORTS:
         sort_by = "newest"
@@ -262,7 +254,6 @@ def browse_dataset_images(
                 img,
                 annotated=annotated_map.get(img.id, False),
                 classes=image_classes.get(img.id, []),
-                obs_client=obs_client,
             )
             for img in page_items
         ],

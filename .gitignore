@@ -14,7 +14,7 @@ coverage/
 htmlcov/
 .coverage
 .coverage.*
-**/.pytest-tmp-*/
+.pytest-tmp-codex/
 .tmp/
 .DS_Store
 *.key
@@ -33,12 +33,3 @@ artifacts/train-runs/
 *.whl
 *.deb
 .eslintcache
-
-# IDE / agent tooling local config (dev-only, do not commit)
-.codewhale/
-.codeartsdoer/
-.agents/
-.arts/
-
-
-k8s/secret.yaml

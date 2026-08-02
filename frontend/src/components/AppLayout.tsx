@@ -22,6 +22,7 @@ function layoutMode(
   | "agent"
   | "modelsList"
   | "deployList"
+  | "visionEvents"
   | "marketplaceList"
   | "settings"
   | "default" {
@@ -31,6 +32,7 @@ function layoutMode(
   if (pathname === "/projects" || pathname.startsWith("/projects/")) return "projects";
   if (pathname.startsWith("/models")) return "modelsList";
   if (pathname.startsWith("/deploy")) return "deployList";
+  if (pathname.startsWith("/vision-events")) return "visionEvents";
   if (pathname.startsWith("/marketplace")) return "marketplaceList";
   if (pathname === "/copilot" || pathname.startsWith("/copilot")) return "copilot";
   if (pathname === "/agent" || pathname.startsWith("/agent")) return "agent";
@@ -42,7 +44,7 @@ export function AppLayout() {
   const location = useLocation();
   const mode = layoutMode(location.pathname);
   const fullscreen =
-    mode === "home" || mode === "workflowEditor" || mode === "copilot" || mode === "agent";
+    mode === "home" || mode === "workflowEditor" || mode === "copilot" || mode === "visionEvents" || mode === "agent";
   const workflowsList = mode === "workflowsList";
   const projectsPage = mode === "projects";
   const modelsList = mode === "modelsList";
