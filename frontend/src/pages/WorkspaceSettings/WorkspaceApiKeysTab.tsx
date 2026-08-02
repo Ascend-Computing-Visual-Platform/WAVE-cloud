@@ -12,9 +12,11 @@ import {
 import { getWorkspace } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -387,24 +389,25 @@ export function WorkspaceApiKeysTab() {
               onChange={(event) => setLabel(event.target.value)}
             />
           </label>
-          <label className="text-xs text-muted-foreground">
-            有效期
-            <select
+          <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+            <span>有效期</span>
+            <M3Select
               aria-label="Token 有效期"
-              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-              value={expiresInDays ?? 0}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                setExpiresInDays(value === 0 ? null : value);
+              className="h-10"
+              value={String(expiresInDays ?? 0)}
+              onValueChange={(value) => {
+                const n = Number(value);
+                setExpiresInDays(n === 0 ? null : n);
               }}
-            >
-              <option value={7}>7 天</option>
-              <option value={30}>30 天</option>
-              <option value={90}>90 天</option>
-              <option value={365}>365 天</option>
-              <option value={0}>不过期</option>
-            </select>
-          </label>
+              options={[
+                { value: "7", label: "7 天" },
+                { value: "30", label: "30 天" },
+                { value: "90", label: "90 天" },
+                { value: "365", label: "365 天" },
+                { value: "0", label: "不过期" },
+              ]}
+            />
+          </div>
         </div>
         <fieldset className="mt-4">
           <legend className="text-xs font-medium text-muted-foreground">
@@ -417,13 +420,12 @@ export function WorkspaceApiKeysTab() {
                 htmlFor={`wave-agent-scope-${scope}`}
                 className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-background p-3"
               >
-                <input
+                <Checkbox
                   id={`wave-agent-scope-${scope}`}
-                  type="checkbox"
                   aria-label={`${scope}：${SCOPE_LABELS[scope]}`}
                   className="mt-0.5"
                   checked={scopes.includes(scope)}
-                  onChange={() => toggleScope(scope)}
+                  onCheckedChange={() => toggleScope(scope)}
                 />
                 <span>
                   <span className="block font-mono text-xs text-foreground">

@@ -10,6 +10,7 @@ import {
 import { listProjects } from "@/api/projects";
 import { listWorkspaces } from "@/api/workspaces";
 import { AgentChatLayout } from "@/components/agent/AgentChatLayout";
+import { M3Select } from "@/components/ui/select";
 import {
   getActiveWorkspaceId,
   setActiveWorkspaceId,
@@ -296,52 +297,36 @@ export function CopilotPage() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <label className="text-xs text-muted-foreground">
-          工作区
-          <select
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">工作区</span>
+          <M3Select
             aria-label="WAVE Agent 工作区"
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
             value={displayedWorkspaceSlug}
             disabled={contextLocked || contextLoading}
-            onChange={(event) => changeWorkspace(event.target.value)}
-          >
-            {!workspaces.length && <option value="">暂无工作区</option>}
-            {workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.slug}>
-                {workspace.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted-foreground">
-          项目
-          <select
+            onValueChange={changeWorkspace}
+            placeholder={workspaces.length ? undefined : "暂无工作区"}
+            options={workspaces.map((w) => ({ value: w.slug, label: w.name }))}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">项目</span>
+          <M3Select
             aria-label="WAVE Agent 项目"
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
             value={displayedProjectSlug}
             disabled={contextLocked || !displayedWorkspaceSlug}
-            onChange={(event) => setProjectSlug(event.target.value)}
-          >
-            {!projects.length && <option value="">请先创建项目</option>}
-            {projects.map((project) => (
-              <option key={project.id} value={project.slug}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted-foreground">
-          系统模型
-          <select
+            onValueChange={setProjectSlug}
+            placeholder={projects.length ? undefined : "请先创建项目"}
+            options={projects.map((p) => ({ value: p.slug, label: p.name }))}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">系统模型</span>
+          <M3Select
             aria-label="WAVE Agent 模型厂商"
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
             value={displayedProvider}
             disabled={contextLocked}
-            onChange={(event) =>
-              changeProvider(event.target.value as LlmProvider)
-            }
-          >
-            {(llmStatus?.providers ?? Object.entries(PROVIDER_LABELS).map(
+            onValueChange={(v) => changeProvider(v as LlmProvider)}
+            options={(llmStatus?.providers ?? Object.entries(PROVIDER_LABELS).map(
               ([id, label]) => ({
                 id,
                 label,
@@ -351,35 +336,20 @@ export function CopilotPage() {
                 connectivity: "not_tested" as const,
                 reason: "系统 LLM 未配置",
               }),
-            )).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-muted-foreground">
-          模型版本
-          <select
+            )).map((item) => ({ value: item.id, label: item.label }))}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">模型版本</span>
+          <M3Select
             aria-label="WAVE Agent 模型版本"
-            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
             value={displayedModel}
             disabled={contextLocked}
-            onChange={(event) => setModel(event.target.value)}
-          >
-            {(modelOptions.length
-              ? modelOptions
-              : [{
-                  id: displayedModel,
-                  label: displayedModel || "未配置模型或部署 ID",
-                }]
-            ).map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={setModel}
+            placeholder={modelOptions.length ? undefined : (displayedModel || "未配置模型或部署 ID")}
+            options={modelOptions.map((option) => ({ value: option.id, label: option.label }))}
+          />
+        </div>
       </div>
     </div>
   );

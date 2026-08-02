@@ -5,6 +5,7 @@ import { useTrainCanvasStore } from "@/stores/trainCanvasStore";
 import type { TrainNodeData, TrainBlockField } from "@/types/trainPipeline";
 import { getTrainBlock, getCategoryMeta } from "../trainBlockRegistry";
 import { Checkbox } from "@/components/ui/checkbox";
+import { M3Select } from "@/components/ui/select";
 import "./train-block-node.css";
 
 const HANDLE_CLASS =
@@ -105,17 +106,13 @@ function FieldRow({
         <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
           {field.label}
         </label>
-        <select
+        <M3Select
           value={val}
-          onChange={(e) => onChange(field.name, e.target.value)}
-          className={inputCls}
-        >
-          {field.options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          onValueChange={(v) => onChange(field.name, v)}
+          options={field.options.map((opt) => ({ value: opt.value, label: opt.label }))}
+          size="sm"
+          className="h-8"
+        />
       </div>
     );
   }
