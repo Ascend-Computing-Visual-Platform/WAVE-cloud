@@ -67,7 +67,7 @@ export function FolderTileMenu({
                 type="button"
                 disabled={busy}
                 className={cn(
-                  "project-tile-menu-trigger btn2 ghost circle trigger !shadow-none",
+                  "project-tile-menu-trigger !shadow-none",
                 )}
                 aria-label={t("sidebar.openMenu")}
                 onPointerDown={(e) => e.stopPropagation()}

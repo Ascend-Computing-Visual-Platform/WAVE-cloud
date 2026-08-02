@@ -680,13 +680,6 @@ export function DatasetAnalyticsView({
                   <div className="flex items-center gap-2 mb-2">
                     <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button className="toggle custom-toggle-class" id="headlessui-switch-:r4m:" role="switch" type="button" tabIndex={0} aria-checked="false" data-headlessui-state="">
-                      <span className="sr-only">{t("analytics.showBoxes")}</span>
-                      <span aria-hidden="true" className="switch" />
-                    </button>
-                    <p className="!m-0 text-xs text-secondary">{t("analytics.showBoxes")}</p>
-                  </div>
                 </div>
               )}
             </div>
