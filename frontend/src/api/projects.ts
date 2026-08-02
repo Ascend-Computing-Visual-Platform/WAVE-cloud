@@ -84,7 +84,7 @@ async function resolveWorkspaceSlug(workspaceIdOrSlug?: string): Promise<string>
   return workspaceIdOrSlug;
 }
 
-export async function listProjects(workspaceIdOrSlug?: string, group?: string): Promise<ProjectSummary[]> {
+async function fetchProjects(workspaceIdOrSlug?: string, group?: string): Promise<ProjectSummary[]> {
   if (isMockEnabled()) {
     if (mockProjects.size === 0) {
       const sample: ProjectSummary = {
@@ -107,7 +107,7 @@ export async function listProjects(workspaceIdOrSlug?: string, group?: string): 
         return [];
       }
     }
-    return allProjects.filter((p) => p.folder_id == null);
+    return allProjects;
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);
@@ -123,6 +123,21 @@ export async function listProjects(workspaceIdOrSlug?: string, group?: string): 
     return mapped.filter((p) => p.folder_id == null);
   }
   return mapped;
+}
+
+export async function listAllProjects(
+  workspaceIdOrSlug?: string,
+): Promise<ProjectSummary[]> {
+  return fetchProjects(workspaceIdOrSlug);
+}
+
+export async function listProjects(
+  workspaceIdOrSlug?: string,
+  group?: string,
+): Promise<ProjectSummary[]> {
+  const projects = await fetchProjects(workspaceIdOrSlug, group);
+  if (group) return projects;
+  return projects.filter((project) => project.folder_id == null);
 }
 
 export async function getProject(

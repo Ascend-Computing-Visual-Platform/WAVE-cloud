@@ -2,6 +2,7 @@
 
 from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
+from app.models.cloud_credential import UserCloudCredential
 from app.models.compute import (
     BillingAccount,
     BillingLedger,
@@ -92,6 +93,7 @@ __all__ = [
     "TeamProjectPermission",
     "TrainingJob",
     "User",
+    "UserCloudCredential",
     "UserPreference",
     "Workspace",
     "WorkspaceInvite",

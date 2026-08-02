@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -23,6 +24,53 @@ def test_presign_put_url_not_configured() -> None:
     """Test presign_put_url returns None when OBS not configured."""
     result = obs_service.presign_put_url("datasets/test.jpg", 3600)
     assert result is None
+
+
+def test_presign_get_url_accepts_sdk_response_without_status(monkeypatch) -> None:
+    """OBS signed URL responses may have no HTTP status value."""
+
+    class FakeObsClient:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def createSignedUrl(
+            self, method: str, bucket: str, key: str, *, expires: int
+        ) -> SimpleNamespace:
+            assert (method, bucket, key, expires) == (
+                "GET",
+                "test-bucket",
+                "datasets/test.jpg",
+                3600,
+            )
+            return SimpleNamespace(
+                status=None,
+                body=SimpleNamespace(
+                    signedUrl="https://test-bucket.obs.example/test.jpg?signature=ok"
+                ),
+            )
+
+    monkeypatch.setitem(sys.modules, "obs", SimpleNamespace(ObsClient=FakeObsClient))
+    monkeypatch.setattr(obs_service, "obs_configured", lambda: True)
+    monkeypatch.setattr(
+        obs_service,
+        "get_settings",
+        lambda: SimpleNamespace(hw_ak="ak", hw_sk="sk"),
+    )
+    monkeypatch.setattr(obs_service, "_obs_server", lambda: "https://obs.example")
+    monkeypatch.setattr(obs_service, "_obs_bucket", lambda: "test-bucket")
+
+    result = obs_service.presign_get_url("datasets/test.jpg", 3600)
+
+    assert result == "https://test-bucket.obs.example/test.jpg?signature=ok"
+
+
+def test_signed_url_response_rejects_error_status() -> None:
+    response = SimpleNamespace(
+        status=403,
+        body=SimpleNamespace(signedUrl="https://obs.example/should-not-be-used"),
+    )
+
+    assert obs_service._signed_url_from_response(response) is None
 
 
 def test_obs_can_be_explicitly_disabled(monkeypatch) -> None:
