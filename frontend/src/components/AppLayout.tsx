@@ -5,10 +5,6 @@ import { PageTransition } from "@/components/ui/motion";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ShellNav } from "@/components/shell/ShellNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
-import {
-  pathnameHasSecondarySidebar,
-  useShellNavStore,
-} from "@/stores/shellNavStore";
 
 function layoutMode(
   pathname: string,
@@ -57,16 +53,6 @@ export function AppLayout() {
   const transitionKey = mode === "projects" ? "projects" : location.pathname;
 
   const settingsPage = mode === "settings";
-  const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
-  const showShellNav = mode !== "workflowEditor" && !copilotPage && !agentPage;
-
-  useEffect(() => {
-    if (!showShellNav) {
-      setAutoCollapsed(false);
-      return;
-    }
-    setAutoCollapsed(pathnameHasSecondarySidebar(location.pathname));
-  }, [location.pathname, showShellNav, setAutoCollapsed]);
 
   useEffect(() => {
     document.documentElement.classList.add("motion-route-enter");
