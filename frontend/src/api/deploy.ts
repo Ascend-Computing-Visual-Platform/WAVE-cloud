@@ -142,3 +142,73 @@ export async function runDatasetImageInference(
     }),
   );
 }
+
+// ---------------------------------------------------------------------------
+// 云部署合约 / 单服务详情 / API-Key 推理（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export async function getCloudStatus() {
+  return unwrapApi(api.get("/deploy/cloud/status"));
+}
+
+export type CloudStsRequest = {
+  purpose?: string;
+  job_id?: string | null;
+  expires_seconds?: number;
+};
+
+export async function createCloudStsContract(req: CloudStsRequest = {}) {
+  return unwrapApi(api.post("/deploy/cloud/sts", req));
+}
+
+export async function listModelArtsJobsContract() {
+  return unwrapApi(api.get("/deploy/cloud/modelarts/jobs"));
+}
+
+export type ModelArtsTrainingRequest = {
+  job_id?: string | null;
+  name?: string | null;
+  image_uri?: string | null;
+  code_dir?: string | null;
+  boot_file?: string | null;
+  obs_output_dir?: string | null;
+  spec_id?: string | null;
+  hyperparameters?: Record<string, unknown> | null;
+};
+
+export async function createModelArtsJobContract(req: ModelArtsTrainingRequest = {}) {
+  return unwrapApi(api.post("/deploy/cloud/modelarts/jobs", req));
+}
+
+export async function getSwrImageMetadata(params?: { repository?: string; tag?: string }) {
+  return unwrapApi(api.get("/deploy/cloud/swr/images", { params }));
+}
+
+export type FunctionGraphTriggerRequest = {
+  event_type?: string;
+  job_id?: string | null;
+  payload?: Record<string, unknown> | null;
+};
+
+export async function createFunctionGraphTriggerContract(req: FunctionGraphTriggerRequest = {}) {
+  return unwrapApi(api.post("/deploy/cloud/functiongraph/triggers", req));
+}
+
+export async function getDeploymentService(serviceId: string) {
+  return unwrapApi(api.get(`/deploy/services/${serviceId}`));
+}
+
+/** 公开推理端点：使用 X-API-Key 认证（非 JWT），供第三方调用 */
+export async function runServiceInference(serviceId: string, file: Blob, apiKey: string) {
+  const fd = new FormData();
+  fd.append("file", file);
+  return unwrapApi(
+    api.post(`/deploy/inference/${serviceId}`, fd, {
+      headers: { "X-API-Key": apiKey, "Content-Type": "multipart/form-data" },
+    }),
+  );
+}
+
+export async function deleteDeploymentKey(keyId: string) {
+  return unwrapApi(api.delete(`/deploy/keys/${encodeURIComponent(keyId)}`));
+}
