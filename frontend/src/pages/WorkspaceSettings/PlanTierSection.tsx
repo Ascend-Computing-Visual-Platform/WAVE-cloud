@@ -91,8 +91,8 @@ export function PlanTierSection({
       <section className="flex flex-col gap-4" id="prepaid-credits">
         <h2 className={sectionTitleClass}>{t("purchaseAdditionalCredits")}</h2>
 
-        <div className={cn(settingsRowClass, "flex-col items-stretch")}>
-          <div className="flex w-full min-w-0 flex-wrap items-start gap-4">
+        <div className={settingsRowClass}>
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-4">
             <SettingsRowIcon>
               <i className="fa-solid fa-coins" />
             </SettingsRowIcon>
@@ -101,41 +101,43 @@ export function PlanTierSection({
               <p className={settingsRowDescClass}>{t("prepaidCreditsDesc")}</p>
             </div>
           </div>
+        </div>
 
-          <div className="grid w-full grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label={t("selectPrepaidPack")}>
-            {PREPAID_PACKS.map((p, i) => {
-              const active = selectedPack === i;
-              const isRecommended = i === 2;
-              return (
-                <button
-                  key={p.credits}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelectPack(i)}
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-xl border-2 px-2 py-3 text-center transition-colors",
-                    active
-                      ? "border-primary bg-primary/10"
-                      : "border-transparent bg-[var(--surface-container)] hover:border-[var(--outline-variant)]",
-                  )}
-                >
-                  {isRecommended && (
-                    <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-                      {t("recommended")}
-                    </span>
-                  )}
-                  <span className="text-sm font-semibold text-foreground">{p.credits}</span>
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    {p.compareAt ? (
-                      <span className="line-through opacity-70">${p.compareAt}</span>
-                    ) : null}
-                    <span className="font-medium text-foreground">${p.price}</span>
+        <div className="grid w-full grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label={t("selectPrepaidPack")}>
+          {PREPAID_PACKS.map((p, i) => {
+            const active = selectedPack === i;
+            const isRecommended = i === 2;
+            return (
+              <button
+                key={p.credits}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelectPack(i)}
+                className={cn(
+                  "flex flex-col items-center gap-1 rounded-xl border border-transparent px-2 py-3 text-center transition-colors",
+                  active
+                    ? "border-primary bg-primary/10"
+                    : "hover:border-[var(--outline-variant)] hover:bg-[var(--state-hover)]",
+                )}
+              >
+                {isRecommended && (
+                  <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
+                    {t("recommended")}
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                )}
+                <span className="text-sm font-semibold text-foreground">{p.credits}</span>
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  {p.compareAt ? (
+                    <span className="line-through opacity-70">${p.compareAt}</span>
+                  ) : null}
+                  <span className="font-medium text-foreground">${p.price}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
+        <div>
           <Button
             type="button"
             variant="default"

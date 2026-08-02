@@ -26,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { settingsPageClass } from "./planBillingConstants";
+import { settingsCardClass, settingsPageClass } from "./planBillingConstants";
 
 const DEFAULT_SCOPES: AgentTokenScope[] = [
   "agent:read",
@@ -210,7 +210,7 @@ export function WorkspaceApiKeysTab() {
       <section
         id="mcp-connect"
         aria-labelledby="mcp-connect-title"
-        className="scroll-mt-6 rounded-xl border border-primary/20 bg-primary/[0.035] p-5"
+        className="scroll-mt-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -244,7 +244,7 @@ export function WorkspaceApiKeysTab() {
           ].map(([step, title, description]) => (
             <li
               key={step}
-              className="rounded-lg border border-border bg-background p-4"
+              className={settingsCardClass}
             >
               <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                 {step}
@@ -260,7 +260,7 @@ export function WorkspaceApiKeysTab() {
         </ol>
 
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          <div className="rounded-lg border border-border bg-background p-4">
+          <div className={settingsCardClass}>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium text-muted-foreground">MCP 地址</p>
               <Button
@@ -276,7 +276,7 @@ export function WorkspaceApiKeysTab() {
               {mcpUrl}
             </code>
           </div>
-          <div className="rounded-lg border border-border bg-background p-4">
+          <div className={settingsCardClass}>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium text-muted-foreground">
                 Codex 安装
@@ -302,7 +302,7 @@ export function WorkspaceApiKeysTab() {
           </div>
         </div>
 
-        <div className="mt-3 rounded-lg border border-border bg-background p-4">
+        <div className={settingsCardClass}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
@@ -371,7 +371,7 @@ export function WorkspaceApiKeysTab() {
 
       <section
         id="create-agent-token"
-        className="mt-6 scroll-mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5"
+        className={`mt-6 scroll-mt-6 ${settingsCardClass}`}
       >
         <h3 className="text-sm font-semibold text-foreground">创建新 Token</h3>
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_180px]">
@@ -418,7 +418,7 @@ export function WorkspaceApiKeysTab() {
               <label
                 key={scope}
                 htmlFor={`wave-agent-scope-${scope}`}
-                className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-background p-3"
+                className="flex cursor-pointer items-start gap-2 rounded-lg p-3 transition-colors hover:bg-[var(--state-hover)]"
               >
                 <Checkbox
                   id={`wave-agent-scope-${scope}`}
@@ -549,7 +549,7 @@ export function WorkspaceApiKeysTab() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5">
+      <section className={`mt-6 ${settingsCardClass}`}>
         <h3 className="text-sm font-semibold text-foreground">安全边界</h3>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           MCP 与内置 Agent 使用同一套 Skills、权限和 Tool Gateway。外部
