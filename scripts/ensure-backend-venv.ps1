@@ -6,8 +6,21 @@ $VenvPy = Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"
 
 function Test-PythonExecutable([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+
+    $VenvConfig = Join-Path (Split-Path (Split-Path $Path -Parent) -Parent) "pyvenv.cfg"
+    if (Test-Path -LiteralPath $VenvConfig -PathType Leaf) {
+        $ExecutableLine = Get-Content -LiteralPath $VenvConfig |
+            Where-Object { $_ -match "^\s*executable\s*=" } |
+            Select-Object -First 1
+        if ($ExecutableLine -match "^\s*executable\s*=\s*(.+?)\s*$") {
+            $BasePython = $Matches[1].Trim()
+            if (-not (Test-Path -LiteralPath $BasePython -PathType Leaf)) { return $false }
+        }
+    }
+
     try {
-        & $Path --version *> $null
+        $global:LASTEXITCODE = -1
+        & $Path -c "import sys; sys.exit(0)" *> $null
         return $LASTEXITCODE -eq 0
     } catch {
         return $false
