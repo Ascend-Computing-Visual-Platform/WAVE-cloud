@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { PRODUCT_NAME } from "@/brand";
 import { HomeComposer } from "./HomeComposer";
 import { HomeQuickChips } from "./HomeQuickChips";
@@ -29,6 +30,16 @@ export function HomeHero({
           {username}，今天要构建什么？
         </h1>
         <p className="text-sm text-muted-foreground">用 AI 构建并部署计算机视觉方案。</p>
+        <Link
+          to="/workspace-settings/api#mcp-connect"
+          className="mt-4 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-background/80 px-4 py-2 text-sm font-medium text-primary shadow-sm backdrop-blur transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <i className="fas fa-plug text-xs" aria-hidden />
+          <span>配置 MCP</span>
+          <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
+            连接 Codex、Claude Code 和 Cursor
+          </span>
+        </Link>
       </div>
 
       {copilotError && (

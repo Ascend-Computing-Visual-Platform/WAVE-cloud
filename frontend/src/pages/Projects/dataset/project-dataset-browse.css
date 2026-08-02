@@ -179,14 +179,6 @@
   visibility: visible;
 }
 
-.m3-dataset-similar-btn {
-  visibility: hidden;
-}
-
-.m3-dataset-image-card:hover .m3-dataset-similar-btn {
-  visibility: visible;
-}
-
 .m3-dataset-results-grid {
   margin-bottom: 2rem;
   display: grid;

@@ -63,14 +63,24 @@ class AliyunPAIClient:
 
     def stop_training_job(self, job_id: str) -> dict[str, Any]:
         try:
-            from alibabacloud_pai_dlc20201203.models import StopJobRequest
-
-            request = StopJobRequest()
-            return _response_body(self._sdk_client().stop_job(job_id, request))
+            return _response_body(self._sdk_client().stop_job(job_id))
         except AliyunPAIError:
             raise
         except Exception as exc:
             raise AliyunPAIError(f"PAI-DLC stop job failed: {exc}") from exc
+
+    def get_training_job_logs(self, job_id: str, pod_id: str) -> dict[str, Any]:
+        try:
+            from alibabacloud_pai_dlc20201203.models import GetPodLogsRequest
+
+            request = GetPodLogsRequest(max_lines=200)
+            return _response_body(
+                self._sdk_client().get_pod_logs(job_id, pod_id, request)
+            )
+        except AliyunPAIError:
+            raise
+        except Exception as exc:
+            raise AliyunPAIError(f"PAI-DLC get pod logs failed: {exc}") from exc
 
     def _sdk_client(self) -> Any:
         if self._client is not None:
@@ -104,13 +114,16 @@ def build_aliyun_pai_payload(
     job_name: str,
     max_hours: float,
     settings: Settings | None = None,
+    data_uri: str | None = None,
+    artifact_uri: str | None = None,
+    command_override: str | None = None,
 ) -> dict[str, Any]:
     """Translate a WAVE task spec into a PAI-DLC CreateJob request."""
     s = settings or get_settings()
     model_name = task_spec.model.name or ""
     dataset_format = task_spec.dataset.format or "yolo"
     export_formats = ",".join(task_spec.export.formats)
-    command = (
+    default_command = (
         "python /opt/wave/tools/wave_train.py "
         f"--task {task_spec.task_type} "
         f"--model {model_name} "
@@ -126,17 +139,21 @@ def build_aliyun_pai_payload(
         f"--seed {task_spec.train.seed} "
         f"--export {export_formats}"
     )
+    command = command_override or default_command
     data_sources = [
         {
-            "Uri": s.aliyun_oss_data_uri or "",
+            "Uri": data_uri or s.aliyun_oss_data_uri or "",
             "MountPath": "/mnt/data",
+            "MountAccess": "RO",
         }
     ]
-    if s.aliyun_oss_artifact_uri:
+    output_uri = artifact_uri or s.aliyun_oss_artifact_uri
+    if output_uri:
         data_sources.append(
             {
-                "Uri": s.aliyun_oss_artifact_uri,
+                "Uri": output_uri,
                 "MountPath": "/mnt/output",
+                "MountAccess": "RW",
             }
         )
 
@@ -177,6 +194,19 @@ def map_aliyun_pai_status(raw: str | None) -> str:
     if not raw:
         return "queued"
     return _PAI_STATUS_MAP.get(raw, "queued")
+
+
+def aliyun_pai_pod_id(response: dict[str, Any]) -> str | None:
+    pods = response.get("Pods") or response.get("pods") or []
+    if not isinstance(pods, list):
+        return None
+    for pod in pods:
+        if not isinstance(pod, dict):
+            continue
+        value = pod.get("PodId") or pod.get("pod_id") or pod.get("Name")
+        if value:
+            return str(value)
+    return None
 
 
 def _response_body(response: Any) -> dict[str, Any]:

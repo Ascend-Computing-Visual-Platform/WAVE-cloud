@@ -1,266 +1,237 @@
 # 配置与环境变量
 
-## 文档范围
+本文维护配置加载规则和关键环境变量。字段最终事实源是 `backend/app/config.py`、Vite 配置和直接读取环境变量的 worker 代码。
 
-本文维护 `.env` 分层、后端 `Settings`、前端 `VITE_*` 和云 Provider 配置。具体业务行为见对应专题文档：
-
-- 认证、OBS、CodeArts：[integrations.md](integrations.md)
-- TrainStudio：[train-studio.md](train-studio.md)
-- 云算力：[cloud-compute-integration.md](cloud-compute-integration.md)
-- 开发与部署：[development-and-ci.md](development-and-ci.md)
-
-## 配置文件分层
+## 加载顺序
 
 | 文件 | 加载方 | 说明 |
 |---|---|---|
-| `.env.example` | 人工复制 | 模板；不得填入并提交真实密钥 |
+| `.env.example` | 人工复制 | 模板；不得提交真实密钥 |
 | `backend/.env` | 后端，可选 | 遗留路径，先加载 |
-| `.env` | 后端、Docker API | 仓库根，覆盖 `backend/.env` |
-| `.env.development` | Vite | development 默认值 |
+| `.env` | 后端 / Docker | 仓库根，覆盖 `backend/.env` |
+| `.env.development` | Vite | 开发默认值 |
 | `.env.local` | Vite | 本机覆盖，不提交 |
-| `.env.local.example` | 人工复制 | 前端本地覆盖示例 |
 
-后端加载顺序由 `backend/app/config.py` 决定：先 `backend/.env`，再仓库根 `.env`。Pydantic Settings 使用 `extra="ignore"`，未声明变量不会自动成为可用配置。
-
-Vite 的 `envDir` 指向仓库根，只会把 `VITE_*` 暴露给浏览器。
+Pydantic Settings 使用 `extra="ignore"`：拼错或未声明变量不会自动成为有效配置。Vite 只向浏览器暴露 `VITE_*`；任何 AK/SK、token 或 LLM key 都不能使用该前缀。
 
 ## 最小开发配置
 
-```env
+```dotenv
 JWT_SECRET=replace-with-a-long-random-secret
 HUAWEI_IAM_DEMO=true
 VITE_USE_MOCK=false
 ```
 
-需要 Training Agent 演示时补：
+`HUAWEI_IAM_DEMO` 只用于本地开发，生产必须关闭。
 
-```env
-JOB_AGENT_SECRET=replace-with-a-random-agent-secret
+## 生产模式
+
+```dotenv
+WAVE_PRODUCTION=true
+JWT_SECRET=<long-random-secret>
+CORS_ORIGINS=["https://wave.example.com"]
+DATABASE_URL=postgresql+psycopg://...
 ```
 
-生产环境必须关闭 IAM demo，并配置明确的 `CORS_ORIGINS`。
+启用 `WAVE_PRODUCTION` 后，默认 JWT secret、通配 CORS 或 SQLite 会阻止启动。该开关默认是 `false`，部署清单必须显式设置；只修改 Dockerfile 不会自动进入生产模式。
 
-## 后端核心 Settings
+常用保护参数：
 
-### 数据库与安全
-
-| 环境变量 | Settings 字段 | 默认/说明 |
-|---|---|---|
-| `DATABASE_URL` | `database_url` | 默认 SQLite `backend/data/app.db` |
-| `DATABASE_SSL_CA` | `database_ssl_ca` | 云数据库 CA 文件 |
-| `DATABASE_POOL_RECYCLE_SECONDS` | `database_pool_recycle_seconds` | 默认 280 秒 |
-| `JWT_SECRET` | `jwt_secret` | 生产必须修改 |
-| `CORS_ORIGINS` | `cors_origins` | 默认 `[*]`；生产应限制来源 |
-| `DATA_DIR` | `data_dir` | 默认 `backend/data/files` |
-
-### 日志
-
-| 环境变量 | 说明 |
+| 变量 | 用途 |
 |---|---|
-| `LOG_LEVEL` | DEBUG / INFO / WARNING / ERROR |
-| `LOG_DIR` | 日志目录 |
-| `LOG_FILE_ENABLED` | 文件日志开关 |
-| `LOG_FILE_MAX_BYTES` | 单文件大小 |
-| `LOG_FILE_BACKUP_COUNT` | 滚动文件数量 |
-| `LOG_DB_ENABLED` | WARNING+ 数据库日志开关 |
-| `LOG_DB_RETENTION_DAYS` | 数据库日志保留天数 |
+| `MAX_UPLOAD_SIZE_MB` / `MAX_UPLOAD_SIZE_BYTES` | 上传限制 |
+| `RATE_LIMIT_ENABLED` | 进程内 limiter 开关 |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | 登录/注册限制 |
+| `RATE_LIMIT_API_PER_MINUTE` | 普通 API 限制 |
+| `RATE_LIMIT_INFERENCE_PER_MINUTE` | 已发布模型按 API Key 独立计算的推理限制 |
+| `RATE_LIMIT_STRICT_PER_MINUTE` | 删除/停止等敏感操作限制 |
+| `PASSWORD_MAX_FAILED_ATTEMPTS` | 登录失败锁定阈值 |
+| `PASSWORD_LOCKOUT_MINUTES` | 锁定时间 |
+| `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | MySQL/PostgreSQL 连接池 |
 
-### OAuth / OIDC
+当前 rate limiter 不是共享存储，多 worker/多实例生产环境仍需 Redis 等实现。
 
-```env
-OIDC_ISSUER=
-OIDC_CLIENT_ID=
-OIDC_CLIENT_SECRET=
-OIDC_REDIRECT_URI=http://127.0.0.1:5173/auth/callback
-OIDC_AUTHORIZATION_ENDPOINT=
-OIDC_TOKEN_ENDPOINT=
-OIDC_USERINFO_ENDPOINT=
-OIDC_JWKS_URI=
-HUAWEI_IAM_DEMO=false
+## 数据库、文件与日志
 
-GITHUB_CLIENT_ID=
-GITHUB_CLIENT_SECRET=
-GITHUB_REDIRECT_URI=http://localhost:5173/auth/callback?provider=github
+```dotenv
+DATABASE_URL=sqlite:///...
+DATABASE_SSL_CA=
+DATA_DIR=
 
-WECHAT_APP_ID=
-WECHAT_APP_SECRET=
-WECHAT_REDIRECT_URI=http://localhost:5173/auth/callback?provider=wechat
-
-HUAWEI_CONSUMER_CLIENT_ID=
-HUAWEI_CONSUMER_CLIENT_SECRET=
-HUAWEI_CONSUMER_REDIRECT_URI=http://localhost:5173/auth/callback?provider=huawei-consumer
-```
-
-### OBS 与 CodeArts
-
-```env
 HW_AK=
 HW_SK=
+HW_REGION=cn-east-3
+OBS_BUCKET=
 OBS_URL=
-CODEARTS_BASE_URL=
-CODEARTS_TOKEN=
+OBS_ENABLED=true
+
+LOG_LEVEL=INFO
+LOG_FILE_ENABLED=true
+LOG_DB_ENABLED=true
+LOG_DB_RETENTION_DAYS=90
 ```
 
-OBS 只有在 `HW_AK`、`HW_SK`、`OBS_URL` 都可用时启用；否则自动回退本地文件。
+OBS 配置不完整时回退本地文件。生产多实例必须使用共享存储或等价方案，不能依赖每个容器自己的 `DATA_DIR`。
 
-### 华为云训练/部署
+## OAuth / OIDC 与 CodeArts
 
-```env
-MODELARTS_PROJECT_ID=
-MODELARTS_ENDPOINT=
-HUAWEI_MODELARTS_WORKSPACE_ID=
-HUAWEI_MODELARTS_POOL_ID=
-HUAWEI_OBS_DATA_BUCKET=
-HUAWEI_OBS_ARTIFACT_BUCKET=
-HUAWEI_SWR_IMAGE=
-SWR_ENDPOINT=
-SWR_NAMESPACE=
-FUNCTIONGRAPH_ENDPOINT=
-FUNCTIONGRAPH_URN=
+后端支持通用 OIDC，以及 GitHub、微信和华为 Account Kit 授权码登录；CodeArts 使用 `CODEARTS_BASE_URL` / `CODEARTS_TOKEN`。详细行为见 [integrations.md](integrations.md)。所有 client secret 和 Provider token 仅在服务端配置。
+
+三方平台登记的回调必须指向后端，而不是前端：
+
+```dotenv
+GITHUB_REDIRECT_URI=https://api.wave.example.com/api/v1/auth/oauth/github/callback
+WECHAT_REDIRECT_URI=https://api.wave.example.com/api/v1/auth/oauth/wechat/callback
+HUAWEI_CONSUMER_REDIRECT_URI=https://api.wave.example.com/api/v1/auth/oauth/huawei-consumer/callback
+OAUTH_WEB_CALLBACK_URI=https://wave.example.com/auth/callback
+OAUTH_APP_CALLBACK_URI=waveapp://oauth/callback
+WECHAT_MOBILE_APP_ID=<reviewed HarmonyOS mobile application AppID>
+WECHAT_MOBILE_APP_SECRET=<server-side secret>
 ```
 
-当前代码没有独立的 `HUAWEI_AK`、`HUAWEI_SK` 或 `HUAWEI_PROJECT_ID` Settings 字段。不要使用与代码不一致的旧变量名。
+`AUTH_TEST_LOGIN_ENABLED` 默认关闭。它开启后允许任何能访问 API 的人进入固定测试账号，只能用于隔离的联调环境。`WAVE_PRODUCTION=true` 时后端会拒绝启动测试账号或 IAM demo，并强制 Web/Provider OAuth 回调使用 HTTPS。
 
-### 算力 Provider
+HarmonyOS 微信登录必须使用微信开放平台中审核通过的移动应用及其 Bundle ID、Identifier 和签名配置。`WECHAT_MOBILE_APP_SECRET` 只配置在后端；App 通过 `/auth/wechat/native/authorize` 获取公开 AppID 和一次性 state，OpenSDK 返回的 code 再交给后端交换。
 
-```env
+## AutoDL
+
+关键开关和凭据：
+
+```dotenv
 WAVE_COMPUTE_PROVIDER_MODE=simulation
+COMPUTE_MOCK_GRANT_ENABLED=false
 AUTODL_API_BASE=https://api.autodl.com
+AUTODL_TOKEN=
 AUTODL_ENABLE_REAL_CREATE=false
 AUTODL_SMOKE_TRAINING=false
 AUTODL_PROJECT_TRAINING_ENABLED=false
 AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true
 AUTODL_SSH_WAIT_SECONDS=300
+AUTODL_LIFECYCLE_WAIT_SECONDS=300
 AUTODL_TRAINING_TIMEOUT_SECONDS=1800
 AUTODL_MAX_DATASET_IMAGES=100
 AUTODL_MAX_DATASET_BYTES=268435456
-AUTODL_TOKEN=
-AUTODL_DEFAULT_DATA_CENTERS=
 AUTODL_IMAGE_UUID=
-AUTODL_GPU_SPEC_UUID_RTX_3080=
-AUTODL_GPU_SPEC_UUID_RTX_3090=v-48g-350w
-AUTODL_GPU_SPEC_UUID_RTX_4080=v-32g-p
-AUTODL_GPU_SPEC_UUID_RTX_4090=v-48g
-AUTODL_GPU_SPEC_UUID_RTX_5090=5090-p
-AUTODL_GPU_SPEC_UUID_RTX_5090D=
-AUTODL_GPU_SPEC_UUID_H800=h800
-AUTODL_GPU_SPEC_UUID_RTX_PRO_6000=pro6000-p
-AUTODL_GPU_SPEC_UUID_RTX_4090D=4090D
+AUTODL_DEFAULT_DATA_CENTERS=
+```
 
+`COMPUTE_MOCK_GRANT_ENABLED` 只控制平台开发/演示账本充值，默认关闭。即使开启也不会连接支付渠道或 Provider 钱包；生产环境必须保持 `false`。
+
+GPU 规格通过 `AUTODL_GPU_SPEC_UUID_*` 配置。真实 create/training 可能立即产生费用；仅在受控验收期间开启，并在结束后确认实例已关机/释放。完整边界见 [cloud-compute-integration.md](cloud-compute-integration.md)。
+
+## 华为 ModelArts / BSS
+
+```dotenv
+MODELARTS_PROJECT_ID=
+MODELARTS_ENDPOINT=
+MODELARTS_FLAVOR_ID=
+MODELARTS_FLAVOR_MAP=
+MODELARTS_ENGINE_ID=
+MODELARTS_BOOT_FILE=
+HUAWEI_MODELARTS_WORKSPACE_ID=
+HUAWEI_MODELARTS_POOL_ID=
+HUAWEI_OBS_DATA_BUCKET=
+HUAWEI_OBS_ARTIFACT_BUCKET=
+HUAWEI_OBS_CODE_URI=
+HUAWEI_SWR_IMAGE=
+HUAWEI_BILLING_ENABLED=true
+HUAWEI_BSS_ENDPOINT=https://bss.myhuaweicloud.com
+```
+
+ModelArts 当前复用 `HW_AK`、`HW_SK`、`HW_REGION` 与 `MODELARTS_PROJECT_ID`；不存在独立 `HUAWEI_AK` / `HUAWEI_SK` Settings 字段。操作见 [modelarts-live-operations.md](modelarts-live-operations.md)。
+
+## 阿里云 PAI
+
+`config.py` 声明了独立契约：
+
+```dotenv
 ALIYUN_REGION=cn-hangzhou
 ALIYUN_ACCESS_KEY_ID=
 ALIYUN_ACCESS_KEY_SECRET=
+ALIYUN_PAI_ENDPOINT=
 ALIYUN_PAI_WORKSPACE_ID=
 ALIYUN_PAI_RESOURCE_ID=
+ALIYUN_PAI_ECS_SPEC=
 ALIYUN_OSS_DATA_URI=
+ALIYUN_OSS_ARTIFACT_URI=
 ALIYUN_ACR_IMAGE=
-
-# Huawei Cloud BSS account balance (server-side only)
-HUAWEI_BILLING_ENABLED=true
-HUAWEI_BSS_ENDPOINT=https://bss.myhuaweicloud.com
-HUAWEI_BILLING_PORTAL_URL=https://account.huaweicloud.com/usercenter/
 ```
 
-安全默认值：
+但是当前 `aliyun_pai.py` 仍混用 ModelArts/Huawei 字段。上述变量是**目标配置契约**，不是“PAI 已可用”的证明；修复 adapter 并完成真实验收前保持 live 关闭。
 
-- `WAVE_COMPUTE_PROVIDER_MODE=simulation`
-- `AUTODL_ENABLE_REAL_CREATE=false`
-- `AUTODL_SMOKE_TRAINING=false`
-- `AUTODL_PROJECT_TRAINING_ENABLED=false`
+## Training Agent 与云同步
 
-只有明确进行真实联调时才临时打开开关，完成后应立即关闭。
-
-AutoDL 真实联调边界：
-
-- `AUTODL_TOKEN` 只能放在本机 `.env`、部署密钥或环境变量中，不得写入仓库、前端 `VITE_*` 或请求体。
-- `AUTODL_GPU_SPEC_UUID_*` 按所选 SKU 的 GPU 型号读取。公开规格默认值为：3090-48G=`v-48g-350w`、4080(S)-32G=`v-32g-p`、4090-48G=`v-48g`、5090-32G=`5090-p`、H800-80G=`h800`、RTX PRO 6000-96G=`pro6000-p`、RTX 4090D=`4090D`。
-- AutoDL Pro API 当前未公开 RTX 3080 和 RTX 5090D 的规格 ID，因此这两项在 AutoDL 前端选项中标记为不可用；不要虚构 UUID。其他 Provider 的同名芯片不受此限制。
-- `AUTODL_ENABLE_REAL_CREATE=true` 允许 `/api/compute/sessions` 真实创建实例，也允许 `/api/compute/autodl/instances/{instance_uuid}/power-on` 开机，可能产生费用。
-- `AUTODL_PROJECT_TRAINING_ENABLED=true` 会在扣费创建前校验并导出当前网页项目数据集，实例 SSH 就绪后上传 YOLO 数据、执行受限测试训练，并将阶段、日志尾部和产物路径写回 ComputeSession。
-- 项目测试训练当前仅支持 YOLO 目标检测，要求 2 至 100 张已完成矩形框标注的图片；远程训练强制使用 YOLO11n、最多 3 epochs、单卡，避免误发长任务。
-- `AUTODL_AUTO_POWER_OFF_AFTER_TRAINING=true` 会在训练成功或失败后尝试关机，但不会释放实例。确认产物已下载后再人工释放。
-- `/api/compute/autodl/instances`、`/images/private`、`/status`、`/snapshot` 可用于人工联调；snapshot 响应会对 password、token、secret 等字段递归脱敏。
-- 真实联调结束后应确认实例已关机并释放，然后关闭所有 `AUTODL_*_TRAINING` 和真实创建开关。
-
-### Training Agent
-
-```env
-JOB_AGENT_SECRET=
+```dotenv
+JOB_AGENT_SECRET=<shared-secret>
+WAVE_TRAINING_AGENT_ENABLED=false
+WAVE_TRAINING_PYTHON=D:\path\to\cuda-env\python.exe
+WAVE_TRAINING_AGENT_RUNNER_ID=local-gpu
+WAVE_JOB_SYNC_INTERVAL_SECONDS=30
 ```
 
-用于 `X-Agent-Token`。它是当前共享密钥，不是完整设备凭据系统。
+- `JOB_AGENT_SECRET` 用于训练上报的 `X-Agent-Token`。
+- `WAVE_TRAINING_AGENT_ENABLED` 由 Training Agent worker 直接读取，不是 `Settings` 字段。
+- 推荐让 Web/API 保持 `false`，用 `backend/scripts/run_training_agent.py` 作为独立进程启动 Agent。
+- `WAVE_TRAINING_PYTHON` 指向具备 CUDA、Ultralytics 和 ONNX 的训练解释器。
+- Agent 空闲时轮询 `/api/jobs/agent/claim`，训练过程中持续调用 `/api/jobs/agent/heartbeat`，并唯一领取本地 queued Job。
 
-### Copilot
+## WAVE Agent、兼容变量与 Executor
 
-```env
-COPILOT_ENABLED=true
-COPILOT_LLM_PROVIDER=custom
-OPENAI_API_KEY=
-OPENAI_BASE_URL=
-COPILOT_MODEL=gpt-4o-mini
-COPILOT_MAX_STEPS=12
-COPILOT_REQUIRE_APPROVAL=true
+```dotenv
+VELA_ENABLED=true
+VELA_LLM_PROVIDER=deepseek
+VELA_DEEPSEEK_BASE_URL=https://api.deepseek.com
+VELA_DEEPSEEK_API_KEY=
+VELA_DEEPSEEK_MODEL=deepseek-v4-flash
+VELA_PANGU_ENDPOINT=
+VELA_PANGU_API_KEY=
+VELA_PANGU_MODEL=
+VELA_OPENAI_COMPATIBLE_BASE_URL=
+VELA_OPENAI_COMPATIBLE_API_KEY=
+VELA_OPENAI_COMPATIBLE_MODEL=
+VELA_LLM_TIMEOUT_SECONDS=45
+VELA_PUBLIC_BASE_URL=http://localhost:5000
+VELA_MCP_ALLOWED_HOSTS=["127.0.0.1:*","localhost:*"]
+VELA_MCP_ALLOWED_ORIGINS=["http://127.0.0.1:*","http://localhost:*"]
 ```
 
-Provider 预设：`openai`、`mimo`、`mimo_cn`、`custom`。MiMo 使用 `OPENAI_API_KEY` 和 OpenAI 兼容接口，没有独立 `MIMO_API_KEY` Settings。
+- `VELA_ENABLED=false` 同时关闭 Agent 会话 API、PAT API 和 MCP。
+- `deepseek` 固定调用官方 Chat Completions 路径，使用独立
+  `VELA_DEEPSEEK_*`；`pangu` 使用部署方填写的完整 MaaS Endpoint 和实际
+  模型/部署 ID；`openai_compatible` 使用独立的 Base URL、Key 和模型。
+- Provider 凭据不交叉回退。旧 `VELA_LLM_*`、`AGENT_LLM_API_KEY`、
+  `OPENAI_API_KEY` 和 `OPENAI_BASE_URL` 只作为
+  `openai_compatible` 的迁移兼容输入。
+- `/llm/status` 只报告配置是否完整，并固定把连通性标为
+  `not_tested`；只有显式调用 `/llm/test` 才会发送真实请求并证明当次连通。
+- `VELA_PUBLIC_BASE_URL` 默认对应仓库后端端口 `5000`。生产必须改为
+  HTTPS 公网 origin，并把 MCP Host/Origin 收紧为精确值。
+- `COPILOT_*` API 和配置只保留迁移兼容；产品入口统一为 WAVE Agent。
+- 历史 Executor router 已从产品挂载移除，任意命令能力不向 Agent/MCP
+  暴露。
 
-实验性 `/api/agent` 与 Copilot 是两套实现。`backend/app/agent/runner.py` 当前读取未定义的 `Settings.llm_api_key`；在修复前，不存在可用的 `LLM_API_KEY` 配置契约。
+安装与安全边界见 [vela-mcp.md](vela-mcp.md)、
+[vela-security.md](vela-security.md) 和
+[agent-executor-protocol.md](agent-executor-protocol.md)。
 
 ## 前端 Vite 变量
 
-| 变量 | 默认/用途 |
+| 变量 | 用途 |
 |---|---|
-| `VITE_API_BASE` | 默认 `/api` |
-| `VITE_USE_MOCK` | 是否启用前端 Mock |
-| `VITE_DEV_PROXY_TARGET` | 默认本机后端 `http://127.0.0.1:5000` |
-| `VITE_SOCKET_URL` | 可选 Socket.IO 完整 URL；未设时使用当前 origin |
-| `VITE_WAVE_GITHUB_REPO` | 工作流“查看源码”目标仓库 |
-| `VITE_WAVE_GITHUB_BRANCH` | 工作流“查看源码”目标分支 |
+| `VITE_API_BASE` | API base；当前默认兼容路径 `/api` |
+| `VITE_USE_MOCK` | 前端 Mock 开关 |
+| `VITE_DEV_PROXY_TARGET` | Vite 开发代理目标 |
+| `VITE_SOCKET_URL` | 可选 Socket.IO URL |
+| `VITE_WAVE_GITHUB_REPO` | 工作流“查看源码”仓库 |
+| `VITE_WAVE_GITHUB_BRANCH` | 工作流“查看源码”分支 |
 
-当前源码中的 GitHub 跳转默认值仍是历史仓库：
+任何新增 `VITE_*` 都会进入浏览器构建产物，禁止存放密钥。
 
-```text
-Vedaru/WAVE-cloud
-main
-```
+## 配置维护规则
 
-在组织仓库的 `dev` 环境中应覆盖：
-
-```env
-VITE_WAVE_GITHUB_REPO=Ascend-Computing-Visual-Platform/WAVE-cloud
-VITE_WAVE_GITHUB_BRANCH=dev
-```
-
-否则工作流工具栏的源码链接会跳到旧仓库或错误分支。详见 [workflows-block-source-index.md](workflows-block-source-index.md)。
-
-## Docker Compose
-
-API 服务通过根目录 `.env` 读取后端变量。Web 服务在容器内应使用：
-
-```yaml
-VITE_DEV_PROXY_TARGET: http://api:5000
-VITE_USE_MOCK: "false"
-```
-
-容器内不能把代理指向 `127.0.0.1:5000`，因为那是 Web 容器自身。
-
-## 遗留变量
-
-`.env.example` 中仍可能包含 `SILICONFLOW_API_KEY` 等历史变量。只要 `backend/app/config.py` 没有对应 Settings 字段，当前 FastAPI 应用就不会读取它。保留此类变量时应明确其使用方；无使用方时应后续从模板移除。
-
-## 安全规则
-
-1. `.env`、`.env.local` 和真实密钥不得提交。
-2. Provider readiness 只能返回缺失项，不能返回密钥值。
-3. 前端只能接收 `VITE_*`；任何 secret 都不能使用 `VITE_` 前缀。
-4. 日志和异常不得输出完整 token、AK/SK、OAuth secret 或云请求签名。
-5. 共享 Agent secret 需要定期轮换；正式 Executor 应使用设备级凭据。
-6. 真实云开关应默认关闭，并在测试环境隔离外部请求。
-
-## 快速验证
-
-```bash
-curl http://127.0.0.1:5000/health
-```
-
-配置 Provider 后，通过各自 status/readiness API 检查缺失项，而不是在日志中打印 Settings。完整启动与 CI 见 [development-and-ci.md](development-and-ci.md)。
+1. 新变量先加入 `Settings` 或记录为明确的直接环境读取，再更新 `.env.example` 和本文。
+2. 同一 Provider 不得复用另一 Provider 的凭据、region、bucket 或 image 字段。
+3. readiness 只报告缺失项，不能返回 secret 值。
+4. 模拟/preview/live 必须显式区分，真实计费开关默认关闭。
+5. 配置模板不是生产验收；生产清单见 [production-readiness.md](production-readiness.md)。
+6. 华为云网站部署变量模板见 `deploy/huawei-cloud/.env.runtime.example`，目标拓扑见 [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md)。

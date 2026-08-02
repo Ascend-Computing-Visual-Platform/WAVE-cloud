@@ -1,8 +1,10 @@
 import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   createCommunityThread,
   createMarketplaceAsset,
+  importMarketplaceWorkflow,
   listCommunityThreads,
   listMarketplaceAssets,
   listMyMarketplaceAssets,
@@ -22,23 +24,26 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/she
 import { cn } from "@/lib/utils";
 
 const KIND_META: Record<MarketplaceKind, { label: string; icon: string; empty: string; emptyHint: string }> = {
+  workflow: { label: "工作流案例", icon: "fa-diagram-project", empty: "暂无工作流案例", emptyHint: "可从工作流编辑器发布案例" },
   model:   { label: "开源模型",   icon: "fa-cubes",    empty: "暂无模型资源",   emptyHint: "分享你的第一个模型到市场" },
   compute: { label: "算力市场",   icon: "fa-server",   empty: "暂无算力资源",   emptyHint: "分享可用的算力资源" },
   dataset: { label: "开源数据集", icon: "fa-images",   empty: "暂无数据集资源", emptyHint: "上传你的第一个开源数据集" },
   config:  { label: "配置市场",   icon: "fa-sliders",  empty: "暂无配置资源",   emptyHint: "分享训练配置或配方" },
 };
 
-const KINDS: MarketplaceKind[] = ["model", "compute", "dataset", "config"];
+const KINDS: MarketplaceKind[] = ["workflow", "model", "compute", "dataset", "config"];
 
 function splitTags(value: string) {
   return value.split(",").map((t) => t.trim()).filter(Boolean);
 }
 
 /* ── Asset Card ── */
-function AssetCard({ asset, onToggleSave, onPublish }: {
+function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false }: {
   asset: MarketplaceAsset;
   onToggleSave: (a: MarketplaceAsset) => void;
   onPublish?: (a: MarketplaceAsset) => void;
+  onImport?: (a: MarketplaceAsset) => void;
+  importing?: boolean;
 }) {
   const meta = KIND_META[asset.kind];
   return (
@@ -81,8 +86,17 @@ function AssetCard({ asset, onToggleSave, onPublish }: {
 
       <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs text-muted-foreground">
         <span className="truncate">{asset.publisher}</span>
-        <span className="shrink-0">{asset.downloads} saves</span>
+        <span className="shrink-0">
+          {asset.downloads} {asset.kind === "workflow" ? "次导入" : "次使用"}
+        </span>
       </div>
+
+      {onImport && (
+        <Button type="button" className="mt-3 w-full" size="sm" onClick={() => onImport(asset)} disabled={importing}>
+          <i className={`far ${importing ? "fa-spinner fa-spin" : "fa-file-import"} mr-1.5 text-xs`} aria-hidden />
+          {importing ? "正在导入" : "导入到我的工作流"}
+        </Button>
+      )}
 
       {onPublish && asset.status !== "published" && (
         <Button type="button" className="mt-3 w-full" size="sm" onClick={() => onPublish(asset)}>
@@ -216,7 +230,8 @@ function CreateThreadSheet({ open, onOpenChange, onSubmit }: {
 
 /* ── Main Page ── */
 export function MarketplacePage() {
-  const [activeKind, setActiveKind] = useState<MarketplaceKind>("model");
+  const navigate = useNavigate();
+  const [activeKind, setActiveKind] = useState<MarketplaceKind>("workflow");
   const [query, setQuery] = useState("");
   const [assets, setAssets] = useState<MarketplaceAsset[]>([]);
   const [mine, setMine] = useState<MarketplaceAsset[]>([]);
@@ -224,6 +239,7 @@ export function MarketplacePage() {
   const [loading, setLoading] = useState(false);
   const [resourceSheetOpen, setResourceSheetOpen] = useState(false);
   const [threadSheetOpen, setThreadSheetOpen] = useState(false);
+  const [importingAssetId, setImportingAssetId] = useState<string | null>(null);
 
   const filteredMine = useMemo(() => mine.filter((item) => item.kind === activeKind), [activeKind, mine]);
 
@@ -258,6 +274,19 @@ export function MarketplacePage() {
     catch (err) { toast.error(err instanceof Error ? err.message : "发布失败"); }
   }
 
+  async function importWorkflow(asset: MarketplaceAsset) {
+    setImportingAssetId(asset.id);
+    try {
+      const imported = await importMarketplaceWorkflow(asset.id);
+      toast.success(`已导入「${imported.name}」`);
+      void navigate(`/workflows/${encodeURIComponent(imported.url_slug)}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "导入失败");
+    } finally {
+      setImportingAssetId(null);
+    }
+  }
+
   async function handleCreateResource(data: { title: string; summary: string; license: string; tags: string; config: string }) {
     let config: Record<string, unknown> | undefined;
     if (activeKind === "config" && data.config.trim()) {
@@ -265,7 +294,7 @@ export function MarketplacePage() {
       catch { toast.error("配置 JSON 格式不正确"); return; }
     }
     try {
-      await createMarketplaceAsset({ kind: activeKind, title: data.title, summary: data.summary, license: data.license, tags: splitTags(data.tags), source_type: "model", config });
+      await createMarketplaceAsset({ kind: activeKind, title: data.title, summary: data.summary, license: data.license, tags: splitTags(data.tags), source_type: activeKind, config });
       toast.success("已保存为草稿");
       setResourceSheetOpen(false);
       await refresh();
@@ -293,7 +322,7 @@ export function MarketplacePage() {
       <PageContainer>
         <PageHeader
           title="资源市场"
-          description="浏览开源模型、算力、数据集和训练配置，也可以保存草稿并发布自己的资源。"
+          description="浏览并直接导入工作流案例，也可以发现开源模型、算力、数据集和训练配置。"
           actions={
             <>
               <div className="relative">
@@ -305,9 +334,11 @@ export function MarketplacePage() {
                   className="h-9 w-44 pl-9 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
                 />
               </div>
-              <Button type="button" size="toolbar" onClick={() => setResourceSheetOpen(true)}>
-                <i className="far fa-cloud-upload mr-1.5 text-xs" aria-hidden />上传资源
-              </Button>
+              {activeKind !== "workflow" && (
+                <Button type="button" size="toolbar" onClick={() => setResourceSheetOpen(true)}>
+                  <i className="far fa-cloud-upload mr-1.5 text-xs" aria-hidden />上传资源
+                </Button>
+              )}
               <Button type="button" variant="outline" size="toolbar" onClick={() => setThreadSheetOpen(true)}>
                 <i className="far fa-comments mr-1.5 text-xs" aria-hidden />发起讨论
               </Button>
@@ -336,7 +367,13 @@ export function MarketplacePage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {assets.map((asset) => (
-                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} />
+                  <AssetCard
+                    key={asset.id}
+                    asset={asset}
+                    onToggleSave={(a) => { void toggleSave(a); }}
+                    onImport={asset.kind === "workflow" && asset.status === "published" ? (a) => { void importWorkflow(a); } : undefined}
+                    importing={importingAssetId === asset.id}
+                  />
                 ))}
               </div>
             )}
@@ -349,8 +386,12 @@ export function MarketplacePage() {
               <span className="text-xs text-muted-foreground">{filteredMine.length} drafts/public</span>
             </div>
             {filteredMine.length === 0 ? (
-              <EmptyState icon="fa-box-archive" title="暂无你的资源" hint="上传第一个资源到市场吧"
-                action={{ label: "上传资源", onClick: () => setResourceSheetOpen(true) }} />
+              <EmptyState
+                icon="fa-box-archive"
+                title="暂无你的资源"
+                hint={activeKind === "workflow" ? "可从工作流编辑器发布案例" : "上传第一个资源到市场吧"}
+                action={activeKind === "workflow" ? undefined : { label: "上传资源", onClick: () => setResourceSheetOpen(true) }}
+              />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {filteredMine.map((asset) => (

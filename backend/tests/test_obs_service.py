@@ -4,6 +4,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from app.config import Settings
 from app.services import obs as obs_service
 
 
@@ -69,6 +70,43 @@ def test_signed_url_response_rejects_error_status() -> None:
         body=SimpleNamespace(signedUrl="https://obs.example/should-not-be-used"),
     )
 
+    assert obs_service._signed_url_from_response(response) is None
+
+
+def test_obs_can_be_explicitly_disabled(monkeypatch) -> None:
+    settings = Settings(
+        obs_enabled=False,
+        hw_ak="test-ak",
+        hw_sk="test-sk",
+        obs_url="https://test-bucket.obs.cn-north-4.myhuaweicloud.com",
+    )
+    monkeypatch.setattr(obs_service, "get_settings", lambda: settings)
+    assert obs_service.obs_configured() is False
+
+
+def test_obs_response_without_numeric_status_is_not_success() -> None:
+    response = SimpleNamespace(status=None)
+    assert obs_service._response_status(response) is None
+
+
+def test_signed_url_supports_mapping_style_sdk_response() -> None:
+    response = {"signedUrl": "https://obs.example.test/model.onnx?signature=test"}
+    assert obs_service._signed_url_from_response(response) == response["signedUrl"]
+
+
+def test_signed_url_supports_body_style_sdk_response() -> None:
+    response = SimpleNamespace(
+        status=200,
+        body={"url": "https://obs.example.test/model.onnx?signature=test"},
+    )
+    assert obs_service._signed_url_from_response(response) == response.body["url"]
+
+
+def test_signed_url_rejects_error_response() -> None:
+    response = SimpleNamespace(
+        status=403,
+        signedUrl="https://obs.example.test/model.onnx?signature=test",
+    )
     assert obs_service._signed_url_from_response(response) is None
 
 

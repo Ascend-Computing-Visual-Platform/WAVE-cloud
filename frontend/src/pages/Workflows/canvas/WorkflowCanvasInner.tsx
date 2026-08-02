@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Background,
+  MiniMap,
   Panel,
   ReactFlow,
   applyEdgeChanges,
@@ -11,24 +12,36 @@ import {
   type Node,
 } from "@xyflow/react";
 import { toast } from "sonner";
-import { saveWorkflow } from "@/api/workflowChat";
+import {
+  publishWorkflowToMarketplace,
+  saveWorkflow,
+} from "@/api/workflowChat";
+import { apiErrorMessage } from "@/api/client";
 import {
   buildAutoConnectedEdges,
   EMPTY_ID,
+  flowToSpec,
+  INPUT_ID,
+  OUTPUT_ID,
 } from "@/lib/workflowAdapter";
-import { copyWorkflowShareUrl } from "@/lib/uiFeedback";
 import {
   captureWorkflowSnapshot,
   parseWorkflowSnapshot,
 } from "@/lib/workflowSnapshot";
+import { workflowToEditorDocument } from "@/lib/workflowEditorJson";
 import { DiscardUnsavedChangesDialog } from "@/components/dialogs/DiscardUnsavedChangesDialog";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
+import type { WorkflowSpec } from "@/types/workspace";
 import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/hooks/useResolvedTheme";
 import { WorkflowCanvasToolbar } from "./WorkflowCanvasToolbar";
 import { WorkflowCanvasControls } from "./WorkflowCanvasControls";
-import { useWorkflowCanvasHistory } from "./useWorkflowCanvasHistory";
+import {
+  cloneFlowSnapshot,
+  useWorkflowCanvasHistory,
+  type FlowSnapshot,
+} from "./useWorkflowCanvasHistory";
 import {
   loadBuilderAssistMode,
   type BuilderAssistMode,
@@ -55,15 +68,29 @@ import {
 import { useWorkflowCanvasBlockActions } from "./useWorkflowCanvasBlockActions";
 import { useWorkflowCanvasConnect } from "./useWorkflowCanvasConnect";
 import { selectSingleWorkflowNode } from "./workflowCanvasConnection";
+import { layoutWorkflowNodes } from "./workflowCanvasLayout";
+
+function minimapNodeColor(node: Node<RFNodeData>) {
+  switch (node.type) {
+    case "workflowInput":
+      return "#16a34a";
+    case "workflowOutput":
+      return "#2563eb";
+    case "trainingPipeline":
+      return "#d97706";
+    case "emptyPrompt":
+      return "#64748b";
+    default:
+      return "#7c3aed";
+  }
+}
 
 export function WorkflowCanvasInner({
   workflowUrl,
   onOpenConfigure,
-  minimap,
 }: {
   workflowUrl: string;
   onOpenConfigure?: () => void;
-  minimap?: ReactNode;
 }) {
   const { t } = useTranslation("workflows");
   const resolvedTheme = useResolvedTheme();
@@ -75,6 +102,8 @@ export function WorkflowCanvasInner({
   const markWorkflowSaved = useWorkflowStore((s) => s.markWorkflowSaved);
   const setSidebarOpen = useWorkflowStore((s) => s.setSidebarOpen);
   const discardWorkflowChanges = useWorkflowStore((s) => s.discardWorkflowChanges);
+  const setFlowNodes = useWorkflowStore((s) => s.setFlowNodes);
+  const setFlowEdges = useWorkflowStore((s) => s.setFlowEdges);
 
   // Track whether a node drag is in progress. State is safe here because
   // the value only toggles at drag start/end, not on every mousemove.
@@ -106,6 +135,8 @@ export function WorkflowCanvasInner({
   const [showBlockPicker, setShowBlockPicker] = useState(false);
   const [locked, setLocked] = useState(false);
   const [showMinimap, setShowMinimap] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [assistMode, setAssistMode] = useState<BuilderAssistMode>(loadBuilderAssistMode);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [jsonInspector, setJsonInspector] = useState<{
@@ -114,7 +145,7 @@ export function WorkflowCanvasInner({
   } | null>(null);
 
   const { past, future, commitFlow, undo, redo, clearHistory } =
-    useWorkflowCanvasHistory(nodes, edges, syncFromFlow);
+    useWorkflowCanvasHistory(syncFromFlow);
 
   const applyAssistEdges = useCallback(
     (nextNodes: Node<RFNodeData>[], nextEdges: Edge[], mode: BuilderAssistMode) => {
@@ -125,68 +156,125 @@ export function WorkflowCanvasInner({
     [],
   );
 
-  const recordVersionAfterSave = useCallback(() => {
+  const recordVersionAfterSave = useCallback((savedWorkflow: WorkflowSpec) => {
+    const current = useWorkflowStore.getState();
     const savedAt = new Date().toISOString();
     appendWorkflowVersion(workflowUrl, {
       label: formatDraftSavedTitle(savedAt),
       savedAt,
       savedBy: getSavedByLabel(),
-      snapshot: captureWorkflowSnapshot(workflow, nodes, edges),
+      snapshot: captureWorkflowSnapshot(
+        savedWorkflow,
+        current.nodes,
+        current.edges,
+      ),
     });
-  }, [workflowUrl, workflow, nodes, edges]);
+  }, [workflowUrl]);
 
   const rf = useReactFlow();
-
-  // Prevent the Zustand→xyflow sync effect from firing right after we
-  // just synced drag-end positions back to Zustand.
-  const suppressSyncRef = useRef(false);
-
-  // Sync Zustand → xyflow when nodes/edges change from outside (add block,
-  // undo/redo, field edits, etc.). Skipped during active drag and right
-  // after drag-end sync.
-  useEffect(() => {
-    if (isDragging || suppressSyncRef.current) return;
-    rf.setNodes(nodes);
-    rf.setEdges(edges);
-  }, [nodes, edges, rf, isDragging]);
+  const dragStartSnapshotRef = useRef<FlowSnapshot | null>(null);
 
   const onNodesChange = useCallback(
     (changes: Parameters<typeof applyNodeChanges>[0]) => {
+      const protectedIds = new Set([INPUT_ID, OUTPUT_ID, EMPTY_ID]);
+      const safeChanges = changes.filter(
+        (change) =>
+          change.type !== "remove" || !protectedIds.has(change.id),
+      );
+      if (!safeChanges.length) return;
+
+      const current = useWorkflowStore.getState();
+      const nextNodes = applyNodeChanges(
+        safeChanges,
+        current.nodes,
+      ) as Node<RFNodeData>[];
       const isActiveDrag = changes.some(
         (change) => change.type === "position" && change.dragging === true,
       );
-      setDragging(isActiveDrag);
-
       if (isActiveDrag) {
-        // xyflow manages positions internally during drag — nothing to do.
+        if (!dragStartSnapshotRef.current) {
+          dragStartSnapshotRef.current = cloneFlowSnapshot(
+            current.workflow,
+            current.nodes,
+            current.edges,
+          );
+        }
+        setDragging(true);
+        setFlowNodes(nextNodes);
         return;
       }
 
-      // Drag ended or non-drag change: sync xyflow's internal state to Zustand.
-      suppressSyncRef.current = true;
-      const { edges: curEdges } = useWorkflowStore.getState();
-      commitFlow(rf.getNodes() as Node<RFNodeData>[], curEdges);
-      // Reset the suppression flag after this render cycle.
-      requestAnimationFrame(() => {
-        suppressSyncRef.current = false;
-      });
+      const dragEnded = safeChanges.some(
+        (change) => change.type === "position" && change.dragging === false,
+      );
+      if (dragEnded && dragStartSnapshotRef.current) {
+        const beforeDrag = dragStartSnapshotRef.current;
+        dragStartSnapshotRef.current = null;
+        setDragging(false);
+        commitFlow(nextNodes, current.edges, beforeDrag);
+        return;
+      }
+
+      const changesWorkflow = safeChanges.some(
+        (change) =>
+          change.type === "add"
+          || change.type === "remove"
+          || change.type === "replace"
+          || change.type === "position",
+      );
+      if (changesWorkflow) {
+        commitFlow(nextNodes, current.edges);
+      } else {
+        // Selection and measured dimensions belong to the canvas only.
+        setFlowNodes(nextNodes);
+      }
     },
-    [commitFlow, rf],
+    [commitFlow, setFlowNodes],
   );
 
   const onEdgesChange = useCallback(
     (changes: Parameters<typeof applyEdgeChanges>[0]) => {
-      suppressSyncRef.current = true;
-      commitFlow(
-        rf.getNodes() as Node<RFNodeData>[],
-        applyEdgeChanges(changes, rf.getEdges()),
+      const current = useWorkflowStore.getState();
+      const nextEdges = applyEdgeChanges(
+        changes,
+        current.edges,
       );
-      requestAnimationFrame(() => {
-        suppressSyncRef.current = false;
-      });
+      const changesWorkflow = changes.some(
+        (change) =>
+          change.type === "add"
+          || change.type === "remove"
+          || change.type === "replace",
+      );
+      if (changesWorkflow) {
+        commitFlow(current.nodes, nextEdges);
+      } else {
+        setFlowEdges(nextEdges);
+      }
     },
-    [commitFlow, rf],
+    [commitFlow, setFlowEdges],
   );
+
+  useEffect(() => {
+    const handleHistoryShortcut = (event: KeyboardEvent) => {
+      if (locked || (!event.ctrlKey && !event.metaKey)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) return;
+
+      const key = event.key.toLowerCase();
+      const wantsUndo = key === "z" && !event.shiftKey;
+      const wantsRedo = key === "y" || (key === "z" && event.shiftKey);
+      if (wantsUndo && past.length) {
+        event.preventDefault();
+        undo();
+      } else if (wantsRedo && future.length) {
+        event.preventDefault();
+        redo();
+      }
+    };
+
+    window.addEventListener("keydown", handleHistoryShortcut);
+    return () => window.removeEventListener("keydown", handleHistoryShortcut);
+  }, [future.length, locked, past.length, redo, undo]);
 
   const { canvasActions: blockCanvasActions, dismissGhost, nodeIdSeqRef } =
     useWorkflowCanvasBlockActions({
@@ -248,21 +336,35 @@ export function WorkflowCanvasInner({
   };
 
   const handleAutoLayout = () => {
-    const nextEdges = buildAutoConnectedEdges(nodes);
-    if (!nextEdges.length) {
-      toast.error("请先添加至少一个处理块");
-      return;
-    }
-    commitFlow(nodes, nextEdges);
-    toast.success("已按顺序自动连接各步骤");
+    const current = useWorkflowStore.getState();
+    const nextNodes = layoutWorkflowNodes(current.nodes, current.edges);
+    const changed = commitFlow(nextNodes, current.edges);
+    window.requestAnimationFrame(() => {
+      void rf.fitView({
+        padding: 0.18,
+        minZoom: 0.2,
+        maxZoom: 1.1,
+        duration: 320,
+      });
+    });
+    toast.success(
+      changed ? t("toast.autoLayoutApplied") : t("toast.layoutAlreadyTidy"),
+    );
   };
 
   const handleAssistModeChange = (mode: BuilderAssistMode) => {
     setAssistMode(mode);
     if (mode === "auto") {
-      handleAutoLayout();
+      const current = useWorkflowStore.getState();
+      const nextEdges = buildAutoConnectedEdges(current.nodes);
+      if (!nextEdges.length) {
+        toast.error(t("toast.addBlockFirst"));
+        return;
+      }
+      commitFlow(current.nodes, nextEdges);
+      toast.success(t("toast.autoConnected"));
     } else if (mode === "quick") {
-      toast.info("Quick 模式：显示建议，需手动切换到 Auto 应用连线");
+      toast.info(t("toast.quickModeHint"));
     }
   };
 
@@ -303,26 +405,49 @@ export function WorkflowCanvasInner({
     );
   };
 
+  const persistCurrentWorkflow = useCallback(async () => {
+    const current = useWorkflowStore.getState();
+    const semanticSpec = flowToSpec(
+      current.nodes,
+      current.workflow.inputs ?? [],
+      current.workflow.outputs ?? [],
+    );
+    const document = workflowToEditorDocument(
+      semanticSpec,
+      current.nodes,
+      current.edges,
+    );
+    await saveWorkflow(workflowUrl, document);
+    useWorkflowStore.setState({ workflow: document });
+    markWorkflowSaved();
+    recordVersionAfterSave(document);
+    return document;
+  }, [markWorkflowSaved, recordVersionAfterSave, workflowUrl]);
+
   const onSave = async () => {
+    if (saving || publishing) return;
+    setSaving(true);
     try {
-      await saveWorkflow(workflowUrl, workflow);
-      markWorkflowSaved();
-      recordVersionAfterSave();
-      toast.success("已保存");
+      await persistCurrentWorkflow();
+      toast.success(t("toast.saved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "保存失败");
+      toast.error(apiErrorMessage(e, t("toast.saveFailed")));
+    } finally {
+      setSaving(false);
     }
   };
 
   const handlePublish = async () => {
+    if (saving || publishing) return;
+    setPublishing(true);
     try {
-      await saveWorkflow(workflowUrl, workflow);
-      markWorkflowSaved();
-      recordVersionAfterSave();
-      await copyWorkflowShareUrl(workflowUrl);
-      toast.success("已保存并复制分享链接");
+      await persistCurrentWorkflow();
+      await publishWorkflowToMarketplace(workflowUrl);
+      toast.success(t("toast.publishedToMarketplace"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "发布失败");
+      toast.error(apiErrorMessage(e, t("toast.publishFailed")));
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -333,8 +458,8 @@ export function WorkflowCanvasInner({
       <div className="workflow-canvas-area relative h-full min-h-0">
         <WorkflowCanvasProvider value={canvasActions}>
           <ReactFlow
-            defaultNodes={nodes}
-            defaultEdges={edges}
+            nodes={nodes}
+            edges={edges}
             nodeTypes={workflowCanvasNodeTypes}
             edgeTypes={workflowCanvasEdgeTypes}
             onNodesChange={onNodesChange}
@@ -352,12 +477,17 @@ export function WorkflowCanvasInner({
             nodesConnectable={!flowLocked}
             elementsSelectable={!flowLocked}
             nodeDragThreshold={5}
-            panOnDrag={!flowLocked}
-            zoomOnScroll={!flowLocked}
+            panOnDrag
+            selectionOnDrag={false}
+            zoomOnScroll
+            zoomOnPinch
+            zoomOnDoubleClick
+            minZoom={0.2}
+            maxZoom={2}
             fitView
+            fitViewOptions={{ padding: 0.18, minZoom: 0.2, maxZoom: 1.1 }}
             proOptions={{ hideAttribution: true }}
             colorMode={resolvedTheme}
-            onlyRenderVisibleElements
           >
             <Background color="var(--border)" gap={16} />
 
@@ -422,6 +552,8 @@ export function WorkflowCanvasInner({
               assistMode={assistMode}
               flowLocked={flowLocked}
               dirty={dirty}
+              saving={saving}
+              publishing={publishing}
               onToggleHistory={() => {
                 setShowRun(false);
                 setShowHistory((v) => !v);
@@ -448,7 +580,24 @@ export function WorkflowCanvasInner({
               onAutoLayout={handleAutoLayout}
             />
 
-            {showMinimap && minimap ? minimap : null}
+            {showMinimap ? (
+              <MiniMap
+                position="bottom-right"
+                className="workflow-minimap mb-4! mr-4!"
+                pannable
+                zoomable
+                zoomStep={8}
+                nodeColor={minimapNodeColor}
+                nodeStrokeColor="var(--background)"
+                nodeStrokeWidth={3}
+                nodeBorderRadius={6}
+                bgColor="var(--surface-container-high)"
+                maskColor="color-mix(in srgb, var(--background) 58%, transparent)"
+                maskStrokeColor="var(--primary)"
+                maskStrokeWidth={2}
+                ariaLabel={t("canvas.minimapAria")}
+              />
+            ) : null}
           </ReactFlow>
         </WorkflowCanvasProvider>
 

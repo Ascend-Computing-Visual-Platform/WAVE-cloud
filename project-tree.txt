@@ -1,5 +1,6 @@
 WAVE-cloud
-# Auto-generated project tree snapshot — 2026-07-02
+# HISTORICAL SNAPSHOT — generated 2026-07-02; it does not represent the current dev branch.
+# Use docs/README.md for the current document index; regenerate this file before using it for file lookup.
 # Excludes: node_modules, __pycache__, .git, dist, build, .venv, coverage, artifacts
 ├── .github/
 │   ├── workflows/

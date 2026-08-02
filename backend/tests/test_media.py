@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from io import BytesIO
 
+import httpx
 from fastapi.testclient import TestClient
+
+from app.auth_utils import create_media_token
 
 
 def test_dataset_image_missing_token(client: TestClient) -> None:
@@ -61,3 +64,31 @@ def test_dataset_image_with_valid_token(
         token = url.split("tk=")[1]
         res = client.get(f"/api/media/dataset-image?tk={token}")
         assert res.status_code == 200
+
+
+def test_dataset_image_proxies_cloud_object(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    token = create_media_token("datasets/cloud-image.jpg", 3600)
+    request = httpx.Request("GET", "https://obs.example/cloud-image.jpg")
+    upstream = httpx.Response(
+        200,
+        content=b"cloud-image",
+        headers={"content-type": "image/jpeg"},
+        request=request,
+    )
+    monkeypatch.setattr(
+        "app.routers.media.obs_service.presign_get_url",
+        lambda *_args, **_kwargs: str(request.url),
+    )
+    monkeypatch.setattr(
+        "app.routers.media.httpx.get",
+        lambda *_args, **_kwargs: upstream,
+    )
+
+    response = client.get(f"/api/media/dataset-image?tk={token}")
+
+    assert response.status_code == 200
+    assert response.content == b"cloud-image"
+    assert response.headers["content-type"].startswith("image/jpeg")

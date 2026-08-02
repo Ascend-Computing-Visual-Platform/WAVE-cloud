@@ -91,7 +91,9 @@ def storage_uri(storage_key: str) -> str:
 
 def obs_configured() -> bool:
     s = get_settings()
-    if not (s.hw_ak and s.hw_sk and s.obs_url):
+    if s.wave_local_only:
+        return False
+    if not s.obs_enabled or not (s.hw_ak and s.hw_sk and s.obs_url):
         return False
     try:
         _obs_target(s.obs_url.strip())
@@ -100,21 +102,29 @@ def obs_configured() -> bool:
         return False
 
 
-def _signed_url_from_response(resp: object) -> str | None:
-    """Extract a signed URL across OBS SDK response variants."""
-    status = getattr(resp, "status", None)
-    if isinstance(status, int) and status >= 300:
+def _response_status(response: object) -> int | None:
+    status = getattr(response, "status", None)
+    return status if isinstance(status, int) else None
+
+
+def _signed_url_from_response(response: object) -> str | None:
+    """Handle both mapping-style and body-style OBS SDK responses."""
+    status = _response_status(response)
+    if status is not None and status >= 300:
         return None
 
-    body = getattr(resp, "body", None)
-    if isinstance(body, dict):
-        value = body.get("signedUrl") or body.get("url")
-    else:
-        value = getattr(body, "signedUrl", None) or getattr(body, "url", None)
-
-    if not value:
-        value = getattr(resp, "signedUrl", None) or getattr(resp, "url", None)
-    return str(value) if value else None
+    body = getattr(response, "body", None)
+    for container in (response, body):
+        if container is None:
+            continue
+        for key in ("signedUrl", "url"):
+            if isinstance(container, dict):
+                value = container.get(key)
+            else:
+                value = getattr(container, key, None)
+            if isinstance(value, str) and value:
+                return value
+    return None
 
 
 class UserObsClient:
@@ -190,7 +200,8 @@ class UserObsClient:
             return False
         _, bucket = self._target()
         response = client.deleteObject(bucket, storage_key)
-        return bool(response.status < 300 or response.status == 404)
+        status = _response_status(response)
+        return bool(status is not None and (status < 300 or status == 404))
 
 
 def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
@@ -239,9 +250,10 @@ def put_object_bytes(storage_key: str, data: bytes, content_type: str | None) ->
     if content_type:
         headers["Content-Type"] = content_type
     resp = client.putObject(_obs_bucket(), storage_key, data, headers=headers)
-    if resp.status >= 300:
+    status = _response_status(resp)
+    if status is None or status >= 300:
         raise RuntimeError(
-            f"OBS putObject failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+            f"OBS putObject failed: {status} {getattr(resp, 'errorMessage', '')}"
         )
 
 
@@ -258,7 +270,8 @@ def delete_object(storage_key: str) -> bool:
         access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
     )
     resp = client.deleteObject(_obs_bucket(), storage_key)
-    return bool(resp.status < 300 or resp.status == 404)
+    status = _response_status(resp)
+    return bool(status is not None and (status < 300 or status == 404))
 
 
 def _object_to_dict(obj: object) -> dict:
@@ -286,9 +299,10 @@ def list_objects(prefix: str) -> list[dict] | None:
         access_key_id=s.hw_ak, secret_access_key=s.hw_sk, server=_obs_server()
     )
     resp = client.listObjects(_obs_bucket(), prefix=prefix.rstrip("/") + "/")
-    if resp.status >= 300:
+    status = _response_status(resp)
+    if status is None or status >= 300:
         raise RuntimeError(
-            f"OBS listObjects failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+            f"OBS listObjects failed: {status} {getattr(resp, 'errorMessage', '')}"
         )
 
     body = getattr(resp, "body", None)
@@ -326,9 +340,10 @@ def put_bucket_object_bytes(
     if content_type:
         headers["Content-Type"] = content_type
     resp = client.putObject(bucket, storage_key, data, headers=headers)
-    if resp.status >= 300:
+    status = _response_status(resp)
+    if status is None or status >= 300:
         raise RuntimeError(
-            f"OBS putObject failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+            f"OBS putObject failed: {status} {getattr(resp, 'errorMessage', '')}"
         )
 
 
@@ -344,9 +359,10 @@ def list_bucket_objects(
     except (ImportError, RuntimeError):
         return None
     resp = client.listObjects(bucket, prefix=prefix.rstrip("/") + "/" if prefix else "")
-    if resp.status >= 300:
+    status = _response_status(resp)
+    if status is None or status >= 300:
         raise RuntimeError(
-            f"OBS listObjects failed: {resp.status} {getattr(resp, 'errorMessage', '')}"
+            f"OBS listObjects failed: {status} {getattr(resp, 'errorMessage', '')}"
         )
     body = getattr(resp, "body", None)
     contents = getattr(body, "contents", None) or getattr(body, "Contents", None) or []

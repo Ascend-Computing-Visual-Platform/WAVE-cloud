@@ -49,7 +49,6 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
         labelKey: "workflows",
         icon: "fa-network-wired",
       },
-      { to: "/vision-events", labelKey: "visionEvents", icon: "fa-eye" },
     ],
   },
 ];

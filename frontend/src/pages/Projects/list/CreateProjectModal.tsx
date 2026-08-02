@@ -189,7 +189,7 @@ export function CreateProjectModal({
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3">
                           <div className={cn(pe.iconFrame, "size-9")}>
-                            <i className="far fa-sparkles text-sm" aria-hidden />
+                            <i className="fas fa-wand-magic text-sm" aria-hidden />
                           </div>
                           <p className="text-sm font-medium text-foreground">
                             {t("create.typeHelp")}
@@ -201,10 +201,10 @@ export function CreateProjectModal({
                           size="sm"
                           className="w-fit shrink-0 gap-2 rounded-[var(--radius-full)]"
                           onClick={() => {
-                            void navigate("/copilot");
+                            void navigate("/agent");
                           }}
                         >
-                          <i className="far fa-sparkles" aria-hidden />
+                          <i className="fas fa-wand-magic" aria-hidden />
                           {t("create.openCopilot")}
                         </Button>
                       </div>

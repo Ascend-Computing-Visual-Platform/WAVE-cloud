@@ -1,6 +1,6 @@
 import { api, unwrapApi } from "@/api/client";
 
-export type MarketplaceKind = "model" | "dataset" | "compute" | "config";
+export type MarketplaceKind = "model" | "dataset" | "compute" | "config" | "workflow";
 
 export type MarketplaceAsset = {
   id: string;
@@ -56,6 +56,14 @@ export type CommunityReply = {
   created_at?: string | null;
 };
 
+export type ImportedMarketplaceWorkflow = {
+  asset_id: string;
+  workflow_id: string;
+  url_slug: string;
+  name: string;
+  imported: true;
+};
+
 export async function listMarketplaceAssets(params: {
   kind?: MarketplaceKind;
   q?: string;
@@ -82,6 +90,10 @@ export async function saveMarketplaceAsset(id: string): Promise<{ asset_id: stri
 
 export async function unsaveMarketplaceAsset(id: string): Promise<{ asset_id: string; saved: boolean }> {
   return unwrapApi(api.delete(`/marketplace/assets/${encodeURIComponent(id)}/save`));
+}
+
+export async function importMarketplaceWorkflow(id: string): Promise<ImportedMarketplaceWorkflow> {
+  return unwrapApi(api.post(`/marketplace/assets/${encodeURIComponent(id)}/import`));
 }
 
 export async function listCommunityThreads(assetId?: string): Promise<CommunityThread[]> {

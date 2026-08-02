@@ -1,6 +1,7 @@
 .env
 .env.local
 .env.*.local
+deploy/huawei-cloud/.env.runtime
 __pycache__/
 *.pyc
 node_modules/
@@ -40,5 +41,16 @@ artifacts/train-runs/
 .agents/
 .arts/
 
-
 k8s/secret.yaml
+
+# WAVE-client offline image bundles are generated locally.
+release/*.tar
+release/*.tar.sha256
+
+# LaTeX report build intermediates; keep source and intentional PDF only.
+docs/reports/*.aux
+docs/reports/*.log
+docs/reports/*.out
+
+# Playwright test artifacts
+.playwright-cli/

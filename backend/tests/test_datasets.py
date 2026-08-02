@@ -400,8 +400,13 @@ def test_export_annotations_coco(
     assert res.status_code == 200
     body = res.json()
     assert body["ok"] is True
-    assert body["data"]["format"] == "coco"
-    assert body["data"]["stub"] is True
+    data = body["data"]
+    # 真实 COCO 结构
+    assert data["images"] == []
+    assert data["annotations"] == []
+    assert data["categories"] == []
+    assert "info" in data
+    assert "licenses" in data
 
 
 def test_dataset_isolation(client: TestClient, auth_headers: dict[str, str]) -> None:

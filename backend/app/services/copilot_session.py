@@ -36,9 +36,15 @@ def session_to_dict(
         "id": sess.id,
         "status": sess.status,
         "goal_text": sess.goal_text,
+        "workspace_id": sess.workspace_id,
+        "project_id": sess.project_id,
         "job_id": sess.job_id,
         "graph_thread_id": sess.graph_thread_id,
         "current_step": sess.current_step,
+        "llm_provider": sess.llm_provider,
+        "llm_model": sess.llm_model,
+        "selected_skill": sess.selected_skill,
+        "degraded_mode": sess.degraded_mode,
         "pipeline_config": pipeline.model_dump(),
         "pending_action": pending_dict,
         "messages": [message_to_dict(m) for m in msg_list],
@@ -70,9 +76,12 @@ def pending_action_to_dict(pa: CopilotPendingAction) -> dict[str, Any]:
         "tool_name": pa.tool_name,
         "arguments": args,
         "risk": pa.risk,
+        "risk_tier": pa.risk_tier,
         "summary": pa.summary,
         "decision": pa.decision,
         "comment": pa.comment,
+        "request_source": pa.request_source,
+        "approval_required": pa.risk_tier >= 2,
         "created_at": pa.created_at.isoformat() if pa.created_at else None,
     }
 
@@ -144,7 +153,11 @@ def session_summary_dict(sess: CopilotSession) -> dict[str, Any]:
         "id": sess.id,
         "status": sess.status,
         "goal_text": sess.goal_text,
+        "workspace_id": sess.workspace_id,
+        "project_id": sess.project_id,
         "job_id": sess.job_id,
+        "selected_skill": sess.selected_skill,
+        "degraded_mode": sess.degraded_mode,
         "updated_at": sess.updated_at.isoformat() if sess.updated_at else None,
     }
 
@@ -164,7 +177,11 @@ def list_sessions(db: Session, user: User) -> list[dict[str, Any]]:
             "id": s.id,
             "status": s.status,
             "goal_text": s.goal_text,
+            "workspace_id": s.workspace_id,
+            "project_id": s.project_id,
             "job_id": s.job_id,
+            "selected_skill": s.selected_skill,
+            "degraded_mode": s.degraded_mode,
             "updated_at": s.updated_at.isoformat() if s.updated_at else None,
         }
         for s in rows

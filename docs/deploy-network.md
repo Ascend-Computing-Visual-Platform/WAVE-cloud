@@ -1,15 +1,17 @@
 # 部署网络可达性排查（FastAPI）
 
-当服务已经启动，但本地电脑无法访问 `http://<server-ip>:5000` 时，按下面顺序排查。
+当服务已启动，但客户端无法访问 `http://<server-ip>:5000` 时，按下面顺序排查。生产环境应通过配置了真实证书的 ELB 或 Nginx 暴露 443，而不是直接把 5000 端口长期开放到公网。华为云目标拓扑见 [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md)。
 
-## 1) 确认应用监听在 `0.0.0.0:5000`
+## 1. 确认监听地址
 
-- 裸机启动建议：
-  - `uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000`
-- Docker 镜像默认命令：
-  - `uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000`
+开发裸机：
 
-在服务器上检查监听地址：
+```bash
+cd backend
+uvicorn app.main:asgi_app --host 0.0.0.0 --port 5000
+```
+
+`deploy/Dockerfile` 的生产镜像使用 Gunicorn + 4 个 Uvicorn worker，不再是单进程 Uvicorn 默认命令；两种方式都应在容器内监听 `0.0.0.0:5000`。
 
 ```bash
 # Linux
@@ -21,44 +23,53 @@ ss -lntp | grep 5000
 netstat -ano | findstr :5000
 ```
 
-预期应出现 `0.0.0.0:5000`（而不是 `127.0.0.1:5000`）。
+预期出现 `0.0.0.0:5000`，不是只监听 `127.0.0.1:5000`。
 
-## 2) 确认容器端口映射（Docker 场景）
+## 2. 确认容器端口
 
-使用 Compose 时，根目录 `docker-compose.yml` 已配置 `5000:5000`。请确认容器实际映射：
+根目录开发 Compose 配置了 `5000:5000`：
 
 ```bash
 docker compose ps
-```
-
-或：
-
-```bash
 docker ps --format "table {{.Names}}\t{{.Ports}}"
 ```
 
-## 3) 放通云安全组/网络 ACL
+生产 Compose/Nginx 可能只在内部网络暴露 API；以实际 `deploy/docker-compose.prod.yml` 和 Nginx upstream 为准。
 
-- 云服务器安全组需要放行入站 `TCP 5000`。
-- 若仅内网访问，来源可限制为办公网段；若公网访问，需放行对应公网来源。
+## 3. 检查安全组与 ACL
 
-## 4) 放通服务器本机防火墙
+- 直接调试 5000 时，云安全组需临时允许来源网段访问 TCP 5000。
+- 生产只应对外开放 80/443；80 重定向到 443，5000 只允许反向代理或内部网络访问。
+- 同时检查云网络 ACL、VPC 路由和负载均衡健康检查。
 
-- Linux（`ufw` / `firewalld`）或 Windows Defender 防火墙都需要允许 `5000/TCP` 入站。
-- 若反向代理（Nginx/Caddy）对外暴露 `80/443`，也要确认代理到 `127.0.0.1:5000` 或容器服务名的转发规则正确。
+## 4. 检查主机防火墙和反向代理
 
-## 5) 最小可执行验证
+- Linux `ufw` / `firewalld` 或 Windows Defender 防火墙需允许实际对外端口。
+- Nginx upstream 应指向 `127.0.0.1:5000` 或容器服务名。
+- `deploy/nginx/nginx.conf` 是模板；使用前必须配置真实 `server_name`、证书和 key 路径。
+- 代理 Socket.IO 时必须保留 Upgrade/Connection 头，否则 REST 正常但实时训练状态离线。
 
-先在服务器本机验证 API：
+## 5. 分层验证
 
 ```bash
+# API 进程本机
 curl -i http://127.0.0.1:5000/health
-```
 
-再在你的本地电脑验证远程连通：
+# 反向代理（示例）
+curl -i https://wave.example.com/health
 
-```bash
+# 仅调试直连
 curl -i http://<server-ip>:5000/health
 ```
 
-若服务器本机可通、远程不通，通常是安全组或防火墙问题；若本机也不通，通常是监听地址、进程未启动或端口映射问题。
+判断顺序：
+
+| 现象 | 优先检查 |
+|---|---|
+| 本机 5000 不通 | 进程、监听地址、容器日志、端口冲突 |
+| 本机通、服务器 IP 不通 | 端口映射、主机防火墙、安全组/ACL |
+| 5000 通、HTTPS 不通 | Nginx、证书、server_name、upstream |
+| REST 通、Socket 离线 | `/socket.io` 代理和 `asgi_app` 启动方式 |
+| `/health` 返回 503 | 响应中的数据库等硬依赖检查 |
+
+生产配置和未关闭风险见 [production-readiness.md](production-readiness.md)。

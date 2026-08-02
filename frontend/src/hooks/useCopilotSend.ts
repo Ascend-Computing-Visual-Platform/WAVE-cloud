@@ -4,22 +4,60 @@ import {
   getCopilotSession,
   sendCopilotMessage,
   streamCopilotMessage,
+  type WaveAgentSessionCreate,
 } from "@/api/copilot";
 import type { CopilotSessionDetail } from "@/types/api";
 
-export function useCopilotSend(initialSessionId?: string | null) {
+const EMPTY_SESSION_OPTIONS: WaveAgentSessionCreate = {};
+
+function streamString(value: unknown, fallback: string): string {
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : fallback;
+}
+
+function streamEventLabel(type: string, data: Record<string, unknown>): string {
+  if (type === "skill_selected") {
+    return `已选择 Skill：${streamString(data.skill, "unknown")}`;
+  }
+  if (type === "tool_started") {
+    return `正在调用工具：${streamString(data.tool, "unknown")}`;
+  }
+  if (type === "tool_result") {
+    return `工具完成：${streamString(data.tool, "unknown")}`;
+  }
+  if (type === "proposal") {
+    return `已生成审批提案：${streamString(data.tool, "unknown")}`;
+  }
+  if (type === "error") {
+    return streamString(data.message, "WAVE Agent 执行失败");
+  }
+  const message = streamString(data.message, "");
+  const summary = streamString(data.summary, "");
+  return message || summary || `${type}: ${JSON.stringify(data).slice(0, 120)}`;
+}
+
+export function useCopilotSend(
+  initialSessionId?: string | null,
+  sessionOptions: WaveAgentSessionCreate = EMPTY_SESSION_OPTIONS,
+) {
   const [session, setSession] = useState<CopilotSessionDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [streamLog, setStreamLog] = useState<string[]>([]);
+  const [streamText, setStreamText] = useState("");
   const [loadingSession, setLoadingSession] = useState(!!initialSessionId);
   const abortRef = useRef<(() => void) | null>(null);
+  const requestIdRef = useRef(0);
 
   const cancel = useCallback(() => {
+    requestIdRef.current += 1;
     abortRef.current?.();
     abortRef.current = null;
     setBusy(false);
   }, []);
+
+  useEffect(() => cancel, [cancel]);
 
   const refresh = useCallback(async (id: string) => {
     const s = await getCopilotSession(id);
@@ -52,11 +90,11 @@ export function useCopilotSend(initialSessionId?: string | null) {
   const ensureSession = useCallback(
     async (goal?: string) => {
       if (session) return session;
-      const s = await createCopilotSession(goal);
+      const s = await createCopilotSession(goal, sessionOptions);
       setSession(s);
       return s;
     },
-    [session],
+    [session, sessionOptions],
   );
 
   const appendUserMessage = useCallback((text: string) => {
@@ -84,8 +122,12 @@ export function useCopilotSend(initialSessionId?: string | null) {
       setError(undefined);
       setBusy(true);
       setStreamLog([]);
+      setStreamText("");
+      const requestId = ++requestIdRef.current;
+      const isCurrent = () => requestIdRef.current === requestId;
       try {
         const s = await ensureSession(options?.goal);
+        if (!isCurrent()) return null;
         appendUserMessage(trimmed);
         const useStream = options?.stream !== false;
         if (useStream) {
@@ -94,11 +136,30 @@ export function useCopilotSend(initialSessionId?: string | null) {
               s.id,
               trimmed,
               (type, data) => {
-                const msg =
-                  (data.message as string) ||
-                  (data.summary as string) ||
-                  `${type}: ${JSON.stringify(data).slice(0, 120)}`;
-                setStreamLog((prev) => [...prev, msg]);
+                if (!isCurrent()) return;
+                if (type === "token") {
+                  setStreamText(
+                    (prev) => prev + streamString(data.token, ""),
+                  );
+                } else if (type === "reasoning") {
+                  setStreamLog((prev) => [
+                    ...prev,
+                    streamString(data.token, ""),
+                  ]);
+                } else if (
+                  [
+                    "skill_selected",
+                    "tool_started",
+                    "tool_result",
+                    "proposal",
+                    "error",
+                  ].includes(type)
+                ) {
+                  setStreamLog((prev) => [
+                    ...prev,
+                    streamEventLabel(type, data),
+                  ]);
+                }
               },
               () => {
                 abortRef.current = null;
@@ -110,18 +171,22 @@ export function useCopilotSend(initialSessionId?: string | null) {
               },
             );
           });
+          if (!isCurrent()) return null;
           const updated = await refresh(s.id);
           return updated.id;
         } else {
           await sendCopilotMessage(s.id, trimmed);
+          if (!isCurrent()) return null;
           const updated = await refresh(s.id);
           return updated.id;
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "发送失败");
+        if (isCurrent()) {
+          setError(e instanceof Error ? e.message : "发送失败");
+        }
         return null;
       } finally {
-        setBusy(false);
+        if (isCurrent()) setBusy(false);
       }
     },
     [appendUserMessage, ensureSession, refresh],
@@ -135,19 +200,40 @@ export function useCopilotSend(initialSessionId?: string | null) {
       setError(undefined);
       setBusy(true);
       setStreamLog([]);
+      setStreamText("");
+      const requestId = ++requestIdRef.current;
+      const isCurrent = () => requestIdRef.current === requestId;
       try {
-        const s = await createCopilotSession(trimmed);
+        const s = await createCopilotSession(trimmed, sessionOptions);
+        if (!isCurrent()) return null;
         setSession(s);
         await new Promise<void>((resolve, reject) => {
           abortRef.current = streamCopilotMessage(
             s.id,
             trimmed,
             (type, data) => {
-              const msg =
-                (data.message as string) ||
-                (data.summary as string) ||
-                `${type}: ${JSON.stringify(data).slice(0, 120)}`;
-              setStreamLog((prev) => [...prev, msg]);
+              if (!isCurrent()) return;
+              if (type === "token") {
+                setStreamText((prev) => prev + streamString(data.token, ""));
+              } else if (type === "reasoning") {
+                setStreamLog((prev) => [
+                  ...prev,
+                  streamString(data.token, ""),
+                ]);
+              } else if (
+                [
+                  "skill_selected",
+                  "tool_started",
+                  "tool_result",
+                  "proposal",
+                  "error",
+                ].includes(type)
+              ) {
+                setStreamLog((prev) => [
+                  ...prev,
+                  streamEventLabel(type, data),
+                ]);
+              }
             },
             () => {
               abortRef.current = null;
@@ -159,15 +245,18 @@ export function useCopilotSend(initialSessionId?: string | null) {
             },
           );
         });
+        if (!isCurrent()) return null;
         return s.id;
       } catch (e) {
-        setError(e instanceof Error ? e.message : "发送失败");
+        if (isCurrent()) {
+          setError(e instanceof Error ? e.message : "发送失败");
+        }
         return null;
       } finally {
-        setBusy(false);
+        if (isCurrent()) setBusy(false);
       }
     },
-    [],
+    [sessionOptions],
   );
 
   return {
@@ -177,6 +266,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
     error,
     setError,
     streamLog,
+    streamText,
     setStreamLog,
     loadingSession,
     refresh,

@@ -16,7 +16,13 @@ import {
   type OpenSourceModel,
 } from "./openSourceCatalog";
 
-function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
+function OpenSourceModelCard({
+  model,
+  onUse,
+}: {
+  model: OpenSourceModel;
+  onUse?: (model: OpenSourceModel, variant: string) => void;
+}) {
   const { t } = useTranslation("models");
   const navigate = useNavigate();
   const [variant, setVariant] = useState(model.variants?.[0] ?? "");
@@ -28,7 +34,11 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
         variant: variant ? ` (${variant})` : "",
       }),
     );
-    void navigate("/workflows");
+    if (onUse) {
+      onUse(model, variant);
+    } else {
+      void navigate("/workflows");
+    }
   }
 
   const iconClass = model.iconBrand ? `fa-brands ${model.icon}` : `far ${model.icon}`;
@@ -93,8 +103,10 @@ function OpenSourceModelCard({ model }: { model: OpenSourceModel }) {
 
 export function OpenSourceModelsSection({
   showHeading = true,
+  onUseModel,
 }: {
   showHeading?: boolean;
+  onUseModel?: (model: OpenSourceModel, variant: string) => void;
 }) {
   const { t } = useTranslation("models");
   const [query, setQuery] = useState("");
@@ -153,7 +165,7 @@ export function OpenSourceModelsSection({
         >
           {filtered.map((model) => (
             <StaggerItem key={model.id}>
-              <OpenSourceModelCard model={model} />
+              <OpenSourceModelCard model={model} onUse={onUseModel} />
             </StaggerItem>
           ))}
         </StaggerList>
