@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -25,6 +26,53 @@ def test_presign_put_url_not_configured() -> None:
     assert result is None
 
 
+def test_presign_get_url_accepts_sdk_response_without_status(monkeypatch) -> None:
+    """OBS signed URL responses may have no HTTP status value."""
+
+    class FakeObsClient:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def createSignedUrl(
+            self, method: str, bucket: str, key: str, *, expires: int
+        ) -> SimpleNamespace:
+            assert (method, bucket, key, expires) == (
+                "GET",
+                "test-bucket",
+                "datasets/test.jpg",
+                3600,
+            )
+            return SimpleNamespace(
+                status=None,
+                body=SimpleNamespace(
+                    signedUrl="https://test-bucket.obs.example/test.jpg?signature=ok"
+                ),
+            )
+
+    monkeypatch.setitem(sys.modules, "obs", SimpleNamespace(ObsClient=FakeObsClient))
+    monkeypatch.setattr(obs_service, "obs_configured", lambda: True)
+    monkeypatch.setattr(
+        obs_service,
+        "get_settings",
+        lambda: SimpleNamespace(hw_ak="ak", hw_sk="sk"),
+    )
+    monkeypatch.setattr(obs_service, "_obs_server", lambda: "https://obs.example")
+    monkeypatch.setattr(obs_service, "_obs_bucket", lambda: "test-bucket")
+
+    result = obs_service.presign_get_url("datasets/test.jpg", 3600)
+
+    assert result == "https://test-bucket.obs.example/test.jpg?signature=ok"
+
+
+def test_signed_url_response_rejects_error_status() -> None:
+    response = SimpleNamespace(
+        status=403,
+        body=SimpleNamespace(signedUrl="https://obs.example/should-not-be-used"),
+    )
+
+    assert obs_service._signed_url_from_response(response) is None
+
+
 def test_obs_can_be_explicitly_disabled(monkeypatch) -> None:
     settings = Settings(
         obs_enabled=False,
@@ -39,6 +87,27 @@ def test_obs_can_be_explicitly_disabled(monkeypatch) -> None:
 def test_obs_response_without_numeric_status_is_not_success() -> None:
     response = SimpleNamespace(status=None)
     assert obs_service._response_status(response) is None
+
+
+def test_signed_url_supports_mapping_style_sdk_response() -> None:
+    response = {"signedUrl": "https://obs.example.test/model.onnx?signature=test"}
+    assert obs_service._signed_url_from_response(response) == response["signedUrl"]
+
+
+def test_signed_url_supports_body_style_sdk_response() -> None:
+    response = SimpleNamespace(
+        status=200,
+        body={"url": "https://obs.example.test/model.onnx?signature=test"},
+    )
+    assert obs_service._signed_url_from_response(response) == response.body["url"]
+
+
+def test_signed_url_rejects_error_response() -> None:
+    response = SimpleNamespace(
+        status=403,
+        signedUrl="https://obs.example.test/model.onnx?signature=test",
+    )
+    assert obs_service._signed_url_from_response(response) is None
 
 
 def test_expires_at_iso() -> None:

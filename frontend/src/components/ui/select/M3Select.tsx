@@ -27,6 +27,8 @@ export type M3SelectProps = {
   triggerClassName?: string;
   contentClassName?: string;
   itemClassName?: string;
+  /** Scale portaled menu content with transformed surfaces such as the workflow canvas. */
+  contentScale?: number;
   className?: string;
   position?: "popper" | "item-aligned";
   sideOffset?: number;
@@ -48,6 +50,7 @@ export function M3Select({
   triggerClassName,
   contentClassName,
   itemClassName,
+  contentScale = 1,
   className,
   position = "popper",
   sideOffset = 4,
@@ -58,6 +61,8 @@ export function M3Select({
   onOpenChange,
   placeholder,
 }: M3SelectProps) {
+  const resolvedContentScale = Math.min(1, Math.max(0.4, contentScale));
+
   return (
     <Select
       value={value}
@@ -83,6 +88,14 @@ export function M3Select({
         className={cn(m3SelectContentClassName, contentClassName)}
         position={position}
         sideOffset={sideOffset}
+        style={
+          resolvedContentScale < 1
+            ? {
+                transform: `scale(${resolvedContentScale})`,
+                transformOrigin: "var(--radix-select-content-transform-origin)",
+              }
+            : undefined
+        }
       >
         {options.map((opt) => (
           <SelectItem

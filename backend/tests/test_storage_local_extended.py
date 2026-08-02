@@ -8,6 +8,7 @@ from app.storage_local import (
     ensure_data_dirs,
     local_path_for_key,
     new_storage_key,
+    storage_path_segment,
     write_local_file,
 )
 
@@ -57,6 +58,21 @@ def test_new_storage_key_includes_prefix() -> None:
     """Test that storage key includes the prefix."""
     key = new_storage_key("datasets", "test.jpg")
     assert key.startswith("datasets/")
+
+
+def test_storage_path_segment_keeps_safe_project_name() -> None:
+    """Test that project names can be used as storage path segments."""
+    assert storage_path_segment("My First Project") == "MyFirstProject"
+
+
+def test_storage_path_segment_rejects_path_separators() -> None:
+    """Test that project names cannot add nested path traversal."""
+    assert storage_path_segment("../project/name") == "projectname"
+
+
+def test_storage_path_segment_has_fallback() -> None:
+    """Test empty project names still produce a usable segment."""
+    assert storage_path_segment(" / ") == "project"
 
 
 def test_new_storage_key_unique() -> None:

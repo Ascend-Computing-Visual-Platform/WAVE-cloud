@@ -1,5 +1,11 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
@@ -49,6 +55,18 @@ const ProjectAnalyticsPage = lazy(async () => {
 const ProjectTrainPage = lazy(async () => {
   const m = await import("@/pages/Projects/train/ProjectTrainPage");
   return { default: m.ProjectTrainPage };
+});
+const ProjectTestPage = lazy(async () => {
+  const m = await import("@/pages/Projects/test/ProjectTestPage");
+  return { default: m.ProjectTestPage };
+});
+const ProjectDeployPage = lazy(async () => {
+  const m = await import("@/pages/Projects/deploy/ProjectDeployPage");
+  return { default: m.ProjectDeployPage };
+});
+const ProjectModelsPage = lazy(async () => {
+  const m = await import("@/pages/Projects/models/ProjectModelsPage");
+  return { default: m.ProjectModelsPage };
 });
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
@@ -139,6 +157,11 @@ function RouteFallback() {
   );
 }
 
+function CopilotCompatibilityRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/agent${location.search}`} replace />;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -168,6 +191,9 @@ export default function App() {
                 <Route path="versions" element={<ProjectVersionsPage />} />
                 <Route path="train" element={<ProjectTrainPage />} />
                 <Route path="analytics" element={<ProjectAnalyticsPage />} />
+                <Route path="test" element={<ProjectTestPage />} />
+                <Route path="deploy" element={<ProjectDeployPage />} />
+                <Route path="models" element={<ProjectModelsPage />} />
               </Route>
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
@@ -191,7 +217,8 @@ export default function App() {
               </Route>
               <Route path="models" element={<ModelsPage />} />
               <Route path="marketplace" element={<MarketplacePage />} />
-              <Route path="copilot" element={<CopilotPage />} />
+              <Route path="agent" element={<CopilotPage />} />
+              <Route path="copilot" element={<CopilotCompatibilityRedirect />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>

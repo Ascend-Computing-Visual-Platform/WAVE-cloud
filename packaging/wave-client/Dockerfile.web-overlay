@@ -1,0 +1,17 @@
+FROM wave-cloud-web:latest
+
+ARG VITE_WAVE_EDITION=client
+ENV VITE_WAVE_EDITION=${VITE_WAVE_EDITION}
+
+COPY frontend/src /app/frontend/src
+COPY frontend/public /app/frontend/public
+COPY frontend/index.html /app/frontend/index.html
+COPY frontend/vite.config.ts /app/frontend/vite.config.ts
+COPY frontend/tsconfig.json /app/frontend/tsconfig.json
+COPY frontend/tsconfig.app.json /app/frontend/tsconfig.app.json
+COPY frontend/tsconfig.node.json /app/frontend/tsconfig.node.json
+COPY frontend/tsconfig.test.json /app/frontend/tsconfig.test.json
+COPY frontend/scripts /app/frontend/scripts
+
+WORKDIR /app/frontend
+RUN node scripts/copy-fontawesome.mjs && npx vite build

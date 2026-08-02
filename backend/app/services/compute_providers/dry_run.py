@@ -10,6 +10,7 @@ from app.services.compute_providers.base import ComputeProvider
 def build_dry_run_command(task_spec: TaskSpec) -> DryRunCommand:
     providers: dict[str, ComputeProvider] = {
         "local_docker": LocalDockerProvider(),
+        "local_gpu_agent": LocalGpuAgentProvider(),
         "ssh_gpu": SSHGpuProvider(),
         "huawei_modelarts": HuaweiModelArtsProvider(),
     }
@@ -29,7 +30,7 @@ class LocalDockerProvider(ComputeProvider):
         script_command = (
             "powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 "
             f"-DatasetPath {_quote(dataset_path)} "
-            f"-Model {_quote(_normalize_local_model(task_spec.model.name or 'yolo11n.yaml'))} "
+            f"-Model {_quote(_local_model(task_spec))} "
             f"-Epochs {task_spec.train.epochs} "
             f"-ImgSz {task_spec.train.imgsz} "
             f"-Batch {_quote(str(task_spec.train.batch))} "
@@ -60,6 +61,32 @@ class LocalDockerProvider(ComputeProvider):
                 "dry-run 只生成命令，不会启动训练",
                 "scripts/run-local-gpu-train.ps1 会构建训练镜像并在本地 GPU 上运行",
                 "真实运行前需人工确认 GPU、数据集路径和 artifacts 挂载目录",
+            ],
+        )
+
+
+class LocalGpuAgentProvider(ComputeProvider):
+    name = "local_gpu_agent"
+
+    def dry_run(self, task_spec: TaskSpec) -> DryRunCommand:
+        dataset_ref = task_spec.dataset.version_id or task_spec.dataset.id
+        command = "python tools/wave_train.py " + _train_args(
+            task_spec,
+            dataset_path="<agent-materialized-dataset>",
+            output_path="backend/data/trainings/<job-id>",
+        )
+        return DryRunCommand(
+            provider=self.name,
+            command=command,
+            commands=[
+                "Training Agent 通过 /api/jobs/agent/claim 领取 queued 本地任务",
+                f"Training Agent 将项目数据集 {dataset_ref} 转换为 YOLO 后执行上述命令",
+            ],
+            working_directory="仓库根目录",
+            safety_notes=[
+                "dry-run 只展示 Training Agent 将执行的真实训练命令",
+                "任务创建后由已认证且在线的本机 GPU Agent 唯一领取",
+                "项目标注会在服务端物化，不使用示例数据或 coco8 回退",
             ],
         )
 
@@ -161,7 +188,7 @@ def _train_args(task_spec: TaskSpec, *, dataset_path: str, output_path: str) -> 
         "--task",
         task_spec.task_type,
         "--model",
-        task_spec.model.name or "",
+        task_spec.model.checkpoint or task_spec.model.name or "",
         "--data",
         dataset_path,
         "--output",
@@ -228,14 +255,20 @@ def _cloud_payload(task_spec: TaskSpec) -> dict:
 
 def _normalize_local_model(model: str) -> str:
     aliases = {
-        "yolo26": "yolo11n.yaml",
-        "yolov26": "yolo11n.yaml",
-        "yolov11": "yolo11n.yaml",
-        "yolo11": "yolo11n.yaml",
-        "yolov8": "yolov8n.yaml",
-        "yolo8": "yolov8n.yaml",
+        "yolo26": "yolo26n.pt",
+        "yolov26": "yolo26n.pt",
+        "yolov11": "yolo11n.pt",
+        "yolo11": "yolo11n.pt",
+        "yolov8": "yolov8n.pt",
+        "yolo8": "yolov8n.pt",
     }
     return aliases.get(model.lower(), model)
+
+
+def _local_model(task_spec: TaskSpec) -> str:
+    return task_spec.model.checkpoint or _normalize_local_model(
+        task_spec.model.name or "yolo11n.pt"
+    )
 
 
 def _quote(path: str) -> str:

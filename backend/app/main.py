@@ -10,19 +10,21 @@ from typing import Any
 
 import socketio
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
-from app.middleware import RateLimitMiddleware
+from app.middleware import LocalOnlyPolicyMiddleware, RateLimitMiddleware
 from sqlalchemy import text
 
 from app import db_models  # noqa: F401
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.db_migrate import (
+    ensure_annotation_tasks_schema,
     ensure_billing_schema,
     ensure_dataset_images_schema,
+    ensure_datasets_schema,
     ensure_deploy_api_keys_schema,
     ensure_marketplace_schema,
     ensure_project_collaborators_schema,
@@ -36,6 +38,7 @@ from app.db_migrate import (
     ensure_training_jobs_schema,
     ensure_user_lockout_schema,
     ensure_user_preferences_schema,
+    ensure_vela_schema,
     ensure_workspace_schema,
 )
 from app.logging import (
@@ -46,9 +49,11 @@ from app.logging import (
     set_request_context,
     clear_request_context,
 )
+from app.spa_static import SPAStaticFiles
 from app.realtime import sio  # noqa: F401 — registers socket event handlers
 from app.routers import (
     activity,
+    agent_tokens,
     auth,
     compute,
     copilot,
@@ -59,7 +64,6 @@ from app.routers import (
     deploy,
     detect,
     editor,
-    executor_api,
     jobs,
     logs,
     marketplace,
@@ -83,8 +87,8 @@ from app.services.tier_errors import (
     TierDowngradeBlockedError,
     TierRequiredError,
 )
-from app.agent.api import router as agent_router
 from app.storage_local import ensure_data_dirs
+from app.vela.mcp_server import create_wave_mcp_runtime, mcp_runtime_proxy
 
 # langgraph <0.4 calls langchain_core.load.load() without allowed_objects;
 # suppress the PendingDeprecationWarning until langgraph ships a fix.
@@ -167,10 +171,36 @@ class _UploadTooLarge(Exception):
     pass
 
 
+def _create_base_tables(engine) -> None:
+    """Create all Base.metadata tables atomically using IF NOT EXISTS.
+
+    SQLAlchemy's create_all(checkfirst=True) has a TOCTOU race with multiple
+    gunicorn workers — the SELECT check and CREATE are not atomic.  SQLite's
+    native ``CREATE TABLE IF NOT EXISTS`` is atomic, so we use raw DDL here.
+    """
+    from sqlalchemy.schema import CreateTable
+
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            ddl = str(CreateTable(table, if_not_exists=True).compile(engine))
+            conn.execute(text(ddl))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    settings = get_settings()
+    mcp_lifespan = None
+    if settings.vela_enabled:
+        runtime_mcp, runtime_mcp_app = create_wave_mcp_runtime()
+        mcp_runtime_proxy.target = runtime_mcp_app
+        mcp_runtime_proxy.disabled = False
+        mcp_lifespan = runtime_mcp.session_manager.run()
+        await mcp_lifespan.__aenter__()
+    else:
+        mcp_runtime_proxy.target = None
+        mcp_runtime_proxy.disabled = True
     ensure_data_dirs()
-    Base.metadata.create_all(bind=engine)
+    _create_base_tables(engine)
     ensure_workspace_schema(engine)
     ensure_training_jobs_schema(engine)
     ensure_saved_workflows_schema(engine)
@@ -180,15 +210,34 @@ async def lifespan(_: FastAPI):
     ensure_tier_schema(engine)
     ensure_system_logs_schema(engine)
     ensure_project_versions_schema(engine)
+    ensure_datasets_schema(engine)
     ensure_dataset_images_schema(engine)
+    ensure_annotation_tasks_schema(engine)
     ensure_user_preferences_schema(engine)
     ensure_marketplace_schema(engine)
     ensure_resource_files_schema(engine)
     ensure_deploy_api_keys_schema(engine)
     ensure_user_lockout_schema(engine)
     ensure_billing_schema(engine)
+    ensure_vela_schema(engine)
+
+    from app.services.shared_test_user import ensure_shared_test_user
+    from app.services.user_cloud_credentials import (
+        import_shared_test_user_obs_credentials,
+    )
+
+    with SessionLocal() as db:
+        shared_test_user = ensure_shared_test_user(db, settings)
+        if shared_test_user:
+            credential = import_shared_test_user_obs_credentials(
+                db, shared_test_user, settings
+            )
+            logger.info(
+                "shared_test_user_ready",
+                username=shared_test_user.username,
+                obs_credentials_bound=credential is not None,
+            )
     # 配置数据库日志持久化
-    settings = get_settings()
     if settings.log_db_enabled:
         configure_db_logging(SessionLocal, db_models.SystemLog)
         # P2-4: 启动时清理过期数据库日志
@@ -216,7 +265,8 @@ async def lifespan(_: FastAPI):
     sync_interval = float(
         getattr(settings, "wave_job_sync_interval_seconds", None) or 30
     )
-    start_sync_worker(interval_seconds=sync_interval)
+    if not settings.wave_local_only:
+        start_sync_worker(interval_seconds=sync_interval)
 
     # 启动训练 Agent auto-runner (Phase 4)
     from app.tasks.training_agent_worker import (
@@ -233,16 +283,25 @@ async def lifespan(_: FastAPI):
         log_db_enabled=settings.log_db_enabled,
         training_agent=bool(settings.job_agent_secret),
     )
-    yield
-    # 停止后台 worker
-    stop_training_agent()
-    stop_sync_worker()
-    # 停止 DB 日志写入线程
-    get_db_log_handler().stop()
-    logger.info("app_stopping")
+    try:
+        yield
+    finally:
+        # 停止后台 worker
+        stop_training_agent()
+        stop_sync_worker()
+        # 停止 DB 日志写入线程
+        get_db_log_handler().stop()
+        if mcp_lifespan is not None:
+            await mcp_lifespan.__aexit__(None, None, None)
+        mcp_runtime_proxy.target = None
+        logger.info("app_stopping")
 
 
-app = FastAPI(title="WAVE-cloud API", lifespan=lifespan)
+app = FastAPI(
+    title=("WAVE-client API" if get_settings().wave_local_only else "WAVE-cloud API"),
+    lifespan=lifespan,
+)
+app.mount("/api/v1/mcp", mcp_runtime_proxy, name="wave-mcp")
 
 # CORS — 生产环境应配置 CORS_ORIGINS
 settings = get_settings()
@@ -256,6 +315,7 @@ app.add_middleware(
 
 # Rate limiting
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(LocalOnlyPolicyMiddleware)
 
 
 # 文件上传大小限制
@@ -353,7 +413,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     logger.warning("validation_error", path=request.url.path, errors=exc.errors())
     return JSONResponse(
         status_code=422,
-        content={"ok": False, "error": "validation_error", "details": exc.errors()},
+        content=jsonable_encoder(
+            {"ok": False, "error": "validation_error", "details": exc.errors()}
+        ),
     )
 
 
@@ -428,8 +490,14 @@ def _register_routes(router: APIRouter) -> None:
     router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
     router.include_router(editor.router, prefix="/model", tags=["model"])
     router.include_router(media.router, prefix="/media", tags=["media"])
-    router.include_router(agent_router, prefix="/agent", tags=["agent"])
-    router.include_router(copilot.router, prefix="/copilot", tags=["copilot"])
+    router.include_router(copilot.router, prefix="/agent", tags=["agent"])
+    router.include_router(agent_tokens.router, prefix="/agent", tags=["agent-tokens"])
+    router.include_router(
+        copilot.router,
+        prefix="/copilot",
+        tags=["copilot-compat"],
+        deprecated=True,
+    )
     router.include_router(compute.router, prefix="/compute", tags=["compute"])
     router.include_router(task_specs.router, tags=["task-specs"])
     router.include_router(pipelines.router, tags=["pipelines"])
@@ -467,9 +535,6 @@ def _register_routes(router: APIRouter) -> None:
         custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
     )
     router.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-    router.include_router(
-        executor_api.router, prefix="/agent/executor", tags=["executor"]
-    )
 
 
 # 向后兼容路径
@@ -490,7 +555,13 @@ def health() -> dict:
     Returns 200 if healthy, 503 if any hard dependency fails.
     Checks: database (hard), OBS (soft — optional), external deps (soft).
     """
-    result: dict[str, Any] = {"ok": True, "checks": {}}
+    current_settings = get_settings()
+    result: dict[str, Any] = {
+        "ok": True,
+        "edition": current_settings.wave_edition,
+        "local_only": current_settings.wave_local_only,
+        "checks": {},
+    }
 
     # Database check (hard dependency — 503 on failure)
     try:
@@ -544,7 +615,7 @@ def health() -> dict:
 _static_dir = os.path.join(os.path.dirname(__file__), "..", "static", "dist")
 logger.info(f"Static dir: {_static_dir} exists={os.path.isdir(_static_dir)}")
 if os.path.isdir(_static_dir):
-    app.mount("/", StaticFiles(directory=_static_dir, html=True), name="static")
+    app.mount("/", SPAStaticFiles(directory=_static_dir, html=True), name="static")
 else:
     logger.warning(f"Static directory not found: {_static_dir}")
 

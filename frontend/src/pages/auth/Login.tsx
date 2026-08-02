@@ -10,7 +10,7 @@ import {
   register,
   wechatAuthorize,
 } from "@/api/auth";
-import { PRODUCT_NAME } from "@/brand";
+import { IS_WAVE_CLIENT, PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -183,47 +183,56 @@ export function LoginPage() {
             </Button>
           </form>
 
-          {/* ── Divider ── */}
-          <div className="flex w-full items-center gap-3">
-            <div className="h-px flex-1 bg-[var(--divider)]" />
-            <span className="text-xs text-muted-foreground">{t("or")}</span>
-            <div className="h-px flex-1 bg-[var(--divider)]" />
-          </div>
+          {IS_WAVE_CLIENT ? (
+            <div className="w-full rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+              <i className="fas fa-shield-halved mr-2 text-primary" aria-hidden />
+              离线隐私模式：账户、训练数据和模型仅保存在本机。
+            </div>
+          ) : (
+            <>
+              {/* ── Divider ── */}
+              <div className="flex w-full items-center gap-3">
+                <div className="h-px flex-1 bg-[var(--divider)]" />
+                <span className="text-xs text-muted-foreground">{t("or")}</span>
+                <div className="h-px flex-1 bg-[var(--divider)]" />
+              </div>
 
-          {/* ── Third‑party ── */}
-          <div className="flex w-full flex-col gap-3">
-            <SocialButton
-              busy={oauthBusy}
-              id="github"
-              icon={<i className="fab fa-github text-xl" />}
-              label={t("continueWith", { provider: "GitHub" })}
-              onClick={() => { void handleOAuth("github", githubAuthorize, "GitHub"); }}
-            />
-            <SocialButton
-              busy={oauthBusy}
-              id="wechat"
-              icon={<i className="fab fa-weixin text-xl text-emerald-500" />}
-              label={t("continueWith", { provider: t("wechat") })}
-              onClick={() => { void handleOAuth("wechat", wechatAuthorize, t("wechat")); }}
-            />
-            <SocialButton
-              busy={oauthBusy}
-              id="huawei-consumer"
-              icon={<i className="fas fa-cloud text-xl text-rose-500" />}
-              label={t("continueWith", { provider: t("huaweiAccount") })}
-              onClick={() => { void handleOAuth("huawei-consumer", huaweiConsumerAuthorize, t("huaweiAccount")); }}
-            />
-          </div>
+              {/* ── Third‑party ── */}
+              <div className="flex w-full flex-col gap-3">
+                <SocialButton
+                  busy={oauthBusy}
+                  id="github"
+                  icon={<i className="fab fa-github text-xl" />}
+                  label={t("continueWith", { provider: "GitHub" })}
+                  onClick={() => { void handleOAuth("github", githubAuthorize, "GitHub"); }}
+                />
+                <SocialButton
+                  busy={oauthBusy}
+                  id="wechat"
+                  icon={<i className="fab fa-weixin text-xl text-emerald-500" />}
+                  label={t("continueWith", { provider: t("wechat") })}
+                  onClick={() => { void handleOAuth("wechat", wechatAuthorize, t("wechat")); }}
+                />
+                <SocialButton
+                  busy={oauthBusy}
+                  id="huawei-consumer"
+                  icon={<i className="fas fa-cloud text-xl text-rose-500" />}
+                  label={t("continueWith", { provider: t("huaweiAccount") })}
+                  onClick={() => { void handleOAuth("huawei-consumer", huaweiConsumerAuthorize, t("huaweiAccount")); }}
+                />
+              </div>
 
-          {/* ── Demo ── */}
-          <button
-            type="button"
-            disabled={oauthBusy !== null}
-            className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-40"
-            onClick={() => void handleHuaweiDemo()}
-          >
-            {oauthBusy === "huawei-demo" ? t("huaweiDemoDeploying") : t("huaweiDemo")}
-          </button>
+              {/* ── Demo ── */}
+              <button
+                type="button"
+                disabled={oauthBusy !== null}
+                className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline disabled:opacity-40"
+                onClick={() => void handleHuaweiDemo()}
+              >
+                {oauthBusy === "huawei-demo" ? t("huaweiDemoDeploying") : t("huaweiDemo")}
+              </button>
+            </>
+          )}
         </div>
       </div>
 

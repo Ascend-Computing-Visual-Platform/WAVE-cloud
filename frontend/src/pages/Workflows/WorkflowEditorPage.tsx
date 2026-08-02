@@ -254,7 +254,7 @@ export function WorkflowEditorPage() {
       <AgentChatHistory
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
-        onSelect={(id) => { void navigate(`/copilot?session=${encodeURIComponent(id)}`); }}
+        onSelect={(id) => { void navigate(`/agent?session=${encodeURIComponent(id)}`); }}
       />
     </div>
   );

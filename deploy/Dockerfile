@@ -28,7 +28,8 @@ RUN --mount=type=cache,target=/root/.npm \
     cd frontend && npm ci --loglevel=verbose --no-audit --ignore-scripts
 
 COPY frontend/ ./frontend/
-COPY .env.development ./
+# Production build uses code defaults for VITE_* env vars (no .env file needed)
+# Rely on resolveApiBase() default "/api", VITE_USE_MOCK default false, etc.
 RUN cd frontend && node scripts/copy-fontawesome.mjs && npm run build
 
 # ── 阶段2: Python 运行时 ──
@@ -44,6 +45,9 @@ COPY requirements.txt /app/requirements.txt
 COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
+COPY tools/wave_train.py /app/tools/wave_train.py
+COPY tools/modelarts_yolo_train.py /app/tools/modelarts_yolo_train.py
+COPY tools/aliyun_yolo_train.py /app/tools/aliyun_yolo_train.py
 
 # 复制前端构建产物到后端静态目录
 COPY --from=frontend-builder /src/frontend/dist /app/backend/static/dist
@@ -81,4 +85,5 @@ EXPOSE 5000
 # 生产环境使用 Gunicorn + UvicornWorker
 # Workers: 4 handles concurrent requests; for CPU-bound scaling adjust based on cores.
 # NOTE: multi-worker deployments require Redis-backed rate limiting (see middleware.py).
+# --preload ensures table creation (lifespan) runs once in the master before workers fork.
 CMD ["gunicorn", "app.main:asgi_app", "--bind", "0.0.0.0:5000", "--workers", "4", "--worker-class", "uvicorn.workers.UvicornWorker", "--timeout", "120"]

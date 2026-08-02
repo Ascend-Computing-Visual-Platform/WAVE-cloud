@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import subprocess
 import sys
 import threading
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,6 +30,7 @@ logger = get_logger("app.tasks.training_agent_worker")
 
 DEFAULT_POLL_INTERVAL = 10.0
 DEFAULT_MAX_CONCURRENT = 1
+DEFAULT_HEARTBEAT_INTERVAL = 10.0
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _WAVE_TRAIN_SCRIPT = _REPO_ROOT / "tools" / "wave_train.py"
@@ -56,14 +57,28 @@ class TrainingAgentWorker:
         poll_seconds: float | None = None,
         max_concurrent: int | None = None,
         api_base: str = "http://127.0.0.1:5000",
+        runner_id: str | None = None,
     ) -> None:
         self._poll = poll_seconds or DEFAULT_POLL_INTERVAL
         self._max_concurrent = max_concurrent or DEFAULT_MAX_CONCURRENT
         self._api_base = api_base.rstrip("/")
+        from app.config import get_settings
+        from app.services.local_only import is_loopback_url
+
+        if getattr(get_settings(), "wave_local_only", False) and not is_loopback_url(
+            self._api_base
+        ):
+            raise ValueError("WAVE-client Training Agent 仅允许连接本机 API")
+        self._runner_id = (
+            runner_id
+            or os.environ.get("WAVE_TRAINING_AGENT_RUNNER_ID")
+            or "local-gpu-training-agent"
+        )
         self._agent_token: str | None = None
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._running_jobs: dict[str, subprocess.Popen] = {}
+        self._job_output_dirs: dict[str, Path] = {}
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------
@@ -190,7 +205,11 @@ class TrainingAgentWorker:
     def _claim_job(self) -> dict | None:
         resp = self._api_post(
             "/api/jobs/agent/claim",
-            {"mode": "local", "runner_id": "training-agent-worker"},
+            {
+                "mode": "local",
+                "runner_id": self._runner_id,
+                "provider": "local_gpu_agent",
+            },
         )
         if not resp or not resp.get("ok"):
             return None
@@ -199,11 +218,20 @@ class TrainingAgentWorker:
             return None
         return data.get("job")
 
+    def _send_heartbeat(self) -> None:
+        self._api_post(
+            "/api/jobs/agent/heartbeat",
+            {
+                "runner_id": self._runner_id,
+                "provider": "local_gpu_agent",
+            },
+        )
+
     def _send_metrics(self, job_id: str, metrics: dict) -> None:
-        self._api_post(f"/api/jobs/{job_id}/agent/metrics", metrics)
+        self._api_post(f"/api/jobs/{job_id}/metrics", metrics)
 
     def _send_log(self, job_id: str, line: str) -> None:
-        self._api_post(f"/api/jobs/{job_id}/agent/logs", {"line": line})
+        self._api_post(f"/api/jobs/{job_id}/logs", {"line": line})
 
     def _finish_job(
         self,
@@ -216,7 +244,7 @@ class TrainingAgentWorker:
     ) -> None:
         body: dict = {
             "status": status,
-            "runner_id": "training-agent-worker",
+            "runner_id": self._runner_id,
         }
         if message:
             body["message"] = message
@@ -224,9 +252,10 @@ class TrainingAgentWorker:
             body["error"] = error
         if metrics:
             body["metrics"] = metrics
-        self._api_post(f"/api/jobs/{job_id}/agent/finish", body)
+        self._api_post(f"/api/jobs/{job_id}/finish", body)
         with self._lock:
             self._running_jobs.pop(job_id, None)
+            self._job_output_dirs.pop(job_id, None)
 
     # ------------------------------------------------------------------
     # 训练进程管理
@@ -236,24 +265,81 @@ class TrainingAgentWorker:
         job_id = job["id"]
         job_name = job.get("name", "unnamed")
 
-        # 从 config_json 解析训练参数
+        # pipeline 创建的任务把完整规范放在 task_spec 下；旧任务仍兼容顶层参数。
         config = self._load_config(job)
-        dataset_path = config.get("dataset_path") or config.get("data_dir") or ""
-        epochs = config.get("epochs", 10)
-        batch = config.get("batch", 4)
-        imgsz = config.get("imgsz", 320)
-        model = config.get("model", "yolo11n.yaml")
-        optimizer = config.get("optimizer", "adamw")
-        lr = config.get("lr", 0.001)
-        workers = config.get("workers", 2)
-        task_type = config.get("task", "detect")
-        dataset_format = config.get("dataset_format", "yolo")
-        export_formats = config.get("export", "")
-        seed = config.get("seed", 42)
+        task_spec_raw = config.get("task_spec")
+        task_spec = task_spec_raw if isinstance(task_spec_raw, dict) else config
+        train = (
+            task_spec.get("train")
+            if isinstance(task_spec.get("train"), dict)
+            else task_spec
+        )
+        dataset = (
+            task_spec.get("dataset")
+            if isinstance(task_spec.get("dataset"), dict)
+            else task_spec
+        )
+        model_spec = (
+            task_spec.get("model")
+            if isinstance(task_spec.get("model"), dict)
+            else task_spec
+        )
+        export_spec = (
+            task_spec.get("export")
+            if isinstance(task_spec.get("export"), dict)
+            else task_spec
+        )
+        compression = (
+            task_spec.get("compression")
+            if isinstance(task_spec.get("compression"), dict)
+            else task_spec
+        )
+
+        from app.config import get_settings
+
+        output_dir = Path(get_settings().data_dir).resolve() / "trainings" / str(job_id)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        if isinstance(task_spec_raw, dict):
+            dataset_path = self._materialize_platform_dataset(
+                job_id, task_spec_raw, output_dir
+            )
+        else:
+            raw_path = dataset.get("local_path") or dataset.get("dataset_path")
+            dataset_path = Path(str(raw_path)).resolve() if raw_path else None
+            if not dataset_path or not dataset_path.exists():
+                raise ValueError("训练任务没有可访问的数据集，已拒绝使用示例数据替代")
+
+        epochs = train.get("epochs", 10)
+        batch = train.get("batch", 4)
+        imgsz = train.get("imgsz", 320)
+        model = (
+            model_spec.get("checkpoint")
+            or model_spec.get("name")
+            or model_spec.get("model")
+            or "yolo26"
+        )
+        optimizer = train.get("optimizer", "adamw")
+        lr = train.get("lr", 0.001)
+        workers = train.get("workers", 2)
+        task_type = task_spec.get("task_type") or task_spec.get("task") or "detect"
+        dataset_format = (
+            dataset.get("format") or dataset.get("dataset_format") or "yolo"
+        )
+        export_formats = (
+            export_spec.get("formats") or export_spec.get("export") or ["onnx"]
+        )
+        seed = train.get("seed", 42)
 
         # 构建命令行
+        training_python = Path(
+            os.environ.get("WAVE_TRAINING_PYTHON") or sys.executable
+        ).resolve()
+        if not training_python.is_file():
+            raise ValueError(
+                f"WAVE_TRAINING_PYTHON 不存在或不是文件: {training_python}"
+            )
         args = [
-            sys.executable,
+            str(training_python),
             str(_WAVE_TRAIN_SCRIPT),
             "--task",
             str(task_type),
@@ -276,37 +362,47 @@ class TrainingAgentWorker:
             "--dataset-format",
             str(dataset_format),
             "--name",
-            shlex.quote(job_name),
+            str(job_name),
+            "--output",
+            str(output_dir),
+            "--data",
+            str(dataset_path),
+            "--device",
+            os.environ.get("WAVE_TRAINING_DEVICE", "0"),
         ]
 
-        if dataset_path:
-            args.extend(["--data", str(dataset_path)])
-        else:
-            # fallback to coco8
-            args.extend(["--data", "coco8.yaml"])
-
         if export_formats:
-            args.extend(["--export", str(export_formats)])
+            export_value = (
+                ",".join(str(item) for item in export_formats)
+                if isinstance(export_formats, list)
+                else str(export_formats)
+            )
+            args.extend(["--export", export_value])
 
         # 压缩参数
-        if config.get("distill"):
-            args.extend(["--distill", "--teacher", str(config.get("teacher", ""))])
-        if config.get("prune_method"):
+        distill = compression.get("distill", {})
+        prune = compression.get("prune", {})
+        quantize = compression.get("quantize", {})
+        if isinstance(distill, dict) and distill.get("enabled"):
+            args.extend(
+                ["--distill", "--teacher", str(distill.get("teacher_model", ""))]
+            )
+        if isinstance(prune, dict) and prune.get("enabled"):
             args.extend(
                 [
                     "--prune",
-                    str(config["prune_method"]),
+                    str(prune.get("method", "magnitude")),
                     "--prune-ratio",
-                    str(config.get("prune_ratio", 0.2)),
+                    str(prune.get("ratio", 0.2)),
                 ]
             )
-        if config.get("quantize_method"):
+        if isinstance(quantize, dict) and quantize.get("enabled"):
             args.extend(
                 [
                     "--quantize",
-                    str(config["quantize_method"]),
+                    str(quantize.get("method", "int8_ptq")),
                     "--quant-backend",
-                    str(config.get("quant_backend", "torch")),
+                    str(quantize.get("backend", "torch")),
                 ]
             )
 
@@ -318,16 +414,23 @@ class TrainingAgentWorker:
 
         self._send_log(job_id, f"[agent] 启动训练: {' '.join(args[:6])} ...")
 
+        process_env = os.environ.copy()
+        process_env.setdefault("PYTHONUTF8", "1")
         proc = subprocess.Popen(
             args,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             start_new_session=True,
+            cwd=str(_REPO_ROOT),
+            env=process_env,
         )
 
         with self._lock:
             self._running_jobs[job_id] = proc
+            self._job_output_dirs[job_id] = output_dir
 
         # 后台线程读取 stdout 并上报
         t = threading.Thread(
@@ -336,6 +439,18 @@ class TrainingAgentWorker:
             daemon=True,
         )
         t.start()
+        heartbeat_thread = threading.Thread(
+            target=self._heartbeat_while_running,
+            args=(proc,),
+            daemon=True,
+        )
+        heartbeat_thread.start()
+
+    def _heartbeat_while_running(self, proc: subprocess.Popen) -> None:
+        while not self._stop_event.is_set() and proc.poll() is None:
+            self._send_heartbeat()
+            if self._stop_event.wait(DEFAULT_HEARTBEAT_INTERVAL):
+                return
 
     def _stream_output(self, job_id: str, proc: subprocess.Popen) -> None:
         """逐行读取训练进程 stdout，解析 metrics 并上报。"""
@@ -365,6 +480,36 @@ class TrainingAgentWorker:
 
         exit_code = proc.wait()
         final_metrics = self._summarize_metrics(all_metrics)
+        if exit_code == 0:
+            try:
+                from app.services.training_artifacts import sync_local_training_output
+
+                with self._lock:
+                    output_dir = self._job_output_dirs.get(job_id)
+                if not output_dir:
+                    raise RuntimeError("训练产物目录丢失")
+                summary_path = output_dir / "train_summary.json"
+                summary = (
+                    json.loads(summary_path.read_text(encoding="utf-8"))
+                    if summary_path.is_file()
+                    else None
+                )
+                artifact_result = sync_local_training_output(
+                    job_id,
+                    output_dir,
+                    summary=summary if isinstance(summary, dict) else None,
+                    final_metrics=final_metrics,
+                )
+                final_metrics.update(
+                    {
+                        "output_model_id": artifact_result.get("output_model_id"),
+                        "artifact_count": len(artifact_result.get("artifacts") or []),
+                    }
+                )
+            except Exception as exc:
+                logger.exception("training_agent_artifact_error", job_id=job_id)
+                exit_code = 1
+                final_metrics["artifact_error"] = str(exc)
 
         status = "succeeded" if exit_code == 0 else "failed"
         message = (
@@ -387,6 +532,41 @@ class TrainingAgentWorker:
             status=status,
             exit_code=exit_code,
         )
+
+    def _materialize_platform_dataset(
+        self,
+        job_id: str,
+        task_spec_raw: dict,
+        output_dir: Path,
+    ) -> Path:
+        """把平台内已完成标注转换成训练进程可直接读取的 YOLO 数据集。"""
+        from app.config import get_settings
+        from app.database import SessionLocal
+        from app.db_models import TrainingJob
+        from app.schemas.task_spec import TaskSpec
+        from app.services.autodl_project_training import prepare_autodl_yolo_dataset
+
+        task_spec = TaskSpec.model_validate(task_spec_raw)
+        with SessionLocal() as db:
+            job = db.get(TrainingJob, job_id)
+            if not job:
+                raise ValueError("训练任务不存在")
+            prepared = prepare_autodl_yolo_dataset(
+                db,
+                job.owner_id,
+                task_spec,
+                get_settings(),
+                enforce_transfer_limits=False,
+            )
+        try:
+            with zipfile.ZipFile(prepared.archive_path) as archive:
+                archive.extractall(output_dir)
+        finally:
+            Path(prepared.archive_path).unlink(missing_ok=True)
+        dataset_root = output_dir / "dataset"
+        if not (dataset_root / "data.yaml").is_file():
+            raise ValueError("标注数据集物化失败：缺少 data.yaml")
+        return dataset_root
 
     # ------------------------------------------------------------------
     # 辅助方法

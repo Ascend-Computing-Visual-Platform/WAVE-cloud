@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState, startTransition } from "react";
-import { useTranslation } from "react-i18next";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  createWorkspaceApiKey,
-  deleteWorkspaceApiKey,
-  getWorkspace,
-  listWorkspaceApiKeys,
-  regenerateWorkspaceApiKey,
-  renameWorkspaceApiKey,
-} from "@/api/workspaces";
-import type { WorkspaceApiKey } from "@/types/workspace";
+  AGENT_TOKEN_SCOPES,
+  createAgentToken,
+  listAgentTokens,
+  revokeAgentToken,
+  rotateAgentToken,
+  type AgentTokenItem,
+  type AgentTokenScope,
+} from "@/api/agentTokens";
+import { getWorkspace } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -26,345 +26,535 @@ import {
 } from "@/components/ui/table";
 import { settingsPageClass } from "./planBillingConstants";
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("zh-CN", { year: "numeric", month: "short", day: "numeric" });
+const DEFAULT_SCOPES: AgentTokenScope[] = [
+  "agent:read",
+  "training:read",
+  "deployment:read",
+];
+
+const SCOPE_LABELS: Record<AgentTokenScope, string> = {
+  "agent:read": "读取 Agent 项目上下文",
+  "agent:write": "创建受控操作提案",
+  "training:read": "读取训练状态和日志",
+  "training:create": "创建训练提案",
+  "deployment:read": "读取部署状态",
+  "deployment:create": "创建部署提案",
+};
+
+function formatDate(value?: string | null, empty = "永久"): string {
+  if (!value) return empty;
+  return new Date(value).toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function copyToClipboard(text: string, label: string) {
+function copy(text: string, success: string) {
   void navigator.clipboard.writeText(text).then(
-    () => toast.success(label),
-    () => toast.error(label),
+    () => toast.success(success),
+    () => toast.error("复制失败"),
   );
 }
 
 export function WorkspaceApiKeysTab() {
-  const { t } = useTranslation("workspace");
-  const { t: tc } = useTranslation("common");
-  const wsSlug = getActiveWorkspaceId();
-
-  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
+  const workspaceSlug = getActiveWorkspaceId();
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [tokens, setTokens] = useState<AgentTokenItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [keys, setKeys] = useState<WorkspaceApiKey[]>([]);
-  const [generating, setGenerating] = useState(false);
-  const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [label, setLabel] = useState("Codex / Claude / Cursor");
+  const [expiresInDays, setExpiresInDays] = useState<number | null>(90);
+  const [scopes, setScopes] =
+    useState<AgentTokenScope[]>(DEFAULT_SCOPES);
+  const [oneTimeToken, setOneTimeToken] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    if (!wsSlug) return;
+  const refresh = useCallback(async () => {
+    if (!workspaceSlug) return;
     setLoading(true);
     try {
-      const [ws, list] = await Promise.all([getWorkspace(wsSlug), listWorkspaceApiKeys(wsSlug)]);
-      setWorkspaceName(ws.name);
-      setKeys(list);
-    } catch {
-      setWorkspaceName(t("defaultWorkspaceName"));
+      const [workspace, rows] = await Promise.all([
+        getWorkspace(workspaceSlug),
+        listAgentTokens(workspaceSlug),
+      ]);
+      setWorkspaceName(workspace.name);
+      setTokens(rows);
+    } catch (caught: unknown) {
+      toast.error(caught instanceof Error ? caught.message : "加载 Token 失败");
     } finally {
       setLoading(false);
     }
-  }, [wsSlug, t]);
+  }, [workspaceSlug]);
 
   useEffect(() => {
-    if (!wsSlug) return;
-    startTransition(() => {
-      void fetchData();
-    });
-  }, [wsSlug, fetchData]);
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh]);
 
-  async function onGenerate() {
-    if (!wsSlug) return;
-    setGenerating(true);
-    try {
-      const key = await createWorkspaceApiKey(wsSlug, {});
-      setKeys((prev) => [key, ...prev]);
-      toast.success(t("apiKeyGenerated"));
-      if (key.full_key) {
-        setRevealedKeys((prev) => new Set(prev).add(key.id));
+  const mcpUrl = useMemo(() => {
+    if (typeof window === "undefined") return "/api/v1/mcp/";
+    const url = new URL("/api/v1/mcp/", window.location.origin);
+    if (
+      url.port === "5173" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+    ) {
+      url.port = "5000";
+    }
+    return url.toString();
+  }, []);
+  const codexInstallCommand =
+    "codex plugin marketplace add <WAVE-cloud 仓库路径>\ncodex /plugins";
+  const tokenEnvTemplate =
+    "WAVE_AGENT_TOKEN=<粘贴刚创建的一次性 Token>";
+
+  function toggleScope(scope: AgentTokenScope) {
+    setScopes((current) => {
+      const next = new Set(current);
+      if (next.has(scope)) {
+        next.delete(scope);
+        if (scope === "agent:write") {
+          next.delete("training:create");
+          next.delete("deployment:create");
+        }
+      } else {
+        next.add(scope);
+        if (scope.endsWith(":create")) next.add("agent:write");
       }
-    } catch {
-      toast.error(t("apiKeyGenerateFailed"));
+      return AGENT_TOKEN_SCOPES.filter((item) => next.has(item));
+    });
+  }
+
+  async function createToken() {
+    if (!workspaceSlug || !label.trim() || !scopes.length) return;
+    setBusy(true);
+    try {
+      const created = await createAgentToken(workspaceSlug, {
+        label: label.trim(),
+        scopes,
+        expires_in_days: expiresInDays,
+      });
+      if (created.token) setOneTimeToken(created.token);
+      await refresh();
+      toast.success("WAVE Agent Token 已创建");
+    } catch (caught: unknown) {
+      toast.error(caught instanceof Error ? caught.message : "创建失败");
     } finally {
-      setGenerating(false);
+      setBusy(false);
     }
   }
 
-  async function onDelete(key: WorkspaceApiKey) {
-    if (!wsSlug) return;
-    if (!confirm(t("apiKeyDeleteConfirm", { name: key.name }))) return;
+  async function rotateToken(item: AgentTokenItem) {
+    if (!workspaceSlug) return;
+    if (
+      !confirm(
+        `轮换“${item.label}”会立即撤销旧 Token。确定继续吗？`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
     try {
-      await deleteWorkspaceApiKey(wsSlug, key.id);
-      setKeys((prev) => prev.filter((k) => k.id !== key.id));
-      toast.success(t("apiKeyDeleted"));
-    } catch {
-      toast.error(t("apiKeyDeleteFailed"));
+      const created = await rotateAgentToken(
+        workspaceSlug,
+        item.id,
+        expiresInDays,
+      );
+      if (created.token) setOneTimeToken(created.token);
+      await refresh();
+      toast.success("Token 已轮换，旧 Token 已撤销");
+    } catch (caught: unknown) {
+      toast.error(caught instanceof Error ? caught.message : "轮换失败");
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function onRegenerate(key: WorkspaceApiKey) {
-    if (!wsSlug) return;
-    if (!confirm(t("apiKeyRegenerateConfirm", { name: key.name }))) return;
+  async function revokeToken(item: AgentTokenItem) {
+    if (!workspaceSlug) return;
+    if (
+      !confirm(
+        `撤销“${item.label}”后，使用该 Token 的外部 Agent 将立即失去访问权限。确定撤销吗？`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
     try {
-      const updated = await regenerateWorkspaceApiKey(wsSlug, key.id);
-      setKeys((prev) => prev.map((k) => (k.id === key.id ? updated : k)));
-      if (updated.full_key) {
-        setRevealedKeys((prev) => new Set(prev).add(updated.id));
-      }
-      toast.success(t("apiKeyRegenerated"));
-    } catch {
-      toast.error(t("apiKeyRegenerateFailed"));
+      await revokeAgentToken(workspaceSlug, item.id);
+      await refresh();
+      toast.success("Token 已撤销");
+    } catch (caught: unknown) {
+      toast.error(caught instanceof Error ? caught.message : "撤销失败");
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function onRename(key: WorkspaceApiKey) {
-    if (!wsSlug) return;
-    const next = window.prompt(t("apiKeyRenamePrompt"), key.name);
-    if (!next?.trim() || next.trim() === key.name) return;
-    try {
-      const updated = await renameWorkspaceApiKey(wsSlug, key.id, next.trim());
-      setKeys((prev) => prev.map((k) => (k.id === key.id ? updated : k)));
-      toast.success(t("apiKeyRenamed"));
-    } catch {
-      toast.error(t("apiKeyRenameFailed"));
-    }
-  }
-
-  function toggleReveal(keyId: string) {
-    setRevealedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(keyId)) next.delete(keyId);
-      else next.add(keyId);
-      return next;
-    });
-  }
-
-  if (!wsSlug) {
+  if (!workspaceSlug) {
     return (
       <div className={settingsPageClass}>
-        <EmptyState title={t("noWorkspaceSelected")} description={t("noWorkspaceSelectedDesc")} />
+        <EmptyState
+          title="未选择工作区"
+          description="请先在左侧选择一个工作区，再管理 WAVE Agent Token。"
+        />
       </div>
     );
   }
 
-  const workspaceId = `${workspaceName.toLowerCase().replace(/\s+/g, "-")}-workspace`;
-
   return (
     <div className={settingsPageClass}>
-      {/* Private API Keys */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">{t("apiKeysPrivateLabel")}</h2>
-          <p
-            className="mt-1 text-sm text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: t("apiKeysPrivateDesc") }}
-          />
+      <section
+        id="mcp-connect"
+        aria-labelledby="mcp-connect-title"
+        className="scroll-mt-6 rounded-xl border border-primary/20 bg-primary/[0.035] p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3
+              id="mcp-connect-title"
+              className="text-base font-semibold text-foreground"
+            >
+              MCP 快速接入
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {`当前工作区：${workspaceName || workspaceSlug}。按顺序完成以下三步，外部 Agent 即可安全访问。`}
+            </p>
+          </div>
+          <Chip
+            color="accent"
+            className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+          >
+            Streamable HTTP
+          </Chip>
         </div>
+
+        <ol className="mt-5 grid gap-3 md:grid-cols-3">
+          {[
+            ["1", "创建 Token", "下方创建一个最小权限 Token，并立即安全保存。"],
+            ["2", "安装客户端", "在 Codex 中添加本地 Marketplace 并选择 WAVE Agent。"],
+            [
+              "3",
+              "配置连接",
+              "在客户端设置 MCP 地址，并通过本地环境变量提供 Token。",
+            ],
+          ].map(([step, title, description]) => (
+            <li
+              key={step}
+              className="rounded-lg border border-border bg-background p-4"
+            >
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                {step}
+              </span>
+              <h4 className="mt-3 text-sm font-medium text-foreground">
+                {title}
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {description}
+              </p>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-lg border border-border bg-background p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-muted-foreground">MCP 地址</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => copy(mcpUrl, "MCP 地址已复制")}
+              >
+                复制 MCP 地址
+              </Button>
+            </div>
+            <code className="mt-3 block break-all text-xs text-foreground">
+              {mcpUrl}
+            </code>
+          </div>
+          <div className="rounded-lg border border-border bg-background p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Codex 安装
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  copy(codexInstallCommand, "Codex 安装命令已复制")
+                }
+              >
+                复制安装命令
+              </Button>
+            </div>
+            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs text-foreground">
+              {codexInstallCommand}
+            </pre>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              本地插件默认连接 localhost:5000；远程部署请在 Codex MCP
+              设置中改为左侧地址。
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 rounded-lg border border-border bg-background p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                客户端本地环境变量
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Token 只保存在客户端本地，不要写入 JSON、Git 或聊天记录。
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                copy(tokenEnvTemplate, "Token 变量模板已复制")
+              }
+            >
+              复制 Token 变量
+            </Button>
+          </div>
+          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs text-foreground">
+            {tokenEnvTemplate}
+          </pre>
+        </div>
+
+        <a
+          href="#create-agent-token"
+          className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          创建接入 Token
+        </a>
+      </section>
+
+      {oneTimeToken && (
+        <section
+          className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+          aria-label="一次性 WAVE Agent Token"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold">请立即保存此 Token</h3>
+              <p className="mt-1 text-xs">
+                关闭后无法再次查看。不要写入 Git、聊天、日志或浏览器调试输出。
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => copy(oneTimeToken, "Token 已复制")}
+            >
+              复制 Token
+            </Button>
+          </div>
+          <code className="mt-3 block break-all rounded bg-background px-3 py-2 text-xs text-foreground">
+            {oneTimeToken}
+          </code>
+          <button
+            type="button"
+            className="mt-3 text-xs underline"
+            onClick={() => setOneTimeToken(null)}
+          >
+            我已安全保存，隐藏 Token
+          </button>
+        </section>
+      )}
+
+      <section
+        id="create-agent-token"
+        className="mt-6 scroll-mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5"
+      >
+        <h3 className="text-sm font-semibold text-foreground">创建新 Token</h3>
+        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_180px]">
+          <label
+            htmlFor="wave-agent-token-label"
+            className="text-xs text-muted-foreground"
+          >
+            名称
+            <Input
+              id="wave-agent-token-label"
+              className="mt-1"
+              aria-label="Token 名称"
+              value={label}
+              maxLength={128}
+              onChange={(event) => setLabel(event.target.value)}
+            />
+          </label>
+          <label className="text-xs text-muted-foreground">
+            有效期
+            <select
+              aria-label="Token 有效期"
+              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+              value={expiresInDays ?? 0}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                setExpiresInDays(value === 0 ? null : value);
+              }}
+            >
+              <option value={7}>7 天</option>
+              <option value={30}>30 天</option>
+              <option value={90}>90 天</option>
+              <option value={365}>365 天</option>
+              <option value={0}>不过期</option>
+            </select>
+          </label>
+        </div>
+        <fieldset className="mt-4">
+          <legend className="text-xs font-medium text-muted-foreground">
+            最小权限作用域
+          </legend>
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {AGENT_TOKEN_SCOPES.map((scope) => (
+              <label
+                key={scope}
+                htmlFor={`wave-agent-scope-${scope}`}
+                className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-background p-3"
+              >
+                <input
+                  id={`wave-agent-scope-${scope}`}
+                  type="checkbox"
+                  aria-label={`${scope}：${SCOPE_LABELS[scope]}`}
+                  className="mt-0.5"
+                  checked={scopes.includes(scope)}
+                  onChange={() => toggleScope(scope)}
+                />
+                <span>
+                  <span className="block font-mono text-xs text-foreground">
+                    {scope}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {SCOPE_LABELS[scope]}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5 shrink-0"
-          disabled={generating}
-          onClick={() => void onGenerate()}
+          className="mt-4"
+          disabled={busy || !label.trim() || !scopes.length}
+          onClick={() => void createToken()}
         >
-          <i className="fa-regular fa-plus" aria-hidden />
-          {generating ? t("apiKeyGenerating") : t("apiKeyGenerate")}
+          创建 Token
         </Button>
-      </div>
+      </section>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--outline-variant)] p-4 mb-6">
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-foreground">
-            <i className="far fa-lock-keyhole mr-1.5" aria-hidden />
-            {t("apiKeysEnterpriseTitle")}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("apiKeysEnterpriseDesc")}
-          </p>
-        </div>
-        <Button type="button" variant="outline" size="sm" className="gap-2 shrink-0">
-          {t("apiKeysTalkToSales")} <i className="far fa-arrow-up-right" aria-hidden />
-        </Button>
-      </div>
-
-      <div className="w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)] mb-6">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="min-w-48">{tc("name")}</TableHead>
-              <TableHead>{t("apiKeyValue")}</TableHead>
-              <TableHead className="w-1" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading
-              ? Array.from({ length: 3 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell><Skeleton className="h-10 w-40" /></TableCell>
-                    <TableCell><Skeleton className="h-10 w-60" /></TableCell>
-                    <TableCell><Skeleton className="h-10 w-20" /></TableCell>
+      <section className="mt-6">
+        <h3 className="text-sm font-semibold text-foreground">现有 Token</h3>
+        <div className="mt-3 overflow-hidden rounded-xl border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>名称与前缀</TableHead>
+                <TableHead>作用域</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead className="text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={4}>
+                    <Skeleton className="h-16 w-full" />
+                  </TableCell>
+                </TableRow>
+              ) : tokens.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4}>
+                    <EmptyState
+                      title="暂无 WAVE Agent Token"
+                      description="创建一个只读 Token，即可连接本地 Codex、Claude Code 或 Cursor。"
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : (
+                tokens.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <p className="text-sm font-medium text-foreground">
+                        {item.label}
+                      </p>
+                      <code className="mt-1 block text-xs text-muted-foreground">
+                        {item.prefix}••••••••
+                      </code>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex max-w-md flex-wrap gap-1">
+                        {item.scopes.map((scope) => (
+                          <Chip
+                            key={scope}
+                            color="muted"
+                            className="rounded-md px-2 py-0.5 font-mono text-[10px]"
+                          >
+                            {scope}
+                          </Chip>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        color={item.active ? "accent" : "muted"}
+                        className={
+                          item.active
+                            ? "rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+                            : "rounded-md px-2 py-0.5 text-[11px]"
+                        }
+                      >
+                        {item.active ? "有效" : "已撤销或过期"}
+                      </Chip>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        到期：{formatDate(item.expires_at)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        最近使用：{formatDate(item.last_used_at, "从未使用")}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy || !item.active}
+                          onClick={() => void rotateToken(item)}
+                        >
+                          轮换
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busy || !item.active}
+                          onClick={() => void revokeToken(item)}
+                        >
+                          撤销
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))
-              : keys.length === 0
-                ? (
-                  <TableRow>
-                    <TableCell colSpan={3}>
-                      <EmptyState
-                            title={t("apiKeyNoKeys")}
-                            description={t("apiKeyNoKeysDesc")}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )
-                    : keys.map((key) => {
-                        const revealed = revealedKeys.has(key.id);
-                        return (
-                          <TableRow key={key.id}>
-                            <TableCell className="min-w-48 py-2 align-top">
-                              <div className="flex flex-col gap-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-medium text-muted-foreground">
-                                    {key.name}
-                                  </span>
-                                  <Chip color="muted" className="gap-1 rounded-md px-2 py-0.5 text-[11px]">
-                                    <i className="far fa-key text-[10px]" aria-hidden />
-                                    {t("apiKeyFullAccess")}
-                                  </Chip>
-                                </div>
-                                <span className="text-xs text-muted-foreground">
-                                  {t("apiKeyCreatedAt", {
-                                    date: formatDate(key.created_at),
-                                    by: key.created_by_name ?? "—",
-                                  })}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center">
-                                <span className="font-mono text-sm text-foreground">
-                                  {revealed && key.full_key
-                                    ? key.full_key
-                                    : `${key.prefix}${"•".repeat(16)}`}
-                                </span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  className="ml-1"
-                                  title={revealed ? t("apiKeyHide") : t("apiKeyShow")}
-                                  aria-label={revealed ? t("apiKeyHide") : t("apiKeyShow")}
-                                  onClick={() => toggleReveal(key.id)}
-                                >
-                                  <i className={revealed ? "fal fa-eye-slash" : "fal fa-eye"} aria-hidden />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  className="ml-1"
-                                  title={tc("copy")}
-                                  aria-label={tc("copy")}
-                                  onClick={() =>
-                                    copyToClipboard(
-                                      key.full_key ?? key.prefix,
-                                      t("apiKeyCopied"),
-                                    )
-                                  }
-                                >
-                                  <i className="fal fa-copy" aria-hidden />
-                                </Button>
-                              </div>
-                            </TableCell>
-                            <TableCell className="w-1 align-top">
-                              <div className="flex items-center justify-end">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  className="mr-1"
-                                  title={tc("rename")}
-                                  aria-label={tc("rename")}
-                                  onClick={() => void onRename(key)}
-                                >
-                                  <i className="far fa-pen-to-square" aria-hidden />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  title={t("apiKeyRegenerate")}
-                                  aria-label={t("apiKeyRegenerate")}
-                                  onClick={() => void onRegenerate(key)}
-                                >
-                                  <i className="fal fa-arrows-spin" aria-hidden />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  className="ml-1"
-                                  title={tc("delete")}
-                                  aria-label={tc("delete")}
-                                  onClick={() => void onDelete(key)}
-                                >
-                                  <i className="fal fa-trash" aria-hidden />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-              </TableBody>
-            </Table>
-          </div>
-
-      {/* Publishable API Key */}
-      <h2 className="text-base font-semibold text-foreground mb-4">{t("apiKeysPublishableLabel")}</h2>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
-        <p
-          className="text-sm text-muted-foreground mb-3"
-          dangerouslySetInnerHTML={{ __html: t("apiKeysPublishableDesc") }}
-        />
-        <div className="flex items-center gap-0">
-          <Input
-            readOnly
-            className="h-10 min-w-0 flex-1 rounded-r-none font-mono text-sm shadow-none"
-            value={`rf_${wsSlug}`}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-l-none border border-l-0 border-[var(--input)] hover:bg-[var(--state-hover)]"
-            title={tc("copy")}
-            aria-label={t("apiKeyCopyPublishable")}
-            onClick={() => copyToClipboard(`rf_${wsSlug}`, t("apiKeyCopied"))}
-          >
-            <i className="fa-regular fa-copy" aria-hidden />
-          </Button>
+              )}
+            </TableBody>
+          </Table>
         </div>
-      </div>
+      </section>
 
-      {/* Workspace ID */}
-      <h2 className="text-base font-semibold text-foreground mb-4">{t("apiKeysWorkspaceIdLabel")}</h2>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <div className="flex items-center gap-0">
-          <Input
-            readOnly
-            className="h-10 min-w-0 flex-1 rounded-r-none font-mono text-sm shadow-none"
-            value={workspaceId}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-l-none border border-l-0 border-[var(--input)] hover:bg-[var(--state-hover)]"
-            title={tc("copy")}
-            aria-label={t("apiKeyCopyWorkspaceId")}
-            onClick={() => copyToClipboard(workspaceId, t("apiKeyCopied"))}
-          >
-            <i className="fa-regular fa-copy" aria-hidden />
-          </Button>
-        </div>
-      </div>
+      <section className="mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5">
+        <h3 className="text-sm font-semibold text-foreground">安全边界</h3>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          MCP 与内置 Agent 使用同一套 Skills、权限和 Tool Gateway。外部
+          Agent 只能创建 Tier 2 proposal；批准和拒绝必须回到 WAVE 页面完成。
+          完整 Token 只显示一次，WAVE 仅保存不可逆摘要。
+        </p>
+      </section>
     </div>
   );
 }

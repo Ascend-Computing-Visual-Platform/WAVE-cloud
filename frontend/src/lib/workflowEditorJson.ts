@@ -10,21 +10,7 @@ import {
 import type { RFNodeData } from "@/types/workflow";
 import type { WorkflowSpec } from "@/types/workspace";
 
-export type WorkflowEditorDocument = WorkflowSpec & {
-  metadata?: {
-    ui?: {
-      nodes?: Record<string, { x: number; y: number }>;
-      edges?: Array<{
-        id: string;
-        source: string;
-        target: string;
-        sourceHandle?: string | null;
-        targetHandle?: string | null;
-      }>;
-      groups?: unknown[];
-    };
-  };
-};
+export type WorkflowEditorDocument = WorkflowSpec;
 
 /** 最小合法工作流 JSON 骨架（失焦且内容为空时恢复） */
 export const MIN_WORKFLOW_JSON = JSON.stringify(
@@ -103,20 +89,31 @@ export function workflowToEditorDocument(
   nodes: Node<RFNodeData>[],
   edges: Edge[],
 ): WorkflowEditorDocument {
+  const persistedNodes = nodes.filter((node) => node.id !== GHOST_NODE_ID);
+  const persistedNodeIds = new Set(persistedNodes.map((node) => node.id));
   return {
     ...workflow,
     metadata: {
       ui: {
         nodes: Object.fromEntries(
-          nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y }]),
+          persistedNodes.map((node) => [
+            node.id,
+            { x: node.position.x, y: node.position.y },
+          ]),
         ),
-        edges: edges.map((e) => ({
-          id: e.id,
-          source: e.source,
-          target: e.target,
-          sourceHandle: e.sourceHandle ?? null,
-          targetHandle: e.targetHandle ?? null,
-        })),
+        edges: edges
+          .filter(
+            (edge) =>
+              persistedNodeIds.has(edge.source)
+              && persistedNodeIds.has(edge.target),
+          )
+          .map((edge) => ({
+            id: edge.id,
+            source: edge.source,
+            target: edge.target,
+            sourceHandle: edge.sourceHandle ?? null,
+            targetHandle: edge.targetHandle ?? null,
+          })),
         groups: [],
       },
     },

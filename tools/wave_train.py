@@ -32,6 +32,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--optimizer", default="adamw")
     parser.add_argument("--lr", type=float, default=0.001)
     parser.add_argument("--export", default="")
+    parser.add_argument(
+        "--disable-amp",
+        action="store_true",
+        help="Disable Ultralytics AMP checks that may download external weights",
+    )
     parser.add_argument("--distill", action="store_true")
     parser.add_argument("--teacher", default="")
     parser.add_argument("--prune", nargs="?", const="magnitude", default="")
@@ -85,7 +90,7 @@ def _can_write(path: Path) -> bool:
     probe = path / ".wave-write-probe"
     try:
         probe.write_text("ok", encoding="utf-8")
-        probe.unlink(missing_ok=True)
+        probe.unlink()
         return True
     except OSError:
         return False
@@ -168,14 +173,24 @@ def normalize_batch(value: str) -> int | float:
         return float(value)
 
 
+def normalize_optimizer(value: str) -> str:
+    name = value.strip()
+    return {
+        "sgd": "SGD",
+        "adam": "Adam",
+        "adamw": "AdamW",
+        "rmsprop": "RMSProp",
+    }.get(name.lower(), name)
+
+
 def normalize_model(model: str) -> str:
     aliases = {
-        "yolo26": "yolo11n.yaml",
-        "yolov26": "yolo11n.yaml",
-        "yolov11": "yolo11n.yaml",
-        "yolo11": "yolo11n.yaml",
-        "yolov8": "yolov8n.yaml",
-        "yolo8": "yolov8n.yaml",
+        "yolo26": "yolo26n.pt",
+        "yolov26": "yolo26n.pt",
+        "yolov11": "yolo11n.pt",
+        "yolo11": "yolo11n.pt",
+        "yolov8": "yolov8n.pt",
+        "yolo8": "yolov8n.pt",
     }
     return aliases.get(model.lower(), model)
 
@@ -211,6 +226,17 @@ def copy_best_artifacts(run_dir: Path, output_dir: Path) -> None:
 
 def export_formats(value: str) -> list[str]:
     return [item.strip().lower() for item in value.split(",") if item.strip()]
+
+
+def exported_paths(value: Any) -> list[Path]:
+    if isinstance(value, (str, Path)):
+        return [Path(value)]
+    if isinstance(value, (list, tuple, set)):
+        paths: list[Path] = []
+        for item in value:
+            paths.extend(exported_paths(item))
+        return paths
+    return []
 
 
 def find_best_weight(output_dir: Path, run_dir: Path) -> Path | None:
@@ -260,8 +286,13 @@ def export_trained_model(weight_path: Path | None, formats: list[str], output_di
             continue
         try:
             exported = YOLO(str(weight_path)).export(format=format_, imgsz=imgsz, device=device)
-            exported_path = Path(str(exported))
-            if exported_path.exists():
+            candidates = exported_paths(exported)
+            suffix = ".onnx" if format_ == "onnx" else ".torchscript"
+            expected = weight_path.with_suffix(suffix)
+            if expected not in candidates:
+                candidates.append(expected)
+            exported_path = next((path for path in candidates if path.is_file()), None)
+            if exported_path is not None:
                 target = output_dir / exported_path.name
                 if exported_path.resolve() != target.resolve():
                     shutil.copy2(exported_path, target)
@@ -271,7 +302,7 @@ def export_trained_model(weight_path: Path | None, formats: list[str], output_di
                     {
                         "format": format_,
                         "status": "failed",
-                        "reason": f"export returned missing path: {exported_path}",
+                        "reason": f"export returned missing paths: {candidates}",
                     }
                 )
         except Exception as exc:  # noqa: BLE001 - keep long training jobs from failing only on optional export
@@ -313,6 +344,30 @@ def compression_summary(args: argparse.Namespace) -> list[dict[str, Any]]:
     return items
 
 
+def training_metrics(result: Any) -> dict[str, Any]:
+    raw = getattr(result, "results_dict", None)
+    if not isinstance(raw, dict):
+        return {"evaluation_split": "validation"}
+
+    aliases = {
+        "metrics/precision(B)": "precision",
+        "metrics/recall(B)": "recall",
+        "metrics/mAP50(B)": "mAP50",
+        "metrics/mAP50-95(B)": "mAP50-95",
+        "fitness": "fitness",
+    }
+    metrics: dict[str, Any] = {"evaluation_split": "validation"}
+    for source, target in aliases.items():
+        value = raw.get(source)
+        if value is None:
+            continue
+        try:
+            metrics[target] = round(float(value), 8)
+        except (TypeError, ValueError):
+            continue
+    return metrics
+
+
 def main() -> int:
     args = parse_args()
     if args.dataset_format.lower() != "yolo":
@@ -348,10 +403,11 @@ def main() -> int:
         "name": args.name,
         "exist_ok": True,
         "seed": args.seed,
-        "optimizer": args.optimizer,
+        "optimizer": normalize_optimizer(args.optimizer),
         "lr0": args.lr,
         "plots": False,
         "verbose": True,
+        "amp": not args.disable_amp,
     }
     if 0 < args.fraction < 1 and not materialized:
         train_kwargs["fraction"] = args.fraction
@@ -360,6 +416,18 @@ def main() -> int:
     result = YOLO(model_name).train(**train_kwargs)
     run_dir = Path(getattr(result, "save_dir", output_dir / args.name))
     copy_best_artifacts(run_dir, output_dir)
+    test_results = training_metrics(result)
+    print(
+        json.dumps(
+            {
+                "type": "metrics",
+                "epoch": args.epochs,
+                **test_results,
+            },
+            ensure_ascii=False,
+        ),
+        flush=True,
+    )
 
     requested_exports = export_formats(args.export)
     exports = export_trained_model(
@@ -382,6 +450,7 @@ def main() -> int:
         "output_dir": str(output_dir),
         "duration_sec": round(time.time() - start, 3),
         "runtime": runtime,
+        "test_results": test_results,
         "exports": exports,
         "compression": compression,
         "artifacts": sorted(p.name for p in output_dir.iterdir() if p.is_file()),

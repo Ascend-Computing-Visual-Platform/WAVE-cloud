@@ -8,7 +8,7 @@ import { projectRouteQueryFromSearch } from "./projectRouteQuery";
 export function useResolveProject(projectSlug: string | undefined) {
   const [search] = useSearchParams();
   const routeQuery = projectRouteQueryFromSearch(search);
-  const workspaceSlug = routeQuery.workspace;
+  const requestedWorkspaceSlug = routeQuery.workspace;
 
   const [project, setProject] = useState<ProjectSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -23,7 +23,7 @@ export function useResolveProject(projectSlug: string | undefined) {
     }
     let cancelled = false;
     setLoading(true);
-    void getProject(projectSlug, workspaceSlug)
+    void getProject(projectSlug, requestedWorkspaceSlug)
       .then((p) => {
         if (!cancelled) setProject(p);
       })
@@ -36,7 +36,8 @@ export function useResolveProject(projectSlug: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [projectSlug, workspaceSlug]);
+  }, [projectSlug, requestedWorkspaceSlug]);
 
+  const workspaceSlug = requestedWorkspaceSlug || project?.workspace_slug;
   return { project, loading, routeQuery, workspaceSlug };
 }

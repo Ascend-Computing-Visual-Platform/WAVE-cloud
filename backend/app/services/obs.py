@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from urllib.parse import urlparse
@@ -12,6 +13,13 @@ _BUCKET_VHOST = re.compile(
     r"^(?P<bucket>[a-z0-9][a-z0-9-]{0,61}[a-z0-9])\.obs\.(?P<region>[a-z0-9-]+)\.myhuaweicloud\.com$",
     re.IGNORECASE,
 )
+
+
+@dataclass(frozen=True)
+class ObsCredentials:
+    access_key: str
+    secret_key: str
+    obs_url: str
 
 
 def parse_obs_url(raw: str) -> tuple[str, str]:
@@ -83,6 +91,8 @@ def storage_uri(storage_key: str) -> str:
 
 def obs_configured() -> bool:
     s = get_settings()
+    if s.wave_local_only:
+        return False
     if not s.obs_enabled or not (s.hw_ak and s.hw_sk and s.obs_url):
         return False
     try:
@@ -95,6 +105,103 @@ def obs_configured() -> bool:
 def _response_status(response: object) -> int | None:
     status = getattr(response, "status", None)
     return status if isinstance(status, int) else None
+
+
+def _signed_url_from_response(response: object) -> str | None:
+    """Handle both mapping-style and body-style OBS SDK responses."""
+    status = _response_status(response)
+    if status is not None and status >= 300:
+        return None
+
+    body = getattr(response, "body", None)
+    for container in (response, body):
+        if container is None:
+            continue
+        for key in ("signedUrl", "url"):
+            if isinstance(container, dict):
+                value = container.get(key)
+            else:
+                value = getattr(container, key, None)
+            if isinstance(value, str) and value:
+                return value
+    return None
+
+
+class UserObsClient:
+    """OBS operations bound to one authenticated application user."""
+
+    def __init__(self, credentials: ObsCredentials | None):
+        self.credentials = credentials
+
+    def configured(self) -> bool:
+        if self.credentials is None:
+            return False
+        try:
+            parse_obs_url(self.credentials.obs_url)
+            return bool(self.credentials.access_key and self.credentials.secret_key)
+        except ValueError:
+            return False
+
+    def _target(self) -> tuple[str, str]:
+        if self.credentials is None:
+            raise RuntimeError("User OBS credentials are not configured")
+        return _obs_target(self.credentials.obs_url.strip())
+
+    def _client(self):
+        if self.credentials is None:
+            raise RuntimeError("User OBS credentials are not configured")
+        from obs import ObsClient  # type: ignore[import-untyped]
+
+        server, _ = self._target()
+        return ObsClient(
+            access_key_id=self.credentials.access_key,
+            secret_access_key=self.credentials.secret_key,
+            server=server,
+        )
+
+    def presign_get_url(
+        self, storage_key: str, expires_seconds: int = 3600
+    ) -> str | None:
+        if not self.configured():
+            return None
+        try:
+            client = self._client()
+        except ImportError:
+            return None
+        _, bucket = self._target()
+        response = client.createSignedUrl(
+            "GET", bucket, storage_key, expires=expires_seconds
+        )
+        return _signed_url_from_response(response)
+
+    def put_object_bytes(
+        self, storage_key: str, data: bytes, content_type: str | None
+    ) -> None:
+        if not self.configured():
+            raise RuntimeError("User OBS credentials are not configured")
+        client = self._client()
+        _, bucket = self._target()
+        headers: dict[str, str] = {}
+        if content_type:
+            headers["Content-Type"] = content_type
+        response = client.putObject(bucket, storage_key, data, headers=headers)
+        if response.status >= 300:
+            raise RuntimeError(
+                "OBS putObject failed: "
+                f"{response.status} {getattr(response, 'errorMessage', '')}"
+            )
+
+    def delete_object(self, storage_key: str) -> bool:
+        if not self.configured():
+            return False
+        try:
+            client = self._client()
+        except ImportError:
+            return False
+        _, bucket = self._target()
+        response = client.deleteObject(bucket, storage_key)
+        status = _response_status(response)
+        return bool(status is not None and (status < 300 or status == 404))
 
 
 def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
@@ -111,10 +218,7 @@ def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None
     )
     bucket = _obs_bucket()
     resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)
-    status = _response_status(resp)
-    if status is not None and status < 300 and isinstance(resp.body, dict):
-        return str(resp.body.get("signedUrl") or resp.body.get("url"))
-    return None
+    return _signed_url_from_response(resp)
 
 
 def presign_put_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
@@ -130,10 +234,7 @@ def presign_put_url(storage_key: str, expires_seconds: int = 3600) -> str | None
     )
     bucket = _obs_bucket()
     resp = client.createSignedUrl("PUT", bucket, storage_key, expires=expires_seconds)
-    status = _response_status(resp)
-    if status is not None and status < 300 and isinstance(resp.body, dict):
-        return str(resp.body.get("signedUrl") or resp.body.get("url"))
-    return None
+    return _signed_url_from_response(resp)
 
 
 def put_object_bytes(storage_key: str, data: bytes, content_type: str | None) -> None:
@@ -281,10 +382,7 @@ def presign_bucket_get_url(
     except (ImportError, RuntimeError):
         return None
     resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)
-    status = _response_status(resp)
-    if status is not None and status < 300 and isinstance(resp.body, dict):
-        return str(resp.body.get("signedUrl") or resp.body.get("url"))
-    return None
+    return _signed_url_from_response(resp)
 
 
 def expires_at_iso(seconds: int) -> str:
