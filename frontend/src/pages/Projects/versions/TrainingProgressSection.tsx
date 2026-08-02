@@ -376,7 +376,7 @@ function GraphsSection({
           </h5>
           {isRunning && (
             <div className="animated flex animate-pulse flex-row items-center gap-2 text-xs text-light-blue-500">
-              <i className="far fa-chart-network" />
+              <i className="far fa-diagram-project" />
               <span className="font-mono">Training...</span>
             </div>
           )}

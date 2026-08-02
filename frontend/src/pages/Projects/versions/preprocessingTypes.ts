@@ -119,7 +119,7 @@ export const PREPROCESSING_STEPS: PreprocessingStepConfig[] = [
   {
     type: "contrast",
     label: "自动对比度",
-    icon: "fa-sun-bright",
+    icon: "fa-sun",
     description:
       "通过 CLAHE 自适应对比度或全局直方图均衡化增强图像明暗层次。对光照不均、对比度偏低的工业现场图像尤为有效，有助于突出缺陷与边缘。当前版本可直接使用。",
     image: "/images/preprocessing/contrast.jpg",
@@ -171,7 +171,7 @@ export const PREPROCESSING_STEPS: PreprocessingStepConfig[] = [
   {
     type: "tile",
     label: "切片",
-    icon: "fa-grid",
+    icon: "fa-table-cells",
     description:
       "将高分辨率大图按固定尺寸与重叠率切分为多个小块，分别参与训练。适合卫星遥感、显微成像等小目标密集场景，可显著提升小目标召回率。需升级至专业版后可用。",
     image: "/images/preprocessing/tile.jpg",
@@ -231,7 +231,7 @@ export const PREPROCESSING_STEPS: PreprocessingStepConfig[] = [
   {
     type: "filter-tags",
     label: "按标签过滤",
-    icon: "fa-filter-list",
+    icon: "fa-filter",
     description:
       "按图片元数据标签进行包含或排除过滤，只保留符合业务条件的样本。适合多产线、多批次混合数据集的场景化训练。需升级至专业版后可用。",
     image: "/images/preprocessing/filter-tags.jpg",

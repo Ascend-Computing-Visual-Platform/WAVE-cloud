@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Scatter } from "@antv/g2plot";
 import { cn } from "@/lib/utils";
 import { resolveCssColor } from "./resolveCssColor";
@@ -41,6 +42,7 @@ export function ScatterChart({
 }: ScatterChartProps) {
   const id = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
+  const { t } = useTranslation("projects");
 
   useEffect(() => {
     const el = containerRef.current;
@@ -123,7 +125,7 @@ export function ScatterChart({
         )}
         style={{ height }}
       >
-        暂无尺寸分布数据
+        {t("charts.noSizeData")}
       </div>
     );
   }
@@ -134,7 +136,7 @@ export function ScatterChart({
       className={cn("w-full overflow-hidden", className)}
       style={{ height }}
       role="img"
-      aria-label="尺寸散点图"
+      aria-label={t("charts.scatterAria")}
     />
   );
 }

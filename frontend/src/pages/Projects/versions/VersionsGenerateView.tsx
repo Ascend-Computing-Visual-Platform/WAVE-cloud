@@ -502,7 +502,7 @@ export function VersionsGenerateView({
                       className="ml-auto gap-2"
                       onClick={() => setRebalanceOpen(true)}
                     >
-                      <i className="far fa-balance-scale-right" aria-hidden />
+                      <i className="far fa-scale-balanced" aria-hidden />
                       {t("versionsPage.rebalance")}
                     </Button>
                   </div>

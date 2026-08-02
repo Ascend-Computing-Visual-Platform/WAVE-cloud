@@ -47,7 +47,7 @@ repos:
       - id: frontend-eslint
         name: eslint (frontend)
         entry: npm --prefix frontend run lint
-        language: node
+        language: system
         pass_filenames: false
         files: ^frontend/
         stages: [pre-commit]

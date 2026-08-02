@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import MDEditor from "@uiw/react-md-editor";
 import "@uiw/react-md-editor/markdown-editor.css";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -12,6 +11,9 @@ import {
 } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { pe } from "../shared/projectM3Classes";
+
+// 懒加载：MDEditor 整包（codemirror + remark + dompurify）约 1MB，仅进入编辑态时下载
+const MDEditor = lazy(() => import("@uiw/react-md-editor"));
 
 function useColorMode(): "light" | "dark" {
   const [mode, setMode] = useState<"light" | "dark">(() =>
@@ -69,13 +71,15 @@ export function AnnotationInstructionsSection({
           className="editAnnotationInstructions mt-2"
           data-color-mode={colorMode}
         >
-          <MDEditor
-            value={draft}
-            onChange={(value) => setDraft(value ?? "")}
-            height={200}
-            preview="edit"
-            visibleDragbar={false}
-          />
+          <Suspense fallback={<div className="h-[200px] animate-pulse rounded bg-muted" />}>
+            <MDEditor
+              value={draft}
+              onChange={(value) => setDraft(value ?? "")}
+              height={200}
+              preview="edit"
+              visibleDragbar={false}
+            />
+          </Suspense>
         </div>
         <div className="mt-2 flex flex-row justify-end gap-2">
           <Button type="button" variant="secondary" size="xs" onClick={handleCancel}>

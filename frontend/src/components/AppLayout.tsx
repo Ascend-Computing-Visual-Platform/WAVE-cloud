@@ -5,7 +5,6 @@ import { PageTransition } from "@/components/ui/motion";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ShellNav } from "@/components/shell/ShellNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
-import { connectSocket, disconnectSocket } from "@/socket/socketClient";
 import {
   pathnameHasSecondarySidebar,
   useShellNavStore,
@@ -60,13 +59,6 @@ export function AppLayout() {
   const settingsPage = mode === "settings";
   const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
   const showShellNav = mode !== "workflowEditor" && !copilotPage && !agentPage;
-
-  useEffect(() => {
-    const s = connectSocket();
-    return () => {
-      if (s) disconnectSocket();
-    };
-  }, []);
 
   useEffect(() => {
     if (!showShellNav) {
