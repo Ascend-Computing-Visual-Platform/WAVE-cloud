@@ -20,7 +20,15 @@ export function ApprovalCard({ action, busy, onApprove, onReject }: Props) {
       <div className="mt-2 text-xs text-muted-foreground">
         工具：<code className="rounded bg-[var(--surface-container-high)] px-1 py-0.5 text-foreground">{action.tool_name}</code>
         <span className="mx-1.5">·</span>
-        风险：<span className="text-amber-600 dark:text-amber-400">{action.risk}</span>
+        风险：<span className="text-amber-600 dark:text-amber-400">
+          Tier {action.risk_tier} · {action.risk}
+        </span>
+        {action.request_source && (
+          <>
+            <span className="mx-1.5">·</span>
+            来源：{action.request_source === "builtin" ? "WAVE 内置 Agent" : action.request_source}
+          </>
+        )}
       </div>
       <ScrollAreaFill className="mt-2 max-h-32 rounded bg-[var(--surface-container-high)]">
         <pre className="p-2 text-xs text-muted-foreground">

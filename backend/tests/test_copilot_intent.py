@@ -1,8 +1,7 @@
-"""Tests for Copilot intent routing and graph helpers."""
+"""Tests for Copilot intent routing and helpers."""
 
 from __future__ import annotations
 
-from app.copilot.graph import _detect_intent_type, _resolve_step_route
 from app.copilot.intent_keywords import parse_workflow_intent
 from app.copilot.nodes.intent import classify_intent
 from app.copilot.nodes.planner import planner_node
@@ -53,18 +52,3 @@ def test_planner_strips_optional_steps() -> None:
 def test_planner_workflow_single_step() -> None:
     result = planner_node({"intent_type": "workflow"})
     assert result["steps"] == ["workflow"]
-
-
-def test_detect_intent_type_routes_chat() -> None:
-    assert _detect_intent_type({"intent_type": "chat"}) == "chat"
-
-
-def test_resolve_step_route_finish_when_done() -> None:
-    assert _resolve_step_route({"steps": ["dataset"], "step_index": 1}) == "finish"
-
-
-def test_resolve_step_route_next_dataset() -> None:
-    assert (
-        _resolve_step_route({"steps": ["dataset", "train"], "step_index": 0})
-        == "dataset"
-    )

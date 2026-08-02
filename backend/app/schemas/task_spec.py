@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -24,7 +25,12 @@ BatchSize = int | Literal["auto"]
 PruneMethod = Literal["structured", "unstructured", "bn_channel", "magnitude"]
 QuantizeMethod = Literal["fp16", "int8_ptq", "int8_qat"]
 QuantizeBackend = Literal["torch", "onnxruntime", "tensorrt", "ascend"]
-ComputeProviderName = Literal["local_docker", "ssh_gpu", "huawei_modelarts"]
+ComputeProviderName = Literal[
+    "local_docker",
+    "local_gpu_agent",
+    "ssh_gpu",
+    "huawei_modelarts",
+]
 ExportFormat = Literal["torchscript", "onnx", "tensorrt", "ascend_om"]
 
 
@@ -151,7 +157,17 @@ class ModelSpec(BaseModel):
         if value is None:
             return None
         stripped = value.strip()
-        return stripped or None
+        if not stripped:
+            return None
+        if not re.fullmatch(
+            r"(?:yolov5[nslmx]u?|yolov8[nslmx]|yolo11[nslmx]|yolo26[nslm])\.pt",
+            stripped,
+            flags=re.IGNORECASE,
+        ):
+            raise ValueError(
+                "checkpoint must be a supported model-market weight filename"
+            )
+        return stripped
 
 
 class TrainConfig(BaseModel):

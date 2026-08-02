@@ -1,3 +1,4 @@
+import { createClientId } from "@/lib/id";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { getApiStoredValueOr, setApiStoredValue, hydrateApiStoredValue } from "@/lib/apiStorage";
 
@@ -41,7 +42,7 @@ export function appendWorkflowVersion(
 ): WorkflowVersionEntry {
   const saved: WorkflowVersionEntry = {
     ...entry,
-    id: crypto.randomUUID(),
+    id: createClientId(),
   };
   const prev = getWorkflowVersions(slug);
   const next = [saved, ...prev].slice(0, 50);

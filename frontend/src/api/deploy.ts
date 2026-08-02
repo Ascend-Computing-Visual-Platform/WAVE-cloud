@@ -125,15 +125,37 @@ export function deploymentEndpointUrl(service: DeploymentService): string {
   return `${window.location.origin}${service.endpoint_path}`;
 }
 
-export async function runInference(file: File, modelId?: string): Promise<{
-  predictions: Array<Record<string, unknown>>;
-  model_id: string;
-}> {
+export type ModelInferenceResult = Omit<DeploymentInferenceResult, "service_id">;
+
+export async function runInference(
+  file: File,
+  modelId?: string,
+  confidenceThreshold = 0.25,
+): Promise<ModelInferenceResult> {
   const form = new FormData();
   form.append("file", file);
   return unwrapApi(
     api.post("/deploy/inference", form, {
-      params: modelId ? { model_id: modelId } : undefined,
+      params: {
+        ...(modelId ? { model_id: modelId } : {}),
+        confidence_threshold: confidenceThreshold,
+      },
+    }),
+  );
+}
+
+export async function runDatasetImageInference(
+  imageId: string,
+  modelId?: string,
+  confidenceThreshold = 0.25,
+): Promise<ModelInferenceResult> {
+  return unwrapApi(
+    api.post("/deploy/inference", undefined, {
+      params: {
+        image_id: imageId,
+        ...(modelId ? { model_id: modelId } : {}),
+        confidence_threshold: confidenceThreshold,
+      },
     }),
   );
 }

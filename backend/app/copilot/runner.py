@@ -71,7 +71,7 @@ async def _execute_approved_tool(
         await emit_job_log(
             job["id"],
             user.id,
-            "[copilot] 任务已创建并标记为本地运行",
+            "[copilot] 任务已创建",
         )
         return {"job": started}
     if tool_name == "start_job":
@@ -144,7 +144,7 @@ def run_message_turn(
     *,
     event_sink: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Run one user message through the graph (or resume if waiting)."""
+    """Run one user message through the LLM agent graph."""
     settings = get_settings()
     if not settings.copilot_enabled:
         raise RuntimeError("Copilot 未启用")
@@ -153,15 +153,12 @@ def run_message_turn(
     if pending:
         raise RuntimeError("会话有待审批操作，请先批准或拒绝")
 
-    pipeline = PipelineConfig.from_json(session.pipeline_config_json)
     initial: CopilotGraphState = {
         "session_id": session.id,
         "user_id": user.id,
         "user_message": content,
         "goal": session.goal_text or content,
-        "pipeline_config": pipeline.model_dump(),
         "job_id": session.job_id,
-        "step_index": 0,
         "events": [],
     }
 
@@ -211,24 +208,35 @@ def _handle_interrupt(
     tool_name = interrupt_val.get("tool_name", "unknown")
     arguments = interrupt_val.get("arguments") or {}
     risk = interrupt_val.get("risk", "high")
-    summary = interrupt_val.get("summary", "需要您的批准")
+    # Use `or` instead of `.get(default)` because the key may be present
+    # with an empty-string value, which .get() won't replace.
+    summary = interrupt_val.get("summary") or f"批准执行 {tool_name}"
+    # Preserve any LLM conversational text emitted before the tool call
+    llm_content = interrupt_val.get("content", "")
 
     pa = sess_service.create_pending_action(
         db, session.id, tool_name, arguments, risk, summary
     )
 
-    ev = {
+    ev: dict[str, Any] = {
         "type": "interrupt",
         "pending_action": sess_service.pending_action_to_dict(pa),
         "summary": summary,
     }
+    # For ask_human, include question/options directly for the frontend card
+    if tool_name == "ask_human":
+        ev["question"] = arguments.get("question") or summary
+        ev["options"] = arguments.get("options") or []
     collected.append(ev)
 
+    # Use the LLM content as the message text if available; otherwise fall
+    # back to the summary so the chat still shows *something*.
+    message_text = llm_content.strip() or summary
     sess_service.add_message(
         db,
         session.id,
         "assistant",
-        {"text": summary, "interrupt": True, "pending_action_id": pa.id},
+        {"text": message_text, "interrupt": True, "pending_action_id": pa.id},
     )
 
     return {
@@ -236,6 +244,67 @@ def _handle_interrupt(
         "events": collected,
         "pending_action": sess_service.pending_action_to_dict(pa),
     }
+
+
+def _generate_summary(result: dict[str, Any]) -> str:
+    """Have the LLM generate a user-facing summary of what the pipeline did."""
+    from app.copilot.llm import invoke_llm_prompt, llm_available
+
+    events = result.get("events") or []
+    cfg = result.get("pipeline_config") or {}
+    intent = result.get("intent_type") or "chat"
+    steps = result.get("steps") or []
+
+    # Collect structured facts from events
+    facts: list[str] = []
+    for ev in events:
+        t = ev.get("type", "")
+        tool = ev.get("tool", "")
+        if t == "plan":
+            facts.append(
+                f"plan: {ev.get('message', '')} (steps: {ev.get('steps', steps)})"
+            )
+        elif t == "tool" and tool:
+            details = {k: v for k, v in ev.items() if k not in ("type", "tool")}
+            facts.append(f"executed {tool}: {details}")
+        elif t == "done":
+            facts.append(f"done: {ev.get('target', ev.get('message', ''))}")
+        elif t == "interrupt":
+            facts.append(f"interrupt: {ev.get('approved', 'pending')}")
+
+    if not facts and not cfg:
+        return ""
+
+    prompt = f"""Summarize in 2-3 concise Chinese sentences what the WAVE platform agent just did for the user.
+
+Intent type: {intent}
+Steps executed: {steps}
+Facts: {facts}
+Pipeline config keys: {list(cfg.keys()) if cfg else 'none'}
+
+Reply only with the summary, no extra text."""
+
+    if llm_available():
+        try:
+            summary = invoke_llm_prompt(prompt)
+            if summary:
+                return summary.strip()
+        except Exception:
+            pass
+
+    # Fallback
+    if intent == "workflow":
+        wf = cfg.get("workflow") or {}
+        action = wf.get("action", "")
+        name = wf.get("name", "")
+        if action == "created":
+            return f"已创建工作流 {name}"
+        if action == "run":
+            return "已执行工作流"
+        return "工作流操作已完成"
+    if steps:
+        return " → ".join(steps)
+    return "操作已完成"
 
 
 def _finalize_run(
@@ -264,16 +333,21 @@ def _finalize_run(
         if ev not in collected:
             collected.append(ev)
 
-    summary = result.get("plan_summary") or "流水线步骤已完成"
-    assistant_text = summary
-    if result.get("error"):
-        assistant_text = f"失败：{result['error']}"
+    summary = result.get("plan_summary") or ""
+    if not summary and result.get("error"):
+        summary = result["error"]
+    # For pipeline/workflow runs, generate a proper LLM summary
+    intent = result.get("intent_type") or ""
+    if intent in ("pipeline", "workflow"):
+        generated = _generate_summary(result)
+        if generated:
+            summary = generated
 
     sess_service.add_message(
-        db, session.id, "assistant", {"text": assistant_text, "events": collected}
+        db, session.id, "assistant", {"text": summary, "events": collected}
     )
 
-    done_ev = {"type": "done", "message": assistant_text, "job_id": session.job_id}
+    done_ev = {"type": "done", "message": summary, "job_id": session.job_id}
     collected.append(done_ev)
 
     return {"status": session.status, "events": collected, "job_id": session.job_id}
@@ -297,7 +371,7 @@ async def run_approval_resume(
             db,
             session.id,
             "assistant",
-            {"text": comment or "已拒绝操作", "rejected": True},
+            {"text": comment or "操作已拒绝", "rejected": True},
         )
         graph = get_compiled_graph()
         config = {"configurable": {"thread_id": session.graph_thread_id}}
@@ -305,7 +379,28 @@ async def run_approval_resume(
             Command(resume={"approved": False, "comment": comment}),
             config=config,
         )
-        return {"status": "failed", "events": [{"type": "done", "message": "已拒绝"}]}
+        return {
+            "status": "failed",
+            "events": [{"type": "done", "message": "操作已拒绝"}],
+        }
+
+    # ask_human: resume the graph with the user's answer
+    if pending.tool_name == "ask_human":
+        set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))
+        graph = get_compiled_graph()
+        config = {"configurable": {"thread_id": session.graph_thread_id}}
+        resume_val = {"answer": comment or ""}
+        try:
+            result = graph.invoke(Command(resume=resume_val), config=config)
+        except Exception as exc:
+            session.status = "failed"
+            db.commit()
+            return {
+                "status": "failed",
+                "events": [{"type": "error", "message": str(exc)}],
+            }
+        db.refresh(session)
+        return _finalize_run(db, session, result, [], "")
 
     # Execute tool then resume graph
     try:
@@ -323,7 +418,11 @@ async def run_approval_resume(
         db.commit()
 
     collected: list[dict[str, Any]] = [
-        {"type": "tool", "tool": pending.tool_name, "message": "已执行批准的操作"}
+        {
+            "type": "tool",
+            "tool": pending.tool_name,
+            "message": f"已执行 {pending.tool_name}",
+        }
     ]
 
     set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))

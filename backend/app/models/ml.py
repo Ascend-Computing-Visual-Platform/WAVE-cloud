@@ -18,6 +18,9 @@ class ModelFile(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    wave_project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id"), nullable=True, index=True
+    )
     filename: Mapped[str] = mapped_column(String(512))
     storage_key: Mapped[str] = mapped_column(String(1024))
     size_bytes: Mapped[int] = mapped_column(Integer, default=0)
@@ -61,6 +64,9 @@ class TrainingJob(Base):
     db_meta_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     wave_project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id"), nullable=True, index=True
+    )
+    wave_version_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
     )
     team_id: Mapped[int | None] = mapped_column(
         ForeignKey("teams.id"), nullable=True, index=True

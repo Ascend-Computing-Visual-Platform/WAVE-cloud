@@ -16,6 +16,7 @@ import httpx
 from PIL import Image, UnidentifiedImageError
 
 from app.db_models import DeploymentApiKey, ModelFile
+from app.config import get_settings
 from app.services import obs as obs_service
 from app.storage_local import local_path_for_key
 
@@ -76,25 +77,63 @@ def _materialize_model(model: ModelFile) -> Path:
             "Online deployment supports ONNX models only. Export the trained "
             "weights to .onnx and upload that file first."
         )
-    path = local_path_for_key(model.storage_key)
+    settings = get_settings()
+    if settings.wave_local_only and model.storage_key.startswith(("obs://", "oss://")):
+        raise DeploymentRuntimeError("WAVE-client 仅允许部署保存在本机的模型文件")
+    if model.storage_key.startswith("obs://"):
+        raw = model.storage_key.removeprefix("obs://")
+        bucket, separator, key = raw.partition("/")
+        if not separator or not bucket or not key:
+            raise DeploymentRuntimeError("Invalid OBS model artifact URI")
+        cache_name = (
+            hashlib.sha256(model.storage_key.encode("utf-8")).hexdigest()[:20]
+            + "-"
+            + Path(key).name
+        )
+        path = Path(settings.data_dir).resolve() / "model-cache" / cache_name
+        url = obs_service.presign_bucket_get_url(
+            bucket,
+            key,
+            900,
+            region=settings.hw_region,
+        )
+    elif model.storage_key.startswith("oss://"):
+        from app.services.aliyun_project_training import (
+            presign_aliyun_oss_get_url,
+        )
+
+        key = model.storage_key.rstrip("/").rsplit("/", 1)[-1]
+        cache_name = (
+            hashlib.sha256(model.storage_key.encode("utf-8")).hexdigest()[:20]
+            + "-"
+            + key
+        )
+        path = Path(settings.data_dir).resolve() / "model-cache" / cache_name
+        url = presign_aliyun_oss_get_url(model.storage_key, 900)
+    else:
+        path = local_path_for_key(model.storage_key)
+        url = obs_service.presign_get_url(model.storage_key, 900)
     if path.is_file():
         return path
-    url = obs_service.presign_get_url(model.storage_key, 900)
+    if settings.wave_local_only:
+        raise DeploymentRuntimeError("本机模型文件不存在，已拒绝联网下载")
     if not url:
         raise DeploymentRuntimeError(
-            "Model file is unavailable in local storage or OBS"
+            "Model file is unavailable in local or configured cloud storage"
         )
     path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_name(f"{path.name}.{secrets.token_hex(8)}.part")
     try:
         with httpx.stream("GET", url, timeout=120.0) as response:
             response.raise_for_status()
-            with path.open("wb") as output:
+            with temporary_path.open("wb") as output:
                 for chunk in response.iter_bytes():
                     output.write(chunk)
+        temporary_path.replace(path)
     except (httpx.HTTPError, OSError) as exc:
-        path.unlink(missing_ok=True)
+        temporary_path.unlink(missing_ok=True)
         raise DeploymentRuntimeError(
-            f"Failed to download model from OBS: {exc}"
+            f"Failed to download model from cloud storage: {exc}"
         ) from exc
     return path
 
@@ -122,18 +161,47 @@ def _load_session(model: ModelFile) -> Any:
         return session
 
 
+def validate_onnx_model(model: ModelFile) -> dict[str, Any]:
+    """Materialize and load the exact model through the production CPU runtime."""
+
+    session = _load_session(model)
+
+    def tensor_info(value: Any) -> dict[str, Any]:
+        return {
+            "name": str(value.name),
+            "shape": [
+                (
+                    dimension
+                    if dimension is None or isinstance(dimension, (int, str))
+                    else str(dimension)
+                )
+                for dimension in value.shape
+            ],
+            "type": str(value.type),
+        }
+
+    return {
+        "runtime": "onnxruntime-cpu",
+        "inputs": [tensor_info(value) for value in session.get_inputs()[:20]],
+        "outputs": [tensor_info(value) for value in session.get_outputs()[:20]],
+    }
+
+
 def check_model_health(model: ModelFile) -> ModelHealth:
     started = time.perf_counter()
     session = _load_session(model)
-    model_path = local_path_for_key(model.storage_key)
-    input_shape = list(session.get_inputs()[0].shape)
-    output_shapes = [list(output.shape) for output in session.get_outputs()]
+    model_path = _materialize_model(model)
+    is_cloud_uri = model.storage_key.startswith(("obs://", "oss://"))
     return ModelHealth(
         ready=True,
         runtime="onnxruntime-cpu",
-        input_shape=input_shape,
-        output_shapes=output_shapes,
-        storage="local" if model_path.is_file() else "obs",
+        input_shape=list(session.get_inputs()[0].shape),
+        output_shapes=[list(output.shape) for output in session.get_outputs()],
+        storage=(
+            "cloud-cache"
+            if is_cloud_uri
+            else ("local" if model_path.is_file() else "cloud")
+        ),
         latency_ms=round((time.perf_counter() - started) * 1000, 2),
     )
 
@@ -329,12 +397,21 @@ def _parse_output(
     squeezed = np.squeeze(array)
     if squeezed.ndim == 1:
         names = _class_names(session)
-        top = np.argsort(squeezed)[::-1][:5]
+        scores = squeezed.astype(np.float64)
+        if (
+            np.any(scores < 0)
+            or np.any(scores > 1)
+            or not np.isclose(scores.sum(), 1.0, atol=1e-3)
+        ):
+            shifted = scores - np.max(scores)
+            exponentials = np.exp(shifted)
+            scores = exponentials / np.maximum(exponentials.sum(), 1e-12)
+        top = np.argsort(scores)[::-1][:5]
         return [
             {
                 "class_id": int(index),
                 "class_name": names.get(int(index), f"class_{int(index)}"),
-                "confidence": round(float(squeezed[index]), 6),
+                "confidence": round(float(scores[index]), 6),
                 "bbox": None,
             }
             for index in top

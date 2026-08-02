@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { runInference } from "@/api/deploy";
 import { validateWorkflow } from "@/api/workflow";
+import { runSavedWorkflow } from "@/api/workflows";
 import { workflowSpecToValidateBody } from "@/lib/workflowRunBody";
 import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
 
@@ -16,6 +18,7 @@ export type WorkflowRunMediaTab = (typeof WORKFLOW_RUN_MEDIA_TABS)[number]["id"]
 
 export function useWorkflowRun() {
   const { t } = useTranslation("workflows");
+  const { urlSlug } = useParams<{ urlSlug: string }>();
   const [tab, setTab] = useState<WorkflowRunMediaTab>("file");
   const [debugMode, setDebugMode] = useState(false);
   const [url, setUrl] = useState("");
@@ -63,12 +66,14 @@ export function useWorkflowRun() {
   };
 
   const handleRun = async () => {
-    if (!selectedFile && !previewUrl && !url.trim()) {
+    const body = workflowSpecToValidateBody(getWorkflowSnapshot());
+    const usesProjectDataset = body.nodes.some(
+      (node) => node.type === "wave/dataset_import@v1",
+    );
+    if (!usesProjectDataset && !selectedFile && !previewUrl && !url.trim()) {
       toast.error(t("toast.uploadFirst"));
       return;
     }
-
-    const body = workflowSpecToValidateBody(getWorkflowSnapshot());
 
     setRunning(true);
     try {
@@ -84,7 +89,25 @@ export function useWorkflowRun() {
       if (debugMode) {
         toast.info(t("toast.debugModeHint"));
       }
-      if (selectedFile) {
+      if (usesProjectDataset) {
+        if (!urlSlug || urlSlug === "custom-workflow") {
+          toast.error("????????????????");
+          return;
+        }
+        const result = await runSavedWorkflow(urlSlug);
+        setLastResult([result.final_outputs]);
+        if (result.status === "failed") {
+          const error = result.steps.find((step) => step.status === "failed")?.error;
+          toast.error(error || t("toast.runFailed"));
+          return;
+        }
+        const annotations = result.final_outputs.annotations;
+        const created =
+          annotations && typeof annotations === "object" && "created" in annotations
+            ? Number(annotations.created)
+            : 0;
+        toast.success(`??? ${created} ??????`);
+      } else if (selectedFile) {
         const res = await runInference(selectedFile);
         setLastResult(res.predictions);
         toast.success(t("toast.runComplete", { count: res.predictions.length }));

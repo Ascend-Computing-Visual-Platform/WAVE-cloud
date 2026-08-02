@@ -1,20 +1,26 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import json
 from urllib.parse import parse_qs, urlparse
 
-from app.services import oauth_github, oauth_huawei_consumer, oauth_wechat
+import httpx
+
+from app.config import Settings
+from app.services import oauth_flow, oauth_github, oauth_huawei_consumer, oauth_wechat
 
 
 class _FakeResponse:
     def __init__(
-        self, status_code: int = 200, data: object = None, text: str = ""
+        self,
+        status_code: int = 200,
+        data: object = None,
+        text: str = "",
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.status_code = status_code
         self._data = data
         self.text = text
+        self.headers = headers or {}
 
     def json(self) -> object:
         if isinstance(self._data, Exception):
@@ -112,23 +118,146 @@ def test_huawei_exchange_code_http_error() -> None:
 
 
 def test_huawei_fetch_user_info_returns_none_for_nsp_status_error() -> None:
-    client = _FakeClient(_FakeResponse(data={"NSP_STATUS": 5}))
+    client = _FakeClient(
+        _FakeResponse(data={"error": "fail"}, headers={"NSP_STATUS": "5"})
+    )
     info = asyncio.run(oauth_huawei_consumer.fetch_user_info(client, "token"))
     assert info is None
 
 
-def test_huawei_decode_id_token_simple_invalid_format() -> None:
-    payload = asyncio.run(oauth_huawei_consumer.decode_id_token_simple("not.jwt"))
-    assert payload is None
+def test_huawei_fetch_user_info_uses_current_server_contract() -> None:
+    response = _FakeResponse(data={"openID": "hw-open", "displayName": "User"})
+    client = _FakeClient(response)
+    info = asyncio.run(oauth_huawei_consumer.fetch_user_info(client, "token"))
+    assert info == {"openID": "hw-open", "displayName": "User"}
 
 
-def test_huawei_decode_id_token_simple_valid_payload() -> None:
-    header = base64.urlsafe_b64encode(b'{"alg":"none"}').decode().rstrip("=")
-    body = (
-        base64.urlsafe_b64encode(json.dumps({"sub": "u1"}).encode())
-        .decode()
-        .rstrip("=")
+def test_github_identity_exchange_uses_pkce_and_verified_primary_email() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == oauth_github.GITHUB_TOKEN_URL:
+            form = parse_qs(request.content.decode())
+            assert form["code_verifier"] == ["pkce-verifier"]
+            assert form["redirect_uri"] == ["https://api.example/oauth/github"]
+            return httpx.Response(200, json={"access_token": "github-token"})
+        if str(request.url) == oauth_github.GITHUB_USERINFO_URL:
+            assert request.headers["Authorization"] == "Bearer github-token"
+            return httpx.Response(
+                200,
+                json={
+                    "id": 42,
+                    "login": "octocat",
+                    "name": "Octo Cat",
+                    "avatar_url": "https://avatars.example/42.png",
+                },
+            )
+        if str(request.url) == "https://api.github.com/user/emails":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "email": "octo@example.com",
+                        "primary": True,
+                        "verified": True,
+                    }
+                ],
+            )
+        raise AssertionError(f"unexpected GitHub request: {request.url}")
+
+    settings = Settings(
+        github_client_id="github-id",
+        github_client_secret="github-secret",
+        github_redirect_uri="https://api.example/oauth/github",
     )
-    token = f"{header}.{body}.sig"
-    payload = asyncio.run(oauth_huawei_consumer.decode_id_token_simple(token))
-    assert payload == {"sub": "u1"}
+
+    async def run() -> oauth_flow.OAuthIdentity:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await oauth_flow.exchange_provider_identity(
+                client, settings, "github", "github-code", "pkce-verifier"
+            )
+
+    identity = asyncio.run(run())
+    assert identity.provider_user_id == "42"
+    assert identity.display_name == "Octo Cat"
+    assert identity.email == "octo@example.com"
+
+
+def test_wechat_identity_exchange_uses_unionid_when_available() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/sns/oauth2/access_token":
+            assert request.url.params["secret"] == "wechat-secret"
+            assert request.url.params["code"] == "wechat-code"
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "wechat-token",
+                    "openid": "wechat-openid",
+                    "unionid": "wechat-unionid",
+                },
+            )
+        if request.url.path == "/sns/userinfo":
+            assert request.url.params["openid"] == "wechat-openid"
+            return httpx.Response(
+                200,
+                json={"nickname": "微信用户", "headimgurl": "https://wx.example/a.png"},
+            )
+        raise AssertionError(f"unexpected WeChat request: {request.url}")
+
+    settings = Settings(
+        wechat_app_id="wechat-id",
+        wechat_app_secret="wechat-secret",
+        wechat_redirect_uri="https://api.example/oauth/wechat",
+    )
+
+    async def run() -> oauth_flow.OAuthIdentity:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await oauth_flow.exchange_provider_identity(
+                client, settings, "wechat", "wechat-code"
+            )
+
+    identity = asyncio.run(run())
+    assert identity.provider_user_id == "wechat-unionid"
+    assert identity.display_name == "微信用户"
+    assert identity.email is None
+
+
+def test_huawei_identity_exchange_uses_server_userinfo_not_id_token_payload() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == oauth_huawei_consumer.HUAWEI_TOKEN_URL:
+            form = parse_qs(request.content.decode())
+            assert form["client_secret"] == ["huawei-secret"]
+            assert form["redirect_uri"] == ["https://api.example/oauth/huawei"]
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "huawei-token",
+                    "id_token": "untrusted.payload.must.not.be.decoded",
+                },
+            )
+        if str(request.url) == oauth_huawei_consumer.HUAWEI_USERINFO_URL:
+            form = parse_qs(request.content.decode())
+            assert form["access_token"] == ["huawei-token"]
+            return httpx.Response(
+                200,
+                json={
+                    "openID": "huawei-openid",
+                    "unionID": "huawei-unionid",
+                    "displayName": "华为用户",
+                },
+            )
+        raise AssertionError(f"unexpected Huawei request: {request.url}")
+
+    settings = Settings(
+        huawei_consumer_client_id="huawei-id",
+        huawei_consumer_client_secret="huawei-secret",
+        huawei_consumer_redirect_uri="https://api.example/oauth/huawei",
+    )
+
+    async def run() -> oauth_flow.OAuthIdentity:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await oauth_flow.exchange_provider_identity(
+                client, settings, "huawei-consumer", "huawei-code"
+            )
+
+    identity = asyncio.run(run())
+    assert identity.provider_user_id == "huawei-unionid"
+    assert identity.display_name == "华为用户"

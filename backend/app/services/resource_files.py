@@ -6,11 +6,20 @@ from sqlalchemy.orm import Session
 
 from app.db_models import ResourceFile, User
 from app.services import obs as obs_service
+from app.services.obs import UserObsClient
+from app.services.user_cloud_credentials import get_user_obs_credentials
 from app.storage_local import delete_local_file, local_path_for_key
 
 
-def storage_backend() -> str:
-    return "obs" if obs_service.obs_configured() else "local"
+def _user_obs_client(db: Session, owner: User | None) -> UserObsClient:
+    credentials = get_user_obs_credentials(db, owner) if owner is not None else None
+    return UserObsClient(credentials)
+
+
+def storage_backend(db: Session, owner: User) -> str:
+    if _user_obs_client(db, owner).configured() or obs_service.obs_configured():
+        return "obs"
+    return "local"
 
 
 def record_resource_file(
@@ -23,12 +32,13 @@ def record_resource_file(
     filename: str | None = None,
     content_type: str | None = None,
     size_bytes: int = 0,
+    storage_backend_override: str | None = None,
 ) -> ResourceFile:
     row = ResourceFile(
         owner_id=owner.id,
         resource_type=resource_type,
         resource_id=resource_id,
-        storage_backend=storage_backend(),
+        storage_backend=storage_backend_override or storage_backend(db, owner),
         storage_key=storage_key,
         filename=filename,
         content_type=content_type,
@@ -55,8 +65,16 @@ def list_resource_files(
     )
 
 
-def delete_storage_key(storage_key: str, backend: str) -> bool:
+def delete_storage_key(
+    db: Session,
+    owner: User | None,
+    storage_key: str,
+    backend: str,
+) -> bool:
     if backend == "obs":
+        client = _user_obs_client(db, owner)
+        if client.configured():
+            return client.delete_object(storage_key)
         return obs_service.delete_object(storage_key)
     try:
         return delete_local_file(storage_key)
@@ -64,23 +82,43 @@ def delete_storage_key(storage_key: str, backend: str) -> bool:
         return False
 
 
-def read_storage_key(storage_key: str, backend: str | None = None) -> bytes:
-    resolved_backend = backend or storage_backend()
+def read_storage_key(
+    db: Session,
+    owner: User | None,
+    storage_key: str,
+    backend: str | None = None,
+) -> bytes:
+    """Read a resource through its owning user's configured storage backend."""
+    resolved_backend = backend
+    if not resolved_backend:
+        resolved_backend = (
+            storage_backend(db, owner)
+            if owner is not None
+            else ("obs" if obs_service.obs_configured() else "local")
+        )
     if resolved_backend == "obs":
-        url = obs_service.presign_get_url(storage_key, 600)
+        client = _user_obs_client(db, owner)
+        url = (
+            client.presign_get_url(storage_key, 900)
+            if client.configured()
+            else obs_service.presign_get_url(storage_key, 900)
+        )
         if not url:
-            raise FileNotFoundError(f"OBS object is unavailable: {storage_key}")
-        response = httpx.get(url, timeout=60.0)
+            raise FileNotFoundError(
+                f"OBS object is unavailable for storage key: {storage_key}"
+            )
+        response = httpx.get(url, timeout=120.0)
         response.raise_for_status()
         return response.content
     path = local_path_for_key(storage_key)
     if not path.is_file():
-        raise FileNotFoundError(f"Local object is unavailable: {storage_key}")
+        raise FileNotFoundError(f"Local file is unavailable: {storage_key}")
     return path.read_bytes()
 
 
 def delete_resource_file_row(db: Session, row: ResourceFile) -> bool:
-    deleted = delete_storage_key(row.storage_key, row.storage_backend)
+    owner = db.get(User, row.owner_id)
+    deleted = delete_storage_key(db, owner, row.storage_key, row.storage_backend)
     db.delete(row)
     return deleted
 

@@ -2,13 +2,16 @@
 import { mockJobs, mockMigrate } from "@/mocks/mockApi";
 import type { ApiEnvelope, JobItem } from "@/types/api";
 
-export async function listJobs(): Promise<JobItem[]> {
+export async function listJobs(params?: {
+  project_id?: number;
+  version_id?: string;
+}): Promise<JobItem[]> {
   if (isMockEnabled()) {
     const res = await mockJobs();
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs"));
+  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs", { params }));
 }
 
 export async function getJob(jobId: string): Promise<JobItem> {
@@ -20,6 +23,49 @@ export async function getJob(jobId: string): Promise<JobItem> {
     return found;
   }
   return unwrapApi(api.get<ApiEnvelope<JobItem>>(`/jobs/${jobId}`));
+}
+
+export type TrainingAgentStatus = {
+  provider: "local_gpu_agent";
+  configured: boolean;
+  online: boolean;
+  runner_id: string | null;
+  last_seen: string | null;
+  age_seconds: number | null;
+};
+
+export async function getTrainingAgentStatus(): Promise<TrainingAgentStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<TrainingAgentStatus>>("/jobs/agent/status"),
+  );
+}
+
+export type TrainingArtifact = {
+  name: string;
+  kind: string;
+  storage_key?: string;
+  size_bytes?: number;
+};
+
+export type TrainingJobResult = {
+  job: JobItem;
+  status: JobItem["status"];
+  test_results: Record<string, unknown>;
+  artifacts: TrainingArtifact[];
+  output_model: {
+    id: string;
+    filename: string;
+    size_bytes: number;
+    wave_project_id?: number | null;
+    created_at?: string | null;
+  } | null;
+  deployment_ready: boolean;
+};
+
+export async function getJobResult(jobId: string): Promise<TrainingJobResult> {
+  return unwrapApi(
+    api.get<ApiEnvelope<TrainingJobResult>>(`/jobs/${jobId}/result`),
+  );
 }
 
 export async function createJob(body: {

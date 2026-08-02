@@ -2,6 +2,7 @@
 
 from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
+from app.models.cloud_credential import UserCloudCredential
 from app.models.compute import (
     BillingAccount,
     BillingLedger,
@@ -33,7 +34,8 @@ from app.models.project import (
 from app.models.resource_file import ResourceFile
 from app.models.system import SystemLog, UserPreference
 from app.models.team import Team, TeamMember, TeamProjectPermission
-from app.models.user import OAuthAccount, User
+from app.models.user import OAuthAccount, OAuthLoginFlow, User
+from app.models.vela import AgentAuditEvent, AgentToken, AgentTurnTrace
 from app.models.workflow import SavedWorkflow
 from app.models.workspace import (
     CustomRole,
@@ -49,7 +51,10 @@ from app.models.workspace import (
 __all__ = [
     "_uuid",
     "AgentActionProposal",
+    "AgentAuditEvent",
     "AgentSession",
+    "AgentToken",
+    "AgentTurnTrace",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",
@@ -73,6 +78,7 @@ __all__ = [
     "MarketplaceSave",
     "ModelFile",
     "OAuthAccount",
+    "OAuthLoginFlow",
     "Project",
     "ProjectCollaborator",
     "ProjectFolder",
@@ -87,6 +93,7 @@ __all__ = [
     "TeamProjectPermission",
     "TrainingJob",
     "User",
+    "UserCloudCredential",
     "UserPreference",
     "Workspace",
     "WorkspaceInvite",

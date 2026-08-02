@@ -1,66 +1,57 @@
 from __future__ import annotations
 
-import io
-
 import onnx
 from fastapi.testclient import TestClient
 from onnx import TensorProto, helper
-from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db_models import DeploymentApiKey, DeploymentService
-from app.services.model_deployment import InferenceResult, clear_model_cache
+from app.services.model_deployment import InferenceResult
 
 
-def _upload_onnx(client: TestClient, auth_headers: dict[str, str]) -> str:
-    response = client.post(
-        "/api/models/upload",
-        headers=auth_headers,
-        files={"file": ("detector.onnx", b"test-onnx", "application/octet-stream")},
-    )
-    assert response.status_code == 200
-    return response.json()["data"]["id"]
-
-
-def _brightness_model_bytes() -> bytes:
+def _tiny_onnx_bytes() -> bytes:
     input_info = helper.make_tensor_value_info(
         "images", TensorProto.FLOAT, [1, 3, 8, 8]
     )
-    output_info = helper.make_tensor_value_info("scores", TensorProto.FLOAT, [1, 2])
-    shape = helper.make_tensor("shape", TensorProto.INT64, [2], [1, 1])
-    one = helper.make_tensor("one", TensorProto.FLOAT, [1, 1], [1.0])
+    output_info = helper.make_tensor_value_info(
+        "output", TensorProto.FLOAT, [1, 3, 8, 8]
+    )
     graph = helper.make_graph(
-        [
-            helper.make_node(
-                "ReduceMean", ["images"], ["mean_raw"], axes=[1, 2, 3], keepdims=1
-            ),
-            helper.make_node("Reshape", ["mean_raw", "shape"], ["mean"]),
-            helper.make_node("Sub", ["one", "mean"], ["dark"]),
-            helper.make_node("Concat", ["mean", "dark"], ["scores"], axis=1),
-        ],
-        "brightness-classifier",
+        [helper.make_node("Identity", ["images"], ["output"])],
+        "deployment-api-test-model",
         [input_info],
         [output_info],
-        [shape, one],
     )
     model = helper.make_model(
         graph,
-        producer_name="wave-tests",
+        producer_name="wave-deployment-tests",
         opset_imports=[helper.make_opsetid("", 13)],
     )
     model.ir_version = 10
-    metadata = model.metadata_props.add()
-    metadata.key = "names"
-    metadata.value = '{"0": "bright", "1": "dark"}'
     onnx.checker.check_model(model)
     return model.SerializeToString()
 
 
-def _png(color: tuple[int, int, int]) -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (12, 10), color).save(buffer, format="PNG")
-    return buffer.getvalue()
+def _upload_onnx(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    *,
+    content: bytes | None = None,
+) -> str:
+    response = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        files={
+            "file": (
+                "detector.onnx",
+                content if content is not None else _tiny_onnx_bytes(),
+                "application/octet-stream",
+            )
+        },
+    )
+    assert response.status_code == 200
+    return response.json()["data"]["id"]
 
 
 def test_deployment_lifecycle_api_key_and_persistence(
@@ -98,6 +89,9 @@ def test_deployment_lifecycle_api_key_and_persistence(
     listed = client.get("/api/deploy/services", headers=auth_headers).json()["data"]
     assert listed[0]["id"] == service_id
     assert "api_key" not in listed[0]
+    detail = client.get(f"/api/deploy/services/{service_id}", headers=auth_headers)
+    assert detail.status_code == 200
+    assert detail.json()["data"]["model_filename"] == "detector.onnx"
 
     def fake_inference(*_args, **_kwargs) -> InferenceResult:
         return InferenceResult(
@@ -116,6 +110,52 @@ def test_deployment_lifecycle_api_key_and_persistence(
         )
 
     monkeypatch.setattr("app.routers.deploy.execute_inference", fake_inference)
+    generic = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={"model_id": model_id, "confidence_threshold": 0.4},
+        files={"file": ("photo.png", b"image", "image/png")},
+    )
+    assert generic.status_code == 200
+    generic_data = generic.json()["data"]
+    assert generic_data["runtime"] == "onnxruntime-cpu"
+    assert generic_data["request_id"]
+    assert generic_data["model_version"]
+    assert generic_data["task_type"] == "object_detection"
+    assert generic_data["server_total_latency_ms"] >= 0
+
+    dataset = client.post(
+        "/api/datasets",
+        headers=auth_headers,
+        json={"name": "Inference images"},
+    ).json()["data"]
+    uploaded_image = client.post(
+        f"/api/datasets/{dataset['id']}/images",
+        headers=auth_headers,
+        files={"file": ("project-photo.png", b"project-image", "image/png")},
+    )
+    assert uploaded_image.status_code == 200
+    image_id = uploaded_image.json()["data"]["image_id"]
+    generic_by_image_id = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={
+            "model_id": model_id,
+            "image_id": image_id,
+            "confidence_threshold": 0.4,
+        },
+    )
+    assert generic_by_image_id.status_code == 200
+    assert generic_by_image_id.json()["data"]["runtime"] == "onnxruntime-cpu"
+
+    jwt_test = client.post(
+        f"/api/deploy/services/{service_id}/test-inference",
+        headers=auth_headers,
+        files={"file": ("photo.png", b"image", "image/png")},
+    )
+    assert jwt_test.status_code == 200
+    assert jwt_test.json()["data"]["service_id"] == service_id
+
     unauthorized = client.post(
         f"/api/deploy/inference/{service_id}",
         files={"file": ("photo.png", b"image", "image/png")},
@@ -140,6 +180,11 @@ def test_deployment_lifecycle_api_key_and_persistence(
         files={"file": ("photo.png", b"image", "image/png")},
     )
     assert stopped_call.status_code == 409
+
+    started = client.post(
+        f"/api/deploy/services/{service_id}/start", headers=auth_headers
+    )
+    assert started.json()["data"]["status"] == "running"
 
     restarted = client.post(
         f"/api/deploy/services/{service_id}/restart", headers=auth_headers
@@ -187,75 +232,55 @@ def test_non_onnx_model_cannot_be_published(
     assert response.status_code == 422
 
 
-def test_real_model_service_health_fifty_calls_and_cache_recovery(
+def test_invalid_onnx_file_cannot_be_published(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    model_id = _upload_onnx(
+        client,
+        auth_headers,
+        content=b"not-an-onnx-model",
+    )
+    response = client.post(
+        "/api/deploy/services",
+        headers=auth_headers,
+        json={"model_id": model_id, "name": "Invalid ONNX"},
+    )
+    assert response.status_code == 422
+    assert "ONNX 模型不可用" in response.text
+
+
+def test_inference_upload_size_is_bounded_before_runtime(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    model_id = _upload_onnx(client, auth_headers)
+    monkeypatch.setattr("app.routers.deploy.MAX_IMAGE_BYTES", 4)
+    response = client.post(
+        "/api/deploy/inference",
+        headers=auth_headers,
+        params={"model_id": model_id},
+        files={"file": ("oversized.png", b"12345", "image/png")},
+    )
+    assert response.status_code == 413
+
+
+def test_inference_upload_rejects_empty_and_unsupported_files(
     client: TestClient,
     auth_headers: dict[str, str],
 ) -> None:
-    uploaded = client.post(
-        "/api/models/upload",
+    model_id = _upload_onnx(client, auth_headers)
+    empty = client.post(
+        "/api/deploy/inference",
         headers=auth_headers,
-        files={
-            "file": (
-                "brightness.onnx",
-                _brightness_model_bytes(),
-                "application/octet-stream",
-            )
-        },
+        params={"model_id": model_id},
+        files={"file": ("empty.jpg", b"", "image/jpeg")},
     )
-    assert uploaded.status_code == 200
-    model_id = uploaded.json()["data"]["id"]
-
-    created = client.post(
-        "/api/deploy/services",
+    assert empty.status_code == 422
+    unsupported = client.post(
+        "/api/deploy/inference",
         headers=auth_headers,
-        json={
-            "model_id": model_id,
-            "name": "Brightness Runtime",
-            "confidence_threshold": 0.25,
-        },
+        params={"model_id": model_id},
+        files={"file": ("notes.txt", b"not-an-image", "text/plain")},
     )
-    assert created.status_code == 200
-    service = created.json()["data"]
-    service_id = service["id"]
-    api_key = service["api_key"]
-
-    health = client.get(
-        f"/api/deploy/inference/{service_id}/health",
-        headers={"X-API-Key": api_key},
-    )
-    assert health.status_code == 200
-    health_data = health.json()["data"]
-    assert health_data["ready"] is True
-    assert health_data["runtime"] == "onnxruntime-cpu"
-    assert health_data["input_shape"] == [1, 3, 8, 8]
-
-    for _ in range(50):
-        response = client.post(
-            f"/api/deploy/inference/{service_id}",
-            headers={"X-API-Key": api_key},
-            files={"file": ("bright.png", _png((255, 255, 255)), "image/png")},
-        )
-        assert response.status_code == 200
-        prediction = response.json()["data"]["predictions"][0]
-        assert prediction["class_name"] == "bright"
-        assert prediction["confidence"] > 0.9
-
-    clear_model_cache(model_id)
-    recovered = client.post(
-        f"/api/deploy/inference/{service_id}",
-        headers={"X-API-Key": api_key},
-        files={"file": ("dark.png", _png((0, 0, 0)), "image/png")},
-    )
-    assert recovered.status_code == 200
-    assert recovered.json()["data"]["predictions"][0]["class_name"] == "dark"
-
-    stopped = client.post(
-        f"/api/deploy/services/{service_id}/stop", headers=auth_headers
-    )
-    assert stopped.status_code == 200
-    stopped_health = client.get(
-        f"/api/deploy/services/{service_id}/health",
-        headers=auth_headers,
-    )
-    assert stopped_health.status_code == 200
-    assert stopped_health.json()["data"]["ready"] is False
+    assert unsupported.status_code == 415

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { CopilotSessionDetail } from "@/types/api";
 import { AgentChatComposer } from "./AgentChatComposer";
@@ -9,6 +9,7 @@ import { AgentChatMessages } from "./AgentChatMessages";
 export function AgentChatLayout({
   session,
   streamLog,
+  streamText,
   busy,
   error,
   loading,
@@ -20,10 +21,15 @@ export function AgentChatLayout({
   onSelectSession,
   onApprove,
   onReject,
+  onAnswer,
   approveBusy,
+  header,
+  oneTimeSecret,
+  onDismissSecret,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
+  streamText: string;
   busy: boolean;
   error?: string;
   loading?: boolean;
@@ -35,7 +41,11 @@ export function AgentChatLayout({
   onSelectSession: (id: string) => void;
   onApprove: () => void;
   onReject: () => void;
+  onAnswer?: (answer: string) => void;
   approveBusy?: boolean;
+  header?: ReactNode;
+  oneTimeSecret?: string | null;
+  onDismissSecret?: () => void;
 }) {
   const navigate = useNavigate();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -119,15 +129,20 @@ export function AgentChatLayout({
         </div>
 
         <section className="relative flex min-h-0 flex-1 flex-col bg-background">
+          {header}
           <div className="relative flex min-h-0 flex-1 flex-col">
             <AgentChatMessages
               session={session}
               streamLog={streamLog}
+              streamText={streamText}
               busy={busy}
               error={error}
               onApprove={onApprove}
               onReject={onReject}
+              onAnswer={onAnswer}
               approveBusy={approveBusy}
+              oneTimeSecret={oneTimeSecret}
+              onDismissSecret={onDismissSecret}
             />
             <AgentChatComposer
               value={input}

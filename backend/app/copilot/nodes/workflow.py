@@ -29,17 +29,12 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         from app.services.copilot_tools import list_workflows
 
         workflows = list_workflows(ctx.db, ctx.user)
-        if workflows:
-            names = [f"「{w['name']}」({w['step_count']}步)" for w in workflows[:5]]
-            msg_text = f"你有 {len(workflows)} 个工作流：\n" + "\n".join(names)
-        else:
-            msg_text = "你还没有创建任何工作流。"
         events.append(
             {
                 "type": "tool",
                 "tool": "list_workflows",
-                "message": msg_text,
                 "workflows": workflows,
+                "message": f"found {len(workflows)} workflows",
             }
         )
         workflow_info["action"] = "listed"
@@ -59,8 +54,8 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
             {
                 "type": "tool",
                 "tool": "create_workflow",
-                "message": f"已创建工作流「{result['name']}」(url_slug={result['url_slug']})",
                 "workflow": result,
+                "message": f"created workflow: {result['name']}",
             }
         )
         workflow_info["action"] = "created"
@@ -80,8 +75,8 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
                 {
                     "type": "tool",
                     "tool": "run_workflow",
-                    "message": f"已执行工作流「{target['name']}」，状态: {result.get('status', 'unknown')}",
                     "run_result": result,
+                    "message": f"ran workflow: {target['name']}",
                 }
             )
             workflow_info["action"] = "run"
@@ -89,9 +84,9 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         else:
             events.append(
                 {
-                    "type": "tool",
+                    "type": "error",
                     "tool": "run_workflow",
-                    "message": "没有找到可执行的工作流，请先创建一个。",
+                    "message": "no workflows found",
                 }
             )
 
@@ -99,7 +94,7 @@ def workflow_agent_node(state: CopilotGraphState) -> dict[str, Any]:
         events.append(
             {
                 "type": "plan",
-                "message": "未识别到工作流相关操作。",
+                "message": "unknown workflow intent",
             }
         )
 
