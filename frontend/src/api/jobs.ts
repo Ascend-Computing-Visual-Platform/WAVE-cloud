@@ -126,7 +126,10 @@ export async function migrateJob(jobId: string): Promise<void> {
 
 export type JobControlAction = "pause" | "resume" | "retry" | "cancel";
 
-export async function controlJob(jobId: string, action: JobControlAction) {
+export async function controlJob(
+  jobId: string,
+  action: JobControlAction,
+): Promise<{ job: JobItem; action: JobControlAction; previous_status: string; control_plane_only: boolean }> {
   return unwrapApi(api.post(`/jobs/${jobId}/control`, { action }));
 }
 

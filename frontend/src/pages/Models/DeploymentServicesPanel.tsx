@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   Copy,
   ImageUp,
+  Info,
   KeyRound,
   Play,
   RefreshCw,
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 import {
   deleteDeploymentService,
   deploymentEndpointUrl,
+  getDeploymentService,
   restartDeploymentService,
   rotateDeploymentKey,
   startDeploymentService,
@@ -76,6 +78,21 @@ export function DeploymentServicesPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [testService, setTestService] = useState<DeploymentService | null>(null);
   const [deleteService, setDeleteService] = useState<DeploymentService | null>(null);
+  const [detailService, setDetailService] = useState<DeploymentService | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  async function openDetail(service: DeploymentService) {
+    setDetailService(service);
+    setDetailLoading(true);
+    try {
+      const full = await getDeploymentService(service.id);
+      setDetailService(full);
+    } catch {
+      toast.error("加载服务详情失败");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
 
   async function action(service: DeploymentService, operation: "stop" | "start" | "restart" | "rotate") {
     setBusyId(service.id);
@@ -143,6 +160,7 @@ export function DeploymentServicesPanel({
                   <TableCell><div className="flex max-w-[300px] items-center gap-2"><code className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs">{endpoint}</code><ActionButton title="复制调用地址" onClick={() => void navigator.clipboard.writeText(endpoint).then(() => toast.success("已复制"))}><Copy className="size-4" /></ActionButton></div></TableCell>
                   <TableCell>{service.request_count}</TableCell>
                   <TableCell><div className="flex justify-end gap-1">
+                    <ActionButton title="服务详情" disabled={busy} onClick={() => void openDetail(service)}><Info className="size-4" /></ActionButton>
                     <ActionButton title="上传图片测试" disabled={busy || service.status !== "running"} onClick={() => setTestService(service)}><ImageUp className="size-4" /></ActionButton>
                     {service.status === "running" ? <ActionButton title="停止服务" disabled={busy} onClick={() => void action(service, "stop")}><Square className="size-4" /></ActionButton> : <ActionButton title="启动服务" disabled={busy} onClick={() => void action(service, "start")}><Play className="size-4" /></ActionButton>}
                     <ActionButton title="重启服务" disabled={busy} onClick={() => void action(service, "restart")}><RotateCw className="size-4" /></ActionButton>
@@ -166,6 +184,35 @@ export function DeploymentServicesPanel({
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>删除在线服务？</AlertDialogTitle><AlertDialogDescription>服务调用地址和所属 API Key 将立即失效。模型文件不会被删除。</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>取消</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => void confirmDelete()}>删除</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(detailService)} onOpenChange={(open) => { if (!open) setDetailService(null); }}>
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{detailService?.name ?? "服务详情"}</AlertDialogTitle>
+            <AlertDialogDescription className="text-left">
+              {detailLoading ? (
+                <span className="text-sm">加载中…</span>
+              ) : detailService ? (
+                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-muted-foreground">模型</dt><dd className="text-foreground">{detailService.model_filename}</dd>
+                  <dt className="text-muted-foreground">状态</dt><dd className="text-foreground">{detailService.status}</dd>
+                  <dt className="text-muted-foreground">运行时</dt><dd className="text-foreground">{detailService.runtime}</dd>
+                  <dt className="text-muted-foreground">置信度阈值</dt><dd className="text-foreground">{detailService.confidence_threshold}</dd>
+                  <dt className="text-muted-foreground">调用次数</dt><dd className="text-foreground">{detailService.request_count}</dd>
+                  <dt className="text-muted-foreground">调用地址</dt><dd className="break-all text-foreground">{detailService.endpoint_path}</dd>
+                  <dt className="text-muted-foreground">创建时间</dt><dd className="text-foreground">{detailService.created_at ? new Date(detailService.created_at).toLocaleString("zh-CN") : "-"}</dd>
+                  {detailService.last_error ? (
+                    <>
+                      <dt className="text-muted-foreground">最近错误</dt><dd className="text-destructive break-all">{detailService.last_error}</dd>
+                    </>
+                  ) : null}
+                </dl>
+              ) : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>关闭</AlertDialogCancel></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>

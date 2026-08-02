@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { JobItem } from "@/types/api";
-import { patchJob } from "@/api/jobs";
+import { controlJob, patchJob } from "@/api/jobs";
 import { connectSocket, subscribeJob, unsubscribeJob } from "@/socket/socketClient";
 import { useConnectionStore } from "@/stores/connectionStore";
 
@@ -520,9 +520,10 @@ export function TrainingProgressSection({
   async function handleCancel() {
     setCancelling(true);
     try {
-      const updated = await patchJob(job.id, { status: "failed" });
+      // 后端控制面：cancel 走有状态迁移约束的 control 接口
+      const res = await controlJob(job.id, "cancel");
+      onJobChanged?.(res.job);
       toast.success("训练已取消");
-      onJobChanged?.(updated);
     } catch {
       toast.error("取消失败");
     } finally {

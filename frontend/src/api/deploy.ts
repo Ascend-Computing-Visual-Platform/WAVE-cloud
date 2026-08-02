@@ -194,7 +194,7 @@ export async function createFunctionGraphTriggerContract(req: FunctionGraphTrigg
   return unwrapApi(api.post("/deploy/cloud/functiongraph/triggers", req));
 }
 
-export async function getDeploymentService(serviceId: string) {
+export async function getDeploymentService(serviceId: string): Promise<DeploymentService> {
   return unwrapApi(api.get(`/deploy/services/${serviceId}`));
 }
 
