@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { type LineTabItem } from "@/components/ui/line-tabs";
-import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const KIND_META: Record<MarketplaceKind, { label: string; icon: string; empty: string; emptyHint: string }> = {
@@ -149,17 +149,11 @@ function CreateResourceSheet({ open, onOpenChange, kind, onSubmit }: {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" showCloseButton={false} className="w-full max-w-md p-6 gap-5">
-        <div className="flex items-center gap-3 -ml-2">
-          <SheetClose asChild>
-            <Button variant="ghost" size="icon-sm" className="shrink-0">
-              <i className="fas fa-times" aria-hidden />
-              <span className="sr-only">Close</span>
-            </Button>
-          </SheetClose>
+      <SheetContent side="right">
+        <SheetHeader>
           <SheetTitle>上传 / 保存资源</SheetTitle>
-        </div>
-        <div className="flex flex-col gap-4">
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="res-title" className="text-xs font-medium text-muted-foreground">{KIND_META[kind].label}名称</label>
             <Input id="res-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${KIND_META[kind].label}名称`} className="h-10 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
@@ -205,17 +199,11 @@ function CreateThreadSheet({ open, onOpenChange, onSubmit }: {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" showCloseButton={false} className="w-full max-w-md p-6 gap-5">
-        <div className="flex items-center gap-3 -ml-2">
-          <SheetClose asChild>
-            <Button variant="ghost" size="icon-sm" className="shrink-0">
-              <i className="fas fa-times" aria-hidden />
-              <span className="sr-only">Close</span>
-            </Button>
-          </SheetClose>
+      <SheetContent side="right">
+        <SheetHeader>
           <SheetTitle>发布讨论</SheetTitle>
-        </div>
-        <div className="flex flex-col gap-4">
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="thread-title" className="text-xs font-medium text-muted-foreground">讨论标题</label>
             <Input id="thread-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="讨论标题" className="h-10 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary" />
@@ -494,11 +482,13 @@ export function MarketplacePage() {
 
       {/* ── 帖子详情 ── */}
       <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
-        <SheetContent side="right" className="w-full max-w-md">
-          <SheetTitle className="text-base font-semibold text-foreground">
-            {detailThread?.title ?? "讨论详情"}
-          </SheetTitle>
-          <div className="mt-4 flex flex-col gap-4">
+        <SheetContent side="right">
+          <SheetHeader>
+            <SheetTitle className="text-base font-semibold text-foreground">
+              {detailThread?.title ?? "讨论详情"}
+            </SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4 pb-4">
             {detailLoading ? (
               <p className="text-sm text-muted-foreground">加载中…</p>
             ) : detailThread ? (

@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input, InputAffix, InputSlot } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ProjectPageHeader } from "./ProjectPageHeader";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -311,9 +311,11 @@ export function ImageBrowseLayout({
 
       {/* 筛选抽屉 */}
       <Sheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
-        <SheetContent side="right" className="flex w-80 flex-col gap-4 p-4">
-          <SheetTitle className="text-base font-semibold">筛选</SheetTitle>
-          <div className="flex flex-col gap-3">
+        <SheetContent side="right">
+          <SheetHeader>
+            <SheetTitle className="text-base font-semibold">筛选</SheetTitle>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">{t("datasetPage.filterFilename")}</span>
               <Input
