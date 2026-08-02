@@ -2,14 +2,13 @@
 # 使用: docker compose -f deploy/docker-compose.prod.yml up -d
 services:
   api:
+    network_mode: host
     build:
       context: ..
       dockerfile: deploy/Dockerfile
       args:
         PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
         PIP_TRUSTED_HOST: pypi.tuna.tsinghua.edu.cn
-    ports:
-      - "5000:5000"
     env_file:
       - ../.env
     volumes:
