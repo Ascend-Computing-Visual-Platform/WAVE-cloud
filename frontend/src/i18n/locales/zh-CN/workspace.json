@@ -282,5 +282,16 @@
   "changePlanHint": "升级套餐以获取更多月度额度和资源。",
   "recommended": "推荐",
   "seatsAvailable": "可用席位 {{count}}",
-  "trashItemCount": "{{count}} 项"
+  "trashItemCount": "{{count}} 项",
+  "subscriptionStatus": "订阅状态",
+  "subscriptionPeriod": "本期截止：{{end}}",
+  "resumeSubscription": "恢复订阅",
+  "billingInvoices": "账单与发票",
+  "invoiceNumber": "发票号",
+  "invoiceAmount": "金额",
+  "invoiceStatus": "状态",
+  "invoiceDate": "日期",
+  "packPurchased": "额度包购买成功",
+  "packPurchaseFailed": "购买失败",
+  "purchasing": "购买中…"
 }

@@ -2,8 +2,12 @@ import { startTransition, useCallback, useEffect, useMemo, useState } from "reac
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
+  createCommunityReply,
   createCommunityThread,
   createMarketplaceAsset,
+  deleteCommunityReply,
+  deleteCommunityThread,
+  getCommunityThread,
   importMarketplaceWorkflow,
   listCommunityThreads,
   listMarketplaceAssets,
@@ -11,6 +15,7 @@ import {
   publishMarketplaceAsset,
   saveMarketplaceAsset,
   unsaveMarketplaceAsset,
+  type CommunityReply,
   type CommunityThread,
   type MarketplaceAsset,
   type MarketplaceKind,
@@ -236,6 +241,11 @@ export function MarketplacePage() {
   const [assets, setAssets] = useState<MarketplaceAsset[]>([]);
   const [mine, setMine] = useState<MarketplaceAsset[]>([]);
   const [threads, setThreads] = useState<CommunityThread[]>([]);
+  const [detailThread, setDetailThread] = useState<CommunityThread | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailReplies, setDetailReplies] = useState<CommunityReply[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [replyText, setReplyText] = useState("");
   const [loading, setLoading] = useState(false);
   const [resourceSheetOpen, setResourceSheetOpen] = useState(false);
   const [threadSheetOpen, setThreadSheetOpen] = useState(false);
@@ -308,6 +318,48 @@ export function MarketplacePage() {
       setThreadSheetOpen(false);
       await refresh();
     } catch (err) { toast.error(err instanceof Error ? err.message : "发布讨论失败"); }
+  }
+
+  async function handleOpenThread(threadId: string) {
+    setDetailLoading(true);
+    setDetailOpen(true);
+    try {
+      const detail = await getCommunityThread(threadId);
+      setDetailThread(detail);
+      setDetailReplies(detail.replies ?? []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "加载讨论详情失败");
+      setDetailThread(null);
+      setDetailReplies([]);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function handleDeleteThread(threadId: string) {
+    try {
+      await deleteCommunityThread(threadId);
+      toast.success("讨论已删除");
+      setDetailOpen(false);
+      setDetailThread(null);
+      await refresh();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "删除讨论失败"); }
+  }
+
+  async function handleDeleteReply(replyId: string) {
+    try {
+      await deleteCommunityReply(replyId);
+      toast.success("回复已删除");
+      setDetailReplies((rs) => rs.filter((r) => r.id !== replyId));
+    } catch (err) { toast.error(err instanceof Error ? err.message : "删除回复失败"); }
+  }
+
+  async function handleReply(threadId: string, body: string) {
+    try {
+      await createCommunityReply(threadId, body);
+      toast.success("回复已发布");
+      await handleOpenThread(threadId);
+    } catch (err) { toast.error(err instanceof Error ? err.message : "回复失败"); }
   }
 
   const meta = KIND_META[activeKind];
@@ -424,7 +476,12 @@ export function MarketplacePage() {
                     <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{thread.body}</p>
                     <div className="mt-auto flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-white/[0.06]">
                       <span>{thread.author}</span>
-                      <span><i className="far fa-comment mr-1 text-[10px]" aria-hidden />{thread.reply_count} replies</span>
+                      <span className="flex items-center gap-2">
+                        <span><i className="far fa-comment mr-1 text-[10px]" aria-hidden />{thread.reply_count} replies</span>
+                        <Button type="button" variant="outline" size="xs" onClick={() => void handleOpenThread(thread.id)}>
+                          查看
+                        </Button>
+                      </span>
                     </div>
                   </article>
                 ))}
@@ -434,6 +491,76 @@ export function MarketplacePage() {
       </PageContainer>
       <CreateResourceSheet open={resourceSheetOpen} onOpenChange={setResourceSheetOpen} kind={activeKind} onSubmit={(d) => { void handleCreateResource(d); }} />
       <CreateThreadSheet open={threadSheetOpen} onOpenChange={setThreadSheetOpen} onSubmit={(d) => { void handleCreateThread(d); }} />
+
+      {/* ── 帖子详情 ── */}
+      <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
+        <SheetContent side="right" className="w-full max-w-md">
+          <SheetTitle className="text-base font-semibold text-foreground">
+            {detailThread?.title ?? "讨论详情"}
+          </SheetTitle>
+          <div className="mt-4 flex flex-col gap-4">
+            {detailLoading ? (
+              <p className="text-sm text-muted-foreground">加载中…</p>
+            ) : detailThread ? (
+              <>
+                <p className="text-sm leading-relaxed text-muted-foreground">{detailThread.body}</p>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{detailThread.author}</span>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" size="xs" onClick={() => void handleDeleteThread(detailThread.id)}>
+                      删除讨论
+                    </Button>
+                    <SheetClose />
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--divider)] pt-3">
+                  <p className="mb-2 text-sm font-medium text-foreground">回复（{detailReplies.length}）</p>
+                  {detailReplies.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">暂无回复，来抢沙发吧。</p>
+                  ) : (
+                    <ul className="flex flex-col gap-3">
+                      {detailReplies.map((r) => (
+                        <li key={r.id} className="rounded-lg bg-[var(--surface-container-high)] p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-foreground">{r.author}</span>
+                            <button
+                              type="button"
+                              className="text-xs text-destructive hover:underline"
+                              onClick={() => void handleDeleteReply(r.id)}
+                            >
+                              删除
+                            </button>
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground">{r.body}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="border-t border-[var(--divider)] pt-3">
+                  <Textarea
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="写下你的回复…"
+                    className="min-h-20 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="mt-2"
+                    disabled={!replyText.trim()}
+                    onClick={() => { const b = replyText; setReplyText(""); void handleReply(detailThread.id, b); }}
+                  >
+                    回复
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

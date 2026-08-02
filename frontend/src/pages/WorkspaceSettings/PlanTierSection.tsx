@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { PrepaidPack } from "@/api/billing";
 import {
   PLAN_FEATURE_KEYS,
-  PREPAID_PACKS,
   planDescriptionKey,
   sectionClass,
   sectionTitleClass,
@@ -13,22 +13,36 @@ import {
 } from "./planBillingConstants";
 import { SettingsRowIcon } from "./SettingsRowIcon";
 
+function formatUsd(cents: number | null | undefined): string {
+  if (cents == null) return "";
+  const dollars = cents / 100;
+  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
+}
+
 export function PlanTierSection({
   planName,
   planTier,
+  packs,
+  creditsBalance,
   selectedPack,
   onSelectPack,
   onChangePlan,
+  onPurchase,
+  purchasing,
 }: {
   planName: string;
   planTier: "standard" | "business";
+  packs: PrepaidPack[];
+  creditsBalance: number;
   selectedPack: number;
   onSelectPack: (index: number) => void;
   onChangePlan?: () => void | Promise<void>;
+  onPurchase?: (packType: string) => void | Promise<void>;
+  purchasing?: boolean;
 }) {
   const { t } = useTranslation("workspace");
   const tierLabel = planTier === "business" ? t("planTierBusiness") : t("planTierStandard");
-  const pack = PREPAID_PACKS[selectedPack]!;
+  const pack = packs[selectedPack];
 
   return (
     <>
@@ -97,19 +111,18 @@ export function PlanTierSection({
               <i className="fa-solid fa-coins" />
             </SettingsRowIcon>
             <div className="min-w-0 flex-1">
-              <p className={settingsRowTitleClass}>{t("prepaidCredits", { count: 0 })}</p>
+              <p className={settingsRowTitleClass}>{t("prepaidCredits", { count: creditsBalance })}</p>
               <p className={settingsRowDescClass}>{t("prepaidCreditsDesc")}</p>
             </div>
           </div>
         </div>
 
         <div className="grid w-full grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label={t("selectPrepaidPack")}>
-          {PREPAID_PACKS.map((p, i) => {
+          {packs.map((p, i) => {
             const active = selectedPack === i;
-            const isRecommended = i === 2;
             return (
               <button
-                key={p.credits}
+                key={p.type}
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectPack(i)}
@@ -120,34 +133,37 @@ export function PlanTierSection({
                     : "hover:border-[var(--outline-variant)] hover:bg-[var(--state-hover)]",
                 )}
               >
-                {isRecommended && (
+                {p.recommended && (
                   <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
                     {t("recommended")}
                   </span>
                 )}
                 <span className="text-sm font-semibold text-foreground">{p.credits}</span>
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  {p.compareAt ? (
-                    <span className="line-through opacity-70">${p.compareAt}</span>
+                  {p.compare_at_cents ? (
+                    <span className="line-through opacity-70">{formatUsd(p.compare_at_cents)}</span>
                   ) : null}
-                  <span className="font-medium text-foreground">${p.price}</span>
+                  <span className="font-medium text-foreground">{formatUsd(p.price_cents)}</span>
                 </span>
               </button>
             );
           })}
         </div>
 
-        <div>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            className="w-full sm:w-auto"
-            disabled
-          >
-            {t("buyFor", { price: pack.price })}
-          </Button>
-        </div>
+        {pack ? (
+          <div>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              className="w-full sm:w-auto"
+              disabled={purchasing}
+              onClick={() => { void onPurchase?.(pack.type); }}
+            >
+              {purchasing ? t("purchasing") : t("buyFor", { price: formatUsd(pack.price_cents) })}
+            </Button>
+          </div>
+        ) : null}
 
         <div className={settingsRowClass}>
           <SettingsRowIcon aria-label={t("cloudProvidersAria")}>
