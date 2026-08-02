@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db_models import ResourceFile, User
 from app.services import obs as obs_service
-from app.storage_local import delete_local_file
+from app.storage_local import delete_local_file, local_path_for_key
 
 
 def storage_backend() -> str:
@@ -61,6 +62,21 @@ def delete_storage_key(storage_key: str, backend: str) -> bool:
         return delete_local_file(storage_key)
     except (ValueError, OSError):
         return False
+
+
+def read_storage_key(storage_key: str, backend: str | None = None) -> bytes:
+    resolved_backend = backend or storage_backend()
+    if resolved_backend == "obs":
+        url = obs_service.presign_get_url(storage_key, 600)
+        if not url:
+            raise FileNotFoundError(f"OBS object is unavailable: {storage_key}")
+        response = httpx.get(url, timeout=60.0)
+        response.raise_for_status()
+        return response.content
+    path = local_path_for_key(storage_key)
+    if not path.is_file():
+        raise FileNotFoundError(f"Local object is unavailable: {storage_key}")
+    return path.read_bytes()
 
 
 def delete_resource_file_row(db: Session, row: ResourceFile) -> bool:

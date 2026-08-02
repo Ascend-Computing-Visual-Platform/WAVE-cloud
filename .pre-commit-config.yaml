@@ -46,15 +46,15 @@ repos:
     hooks:
       - id: frontend-eslint
         name: eslint (frontend)
-        entry: python3 scripts/run_npm.py --prefix frontend run lint
-        language: system
+        entry: python scripts/run_npm.py --prefix frontend run lint
+        language: python
         pass_filenames: false
         files: ^frontend/
 
       - id: ci-integration
         name: CI parity (frontend test+build, backend pytest)
-        entry: python3 scripts/ci_integration.py
-        language: system
+        entry: python scripts/ci_integration.py
+        language: python
         pass_filenames: false
         always_run: true
         stages: [pre-push]

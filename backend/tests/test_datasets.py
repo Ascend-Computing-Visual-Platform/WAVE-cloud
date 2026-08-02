@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import os
+import zipfile
 from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree
 
 from fastapi.testclient import TestClient
 
@@ -482,6 +484,131 @@ def test_export_annotations_coco(
             "segmentation": [],
         }
     ]
+
+
+def _create_export_dataset(
+    client: TestClient, auth_headers: dict[str, str]
+) -> tuple[str, str]:
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Road Objects"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+    upload_res = client.post(
+        f"/api/datasets/{dataset_id}/images",
+        headers=auth_headers,
+        files={"file": ("road.jpg", BytesIO(b"image-bytes"), "image/jpeg")},
+    )
+    image_id = upload_res.json()["data"]["image_id"]
+    save_res = client.post(
+        f"/api/datasets/{dataset_id}/annotations",
+        headers=auth_headers,
+        json={
+            "image_id": image_id,
+            "width": 640,
+            "height": 480,
+            "boxes": [
+                {
+                    "label": "vehicle",
+                    "x": 10,
+                    "y": 20,
+                    "width": 100,
+                    "height": 50,
+                }
+            ],
+        },
+    )
+    assert save_res.status_code == 200
+    return dataset_id, image_id
+
+
+def test_export_annotations_yolo(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    dataset_id, image_id = _create_export_dataset(client, auth_headers)
+
+    res = client.get(
+        f"/api/datasets/{dataset_id}/export?format=yolo", headers=auth_headers
+    )
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["format"] == "yolo"
+    assert data["classes"] == ["vehicle"]
+    assert data["images"] == [
+        {
+            "image_id": image_id,
+            "file_name": "road.jpg",
+            "width": 640,
+            "height": 480,
+            "split": "train",
+            "labels": ["0 0.09375 0.09375 0.15625 0.104167"],
+        }
+    ]
+
+
+def test_export_annotations_voc(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    dataset_id, image_id = _create_export_dataset(client, auth_headers)
+
+    res = client.get(
+        f"/api/datasets/{dataset_id}/export?format=voc", headers=auth_headers
+    )
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["format"] == "voc"
+    assert data["classes"] == ["vehicle"]
+    assert data["records"][0]["image_id"] == image_id
+    root = ElementTree.fromstring(data["records"][0]["xml"])
+    assert root.findtext("filename") == "road.jpg"
+    assert root.findtext("size/width") == "640"
+    assert root.findtext("object/name") == "vehicle"
+    assert root.findtext("object/bndbox/xmax") == "110.0"
+
+
+def test_download_yolo_archive(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    dataset_id, image_id = _create_export_dataset(client, auth_headers)
+
+    res = client.get(
+        f"/api/datasets/{dataset_id}/export?format=yolo&download=true",
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/zip"
+    assert "attachment" in res.headers["content-disposition"]
+    with zipfile.ZipFile(BytesIO(res.content)) as archive:
+        names = set(archive.namelist())
+        assert "data.yaml" in names
+        assert f"labels/train/{image_id}.txt" in names
+        assert f"images/train/{image_id}.jpg" in names
+        assert archive.read(f"images/train/{image_id}.jpg") == b"image-bytes"
+        assert (
+            archive.read(f"labels/train/{image_id}.txt").decode("utf-8").strip()
+            == "0 0.09375 0.09375 0.15625 0.104167"
+        )
+
+
+def test_download_voc_archive_uses_matching_image_name(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    dataset_id, image_id = _create_export_dataset(client, auth_headers)
+
+    res = client.get(
+        f"/api/datasets/{dataset_id}/export?format=voc&download=true",
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200
+    with zipfile.ZipFile(BytesIO(res.content)) as archive:
+        assert f"JPEGImages/{image_id}.jpg" in archive.namelist()
+        xml = ElementTree.fromstring(archive.read(f"Annotations/{image_id}.xml"))
+        assert xml.findtext("filename") == f"{image_id}.jpg"
 
 
 def test_dataset_isolation(client: TestClient, auth_headers: dict[str, str]) -> None:

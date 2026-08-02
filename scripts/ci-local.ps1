@@ -12,18 +12,39 @@ $env:NPM_CONFIG_DISTURL = "https://npmmirror.com/mirrors/node/"
 $env:NPM_CONFIG_ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
 $env:NPM_CONFIG_SASS_BINARY_SITE = "https://npmmirror.com/mirrors/node-sass/"
 
-python -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRUSTED_HOST pre-commit
-python -m pre_commit run --all-files
+function Test-PythonExecutable([string]$Path) {
+    if (-not $Path) { return $false }
+    try {
+        & $Path --version *> $null
+        return $LASTEXITCODE -eq 0
+    } catch {
+        return $false
+    }
+}
+
+$PythonCandidates = @(
+    $env:WAVE_PYTHON,
+    (Join-Path $RepoRoot ".codex-test-venv\Scripts\python.exe"),
+    (Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"),
+    "python"
+)
+$PythonExe = $PythonCandidates | Where-Object { Test-PythonExecutable $_ } | Select-Object -First 1
+if (-not $PythonExe) {
+    throw "No working Python found. Run scripts\ensure-backend-venv.ps1 or set WAVE_PYTHON."
+}
+
+& $PythonExe -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRUSTED_HOST pre-commit
+& $PythonExe -m pre_commit run --all-files
 
 Set-Location (Join-Path $RepoRoot "frontend")
-python (Join-Path $RepoRoot "scripts\run_npm.py") ci --ignore-scripts
-python (Join-Path $RepoRoot "scripts\run_npm.py") run test
-python (Join-Path $RepoRoot "scripts\run_npm.py") run build
+& $PythonExe (Join-Path $RepoRoot "scripts\run_npm.py") ci --ignore-scripts
+& $PythonExe (Join-Path $RepoRoot "scripts\run_npm.py") run test
+& $PythonExe (Join-Path $RepoRoot "scripts\run_npm.py") run build
 if (-not (Test-Path (Join-Path $RepoRoot "frontend\dist\index.html"))) {
     throw "frontend build missing dist/index.html"
 }
 
 Set-Location $RepoRoot
-python -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRUSTED_HOST -r requirements-dev.txt -q
+& $PythonExe -m pip install --index-url $env:PIP_INDEX_URL --trusted-host $env:PIP_TRUSTED_HOST -r requirements-dev.txt -q
 Set-Location (Join-Path $RepoRoot "backend")
-python -m pytest tests/ -v --tb=short
+& $PythonExe -m pytest tests/ -v --tb=short
