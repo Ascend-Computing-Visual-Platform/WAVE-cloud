@@ -276,5 +276,11 @@
     "switchWorkspace": "切换工作区",
     "createTitle": "新建工作区",
     "namePlaceholder": "我的工作区"
-  }
+  },
+  "currentPlan": "当前套餐",
+  "changePlanPrompt": "需要更高额度？",
+  "changePlanHint": "升级套餐以获取更多月度额度和资源。",
+  "recommended": "推荐",
+  "seatsAvailable": "可用席位 {{count}}",
+  "trashItemCount": "{{count}} 项"
 }
