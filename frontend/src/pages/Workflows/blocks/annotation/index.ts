@@ -60,13 +60,12 @@ const ANNOTATION_SCHEMAS: Record<string, StepSchema> = {
     fields: [
       IMAGE_INPUT_FIELD,
       {
-        kind: "custom",
+        kind: "text",
         name: "label_classes",
         label: "Label Classes",
         required: true,
         hintKey: "blocks.fieldHints.classNamesComma",
         placeholder: "person, car, dog",
-        componentKey: "label_classes",
       },
       {
         kind: "custom",
@@ -85,12 +84,11 @@ const ANNOTATION_SCHEMAS: Record<string, StepSchema> = {
     fields: [
       IMAGE_INPUT_FIELD,
       {
-        kind: "custom",
+        kind: "text",
         name: "label_classes",
         label: "Label Classes",
         required: true,
         placeholder: "region_a, region_b",
-        componentKey: "label_classes",
       },
     ],
     outputs: ANNOTATION_OUTPUT,

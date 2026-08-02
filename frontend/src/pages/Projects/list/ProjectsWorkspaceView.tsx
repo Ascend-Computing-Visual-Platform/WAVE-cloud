@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { listWorkspaces } from "@/api/workspaces";
 import { createFolder } from "@/api/folders";
 import { Button } from "@/components/ui/button";
+import { LineTabs } from "@/components/ui/line-tabs";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { getSessionUsername } from "@/lib/sessionUser";
 import type { ProjectSummary } from "@/types/workspace";
 import { hydrateProjectDatasetFromServer } from "../shared/projectDatasetHydration";
@@ -174,44 +174,54 @@ export function ProjectsWorkspaceView({
   }
 
   return (
-    <PageContainer>
-      {currentGroupId && folderPath.length > 0 && (
-        <WorkspaceFolderBreadcrumb
-          workspaceName={workspaceName ?? t("listTitle")}
-          workspaceId={workspaceId}
-          folderPath={folderPath}
-        />
-      )}
-      <PageHeader
-        title={pageTitle}
-        description={currentGroupId ? folderBackLabel : t("workspaceList.subtitle", "")}
-        backTo={currentGroupId ? parentFolderHref : undefined}
-        backLabel={folderBackLabel}
-        tabs={tabs}
-        activeTab={activeTab}
-        onTabChange={(id) => setActiveTab(id as WorkspaceTab)}
-        actions={
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="relative">
-              <i className="far fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none" aria-hidden />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("workspaceList.searchProjects")}
-                className="h-9 w-44 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-[var(--surface-container)] pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
-              />
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <ScrollAreaFill className="min-h-0 flex-1">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 md:px-8">
+          {/* Header */}
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              {currentGroupId && folderPath.length > 0 && (
+                <WorkspaceFolderBreadcrumb
+                  workspaceName={workspaceName ?? t("listTitle")}
+                  workspaceId={workspaceId}
+                  folderPath={folderPath}
+                />
+              )}
+              <div className="flex items-center gap-2">
+                {currentGroupId && (
+                  <Link to={parentFolderHref} className="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--state-hover)] text-muted-foreground hover:text-foreground" aria-label={folderBackLabel}>
+                    <i className="far fa-arrow-left text-xs" aria-hidden />
+                  </Link>
+                )}
+                <h1 className="text-2xl font-semibold tracking-tight text-foreground truncate">{pageTitle}</h1>
+              </div>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                {currentGroupId ? folderBackLabel : t("workspaceList.subtitle", "")}
+              </p>
             </div>
-            {hasUser && (
-              <Button variant="secondary" size="toolbar" asChild>
-                <Link to="/workspace-settings/members">
-                  <i className="far fa-user-plus text-xs" aria-hidden />
-                  <span className="hidden text-xs font-medium sm:inline">{t("workspaceList.inviteTeam")}</span>
-                </Link>
-              </Button>
-            )}
-          </div>
-        }
-      />
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="relative">
+                <i className="far fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none" aria-hidden />
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t("workspaceList.searchProjects")}
+                  className="h-9 w-44 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-[var(--surface-container)] pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
+                />
+              </div>
+              {hasUser && (
+                <Button variant="secondary" size="toolbar" asChild>
+                  <Link to="/workspace-settings/members">
+                    <i className="far fa-user-plus text-xs" aria-hidden />
+                    <span className="hidden text-xs font-medium sm:inline">{t("workspaceList.inviteTeam")}</span>
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </header>
+
+          {/* Tab pills */}
+          <LineTabs tabs={tabs} active={activeTab} onChange={(id) => setActiveTab(id)} variant="pill" />
 
           {activeTab === "projects" ? (
             <>
@@ -285,6 +295,8 @@ export function ProjectsWorkspaceView({
             siblingNames={siblingNames}
             onSubmit={(name) => handleCreateFolder(name)}
           />
-    </PageContainer>
+        </div>
+      </ScrollAreaFill>
+    </div>
   );
 }

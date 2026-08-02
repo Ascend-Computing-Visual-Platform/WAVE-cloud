@@ -2,24 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   applyTemplate,
   buildTaskSpec,
-  computeChipLabel,
   defaultTrainStudioForm,
   DEFAULT_LOCAL_DATASET_PATH,
 } from "@/pages/TrainStudio/trainStudioState";
 import type { TaskTemplate } from "@/types/taskSpec";
 
 describe("trainStudioState", () => {
-  it("labels AutoDL chips with their public Pro specifications", () => {
-    expect(computeChipLabel("autodl", "RTX 3090")).toBe("RTX 3090-48G");
-    expect(computeChipLabel("autodl", "RTX 4080")).toBe("RTX 4080(S)-32G");
-    expect(computeChipLabel("autodl", "RTX 4090")).toBe("RTX 4090-48G");
-    expect(computeChipLabel("autodl", "RTX 5090")).toBe("RTX 5090-32G");
-    expect(computeChipLabel("autodl", "H800")).toBe("H800-80G");
-    expect(computeChipLabel("autodl", "RTX PRO 6000")).toBe("RTX PRO 6000-96G");
-    expect(computeChipLabel("autodl", "RTX 4090D")).toBe("RTX 4090D");
-    expect(computeChipLabel("huawei_cloud", "RTX 3090")).toBe("RTX 3090");
-  });
-
   it("builds the default drone detection TaskSpec", () => {
     const spec = buildTaskSpec(defaultTrainStudioForm());
     expect(spec.task_type).toBe("detect");

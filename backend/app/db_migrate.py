@@ -90,13 +90,10 @@ def ensure_workspace_schema(engine: Engine) -> None:
 _TRAINING_JOB_MISSING_COLUMNS = {
     "config_json": "TEXT",
     "metrics_snapshot_json": "TEXT",
-    "remote_job_id": "VARCHAR(256)",
-    "accelerator": "VARCHAR(128)",
 }
 
 # Columns added to saved_workflows after the initial schema
 _SAVED_WORKFLOW_MISSING_COLUMNS = {
-    "folder_id": "INTEGER",
     "url_slug": "VARCHAR(256)",
     "deleted_at": "DATETIME",
 }

@@ -24,7 +24,9 @@ BatchSize = int | Literal["auto"]
 PruneMethod = Literal["structured", "unstructured", "bn_channel", "magnitude"]
 QuantizeMethod = Literal["fp16", "int8_ptq", "int8_qat"]
 QuantizeBackend = Literal["torch", "onnxruntime", "tensorrt", "ascend"]
-ComputeProviderName = Literal["local_docker", "ssh_gpu", "huawei_modelarts"]
+ComputeProviderName = Literal[
+    "local_docker", "ssh_gpu", "huawei_modelarts", "aliyun_pai"
+]
 ExportFormat = Literal["torchscript", "onnx", "tensorrt", "ascend_om"]
 
 
