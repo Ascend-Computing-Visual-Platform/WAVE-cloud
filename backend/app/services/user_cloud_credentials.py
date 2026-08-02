@@ -76,6 +76,39 @@ def get_user_obs_credentials(
     )
 
 
+def get_user_obs_credential_metadata(
+    db: Session,
+    user: User,
+) -> dict[str, str | bool | None]:
+    row = db.execute(
+        select(UserCloudCredential).where(UserCloudCredential.user_id == user.id)
+    ).scalar_one_or_none()
+    if row is None:
+        return {
+            "configured": False,
+            "provider": "huawei_obs",
+            "obs_url": None,
+            "updated_at": None,
+        }
+    return {
+        "configured": True,
+        "provider": row.provider,
+        "obs_url": row.obs_url,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+def delete_user_obs_credentials(db: Session, user: User) -> bool:
+    row = db.execute(
+        select(UserCloudCredential).where(UserCloudCredential.user_id == user.id)
+    ).scalar_one_or_none()
+    if row is None:
+        return False
+    db.delete(row)
+    db.commit()
+    return True
+
+
 def import_shared_test_user_obs_credentials(
     db: Session,
     user: User,

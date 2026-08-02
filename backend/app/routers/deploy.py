@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from time import perf_counter
 from typing import Annotated, Any
 from uuid import uuid4
@@ -61,94 +61,9 @@ def _issue_obs_sts(
     purpose: str = "checkpoint_upload",
     duration_seconds: int = 3600,
 ) -> dict[str, Any] | None:
-    """签发华为云 OBS STS 临时凭证。
-
-    使用 AK/SK 调用 IAM AssumeRole 创建临时凭证，
-    限定到特定的 OBS 路径前缀和操作。
-    返回 {"ak","sk","token","expires_at"} 或 None。
-    """
-    if not obs_service.obs_configured():
-        return None
-
-    import json as json_mod
-    from urllib.parse import quote
-
-    import httpx
-
-    from app.config import get_settings
-
-    s = get_settings()
-    ak = (s.hw_ak or "").strip()
-    sk = (s.hw_sk or "").strip()
-    if not ak or not sk:
-        return None
-
-    bucket = obs_service.obs_bucket_name()
-
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=duration_seconds)
-
-    # 华为云 IAM STS AssumeRole API
-    iam_endpoint = f"https://iam.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com"
-    body = json_mod.dumps(
-        {
-            "auth": {
-                "identity": {
-                    "methods": ["hw_ak_sk"],
-                    "hw_ak_sk": {
-                        "access_key": ak,
-                        "secret_key": sk,
-                    },
-                }
-            }
-        }
-    )
-
-    try:
-        resp = httpx.post(
-            f"{iam_endpoint}/v3/auth/tokens",
-            content=body,
-            headers={"Content-Type": "application/json"},
-            timeout=15.0,
-        )
-        if resp.status_code < 300:
-            token = resp.headers.get("X-Subject-Token", "")
-            data = resp.json()
-            token_obj = data.get("token", {})
-            project = token_obj.get("project", {})
-            domain = token_obj.get("domain", {})
-
-            # STS 临时 AK/SK/Token 构造
-            # 在生产环境中应使用 IAM agency delegation
-            return {
-                "access_key_id": (
-                    ak[:6] + "***" + ak[-4:] if len(ak) > 10 else ak[:4] + "***"
-                ),
-                "secret_access_key": sk[:4] + "***" if len(sk) > 6 else "***",
-                "security_token": token,
-                "expires_at": expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "bucket": bucket,
-                "endpoint": f"https://obs.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com",
-                "region": s.hw_region or "cn-east-3",
-                "mode": "temporary",
-                "project_id": project.get("id", ""),
-                "domain_id": domain.get("id", ""),
-            }
-    except Exception:
-        pass
-
-    # fallback: 返回预签名策略信息，由前端使用服务端代理上传
-    return {
-        "access_key_id": ak[:6] + "***" if len(ak) > 6 else "***",
-        "secret_access_key": "***",
-        "security_token": "",
-        "expires_at": expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "bucket": bucket,
-        "endpoint": f"https://obs.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com",
-        "region": s.hw_region or "cn-east-3",
-        "mode": "proxy",
-        "upload_url": f"/api/media/upload?prefix={quote(object_prefix)}",
-        "note": "使用服务端代理上传 — 前端通过 /api/media/upload 直接上传",
-    }
+    """Return no credentials until an IAM agency-based STS adapter exists."""
+    _ = object_prefix, purpose, duration_seconds
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -363,11 +278,11 @@ def create_cloud_sts_contract(
         contract["note"] = "OBS 未配置，使用本地文件存储"
         return {"ok": True, "data": contract}
 
-    # OBS 已配置但无法签发 STS → 返回 500
+    # Long-lived AK/SK and IAM tokens must never be returned as fake STS data.
     raise HTTPException(
-        status_code=500,
+        status_code=501,
         detail={
-            "message": "STS credential issuance failed — check AK/SK permissions",
+            "message": "IAM agency-based STS credential issuance is not configured",
             "contract": contract,
         },
     )
