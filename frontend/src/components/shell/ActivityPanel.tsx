@@ -48,7 +48,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
             type="button"
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:bg-[var(--state-hover)]"
+            className="text-muted-foreground"
             aria-label={t("tips.activity")}
           >
             <i className="far fa-bell text-sm" aria-hidden />
@@ -68,7 +68,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           <PopoverTrigger asChild>
             <button
               type="button"
-              className={shellNavLinkClass(false, "hover:bg-[var(--state-hover)]")}
+              className={shellNavLinkClass(false)}
               aria-label={t("tips.activity")}
             >
               <i className={shellNavItemIconClass("fa-bell")} aria-hidden />

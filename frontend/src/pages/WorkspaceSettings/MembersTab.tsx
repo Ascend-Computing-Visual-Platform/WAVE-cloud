@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { InviteRoleMenu } from "./InviteRoleMenu";
 import { displayMemberRole, inviteRoleLabel, settingsPageClass } from "./membersConstants";
 import type { WorkspaceMember } from "@/api/workspaces";
@@ -17,7 +18,7 @@ export function WorkspaceMembersTab() {
   const { t: tc } = useTranslation("common");
   const {
     wsSlug,
-
+    workspaceName,
     seatsAvailable,
     loading,
     inviteEmails,
@@ -120,6 +121,7 @@ export function WorkspaceMembersTab() {
 
   return (
     <div className={settingsPageClass}>
+      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
       {/* INVITE SECTION */}
       <Card className="mb-6">

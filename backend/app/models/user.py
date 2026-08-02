@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app.models.copilot import CopilotSession
     from app.models.dataset import Dataset
-    from app.models.cloud_credential import UserCloudCredential
     from app.models.ml import TrainingJob
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, func
@@ -41,10 +40,6 @@ class User(Base):
     )
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
-    )
-
-    cloud_credential: Mapped["UserCloudCredential | None"] = relationship(
-        back_populates="user", cascade="all, delete-orphan", uselist=False
     )
 
 

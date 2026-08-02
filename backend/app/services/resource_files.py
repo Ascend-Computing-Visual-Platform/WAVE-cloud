@@ -5,20 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.db_models import ResourceFile, User
 from app.services import obs as obs_service
-from app.services.obs import UserObsClient
-from app.services.user_cloud_credentials import get_user_obs_credentials
 from app.storage_local import delete_local_file
 
 
-def _user_obs_client(db: Session, owner: User | None) -> UserObsClient:
-    credentials = get_user_obs_credentials(db, owner) if owner is not None else None
-    return UserObsClient(credentials)
-
-
-def storage_backend(db: Session, owner: User) -> str:
-    if _user_obs_client(db, owner).configured() or obs_service.obs_configured():
-        return "obs"
-    return "local"
+def storage_backend() -> str:
+    return "obs" if obs_service.obs_configured() else "local"
 
 
 def record_resource_file(
@@ -31,13 +22,12 @@ def record_resource_file(
     filename: str | None = None,
     content_type: str | None = None,
     size_bytes: int = 0,
-    storage_backend_override: str | None = None,
 ) -> ResourceFile:
     row = ResourceFile(
         owner_id=owner.id,
         resource_type=resource_type,
         resource_id=resource_id,
-        storage_backend=storage_backend_override or storage_backend(db, owner),
+        storage_backend=storage_backend(),
         storage_key=storage_key,
         filename=filename,
         content_type=content_type,
@@ -64,16 +54,8 @@ def list_resource_files(
     )
 
 
-def delete_storage_key(
-    db: Session,
-    owner: User | None,
-    storage_key: str,
-    backend: str,
-) -> bool:
+def delete_storage_key(storage_key: str, backend: str) -> bool:
     if backend == "obs":
-        client = _user_obs_client(db, owner)
-        if client.configured():
-            return client.delete_object(storage_key)
         return obs_service.delete_object(storage_key)
     try:
         return delete_local_file(storage_key)
@@ -82,8 +64,7 @@ def delete_storage_key(
 
 
 def delete_resource_file_row(db: Session, row: ResourceFile) -> bool:
-    owner = db.get(User, row.owner_id)
-    deleted = delete_storage_key(db, owner, row.storage_key, row.storage_backend)
+    deleted = delete_storage_key(row.storage_key, row.storage_backend)
     db.delete(row)
     return deleted
 

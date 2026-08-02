@@ -694,7 +694,7 @@ export function EmptyUploadDropzone({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {[
             { icon: "fa-images", title: "图像", ext: ".jpg, .png, .bmp, .webp, .avif" },
-            { icon: "fa-vector-square", title: "标注", ext: "26 种格式" },
+            { icon: "fa-draw-square", title: "标注", ext: "26 种格式" },
             { icon: "fa-video", title: "视频", ext: ".mov, .mp4" },
             { icon: "fa-file-pdf", title: "PDF", ext: ".pdf" },
           ].map((f) => (
