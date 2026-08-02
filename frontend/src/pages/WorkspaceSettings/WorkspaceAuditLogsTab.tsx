@@ -54,7 +54,7 @@ export function WorkspaceAuditLogsTab() {
     <div className={settingsPageClass}>
       <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-[var(--surface-container-high)]">
               <TableRow>
                 <TableHead className="min-w-40">{t("auditLogsAction")}</TableHead>
                 <TableHead className="min-w-28">{t("auditLogsCategory")}</TableHead>
