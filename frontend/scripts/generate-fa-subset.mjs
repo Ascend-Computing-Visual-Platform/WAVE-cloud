@@ -162,9 +162,12 @@ const iconMap = parseIconCodepoints(allCssPath);
 
 // 裸字符串图标分类：
 //   - 通过 shellMenuIcon() 渲染的 → solid
-//   - 其余 → regular（全站动态图标默认以 far 渲染）
+//   - 其余裸字符串运行时前缀不确定（ThemeToggle、AccountMenu、EmptyState 等
+//     常以 fa-solid 渲染），因此同时归入 solid 与 regular 双保险：
+//     solid 是 Free 全集（必有字形），regular 仅覆盖部分图标（pyftsubset 自动跳过缺失）。
+//   - 带显式前缀的（fas/far/fa-solid/fa-regular 等）按前缀分类，前缀即运行时会用到的字重。
 const regularNames = new Set([...stylePairs.far, ...bareNames]);
-const solidNames = new Set([...stylePairs.fas, ...bareSolidNames]);
+const solidNames = new Set([...stylePairs.fas, ...bareSolidNames, ...bareNames]);
 const brandsNames = new Set(stylePairs.fab);
 
 function codepoints(names) {

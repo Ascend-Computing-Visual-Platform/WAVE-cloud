@@ -160,6 +160,7 @@ npx lighthouse http://localhost:4173 --only-categories=performance --output=json
     3. **subset.css 缺失 `font-family`/`font-weight` 映射**（`.far{...400}`, `.fas{...900}`），图标无字体可渲染 → 补上 FA6 核心规则
     4. `far fa-xxx` 但只有 solid 字形的图标（如 `fa-bolt`/`fa-lock`）在 regular 字体无码点 → 生成 162 条 `.far.fa-x{font-weight:900!important}` 回退规则，并把这些码点并入 solid 子集
     5. **`src/index.css` 有 FA5 兼容遗留规则 `.far{font-weight:400 !important}`**（`index.css:114-118`），会压过无 `!important` 的回退规则，导致 `far fa-bolt` 仍按 regular 渲染而空白 → 回退规则必须带 `!important` 才能生效
+    6. **裸字符串图标 `"fa-xxx"` 被归入 regular**：`ThemeToggle`（fa-sun/fa-moon/fa-desktop）、`AccountMenu`/`EmptyState`（fa-comments 等）以 `shellMenuIcon()` 运行时转 `fa-solid` 渲染，但扫描脚本把裸字符串默认归 regular → solid 子集缺字形。修复：裸字符串同时归入 solid + regular（solid 为 Free 全集保证必有字形），solid 码点 66→162
   - 验证（playwright 真实浏览器 + dev server 实测）：`far fa-bolt fa-fw`、`far fa-lock`、`far fa-gear`、`far fa-chevron-down` 等仅 solid 字形的 far 图标均正常渲染（weight 900）；`far fa-trash-can` 等有 regular 字形的保持 400 正常渲染；231 个使用的 Free 图标 100% 可渲染；仅 `Workflows/blocks/legacy/` 遗留 schema 中的 Pro-only 图标（`object-intersect`/`eyes`/`lightbulb-on` 等 ~16 个）在 FA Free 中不存在，属 pre-existing 空白
   - 生成管线可复现：源 `all.min.css` + 全量 woff2 存 `scripts/fa-subset/`，`public/fontawesome/` 只放子集产物
 - **Roboto latin 子集**：`index.css` 改引 `@fontsource/roboto/latin-{400,500,700}.css`，打包项 24→9 个
