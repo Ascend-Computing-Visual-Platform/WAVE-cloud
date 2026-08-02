@@ -1,4 +1,4 @@
-﻿# WAVE-cloud 文档索引
+# WAVE-cloud 文档索引
 
 本目录描述 WAVE-cloud 的当前实现、功能边界和开发约定。文档默认以 **`dev` 分支已提交代码**为审阅基线；`main` 在合并前可能滞后。代码、测试和可复现产物优先于文档描述。
 
@@ -47,7 +47,6 @@
 | [configuration.md](configuration.md) | `.env` 分层、后端 Settings、Vite 和 Provider 配置 |
 | [development-and-ci.md](development-and-ci.md) | 本地/Docker 启动、测试、CI 和生产部署 |
 | [deploy-network.md](deploy-network.md) | 远程访问与端口排查 |
-| [cce-swr-deploy-guide.md](cce-swr-deploy-guide.md) | 已有云端测试环境的接手流程、代码更新上云、配置变更、登录恢复、外部访问和省钱释放流程 |
 
 ### 产品能力
 
@@ -55,7 +54,6 @@
 |---|---|
 | [train-studio.md](train-studio.md) | 项目训练页、任务规格、Pipeline、任务创建和本地 runner |
 | [cloud-compute-integration.md](cloud-compute-integration.md) | AutoDL、ModelArts、PAI 的真实接入边界与验收标准 |
-| [modelarts-live-operations.md](modelarts-live-operations.md) | ModelArts create/status/log/terminate 与 OBS 产物回写操作 |
 | [copilot.md](copilot.md) | 已接前端的 Copilot 会话、LangGraph、审批和工具链 |
 | [agent-executor-protocol.md](agent-executor-protocol.md) | 实验性 WAVE Agent / Executor 服务端协议与安全缺口 |
 | [marketplace-community.md](marketplace-community.md) | 资源市场和社区 MVP |
@@ -88,7 +86,6 @@
 | 资源市场与社区 | [marketplace-community.md](marketplace-community.md) | `routers/marketplace.py`, `pages/Marketplace/` |
 | Ascend 310 验证 | [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md) | `tools/atlas_*`, `artifacts/atlas_*` |
 | 工作流块定位 | [workflows-block-source-index.md](workflows-block-source-index.md) | `frontend/src/pages/Workflows/` |
-| 接手云端测试和更新部署 | [cce-swr-deploy-guide.md](cce-swr-deploy-guide.md) | `k8s/`, `backend/Dockerfile`, `frontend/Dockerfile` |
 
 ## 维护检查清单
 

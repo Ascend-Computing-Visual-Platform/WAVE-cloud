@@ -380,16 +380,19 @@
 
 /* 壳层侧栏弹出的菜单：与 .shell-nav 同色 */
 .menu-container--shell {
+  background-color: var(--sidebar);
   color: var(--sidebar-foreground);
 }
 
 .menu-container header {
   border-color: var(--menu-list-border);
+  background-color: var(--menu-list-surface);
   color: var(--menu-list-header-fg);
 }
 
 .menu-container--shell header {
   border-color: var(--sidebar-border);
+  background-color: var(--sidebar);
   color: var(--sidebar-foreground);
 }
 

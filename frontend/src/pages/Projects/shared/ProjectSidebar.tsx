@@ -27,8 +27,10 @@ export type ProjectNavId =
   | "dataset"
   | "versions"
   | "analytics"
+  | "classes"
   | "train"
   | "models"
+  | "nas"
   | "test"
   | "deploy";
 
@@ -40,11 +42,13 @@ const DATA_NAV: NavItem[] = [
   { id: "dataset", icon: "fa-images", href: "dataset" },
   { id: "versions", icon: "fa-code-branch", href: "versions" },
   { id: "analytics", icon: "fa-heartbeat", href: "analytics" },
+  { id: "classes", icon: "fa-list-ol", href: "classes" },
 ];
 
 const MODEL_NAV: NavItem[] = [
   { id: "train", icon: "fa-circle-nodes", href: "train" },
   { id: "models", icon: "fa-diagram-project", href: "models" },
+  { id: "nas", icon: "fa-wand-magic-sparkles", href: "nas" },
   { id: "test", icon: "fa-chart-bar", href: "test" },
 ];
 

@@ -12,6 +12,7 @@ def build_dry_run_command(task_spec: TaskSpec) -> DryRunCommand:
         "local_docker": LocalDockerProvider(),
         "ssh_gpu": SSHGpuProvider(),
         "huawei_modelarts": HuaweiModelArtsProvider(),
+        "aliyun_pai": AliyunPAIProvider(),
     }
     return providers[task_spec.compute.provider].dry_run(task_spec)
 
@@ -128,6 +129,39 @@ class HuaweiModelArtsProvider(ComputeProvider):
             safety_notes=[
                 "第一版仅生成提交参数，不调用 ModelArts API",
                 "AK/SK 必须来自 profile/config，禁止写入 payload 预览和日志",
+            ],
+            submit_payload_preview=payload,
+        )
+
+
+class AliyunPAIProvider(ComputeProvider):
+    name = "aliyun_pai"
+
+    def dry_run(self, task_spec: TaskSpec) -> DryRunCommand:
+        payload = _cloud_payload(task_spec)
+        payload.update(
+            {
+                "provider": "aliyun_pai",
+                "required_credentials": [
+                    "PAI workspace_id",
+                    "OSS dataset/checkpoint paths",
+                    "RAM role or profile reference",
+                ],
+            }
+        )
+        return DryRunCommand(
+            provider=self.name,
+            command="aliyun pai CreateJob --body file://payload.json",
+            commands=["aliyun pai CreateJob --body file://payload.json"],
+            required_profile_fields=[
+                "workspace_id",
+                "region",
+                "oss_bucket",
+                "role_arn",
+            ],
+            safety_notes=[
+                "第一版仅生成提交参数，不调用 PAI DLC API",
+                "AccessKey/Secret 只允许通过 profile 引用，不写入日志",
             ],
             submit_payload_preview=payload,
         )

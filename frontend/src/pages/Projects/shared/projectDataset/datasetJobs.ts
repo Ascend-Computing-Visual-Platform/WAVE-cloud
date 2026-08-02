@@ -1,4 +1,3 @@
-import { createClientId } from "@/lib/id";
 import { getBatchImages, getProjectBatch, syncAnnotatingBatchCompletion } from "./projectBatches";
 import { emit, store } from "./storeCore";
 import { getProjectDataset } from "./storeSubscription";
@@ -26,7 +25,7 @@ export function recordDatasetJobFromSave(
     (typeof localStorage !== "undefined" ? localStorage.getItem("username") ?? "You" : "You");
 
   const job: DatasetJob = {
-    id: createClientId(),
+    id: crypto.randomUUID(),
     batchId,
     batchCreatedAt: batch.createdAt,
     jobNumber,

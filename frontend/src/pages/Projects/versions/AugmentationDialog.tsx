@@ -10,7 +10,6 @@ import {
   DialogIconCloseButton,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollAreaDialogBody } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { M3Select } from "@/components/ui/select";
@@ -430,9 +429,11 @@ function AugmentationParamField({
       )}
       {param.type === "boolean" && (
         <label className="flex items-center gap-2 text-xs">
-          <Checkbox
+          <input
+            type="checkbox"
             checked={(value as boolean) ?? (param.default as boolean)}
-            onCheckedChange={(c) => onChange(c === true)}
+            onChange={(e) => onChange(e.target.checked)}
+            className="size-3.5"
           />
           {param.label}
         </label>

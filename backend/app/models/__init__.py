@@ -3,7 +3,6 @@
 from app.models.agent import AgentActionProposal, AgentSession, ExecutorRegistration
 from app.models._base import _uuid
 from app.models.compute import BillingAccount, BillingLedger, ComputeSession
-from app.models.cloud_credential import UserCloudCredential
 from app.models.copilot import (
     CopilotMessage,
     CopilotPendingAction,
@@ -75,7 +74,6 @@ __all__ = [
     "TeamProjectPermission",
     "TrainingJob",
     "User",
-    "UserCloudCredential",
     "UserPreference",
     "Workspace",
     "WorkspaceInvite",
