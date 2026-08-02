@@ -10,7 +10,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 from app.config import get_settings  # noqa: E402
-from app.services import obs as obs_service  # noqa: E402
 from app.services.huawei_cce import (  # noqa: E402
     HuaweiCceClient,
     HuaweiCceError,
@@ -21,11 +20,19 @@ from app.services.obs import ObsCredentials, UserObsClient  # noqa: E402
 
 def _obs_check() -> dict[str, Any]:
     settings = get_settings()
-    if not obs_service.obs_configured():
+    required = {
+        "HW_AK": settings.hw_ak,
+        "HW_SK": settings.hw_sk,
+        "OBS_URL": settings.obs_url,
+    }
+    missing = [
+        name for name, value in required.items() if not (value or "").strip()
+    ]
+    if missing:
         return {
             "configured": False,
             "reachable": None,
-            "missing": ["HW_AK", "HW_SK", "OBS_URL"],
+            "missing": missing,
         }
     credentials = ObsCredentials(
         access_key=settings.hw_ak or "",
@@ -68,7 +75,10 @@ def main() -> int:
     parser.add_argument(
         "--require-live",
         action="store_true",
-        help="Exit non-zero unless every selected service is configured and reachable.",
+        help=(
+            "Exit non-zero unless every selected service is configured "
+            "and reachable."
+        ),
     )
     args = parser.parse_args()
 
