@@ -135,30 +135,33 @@ export function LoginPage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,var(--surface-container-highest)_1px,transparent_1px)] bg-[size:32px_32px] opacity-30" />
       </div>
 
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-16">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-10 px-6 py-16 md:flex-row md:gap-20">
+        {/* ── 左：Logo（白/浅紫容器，Logo 文字为黑色）── */}
         <div className={cn(
-          "flex w-full max-w-[420px] flex-col items-center gap-10 transition-all duration-700",
+          "flex w-full max-w-[400px] items-center justify-center rounded-[var(--radius-xl)] bg-white p-10 shadow-2xl shadow-primary/10 transition-all duration-500",
+          mounted ? "scale-100" : "scale-90",
+        )}>
+          <img
+            src="/wave.png"
+            alt={PRODUCT_NAME}
+            className="h-44 w-auto object-contain md:h-52"
+          />
+        </div>
+
+        {/* ── 右：标题 + 表单 ── */}
+        <div className={cn(
+          "flex w-full max-w-[420px] flex-col gap-8 transition-all duration-700",
           mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
         )}>
-          {/* ── Brand ── */}
-          <div className="flex flex-col items-center gap-5">
-            <div className={cn(
-              "flex size-16 items-center justify-center rounded-[var(--radius-xl)] shadow-[0_0_48px_-12px_var(--primary)] transition-all duration-500",
-              mounted ? "scale-100" : "scale-90",
-              "bg-primary text-primary-foreground",
-            )}>
-              <i className="fas fa-bolt text-2xl" aria-hidden />
-            </div>
-            <div className="text-center">
-              <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-foreground">
-                {tab === "login" ? t("signIn") : t("createAccount")}
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {tab === "login"
-                  ? t("signInDesc", { product: PRODUCT_NAME })
-                  : t("createAccountDesc", { product: PRODUCT_NAME })}
-              </p>
-            </div>
+          <div className="text-center md:text-left">
+            <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-foreground">
+              {tab === "login" ? t("signIn") : t("createAccount")}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {tab === "login"
+                ? t("signInDesc", { product: PRODUCT_NAME })
+                : t("createAccountDesc", { product: PRODUCT_NAME })}
+            </p>
           </div>
 
           {/* ── Form ── */}
