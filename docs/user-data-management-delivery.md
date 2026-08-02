@@ -18,6 +18,8 @@
 5. 统一文件记录：上传数据集图片和模型时写入 `resource_files`，记录 `owner_id`、`resource_type`、`resource_id`、`storage_backend`、`storage_key` 等信息。
 6. 市场/社区权限：市场资源默认 `private/draft`，发布后才公开；帖子和回复只能由作者或管理员编辑、删除。
 7. 数据集导出：`format=coco` 返回真实 COCO `images/categories/annotations` 结构，不再返回占位 `stub`。
+8. 训练格式导出：`format=yolo` 输出归一化检测框/多边形标签，`format=voc` 输出 Pascal VOC XML。
+9. 数据集归档下载：增加 `download=true`，生成包含真实图片和标注的 ZIP；图片读取统一支持本地文件与 OBS，不在路由中绑定具体存储目录。
 
 ## 验收方式
 
@@ -30,6 +32,9 @@
 - 删除单张图片时同步删除图片记录、标注任务、资源文件记录和实际文件。
 - 编辑数据集仅允许资源拥有者执行。
 - COCO 导出包含图片尺寸、类别、bbox、面积和 annotation ID。
+- YOLO 导出包含类别索引、归一化坐标、训练/验证/测试目录和 `data.yaml`。
+- VOC 导出包含 XML、`JPEGImages` 和 `ImageSets/Main`，XML 图片名与归档文件一致。
+- ZIP 下载包含实际图片文件，下载权限沿用数据集读取权限。
 
 建议验证命令：
 

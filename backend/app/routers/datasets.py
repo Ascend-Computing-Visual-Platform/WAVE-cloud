@@ -1,23 +1,42 @@
 from __future__ import annotations
 
+import io
 import json
-from typing import Annotated, Any
+import re
+import zipfile
+from pathlib import Path
+from typing import Annotated, Any, Literal
+from xml.etree import ElementTree
 
+import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth_utils import create_media_token
 from app.database import get_db
-from app.db_models import AnnotationTask, Dataset, DatasetImage, Project, User
+from app.db_models import (
+    AnnotationTask,
+    Dataset,
+    DatasetImage,
+    Project,
+    ResourceFile,
+    User,
+)
 from app.dependencies import get_current_user
 from app.services.resource_access import (
     dataset_read_allowed,
     require_dataset_read,
     require_dataset_write,
 )
-from app.services.resource_files import delete_resource_files, record_resource_file
+from app.services.resource_files import (
+    delete_resource_files,
+    read_storage_key,
+    record_resource_file,
+    storage_backend,
+)
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services import obs as obs_service
 from app.services.annotation_detection import detect_annotations_batch
@@ -646,36 +665,311 @@ def _coco_export(dataset: Dataset, items: list[dict[str, Any]]) -> dict[str, Any
     }
 
 
-@router.get("/{dataset_id}/export")
+def _export_items(db: Session, dataset: Dataset) -> list[dict[str, Any]]:
+    tasks = (
+        db.execute(
+            select(AnnotationTask).where(AnnotationTask.dataset_id == dataset.id)
+        )
+        .scalars()
+        .all()
+    )
+    image_ids = [task.image_id for task in tasks]
+    images = {
+        image.id: image
+        for image in db.execute(
+            select(DatasetImage).where(DatasetImage.id.in_(image_ids))
+        )
+        .scalars()
+        .all()
+    }
+    resource_backends = {
+        row.resource_id: row.storage_backend
+        for row in db.execute(
+            select(ResourceFile).where(
+                ResourceFile.resource_type == "dataset_image",
+                ResourceFile.resource_id.in_(image_ids),
+            )
+        )
+        .scalars()
+        .all()
+    }
+    items: list[dict[str, Any]] = []
+    for task in tasks:
+        image = images.get(task.image_id)
+        try:
+            annotation = (
+                json.loads(task.annotation_json) if task.annotation_json else None
+            )
+        except json.JSONDecodeError:
+            annotation = None
+        items.append(
+            {
+                "task_id": task.id,
+                "image_id": task.image_id,
+                "filename": image.filename if image else None,
+                "storage_key": image.storage_key if image else None,
+                "storage_backend": resource_backends.get(task.image_id)
+                or storage_backend(),
+                "split": (image.split if image else None) or "train",
+                "status": task.status,
+                "annotations": annotation,
+            }
+        )
+    return items
+
+
+def _valid_annotation_shapes(
+    item: dict[str, Any],
+) -> list[tuple[str, list[float], list[float] | None]]:
+    annotation = item.get("annotations") or {}
+    shapes: list[tuple[str, list[float], list[float] | None]] = []
+    for result in annotation.get("result") or []:
+        if not isinstance(result, dict):
+            continue
+        value = result.get("value") or {}
+        if not isinstance(value, dict):
+            continue
+        polygon = None
+        bbox = _bbox_from_value(value)
+        if result.get("type") == "polygonlabels":
+            polygon = _polygon_from_value(value)
+            if polygon:
+                bbox = _bbox_from_polygon(polygon)
+        if bbox:
+            shapes.append((_annotation_label(value), bbox, polygon))
+    return shapes
+
+
+def _export_categories(items: list[dict[str, Any]]) -> list[str]:
+    categories: list[str] = []
+    for item in items:
+        for label, _, _ in _valid_annotation_shapes(item):
+            if label not in categories:
+                categories.append(label)
+    return categories
+
+
+def _normalized(value: float, total: int) -> float:
+    if total <= 0:
+        return 0.0
+    return round(max(0.0, min(1.0, value / total)), 6)
+
+
+def _yolo_export(dataset: Dataset, items: list[dict[str, Any]]) -> dict[str, Any]:
+    categories = _export_categories(items)
+    category_ids = {label: index for index, label in enumerate(categories)}
+    images: list[dict[str, Any]] = []
+    for item in items:
+        annotation = item.get("annotations") or {}
+        width = int(annotation.get("width") or 0)
+        height = int(annotation.get("height") or 0)
+        lines: list[str] = []
+        if width > 0 and height > 0:
+            for label, bbox, polygon in _valid_annotation_shapes(item):
+                class_id = category_ids[label]
+                if polygon:
+                    points = [
+                        str(_normalized(value, width if index % 2 == 0 else height))
+                        for index, value in enumerate(polygon)
+                    ]
+                    lines.append(" ".join([str(class_id), *points]))
+                    continue
+                x, y, box_width, box_height = bbox
+                values = (
+                    _normalized(x + box_width / 2, width),
+                    _normalized(y + box_height / 2, height),
+                    _normalized(box_width, width),
+                    _normalized(box_height, height),
+                )
+                lines.append(
+                    " ".join([str(class_id), *(str(value) for value in values)])
+                )
+        images.append(
+            {
+                "image_id": item["image_id"],
+                "file_name": item.get("filename") or item["image_id"],
+                "width": width,
+                "height": height,
+                "split": item.get("split") or "train",
+                "labels": lines,
+            }
+        )
+    return {
+        "format": "yolo",
+        "dataset": dataset.name,
+        "classes": categories,
+        "images": images,
+    }
+
+
+def _voc_xml(item: dict[str, Any]) -> str:
+    annotation = item.get("annotations") or {}
+    width = int(annotation.get("width") or 0)
+    height = int(annotation.get("height") or 0)
+    filename = item.get("filename") or item["image_id"]
+    root = ElementTree.Element("annotation")
+    ElementTree.SubElement(root, "filename").text = filename
+    size = ElementTree.SubElement(root, "size")
+    ElementTree.SubElement(size, "width").text = str(width)
+    ElementTree.SubElement(size, "height").text = str(height)
+    ElementTree.SubElement(size, "depth").text = "3"
+    for label, bbox, _ in _valid_annotation_shapes(item):
+        x, y, box_width, box_height = bbox
+        obj = ElementTree.SubElement(root, "object")
+        ElementTree.SubElement(obj, "name").text = label
+        ElementTree.SubElement(obj, "pose").text = "Unspecified"
+        ElementTree.SubElement(obj, "truncated").text = "0"
+        ElementTree.SubElement(obj, "difficult").text = "0"
+        box = ElementTree.SubElement(obj, "bndbox")
+        ElementTree.SubElement(box, "xmin").text = str(round(x, 4))
+        ElementTree.SubElement(box, "ymin").text = str(round(y, 4))
+        ElementTree.SubElement(box, "xmax").text = str(round(x + box_width, 4))
+        ElementTree.SubElement(box, "ymax").text = str(round(y + box_height, 4))
+    ElementTree.indent(root, space="  ")
+    return ElementTree.tostring(root, encoding="unicode")
+
+
+def _voc_export(dataset: Dataset, items: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "format": "voc",
+        "dataset": dataset.name,
+        "classes": _export_categories(items),
+        "records": [
+            {
+                "image_id": item["image_id"],
+                "file_name": item.get("filename") or item["image_id"],
+                "split": item.get("split") or "train",
+                "xml": _voc_xml(item),
+            }
+            for item in items
+        ],
+    }
+
+
+def _archive_image_name(item: dict[str, Any]) -> str:
+    original = Path(item.get("filename") or "image.bin").name
+    suffix = re.sub(r"[^A-Za-z0-9.]", "", Path(original).suffix.lower())
+    return f"{item['image_id']}{suffix or '.bin'}"
+
+
+def _archive_response(
+    dataset: Dataset,
+    items: list[dict[str, Any]],
+    export_format: str,
+    data: dict[str, Any],
+) -> Response:
+    buffer = io.BytesIO()
+    try:
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            if export_format == "json":
+                archive.writestr(
+                    "annotations.json", json.dumps(data, ensure_ascii=False, indent=2)
+                )
+            elif export_format == "coco":
+                archive_data = {
+                    **data,
+                    "images": [
+                        {
+                            **image,
+                            "file_name": _archive_image_name(items[image["id"] - 1]),
+                        }
+                        for image in data["images"]
+                    ],
+                }
+                archive.writestr(
+                    "annotations/instances_default.json",
+                    json.dumps(archive_data, ensure_ascii=False, indent=2),
+                )
+            elif export_format == "yolo":
+                names = "\n".join(
+                    f"  {index}: {json.dumps(label, ensure_ascii=False)}"
+                    for index, label in enumerate(data["classes"])
+                )
+                archive.writestr(
+                    "data.yaml",
+                    "path: .\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n"
+                    + (names or "  {}")
+                    + "\n",
+                )
+                labels_by_id = {
+                    row["image_id"]: row["labels"] for row in data["images"]
+                }
+                for item in items:
+                    split = item.get("split") or "train"
+                    archive.writestr(
+                        f"labels/{split}/{item['image_id']}.txt",
+                        "\n".join(labels_by_id[item["image_id"]]) + "\n",
+                    )
+            elif export_format == "voc":
+                records = {row["image_id"]: row for row in data["records"]}
+                splits: dict[str, list[str]] = {}
+                for item in items:
+                    image_id = item["image_id"]
+                    split = item.get("split") or "train"
+                    splits.setdefault(split, []).append(image_id)
+                    xml_root = ElementTree.fromstring(records[image_id]["xml"])
+                    filename_node = xml_root.find("filename")
+                    if filename_node is not None:
+                        filename_node.text = _archive_image_name(item)
+                    ElementTree.indent(xml_root, space="  ")
+                    archive.writestr(
+                        f"Annotations/{image_id}.xml",
+                        ElementTree.tostring(xml_root, encoding="unicode"),
+                    )
+                for split, image_ids in splits.items():
+                    archive.writestr(
+                        f"ImageSets/Main/{split}.txt", "\n".join(image_ids) + "\n"
+                    )
+
+            for item in items:
+                storage_key = item.get("storage_key")
+                if not storage_key:
+                    continue
+                prefix = "JPEGImages" if export_format == "voc" else "images"
+                split = item.get("split") or "train"
+                image_path = (
+                    f"{prefix}/{_archive_image_name(item)}"
+                    if export_format in {"json", "coco", "voc"}
+                    else f"{prefix}/{split}/{_archive_image_name(item)}"
+                )
+                archive.writestr(
+                    image_path,
+                    read_storage_key(storage_key, item.get("storage_backend")),
+                )
+    except (FileNotFoundError, httpx.HTTPError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    filename = f"wave-dataset-{dataset.id}-{export_format}.zip"
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{dataset_id}/export", response_model=None)
 def export_annotations(
     dataset_id: str,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    export_format: str = Query("json", alias="format"),
-) -> dict:
+    export_format: Literal["json", "coco", "yolo", "voc"] = Query(
+        "json", alias="format"
+    ),
+    download: bool = Query(False),
+) -> dict | Response:
     d = _resolve_dataset(db, dataset_id=dataset_id)
     require_dataset_read(db, user, d)
-    tasks = (
-        db.execute(select(AnnotationTask).where(AnnotationTask.dataset_id == d.id))
-        .scalars()
-        .all()
-    )
-    items = []
-    for t in tasks:
-        img = db.get(DatasetImage, t.image_id)
-        ann = json.loads(t.annotation_json) if t.annotation_json else None
-        items.append(
-            {
-                "task_id": t.id,
-                "image_id": t.image_id,
-                "filename": img.filename if img else None,
-                "status": t.status,
-                "annotations": ann,
-            }
-        )
+    items = _export_items(db, d)
     if export_format == "coco":
-        return {"ok": True, "data": _coco_export(d, items)}
-    return {"ok": True, "data": {"format": "json", "tasks": items}}
+        data = _coco_export(d, items)
+    elif export_format == "yolo":
+        data = _yolo_export(d, items)
+    elif export_format == "voc":
+        data = _voc_export(d, items)
+    else:
+        data = {"format": "json", "tasks": items}
+    if download:
+        return _archive_response(d, items, export_format, data)
+    return {"ok": True, "data": data}
 
 
 # ============================================================

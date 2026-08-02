@@ -258,8 +258,8 @@ pre-commit run --all-files --hook-stage pre-push   # 本地跑完整集成检查
 | `mixed-line-ending` | pre-commit-hooks | 统一 LF 换行 |
 | `black` | psf/black | Python 格式化（`backend\|agent\|model-service`） |
 | `flake8` | PyCQA/flake8 | Python lint（配置：`backend/.flake8`） |
-| `frontend-eslint` | local | `npm --prefix frontend run lint`（含 WCAG 2.x / ARIA 静态检查，见下） |
-| `ci-integration` | local（**仅 pre-push**） | `bash scripts/ci-integration.sh` |
+| `frontend-eslint` | local | 由 pre-commit 的跨平台 Python 环境执行 `scripts/run_npm.py`（含 WCAG 2.x / ARIA 静态检查，见下） |
+| `ci-integration` | local（**仅 pre-push**） | 由跨平台 Python 环境执行 `scripts/ci_integration.py` |
 
 ### 前端无障碍 ESLint（WCAG 2.x / ARIA APG）
 
@@ -316,13 +316,15 @@ npx eslint tests      # 仅测试
 3. 使用 `backend/.venv`（优先 `Scripts/python.exe`；不存在则自动创建）
 4. `pip install -r requirements-dev.txt` 后 `cd backend && pytest tests/ -v --tb=short`
 
-**Windows + WSL pre-commit**：若出现 `externally-managed-environment` 或 venv 无 pip，在 PowerShell 执行一次：
+**Windows + WSL pre-commit**：若出现 `externally-managed-environment`、venv 无 pip，或 `backend/.venv` 仍指向已卸载的 Python，在 PowerShell 执行一次：
 
 ```powershell
 .\scripts\ensure-backend-venv.ps1
 ```
 
 不要在 WSL 里单独 `python3 -m venv` 覆盖已有 Windows venv（会生成无 pip 的 `bin/python` 软链）。
+
+Windows CI 脚本按 `WAVE_PYTHON`、`.codex-test-venv`、`backend/.venv`、系统 `python` 的顺序探测，并实际运行 `--version` 验证解释器；仅有残留文件但无法启动的旧 venv 不会再被选中。
 
 ---
 
