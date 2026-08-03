@@ -41,6 +41,9 @@ export async function updateWorkflowMeta(
   );
 }
 
+// ---------------------------------------------------------------------------
+// 工作流运行 / 单步调试 / 校验
+// ---------------------------------------------------------------------------
 
 export type WorkflowRunResult = {
   run_id: string;
@@ -68,4 +71,38 @@ export async function runSavedWorkflow(
       input_data: inputData,
     }),
   );
+}
+
+/** Backward-compatible name used by the optimized frontend branch. */
+export async function runWorkflow(
+  urlSlug: string,
+  inputData: Record<string, unknown> = {},
+): Promise<WorkflowRunResult> {
+  return runSavedWorkflow(urlSlug, inputData);
+}
+
+export type WorkflowStepRunResult = {
+  step_name: string;
+  step_type: string;
+  status: string;
+  inputs?: unknown;
+  outputs?: unknown;
+  error?: string | null;
+};
+
+export async function runWorkflowStep(
+  urlSlug: string,
+  stepName: string,
+  inputData?: Record<string, unknown>,
+): Promise<WorkflowStepRunResult> {
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkflowStepRunResult>>(`/workflows/${urlSlug}/run/step`, {
+      step_name: stepName,
+      input_data: inputData ?? null,
+    }),
+  );
+}
+
+export async function validateWorkflow(urlSlug: string): Promise<unknown> {
+  return unwrapApi(api.post<ApiEnvelope<unknown>>(`/workflows/${urlSlug}/validate`));
 }
