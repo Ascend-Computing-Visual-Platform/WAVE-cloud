@@ -32,6 +32,13 @@ def _merge_events(result: dict[str, Any]) -> list[dict[str, Any]]:
     return list(result.get("events") or [])
 
 
+def _event_cursor(snap: Any) -> int:
+    """Return the count of persisted graph events before this turn starts."""
+    values = getattr(snap, "values", {}) if snap is not None else {}
+    events = values.get("events") if isinstance(values, dict) else None
+    return len(events) if isinstance(events, (list, tuple)) else 0
+
+
 def _extract_interrupts(snap: Any) -> list[Any]:
     """Collect interrupt payloads from LangGraph StateSnapshot.tasks."""
     if snap is None:
@@ -166,10 +173,12 @@ def _resume_annotation_clarification(
 ) -> dict[str, Any]:
     """Consume a clarification card without executing an external tool."""
 
+    turn_events = collected if collected is not None else []
     envelope = _clarification_envelope(pending)
     graph = get_compiled_graph()
     config = {"configurable": {"thread_id": session.graph_thread_id}}
     snap = graph.get_state(config)
+    event_cursor = _event_cursor(snap)
     clarified_hint = _clarification_hint(
         snap,
         response,
@@ -188,6 +197,7 @@ def _resume_annotation_clarification(
             db=db,
             user=user,
             session_id=session.id,
+            on_event=turn_events.append,
             annotation_hint=clarified_hint,
         )
     )
@@ -205,8 +215,16 @@ def _resume_annotation_clarification(
     )
     snap = graph.get_state(config)
     if _extract_interrupts(snap):
-        return _handle_interrupt(db, session, snap, collected or [], response)
-    return _finalize_run(db, session, result, collected or [], response)
+        return _handle_interrupt(db, session, snap, turn_events, response)
+    return _finalize_run(
+        db,
+        session,
+        result,
+        turn_events,
+        response,
+        event_cursor=event_cursor,
+        merge_result_events=False,
+    )
 
 
 def _persist_pipeline(
@@ -381,6 +399,7 @@ def run_message_turn(
     snap = graph.get_state(config)
     clarification = _clarification_payload(snap)
     if clarification is not None:
+        event_cursor = _event_cursor(snap)
         clarified_hint = _clarification_hint(
             snap,
             content,
@@ -401,15 +420,20 @@ def run_message_turn(
         snap = graph.get_state(config)
         if _extract_interrupts(snap):
             return _handle_interrupt(db, session, snap, collected, content)
-        return _finalize_run(db, session, result, collected, content)
+        return _finalize_run(
+            db, session, result, collected, content, event_cursor=event_cursor
+        )
 
+    event_cursor = _event_cursor(graph.get_state(config))
     result = graph.invoke(initial, config=config)
 
     snap = graph.get_state(config)
     if _extract_interrupts(snap):
         return _handle_interrupt(db, session, snap, collected, content)
 
-    return _finalize_run(db, session, result, collected, content)
+    return _finalize_run(
+        db, session, result, collected, content, event_cursor=event_cursor
+    )
 
 
 def _handle_interrupt(
@@ -426,6 +450,12 @@ def _handle_interrupt(
     risk = interrupt_val.get("risk", "high")
     summary = interrupt_val.get("summary", "需要您的批准")
     review_kind = interrupt_val.get("review_kind")
+
+    def emit_collected(event: dict[str, Any]) -> None:
+        count = len(collected)
+        emit_event(event)
+        if len(collected) == count:
+            collected.append(event)
 
     if review_kind == "clarification":
         question = str(interrupt_val.get("question", summary))
@@ -451,8 +481,7 @@ def _handle_interrupt(
             "expected_answer_field": interrupt_val.get("expected_answer_field"),
             "pending_action": sess_service.pending_action_to_dict(pa),
         }
-        collected.append(ev)
-        emit_event(ev)
+        emit_collected(ev)
         _persist_annotation_assistant_message(
             db,
             session,
@@ -497,15 +526,16 @@ def _handle_interrupt(
         "pending_action": sess_service.pending_action_to_dict(pa),
         "summary": summary,
     }
-    collected.append(approval_ev)
-    emit_event(approval_ev)
-    ev = {
-        "type": "interrupt",
-        "pending_action": sess_service.pending_action_to_dict(pa),
-        "summary": summary,
-    }
-    collected.append(ev)
-    emit_event(ev)
+    emit_collected(approval_ev)
+    is_annotation = tool_name.startswith("annotation:")
+    if not is_annotation:
+        emit_collected(
+            {
+                "type": "interrupt",
+                "pending_action": sess_service.pending_action_to_dict(pa),
+                "summary": summary,
+            }
+        )
 
     _persist_annotation_assistant_message(
         db,
@@ -513,7 +543,7 @@ def _handle_interrupt(
         snap.values,
         summary,
         collected,
-        fallback={"interrupt": True, "pending_action_id": pa.id},
+        fallback=None if is_annotation else {"interrupt": True, "pending_action_id": pa.id},
     )
 
     return {
@@ -576,6 +606,9 @@ def _finalize_run(
     result: dict[str, Any],
     collected: list[dict[str, Any]],
     user_content: str,
+    *,
+    event_cursor: int = 0,
+    merge_result_events: bool = True,
 ) -> dict[str, Any]:
     cfg = result.get("pipeline_config") or {}
     if cfg:
@@ -592,9 +625,8 @@ def _finalize_run(
     session.current_step = None
     db.commit()
 
-    for ev in _merge_events(result):
-        if ev not in collected:
-            collected.append(ev)
+    if merge_result_events:
+        collected.extend(_merge_events(result)[event_cursor:])
 
     summary = result.get("plan_summary") or "流水线步骤已完成"
     assistant_text = summary
@@ -671,16 +703,30 @@ async def run_approval_resume(
         pending.decided_at = datetime.now(timezone.utc)
         session.status = "active"
         db.commit()
-        set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))
+        collected: list[dict[str, Any]] = []
+        set_run_context(
+            CopilotRunContext(
+                db=db, user=user, session_id=session.id, on_event=collected.append
+            )
+        )
         graph = get_compiled_graph()
         config = {"configurable": {"thread_id": session.graph_thread_id}}
+        event_cursor = _event_cursor(graph.get_state(config))
         result = graph.invoke(
             Command(resume={"approved": False, "comment": comment}), config=config
         )
         snap = graph.get_state(config)
         if _extract_interrupts(snap):
-            return _handle_interrupt(db, session, snap, [], "")
-        finalized = _finalize_run(db, session, result, [], "")
+            return _handle_interrupt(db, session, snap, collected, "")
+        finalized = _finalize_run(
+            db,
+            session,
+            result,
+            collected,
+            "",
+            event_cursor=event_cursor,
+            merge_result_events=False,
+        )
         session.status = "active"
         db.commit()
         finalized["status"] = "active"
@@ -711,9 +757,14 @@ async def run_approval_resume(
     # Annotation graph owns typed apply/verification after the reviewed state
     # patch above; legacy tools retain their existing execution path.
     if is_annotation:
-        set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))
+        collected: list[dict[str, Any]] = []
+        set_run_context(
+            CopilotRunContext(
+                db=db, user=user, session_id=session.id, on_event=collected.append)
+        )
         graph = get_compiled_graph()
         config = {"configurable": {"thread_id": session.graph_thread_id}}
+        event_cursor = _event_cursor(graph.get_state(config))
         result = graph.invoke(
             Command(
                 resume={
@@ -726,8 +777,16 @@ async def run_approval_resume(
         )
         snap = graph.get_state(config)
         if _extract_interrupts(snap):
-            return _handle_interrupt(db, session, snap, [], "")
-        return _finalize_run(db, session, result, [], "")
+            return _handle_interrupt(db, session, snap, collected, "")
+        return _finalize_run(
+            db,
+            session,
+            result,
+            collected,
+            "",
+            event_cursor=event_cursor,
+            merge_result_events=False,
+        )
 
     # Execute legacy tool then resume graph.
     try:
@@ -757,13 +816,16 @@ async def run_approval_resume(
     state_patch: CopilotGraphState = {"job_id": session.job_id}
     graph.update_state(config, state_patch)
 
+    event_cursor = _event_cursor(graph.get_state(config))
     result = graph.invoke(Command(resume=resume_val), config=config)
 
     snap = graph.get_state(config)
     if _extract_interrupts(snap):
         return _handle_interrupt(db, session, snap, collected, "")
 
-    return _finalize_run(db, session, result, collected, "")
+    return _finalize_run(
+        db, session, result, collected, "", event_cursor=event_cursor
+    )
 
 
 def stream_sse_events(events: list[dict[str, Any]]) -> Iterator[str]:

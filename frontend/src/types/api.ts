@@ -164,7 +164,8 @@ export type CopilotVerification = {
 };
 
 export type CopilotNavigation = {
-  [key: string]: string;
+  path: string;
+  [key: string]: unknown;
 };
 
 export type CopilotAnnotationState = {
@@ -174,6 +175,7 @@ export type CopilotAnnotationState = {
   latest_action?: Record<string, unknown> | null;
   verification?: CopilotVerification | null;
   pending_action?: CopilotPendingAction | null;
+  navigation?: CopilotNavigation | null;
 };
 
 export type CopilotPendingAction = {
@@ -195,7 +197,7 @@ export type CopilotPendingAction = {
 
 export type CopilotSseEvent =
   | { type: "context"; scope: CopilotAnnotationScope }
-  | { type: "mission"; mission: AnnotationMission; readiness: AnnotationReadinessCheck[] }
+  | { type: "mission"; mission: AnnotationMission; readiness?: AnnotationReadinessCheck[] }
   | { type: "action_proposed"; action: Record<string, unknown> }
   | { type: "approval_required"; pending_action: CopilotPendingAction; summary?: string }
   | { type: "clarification_required"; pending_action?: CopilotPendingAction; question: string; expected_answer_field?: string | null }

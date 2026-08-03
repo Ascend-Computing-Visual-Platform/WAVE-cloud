@@ -262,8 +262,9 @@ def test_enabled_write_proposal_applies_and_verifies_after_resume(
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["status"] == "waiting_approval"
-    assert any(event["type"] == "action_proposed" for event in data["events"])
-    assert any(event["type"] == "approval_required" for event in data["events"])
+    assert sum(event["type"] == "approval_required" for event in data["events"]) == 1
+    assert not any(event["type"] == "interrupt" for event in data["events"])
+    assert data["pending_action"]["review_kind"] == "approval"
 
     approved = client.post(
         f"/api/copilot/sessions/{session_id}/approve",
@@ -274,6 +275,8 @@ def test_enabled_write_proposal_applies_and_verifies_after_resume(
     assert approved.status_code == 200
     resumed = approved.json()["data"]
     assert resumed["status"] == "completed"
+    assert not any(event["type"] == "action_proposed" for event in resumed["events"]), resumed["events"]
+    assert not any(event["type"] == "approval_required" for event in resumed["events"])
     assert any(event["type"] == "verification" for event in resumed["events"]), resumed
     assert resumed["session"]["annotation_state"]["mission"] is not None
     assert resumed["session"]["annotation_state"]["mission"]["scope"]["dataset_id"] == dataset.id

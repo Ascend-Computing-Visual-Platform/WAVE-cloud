@@ -144,28 +144,34 @@ export function streamCopilotMessage(
       const decoder = new TextDecoder();
       let buffer = "";
       let doneSeen = false;
-      const seen = new Set<string>();
       const finish = () => {
         if (doneSeen) return;
         doneSeen = true;
         onDone();
       };
+      const processBlock = (block: string) => {
+        const event = parseCopilotSseBlock(block);
+        if (!event) return;
+        onEvent(event);
+        if (event.type === "done") finish();
+      };
+      const processBufferedBlocks = (atEof = false) => {
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? "";
+        parts.forEach(processBlock);
+        if (atEof && buffer.trim()) {
+          processBlock(buffer);
+          buffer = "";
+        }
+      };
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split(/\r?\n\r?\n/);
-        buffer = parts.pop() ?? "";
-        for (const block of parts) {
-          const event = parseCopilotSseBlock(block);
-          if (!event) continue;
-          const key = JSON.stringify(event);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          onEvent(event);
-          if (event.type === "done") finish();
-        }
+        processBufferedBlocks();
       }
+      buffer += decoder.decode();
+      processBufferedBlocks(true);
       finish();
     } catch (e) {
       if ((e as Error).name !== "AbortError") {

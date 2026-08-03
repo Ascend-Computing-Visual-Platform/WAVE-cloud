@@ -10,7 +10,7 @@ describe("Copilot SSE transport", () => {
     vi.unstubAllGlobals();
   });
 
-  it("parses CRLF blocks with repeated data lines and rejects malformed structured events", () => {
+  it("parses real flattened navigation and a final mission without readiness", () => {
     expect(
       parseCopilotSseBlock(
         'event: mission\r\ndata: {"mission":{"goal":"标注"},\r\ndata: "readiness":[]}\r\n\r\n',
@@ -25,9 +25,17 @@ describe("Copilot SSE transport", () => {
       message: "Agent 事件格式无效",
       recoverable: true,
     });
+    expect(parseCopilotSseBlock('event: navigation\ndata: {"type":"navigation","path":"/annotate/project"}\n\n')).toEqual({
+      type: "navigation",
+      navigation: { path: "/annotate/project" },
+    });
+    expect(parseCopilotSseBlock('event: mission\ndata: {"mission":{"status":"completed"}}\n\n')).toEqual({
+      type: "mission",
+      mission: { status: "completed" },
+    });
   });
 
-  it("reduces incremental mission state and preserves unique verification evidence", () => {
+  it("reduces incremental mission state, navigation, and repeated verification evidence", () => {
     let state = reduceCopilotEvent(null, {
       type: "mission",
       mission: { goal: "标注安全帽", current_step: "scope" },
@@ -46,18 +54,31 @@ describe("Copilot SSE transport", () => {
       type: "verification",
       verification: { verified: false, evidence: [{ reason: "first read" }, { reason: "second read" }] },
     });
+    state = reduceCopilotEvent(state, {
+      type: "mission",
+      mission: { status: "completed" },
+    });
+    state = reduceCopilotEvent(state, {
+      type: "navigation",
+      navigation: { path: "/annotate/project" },
+    });
 
     expect(state?.mission).toMatchObject({ goal: "标注安全帽", current_step: "verify" });
     expect(state?.verification?.evidence).toEqual([
       { reason: "first read" },
+      { reason: "first read" },
       { reason: "second read" },
     ]);
+    expect(state?.readiness).toEqual([{ code: "scope_resolved", passed: true, blocking: false, message: "ok" }]);
+    expect(state?.navigation).toEqual({ path: "/annotate/project" });
   });
 
-  it("handles byte-split CRLF events and calls done exactly once", async () => {
+  it("flushes an unterminated UTF-8 EOF block and keeps repeated messages", async () => {
     const encoded = new TextEncoder();
-    const payload = "event: mission\r\ndata: {\"mission\":{\"goal\":\"x\"},\"readiness\":[]}\r\n\r\nevent: done\r\ndata: {\"status\":\"completed\"}\r\n\r\n";
-    const chunks = [encoded.encode(payload.slice(0, 17)), encoded.encode(payload.slice(17, 54)), encoded.encode(payload.slice(54))];
+    const payload = "event: message\r\ndata: {\"message\":\"中文\"}\r\n\r\nevent: message\r\ndata: {\"message\":\"中文\"}\r\n\r\nevent: done\r\ndata: {\"status\":\"completed\"}";
+    const bytes = encoded.encode(payload);
+    const chineseStart = bytes.findIndex((byte, index) => byte === 0xe4 && bytes[index + 1] === 0xb8);
+    const chunks = [bytes.slice(0, chineseStart + 1), bytes.slice(chineseStart + 1)];
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         chunks.forEach((chunk) => controller.enqueue(chunk));
@@ -65,7 +86,7 @@ describe("Copilot SSE transport", () => {
       },
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { status: 200 })));
-    const events: string[] = [];
+    const events: Array<{ type: string; message?: string }> = [];
     let doneCalls = 0;
 
     await new Promise<void>((resolve, reject) => {
@@ -73,7 +94,7 @@ describe("Copilot SSE transport", () => {
         "session-1",
         "hello",
         { workspace_slug: "workspace" },
-        (event) => events.push(event.type),
+        (event) => events.push(event),
         () => {
           doneCalls += 1;
           resolve();
@@ -82,7 +103,11 @@ describe("Copilot SSE transport", () => {
       );
     });
 
-    expect(events).toEqual(["mission", "done"]);
+    expect(events).toEqual([
+      { type: "message", message: "中文" },
+      { type: "message", message: "中文" },
+      { type: "done", status: "completed" },
+    ]);
     expect(doneCalls).toBe(1);
     expect(fetch).toHaveBeenCalledWith(
       expect.any(String),
