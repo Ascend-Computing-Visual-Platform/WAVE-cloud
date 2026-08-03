@@ -386,14 +386,14 @@ def ensure_tier_schema(engine: Engine) -> None:
                     CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
                          THEN 'local' ELSE 'external' END,
                     CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
-                         THEN 1 ELSE 0 END,
+                         THEN TRUE ELSE FALSE END,
                     90,
-                    1,
+                    TRUE,
                     CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
-                         THEN 1 ELSE 0 END,
+                         THEN TRUE ELSE FALSE END,
                     900,
                     NULL,
-                    0
+                    FALSE
                 FROM workspaces w
                 WHERE NOT EXISTS (
                     SELECT 1 FROM workspace_tier_config c

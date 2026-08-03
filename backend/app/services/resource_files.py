@@ -16,9 +16,7 @@ def _user_obs_client(db: Session, owner: User | None) -> UserObsClient:
 
 
 def storage_backend(db: Session, owner: User) -> str:
-    if _user_obs_client(db, owner).configured() or obs_service.obs_configured():
-        return "obs"
-    return "local"
+    return "obs" if _user_obs_client(db, owner).configured() else "local"
 
 
 def record_resource_file(
