@@ -23,12 +23,13 @@ export function AnnotationAssistant(props: AnnotationAssistantProps) {
   const mission = copilot.annotationState?.mission?.goal ?? copilot.session?.annotation_state?.mission?.goal;
   const pending = copilot.session?.pending_action;
   const canFitApproval = typeof window !== "undefined" && window.innerWidth >= 1280;
+  const composerDisabled = copilot.busy || copilot.loadingSession;
 
   async function submit() {
     const message = input.trim();
-    if (!message || copilot.busy) return;
-    await copilot.sendAnnotationMessage(message);
-    setInput("");
+    if (!message || composerDisabled) return;
+    const sessionId = await copilot.sendAnnotationMessage(message);
+    if (sessionId) setInput("");
   }
 
   return (
@@ -40,6 +41,7 @@ export function AnnotationAssistant(props: AnnotationAssistantProps) {
       {mission ? <p className="mt-2 truncate text-xs text-muted-foreground">任务：{mission}</p> : null}
       {props.hasUnsavedChanges ? <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">当前图片有未保存的标注修改</p> : null}
       {reply ? <p className="mt-3 rounded bg-background p-2 text-sm text-foreground">{reply}</p> : null}
+      {copilot.loadingSession ? <p role="status" className="mt-2 text-xs text-muted-foreground">正在加载会话，请稍候</p> : null}
       {copilot.error ? <p role="alert" className="mt-2 text-xs text-destructive">{copilot.error}</p> : null}
 
       {pending ? (
@@ -70,10 +72,10 @@ export function AnnotationAssistant(props: AnnotationAssistantProps) {
               void submit();
             }
           }}
-          disabled={copilot.busy}
+          disabled={composerDisabled}
           className="min-h-16 flex-1 resize-none rounded border border-input bg-background px-2 py-1.5 text-sm"
         />
-        <Button type="button" size="sm" disabled={copilot.busy || !input.trim()} onClick={() => { void submit(); }}>发送</Button>
+        <Button type="button" size="sm" disabled={composerDisabled || !input.trim()} onClick={() => { void submit(); }}>发送</Button>
       </div>
     </aside>
   );

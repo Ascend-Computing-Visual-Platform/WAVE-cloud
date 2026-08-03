@@ -21,10 +21,21 @@ const session = {
   annotation_state: { mission: { goal: "审核本批图片" } },
 };
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe("useAnnotationCopilot", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.getCopilotSession.mockResolvedValue(session);
+    api.createCopilotSession.mockResolvedValue({ ...session, id: "session-new" });
     api.sendCopilotMessage.mockResolvedValue({ status: "completed" });
     api.streamCopilotMessage.mockImplementation(
       (_id: string, _text: string, _context: unknown, _event: unknown, done: () => void) => {
@@ -110,5 +121,41 @@ describe("useAnnotationCopilot", () => {
       current_route: "/projects/project-a/annotate?batch=batch-b&session=session-existing",
       has_unsaved_changes: true,
     });
+  });
+
+  it("keeps a supplied session non-sendable while its initial load is pending", async () => {
+    const initialLoad = deferred<typeof session>();
+    api.getCopilotSession.mockReturnValueOnce(initialLoad.promise);
+    const { result } = renderHook(() => useAnnotationCopilot({
+      sessionId: "session-existing",
+      projectSlug: "project-a",
+      hasUnsavedChanges: false,
+      currentRoute: "/projects/project-a/annotate?session=session-existing",
+    }));
+
+    expect(result.current.loadingSession).toBe(true);
+    await act(async () => {
+      expect(await result.current.sendAnnotationMessage("不要丢失")).toBeNull();
+    });
+
+    expect(api.createCopilotSession).not.toHaveBeenCalled();
+    expect(api.streamCopilotMessage).not.toHaveBeenCalled();
+    act(() => initialLoad.resolve(session));
+    await waitFor(() => expect(result.current.loadingSession).toBe(false));
+  });
+
+  it("normalizes a blank supplied session so the first turn creates a usable session", async () => {
+    const { result } = renderHook(() => useAnnotationCopilot({
+      sessionId: "   ",
+      projectSlug: "project-a",
+      hasUnsavedChanges: false,
+      currentRoute: "/projects/project-a/annotate?session=",
+    }));
+
+    expect(result.current.loadingSession).toBe(false);
+    await act(async () => { await result.current.sendAnnotationMessage("开始标注"); });
+
+    expect(api.createCopilotSession).toHaveBeenCalledOnce();
+    expect(result.current.openFullSessionHref).toBe("/copilot?session=session-new");
   });
 });
