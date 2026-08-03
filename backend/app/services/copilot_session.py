@@ -8,6 +8,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.copilot.annotation.contracts import (
+    AnnotationActionDraft,
+    AnnotationContextCapsule,
+    AnnotationMission,
+    AnnotationScope,
+    ReadinessCheck,
+    VerificationResult,
+)
 from app.db_models import CopilotMessage, CopilotPendingAction, CopilotSession, User
 from app.services.pipeline_config import PipelineConfig
 
@@ -32,6 +40,8 @@ def session_to_dict(
     if msg_list is None:
         msg_list = sorted(sess.messages, key=lambda m: m.created_at)
 
+    annotation_state = _latest_annotation_state(msg_list)
+
     return {
         "id": sess.id,
         "status": sess.status,
@@ -42,9 +52,79 @@ def session_to_dict(
         "pipeline_config": pipeline.model_dump(),
         "pending_action": pending_dict,
         "messages": [message_to_dict(m) for m in msg_list],
+        "annotation_state": annotation_state,
         "created_at": sess.created_at.isoformat() if sess.created_at else None,
         "updated_at": sess.updated_at.isoformat() if sess.updated_at else None,
     }
+
+
+def annotation_assistant_content(
+    assistant_text: str,
+    collected: list[dict[str, Any]],
+    mission: AnnotationMission,
+    capsule: AnnotationContextCapsule,
+    action: AnnotationActionDraft | None = None,
+    verification: VerificationResult | None = None,
+) -> dict[str, Any]:
+    """Serialise durable Mission facts into structured assistant content."""
+
+    return {
+        "text": assistant_text,
+        "events": collected,
+        "annotation_state": {
+            "mission": mission.model_dump(),
+            "scope": capsule.scope.model_dump(),
+            "readiness": [item.model_dump() for item in mission.readiness_checks],
+            "latest_action": action.model_dump() if action else None,
+            "verification": verification.model_dump() if verification else None,
+        },
+    }
+
+
+def _latest_annotation_state(messages: list[CopilotMessage]) -> dict[str, Any] | None:
+    """Use only structured assistant JSON; assistant text is never parsed."""
+
+    for message in sorted(messages, key=lambda item: item.created_at, reverse=True):
+        if message.role != "assistant":
+            continue
+        try:
+            content = json.loads(message.content_json)
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if not isinstance(content, dict) or not isinstance(
+            content.get("annotation_state"), dict
+        ):
+            continue
+        state = content["annotation_state"]
+        try:
+            mission = AnnotationMission.model_validate(state.get("mission"))
+            scope = AnnotationScope.model_validate(state.get("scope"))
+            readiness = [
+                ReadinessCheck.model_validate(value)
+                for value in state.get("readiness", [])
+            ]
+            action_value = state.get("latest_action")
+            action = (
+                AnnotationActionDraft.model_validate(action_value)
+                if action_value is not None
+                else None
+            )
+            verification_value = state.get("verification")
+            verification = (
+                VerificationResult.model_validate(verification_value)
+                if verification_value is not None
+                else None
+            )
+        except (TypeError, ValueError):
+            continue
+        return {
+            "mission": mission.model_dump(),
+            "scope": scope.model_dump(),
+            "readiness": [item.model_dump() for item in readiness],
+            "latest_action": action.model_dump() if action else None,
+            "verification": verification.model_dump() if verification else None,
+        }
+    return None
 
 
 def message_to_dict(m: CopilotMessage) -> dict[str, Any]:
