@@ -1,11 +1,16 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: acvp-cloud-config
+  name: wave-cloud-config
   namespace: acvp-cloud
 data:
   OBS_URL: "https://example-bucket.obs.cn-east-3.myhuaweicloud.com"
+  HW_REGION: "cn-east-3"
+  HUAWEI_PROJECT_ID: "REPLACE_PROJECT_ID"
+  CCE_CLUSTER_ID: "REPLACE_CLUSTER_ID"
+  CCE_ENDPOINT: "https://cce.cn-east-3.myhuaweicloud.com"
+  CCE_NAMESPACE: "acvp-cloud"
   CORS_ORIGINS: '["*"]'
   LOG_LEVEL: "INFO"
-  HUAWEI_IAM_DEMO: "true"
+  HUAWEI_IAM_DEMO: "false"
   SHARED_TEST_DISPLAY_NAME: "共享测试账号"

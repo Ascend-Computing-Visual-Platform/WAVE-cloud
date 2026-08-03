@@ -2,7 +2,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: wave-cloud-data
-  namespace: wave-cloud
+  namespace: acvp-cloud
 spec:
   accessModes:
     - ReadWriteOnce
