@@ -312,7 +312,7 @@ data:
   OBS_URL: "https://example-bucket.obs.cn-east-3.myhuaweicloud.com"
   CORS_ORIGINS: '["*"]'
   LOG_LEVEL: "INFO"
-  HUAWEI_IAM_DEMO: "false"
+  HUAWEI_IAM_DEMO: "true"
 EOF
 
 kubectl apply -f ~/k8s/configmap.yaml

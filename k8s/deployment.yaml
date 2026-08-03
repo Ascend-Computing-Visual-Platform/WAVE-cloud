@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: wave-cloud
-  namespace: acvp-cloud
+  namespace: wave-cloud
   labels:
     app.kubernetes.io/name: wave-cloud
 spec:
