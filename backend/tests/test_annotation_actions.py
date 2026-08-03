@@ -21,7 +21,7 @@ from app.copilot.annotation.contracts import (
     AnnotationScope,
     AnnotationTaskContext,
 )
-from app.db_models import Project, User, Workspace, WorkspaceMember
+from app.db_models import Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
 from app.db_models import CopilotSession
 from app.services.copilot_session import (
     create_annotation_pending_action,
@@ -224,3 +224,39 @@ def test_annotation_pending_action_projects_typed_envelope(
     assert payload["arguments"] == action.arguments
     assert payload["scope"]["workspace_id"] == workspace.id
     assert payload["preview"]["after"] == action.after
+
+
+def test_label_batch_and_save_actions_apply_then_verify(
+    db: Session, auth_headers: dict[str, str]
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace = _workspace(db, user)
+    project = Project(workspace_id=workspace.id, slug="real-actions", name="Real", created_by=user.id)
+    db.add(project)
+    db.flush()
+    dataset = Dataset(owner_id=user.id, name="Real data", wave_project_id=project.id)
+    db.add(dataset)
+    db.flush()
+    image = DatasetImage(dataset_id=dataset.id, filename="a.jpg", storage_key="a.jpg")
+    db.add(image)
+    project.workflow_json = '{"batches":[{"id":"b1","status":"pending"}]}'
+    db.commit()
+    scope = AnnotationScope(workspace_id=workspace.id, project_id=project.id,
+        project_slug=project.slug, dataset_id=dataset.id, batch_id="b1", image_id=image.id)
+    for action in (
+        AnnotationActionDraft(action_type="apply_label_schema", arguments={"dataset_id": dataset.id, "label_names": ["helmet"]}, before={}, after={}, scope=scope, requires_approval=True),
+        AnnotationActionDraft(action_type="transition_annotation_batch", arguments={"batch_id": "b1", "status": "annotating"}, before={}, after={}, scope=scope, requires_approval=True),
+        AnnotationActionDraft(action_type="save_annotation", arguments={"image_id": image.id, "width": 10, "height": 10, "boxes": [], "polygons": []}, before={}, after={}, scope=scope, requires_approval=True),
+    ):
+        capsule = _capsule(user, scope, allowed_write_tools=[action.action_type])
+        validate_annotation_action(db, user, action, capsule)
+        assert verify_annotation_action(db, user, action, apply_annotation_action(db, user, action)).verified
+
+
+def test_dirty_editor_alone_rejects_a_grounded_action(db: Session, auth_headers: dict[str, str]) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace = _workspace(db, user)
+    scope = AnnotationScope(workspace_id=workspace.id, workspace_slug=workspace.slug)
+    action = AnnotationActionDraft(action_type="create_project", arguments={"workspace_id": workspace.id, "name": "Dirty", "project_type": "object_detection"}, before={}, after={}, scope=scope, requires_approval=True)
+    with pytest.raises(ValueError, match="保存"):
+        validate_annotation_action(db, user, action, _capsule(user, scope, allowed_write_tools=["create_project"], dirty=True))
