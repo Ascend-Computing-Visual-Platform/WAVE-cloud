@@ -169,6 +169,7 @@ def annotation_review(state: CopilotGraphState) -> dict[str, Any]:
                 "review_kind": "clarification",
                 "question": "请先选择项目和数据集。",
                 "expected_answer_field": "project_slug",
+                "scope": state.get("annotation_capsule").scope.model_dump(),
             }
         )
         return _advance(
