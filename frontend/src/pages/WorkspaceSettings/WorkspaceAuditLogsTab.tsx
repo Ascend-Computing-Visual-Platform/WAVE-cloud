@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
-import { getWorkspaceAuditLogs } from "@/api/workspaces";
+import { getWorkspace, getWorkspaceAuditLogs } from "@/api/workspaces";
 import type { AuditLogEntry } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -15,11 +15,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { WorkspaceSettingsTitle } from "./WorkspaceSettingsTitle";
 import { settingsPageClass } from "./membersConstants";
 
 export function WorkspaceAuditLogsTab() {
   const { t } = useTranslation("workspace");
   const wsSlug = getActiveWorkspaceId();
+  const [workspaceName, setWorkspaceName] = useState(t("defaultWorkspaceName"));
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -27,14 +29,16 @@ export function WorkspaceAuditLogsTab() {
     if (!wsSlug) return;
     setLoading(true);
     try {
-      const auditLogs = await getWorkspaceAuditLogs(wsSlug);
+      const [ws, auditLogs] = await Promise.all([getWorkspace(wsSlug), getWorkspaceAuditLogs(wsSlug)]);
+      setWorkspaceName(ws.name);
       setLogs(auditLogs);
     } catch {
+      setWorkspaceName(t("defaultWorkspaceName"));
       setLogs([]);
     } finally {
       setLoading(false);
     }
-  }, [wsSlug]);
+  }, [wsSlug, t]);
 
   useEffect(() => {
     if (!wsSlug) return;
@@ -53,6 +57,7 @@ export function WorkspaceAuditLogsTab() {
 
   return (
     <div className={settingsPageClass}>
+      <WorkspaceSettingsTitle workspaceName={workspaceName} />
 
       <Card>
         <CardHeader>

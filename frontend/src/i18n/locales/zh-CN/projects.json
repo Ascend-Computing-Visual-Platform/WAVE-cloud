@@ -129,6 +129,7 @@
       "classes": "类别与标签",
       "train": "训练",
       "models": "模型",
+      "nas": "NAS",
       "test": "测试",
       "deploy": "部署"
     }

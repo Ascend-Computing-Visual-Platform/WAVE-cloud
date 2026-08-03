@@ -75,9 +75,3 @@ def new_storage_key(prefix: str, filename: str) -> str:
     safe = "".join(c for c in filename if c.isalnum() or c in "._-")[:200] or "file"
     uid = uuid.uuid4().hex[:12]
     return f"{prefix}/{uid}_{safe}"
-
-
-def storage_path_segment(value: str, fallback: str = "project") -> str:
-    safe = "".join(c for c in value.strip() if c.isalnum() or c in "._-")
-    safe = safe.strip("._-")
-    return safe[:200] or fallback

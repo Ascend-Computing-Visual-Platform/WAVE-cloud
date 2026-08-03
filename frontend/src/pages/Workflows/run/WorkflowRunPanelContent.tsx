@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useWorkflowRun } from "./useWorkflowRun";
@@ -51,9 +50,11 @@ export function WorkflowRunPanelContent({ run, fileInputId }: WorkflowRunPanelCo
             </button>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-xs">
-            <Checkbox
+            <input
+              type="checkbox"
+              className="size-3.5 rounded border-border accent-primary"
               checked={debugMode}
-              onCheckedChange={(c) => setDebugMode(c === true)}
+              onChange={(e) => setDebugMode(e.target.checked)}
             />
             <span className="font-medium text-foreground">{t("debugMode")}</span>
           </label>

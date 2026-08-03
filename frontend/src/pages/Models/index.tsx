@@ -5,6 +5,7 @@ import { listModels, presignModelDownload, uploadModelFile } from "@/api/models"
 import type { ModelFileItem } from "@/types/api";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import {
   Table,
   TableBody,
@@ -14,8 +15,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import { PageContainer, PageHeader } from "@/components/ui/layout";
-import { type LineTabItem } from "@/components/ui/line-tabs";
 import { OPEN_SOURCE_MODELS } from "./openSourceCatalog";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
 import { MyModelsEmptyState } from "./MyModelsEmptyState";
@@ -65,15 +64,6 @@ export function ModelsPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("newest");
-
-  const tabItems: ReadonlyArray<LineTabItem<TabId>> = useMemo(
-    () => [
-      { id: "myModels" as const, label: t("fineTuned"), count: items.length },
-      { id: "openSource" as const, label: t("universe"), count: OPEN_SOURCE_MODELS.length },
-      { id: "monitoring" as const, label: t("monitoring") },
-    ],
-    [t, items.length],
-  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -142,15 +132,53 @@ export function ModelsPage() {
   }, [items, searchQuery, sortBy]);
 
   return (
-    <PageContainer>
-      <PageHeader
-        title={t("title")}
-        description={t("subtitle")}
-        tabs={tabItems}
-        activeTab={tab}
-        onTabChange={(id) => setTab(id as TabId)}
-      />
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-6 md:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+      </div>
 
+      {/* Tabs */}
+      <div className="pt-2">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: "myModels" as const, label: t("fineTuned"), count: items.length },
+              { id: "openSource" as const, label: t("universe"), count: OPEN_SOURCE_MODELS.length },
+              { id: "monitoring" as const, label: t("monitoring") },
+            ] as { id: TabId; label: string; count?: number }[]
+          ).map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                )}
+              >
+                {item.label}
+                {item.count !== undefined && (
+                  <span className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                    active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-[var(--surface-container-highest)] text-muted-foreground",
+                  )}>
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Content */}
       <ScrollAreaFill className="min-h-0 flex-1">
         <div className="px-4 pb-8 pt-4 sm:px-6 sm:pb-6 md:px-8 md:pb-8 lg:px-10 lg:pb-10 xl:px-12 xl:pb-12">
           {error ? (
@@ -161,10 +189,12 @@ export function ModelsPage() {
 
           {tab === "myModels" ? (
             <div className="flex flex-col gap-8">
+              {/* Empty state */}
               {!loading && filtered.length === 0 ? (
                 <MyModelsEmptyState onUpload={triggerUpload} uploading={uploading} />
               ) : null}
 
+              {/* Hidden file input */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -178,6 +208,7 @@ export function ModelsPage() {
                 }}
               />
 
+              {/* Filters + Table */}
               {loading ? (
                 <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
               ) : filtered.length > 0 ? (
@@ -309,6 +340,6 @@ export function ModelsPage() {
           )}
         </div>
       </ScrollAreaFill>
-    </PageContainer>
+    </div>
   );
 }

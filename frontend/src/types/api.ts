@@ -242,8 +242,6 @@ export type JobItem = {
   name: string;
   status: "queued" | "running" | "succeeded" | "failed" | "paused";
   mode: "local" | "cloud";
-  remote_job_id?: string | null;
-  accelerator?: string | null;
   git_commit?: string;
   obs_checkpoint_key?: string;
   db_meta_version?: string;

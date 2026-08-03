@@ -1,5 +1,4 @@
 import { isMockEnabled } from "@/api/client";
-import { createClientId } from "@/lib/id";
 
 const IMAGE_EXT = /\.(jpe?g|png|bmp|webp|avif|gif|tiff?|webp)$/i;
 
@@ -201,7 +200,7 @@ export function clearAnnotationCache(): void {
 
 export function createUploadFileItem(file: File, annotated: boolean = false): UploadFileItem {
   return {
-    id: createClientId(),
+    id: crypto.randomUUID(),
     file,
     previewUrl: "",
     annotated,
