@@ -47,6 +47,7 @@ export type DatasetJob = {
 };
 
 export type ProjectDataset = {
+  datasetId: string | null;
   images: ProjectImage[];
   serverImageTotal: number | null;
   batches: ProjectBatch[];
@@ -56,6 +57,7 @@ export type ProjectDataset = {
 };
 
 export const EMPTY_PROJECT_DATASET: ProjectDataset = {
+  datasetId: null,
   images: [],
   serverImageTotal: null,
   batches: [],

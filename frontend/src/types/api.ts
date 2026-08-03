@@ -87,10 +87,23 @@ export type AnnotationPayload = {
     x2: number;
     y2: number;
   }>;
-  polygons?: Array<{
+  polygons: Array<{
     id: string;
     label: string;
-    points: number[];
+    points: Array<[number, number]>;
+    from_name: string;
+    to_name: string;
+  }>;
+};
+
+export type DatasetAnnotationRecord = {
+  version: 1;
+  image_id: string;
+  width: number;
+  height: number;
+  result: Array<{
+    type: "polygonlabels";
+    value: AnnotationPayload["polygons"][number];
   }>;
 };
 
