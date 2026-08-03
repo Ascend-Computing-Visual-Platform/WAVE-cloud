@@ -50,7 +50,7 @@ export function CopilotPage() {
       const res = await approveCopilotAction(
         session.id,
         session.pending_action.id,
-        approved,
+        { approved },
       );
       setSession(res.session);
     } catch (e) {

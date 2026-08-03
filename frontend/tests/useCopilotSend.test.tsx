@@ -1,0 +1,108 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  createCopilotSession: vi.fn(),
+  getCopilotSession: vi.fn(),
+  sendCopilotMessage: vi.fn(),
+  streamCopilotMessage: vi.fn(),
+}));
+
+vi.mock("@/api/copilot", () => api);
+
+import { useCopilotSend } from "@/hooks/useCopilotSend";
+
+const session = {
+  id: "copilot-1",
+  status: "active",
+  graph_thread_id: "thread-1",
+  pipeline_config: {},
+  messages: [],
+  annotation_state: { verification: { verified: false, evidence: [{ reason: "persisted" }] } },
+};
+
+describe("useCopilotSend", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.createCopilotSession.mockResolvedValue(session);
+    api.getCopilotSession.mockResolvedValue(session);
+    api.sendCopilotMessage.mockResolvedValue({ status: "completed" });
+  });
+
+  it("sends turn context on the synchronous path and refreshes the persisted session", async () => {
+    const { result } = renderHook(() => useCopilotSend());
+
+    await act(async () => {
+      await result.current.send("更新模板", {
+        stream: false,
+        context: { workspace_slug: "workspace", project_slug: "project" },
+      });
+    });
+
+    expect(api.sendCopilotMessage).toHaveBeenCalledWith(
+      "copilot-1",
+      "更新模板",
+      { workspace_slug: "workspace", project_slug: "project" },
+    );
+    expect(api.getCopilotSession).toHaveBeenCalledWith("copilot-1");
+  });
+
+  it("reduces live stream events, refreshes on completion, and cancellation keeps persisted state", async () => {
+    let emit: ((event: { type: string; [key: string]: unknown }) => void) | undefined;
+    const abort = vi.fn();
+    api.streamCopilotMessage.mockImplementation(
+      (_id: string, _text: string, _context: unknown, onEvent: typeof emit) => {
+        emit = onEvent;
+        return abort;
+      },
+    );
+    const { result } = renderHook(() => useCopilotSend("copilot-1"));
+    await waitFor(() => expect(result.current.session?.id).toBe("copilot-1"));
+    let sending: Promise<string | null>;
+    act(() => {
+      sending = result.current.send("检查标注", { context: { workspace_slug: "workspace" } });
+    });
+    await waitFor(() => expect(emit).toBeDefined());
+    act(() => emit?.({ type: "verification", verification: { verified: false, evidence: [{ reason: "live" }] } }));
+    expect(result.current.annotationState?.verification?.evidence).toEqual([
+      { reason: "persisted" },
+      { reason: "live" },
+    ]);
+
+    act(() => result.current.cancel());
+    expect(abort).toHaveBeenCalledOnce();
+    expect(result.current.liveEvents).toEqual([]);
+    expect(result.current.annotationState?.verification?.evidence).toEqual([{ reason: "persisted" }]);
+
+    await sending!;
+  });
+
+  it("passes stream context and refreshes after the stream completes", async () => {
+    let done: (() => void) | undefined;
+    api.streamCopilotMessage.mockImplementation(
+      (_id: string, _text: string, _context: unknown, _onEvent: unknown, onDone: typeof done) => {
+        done = onDone;
+        return vi.fn();
+      },
+    );
+    const { result } = renderHook(() => useCopilotSend("copilot-1"));
+    await waitFor(() => expect(api.getCopilotSession).toHaveBeenCalledTimes(1));
+    let sending: Promise<string | null>;
+    act(() => {
+      sending = result.current.send("继续标注", { context: { dataset_id: "dataset-1" } });
+    });
+    await waitFor(() => expect(done).toBeDefined());
+    act(() => done?.());
+    await sending!;
+
+    expect(api.streamCopilotMessage).toHaveBeenCalledWith(
+      "copilot-1",
+      "继续标注",
+      { dataset_id: "dataset-1" },
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(api.getCopilotSession).toHaveBeenCalledTimes(2);
+  });
+});
