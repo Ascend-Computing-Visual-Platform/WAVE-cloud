@@ -22,6 +22,8 @@ from app.copilot.annotation.contracts import (
     AnnotationTaskContext,
 )
 from app.db_models import Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
+from app.copilot.annotation.mission import reduce_annotation_mission
+from app.copilot.annotation.contracts import VerificationResult
 from app.db_models import CopilotSession
 from app.services.copilot_session import (
     create_annotation_pending_action,
@@ -260,3 +262,13 @@ def test_dirty_editor_alone_rejects_a_grounded_action(db: Session, auth_headers:
     action = AnnotationActionDraft(action_type="create_project", arguments={"workspace_id": workspace.id, "name": "Dirty", "project_type": "object_detection"}, before={}, after={}, scope=scope, requires_approval=True)
     with pytest.raises(ValueError, match="保存"):
         validate_annotation_action(db, user, action, _capsule(user, scope, allowed_write_tools=["create_project"], dirty=True))
+
+
+def test_failed_verification_blocks_mission(db: Session, auth_headers: dict[str, str]) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    capsule = _capsule(user, AnnotationScope(), allowed_write_tools=[])
+    mission = reduce_annotation_mission(
+        None, capsule, verification=VerificationResult(action_type="save_annotation", verified=False, evidence=[{"reason": "mismatch"}])
+    )
+    assert mission.status == "blocked"
+    assert "mismatch" in mission.blockers

@@ -30,6 +30,12 @@ def reduce_annotation_mission(
 
     readiness = evaluate_annotation_readiness(capsule)
     blockers = [check.message for check in readiness if check.blocking and not check.passed]
+    if verification is not None and not verification.verified:
+        reason = next(
+            (str(item["reason"]) for item in verification.evidence if item.get("reason")),
+            "标注操作未通过独立验证",
+        )
+        blockers.append(reason)
     progress = capsule.data.annotation_counts
 
     goal = (
@@ -48,7 +54,10 @@ def reduce_annotation_mission(
             for check in readiness
         ]
 
-    if blockers:
+    if verification is not None and not verification.verified:
+        status = "blocked"
+        current_step = "verification"
+    elif blockers:
         status = "blocked"
         current_step = next(
             check.code for check in readiness if check.blocking and not check.passed
