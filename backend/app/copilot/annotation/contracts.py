@@ -68,6 +68,7 @@ class AnnotationSchemaContext(BaseModel):
 
 
 class AnnotationEditorContext(BaseModel):
+    current_route: str | None = None
     has_unsaved_changes: bool = False
     active_tool: str | None = None
 
