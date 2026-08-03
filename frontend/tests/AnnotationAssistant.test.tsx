@@ -24,6 +24,7 @@ describe("AnnotationAssistant", () => {
       },
       sendAnnotationMessage,
       busy: false,
+      loadingSession: false,
       error: undefined,
       annotationState: { mission: { goal: "完成当前批次标注" } },
       openFullSessionHref: "/copilot?session=session-7",
@@ -76,6 +77,7 @@ describe("AnnotationAssistant", () => {
       },
       sendAnnotationMessage,
       busy: false,
+      loadingSession: false,
       error: undefined,
       annotationState: null,
       openFullSessionHref: "/copilot?session=session-7",
@@ -93,5 +95,57 @@ describe("AnnotationAssistant", () => {
     for (const link of screen.getAllByRole("link", { name: "在完整会话中打开" })) {
       expect(link).toHaveAttribute("href", "/copilot?session=session-7");
     }
+  });
+
+  it("disables a supplied-session composer with an accessible loading status", () => {
+    copilot.useAnnotationCopilot.mockReturnValue({
+      session: null,
+      sendAnnotationMessage,
+      busy: false,
+      loadingSession: true,
+      error: undefined,
+      annotationState: null,
+      openFullSessionHref: "/copilot?session=session-7",
+    });
+    render(
+      <AnnotationAssistant
+        sessionId="session-7"
+        projectSlug="demo"
+        hasUnsavedChanges={false}
+        currentRoute="/projects/demo/annotate?session=session-7"
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("正在加载会话");
+    expect(screen.getByRole("textbox", { name: "向标注助手提问" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
+  });
+
+  it("preserves a failed-session message until a send succeeds", async () => {
+    sendAnnotationMessage.mockResolvedValueOnce(null);
+    copilot.useAnnotationCopilot.mockReturnValue({
+      session: null,
+      sendAnnotationMessage,
+      busy: false,
+      loadingSession: false,
+      error: "加载会话失败",
+      annotationState: null,
+      openFullSessionHref: "/copilot?session=session-7",
+    });
+    render(
+      <AnnotationAssistant
+        sessionId="session-7"
+        projectSlug="demo"
+        hasUnsavedChanges={false}
+        currentRoute="/projects/demo/annotate?session=session-7"
+      />,
+    );
+
+    const composer = screen.getByRole("textbox", { name: "向标注助手提问" });
+    fireEvent.change(composer, { target: { value: "加载后继续" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+
+    await screen.findByRole("alert");
+    expect(composer).toHaveValue("加载后继续");
   });
 });

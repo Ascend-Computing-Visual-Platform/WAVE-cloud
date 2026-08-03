@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
@@ -40,6 +40,8 @@ const DEFAULT_TEMPLATE = `<View>
     <Label value="Boeing" background="red"/>
   </PolygonLabels>
 </View>`;
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 type TopTab = "gallery" | "builder";
 
@@ -365,7 +367,7 @@ export function ProjectTemplateBuilder({
     workingByImageId,
   ]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!onSubmitConfigChange) return;
     if (!useUploadImages || !currentBatchImage) {
       onSubmitConfigChange(null);
@@ -390,7 +392,7 @@ export function ProjectTemplateBuilder({
     useUploadImages,
   ]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     onCurrentImageChange?.(currentBatchImage?.id);
   }, [currentBatchImage?.id, onCurrentImageChange]);
 

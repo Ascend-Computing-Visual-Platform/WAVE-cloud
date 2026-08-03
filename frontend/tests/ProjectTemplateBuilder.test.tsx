@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LabelStudioPolygonResult } from "@/lib/previewAnnotations";
 
@@ -139,5 +140,25 @@ describe("ProjectTemplateBuilder backend persistence", () => {
     await waitFor(() => expect(getImageAnnotations("demo", "image-1")).toEqual([polygon("poly-1")]));
     expect(getImageAnnotations("demo", "image-2")).toEqual([]);
     expect(getProjectDataset("demo").datasetJobs[0]?.changes).toEqual([{ imageId: "image-1", polygonCount: 1 }]);
+  });
+
+  it("hands the new image and dirty state to the parent before another annotation action", () => {
+    const imageIds: Array<string | undefined> = [];
+    const configs: Array<{ hasAnyUnsaved: boolean } | null> = [];
+    render(
+      <ProjectTemplateBuilder
+        projectSlug="demo"
+        topTab="builder"
+        batchId="batch-1"
+        onCurrentImageChange={(imageId) => imageIds.push(imageId)}
+        onSubmitConfigChange={(config) => configs.push(config ? { hasAnyUnsaved: config.hasAnyUnsaved } : null)}
+      />,
+    );
+
+    flushSync(() => screen.getByRole("button", { name: "下一张" }).click());
+    expect(imageIds.at(-1)).toBe("image-2");
+
+    flushSync(() => screen.getByRole("button", { name: "edit annotation" }).click());
+    expect(configs.at(-1)).toEqual({ hasAnyUnsaved: true });
   });
 });

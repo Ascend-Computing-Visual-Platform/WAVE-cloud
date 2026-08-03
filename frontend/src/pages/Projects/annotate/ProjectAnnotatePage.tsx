@@ -27,7 +27,7 @@ export function ProjectAnnotatePage() {
   const [annotationSubmit, setAnnotationSubmit] = useState<AnnotationSubmitConfig | null>(null);
   const [currentImageId, setCurrentImageId] = useState<string | undefined>();
   const labelBatchId = search.get("batch") ?? undefined;
-  const sessionId = search.get("session");
+  const sessionId = search.get("session")?.trim() || null;
   const showBuilder = Boolean(labelBatchId);
   const guardUnsaved = showBuilder && (annotationSubmit?.hasAnyUnsaved ?? false);
   const { confirmLeave } = useUnsavedAnnotationGuard(guardUnsaved);

@@ -30,6 +30,7 @@ function annotationTurnContext(input: AnnotationCopilotInput): CopilotTurnContex
 
 /** Annotation-editor adapter: all transport and session identity remain in useCopilotSend. */
 export function useAnnotationCopilot(input: AnnotationCopilotInput) {
+  const sessionId = input.sessionId?.trim() || null;
   const {
     session,
     send,
@@ -37,7 +38,8 @@ export function useAnnotationCopilot(input: AnnotationCopilotInput) {
     error,
     annotationState,
     replaceSession,
-  } = useCopilotSend(input.sessionId);
+    loadingSession,
+  } = useCopilotSend(sessionId);
   const [approvalBusy, setApprovalBusy] = useState(false);
 
   const sendAnnotationMessage = useCallback((message: string) => (
@@ -71,15 +73,16 @@ export function useAnnotationCopilot(input: AnnotationCopilotInput) {
   }, [replaceSession, session]);
 
   const openFullSessionHref = useMemo(() => {
-    const id = session?.id ?? input.sessionId;
+    const id = session?.id ?? sessionId;
     return id ? `/copilot?session=${encodeURIComponent(id)}` : "/copilot";
-  }, [input.sessionId, session?.id]);
+  }, [session?.id, sessionId]);
 
   return {
     session,
     sendAnnotationMessage,
     busy,
     error,
+    loadingSession,
     annotationState,
     openFullSessionHref,
     approvalBusy,
