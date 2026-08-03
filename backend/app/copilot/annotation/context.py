@@ -18,11 +18,12 @@ from app.copilot.annotation.contracts import (
     AnnotationTaskContext,
     ReadinessCheck,
 )
-from app.db_models import Dataset, Project, User
+from app.db_models import Dataset, Project, User, Workspace
 from app.services.annotation_grounding import (
     get_annotation_progress,
     resolve_annotation_scope,
 )
+from app.services.permission_resolver import is_workspace_admin
 
 _READ_TOOLS = [
     "resolve_annotation_scope",
@@ -95,6 +96,16 @@ def build_annotation_context_capsule(
     project = db.get(Project, scope.project_id) if scope.project_id else None
     progress = get_annotation_progress(db, user, scope)
     template_valid, geometry_types = _template_schema(project)
+    allowed_write_tools: list[str] = []
+    if scope.user_role in {"write", "admin"}:
+        allowed_write_tools = list(_WRITE_TOOLS)
+    elif scope.workspace_id is not None:
+        workspace = db.get(Workspace, scope.workspace_id)
+        if workspace is not None and is_workspace_admin(db, workspace, user.id):
+            # Workspace-only scopes may create a project, but cannot mutate an
+            # unknown project, dataset, batch, or annotation.
+            allowed_write_tools = ["create_project"]
+
     return AnnotationContextCapsule(
         identity=AnnotationIdentity(
             user_id=user.id,
@@ -123,7 +134,7 @@ def build_annotation_context_capsule(
         ),
         capabilities=AnnotationCapabilities(
             allowed_read_tools=list(_READ_TOOLS),
-            allowed_write_tools=list(_WRITE_TOOLS) if scope.user_role in {"write", "admin"} else [],
+            allowed_write_tools=allowed_write_tools,
             image_input_available=False,
         ),
     )

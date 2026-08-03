@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -32,8 +32,10 @@ class MessageCreate(BaseModel):
 
 class ApproveBody(BaseModel):
     action_id: str
-    approved: bool
-    comment: str | None = None
+    approved: bool | None = None
+    comment: str | None = Field(default=None, max_length=2000)
+    edited_arguments: dict[str, Any] | None = None
+    response: str | None = Field(default=None, min_length=1, max_length=4000)
 
 
 class SessionRename(BaseModel):
@@ -179,7 +181,8 @@ async def post_message_stream(
     async def gen() -> AsyncIterator[str]:
         for chunk in stream_sse_events(all_events):
             yield chunk
-        yield f"event: done\ndata: {json.dumps({'status': result.get('status')}, ensure_ascii=False)}\n\n"
+        if not any(event.get("type") == "done" for event in all_events):
+            yield f"event: done\ndata: {json.dumps({'status': result.get('status')}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         gen(),
@@ -211,6 +214,8 @@ async def approve_action(
             pending,
             body.approved,
             body.comment,
+            edited_arguments=body.edited_arguments,
+            response=body.response,
         )
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -10,6 +10,11 @@ from langgraph.types import interrupt
 from app.copilot.annotation.context import (
     build_annotation_context_capsule,
 )
+from app.copilot.annotation.actions import (
+    apply_annotation_action,
+    validate_annotation_action,
+    verify_annotation_action,
+)
 from app.copilot.annotation.contracts import (
     AnnotationActionDraft,
     AnnotationContextHint,
@@ -183,11 +188,22 @@ def annotation_review(state: CopilotGraphState) -> dict[str, Any]:
         "risk": "medium",
         "summary": f"请确认执行标注操作：{action.action_type}",
         "action": action.model_dump(),
+        "scope": action.scope.model_dump(),
+        "preview": {"before": action.before, "after": action.after},
+        "editor": {"has_unsaved_changes": state.get("annotation_capsule").editor.has_unsaved_changes},
     }
     response = interrupt(payload)
     approved = isinstance(response, dict) and bool(response.get("approved"))
+    updated_plan = state.get("annotation_plan")
+    if approved and isinstance(response, dict) and isinstance(response.get("action"), dict):
+        updated_action = AnnotationActionDraft.model_validate(response["action"])
+        if updated_plan is not None:
+            updated_plan = updated_plan.model_copy(
+                update={"proposed_actions": [updated_action]}
+            )
     return _advance(
         state,
+        annotation_plan=updated_plan,
         annotation_review_outcome="approved" if approved else "rejected",
         annotation_route="apply" if approved else "coach",
         error=None if approved else "标注操作未获批准",
@@ -196,35 +212,39 @@ def annotation_review(state: CopilotGraphState) -> dict[str, Any]:
 
 def annotation_apply(state: CopilotGraphState) -> dict[str, Any]:
     action = _action(state)
-    if action is None:
+    capsule = state.get("annotation_capsule")
+    if action is None or capsule is None:
         return _advance(state, annotation_route="coach")
-    result = ApplyResult(
-        action_type=action.action_type,
-        changed=False,
-        detail={"deferred": True, "reason": "annotation apply tools are not available"},
-    )
+    try:
+        ctx = get_run_context()
+        validate_annotation_action(ctx.db, ctx.user, action, capsule)
+        result = apply_annotation_action(ctx.db, ctx.user, action)
+        error = None
+    except ValueError as exc:
+        result = ApplyResult(action_type=action.action_type, changed=False, detail={"error": str(exc)})
+        error = str(exc)
     return _advance(
         state,
         annotation_apply_result=result,
+        error=error,
         events=[{"type": "action_result", "result": result.model_dump()}],
     )
 
 
 def annotation_verify(state: CopilotGraphState) -> dict[str, Any]:
     action = _action(state)
-    if action is None:
+    applied = state.get("annotation_apply_result")
+    if action is None or applied is None:
         return _advance(state, annotation_route="coach")
-    result = VerificationResult(
-        action_type=action.action_type,
-        verified=False,
-        expected={"approved_action": action.action_type},
-        actual={"changed": False},
-        evidence=[{"reason": "annotation apply tools are not available"}],
-    )
+    try:
+        ctx = get_run_context()
+        result = verify_annotation_action(ctx.db, ctx.user, action, applied)
+    except ValueError as exc:
+        result = VerificationResult(action_type=action.action_type, verified=False, evidence=[{"reason": str(exc)}])
     return _advance(
         state,
         annotation_verification=result,
-        error="标注操作尚未应用，无法验证结果",
+        error=None if result.verified else "标注操作未通过独立验证",
         events=[{"type": "verification", "verification": result.model_dump()}],
     )
 
@@ -232,7 +252,12 @@ def annotation_verify(state: CopilotGraphState) -> dict[str, Any]:
 def annotation_coach(state: CopilotGraphState) -> dict[str, Any]:
     capsule = state.get("annotation_capsule")
     plan = state.get("annotation_plan")
-    limit_reached = int(state.get("annotation_step_count") or 0) >= MAX_ANNOTATION_STEPS
+    verification = state.get("annotation_verification")
+    verified_write = bool(verification and verification.verified)
+    limit_reached = (
+        int(state.get("annotation_step_count") or 0) >= MAX_ANNOTATION_STEPS
+        and not verified_write
+    )
     if capsule is None:
         return _advance(
             state,
@@ -251,7 +276,7 @@ def annotation_coach(state: CopilotGraphState) -> dict[str, Any]:
         state.get("annotation_mission"),
         capsule,
         plan=plan,
-        verification=state.get("annotation_verification"),
+        verification=verification,
     )
     error = _STEP_LIMIT_ERROR if limit_reached else state.get("error")
     summary = plan.reply if plan is not None else "已读取标注上下文。"

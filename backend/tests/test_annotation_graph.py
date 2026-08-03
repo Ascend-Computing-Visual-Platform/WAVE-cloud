@@ -200,7 +200,7 @@ def test_read_only_annotation_guidance_completes_without_approval(
     assert not any(event["type"] == "approval_required" for event in data["events"])
 
 
-def test_enabled_write_proposal_interrupts_then_retains_mission_after_resume(
+def test_enabled_write_proposal_applies_and_verifies_after_resume(
     client: TestClient,
     auth_headers: dict[str, str],
     db: Session,
@@ -263,12 +263,13 @@ def test_enabled_write_proposal_interrupts_then_retains_mission_after_resume(
 
     assert approved.status_code == 200
     resumed = approved.json()["data"]
-    assert resumed["status"] == "failed"
+    assert resumed["status"] == "completed"
     assert any(event["type"] == "verification" for event in resumed["events"]), resumed
     assert resumed["session"]["annotation_state"]["mission"] is not None
     assert resumed["session"]["annotation_state"]["mission"]["scope"]["dataset_id"] == dataset.id
-    assert resumed["session"]["annotation_state"]["verification"]["verified"] is False
-    assert project.label_config_xml != "<View/>"
+    assert resumed["session"]["annotation_state"]["verification"]["verified"] is True
+    db.refresh(project)
+    assert project.label_config_xml == "<View/>"
 
 
 def test_message_context_rejects_unknown_fields(client: TestClient, auth_headers: dict[str, str]) -> None:
