@@ -7,6 +7,16 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+AnnotationActionType = Literal[
+    "create_project",
+    "apply_label_schema",
+    "update_annotation_template",
+    "transition_annotation_batch",
+    "save_annotation",
+    "navigate",
+]
+
+
 class AnnotationContextHint(BaseModel):
     """Untrusted UI scope hint; server code resolves every identifier again."""
 
@@ -23,6 +33,8 @@ class AnnotationContextHint(BaseModel):
 
 
 class AnnotationScope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     workspace_id: int | None = None
     workspace_slug: str | None = None
     project_id: int | None = None
@@ -112,28 +124,43 @@ class AnnotationMission(BaseModel):
 
 
 class AnnotationActionDraft(BaseModel):
-    action_type: str
-    arguments: dict[str, Any] = Field(default_factory=dict)
-    before: dict[str, Any] = Field(default_factory=dict)
-    after: dict[str, Any] = Field(default_factory=dict)
+    """A proposed, never-yet-executed annotation operation.
+
+    The planner only has this deliberately small vocabulary.  Keeping this
+    contract closed prevents an LLM response from inventing an executable
+    operation that has not been explicitly designed and reviewed.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    action_type: AnnotationActionType
+    arguments: dict[str, Any]
+    before: dict[str, Any]
+    after: dict[str, Any]
+    scope: AnnotationScope
+    requires_approval: bool
 
 
 class AnnotationPlan(BaseModel):
-    intent: str
+    """Strict structured output from the annotation planner."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    intent: Literal["annotation_setup"]
     reply: str
-    mission_update: dict[str, Any] = Field(default_factory=dict)
-    proposed_actions: list[AnnotationActionDraft] = Field(default_factory=list)
-    navigation: dict[str, str] | None = None
+    mission_update: dict[str, Any]
+    proposed_actions: list[AnnotationActionDraft]
+    navigation: dict[str, str] | None
 
 
 class ApplyResult(BaseModel):
-    action_type: str
+    action_type: AnnotationActionType
     changed: bool
     detail: dict[str, Any] = Field(default_factory=dict)
 
 
 class VerificationResult(BaseModel):
-    action_type: str
+    action_type: AnnotationActionType
     verified: bool
     expected: dict[str, Any] = Field(default_factory=dict)
     actual: dict[str, Any] = Field(default_factory=dict)
