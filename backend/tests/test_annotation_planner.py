@@ -66,12 +66,31 @@ def _valid_plan() -> dict:
     }
 
 
+def _valid_navigation_plan() -> dict:
+    raw = _valid_plan()
+    raw["proposed_actions"] = [
+        {
+            "action_type": "navigate",
+            "arguments": {"path": "/projects/helmets/annotate"},
+            "before": {},
+            "after": {},
+            "scope": {},
+            "requires_approval": False,
+        }
+    ]
+    return raw
+
+
 def test_parse_accepts_a_scoped_annotation_setup_plan() -> None:
-    plan = parse_annotation_plan(_valid_plan(), _capsule())
+    plan = parse_annotation_plan(_valid_navigation_plan(), _capsule())
 
     assert plan.intent == "annotation_setup"
     assert len(plan.proposed_actions) == 1
     assert plan.navigation == {"path": "/projects/helmets/annotate"}
+
+
+def test_save_annotation_proposal_returns_deterministic_no_action_plan() -> None:
+    assert parse_annotation_plan(_valid_plan(), _capsule()).proposed_actions == []
 
 
 def test_malformed_model_json_returns_deterministic_no_action_plan() -> None:

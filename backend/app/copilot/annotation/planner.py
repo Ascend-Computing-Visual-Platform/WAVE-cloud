@@ -85,17 +85,17 @@ _ACTION_ARGUMENT_RULES: dict[str, dict[str, Any]] = {
             "status": _is_string,
         },
     },
-    "save_annotation": {
-        "required": {"image_id"},
-        "scope_required": {"image_id"},
-        "allowed": {"image_id": _is_string},
-    },
     "navigate": {
         "required": {"path"},
         "scope_required": set(),
         "allowed": {"path": _is_string},
     },
 }
+
+# The action name remains part of the closed public contract for a future apply
+# registry.  Planning it is unsafe until a separately reviewed geometry payload
+# schema and a server capability probe exist.
+_PLANNER_DISABLED_ACTIONS = {"save_annotation"}
 
 
 def _fallback_reply(capsule: AnnotationContextCapsule) -> str:
@@ -138,7 +138,8 @@ def build_annotation_planner_prompt(capsule: AnnotationContextCapsule) -> str:
         "Every proposed action must use the closed action vocabulary, include "
         "scope and requires_approval, use only its action-specific flat "
         "arguments, and must be grounded in the capsule. Every write action "
-        "requires approval.\n"
+        "requires approval. Do not propose save_annotation; it is unavailable "
+        "until a typed geometry contract is introduced.\n"
         f"CAPSULE:\n{capsule_json}"
     )
 
@@ -152,6 +153,8 @@ def _action_is_grounded(
 ) -> bool:
     """Validate every supplied scope/identifier against the resolved capsule."""
 
+    if action.action_type in _PLANNER_DISABLED_ACTIONS:
+        return False
     rules = _ACTION_ARGUMENT_RULES[action.action_type]
     allowed_arguments: dict[str, _ArgumentValidator] = rules["allowed"]
     arguments = action.arguments
