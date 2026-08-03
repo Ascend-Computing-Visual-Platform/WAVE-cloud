@@ -16,6 +16,7 @@ export function ApprovalCard({ action, busy, onApprove, onReject }: Props) {
 
 function ApprovalEditor({ action, busy, onApprove, onReject }: Props) {
   const [json, setJson] = useState(() => JSON.stringify(action.arguments, null, 2));
+  const [comment, setComment] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const approve = () => {
@@ -25,7 +26,10 @@ function ApprovalEditor({ action, busy, onApprove, onReject }: Props) {
         throw new Error("请输入 JSON 对象，不能是数组。");
       }
       setValidationError(null);
-      onApprove({ editedArguments: parsed as Record<string, unknown> });
+      onApprove({
+        editedArguments: parsed as Record<string, unknown>,
+        ...(comment.trim() ? { comment: comment.trim() } : {}),
+      });
     } catch (error) {
       setValidationError(error instanceof Error && error.message === "请输入 JSON 对象，不能是数组。"
         ? error.message
@@ -61,11 +65,19 @@ function ApprovalEditor({ action, busy, onApprove, onReject }: Props) {
         disabled={busy}
       />
       {validationError && <p role="alert" className="mt-1 text-xs text-destructive">{validationError}</p>}
+      <label className="mt-3 block text-xs font-medium text-foreground" htmlFor={`approval-comment-${action.id}`}>审批说明（可选）</label>
+      <input
+        id={`approval-comment-${action.id}`}
+        value={comment}
+        onChange={(event) => setComment(event.target.value)}
+        className="mt-1 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm"
+        disabled={busy}
+      />
       <div className="mt-3 flex gap-2">
         <Button type="button" size="sm" disabled={busy} onClick={approve}>
           批准执行
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onReject()}>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onReject(comment.trim() || undefined)}>
           拒绝
         </Button>
       </div>

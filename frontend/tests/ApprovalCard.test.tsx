@@ -28,6 +28,24 @@ describe("ApprovalCard", () => {
     expect(onApprove).toHaveBeenCalledWith({ editedArguments: { project_id: "project-2" } });
   });
 
+  it("includes a non-blank review comment for approval and rejection", () => {
+    const onApprove = vi.fn();
+    const onReject = vi.fn();
+    const { rerender } = render(<ApprovalCard action={action} onApprove={onApprove} onReject={onReject} />);
+
+    fireEvent.change(screen.getByLabelText("审批说明（可选）"), { target: { value: "  已核对  " } });
+    fireEvent.click(screen.getByRole("button", { name: "批准执行" }));
+    expect(onApprove).toHaveBeenCalledWith({
+      editedArguments: action.arguments,
+      comment: "已核对",
+    });
+
+    rerender(<ApprovalCard action={{ ...action, id: "action-2" }} onApprove={onApprove} onReject={onReject} />);
+    fireEvent.change(screen.getByLabelText("审批说明（可选）"), { target: { value: "范围不正确" } });
+    fireEvent.click(screen.getByRole("button", { name: "拒绝" }));
+    expect(onReject).toHaveBeenCalledWith("范围不正确");
+  });
+
   it("keeps the approval pending and shows an inline error for invalid JSON", () => {
     const onApprove = vi.fn();
     render(<ApprovalCard action={action} onApprove={onApprove} onReject={vi.fn()} />);

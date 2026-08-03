@@ -11,7 +11,8 @@ export function CopilotPage() {
   const sessionIdFromUrl = search.get("session");
   const {
     session,
-    setSession,
+    replaceSession,
+    resetConversation,
     busy,
     error,
     streamLog,
@@ -25,6 +26,10 @@ export function CopilotPage() {
   const [input, setInput] = useState("");
   const [approveBusy, setApproveBusy] = useState(false);
   const lastNavigation = useRef<string | null>(null);
+
+  useEffect(() => {
+    lastNavigation.current = null;
+  }, [session?.id]);
 
   useEffect(() => {
     const path = annotationState?.navigation?.path;
@@ -45,8 +50,7 @@ export function CopilotPage() {
   }
 
   function onNewChat() {
-    cancel();
-    setSession(null);
+    resetConversation();
     setInput("");
     void navigate("/copilot", { replace: true });
   }
@@ -64,7 +68,7 @@ export function CopilotPage() {
         session.pending_action.id,
         { approved: true, ...input },
       );
-      setSession(res.session);
+      replaceSession(res.session);
     } catch (e) {
       console.error(e);
     } finally {
@@ -81,7 +85,7 @@ export function CopilotPage() {
         session.pending_action.id,
         { approved: false, ...(comment ? { comment } : {}) },
       );
-      setSession(res.session);
+      replaceSession(res.session);
     } catch (e) {
       console.error(e);
     } finally {
@@ -94,7 +98,7 @@ export function CopilotPage() {
     setApproveBusy(true);
     try {
       const res = await approveCopilotAction(session.id, session.pending_action.id, { response });
-      setSession(res.session);
+      replaceSession(res.session);
     } catch (e) {
       console.error(e);
     } finally {
