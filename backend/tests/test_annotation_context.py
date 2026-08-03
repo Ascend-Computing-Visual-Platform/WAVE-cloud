@@ -104,6 +104,7 @@ def test_context_capsule_contains_grounded_fields_and_excludes_secrets(
     assert capsule.data.image_count == 1
     assert capsule.schema.label_names == ["helmet"]
     assert capsule.schema.geometry_types == ["polygon"]
+    assert capsule.editor.current_route == "/projects/context-project/annotate"
     assert "must-not-appear" not in dumped
     assert "private-storage" not in dumped
     assert "allowed_read_tools" in dumped

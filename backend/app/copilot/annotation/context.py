@@ -117,6 +117,7 @@ def build_annotation_context_capsule(
             template_valid=template_valid,
         ),
         editor=AnnotationEditorContext(
+            current_route=hint.current_route,
             has_unsaved_changes=hint.has_unsaved_changes,
             active_tool=hint.active_tool,
         ),
