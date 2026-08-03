@@ -138,13 +138,6 @@ def annotation_policy(state: CopilotGraphState) -> dict[str, Any]:
             state,
             annotation_route="review",
             annotation_review_kind="clarification",
-            events=[
-                {
-                    "type": "clarification_required",
-                    "question": "请先选择项目和数据集。",
-                    "expected_answer_field": "project_slug",
-                }
-            ],
         )
     if plan.navigation is not None:
         emit_event({"type": "navigation", **plan.navigation})
@@ -157,7 +150,6 @@ def annotation_policy(state: CopilotGraphState) -> dict[str, Any]:
         state,
         annotation_route="review",
         annotation_review_kind="approval",
-        events=[{"type": "action_proposed", "action": action.model_dump()}],
     )
 
 

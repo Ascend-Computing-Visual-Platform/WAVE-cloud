@@ -3,7 +3,6 @@ import type {
   CopilotPendingAction,
   CopilotSseEvent,
   CopilotVerification,
-  CopilotVerificationEvidence,
   AnnotationReadinessCheck,
 } from "@/types/api";
 
@@ -39,8 +38,12 @@ export function parseCopilotSseBlock(block: string): CopilotSseEvent | null {
   if (!isRecord(data)) return invalidEvent();
 
   if (type === "context" && isRecord(data.scope)) return { type, scope: data.scope };
-  if (type === "mission" && isRecord(data.mission) && Array.isArray(data.readiness)) {
-    return { type, mission: data.mission, readiness: data.readiness as AnnotationReadinessCheck[] };
+  if (type === "mission" && isRecord(data.mission)) {
+    return {
+      type,
+      mission: data.mission,
+      ...(Array.isArray(data.readiness) ? { readiness: data.readiness as AnnotationReadinessCheck[] } : {}),
+    };
   }
   if (type === "action_proposed" && isRecord(data.action)) return { type, action: data.action };
   if (type === "approval_required" && isPendingAction(data.pending_action)) {
@@ -58,23 +61,16 @@ export function parseCopilotSseBlock(block: string): CopilotSseEvent | null {
   if (type === "verification" && isRecord(data.verification) && typeof data.verification.verified === "boolean") {
     return { type, verification: data.verification as CopilotVerification };
   }
-  if (type === "navigation" && isRecord(data.navigation)) return { type, navigation: data.navigation as Record<string, string> };
+  if (type === "navigation") {
+    const navigation = isRecord(data.navigation) ? data.navigation : data;
+    if (typeof navigation.path === "string") {
+      const { type: _eventType, ...value } = navigation;
+      return { type, navigation: value as { path: string } };
+    }
+  }
   if (type === "error" && typeof data.message === "string") return { type, message: data.message, ...(typeof data.recoverable === "boolean" ? { recoverable: data.recoverable } : {}) };
   if (["message", "plan", "tool", "interrupt", "done"].includes(type)) return { type: type as "message" | "plan" | "tool" | "interrupt" | "done", ...data };
   return invalidEvent();
-}
-
-function mergeEvidence(
-  previous: CopilotVerificationEvidence[] = [],
-  next: CopilotVerificationEvidence[] = [],
-): CopilotVerificationEvidence[] {
-  const seen = new Set<string>();
-  return [...previous, ...next].filter((item) => {
-    const key = JSON.stringify(item);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 /** Apply one typed event without losing earlier mission facts or verification evidence. */
@@ -90,7 +86,7 @@ export function reduceCopilotEvent(
       return {
         ...state,
         mission: { ...(state.mission ?? {}), ...event.mission },
-        readiness: event.readiness,
+        readiness: event.readiness ?? state.readiness,
       };
     case "action_proposed":
       return { ...state, latest_action: event.action };
@@ -104,9 +100,11 @@ export function reduceCopilotEvent(
         verification: {
           ...(state.verification ?? {}),
           ...event.verification,
-          evidence: mergeEvidence(state.verification?.evidence, event.verification.evidence),
+          evidence: [...(state.verification?.evidence ?? []), ...(event.verification.evidence ?? [])],
         },
       };
+    case "navigation":
+      return { ...state, navigation: event.navigation };
     default:
       return previous;
   }
