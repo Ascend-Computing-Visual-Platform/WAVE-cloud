@@ -20,6 +20,13 @@ htmlcov/
 .tmp/
 .DS_Store
 *.key
+*.p12
+*.p7b
+*.cer
+*.pem
+*.jks
+*.keystore
+*.profile
 .vscode/
 backend/.venv/
 .codex-test-venv/
@@ -57,3 +64,4 @@ docs/reports/*.out
 
 # Playwright test artifacts
 .playwright-cli/
+deploy/appgallery/.env.runtime
