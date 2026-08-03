@@ -80,6 +80,7 @@ from app.routers import (
     workflows_api,
     workflow_runs,
     teams,
+    user_storage,
     workspaces,
 )
 from app.services.tier_errors import (
@@ -477,6 +478,7 @@ async def general_exception_handler(request: Request, exc: Exception):
 # 所有 API 路由注册到此路由器，同时挂载到 /api (向后兼容) 和 /api/v1 (版本化)
 def _register_routes(router: APIRouter) -> None:
     router.include_router(auth.router, prefix="/auth", tags=["auth"])
+    router.include_router(user_storage.router, prefix="/storage", tags=["storage"])
     router.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
     router.include_router(
         datasets_bulk.router, prefix="/datasets", tags=["datasets-bulk"]
