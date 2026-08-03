@@ -211,6 +211,7 @@ def create_annotation_clarification_pending_action(
     session_id: str,
     question: str,
     expected_answer_field: str | None,
+    scope: AnnotationScope,
 ) -> CopilotPendingAction:
     return create_pending_action(
         db,
@@ -220,6 +221,7 @@ def create_annotation_clarification_pending_action(
             "review_kind": "clarification",
             "question": question,
             "expected_answer_field": expected_answer_field,
+            "scope": scope.model_dump(),
         },
         "low",
         question,

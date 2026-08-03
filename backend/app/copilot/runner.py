@@ -162,6 +162,7 @@ def _resume_annotation_clarification(
     *,
     annotation_hint: AnnotationContextHint | None = None,
     collected: list[dict[str, Any]] | None = None,
+    persist_user_message: bool = True,
 ) -> dict[str, Any]:
     """Consume a clarification card without executing an external tool."""
 
@@ -177,9 +178,11 @@ def _resume_annotation_clarification(
     )
     pending.decision = "approved"
     pending.comment = response
+    pending.approved_by_user_id = user.id
     pending.decided_at = datetime.now(timezone.utc)
     session.status = "active"
-    sess_service.add_message(db, session.id, "user", {"text": response})
+    if persist_user_message:
+        sess_service.add_message(db, session.id, "user", {"text": response})
     set_run_context(
         CopilotRunContext(
             db=db,
@@ -372,6 +375,7 @@ def run_message_turn(
             content,
             annotation_hint=annotation_hint,
             collected=collected,
+            persist_user_message=False,
         )
 
     snap = graph.get_state(config)
@@ -425,11 +429,21 @@ def _handle_interrupt(
 
     if review_kind == "clarification":
         question = str(interrupt_val.get("question", summary))
+        state_scope = interrupt_val.get("scope") or snap.values.get("annotation_resolved_scope")
+        capsule = snap.values.get("annotation_capsule")
+        if capsule is not None:
+            state_scope = capsule.scope
+        scope = (
+            state_scope
+            if isinstance(state_scope, AnnotationScope)
+            else AnnotationScope.model_validate(state_scope or {})
+        )
         pa = sess_service.create_annotation_clarification_pending_action(
             db,
             session.id,
             question,
             interrupt_val.get("expected_answer_field"),
+            scope,
         )
         ev = {
             "type": "clarification_required",

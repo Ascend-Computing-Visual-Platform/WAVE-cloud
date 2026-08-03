@@ -66,20 +66,26 @@ def _annotation_project(db: Session, user: User) -> tuple[Workspace, Project, Da
 
 
 def test_missing_annotation_scope_returns_typed_clarification_pending_action(
-    client: TestClient, auth_headers: dict[str, str]
+    client: TestClient, auth_headers: dict[str, str], db: Session
 ) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, _project, _dataset = _annotation_project(db, user)
     created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
     session_id = created.json()["data"]["id"]
 
     response = client.post(
         f"/api/copilot/sessions/{session_id}/messages",
         headers=auth_headers,
-        json={"content": "我要做安全帽检测"},
+        json={"content": "我要做安全帽检测", "context": {"workspace_slug": workspace.slug}},
     )
 
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["pending_action"]["review_kind"] == "clarification"
+    scope = data["pending_action"]["scope"]
+    assert scope["workspace_id"] == workspace.id
+    assert scope["workspace_slug"] == workspace.slug
+    assert scope["project_slug"] is None
     assert any(event["type"] == "clarification_required" for event in data["events"])
 
 
@@ -134,6 +140,10 @@ def test_clarification_answer_resumes_annotation_context_in_same_thread(
     ).json()["data"]
     assert persisted["annotation_state"]["mission"]["scope"]["project_slug"] == project.slug
     assert persisted["annotation_state"]["scope"]["workspace_slug"] == workspace.slug
+    assert sum(
+        message["role"] == "user" and message["content"].get("text") == project.slug
+        for message in persisted["messages"]
+    ) == 1
 
 
 def test_step_limit_routes_to_coach_with_recoverable_failure(

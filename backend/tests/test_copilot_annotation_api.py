@@ -173,6 +173,8 @@ def test_clarification_response_resumes_without_dispatching_a_tool(
     assert pending is not None
     assert pending["review_kind"] == "clarification"
     assert pending["question"]
+    assert pending["scope"] is not None
+    assert pending["scope"]["project_slug"] is None
 
     resumed = client.post(
         f"/api/copilot/sessions/{session['id']}/approve",
@@ -189,6 +191,14 @@ def test_clarification_response_resumes_without_dispatching_a_tool(
         message["role"] == "user" and message["content"]["text"] == project.slug
         for message in persisted["messages"]
     )
+    assert sum(
+        message["role"] == "user" and message["content"].get("text") == project.slug
+        for message in persisted["messages"]
+    ) == 1
+    recorded = db.get(CopilotPendingAction, pending["id"])
+    assert recorded.decision == "approved"
+    assert recorded.approved_by_user_id == user.id
+    assert recorded.decided_at is not None
     assert persisted["annotation_state"]["scope"]["workspace_slug"] == workspace.slug
 
 
