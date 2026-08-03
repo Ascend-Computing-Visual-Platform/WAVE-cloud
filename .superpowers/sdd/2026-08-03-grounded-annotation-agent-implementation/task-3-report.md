@@ -69,3 +69,44 @@ Result: `457 passed, 422 warnings in 108.55s (0:01:48)`.
 - Existing suite warnings remain, including the pre-existing Pydantic warning
   that `AnnotationContextCapsule.schema` shadows `BaseModel.schema`, and
   third-party deprecation warnings. No new test failures occurred.
+
+## Fix round 1 — approval and argument-scope hardening
+
+### RED
+
+Command:
+
+```sh
+backend/.venv/bin/pytest backend/tests/test_annotation_planner.py -q
+```
+
+Result: `3 failed, 7 passed, 3 warnings in 0.37s`.
+
+The failing tests demonstrated that the parser accepted a `save_annotation`
+draft with `requires_approval: false`, an unknown `target_dataset_id` alias,
+and a nested foreign `annotation.image_id`.
+
+### GREEN
+
+Command:
+
+```sh
+backend/.venv/bin/pytest backend/tests/test_annotation_planner.py backend/tests/test_annotation_mission.py -q
+```
+
+Result: `14 passed, 3 warnings in 0.39s`.
+
+The planner now rejects write drafts without approval and uses a strict,
+per-action flat argument schema with required resource IDs, type checks and
+scope matching. Unknown aliases and nested payloads are rejected as no-action
+plans. No executor or write route was added.
+
+### Diff check
+
+Command:
+
+```sh
+git diff --check
+```
+
+Result: exit 0 with no output.
