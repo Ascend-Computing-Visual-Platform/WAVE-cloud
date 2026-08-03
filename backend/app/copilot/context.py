@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.copilot.annotation.contracts import AnnotationContextHint
 from app.db_models import User
 
 
@@ -16,6 +17,7 @@ class CopilotRunContext:
     user: User
     session_id: str
     on_event: object | None = None  # callable[[dict], None] optional
+    annotation_hint: AnnotationContextHint | None = None
 
 
 _run_ctx: ContextVar[CopilotRunContext | None] = ContextVar(
