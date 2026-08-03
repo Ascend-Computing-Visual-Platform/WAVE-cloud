@@ -53,6 +53,24 @@ class User(Base):
     )
 
 
+class AccountDeletionRequest(Base):
+    """Auditable request for human-reviewed account and personal-data deletion."""
+
+    __tablename__ = "account_deletion_requests"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    request_number: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    reason: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class OAuthAccount(Base):
     __tablename__ = "oauth_accounts"
     __table_args__ = (

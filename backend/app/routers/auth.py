@@ -18,6 +18,7 @@ from app.auth_utils import create_access_token, hash_password, verify_password
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.db_models import (
+    AccountDeletionRequest,
     BillingAccount,
     BillingLedger,
     ComputeSession,
@@ -155,12 +156,111 @@ def get_me(user: User = Depends(get_current_user)) -> dict:
     return {"ok": True, "data": _user_dict(user)}
 
 
+class AccountDeletionRequestBody(BaseModel):
+    confirmation: str
+    reason: str | None = None
+
+
+def _deletion_request_dict(row: AccountDeletionRequest) -> dict:
+    return {
+        "id": row.id,
+        "request_number": row.request_number,
+        "status": row.status,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+@router.post("/me/deletion-requests")
+def create_account_deletion_request(
+    body: AccountDeletionRequestBody,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Create an owner-only request without immediately deleting business data."""
+    if body.confirmation != "REQUEST ACCOUNT DELETION":
+        raise HTTPException(status_code=422, detail="账号删除申请需要二次确认")
+    reason = (body.reason or "").strip()
+    if len(reason) > 1000:
+        raise HTTPException(status_code=422, detail="删除申请说明过长")
+    existing = (
+        db.execute(
+            select(AccountDeletionRequest)
+            .where(
+                AccountDeletionRequest.user_id == user.id,
+                AccountDeletionRequest.status.in_(("pending", "processing")),
+            )
+            .order_by(AccountDeletionRequest.created_at.desc())
+        )
+        .scalars()
+        .first()
+    )
+    if existing:
+        return {"ok": True, "data": _deletion_request_dict(existing)}
+    now = datetime.now(timezone.utc)
+    row = AccountDeletionRequest(
+        request_number=f"WDR-{now.strftime('%Y%m%d')}-{secrets.token_hex(5).upper()}",
+        user_id=user.id,
+        status="pending",
+        reason=reason or None,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"ok": True, "data": _deletion_request_dict(row)}
+
+
+@router.get("/me/deletion-requests/latest")
+def get_latest_account_deletion_request(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    row = (
+        db.execute(
+            select(AccountDeletionRequest)
+            .where(AccountDeletionRequest.user_id == user.id)
+            .order_by(AccountDeletionRequest.created_at.desc())
+        )
+        .scalars()
+        .first()
+    )
+    return {"ok": True, "data": _deletion_request_dict(row) if row else None}
+
+
+@router.post("/me/deletion-requests/{request_id}/cancel")
+def cancel_account_deletion_request(
+    request_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    row = db.execute(
+        select(AccountDeletionRequest).where(
+            AccountDeletionRequest.id == request_id,
+            AccountDeletionRequest.user_id == user.id,
+        )
+    ).scalar_one_or_none()
+    if not row:
+        raise HTTPException(status_code=404, detail="删除申请不存在")
+    if row.status != "pending":
+        raise HTTPException(status_code=409, detail="当前删除申请状态不可撤销")
+    row.status = "cancelled"
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"ok": True, "data": _deletion_request_dict(row)}
+
+
 @router.delete("/me")
 def delete_me(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
     """删除当前用户及其所有关联数据。"""
+    if not get_settings().account_immediate_delete_enabled:
+        raise HTTPException(
+            status_code=409,
+            detail="即时账号删除已关闭，请先提交账号与数据删除申请",
+        )
     user_id = user.id
 
     # 删除用户的 OAuth 关联账户
