@@ -1266,6 +1266,73 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
     return artifacts
 
 
+def _enrich_artifact_metadata(
+    db: Session,
+    session: ComputeSession,
+    artifacts: list[dict],
+) -> list[dict]:
+    job = db.get(TrainingJob, session.job_id) if session.job_id else None
+    if job and job.owner_id != session.owner_id:
+        job = None
+    provenance = {
+        "provider": _managed_provider_name(session),
+        "compute_session_id": session.id,
+        "remote_job_id": session.instance_id,
+        "training_job_id": job.id if job else None,
+        "wave_project_id": job.wave_project_id if job else None,
+        "wave_version_id": job.wave_version_id if job else None,
+    }
+
+    manifest_artifact = next(
+        (
+            item
+            for item in artifacts
+            if str(item.get("name") or "") == "artifact_manifest.json"
+        ),
+        None,
+    )
+    manifest = (
+        _read_training_json(str(manifest_artifact.get("uri")))
+        if manifest_artifact
+        else None
+    )
+    manifest_entries = manifest.get("artifacts") if isinstance(manifest, dict) else []
+    if not isinstance(manifest_entries, list):
+        manifest_entries = []
+
+    enriched: list[dict] = []
+    for item in artifacts:
+        artifact = {**item, "provenance": provenance}
+        etag = str(item.get("etag") or "").strip() or None
+        declared = next(
+            (
+                entry
+                for entry in manifest_entries
+                if isinstance(entry, dict)
+                and str(artifact.get("uri") or "").endswith(
+                    "/" + str(entry.get("path") or "")
+                )
+            ),
+            None,
+        )
+        if declared and declared.get("sha256"):
+            artifact["integrity"] = {
+                "algorithm": "sha256",
+                "checksum": str(declared["sha256"]),
+                "status": "declared_by_training_job",
+                "provider_etag": etag,
+            }
+        elif etag:
+            artifact["integrity"] = {
+                "status": "provider_version_only",
+                "provider_etag": etag,
+            }
+        else:
+            artifact["integrity"] = {"status": "unavailable"}
+        enriched.append(artifact)
+    return enriched
+
+
 def _oss_bucket_from_uri(uri: str) -> str:
     authority = uri.removeprefix("oss://").split("/", 1)[0]
     return authority.split(".oss-", 1)[0]
@@ -1306,6 +1373,8 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     if result.data.get("log_url"):
         training["logUrlAvailable"] = True
     artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
+    if artifact_items:
+        artifact_items = _enrich_artifact_metadata(db, session, artifact_items)
     if artifact_items:
         training["artifacts"] = artifact_items
     payload["training"] = training

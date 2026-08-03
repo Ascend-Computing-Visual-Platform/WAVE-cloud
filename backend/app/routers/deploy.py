@@ -24,6 +24,9 @@ from app.dependencies import get_current_user
 from app.services import obs as obs_service
 from app.services.resource_access import dataset_read_allowed
 from app.services.huawei_cloud import (
+    HuaweiCloudAdapterError,
+    HuaweiFunctionGraphClient,
+    HuaweiSwrClient,
     functiongraph_trigger_contract,
     integration_status,
     modelarts_training_contract,
@@ -191,6 +194,11 @@ class FunctionGraphTriggerRequest(BaseModel):
     event_type: str = "training_event"
     job_id: str | None = None
     payload: dict[str, Any] | None = None
+
+
+class SwrImageVerifyRequest(BaseModel):
+    repository: str = Field(min_length=1, max_length=255)
+    tag: str = Field(default="latest", min_length=1, max_length=128)
 
 
 async def _read_inference_image(file: UploadFile | None) -> bytes:
@@ -431,6 +439,19 @@ def get_swr_image_metadata(
     return {"ok": True, "data": swr_image_metadata(repository, tag)}
 
 
+@router.post("/cloud/swr/images/verify")
+def verify_swr_image_tag(
+    body: SwrImageVerifyRequest,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    _ = user
+    try:
+        data = HuaweiSwrClient().verify_tag(body.repository, body.tag)
+    except HuaweiCloudAdapterError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"ok": True, "data": data}
+
+
 @router.post("/cloud/functiongraph/triggers")
 def create_functiongraph_trigger_contract(
     body: FunctionGraphTriggerRequest,
@@ -449,6 +470,19 @@ def create_functiongraph_trigger_contract(
                 ),
             },
         )
+    from app.config import get_settings
+
+    if get_settings().wave_compute_provider_mode.lower() == "live":
+        event = {
+            "event_type": body.event_type,
+            "job_id": body.job_id,
+            "payload": body.payload or {},
+        }
+        try:
+            invocation = HuaweiFunctionGraphClient().invoke_async(event)
+        except HuaweiCloudAdapterError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return {"ok": True, "data": {"contract": contract, **invocation}}
     return {
         "ok": True,
         "data": {
@@ -456,7 +490,7 @@ def create_functiongraph_trigger_contract(
             "status": "preview",
             "message": (
                 "FunctionGraph trigger payload is ready. "
-                "Configure FUNCTIONGRAPH_ENDPOINT and FUNCTIONGRAPH_URN to enable real invocations."
+                "Set WAVE_COMPUTE_PROVIDER_MODE=live to enable real invocations."
             ),
         },
     }

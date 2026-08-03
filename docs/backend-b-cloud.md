@@ -11,10 +11,12 @@
 | 华为 BSS 钱包 | 已实现 | 查询现金、代金券、保证金、信用额度和欠款 |
 | ModelArts 真实训练 | 已实现 | compute Provider 路径完成 create、status/log、stop 和 OBS artifact 真实验收 |
 | `/deploy/cloud/modelarts/*` | 预览契约 | 仍返回 readiness/payload preview；不是上述真实 Provider 路径 |
-| OBS 临时访问 | 部分实现 | 调用 IAM token，但返回的 AK/SK 是脱敏值；proxy 回退需单独验收，不能当成完整客户端 STS |
-| SWR | 部分实现 | 有 image 配置/元数据；镜像构建、推送、签名和版本治理未闭环 |
-| FunctionGraph | 部分实现 | 有 readiness/trigger contract；不等同于完整生产触发链路 |
-| 云 artifact 回写 | 已实现 | ModelArts 训练产物可从 OBS 关联回任务；生产级恢复/完整性仍需加固 |
+| 用户 OBS 凭证 | 已实现 | 按用户 Fernet 加密保存，支持保存前真实桶访问校验，不回显 AK/SK |
+| CCE 集群验收 | 已实现 | 配置检查、SDK-HMAC 签名集群查询和安全状态响应 |
+| OBS 临时访问 | 未实现 | 已移除伪 STS 返回；接入 IAM agency 前不会向客户端下发 Token 或长期 AK/SK |
+| SWR | 只读验收已实现 | 支持签名查询标签详情、摘要、可信与扫描状态；镜像构建、推送和签名仍由发布流水线负责 |
+| FunctionGraph | 已实现 | simulation 返回安全预览，live 模式执行签名异步调用并返回 request ID |
+| 云 artifact 回写 | 已实现 | 训练端生成 SHA-256 清单，回写 OBS ETag、来源、远程任务及项目版本绑定；下载复算验收仍需按产物大小执行 |
 
 ## 关键代码
 
@@ -23,6 +25,7 @@
 | `backend/app/services/obs.py` | OBS URL、上传、列表和预签名 |
 | `backend/app/storage_local.py` | 本地文件回退和路径安全 |
 | `backend/app/services/compute_providers/huawei_modelarts.py` | ModelArts 真实请求和生命周期 |
+| `backend/app/services/huawei_signed_http.py` | 华为云签名请求的超时、瞬时错误重试和安全错误边界 |
 | `backend/app/services/compute_providers/provider_registry.py` | compute Provider submit/status/stop |
 | `backend/app/routers/compute.py` | 真实训练会话、钱包和归属检查 |
 | `backend/app/routers/deploy.py` | 云状态、STS/ModelArts/SWR/FunctionGraph 辅助契约和 ONNX serving |
@@ -124,13 +127,22 @@ FUNCTIONGRAPH_URN=
 
 ModelArts 当前复用 `HW_AK`、`HW_SK`、`HW_REGION`；不存在独立 `HUAWEI_AK` / `HUAWEI_SK` Settings 字段。
 
+SWR 标签验收与 FunctionGraph 触发接口：
+
+```text
+POST /api/deploy/cloud/swr/images/verify
+POST /api/deploy/cloud/functiongraph/triggers
+```
+
+SWR 校验是只读操作，返回镜像 digest、扫描和可信状态。FunctionGraph 只有在 `WAVE_COMPUTE_PROVIDER_MODE=live` 时发起真实异步调用；其他模式只返回预览。两条链路均由后端读取凭证，响应不会包含 AK/SK 或签名头。
+
 ## 仍需加固
 
 1. 将 Job 同步从 Web lifespan 拆为独立 worker，避免 Gunicorn 多进程重复轮询。
-2. 补 create/stop/artifact 幂等、退避、失败补偿和资源清理。
-3. 对 OBS artifact 做 checksum、来源和项目版本绑定验收。
+2. 在现有瞬时错误退避基础上补 create/stop 的业务幂等键、失败补偿和资源清理。
+3. 对高价值 OBS artifact 执行下载复算，将训练端声明的 SHA-256 升级为服务端已验证状态。
 4. 完成最小权限 IAM、真正路径级临时凭据或严格 proxy 上传。
-5. 将 SWR 镜像构建、签名、漏洞扫描、版本固定纳入发布流程。
+5. 将 SWR 镜像构建、推送、签名和 digest 固定纳入发布流水线；后端已可读取扫描/可信状态供门禁使用。
 6. 完成跨地域、额度不足、OBS 不可达、权限失败和账单异常测试。
 
 配置预览或 readiness 为绿色，只证明请求前置条件，不等于真实训练或生产就绪。
