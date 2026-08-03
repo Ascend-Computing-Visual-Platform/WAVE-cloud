@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
+from typing import Any, Callable
 
 from pydantic import ValidationError
 
@@ -30,6 +30,71 @@ _ARGUMENT_SCOPE_FIELDS = {
     "dataset_id": "dataset_id",
     "batch_id": "batch_id",
     "image_id": "image_id",
+}
+
+_ArgumentValidator = Callable[[Any], bool]
+
+
+def _is_string(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_integer(value: Any) -> bool:
+    return type(value) is int
+
+
+def _is_string_list(value: Any) -> bool:
+    return isinstance(value, list) and all(_is_string(item) for item in value)
+
+
+# Arguments remain a public JSON object, but their content is deliberately
+# closed by action type.  In particular, no action accepts arbitrary nested
+# payloads: a model cannot smuggle a different resource ID through an alias or
+# a child object before an executor has an explicitly reviewed schema for it.
+_ACTION_ARGUMENT_RULES: dict[str, dict[str, Any]] = {
+    "create_project": {
+        "required": {"workspace_id", "name", "project_type"},
+        "scope_required": {"workspace_id"},
+        "allowed": {
+            "workspace_id": _is_integer,
+            "name": _is_string,
+            "project_type": _is_string,
+        },
+    },
+    "apply_label_schema": {
+        "required": {"dataset_id", "label_names"},
+        "scope_required": {"dataset_id"},
+        "allowed": {
+            "dataset_id": _is_string,
+            "label_names": _is_string_list,
+        },
+    },
+    "update_annotation_template": {
+        "required": {"project_id", "template"},
+        "scope_required": {"project_id"},
+        "allowed": {
+            "project_id": _is_integer,
+            "template": _is_string,
+        },
+    },
+    "transition_annotation_batch": {
+        "required": {"batch_id", "status"},
+        "scope_required": {"batch_id"},
+        "allowed": {
+            "batch_id": _is_string,
+            "status": _is_string,
+        },
+    },
+    "save_annotation": {
+        "required": {"image_id"},
+        "scope_required": {"image_id"},
+        "allowed": {"image_id": _is_string},
+    },
+    "navigate": {
+        "required": {"path"},
+        "scope_required": set(),
+        "allowed": {"path": _is_string},
+    },
 }
 
 
@@ -71,7 +136,9 @@ def build_annotation_planner_prompt(capsule: AnnotationContextCapsule) -> str:
         '{"intent":"annotation_setup","reply":"string","mission_update":{},'
         '"proposed_actions":[],"navigation":null}\n'
         "Every proposed action must use the closed action vocabulary, include "
-        "scope and requires_approval, and must be grounded in the capsule.\n"
+        "scope and requires_approval, use only its action-specific flat "
+        "arguments, and must be grounded in the capsule. Every write action "
+        "requires approval.\n"
         f"CAPSULE:\n{capsule_json}"
     )
 
@@ -85,10 +152,24 @@ def _action_is_grounded(
 ) -> bool:
     """Validate every supplied scope/identifier against the resolved capsule."""
 
-    scope = action.scope
-    if action.action_type != "navigate" and not any(
-        getattr(scope, field) is not None for field in _ARGUMENT_SCOPE_FIELDS
+    rules = _ACTION_ARGUMENT_RULES[action.action_type]
+    allowed_arguments: dict[str, _ArgumentValidator] = rules["allowed"]
+    arguments = action.arguments
+    if set(arguments) - set(allowed_arguments):
+        return False
+    if not rules["required"].issubset(arguments):
+        return False
+    if not all(
+        validator(arguments[name])
+        for name, validator in allowed_arguments.items()
+        if name in arguments
     ):
+        return False
+    if action.action_type != "navigate" and not action.requires_approval:
+        return False
+
+    scope = action.scope
+    if any(getattr(scope, field) is None for field in rules["scope_required"]):
         return False
     for field in _ARGUMENT_SCOPE_FIELDS:
         actual = getattr(scope, field)
@@ -102,8 +183,7 @@ def _action_is_grounded(
             return False
 
     if action.action_type == "navigate":
-        path = action.arguments.get("path")
-        return isinstance(path, str) and _is_allowed_navigation(path)
+        return _is_allowed_navigation(arguments["path"])
 
     return action.action_type in capsule.capabilities.allowed_write_tools
 

@@ -102,6 +102,29 @@ def test_out_of_scope_action_returns_no_action_plan() -> None:
     assert parse_annotation_plan(raw, _capsule()).proposed_actions == []
 
 
+def test_write_action_without_required_approval_returns_no_action_plan() -> None:
+    raw = _valid_plan()
+    raw["proposed_actions"][0]["requires_approval"] = False
+
+    assert parse_annotation_plan(raw, _capsule()).proposed_actions == []
+
+
+def test_unknown_resource_id_alias_returns_no_action_plan() -> None:
+    raw = _valid_plan()
+    raw["proposed_actions"][0]["arguments"]["target_dataset_id"] = "foreign-dataset"
+
+    assert parse_annotation_plan(raw, _capsule()).proposed_actions == []
+
+
+def test_nested_foreign_resource_identifier_returns_no_action_plan() -> None:
+    raw = _valid_plan()
+    raw["proposed_actions"][0]["arguments"]["annotation"] = {
+        "image_id": "foreign-image"
+    }
+
+    assert parse_annotation_plan(raw, _capsule()).proposed_actions == []
+
+
 def test_invalid_navigation_returns_no_action_plan() -> None:
     raw = _valid_plan()
     raw["navigation"] = {"path": "https://attacker.invalid"}
