@@ -114,3 +114,50 @@ export async function createCommunityReply(threadId: string, body: string): Prom
     api.post(`/marketplace/community/threads/${encodeURIComponent(threadId)}/replies`, { body }),
   );
 }
+
+// ---------------------------------------------------------------------------
+// 资产管理（编辑/删除）+ 社区（详情/编辑/删除）（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export type MarketplaceAssetPatch = {
+  title?: string;
+  summary?: string | null;
+  description?: string | null;
+  license?: string | null;
+  tags?: string[];
+  config?: Record<string, unknown> | null;
+};
+
+export async function updateMarketplaceAsset(id: string, patch: MarketplaceAssetPatch): Promise<MarketplaceAsset> {
+  return unwrapApi(api.patch(`/marketplace/assets/${encodeURIComponent(id)}`, patch));
+}
+
+export async function deleteMarketplaceAsset(id: string): Promise<{ id: string; deleted: true }> {
+  return unwrapApi(api.delete(`/marketplace/assets/${encodeURIComponent(id)}`));
+}
+
+export type CommunityThreadPatch = {
+  title?: string;
+  body?: string | null;
+  category?: string | null;
+};
+
+export async function getCommunityThread(threadId: string): Promise<CommunityThread> {
+  return unwrapApi(api.get(`/marketplace/community/threads/${encodeURIComponent(threadId)}`));
+}
+
+export async function updateCommunityThread(threadId: string, patch: CommunityThreadPatch): Promise<CommunityThread> {
+  return unwrapApi(api.patch(`/marketplace/community/threads/${encodeURIComponent(threadId)}`, patch));
+}
+
+export async function deleteCommunityThread(threadId: string) {
+  return unwrapApi(api.delete(`/marketplace/community/threads/${encodeURIComponent(threadId)}`));
+}
+
+export async function updateCommunityReply(replyId: string, body: string): Promise<CommunityReply> {
+  return unwrapApi(api.patch(`/marketplace/community/replies/${encodeURIComponent(replyId)}`, { body }));
+}
+
+export async function deleteCommunityReply(replyId: string) {
+  return unwrapApi(api.delete(`/marketplace/community/replies/${encodeURIComponent(replyId)}`));
+}

@@ -273,3 +273,16 @@ export async function testCopilotLlmConnection(provider?: string, model?: string
     }),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Agent 会话流 / 一次性对话（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export async function agentChat(message: string, workspaceSlug?: string) {
+  return unwrapApi(
+    api.post<ApiEnvelope<unknown>>(`${AGENT_BASE}/chat`, {
+      message,
+      ...(workspaceSlug ? { workspace_slug: workspaceSlug } : {}),
+    }),
+  );
+}

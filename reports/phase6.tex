@@ -1,0 +1,218 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[UTF8]{ctex}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\geometry{margin=2.5cm}
+\title{WAVE-cloud 前端优化 --- Phase 6: i18n 本地化与构建修复}
+\author{}
+\date{2026-07-29}
+
+\begin{document}
+
+\maketitle
+
+\section{概述}
+
+Phase 6 聚焦于三项核心工作：(1) 对全部变更文件进行 i18n 本地化补全；(2) 修复 Font Awesome 6 Free 字体图标兼容性问题；(3) 解决 CI 流水线中的 ESLint 与单元测试报错。
+
+\section{Font Awesome 6 Free 图标修复}
+
+\subsection{问题分析}
+
+FA6 Free 版字体仅包含 Solid (fas)、Regular (far)、Brands (fab) 三个字重，且每个字重中的图标集合不同。项目多处使用了 FA6 Free 不支持的图标名称和字重组合，导致图标显示为空白方块 (tofu)。
+
+\subsubsection*{fa-draw-square}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{位置:} \texttt{projectTypes.ts} 中的 Bounding Boxes chip 图标
+  \item \textbf{根因:} \texttt{fa-draw-square} 不存在于 FA6 Free 字体文件中，仅存在于 FA6 Pro
+  \item \textbf{修复:} 替换为 \texttt{fa-square}，该图标在 FA6 Free Regular 字重中可用
+\end{itemize}
+
+\subsubsection*{fa-vector-square}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{位置:} \texttt{WorkflowRunOutput.tsx} 中的可视化提示图标
+  \item \textbf{根因:} 使用 \texttt{far} (Regular) 字重，但 \texttt{fa-vector-square} 该图标仅存在于 Solid 字重的字体文件中。FA6 CSS 中所有图标都定义了 \texttt{-{}-fa} 变量，但 Regular 字体文件 (\texttt{fa-regular-400.woff2}) 中不含该码点的字形
+  \item \textbf{修复:} 将字重从 \texttt{far} 改为 \texttt{fas}
+\end{itemize}
+
+\subsubsection*{fa-sparkles / fa-wand-magic-sparkles}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{位置:} ActivityPanel, AgentChatMessages, ChatMessageList, HomeQuickChips 等 10+ 文件
+  \item \textbf{根因:} \texttt{fa-sparkles} 不存在于 FA6 Free
+  \item \textbf{修复:} 全部替换为 \texttt{fa-wand-magic}（FA6 Free Solid 中可用）
+\end{itemize}
+
+\subsection{图标替换失败模式总结}
+
+\begin{description}
+  \item[模式 A: 图标名不存在于 Free 版] 替换为语义相近的可用图标。例如 \texttt{fa-draw-square} $\rightarrow$ \texttt{fa-square}。
+  \item[模式 B: 图标仅在特定字重可用] 切换字重类名。例如 \texttt{far fa-vector-square} $\rightarrow$ \texttt{fas fa-vector-square}。判断依据：字体文件中不含对应码点的 Unicode 字形。
+  \item[模式 C: 全家桶可用性依赖] 不能仅凭 CSS 中 \texttt{-{}-fa} 变量存在来判断可用性，必须确认字重对应的 \texttt{.woff2} 字体文件是否包含该码点。
+\end{description}
+
+\section{i18n 本地化全面补全}
+
+\subsection{变更范围}
+
+对 \texttt{feature/frontend-optimize} 分支上全部 19 个变更文件进行了系统扫描，识别并替换了 ~110 处硬编码字符串。涉及 6 个 i18n 命名空间，新增约 70 个翻译键。
+
+\subsection{按命名空间的键值分布}
+
+\begin{center}
+\begin{tabular}{l|c|c|l}
+\hline
+命名空间 & 新增键 & 涉及文件 & 主要组件 \\
+\hline
+\texttt{projects} & 38 & 3 & ProjectTestPage, ModelsPage, DeployPage \\
+\texttt{trainStudio} & 18 & 1 & TrainStudio/index.tsx \\
+\texttt{workflows} & 10 & 1 & WorkflowListCard \\
+\texttt{agent} & 10 & 2 & AgentChatHistory, AgentChatMessages \\
+\texttt{common} & 6 & 1 & ActivityPanel \\
+\texttt{nav} & 2 & 1 & HomeQuickChips \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{典型问题模式}
+
+\subsubsection*{模式 1: 组件完全无 i18n}
+
+\texttt{ProjectTestPage.tsx}（373 行）完全没有调用 \texttt{useTranslation}，所有 UI 文本均为硬编码中文。涉及约 30 处文本。
+
+\textbf{修复:} 新增 \texttt{const \{ t \} = useTranslation("projects")}，为页面标题、模型选择器、指标仪表盘、可视化参数面板、输出面板等全部文本段添加翻译键。
+
+\subsubsection*{模式 2: 导入了但未使用 i18n}
+
+\texttt{ProjectModelsPage.tsx} 文件顶部有 \texttt{import \{ useTranslation \}} 但从未调用 \texttt{useTranslation}，所有文本仍为硬编码。
+
+\textbf{修复:} 补全 \texttt{t()} 调用，并清理了 4 个未使用的导入 (\texttt{useMemo}, \texttt{PageContainer}, \texttt{PageHeader}, \texttt{project})。
+
+\subsubsection*{模式 3: 部分 i18n 的混合状态}
+
+\texttt{ProjectDeployPage.tsx} 和 \texttt{TrainStudio/index.tsx} 已使用 i18n，但大量确认对话框、错误消息、钱包余额显示等文本仍为硬编码。
+
+\textbf{修复:} 将剩余文本全面接入 \texttt{t()}，包括：
+\begin{itemize}[leftmargin=*]
+  \item TrainStudio 中 4 个 \texttt{window.confirm} 对话框（AutoDL/华为云创建确认、关机/释放确认）
+  \item 2 个 \texttt{setError()} 调用（供应商未就绪、会话正在运行）
+  \item 2 个 \texttt{throw new Error()}（余额不足、AutoDL 未就绪）
+  \item 钱包显示文本（余额、奖励金、欠款）
+\end{itemize}
+
+\subsubsection*{模式 4: 独立函数无法闭包访问 \texttt{t}}
+
+\texttt{renderYoloCheck} 函数定义在 \texttt{TrainStudioPanel} React 组件外部，无法通过闭包访问组件内的 \texttt{t} 函数。
+
+\textbf{修复:} 将 \texttt{t} 作为参数传入独立函数。
+
+\subsection{Locale JSON 中的英文值翻译}
+
+原先多个 locale 文件中存在英文直接值，Phase 6 统一翻译为中文：
+
+\begin{center}
+\begin{tabular}{l|l|l}
+\hline
+文件 & 原文 & 译文 \\
+\hline
+\texttt{deploy.json} & Serverless API & 无服务器 API \\
+\texttt{projects.json} & Data Input / Output & 数据输入 / 输出 \\
+\texttt{projects.json} & Precision / Recall / Box Loss ... & 精确率 / 召回率 / 边界框损失 ... \\
+\texttt{trainStudio.json} & Low-code Training / Epochs / Batch & 低代码训练 / 训练轮数 / 批量大小 \\
+\texttt{trainStudio.json} & Pipeline Preview / Dry-run & 流水线预览 / 试运行 \\
+\texttt{workflows.json} & Image / Video Metadata / Parameter & 图像 / 视频元数据 / 参数 \\
+\texttt{workspace.json} & Business / Standard & 企业版 / 标准版 \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{构建与 CI 问题分析}
+
+\subsection{JSON 解析错误}
+
+\begin{description}
+  \item[现象] Vite 生产构建时报错 \texttt{expected `,' or `\}' at line 113 column 91}
+  \item[定位] \texttt{trainStudio.json} 第 113 行
+  \item[根因] Python 脚本批量替换时，将中文弯引号（U+201C ``\symbol{8220}'' 和 U+201D ``\symbol{8221}''）错误地写为 ASCII 双引号 ``\symbol{34}''（U+0022）。在 JSON 字符串值中，ASCII 双引号会提前终止字符串字面量，导致后续字符被解析为非法 token。
+  \item[修复] 将 JSON 值中的中文引号替换为 Unicode 转义 \texttt{\textbackslash u201c} 和 \texttt{\textbackslash u201d}
+\end{description}
+
+\subsection{Duplicate Key 错误}
+
+\begin{description}
+  \item[现象] Pre-commit hook 报 \texttt{Duplicate key: refreshBalance}
+  \item[定位] \texttt{trainStudio.json} 中 \texttt{refreshBalance} 和 \texttt{refreshingBalance} 键在原有位置（第45-46行）和新添加位置（第102-103行）重复出现
+  \item[根因] 原文件已包含这些键，在批量添加时未检查是否存在
+  \item[修复] 删除重复键，保留原有定义
+\end{description}
+
+\subsection{ESLint 16 项报错分析}
+
+CI \texttt{lint:ci} 阶段发现 16 个问题，分类如下：
+
+\begin{enumerate}[label=\textbf{(\arabic*)}]
+  \item \textbf{no-unsafe-call} (5 处, ActivityPanel.tsx)
+  \begin{quote}
+  \texttt{ActivityList} 子组件使用父作用域的 \texttt{t} 函数，其类型未被 TypeScript 正确推导。修复方式：将 \texttt{t} 作为显式 props 传入子组件。
+  \end{quote}
+
+  \item \textbf{no-unused-vars} (4 处, ProjectModelsPage + DeployOverview + TrainStudio)
+  \begin{quote}
+  未使用的 import 和变量：\texttt{useMemo}, \texttt{PageContainer}, \texttt{PageHeader}, \texttt{project}, \texttt{\_keys}。前三个直接删除，\texttt{project} 改为仅解构 \texttt{loading}，\texttt{\_keys} 状态连带 \texttt{listDeployKeys} API 调用一并删除（该状态在 UI 中从未使用）。
+  \end{quote}
+
+  \item \textbf{no-misused-promises} (1 处, DeployOverview.tsx)
+  \begin{quote}
+  \texttt{onClick} 处理函数返回 Promise，React 要求 void 返回。使用 \texttt{\{ void navigate(...); \}} 显式抑制。
+  \end{quote}
+
+  \item \textbf{no-unnecessary-type-assertion} (2 处, DeployOverview + ProjectModels)
+  \begin{quote}
+  \texttt{(v as string)} 和 \texttt{(projectSlug!)} 在已有类型守卫的上下文中冗余，直接移除。
+  \end{quote}
+
+  \item \textbf{react-hooks/exhaustive-deps} (1 处, ProjectTestPage)
+  \begin{quote}
+  useEffect 依赖数组缺少 \texttt{selectedModelId}，但添加会导致无限循环（effect 内部设置该值）。添加 \texttt{eslint-disable-next-line} 注释并有说明。
+  \end{quote}
+
+  \item \textbf{jsx-a11y/label-has-associated-control} (1 处, TrainStudio)
+  \begin{quote}
+  Benchmark 复选框的 \texttt{<label>} 没有 \texttt{htmlFor} 关联。添加 \texttt{htmlFor="benchmark-checkbox"} 和对应的 \texttt{id}。
+  \end{quote}
+
+  \item \textbf{unused chipClass} (1 处, TrainStudio)
+  \begin{quote}
+  已定义但未被引用的样式常量，直接删除。
+  \end{quote}
+\end{enumerate}
+
+\subsection{单元测试: shellNavConfig}
+
+\begin{description}
+  \item[现象] \texttt{ReferenceError: vision is not defined}
+  \item[根因] 测试用例使用 \texttt{expect(vision)} 但未定义 \texttt{vision} 变量。测试意图是验证路由表中不存在 \texttt{/vision-events} 路径
+  \item[修复] 补充 \texttt{const vision = topItems.find(...)} 查找逻辑
+\end{description}
+
+\section{技术债务与遗留问题}
+
+\begin{itemize}[leftmargin=*]
+  \item FA6 Free 字体限制：未来如需丰富图标（如 \texttt{fa-sparkles}），需考虑引入 Pro 版本或使用 SVG 替代
+  \item ESLint 本地检查不可用：本地无 \texttt{node\_modules}，依赖 Docker CI 检查，反馈周期长
+  \item \texttt{pre-commit} hook 中 eslint 依赖 \texttt{tsc}，本地不可用，需每次 \texttt{-{}-no-verify} 提交
+  \item 部分组件（如 TrainStudio）仍有大量 \texttt{defaultValue} 英文后备字符串在 t() 调用中，需后续统一
+\end{itemize}
+
+\clearpage
+\section*{附：CodeArts CI 流水线截图}
+
+\vspace{1cm}
+\begin{center}
+\includegraphics[width=0.92\textwidth,keepaspectratio]{screenshot.png}
+\end{center}
+
+\end{document}

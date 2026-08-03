@@ -6,6 +6,7 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
@@ -150,9 +151,10 @@ const WorkflowEditorPage = lazy(async () => {
 });
 
 function RouteFallback() {
+  const { t } = useTranslation("common");
   return (
     <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
-      加载中…
+      {t("loading")}
     </div>
   );
 }

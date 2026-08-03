@@ -18,13 +18,15 @@
 @media (min-width: 768px) {
   .shell-nav {
     width: var(--shell-nav-width-expanded);
+    /* 展开/收起宽度过渡（M3 easing），避免生硬跳变 */
+    transition: width var(--motion-duration-medium) var(--motion-easing-standard);
   }
 
   .shell-nav[data-collapsed="true"] {
     width: var(--shell-nav-width-collapsed);
   }
 
-  /* 提升合成层，切换时不做 width 动画 */
+  /* 提升合成层，减少宽度过渡时的重排闪烁 */
   .shell-nav-panel {
     transform: translateZ(0);
   }
@@ -84,27 +86,31 @@
   justify-content: center;
 }
 
-/* 标签：收起时立即隐藏，避免与 width 动画叠加造成卡顿 */
+/* 标签：展开收起时淡入淡出；flex-basis 收缩跟随容器宽度过渡 */
 .shell-nav .shell-nav-item-label,
 .shell-nav .shell-nav-link-text:not(.shell-nav-trailing) {
   overflow: hidden;
   white-space: nowrap;
   min-width: 0;
   flex: 1 1 auto;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
 }
 
 .shell-nav[data-collapsed="true"] .shell-nav-item-label,
 .shell-nav[data-collapsed="true"] .shell-nav-link-text:not(.shell-nav-trailing) {
-  display: none;
+  opacity: 0;
+  flex-grow: 0;
+  flex-basis: 0;
 }
 
 /* 尾部 chevron：收起时不占位，避免把主图标挤偏 */
 .shell-nav .shell-nav-trailing {
   flex: 0 0 auto;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
 }
 
 .shell-nav[data-collapsed="true"] .shell-nav-trailing {
-  display: none;
+  opacity: 0;
   width: 0;
   min-width: 0;
   margin: 0;
@@ -145,6 +151,7 @@
 .shell-nav .shell-workspace-switcher-body {
   white-space: normal;
   overflow: hidden;
+  transition: opacity var(--motion-duration-short) var(--motion-easing-standard);
 }
 
 /* 工作区切换：折叠为单图标 rail 按钮 */
@@ -163,20 +170,16 @@
   align-items: center;
 }
 
-.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-workspace-switcher-body,
-.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-nav-trailing {
-  display: none;
+.shell-nav[data-collapsed="true"] .shell-workspace-switcher .shell-workspace-switcher-body {
+  opacity: 0;
+  flex: 0 0 0;
+  min-width: 0;
 }
 
 .shell-nav[data-collapsed="true"] .shell-nav-rail-item {
   justify-content: center;
   align-items: center;
   gap: 0;
-}
-
-.shell-nav[data-collapsed="true"] .shell-nav-rail-item > .shell-nav-item-label,
-.shell-nav[data-collapsed="true"] .shell-nav-rail-item > .shell-nav-link-text {
-  display: none;
 }
 
 /* 收起态：统一 rail 按钮（纯 CSS，避免 JS 切换 className 触发整树重渲染） */

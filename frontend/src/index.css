@@ -4,9 +4,9 @@
 @import "tw-animate-css";
 @import "./styles/tokens.css";
 @import "./styles/shell-nav.css";
-@import "@fontsource/roboto/400.css";
-@import "@fontsource/roboto/500.css";
-@import "@fontsource/roboto/700.css";
+@import "@fontsource/roboto/latin-400.css";
+@import "@fontsource/roboto/latin-500.css";
+@import "@fontsource/roboto/latin-700.css";
 
 @theme inline {
   --color-background: var(--background);
@@ -43,6 +43,18 @@
   --color-nav-bg: var(--color-nav-bg);
   --color-nav-border: var(--color-nav-border);
   --color-nav-item-hover: var(--color-nav-item-hover);
+  /* purboflow = 品牌紫（workflow output refs / home 渐变使用），从 brand token 推导 */
+  --color-purboflow-50: color-mix(in srgb, var(--color-brand) 8%, white);
+  --color-purboflow-100: color-mix(in srgb, var(--color-brand) 15%, white);
+  --color-purboflow-200: color-mix(in srgb, var(--color-brand) 25%, white);
+  --color-purboflow-300: color-mix(in srgb, var(--color-brand) 42%, white);
+  --color-purboflow-400: color-mix(in srgb, var(--color-brand) 60%, white);
+  --color-purboflow-500: var(--color-brand);
+  --color-purboflow-600: var(--color-brand-hover);
+  --color-purboflow-700: color-mix(in srgb, var(--color-brand) 82%, black);
+  --color-purboflow-800: color-mix(in srgb, var(--color-brand) 70%, black);
+  --color-purboflow-900: color-mix(in srgb, var(--color-brand) 55%, black);
+  --color-purboflow-950: color-mix(in srgb, var(--color-brand) 40%, black);
   --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);

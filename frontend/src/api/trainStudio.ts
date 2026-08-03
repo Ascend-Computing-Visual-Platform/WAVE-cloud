@@ -190,3 +190,102 @@ export async function releaseComputeSession(sessionId: string): Promise<ComputeS
     ),
   );
 }
+
+// ---------------------------------------------------------------------------
+// 任务模板详情 / AutoDL 实例 / 账本 / SSH 检查（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export async function getTaskTemplate(taskType: string): Promise<TaskTemplate> {
+  return unwrapApi(api.get<ApiEnvelope<TaskTemplate>>(`/task-templates/${taskType}`));
+}
+
+export type AutoDLInstance = {
+  uuid: string;
+  name?: string;
+  status?: string;
+  region?: string;
+  gpu_type?: string;
+  gpu_count?: number;
+  charge_type?: string;
+  created_at?: string | null;
+};
+
+export async function listAutoDLInstances(params?: {
+  page_index?: number;
+  page_size?: number;
+}): Promise<AutoDLInstance[]> {
+  return unwrapApi(api.get<ApiEnvelope<AutoDLInstance[]>>("/compute/autodl/instances", { params }));
+}
+
+export async function listAutoDLPrivateImages(params?: {
+  page_index?: number;
+  page_size?: number;
+}) {
+  return unwrapApi(api.get<ApiEnvelope<unknown>>("/compute/autodl/images/private", { params }));
+}
+
+export async function getAutoDLInstanceStatus(instanceUuid: string) {
+  return unwrapApi(api.get<ApiEnvelope<unknown>>(`/compute/autodl/instances/${instanceUuid}/status`));
+}
+
+export async function getAutoDLInstanceSnapshot(instanceUuid: string) {
+  return unwrapApi(api.get<ApiEnvelope<unknown>>(`/compute/autodl/instances/${instanceUuid}/snapshot`));
+}
+
+export async function powerOnAutoDLInstance(instanceUuid: string, startCommand?: string) {
+  return unwrapApi(
+    api.post<ApiEnvelope<unknown>>(`/compute/autodl/instances/${instanceUuid}/power-on`, {
+      start_command: startCommand ?? null,
+    }),
+  );
+}
+
+export async function powerOffAutoDLInstance(instanceUuid: string) {
+  return unwrapApi(api.post<ApiEnvelope<unknown>>(`/compute/autodl/instances/${instanceUuid}/power-off`));
+}
+
+export async function releaseAutoDLInstance(instanceUuid: string) {
+  return unwrapApi(api.post<ApiEnvelope<unknown>>(`/compute/autodl/instances/${instanceUuid}/release`));
+}
+
+export type SshCheckResult = {
+  ssh?: { connected?: boolean; message?: string };
+  docker?: { available?: boolean; message?: string };
+  host?: string;
+};
+
+export async function checkSshConnectivity(): Promise<SshCheckResult> {
+  return unwrapApi(api.get<ApiEnvelope<SshCheckResult>>("/compute/ssh/check"));
+}
+
+export type BillingLedgerEntry = {
+  id: string;
+  entry_type?: string;
+  amount_cents?: number;
+  balance_after_cents?: number;
+  frozen_after_cents?: number;
+  description?: string;
+  created_at?: string | null;
+  mock?: boolean;
+};
+
+export async function listBillingLedger(limit = 50): Promise<BillingLedgerEntry[]> {
+  return unwrapApi(api.get<ApiEnvelope<BillingLedgerEntry[]>>("/compute/account/ledger", { params: { limit } }));
+}
+
+/** 幂等 mock 充值（/compute/account/mock-grant），与 dev-grant 不同端点 */
+export async function grantMockBalanceIdempotent(
+  amountCents: number,
+  idempotencyKey: string,
+): Promise<BillingAccount> {
+  return unwrapApi(
+    api.post<ApiEnvelope<BillingAccount>>("/compute/account/mock-grant", {
+      amount_cents: amountCents,
+      idempotency_key: idempotencyKey,
+    }),
+  );
+}
+
+export async function stopComputeSession(sessionId: string): Promise<ComputeSession> {
+  return unwrapApi(api.post<ApiEnvelope<ComputeSession>>(`/compute/sessions/${sessionId}/stop`));
+}

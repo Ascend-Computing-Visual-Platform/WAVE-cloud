@@ -31,7 +31,7 @@ export function HomeComposer({
 
   return (
     <div className="relative z-10 w-full max-w-[742px]">
-      <div className="w-full rounded-lg border border-gray-200 bg-white transition-all focus-within:border-purple-300 focus-within:ring-4 focus-within:ring-purple-100 dark:border-[var(--outline-variant)] dark:bg-background dark:focus-within:border-primary dark:focus-within:ring-primary/20">
+      <div className="w-full rounded-lg border border-[var(--outline-variant)] bg-card transition-all focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/20">
         <div className="flex flex-col gap-3 p-4">
           <textarea
             ref={taRef}

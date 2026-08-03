@@ -160,7 +160,7 @@ export function RebalanceSlider({
         </div>
         <div className="flex flex-col items-center justify-center gap-1.5">
           <div className="flex h-6 w-16 items-center gap-1.5 overflow-hidden rounded-md border-2 border-sky-600 bg-sky-100 px-1.5 text-xs text-sky-700 dark:border-sky-500 dark:bg-sky-950/40 dark:text-sky-300">
-            <span className="fa fa-shield-check" aria-hidden />
+            <span className="fa fa-shield-halved" aria-hidden />
             <span className="font-bold">Valid</span>
           </div>
           <span className="text-sm text-sky-600 dark:text-sky-400">{validPct.toFixed(1)}%</span>

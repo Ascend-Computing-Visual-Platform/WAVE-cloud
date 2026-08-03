@@ -58,7 +58,8 @@
     "colProject": "项目",
     "colEdited": "最近编辑",
     "colDetails": "详情",
-    "emptyWorkspaceHint": "上传数据、标注标签，并训练视觉模型。也可在资源库中浏览已有图片。"
+    "emptyWorkspaceHint": "上传数据、标注标签，并训练视觉模型。也可在资源库中浏览已有图片。",
+    "subtitle": "浏览所有工作区的项目"
   },
   "assetLibrary": {
     "searchPlaceholder": "搜索图片",
@@ -131,7 +132,8 @@
       "models": "模型",
       "test": "测试",
       "deploy": "部署"
-    }
+    },
+    "openSidebar": "展开侧边栏"
   },
   "menu": {
     "copyProjectId": "复制项目 ID",
@@ -374,7 +376,14 @@
       "edit": "编辑",
       "save": "保存说明",
       "empty": "分配此任务时未添加具体说明"
-    }
+    },
+    "batch": "{{count}} 个批次",
+    "job": "{{count}} 个任务",
+    "imageCount": "{{count}} 张图片",
+    "annotatedCount": "已标注 {{count}} 张",
+    "unannotatedCount": "未标注 {{count}} 张",
+    "unassignedImages": "{{count}} 张未分配图片",
+    "labelWord": "个标签"
   },
   "teamPanel": {
     "title": "将图像分配给团队成员",
@@ -487,7 +496,8 @@
       "previewOriginal": "{{label}} - 原始",
       "previewProcessed": "{{label}} - 处理后",
       "randomSamplePreview": "随机采样 {{percent}}%"
-    }
+    },
+    "imageCount": "{{count}} 张图片"
   },
   "datasetPage": {
     "title": "数据集",
@@ -525,7 +535,8 @@
     "previousPage": "上一页",
     "nextPage": "下一页",
     "pageOf": "共 {{total}} 张",
-    "previewDialog": "预览 {{name}}"
+    "previewDialog": "预览 {{name}}",
+    "selectedCount": "已选 {{count}} 项"
   },
   "template": {
     "gallery": "模板库",
@@ -655,7 +666,8 @@
     "jumbo": "特大",
     "tall": "竖版",
     "wide": "横版",
-    "square": "方形"
+    "square": "方形",
+    "loadFailed": "加载分析数据失败"
   },
   "versionDetail": {
     "renamed": "版本已重命名",
@@ -860,5 +872,11 @@
     "dangerZoneDesc": "归档或删除项目「{{project}}」。此操作需要管理员权限，且不可撤销。",
     "archiveProject": "归档项目",
     "deleteProject": "删除项目"
+  },
+  "charts": {
+    "heatmapAria": "标注分布热力图",
+    "noAnnotationData": "暂无标注数据",
+    "noSizeData": "暂无尺寸数据",
+    "scatterAria": "标注分布散点图"
   }
 }

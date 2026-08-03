@@ -246,7 +246,7 @@ export function VersionDetailView({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <i className="far fa-book-open-alt text-muted-foreground" aria-hidden />
+                      <i className="far fa-book-open text-muted-foreground" aria-hidden />
                       {t("versionDetail.howToUploadWeights")}
                     </a>
                   </Button>

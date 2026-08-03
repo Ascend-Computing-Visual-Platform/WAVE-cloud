@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { JobItem } from "@/types/api";
-import { patchJob } from "@/api/jobs";
+import { controlJob, patchJob } from "@/api/jobs";
 import { connectSocket, subscribeJob, unsubscribeJob } from "@/socket/socketClient";
 import { useConnectionStore } from "@/stores/connectionStore";
 
@@ -69,7 +69,7 @@ const NO_POINTS: TrainingMetricPoint[] = [];
 function MetricBar({
   label,
   value,
-  color = "bg-gray-600",
+  color = "bg-[var(--primary)]",
 }: {
   label: string;
   value: number;
@@ -79,16 +79,16 @@ function MetricBar({
   return (
     <div className="flex items-center gap-x-3">
       <div className="relative h-9 w-2">
-        <div className="flex-shrink-0 rounded-full relative bg-white ring-1 ring-gray-400 h-9 w-2">
+        <div className="flex-shrink-0 rounded-full relative bg-card ring-1 ring-border h-9 w-2">
           <div
-            className={`h-full rounded-full bg-gray-200 ring-1 ring-offset-0 ${color}`}
+            className={`h-full rounded-full bg-muted ring-1 ring-offset-0 ${color}`}
             style={{ height: `${pct}%`, position: "absolute", bottom: 0, width: "100%" }}
           />
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <div className="text-[13px] text-gray-700">{label}</div>
-        <div className="w-10 truncate font-mono text-xs font-medium text-gray-900">
+        <div className="text-[13px] text-muted-foreground">{label}</div>
+        <div className="w-10 truncate font-mono text-xs font-medium text-foreground">
           {value.toFixed(1)}%
         </div>
       </div>
@@ -100,11 +100,23 @@ function MetricBar({
 /*  Canvas loss charts                                                 */
 /* ------------------------------------------------------------------ */
 
+function readCssVar(name: string): string {
+  try {
+    return (
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim() ||
+      ""
+    );
+  } catch {
+    return "";
+  }
+}
+
+// canvas 不支持 CSS var()，这里从主题 token 解析出实际颜色（跟随浅色/深色主题）
 const chartColors = {
-  grid: "#e5e7eb",
-  axis: "#9ca3af",
-  line: "#3b82f6",
-  bg: "#f9fafb",
+  grid: readCssVar("--outline-variant") || "#e5e7eb",
+  axis: readCssVar("--outline") || "#9ca3af",
+  line: readCssVar("--primary") || "#3b82f6",
+  bg: readCssVar("--surface-container-lowest") || "#f9fafb",
 };
 
 function drawLossChart(
@@ -213,13 +225,13 @@ function LossChart({
   return (
     <div className="h-72 w-full md:w-1/3">
       <div className="flex h-full flex-col">
-        <div className="text-[10px] font-medium text-gray-500 mb-1 ml-10">{title}</div>
+        <div className="text-[10px] font-medium text-muted-foreground mb-1 ml-10">{title}</div>
         <div className="relative min-h-0 flex-1">
           <div className="absolute bottom-[4.5rem] right-5 z-[5] flex items-center gap-2.5">
-            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 bg-white text-xs text-gray-600 opacity-80 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 hover:opacity-100" title="Zoom In">
+            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
               <i className="far fa-plus" />
             </button>
-            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 bg-white text-xs text-gray-600 opacity-80 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 hover:opacity-100" title="Zoom Out">
+            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
               <i className="far fa-minus" />
             </button>
           </div>
@@ -269,8 +281,8 @@ function ModelInfoGrid({
     <div className="grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2 lg:auto-cols-fr lg:grid-rows-2 grid grid-flow-col gap-4 xl:min-w-0 xl:flex-shrink xl:gap-x-12">
       <div className="col-span-1 row-span-1">
         <div className="flex flex-col gap-1.5">
-          <div className="text-sm font-medium text-gray-700">{t("versionDetail.training.modelUrl")}</div>
-          <div className="flex items-center text-sm text-gray-900">
+          <div className="text-sm font-medium text-muted-foreground">{t("versionDetail.training.modelUrl")}</div>
+          <div className="flex items-center text-sm text-foreground">
             <div className="flex items-center gap-1">
               <div className="max-w-[200px] truncate">{modelName}</div>
               <button
@@ -287,22 +299,22 @@ function ModelInfoGrid({
       </div>
       <div className="col-span-1 row-span-1">
         <div className="flex flex-col gap-1.5">
-          <div className="text-sm font-medium text-gray-700">{t("versionDetail.training.updatedOn")}</div>
-          <div className="flex items-center text-sm text-gray-900">
+          <div className="text-sm font-medium text-muted-foreground">{t("versionDetail.training.updatedOn")}</div>
+          <div className="flex items-center text-sm text-foreground">
             <div className="flex items-center gap-2">{updatedAt}</div>
           </div>
         </div>
       </div>
       <div className="col-span-1 row-span-1">
         <div className="flex flex-col gap-1.5">
-          <div className="text-sm font-medium text-gray-700">{t("versionDetail.training.checkpoint")}</div>
-          <div className="flex items-center text-sm text-gray-900">-</div>
+          <div className="text-sm font-medium text-muted-foreground">{t("versionDetail.training.checkpoint")}</div>
+          <div className="flex items-center text-sm text-foreground">-</div>
         </div>
       </div>
       <div className="col-span-1 row-span-1">
         <div className="flex flex-col gap-1.5">
-          <div className="text-sm font-medium text-gray-700">{t("versionDetail.training.modelType")}</div>
-          <div className="flex items-center text-sm text-gray-900">{modelType}</div>
+          <div className="text-sm font-medium text-muted-foreground">{t("versionDetail.training.modelType")}</div>
+          <div className="flex items-center text-sm text-foreground">{modelType}</div>
         </div>
       </div>
     </div>
@@ -319,20 +331,20 @@ function MetricsCard({
   const hasMetrics = metrics.mAP50 > 0 || metrics.precision > 0 || metrics.recall > 0 || metrics.f1 > 0;
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-gray-400 bg-gray-50 p-5">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-5">
       <div className="flex flex-row items-center justify-between">
         <div className="flex flex-row items-center gap-1">
-          <span className="text-sm font-medium text-gray-700">{t("versionDetail.training.metrics")}</span>
-          <i className="far fa-question-circle flex h-6 w-6 flex-none items-center justify-center rounded text-sm text-gray-500 transition duration-200 hover:bg-gray-300 hover:text-gray-800" aria-expanded="false" />
+          <span className="text-sm font-medium text-muted-foreground">{t("versionDetail.training.metrics")}</span>
+          <i className="far fa-question-circle flex h-6 w-6 flex-none items-center justify-center rounded text-sm text-muted-foreground transition duration-200 hover:bg-muted hover:text-foreground" aria-expanded="false" />
         </div>
       </div>
       {hasMetrics ? (
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-x-4 gap-y-2">
-            <div className="whitespace-nowrap text-[10px] text-gray-500">{t("versionDetail.training.validSet")}</div>
+            <div className="whitespace-nowrap text-[10px] text-muted-foreground">{t("versionDetail.training.validSet")}</div>
             <div className="flex flex-row items-center gap-1">
-              <div className="text-[10px] text-gray-500">{t("versionDetail.training.external")}</div>
-              <i className="far fa-question-circle flex h-4 w-4 flex-none items-center justify-center rounded text-[10px] text-gray-500 transition duration-200 hover:bg-gray-300 hover:text-gray-800" aria-expanded="false" />
+              <div className="text-[10px] text-muted-foreground">{t("versionDetail.training.external")}</div>
+              <i className="far fa-question-circle flex h-4 w-4 flex-none items-center justify-center rounded text-[10px] text-muted-foreground transition duration-200 hover:bg-muted hover:text-foreground" aria-expanded="false" />
             </div>
           </div>
           <div className="flex w-full flex-nowrap gap-4 pt-1 md:w-min md:flex-wrap lg:flex-nowrap lg:gap-x-6">
@@ -371,12 +383,12 @@ function GraphsSection({
     <div className="mt-4">
       <div className="flex flex-col gap-2 pb-6">
         <div className="flex flex-row items-center justify-between gap-2">
-          <h5 className="m-0 truncate text-lg font-semibold text-gray-900">
+          <h5 className="m-0 truncate text-lg font-semibold text-foreground">
             {t("versionDetail.training.trainingProgress")}
           </h5>
           {isRunning && (
             <div className="animated flex animate-pulse flex-row items-center gap-2 text-xs text-light-blue-500">
-              <i className="far fa-chart-network" />
+              <i className="far fa-diagram-project" />
               <span className="font-mono">Training...</span>
             </div>
           )}
@@ -394,10 +406,10 @@ function GraphsSection({
                   <div className="flex h-full flex-col">
                     <div className="relative min-h-0 flex-1">
                       <div className="absolute bottom-[4.5rem] right-5 z-[5] flex items-center gap-2.5">
-                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 bg-white text-xs text-gray-600 opacity-80 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 hover:opacity-100" title="Zoom In">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
                           <i className="far fa-plus" />
                         </button>
-                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 bg-white text-xs text-gray-600 opacity-80 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 hover:opacity-100" title="Zoom Out">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
                           <i className="far fa-minus" />
                         </button>
                       </div>
@@ -425,7 +437,7 @@ function GraphsSection({
 
 function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
   return (
-    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-yellow-600 bg-white p-6">
+    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-yellow-600 bg-card p-6">
       <div className="flex w-full flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-row items-center gap-3">
           <div className="self-center flex items-center justify-center">
@@ -447,9 +459,9 @@ function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
       <p className="py-1 text-left text-sm text-yellow-900">
         {t("versionDetail.training.evaluationDesc")}
       </p>
-      <button type="button" className="btn2 medium upgrade relative w-full">
+      <Button type="button" className="relative w-full">
         {t("versionDetail.training.evaluationUpgrade")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -508,9 +520,10 @@ export function TrainingProgressSection({
   async function handleCancel() {
     setCancelling(true);
     try {
-      const updated = await patchJob(job.id, { status: "failed" });
+      // 后端控制面：cancel 走有状态迁移约束的 control 接口
+      const res = await controlJob(job.id, "cancel");
+      onJobChanged?.(res.job);
       toast.success("训练已取消");
-      onJobChanged?.(updated);
     } catch {
       toast.error("取消失败");
     } finally {
@@ -577,7 +590,7 @@ export function TrainingProgressSection({
         {/* ── Header row ── */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium uppercase tracking-wider text-gray-400">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               {headerLabel}
             </span>
             <div className="flex flex-row gap-0.5">
@@ -614,7 +627,7 @@ export function TrainingProgressSection({
               </>
             )}
             {isSucceeded && (
-              <Button variant="secondary" size="toolbar" className="!border-gray-400 gap-1">
+              <Button variant="secondary" size="toolbar" className="!border-border gap-1">
                 <span>{t("versionDetail.training.viewModel")}</span>
                 <i className="fas fa-arrow-right" />
               </Button>
@@ -627,8 +640,8 @@ export function TrainingProgressSection({
           <div
             className={
               isSucceeded
-                ? "rounded-t-lg border-b-0 border-l-1 border-r-1 border-t-1 border-gray-300 p-6 xl:p-7"
-                : "rounded-lg border-b-1 border-l-1 border-r-1 border-t-1 border-gray-300 p-6 xl:p-7"
+                ? "rounded-t-lg border-b-0 border-l-1 border-r-1 border-t-1 border-border p-6 xl:p-7"
+                : "rounded-lg border-b-1 border-l-1 border-r-1 border-t-1 border-border p-6 xl:p-7"
             }
           >
             <div className="gap-6 xl:flex-row flex flex-col items-start justify-between">

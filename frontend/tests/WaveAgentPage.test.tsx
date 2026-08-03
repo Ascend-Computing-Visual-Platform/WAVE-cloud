@@ -244,7 +244,7 @@ describe("WAVE Agent page", () => {
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText(/降级模式/)).toBeInTheDocument();
-    expect(screen.getByLabelText("WAVE Agent 工作区")).toHaveValue("vision-ws");
+    expect(screen.getByLabelText("WAVE Agent 工作区")).toHaveTextContent("Vision Workspace");
     expect(screen.getByRole("link", { name: "MCP 接入" })).toHaveAttribute(
       "href",
       "/workspace-settings/api#mcp-connect",
@@ -323,6 +323,7 @@ describe("WAVE Agent page", () => {
     render(<App />);
 
     const providerSelect = await screen.findByLabelText("WAVE Agent 模型厂商");
+    fireEvent.click(providerSelect);
     expect(
       screen.getByRole("option", { name: "华为盘古 MaaS" }),
     ).toBeInTheDocument();
@@ -330,17 +331,14 @@ describe("WAVE Agent page", () => {
       screen.getByRole("option", { name: "OpenAI-compatible" }),
     ).toBeInTheDocument();
 
-    fireEvent.change(providerSelect, {
-      target: { value: "pangu" },
-    });
-    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveValue(
+    fireEvent.click(screen.getByRole("option", { name: "华为盘古 MaaS" }));
+    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveTextContent(
       "deployment-pangu-prod-v2",
     );
 
-    fireEvent.change(providerSelect, {
-      target: { value: "openai_compatible" },
-    });
-    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveValue(
+    fireEvent.click(providerSelect);
+    fireEvent.click(screen.getByRole("option", { name: "OpenAI-compatible" }));
+    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveTextContent(
       "qwen-production",
     );
   });

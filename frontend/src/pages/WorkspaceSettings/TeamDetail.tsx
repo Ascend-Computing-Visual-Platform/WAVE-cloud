@@ -8,10 +8,19 @@ import {
   setTeamProjectPermission,
   type TeamMemberRow,
 } from "@/api/teams";
+import {
+  getTeamWorkload,
+  getTeamActivity,
+  getTeamTrainingJobs,
+  getTeamDatasets,
+  type TeamWorkloadRow,
+  type TeamActivityItem,
+} from "@/api/collaboration";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectItem, TeamItem, TeamProjectPerm } from "@/types/workspace";
 import { settingsPageClass } from "./planBillingConstants";
 
@@ -30,6 +39,11 @@ export function TeamDetailPage() {
   const [perms, setPerms] = useState<TeamProjectPerm[]>([]);
   const [allProjects, setAllProjects] = useState<ProjectItem[]>([]);
   const [addProjectSlug, setAddProjectSlug] = useState("");
+  const [workload, setWorkload] = useState<TeamWorkloadRow[]>([]);
+  const [activity, setActivity] = useState<TeamActivityItem[]>([]);
+  const [trainingJobs, setTrainingJobs] = useState<unknown[]>([]);
+  const [teamDatasets, setTeamDatasets] = useState<unknown[]>([]);
+  const [collabLoading, setCollabLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     if (!wsSlug || !teamSlug) return;
@@ -62,6 +76,30 @@ export function TeamDetailPage() {
       cancelled = true;
     };
   }, [wsSlug, teamSlug, refresh]);
+
+  // 协作数据（任务工作负载 / 活动 / 团队训练 / 团队数据集）— 依赖 teamInfo.id（数字）
+  useEffect(() => {
+    const teamId = teamInfo?.id;
+    if (!wsSlug || teamId == null) return;
+    let cancelled = false;
+    startTransition(() => setCollabLoading(true));
+    void Promise.all([
+      getTeamWorkload(wsSlug, Number(teamId)).catch(() => []),
+      getTeamActivity(wsSlug, Number(teamId)).catch(() => []),
+      getTeamTrainingJobs(wsSlug, Number(teamId)).catch(() => [] as unknown[]),
+      getTeamDatasets(wsSlug, Number(teamId)).catch(() => [] as unknown[]),
+    ]).then(([w, a, tj, td]) => {
+      if (cancelled) return;
+      setWorkload(w);
+      setActivity(a);
+      setTrainingJobs(Array.isArray(tj) ? tj : []);
+      setTeamDatasets(Array.isArray(td) ? td : []);
+      setCollabLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wsSlug, teamInfo?.id]);
 
   const onPermChange = useCallback(
     async (projectSlug: string, permission: string) => {
@@ -156,6 +194,57 @@ export function TeamDetailPage() {
           </Button>
         </div>
       </div>
+
+      <h2 className="mt-6 text-base font-semibold text-foreground mb-4">团队协作</h2>
+      {collabLoading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {activity.length > 0 ? (
+            <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+              <p className="text-sm font-medium text-foreground mb-2">最近活动</p>
+              <ul className="space-y-1.5 text-sm text-muted-foreground">
+                {activity.slice(0, 6).map((a, i) => (
+                  <li key={a.id ?? i} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{a.description ?? a.kind}</span>
+                    <span className="shrink-0 text-xs">
+                      {a.created_at ? new Date(a.created_at).toLocaleDateString("zh-CN") : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {workload.length > 0 ? (
+            <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+              <p className="text-sm font-medium text-foreground mb-2">任务工作负载</p>
+              <ul className="space-y-1.5 text-sm text-muted-foreground">
+                {workload.map((w) => (
+                  <li key={w.user_id} className="flex items-center justify-between gap-2">
+                    <span>{w.username ?? `#${w.user_id}`}</span>
+                    <span className="shrink-0">
+                      待办 {w.assigned ?? 0} · 完成 {w.completed ?? 0} · 待审 {w.pending_review ?? 0}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {trainingJobs.length > 0 || teamDatasets.length > 0 ? (
+            <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+              <p className="text-sm font-medium text-foreground mb-2">共享资源</p>
+              <p className="text-sm text-muted-foreground">
+                共享训练任务 {trainingJobs.length} 个 · 共享数据集 {teamDatasets.length} 个
+              </p>
+            </div>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
