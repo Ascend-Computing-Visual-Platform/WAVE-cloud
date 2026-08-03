@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
 import { Button } from "@/components/ui/button";
 import { useAnnotationCopilot, type AnnotationCopilotInput } from "@/hooks/useAnnotationCopilot";
 
-export type AnnotationAssistantProps = AnnotationCopilotInput;
+export type AnnotationAssistantProps = AnnotationCopilotInput & {
+  onSessionReady?: (sessionId: string) => void;
+};
 
 function latestAssistantReply(messages: { role: string; content: { text?: string } }[]): string | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -15,6 +17,7 @@ function latestAssistantReply(messages: { role: string; content: { text?: string
 
 export function AnnotationAssistant(props: AnnotationAssistantProps) {
   const [input, setInput] = useState("");
+  const { onSessionReady } = props;
   const copilot = useAnnotationCopilot(props);
   const reply = useMemo(
     () => latestAssistantReply(copilot.session?.messages ?? []),
@@ -23,7 +26,13 @@ export function AnnotationAssistant(props: AnnotationAssistantProps) {
   const mission = copilot.annotationState?.mission?.goal ?? copilot.session?.annotation_state?.mission?.goal;
   const pending = copilot.session?.pending_action;
   const canFitApproval = typeof window !== "undefined" && window.innerWidth >= 1280;
-  const composerDisabled = copilot.busy || copilot.loadingSession;
+  const suppliedSessionId = props.sessionId?.trim() || null;
+  const waitingForSuppliedSession = Boolean(suppliedSessionId && !copilot.session);
+  const composerDisabled = copilot.busy || copilot.loadingSession || waitingForSuppliedSession;
+
+  useEffect(() => {
+    if (copilot.session?.id) onSessionReady?.(copilot.session.id);
+  }, [copilot.session?.id, onSessionReady]);
 
   async function submit() {
     const message = input.trim();
@@ -43,6 +52,9 @@ export function AnnotationAssistant(props: AnnotationAssistantProps) {
       {reply ? <p className="mt-3 rounded bg-background p-2 text-sm text-foreground">{reply}</p> : null}
       {copilot.loadingSession ? <p role="status" className="mt-2 text-xs text-muted-foreground">正在加载会话，请稍候</p> : null}
       {copilot.error ? <p role="alert" className="mt-2 text-xs text-destructive">{copilot.error}</p> : null}
+      {waitingForSuppliedSession && copilot.error ? (
+        <Button type="button" size="sm" className="mt-2" disabled={copilot.loadingSession} onClick={() => { void copilot.retrySessionLoad(); }}>重试加载</Button>
+      ) : null}
 
       {pending ? (
         canFitApproval ? (

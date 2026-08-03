@@ -63,6 +63,13 @@ export function ProjectAnnotatePage() {
     setCurrentImageId(undefined);
   }
 
+  function handleSessionReady(id: string) {
+    if (!id || search.get("session") === id) return;
+    const next = new URLSearchParams(search);
+    next.set("session", id);
+    setSearch(next, { replace: true });
+  }
+
   return (
     <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -105,6 +112,7 @@ export function ProjectAnnotatePage() {
         imageId={currentImageId}
         hasUnsavedChanges={annotationSubmit?.hasAnyUnsaved ?? false}
         currentRoute={`${location.pathname}${location.search}`}
+        onSessionReady={handleSessionReady}
       />
     </main>
   );

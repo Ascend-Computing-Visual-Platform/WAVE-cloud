@@ -39,6 +39,7 @@ export function useAnnotationCopilot(input: AnnotationCopilotInput) {
     annotationState,
     replaceSession,
     loadingSession,
+    retryCurrentSessionLoad,
   } = useCopilotSend(sessionId);
   const [approvalBusy, setApprovalBusy] = useState(false);
 
@@ -83,6 +84,7 @@ export function useAnnotationCopilot(input: AnnotationCopilotInput) {
     busy,
     error,
     loadingSession,
+    retrySessionLoad: retryCurrentSessionLoad,
     annotationState,
     openFullSessionHref,
     approvalBusy,
