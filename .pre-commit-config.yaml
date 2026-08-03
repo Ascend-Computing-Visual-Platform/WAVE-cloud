@@ -54,7 +54,7 @@ repos:
 
       - id: ci-integration
         name: CI parity (frontend test+build, backend pytest)
-        entry: python3 scripts/ci_integration.py
+        entry: python scripts/ci_integration.py
         language: system
         pass_filenames: false
         always_run: true
