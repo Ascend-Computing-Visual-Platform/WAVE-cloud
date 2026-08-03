@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { CopilotSessionDetail } from "@/types/api";
+import type { CopilotAnnotationState, CopilotSessionDetail, CopilotSseEvent } from "@/types/api";
 import { AgentChatComposer } from "./AgentChatComposer";
 import { AgentChatHistory } from "./AgentChatHistory";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,10 @@ export function AgentChatLayout({
   onSelectSession,
   onApprove,
   onReject,
+  onRespond,
   approveBusy,
+  annotationState,
+  liveEvents,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
@@ -33,9 +36,12 @@ export function AgentChatLayout({
   onStop?: () => void;
   onNewChat: () => void;
   onSelectSession: (id: string) => void;
-  onApprove: () => void;
-  onReject: () => void;
+  onApprove: (input: { editedArguments?: Record<string, unknown>; comment?: string }) => void;
+  onReject: (comment?: string) => void;
+  onRespond: (response: string) => void;
   approveBusy?: boolean;
+  annotationState?: CopilotAnnotationState | null;
+  liveEvents?: CopilotSseEvent[];
 }) {
   const navigate = useNavigate();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -127,7 +133,10 @@ export function AgentChatLayout({
               error={error}
               onApprove={onApprove}
               onReject={onReject}
+              onRespond={onRespond}
               approveBusy={approveBusy}
+              annotationState={annotationState}
+              liveEvents={liveEvents}
             />
             <AgentChatComposer
               value={input}
