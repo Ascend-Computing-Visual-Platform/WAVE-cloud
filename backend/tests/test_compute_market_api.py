@@ -495,6 +495,10 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
         assert artifact["name"] == "result.csv"
         assert artifact["path"] == f"obs://artifact-bucket/{artifact['key']}"
         assert artifact["uri"] == artifact["path"]
+        assert artifact["integrity"] == {"status": "unavailable"}
+        assert artifact["provenance"]["provider"] == "huawei_modelarts"
+        assert artifact["provenance"]["remote_job_id"] == "modelarts-job-1"
+        assert artifact["provenance"]["training_job_id"] == linked_job_id
 
         synced_job = client.get(f"/api/jobs/{linked_job_id}", headers=auth_headers)
         assert synced_job.status_code == 200

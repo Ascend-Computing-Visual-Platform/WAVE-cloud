@@ -170,3 +170,21 @@ def test_wave_runner_accepts_legacy_export_path_lists(tmp_path: Path) -> None:
     exported.write_bytes(b"onnx")
 
     assert runner.exported_paths([str(exported)]) == [exported]
+
+
+def test_wave_runner_writes_sha256_artifact_manifest(tmp_path: Path) -> None:
+    runner = _load_wave_runner()
+    (tmp_path / "best.onnx").write_bytes(b"onnx-model")
+    (tmp_path / "results.csv").write_text("epoch,loss\n1,0.5\n", encoding="utf-8")
+    cache_dir = tmp_path / ".ultralytics"
+    cache_dir.mkdir()
+    (cache_dir / "cache.json").write_text("{}", encoding="utf-8")
+
+    manifest = runner.write_artifact_manifest(tmp_path)
+
+    entries = {item["path"]: item for item in manifest["artifacts"]}
+    assert manifest["algorithm"] == "sha256"
+    assert entries["best.onnx"]["size_bytes"] == 10
+    assert len(entries["best.onnx"]["sha256"]) == 64
+    assert "artifact_manifest.json" not in entries
+    assert ".ultralytics/cache.json" not in entries
