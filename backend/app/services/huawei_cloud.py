@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from app.config import get_settings
 from app.services import obs as obs_service
-from app.services.huawei_cce import cce_readiness
 
 
 def _configured(*values: str | None) -> bool:
@@ -34,7 +33,6 @@ def integration_status() -> dict:
             "ttl_seconds": 900,
             "required": ["HW_AK", "HW_SK", "OBS_URL", "IAM_STS_ADAPTER"],
         },
-        "cce": cce_readiness(settings),
         "modelarts": {
             "configured": _configured(
                 settings.modelarts_project_id,

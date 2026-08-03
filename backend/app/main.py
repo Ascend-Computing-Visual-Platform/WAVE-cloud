@@ -55,7 +55,6 @@ from app.routers import (
     activity,
     agent_tokens,
     auth,
-    cloud_credentials,
     compute,
     copilot,
     custom_roles,
@@ -536,11 +535,6 @@ def _register_routes(router: APIRouter) -> None:
         custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
     )
     router.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-    router.include_router(
-        cloud_credentials.router,
-        prefix="/deploy/cloud",
-        tags=["cloud-credentials"],
-    )
 
 
 # 向后兼容路径

@@ -1,7 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
-  CircleAlert,
-  CircleCheck,
   Copy,
   ImageUp,
   KeyRound,
@@ -16,13 +14,11 @@ import { toast } from "sonner";
 import {
   deleteDeploymentService,
   deploymentEndpointUrl,
-  getDeploymentServiceHealth,
   restartDeploymentService,
   rotateDeploymentKey,
   startDeploymentService,
   stopDeploymentService,
   type DeploymentCredential,
-  type DeploymentHealth,
   type DeploymentService,
 } from "@/api/deploy";
 import { apiErrorMessage } from "@/api/client";
@@ -80,35 +76,6 @@ export function DeploymentServicesPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [testService, setTestService] = useState<DeploymentService | null>(null);
   const [deleteService, setDeleteService] = useState<DeploymentService | null>(null);
-  const [healthById, setHealthById] = useState<Record<string, DeploymentHealth | null>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    const runningServices = services.filter((service) => service.status === "running");
-    void Promise.all(
-      runningServices.map(async (service) => {
-        try {
-          return [service.id, await getDeploymentServiceHealth(service.id)] as const;
-        } catch {
-          return [
-            service.id,
-            {
-              service_id: service.id,
-              model_id: service.model_id,
-              status: service.status,
-              ready: false,
-              detail: "健康检查请求失败",
-            } satisfies DeploymentHealth,
-          ] as const;
-        }
-      }),
-    ).then((entries) => {
-      if (!cancelled) setHealthById(Object.fromEntries(entries));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [services]);
 
   async function action(service: DeploymentService, operation: "stop" | "start" | "restart" | "rotate") {
     setBusyId(service.id);
@@ -164,31 +131,15 @@ export function DeploymentServicesPanel({
           <div className="overflow-x-auto rounded-md border border-[var(--outline-variant)]">
             <Table>
               <TableHeader><TableRow>
-                <TableHead>服务</TableHead><TableHead>状态</TableHead><TableHead>健康</TableHead><TableHead>调用地址</TableHead>
+                <TableHead>服务</TableHead><TableHead>状态</TableHead><TableHead>调用地址</TableHead>
                 <TableHead>调用次数</TableHead><TableHead className="text-right">操作</TableHead>
               </TableRow></TableHeader>
               <TableBody>{services.map((service) => {
                 const endpoint = deploymentEndpointUrl(service);
                 const busy = busyId === service.id;
-                const health = healthById[service.id];
                 return <TableRow key={service.id}>
                   <TableCell><p className="font-medium">{service.name}</p><p className="text-xs text-muted-foreground">{service.model_filename}</p></TableCell>
                   <TableCell><Badge variant={service.status === "running" ? "default" : "secondary"}>{service.status === "running" ? "运行中" : "已停止"}</Badge></TableCell>
-                  <TableCell>
-                    {service.status !== "running" ? (
-                      <Badge variant="secondary">未运行</Badge>
-                    ) : health === null || health === undefined ? (
-                      <Badge variant="outline">检测中</Badge>
-                    ) : (
-                      <div className="flex min-w-20 flex-col items-start gap-1">
-                        <Badge variant={health.ready ? "default" : "destructive"}>
-                          {health.ready ? <CircleCheck className="size-3" /> : <CircleAlert className="size-3" />}
-                          {health.ready ? "正常" : "异常"}
-                        </Badge>
-                        {health.latency_ms !== undefined ? <span className="text-xs text-muted-foreground">{health.latency_ms.toFixed(1)} ms</span> : null}
-                      </div>
-                    )}
-                  </TableCell>
                   <TableCell><div className="flex max-w-[300px] items-center gap-2"><code className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs">{endpoint}</code><ActionButton title="复制调用地址" onClick={() => void navigator.clipboard.writeText(endpoint).then(() => toast.success("已复制"))}><Copy className="size-4" /></ActionButton></div></TableCell>
                   <TableCell>{service.request_count}</TableCell>
                   <TableCell><div className="flex justify-end gap-1">
