@@ -7,8 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input, InputAffix, InputSlot } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { ProjectPageHeader } from "./ProjectPageHeader";
+import { m3ToolbarInputClassName } from "@/lib/m3Classes";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { ProjectImage } from "./projectDatasetStore";
@@ -198,353 +197,378 @@ export function ImageBrowseLayout({
     setPreviewImage,
   ]);
 
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-
-  const hasActiveFilters = state.splitFilter !== "all" || state.classFilter !== "all" || state.tagFilter !== "all";
-
-  const activeFilterCount = [state.splitFilter, state.classFilter, state.tagFilter].filter(
-    (v) => v && v !== "all",
-  ).length;
-
   return (
-    <div className={cn("flex h-full min-h-0 flex-col", className)}>
+    <div className={cn("m3-dataset-browse", className)}>
       {showHeader && (
-        <ProjectPageHeader icon="far fa-images" title={t("datasetPage.title")} />
+        <header className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-3 border-0 px-4 py-4 md:px-6 bg-[var(--surface-container)]">
+          <div className="flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
+            <i className="far fa-images" aria-hidden />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("datasetPage.title")}</h1>
+        </header>
       )}
 
-      {/* 控制栏 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 md:px-6">
-        <InputSlot className="h-9 min-w-0 flex-1 sm:max-w-sm">
-          <Input
-            type="search"
-            size="sm"
-            placeholder={t("datasetPage.searchPlaceholder")}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onSearchSubmit?.();
-            }}
-          />
-          <InputAffix side="end" className="flex h-full items-center gap-1">
-            {searchQuery ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t("datasetPage.clearSearch")}
-                onClick={() => {
-                  setSearchQuery("");
-                  setPage(1);
-                }}
-              >
-                <i className="far fa-times" aria-hidden />
-              </Button>
-            ) : null}
-          </InputAffix>
-        </InputSlot>
+      {/* 控制区域 */}
+      <div className="flex h-full min-h-0 w-full flex-col px-4 sm:px-8">
+        <div className="flex h-full min-h-0 flex-col overflow-hidden">
+          <div className="m3-dataset-controls flex h-auto flex-col pb-2 pt-6">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-3.5">
+              <div className="flex flex-col gap-3 pt-3">
+                {/* 搜索栏 */}
+                <div className="flex items-center">
+                  <div className="flex h-9 w-full items-stretch gap-2">
+                    <div className="h-full min-w-0 flex-1">
+                      <InputSlot className="h-full">
+                        <Input
+                          type="search"
+                          size="sm"
+                          className="h-full pr-24 font-mono text-xs"
+                          placeholder={t("datasetPage.searchPlaceholder")}
+                          value={searchQuery}
+                          onChange={(e) => {
+                            setSearchQuery(e.target.value);
+                            setPage(1);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") onSearchSubmit?.();
+                          }}
+                        />
+                        <InputAffix side="end" className="flex h-full items-center gap-1">
+                          {searchQuery ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-8"
+                              aria-label={t("datasetPage.clearSearch")}
+                              onClick={() => {
+                                setSearchQuery("");
+                                setPage(1);
+                              }}
+                            >
+                              <i className="far fa-times" aria-hidden />
+                            </Button>
+                          ) : (
+                            <span className="w-5" aria-hidden />
+                          )}
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-full rounded-l-none shadow-none"
+                            onClick={() => onSearchSubmit?.()}
+                          >
+                            <i className="far fa-search" aria-hidden />
+                            {t("datasetPage.search")}
+                          </Button>
+                        </InputAffix>
+                      </InputSlot>
+                    </div>
+                    <div className="flex h-full shrink-0">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="gap-2 shadow-none"
+                        title={t("datasetPage.exportTitle")}
+                        onClick={onExport}
+                        disabled={images.length === 0}
+                      >
+                        <i className="far fa-download" aria-hidden />
+                        {t("datasetPage.export")}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
 
-        <Button
-          type="button"
-          variant={hasActiveFilters ? "default" : "secondary"}
-          size="sm"
-          className="gap-1.5"
-          onClick={() => setFilterSheetOpen(true)}
-        >
-          <i className="far fa-sliders text-xs" aria-hidden />
-          筛选
-          {activeFilterCount > 0 && (
-            <span className="rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-[10px] font-medium">
-              {activeFilterCount}
-            </span>
-          )}
-        </Button>
+                {/* 筛选器行 */}
+                <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-row flex-wrap items-center gap-1.5">
+                    <Input
+                      className={cn(m3ToolbarInputClassName, "w-44")}
+                      placeholder={t("datasetPage.filterFilename")}
+                      value={filenameFilter}
+                      onChange={(e) => {
+                        setFilenameFilter(e.target.value);
+                        setPage(1);
+                      }}
+                    />
+                    <M3Select
+                      value={state.splitFilter ?? "all"}
+                      onValueChange={(v) => {
+                        actions.setSplitFilter?.(v);
+                        setPage(1);
+                      }}
+                      aria-label={t("datasetPage.filterSplit")}
+                      prefix={<span className="text-muted-foreground">{t("datasetPage.filterSplit")}：</span>}
+                      options={splitOptions}
+                    />
+                    {classOptions && (
+                      <M3Select
+                        value={state.classFilter ?? "all"}
+                        onValueChange={(v) => {
+                          actions.setClassFilter?.(v);
+                          setPage(1);
+                        }}
+                        aria-label={t("datasetPage.filterClasses")}
+                        prefix={<span className="text-muted-foreground">{t("datasetPage.filterClasses")}：</span>}
+                        options={classOptions}
+                      />
+                    )}
+                    {tagOptions && (
+                      <M3Select
+                        value={state.tagFilter ?? "all"}
+                        onValueChange={(v) => {
+                          actions.setTagFilter?.(v);
+                          setPage(1);
+                        }}
+                        aria-label={t("datasetPage.filterTags")}
+                        prefix={<span className="text-muted-foreground">{t("datasetPage.filterTags")}：</span>}
+                        options={tagOptions}
+                      />
+                    )}
+                    <M3Select
+                      value={sortBy}
+                      onValueChange={(v) => setSortBy(v as DatasetSortOption)}
+                      aria-label={t("datasetPage.sortBy")}
+                      prefix={<span className="text-muted-foreground">{t("datasetPage.sortBy")}：</span>}
+                      options={SORT_VALUES.map((opt) => ({
+                        value: opt,
+                        label: projectSortLabel(opt),
+                      }))}
+                    />
+                    {extraFilters}
+                  </div>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="gap-1.5"
-          title={t("datasetPage.exportTitle")}
-          onClick={onExport}
-          disabled={images.length === 0}
-        >
-          <i className="far fa-download text-xs" aria-hidden />
-          {t("datasetPage.export")}
-        </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={showAnnotations ? "secondary" : "outline"}
+                      size="sm"
+                      className="mr-2 gap-1.5 shadow-none"
+                      aria-pressed={showAnnotations}
+                      onClick={() => setShowAnnotations((prev) => !prev)}
+                    >
+                      <i className="far fa-vector-square text-xs" aria-hidden />
+                      {t("datasetPage.showAnnotations")}
+                    </Button>
+                    <SegmentedControl
+                      size="icon"
+                      value={viewMode}
+                      onChange={(mode) => setViewMode(mode)}
+                      items={[
+                        {
+                          value: "list",
+                          ariaLabel: t("datasetPage.listView"),
+                          icon: <i className="far fa-list-ul" aria-hidden />,
+                        },
+                        {
+                          value: "grid",
+                          ariaLabel: t("datasetPage.gridView"),
+                          icon: <i className="far fa-th" aria-hidden />,
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-        {extraFilters}
-
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            type="button"
-            variant={showAnnotations ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            aria-pressed={showAnnotations}
-            onClick={() => setShowAnnotations((prev) => !prev)}
+          {/* 图片网格/列表 */}
+          <ScrollAreaFill
+            id="imageGridContainer"
+            className={cn(
+              "relative mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-x-hidden",
+              showEmptyDataset && "project-empty-scroll",
+            )}
           >
-            <i className="far fa-vector-square text-xs" aria-hidden />
-            {t("datasetPage.showAnnotations")}
-          </Button>
-          <SegmentedControl
-            size="icon"
-            value={viewMode}
-            onChange={(mode) => setViewMode(mode)}
-            items={[
-              {
-                value: "list",
-                ariaLabel: t("datasetPage.listView"),
-                icon: <i className="far fa-list-ul" aria-hidden />,
-              },
-              {
-                value: "grid",
-                ariaLabel: t("datasetPage.gridView"),
-                icon: <i className="far fa-th" aria-hidden />,
-              },
-            ]}
-          />
+            {loading ? (
+              <ul className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <li key={i}>
+                    <Skeleton className="aspect-square w-full rounded-lg" />
+                  </li>
+                ))}
+              </ul>
+            ) : error ? (
+              <div className="flex flex-col items-center gap-3 py-16 text-center">
+                <p className="text-sm text-muted-foreground">加载数据集失败，请重试</p>
+                {onRetry && (
+                  <Button type="button" size="sm" onClick={onRetry}>
+                    重试
+                  </Button>
+                )}
+              </div>
+            ) : showEmptyDataset ? (
+              <ProjectNoImagesEmptyPanel
+                uploadHref={uploadHref ?? "/projects/create"}
+                titleKey="datasetPage.emptyTitle"
+                descriptionKey="datasetPage.emptyDesc"
+                buttonKey="datasetPage.uploadImages"
+                iconClassName="far fa-images"
+              />
+            ) : showNoResults ? (
+              <p className="py-16 text-center text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
+            ) : viewMode === "grid" ? (
+              <ul
+                data-test="searchResultsList"
+                className="m3-dataset-results-grid"
+              >
+                {pageImages.map((img) => {
+                  const key = itemKey(img);
+                  return (
+                    <DatasetImageCard
+                      key={key}
+                      image={img}
+                      selected={selectedIds.has(key)}
+                      showAnnotations={showAnnotations}
+                      annotationData={annotationByImageId[key] ?? annotationByImageId[img.id]}
+                      onToggleSelect={() => toggleSelect(key)}
+                      onPreview={() => setPreviewImage(img)}
+                    />
+                  );
+                })}
+              </ul>
+            ) : (
+              <ul className="mb-8 flex flex-col gap-2">
+                {pageImages.map((img) => {
+                  const key = itemKey(img);
+                  return (
+                    <li
+                      key={key}
+                      className="flex items-center gap-3 rounded-md border border-[var(--outline-variant)] p-2"
+                    >
+                      <Checkbox
+                        checked={selectedIds.has(key)}
+                        onCheckedChange={() => toggleSelect(key)}
+                        aria-label={img.name}
+                      />
+                      <DatasetAnnotationThumb
+                        src={img.previewUrl}
+                        annotationData={annotationByImageId[key] ?? annotationByImageId[img.id]}
+                        showAnnotations={showAnnotations}
+                        fit="cover"
+                        className="size-12 shrink-0 rounded"
+                        onClick={() => setPreviewImage(img)}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate text-sm">{img.name}</span>
+                        {renderListExtra?.(img)}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </ScrollAreaFill>
+
+          {/* 选择栏和分页 */}
+          {totalCount > 0 ? (
+            <>
+              <div className="m3-dataset-selection-bar">
+                <div className="flex flex-row flex-wrap items-center gap-3">
+                  <label className="flex cursor-pointer select-none items-center">
+                    <span className="relative flex size-6 items-center justify-center overflow-hidden rounded-md bg-[var(--surface-container)] shadow-sm">
+                      <i
+                        className={cn(
+                          "far fa-check text-xs",
+                          allFilteredSelected ? "text-primary" : "text-muted-foreground",
+                          selectAllLoading && "opacity-50",
+                        )}
+                        aria-hidden
+                      />
+                      <input
+                        type="checkbox"
+                        className="absolute inset-0 size-6 cursor-pointer opacity-0 disabled:cursor-wait"
+                        checked={allFilteredSelected}
+                        disabled={selectAllLoading || filteredCount === 0}
+                        onChange={() => {
+                          void toggleSelectAll();
+                        }}
+                      />
+                    </span>
+                    <span className="cursor-pointer pl-2 text-sm text-muted-foreground">
+                      {t("datasetPage.selectedCount", { count: selectedIds.size })}
+                    </span>
+                  </label>
+                  <div className="flex flex-row flex-wrap items-center gap-2">
+                    {bulkActions.map(({ icon, label, action }) => (
+                      <Button
+                        key={label}
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        className="gap-1.5 shadow-none"
+                        disabled={selectedIds.size === 0}
+                        onClick={() => onBulkAction(action)}
+                      >
+                        <i className={cn("far", icon)} aria-hidden />
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="m3-dataset-footer">
+                <div className="mx-auto flex max-w-5xl flex-row justify-between">
+                  <div className="flex flex-row gap-2 pr-3">
+                    <span className="flex items-center text-xs text-muted-foreground">
+                      {t("datasetPage.imagesPerPage")}
+                    </span>
+                    <M3Select
+                      value={String(pageSize)}
+                      onValueChange={(v) => {
+                        setPageSize(Number(v));
+                        setPage(1);
+                      }}
+                      compact
+                      aria-label={t("datasetPage.imagesPerPage")}
+                      triggerClassName="shadow-none"
+                      options={PAGE_SIZE_OPTIONS.map((n) => ({
+                        value: String(n),
+                        label: String(n),
+                      }))}
+                    />
+                  </div>
+                  <div className="flex flex-row items-center pl-4">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-xs"
+                      className="size-6 rounded-full shadow-none"
+                      disabled={safePage <= 1}
+                      aria-label={t("datasetPage.previousPage")}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <i className="far fa-chevron-left text-[10px]" aria-hidden />
+                    </Button>
+                    <span className="flex shrink-0 items-center whitespace-nowrap px-3 text-xs text-muted-foreground">
+                      <span className="mr-1 font-semibold text-foreground">
+                        {formatPageRange(safePage, pageSize, filteredCount)}
+                      </span>
+                      {t("datasetPage.pageOf", { total: filteredCount })}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-xs"
+                      className="size-6 rounded-full shadow-none"
+                      disabled={safePage >= totalPages}
+                      aria-label={t("datasetPage.nextPage")}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      <i className="far fa-chevron-right text-[10px]" aria-hidden />
+                    </Button>
+                  </div>
+                  <div className="w-20" />
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
-
-      {/* 筛选抽屉 */}
-      <Sheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
-        <SheetContent side="right" className="flex w-80 flex-col gap-4 p-4">
-          <SheetTitle className="text-base font-semibold">筛选</SheetTitle>
-          <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{t("datasetPage.filterFilename")}</span>
-              <Input
-                value={filenameFilter}
-                onChange={(e) => {
-                  setFilenameFilter(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{t("datasetPage.filterSplit")}</span>
-              <M3Select
-                value={state.splitFilter ?? "all"}
-                onValueChange={(v) => {
-                  actions.setSplitFilter?.(v);
-                  setPage(1);
-                }}
-                options={splitOptions}
-              />
-            </label>
-            {classOptions && (
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-muted-foreground">{t("datasetPage.filterClasses")}</span>
-                <M3Select
-                  value={state.classFilter ?? "all"}
-                  onValueChange={(v) => {
-                    actions.setClassFilter?.(v);
-                    setPage(1);
-                  }}
-                  options={classOptions}
-                />
-              </label>
-            )}
-            {tagOptions && (
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-muted-foreground">{t("datasetPage.filterTags")}</span>
-                <M3Select
-                  value={state.tagFilter ?? "all"}
-                  onValueChange={(v) => {
-                    actions.setTagFilter?.(v);
-                    setPage(1);
-                  }}
-                  options={tagOptions}
-                />
-              </label>
-            )}
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">{t("datasetPage.sortBy")}</span>
-              <M3Select
-                value={sortBy}
-                onValueChange={(v) => setSortBy(v as DatasetSortOption)}
-                options={SORT_VALUES.map((opt) => ({
-                  value: opt,
-                  label: projectSortLabel(opt),
-                }))}
-              />
-            </label>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      {/* 图片网格/列表 */}
-      <ScrollAreaFill
-        id="imageGridContainer"
-        className={cn(
-          "relative min-h-0 w-full flex-1",
-          showEmptyDataset && "project-empty-scroll",
-        )}
-      >
-        {loading ? (
-          <ul className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6 px-4 md:px-6">
-            {Array.from({ length: 12 }, (_, i) => (
-              <li key={i}>
-                <Skeleton className="aspect-square w-full rounded-lg" />
-              </li>
-            ))}
-          </ul>
-        ) : error ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-center">
-            <p className="text-sm text-muted-foreground">加载数据集失败，请重试</p>
-            {onRetry && (
-              <Button type="button" size="sm" onClick={onRetry}>
-                重试
-              </Button>
-            )}
-          </div>
-        ) : showEmptyDataset ? (
-          <ProjectNoImagesEmptyPanel
-            uploadHref={uploadHref ?? "/projects/create"}
-            titleKey="datasetPage.emptyTitle"
-            descriptionKey="datasetPage.emptyDesc"
-            buttonKey="datasetPage.uploadImages"
-            iconClassName="far fa-images"
-          />
-        ) : showNoResults ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
-        ) : viewMode === "grid" ? (
-          <ul data-test="searchResultsList" className="m3-dataset-results-grid px-4 md:px-6">
-            {pageImages.map((img) => {
-              const key = itemKey(img);
-              return (
-                <DatasetImageCard
-                  key={key}
-                  image={img}
-                  selected={selectedIds.has(key)}
-                  showAnnotations={showAnnotations}
-                  annotationData={annotationByImageId[key] ?? annotationByImageId[img.id]}
-                  onToggleSelect={() => toggleSelect(key)}
-                  onPreview={() => setPreviewImage(img)}
-                />
-              );
-            })}
-          </ul>
-        ) : (
-          <ul className="mb-8 flex flex-col gap-2 px-4 md:px-6">
-            {pageImages.map((img) => {
-              const key = itemKey(img);
-              return (
-                <li
-                  key={key}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--state-hover)]"
-                >
-                  <Checkbox
-                    checked={selectedIds.has(key)}
-                    onCheckedChange={() => toggleSelect(key)}
-                    aria-label={img.name}
-                  />
-                  <DatasetAnnotationThumb
-                    src={img.previewUrl}
-                    annotationData={annotationByImageId[key] ?? annotationByImageId[img.id]}
-                    showAnnotations={showAnnotations}
-                    fit="cover"
-                    className="size-12 shrink-0 rounded"
-                    onClick={() => setPreviewImage(img)}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <span className="truncate text-sm">{img.name}</span>
-                    {renderListExtra?.(img)}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </ScrollAreaFill>
-
-      {/* 选择栏 + 分页 */}
-      {totalCount > 0 ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--divider)] bg-background px-4 py-2 md:px-6">
-          <div className="flex items-center gap-3">
-            <label className="flex cursor-pointer select-none items-center gap-2">
-              <span className="relative flex size-6 items-center justify-center">
-                <Checkbox
-                  checked={allFilteredSelected}
-                  disabled={selectAllLoading || filteredCount === 0}
-                  onCheckedChange={() => { void toggleSelectAll(); }}
-                />
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {t("datasetPage.selectedCount", { count: selectedIds.size })}
-              </span>
-            </label>
-            <div className="flex items-center gap-1">
-              {bulkActions.map(({ icon, label, action }) => (
-                <Button
-                  key={label}
-                  type="button"
-                  variant="secondary"
-                  size="xs"
-                  className="gap-1.5"
-                  disabled={selectedIds.size === 0}
-                  onClick={() => onBulkAction(action)}
-                >
-                  <i className={cn("far", icon)} aria-hidden />
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-muted-foreground">{t("datasetPage.imagesPerPage")}</span>
-              <M3Select
-                value={String(pageSize)}
-                onValueChange={(v) => {
-                  setPageSize(Number(v));
-                  setPage(1);
-                }}
-                compact
-                triggerClassName="h-7 text-xs"
-                options={PAGE_SIZE_OPTIONS.map((n) => ({
-                  value: String(n),
-                  label: String(n),
-                }))}
-              />
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-xs"
-                className="size-7 rounded-full"
-                disabled={safePage <= 1}
-                aria-label={t("datasetPage.previousPage")}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <i className="far fa-chevron-left text-[10px]" aria-hidden />
-              </Button>
-              <span className="flex shrink-0 items-center whitespace-nowrap px-2 text-xs text-muted-foreground">
-                <span className="mr-0.5 font-semibold text-foreground">
-                  {formatPageRange(safePage, pageSize, filteredCount)}
-                </span>
-                {t("datasetPage.pageOf", { total: filteredCount })}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-xs"
-                className="size-7 rounded-full"
-                disabled={safePage >= totalPages}
-                aria-label={t("datasetPage.nextPage")}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                <i className="far fa-chevron-right text-[10px]" aria-hidden />
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       {/* 预览和对话框 */}
       {previewImage ? (

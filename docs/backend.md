@@ -58,7 +58,7 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 | `/api/jobs` | `routers/jobs.py` | TrainingJob、迁移、Agent 上报和 checkpoint |
 | `/api/task-templates`, `/api/task-specs/*` | `routers/task_specs.py` | TrainStudio 模板和任务规格校验 |
 | `/api/pipelines/*` | `routers/pipelines.py` | Pipeline preview、dry-run 和 Job 创建 |
-| `/api/compute/*` | `routers/compute.py` | 模拟算力市场、报价、余额、会话、受控 AutoDL create 和实例生命周期辅助路由 |
+| `/api/compute/*` | `routers/compute.py` | 模拟算力市场、报价、余额、会话和受控 AutoDL create |
 | `/api/model` | `routers/editor.py` | DSL 翻译 stub 和基础工作流结构校验 |
 | `/api/media` | `routers/media.py` | 本地文件媒体 token 访问 |
 | `/api/copilot` | `routers/copilot.py` | Copilot 会话、SSE、审批和 LLM 状态 |

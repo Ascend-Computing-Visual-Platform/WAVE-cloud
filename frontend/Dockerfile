@@ -39,9 +39,9 @@ COPY frontend/public /app/frontend/public
 COPY frontend/index.html /app/frontend/index.html
 COPY frontend/vite.config.ts /app/frontend/vite.config.ts
 COPY frontend/tsconfig.json /app/frontend/tsconfig.json
-COPY frontend/tsconfig.app.json /app/frontend/tsconfig.app.json
-COPY frontend/tsconfig.node.json /app/frontend/tsconfig.node.json
-COPY frontend/tsconfig.test.json /app/frontend/tsconfig.test.json
+COPY frontend/tsconfig*.json /app/frontend/ 2>/dev/null || true
+COPY frontend/tailwind.config.* /app/frontend/ 2>/dev/null || true
+COPY frontend/postcss.config.* /app/frontend/ 2>/dev/null || true
 COPY frontend/scripts /app/frontend/scripts
 
 # 静态构建

@@ -79,7 +79,7 @@ async function resolveWorkspaceSlug(workspaceIdOrSlug?: string): Promise<string>
   return workspaceIdOrSlug;
 }
 
-async function fetchProjects(workspaceIdOrSlug?: string, group?: string): Promise<ProjectSummary[]> {
+export async function listProjects(workspaceIdOrSlug?: string, group?: string): Promise<ProjectSummary[]> {
   if (isMockEnabled()) {
     if (mockProjects.size === 0) {
       const sample: ProjectSummary = {
@@ -102,7 +102,7 @@ async function fetchProjects(workspaceIdOrSlug?: string, group?: string): Promis
         return [];
       }
     }
-    return allProjects;
+    return allProjects.filter((p) => p.folder_id == null);
   }
   const slug = await resolveWorkspaceSlug(workspaceIdOrSlug);
   const ws = (await listWorkspaces()).find((w) => w.slug === slug);
@@ -114,22 +114,10 @@ async function fetchProjects(workspaceIdOrSlug?: string, group?: string): Promis
   );
   const workspaceId = ws?.id ?? workspaceIdOrSlug ?? slug;
   const mapped = rows.map((r) => mapProject(r, workspaceId));
+  if (!group) {
+    return mapped.filter((p) => p.folder_id == null);
+  }
   return mapped;
-}
-
-export async function listAllProjects(
-  workspaceIdOrSlug?: string,
-): Promise<ProjectSummary[]> {
-  return fetchProjects(workspaceIdOrSlug);
-}
-
-export async function listProjects(
-  workspaceIdOrSlug?: string,
-  group?: string,
-): Promise<ProjectSummary[]> {
-  const projects = await fetchProjects(workspaceIdOrSlug, group);
-  if (group) return projects;
-  return projects.filter((project) => project.folder_id == null);
 }
 
 export async function getProject(

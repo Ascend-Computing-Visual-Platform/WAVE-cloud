@@ -59,7 +59,7 @@ describe("ProjectAnnotatePage annotation route state", () => {
     expect(screen.getByTestId("builder")).toHaveTextContent("batch-1");
     expect(screen.getByTestId("annotation-assistant")).toHaveTextContent("session-7:batch-1");
 
-    fireEvent.click(screen.getByRole("button", { name: "close builder" }));
+    fireEvent.click(screen.getByRole("button", { name: "返回标注看板" }));
 
     const params = new URLSearchParams(screen.getByTestId("location").textContent?.split("?")[1]);
     expect(params.get("batch")).toBeNull();

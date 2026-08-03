@@ -54,7 +54,7 @@ export function ShellNavLinks({ includeWorkspaceSettings = true }: { includeWork
       ))}
       {includeWorkspaceSettings ? (
         <ShellNavLinkItem
-          to="/workspace-settings/members"
+          to="/workspace-settings/account"
           label={t("workspaceSettings")}
           icon={WORKSPACE_SETTINGS_NAV.icon}
           matchPaths={WORKSPACE_SETTINGS_NAV.matchPaths}

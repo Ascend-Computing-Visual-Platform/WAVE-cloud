@@ -16,8 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PageContainer, PageHeader } from "@/components/ui/layout";
-import { type LineTabItem } from "@/components/ui/line-tabs";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -283,19 +282,19 @@ export function MarketplacePage() {
 
   const meta = KIND_META[activeKind];
 
-  const kindTabs: ReadonlyArray<LineTabItem<MarketplaceKind>> = useMemo(
-    () => KINDS.map(kind => ({ id: kind, label: KIND_META[kind].label, icon: KIND_META[kind].icon })),
-    [],
-  );
-
   return (
-    <>
-      <PageContainer>
-        <PageHeader
-          title="资源市场"
-          description="浏览开源模型、算力、数据集和训练配置，也可以保存草稿并发布自己的资源。"
-          actions={
-            <>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <ScrollAreaFill className="min-h-0 flex-1">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 md:px-8">
+          {/* ── Header ── */}
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">资源市场</h1>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                浏览开源模型、算力、数据集和训练配置，也可以保存草稿并发布自己的资源。
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
               <div className="relative">
                 <i className="far fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none" aria-hidden />
                 <Input
@@ -311,12 +310,32 @@ export function MarketplacePage() {
               <Button type="button" variant="outline" size="toolbar" onClick={() => setThreadSheetOpen(true)}>
                 <i className="far fa-comments mr-1.5 text-xs" aria-hidden />发起讨论
               </Button>
-            </>
-          }
-          tabs={kindTabs}
-          activeTab={activeKind}
-          onTabChange={(id) => setActiveKind(id as MarketplaceKind)}
-        />
+            </div>
+          </header>
+
+          {/* ── Tab pills ── */}
+          <div className="flex flex-wrap gap-2">
+            {KINDS.map((kind) => {
+              const m = KIND_META[kind];
+              const active = activeKind === kind;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => setActiveKind(kind)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+                  )}
+                >
+                  <i className={`far ${m.icon} text-xs`} aria-hidden />
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
 
           {/* ── Market Assets Grid ── */}
           <section>
@@ -390,9 +409,11 @@ export function MarketplacePage() {
               </div>
             )}
           </section>
-      </PageContainer>
+        </div>
+      </ScrollAreaFill>
+
       <CreateResourceSheet open={resourceSheetOpen} onOpenChange={setResourceSheetOpen} kind={activeKind} onSubmit={(d) => { void handleCreateResource(d); }} />
       <CreateThreadSheet open={threadSheetOpen} onOpenChange={setThreadSheetOpen} onSubmit={(d) => { void handleCreateThread(d); }} />
-    </>
+    </div>
   );
 }

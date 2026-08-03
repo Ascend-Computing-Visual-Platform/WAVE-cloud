@@ -13,7 +13,6 @@ from app.database import engine
 from app.db_models import CopilotPendingAction
 from app.db_migrate import (
     ensure_project_trash_schema,
-    ensure_saved_workflows_schema,
     ensure_workspace_schema,
     _table_columns,
     _workspace_columns,
@@ -89,34 +88,6 @@ def test_ensure_project_trash_schema_adds_missing_columns() -> None:
     assert "original_folder_path" in _table_columns(engine, "projects")
     assert "deleted_at" in _table_columns(engine, "project_folders")
     assert "deleted_by" in _table_columns(engine, "project_folders")
-
-
-def test_ensure_saved_workflows_schema_adds_folder_id() -> None:
-    with engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS saved_workflows"))
-        conn.execute(
-            text(
-                """
-                CREATE TABLE saved_workflows (
-                    id VARCHAR(64) PRIMARY KEY,
-                    owner_id INTEGER NOT NULL,
-                    project_id INTEGER,
-                    url_slug VARCHAR(256),
-                    name VARCHAR(256),
-                    definition_json TEXT NOT NULL,
-                    updated_at DATETIME,
-                    created_at DATETIME,
-                    deleted_at DATETIME
-                )
-                """
-            )
-        )
-
-    assert "folder_id" not in _table_columns(engine, "saved_workflows")
-
-    ensure_saved_workflows_schema(engine)
-
-    assert "folder_id" in _table_columns(engine, "saved_workflows")
 
 
 def test_copilot_pending_action_has_approval_audit_columns() -> None:

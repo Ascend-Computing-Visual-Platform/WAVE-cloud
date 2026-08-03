@@ -50,12 +50,6 @@ class TrainingJob(Base):
         String(32), default="queued"
     )  # queued|running|succeeded|failed|paused
     mode: Mapped[str] = mapped_column(String(16), default="local")  # local|cloud
-    remote_job_id: Mapped[str | None] = mapped_column(  # 云 Provider 返回的作业 ID
-        String(256), nullable=True, index=True
-    )
-    accelerator: Mapped[str | None] = mapped_column(  # 实际使用的算力规格 (spec_id)
-        String(128), nullable=True
-    )
     git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
     obs_checkpoint_key: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     db_meta_version: Mapped[str | None] = mapped_column(String(64), nullable=True)

@@ -1,4 +1,3 @@
-import { createClientId } from "@/lib/id";
 import type { UploadFileItem } from "../../upload/uploadPageUtils";
 import { emit, store } from "./storeCore";
 import { getProjectDataset } from "./storeSubscription";
@@ -24,7 +23,7 @@ export function addServerUploadBatch(
   let batch: ProjectBatch | null = null;
   if (unannotatedFiles.length > 0) {
     batch = {
-      id: createClientId(),
+      id: crypto.randomUUID(),
       name: batchName.trim() || `于${new Date().toLocaleString("zh-CN")}创建`,
       createdAt: new Date().toISOString(),
       imageIds: unannotatedFiles.map((f) => f.imageId),
@@ -83,7 +82,7 @@ export function addUploadBatch(
   let batch: ProjectBatch | null = null;
   if (unannotatedFiles.length > 0) {
     batch = {
-      id: createClientId(),
+      id: crypto.randomUUID(),
       name: batchName.trim() || `于${new Date().toLocaleString("zh-CN")}创建`,
       createdAt: new Date().toISOString(),
       imageIds: unannotatedFiles.map((f) => f.id),
