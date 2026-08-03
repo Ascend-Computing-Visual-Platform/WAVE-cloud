@@ -86,16 +86,18 @@ describe("useCopilotSend", () => {
     await sending!;
   });
 
-  it("clears stale state during new-chat and session switching, then replaces persisted state", async () => {
-    let resolveSecond: ((value: typeof sessionB) => void) | undefined;
-    api.getCopilotSession
-      .mockResolvedValueOnce(session)
-      .mockImplementationOnce(() => new Promise<typeof sessionB>((resolve) => { resolveSecond = resolve; }));
+  it("keeps B visible when an earlier A initial load returns late", async () => {
+    let resolveA: ((value: typeof session) => void) | undefined;
+    let resolveB: ((value: typeof sessionB) => void) | undefined;
+    api.getCopilotSession.mockImplementation((id: string) => new Promise((resolve) => {
+      if (id === "copilot-1") resolveA = resolve;
+      if (id === "copilot-2") resolveB = resolve;
+    }));
     const { result, rerender } = renderHook<ReturnType<typeof useCopilotSend>, { id: string | null }>(
       ({ id }: { id: string | null }) => useCopilotSend(id),
       { initialProps: { id: "copilot-1" } },
     );
-    await waitFor(() => expect(result.current.session?.id).toBe("copilot-1"));
+    await waitFor(() => expect(api.getCopilotSession).toHaveBeenCalledWith("copilot-1"));
 
     rerender({ id: "copilot-2" });
     expect(result.current.session).toBeNull();
@@ -103,16 +105,90 @@ describe("useCopilotSend", () => {
     expect(result.current.liveEvents).toEqual([]);
     expect(result.current.streamLog).toEqual([]);
 
-    act(() => { resolveSecond?.(sessionB); });
+    act(() => { resolveB?.(sessionB); });
     await waitFor(() => expect(result.current.annotationState?.mission?.goal).toBe("第二个会话"));
-    act(() => result.current.replaceSession(session));
-    expect(result.current.annotationState?.verification?.evidence).toEqual([{ reason: "persisted" }]);
+    act(() => { resolveA?.(session); });
+    expect(result.current.session?.id).toBe("copilot-2");
 
     rerender({ id: null });
     expect(result.current.session).toBeNull();
     expect(result.current.annotationState).toBeNull();
     expect(result.current.liveEvents).toEqual([]);
     expect(result.current.streamLog).toEqual([]);
+  });
+
+  it("does not let an aborted A stream refresh or error overwrite loaded B", async () => {
+    let emitA: ((event: { type: string; [key: string]: unknown }) => void) | undefined;
+    let doneA: (() => void) | undefined;
+    let errorA: ((error: Error) => void) | undefined;
+    let resolveB: ((value: typeof sessionB) => void) | undefined;
+    let resolveARefresh: ((value: typeof session) => void) | undefined;
+    api.getCopilotSession
+      .mockResolvedValueOnce(session)
+      .mockImplementation((id: string) => new Promise((resolve) => {
+        if (id === "copilot-2") resolveB = resolve;
+        if (id === "copilot-1") resolveARefresh = resolve;
+      }));
+    api.streamCopilotMessage.mockImplementation(
+      (_id: string, _text: string, _context: unknown, onEvent: typeof emitA, onDone: typeof doneA, onError: typeof errorA) => {
+        emitA = onEvent;
+        doneA = onDone;
+        errorA = onError;
+        return vi.fn();
+      },
+    );
+    const { result, rerender } = renderHook<ReturnType<typeof useCopilotSend>, { id: string }>(
+      ({ id }) => useCopilotSend(id),
+      { initialProps: { id: "copilot-1" } },
+    );
+    await waitFor(() => expect(result.current.session?.id).toBe("copilot-1"));
+    let sending: Promise<string | null>;
+    act(() => { sending = result.current.send("A stream"); });
+    await waitFor(() => expect(emitA).toBeDefined());
+    act(() => doneA?.());
+    await waitFor(() => expect(resolveARefresh).toBeDefined());
+
+    rerender({ id: "copilot-2" });
+    act(() => { resolveB?.(sessionB); });
+    await waitFor(() => expect(result.current.session?.id).toBe("copilot-2"));
+    act(() => {
+      emitA?.({ type: "message", message: "stale A" });
+      errorA?.(new Error("stale A error"));
+      resolveARefresh?.(session);
+    });
+    await sending!;
+
+    expect(result.current.session?.id).toBe("copilot-2");
+    expect(result.current.annotationState?.mission?.goal).toBe("第二个会话");
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.liveEvents).toEqual([]);
+  });
+
+  it("keeps a just-created session when the URL changes from null to its own id", async () => {
+    let done: (() => void) | undefined;
+    api.streamCopilotMessage.mockImplementation(
+      (_id: string, _text: string, _context: unknown, _event: unknown, onDone: typeof done) => {
+        done = onDone;
+        return vi.fn();
+      },
+    );
+    const { result, rerender } = renderHook<ReturnType<typeof useCopilotSend>, { id: string | null }>(
+      ({ id }) => useCopilotSend(id),
+      { initialProps: { id: null } },
+    );
+    let sending: Promise<string | null>;
+    act(() => { sending = result.current.send("新会话"); });
+    await waitFor(() => expect(done).toBeDefined());
+    act(() => done?.());
+    await sending!;
+    const callsBeforeUrl = api.getCopilotSession.mock.calls.length;
+
+    rerender({ id: "copilot-1" });
+
+    expect(result.current.session?.id).toBe("copilot-1");
+    expect(result.current.annotationState?.verification?.evidence).toEqual([{ reason: "persisted" }]);
+    expect(api.getCopilotSession).toHaveBeenCalledTimes(callsBeforeUrl);
+    expect(result.current.loadingSession).toBe(false);
   });
 
   it("passes stream context and refreshes after the stream completes", async () => {
