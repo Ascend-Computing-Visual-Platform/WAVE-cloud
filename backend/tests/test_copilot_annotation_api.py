@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -226,3 +227,75 @@ def test_annotation_rejection_stays_active_and_persists_coach_output(
     assert data["status"] == "active"
     assert data["session"]["status"] == "active"
     assert any(message["role"] == "assistant" for message in data["session"]["messages"])
+
+
+def test_apply_http_conflict_emits_failed_result_then_re_reads_in_strict_order(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _project_scope(db, user)
+    proposed_template = "<View><Changed/></View>"
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup",
+            reply="更新模板",
+            mission_update={},
+            proposed_actions=[
+                AnnotationActionDraft(
+                    action_type="update_annotation_template",
+                    arguments={"project_id": project.id, "template": proposed_template},
+                    before={},
+                    after={},
+                    scope=AnnotationScope(
+                        workspace_id=workspace.id,
+                        project_id=project.id,
+                        project_slug=project.slug,
+                        dataset_id=dataset.id,
+                    ),
+                    requires_approval=True,
+                )
+            ],
+            navigation=None,
+        ),
+    )
+
+    def conflict(*_args: object, **_kwargs: object) -> object:
+        raise HTTPException(status_code=409, detail="模板已被其他用户更新")
+
+    monkeypatch.setattr("app.copilot.annotation.nodes.apply_annotation_action", conflict)
+    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    proposed = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json={
+            "content": "更新标注模板",
+            "context": {
+                "workspace_slug": workspace.slug,
+                "project_slug": project.slug,
+                "dataset_id": dataset.id,
+            },
+        },
+    ).json()["data"]
+
+    response = client.post(
+        f"/api/copilot/sessions/{session['id']}/approve",
+        headers=auth_headers,
+        json={"action_id": proposed["pending_action"]["id"], "approved": True},
+    )
+
+    assert response.status_code == 200, response.text
+    events = response.json()["data"]["events"]
+    action_index = next(index for index, event in enumerate(events) if event["type"] == "action_result")
+    verification_index = next(index for index, event in enumerate(events) if event["type"] == "verification")
+    assert verification_index == action_index + 1
+    assert events[action_index]["result"]["changed"] is False
+    assert events[action_index]["result"]["detail"]["error"] == "模板已被其他用户更新"
+    verification = events[verification_index]["verification"]
+    assert verification["verified"] is False
+    assert verification["expected"]
+    assert verification["actual"]
+    assert response.json()["data"]["session"]["annotation_state"]["verification"]["verified"] is False

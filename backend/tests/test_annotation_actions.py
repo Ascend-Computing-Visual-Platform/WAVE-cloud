@@ -21,7 +21,15 @@ from app.copilot.annotation.contracts import (
     AnnotationScope,
     AnnotationTaskContext,
 )
-from app.db_models import Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
+from app.db_models import (
+    Dataset,
+    DatasetImage,
+    Project,
+    ProjectCollaborator,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 from app.copilot.annotation.mission import reduce_annotation_mission
 from app.copilot.annotation.contracts import VerificationResult
 from app.db_models import CopilotSession
@@ -119,6 +127,59 @@ def test_template_update_revalidates_scope_and_verifies_exact_xml(
     result = apply_annotation_action(db, user, action)
 
     assert verify_annotation_action(db, user, action, result).verified is True
+
+
+def test_write_collaborator_can_validate_apply_and_verify_template_update(
+    db: Session, auth_headers: dict[str, str]
+) -> None:
+    owner = db.query(User).filter(User.username == "testuser").one()
+    workspace = _workspace(db, owner)
+    project = Project(
+        workspace_id=workspace.id,
+        slug="collaborator-project",
+        name="Collaborator project",
+        project_type="object_detection",
+        created_by=owner.id,
+        label_config_xml="<View/>",
+    )
+    collaborator = User(username="template-writer", password_hash="test")
+    db.add_all([
+        project,
+        collaborator,
+    ])
+    db.flush()
+    db.add_all([
+        WorkspaceMember(workspace_id=workspace.id, user_id=collaborator.id, role="member"),
+        ProjectCollaborator(
+            project_id=project.id,
+            user_id=collaborator.id,
+            permission="write",
+            added_by=owner.id,
+        ),
+    ])
+    db.commit()
+    scope = AnnotationScope(
+        workspace_id=workspace.id,
+        project_id=project.id,
+        project_slug=project.slug,
+    )
+    action = AnnotationActionDraft(
+        action_type="update_annotation_template",
+        arguments={"project_id": project.id, "template": "<View><Image/></View>"},
+        before={},
+        after={},
+        scope=scope,
+        requires_approval=True,
+    )
+
+    validate_annotation_action(
+        db, collaborator, action,
+        _capsule(collaborator, scope, allowed_write_tools=["update_annotation_template"]),
+    )
+    result = apply_annotation_action(db, collaborator, action)
+
+    assert result.changed is True
+    assert verify_annotation_action(db, collaborator, action, result).verified is True
 
 
 def test_action_policy_rejects_foreign_scope_and_dirty_editor(
