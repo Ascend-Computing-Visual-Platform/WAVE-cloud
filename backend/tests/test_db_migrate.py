@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import importlib.util
+from pathlib import Path
+
 from sqlalchemy import text
 
 from app.database import engine
@@ -115,3 +118,62 @@ def test_ensure_saved_workflows_schema_adds_folder_id() -> None:
 def test_copilot_pending_action_has_approval_audit_columns() -> None:
     assert "approved_by_user_id" in CopilotPendingAction.__table__.columns
     assert "decided_at" in CopilotPendingAction.__table__.columns
+
+
+def test_copilot_approval_audit_revision_executes_symmetric_upgrade_and_downgrade(
+    monkeypatch,
+) -> None:
+    migration_path = (
+        Path(__file__).resolve().parents[1]
+        / "alembic/versions/f6a1b2c3d4e5_add_copilot_approval_audit.py"
+    )
+    spec = importlib.util.spec_from_file_location("copilot_approval_audit", migration_path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    calls: list[tuple[object, ...]] = []
+
+    monkeypatch.setattr(
+        module.op,
+        "add_column",
+        lambda table, column: calls.append(("add_column", table, column.name)),
+    )
+    monkeypatch.setattr(
+        module.op,
+        "create_foreign_key",
+        lambda *args: calls.append(("create_foreign_key", *args)),
+    )
+    monkeypatch.setattr(
+        module.op,
+        "drop_constraint",
+        lambda *args, **kwargs: calls.append(("drop_constraint", *args, kwargs["type_"])),
+    )
+    monkeypatch.setattr(
+        module.op,
+        "drop_column",
+        lambda table, column: calls.append(("drop_column", table, column)),
+    )
+
+    module.upgrade()
+    module.downgrade()
+
+    assert calls == [
+        ("add_column", "copilot_pending_actions", "approved_by_user_id"),
+        ("add_column", "copilot_pending_actions", "decided_at"),
+        (
+            "create_foreign_key",
+            "fk_copilot_pending_actions_approved_by_user_id_users",
+            "copilot_pending_actions",
+            "users",
+            ["approved_by_user_id"],
+            ["id"],
+        ),
+        (
+            "drop_constraint",
+            "fk_copilot_pending_actions_approved_by_user_id_users",
+            "copilot_pending_actions",
+            "foreignkey",
+        ),
+        ("drop_column", "copilot_pending_actions", "decided_at"),
+        ("drop_column", "copilot_pending_actions", "approved_by_user_id"),
+    ]

@@ -290,8 +290,6 @@ def verify_annotation_action(
 ) -> VerificationResult:
     """Re-read persisted state and compare it to the exact applied expectation."""
 
-    if not result.changed:
-        return VerificationResult(action_type=action.action_type, verified=False, evidence=[{"reason": "action did not change state"}])
     arguments = action.arguments
     verified = False
     expected: dict[str, Any] = {}
@@ -330,4 +328,13 @@ def verify_annotation_action(
         expected = {"annotation_hash": result.detail.get("annotation_hash")}
         actual = {"annotation_hash": _xml_hash(task.annotation_json)} if task and task.annotation_json else {}
         verified = actual == expected
-    return VerificationResult(action_type=action.action_type, verified=verified, expected=expected, actual=actual, evidence=[{"applied": result.detail}])
+    evidence = [{"applied": result.detail}]
+    if not result.changed:
+        evidence.insert(0, {"reason": str(result.detail.get("error") or "action did not change state")})
+    return VerificationResult(
+        action_type=action.action_type,
+        verified=result.changed and verified,
+        expected=expected,
+        actual=actual,
+        evidence=evidence,
+    )
