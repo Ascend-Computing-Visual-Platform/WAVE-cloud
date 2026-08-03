@@ -22,7 +22,11 @@ class FakeAnnotationModel:
             "proposed_actions": [],
             "navigation": None,
         }
-        if self.scenario in {"template_proposal", "rejected_alternative", "verification_mismatch"}:
+        if self.scenario in {
+            "template_proposal",
+            "rejection_proposal",
+            "verification_mismatch",
+        }:
             plan["proposed_actions"] = [{
                 "action_type": "update_annotation_template",
                 "arguments": {"project_id": scope["project_id"], "template": "<View><RectangleLabels><Label value=\"helmet\"/></RectangleLabels></View>"},
@@ -31,9 +35,6 @@ class FakeAnnotationModel:
                 "scope": scope,
                 "requires_approval": True,
             }]
-        if self.scenario == "rejected_alternative":
-            plan["reply"] = "已拒绝写入；安全替代方案是先在页面中检查模板。"
-            plan["proposed_actions"] = []
         if self.scenario.startswith("foreign_workspace:"):
             foreign_project_id = int(self.scenario.split(":", 1)[1])
             foreign_scope = dict(scope)
