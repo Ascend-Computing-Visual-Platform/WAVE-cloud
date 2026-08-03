@@ -203,25 +203,6 @@ class UserObsClient:
         status = _response_status(response)
         return bool(status is not None and (status < 300 or status == 404))
 
-    def verify_access(self) -> dict[str, str | int | bool]:
-        """Verify credentials by listing at most one object without exposing keys."""
-        if not self.configured():
-            raise RuntimeError("User OBS credentials are not configured")
-        client = self._client()
-        server, bucket = self._target()
-        response = client.listObjects(bucket, max_keys=1)
-        status = _response_status(response)
-        if status is None or status >= 300:
-            code = getattr(response, "errorCode", None) or "OBS_ERROR"
-            raise RuntimeError(f"OBS verification failed: status={status}, code={code}")
-        return {
-            "configured": True,
-            "reachable": True,
-            "bucket": bucket,
-            "endpoint": server,
-            "status_code": status,
-        }
-
 
 def presign_get_url(storage_key: str, expires_seconds: int = 3600) -> str | None:
     """Return HTTPS URL for GET object, or None to use local proxy."""

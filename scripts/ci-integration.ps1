@@ -21,26 +21,8 @@ $env:NPM_CONFIG_DISTURL = "https://npmmirror.com/mirrors/node/"
 $env:NPM_CONFIG_ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
 $env:NPM_CONFIG_SASS_BINARY_SITE = "https://npmmirror.com/mirrors/node-sass/"
 
-function Test-PythonExecutable([string]$Path) {
-    if (-not $Path) { return $false }
-    try {
-        & $Path --version *> $null
-        return $LASTEXITCODE -eq 0
-    } catch {
-        return $false
-    }
-}
-
-$PythonCandidates = @(
-    $env:WAVE_PYTHON,
-    (Join-Path $RepoRoot ".codex-test-venv\Scripts\python.exe"),
-    (Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"),
-    "python"
-)
-$PythonExe = $PythonCandidates | Where-Object { Test-PythonExecutable $_ } | Select-Object -First 1
-if (-not $PythonExe) {
-    throw "No working Python found. Run scripts\ensure-backend-venv.ps1 or set WAVE_PYTHON."
-}
+$VenvPython = Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"
+$PythonExe = if (Test-Path $VenvPython) { $VenvPython } else { "python" }
 
 Write-Host "✨ [WAVE-CI] 正在使用 Python 解释器: $(& $PythonExe --version)"
 

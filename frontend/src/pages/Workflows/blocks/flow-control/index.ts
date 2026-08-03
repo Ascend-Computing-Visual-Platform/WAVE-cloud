@@ -189,7 +189,7 @@ const FLOW_CONTROL_SCHEMAS: Record<string, StepSchema> = {
         ],
       },
     ],
-    outputs: [{ name: "handled", label: "handled", icon: "far fa-shield-check" }],
+    outputs: [{ name: "handled", label: "handled", icon: "far fa-shield-halved" }],
     defaultInputs: { on_error: "retry" },
   },
 };

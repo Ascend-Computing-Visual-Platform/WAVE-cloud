@@ -5,7 +5,7 @@ export const shellPillRadiusClass = "rounded-[var(--menu-list-item-radius)]";
 
 /**
  * 壳层导航图标（FA6 Free Regular）；Pro/缺省字形映射到 Free 可用名。
- * @see frontend/public/fontawesome/all.min.css
+ * @see scripts/fa-subset/ 子集生成脚本
  */
 const SHELL_NAV_ICON_ALIASES: Record<string, string> = {
   "fa-planet-ringed": "fa-globe",

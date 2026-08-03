@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,7 +7,7 @@ from app.db_models import ResourceFile, User
 from app.services import obs as obs_service
 from app.services.obs import UserObsClient
 from app.services.user_cloud_credentials import get_user_obs_credentials
-from app.storage_local import delete_local_file, local_path_for_key
+from app.storage_local import delete_local_file
 
 
 def _user_obs_client(db: Session, owner: User | None) -> UserObsClient:
@@ -17,9 +16,7 @@ def _user_obs_client(db: Session, owner: User | None) -> UserObsClient:
 
 
 def storage_backend(db: Session, owner: User) -> str:
-    if _user_obs_client(db, owner).configured() or obs_service.obs_configured():
-        return "obs"
-    return "local"
+    return "obs" if _user_obs_client(db, owner).configured() else "local"
 
 
 def record_resource_file(
@@ -80,40 +77,6 @@ def delete_storage_key(
         return delete_local_file(storage_key)
     except (ValueError, OSError):
         return False
-
-
-def read_storage_key(
-    db: Session,
-    owner: User | None,
-    storage_key: str,
-    backend: str | None = None,
-) -> bytes:
-    """Read a resource through its owning user's configured storage backend."""
-    resolved_backend = backend
-    if not resolved_backend:
-        resolved_backend = (
-            storage_backend(db, owner)
-            if owner is not None
-            else ("obs" if obs_service.obs_configured() else "local")
-        )
-    if resolved_backend == "obs":
-        client = _user_obs_client(db, owner)
-        url = (
-            client.presign_get_url(storage_key, 900)
-            if client.configured()
-            else obs_service.presign_get_url(storage_key, 900)
-        )
-        if not url:
-            raise FileNotFoundError(
-                f"OBS object is unavailable for storage key: {storage_key}"
-            )
-        response = httpx.get(url, timeout=120.0)
-        response.raise_for_status()
-        return response.content
-    path = local_path_for_key(storage_key)
-    if not path.is_file():
-        raise FileNotFoundError(f"Local file is unavailable: {storage_key}")
-    return path.read_bytes()
 
 
 def delete_resource_file_row(db: Session, row: ResourceFile) -> bool:

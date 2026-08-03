@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEnvelope } from "@/types/api";
 import { api, extractTierRequiredPayload, resolveApiBase, unwrapApi } from "@/api/client";
 import { listDatasets } from "@/api/datasets";
-import { getDeploymentServiceHealth } from "@/api/deploy";
+
+// 本地开发 .env（vite.config.ts envDir 指向仓库根）可能开启 VITE_USE_MOCK=true，
+// 导致本文件测试 listDatasets 走 mock 分支而非 axios adapter。
+// 这里强制关闭 mock，保证 adapter 层断言在任意环境都成立。
+vi.mock("@/api/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/client")>();
+  return { ...actual, isMockEnabled: () => false };
+});
 
 const originalAdapter = api.defaults.adapter;
 
@@ -91,10 +98,5 @@ describe("API collection paths", () => {
   it("uses the backend canonical datasets path to avoid auth-dropping redirects", async () => {
     await expect(listDatasets()).resolves.toEqual([]);
     expect(requestedUrls).toEqual(["/datasets"]);
-  });
-
-  it("uses the owned deployment health endpoint", async () => {
-    await getDeploymentServiceHealth("service-1");
-    expect(requestedUrls).toEqual(["/deploy/services/service-1/health"]);
   });
 });

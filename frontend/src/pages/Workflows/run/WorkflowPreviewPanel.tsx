@@ -63,8 +63,8 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
 
                     <div
                       className={cn(
-                        "relative flex min-h-0 flex-1 flex-col rounded-xl border-2 border-dashed bg-white transition-colors dark:bg-background",
-                        "border-[#D1D5DB] hover:border-gray-400 dark:border-border dark:hover:border-primary/40",
+                        "relative flex min-h-0 flex-1 flex-col rounded-xl border-2 border-dashed bg-card transition-colors",
+                        "border-border hover:border-primary/40",
                       )}
                     >
                       <div
@@ -84,24 +84,24 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                           />
                         ) : (
                           <>
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-muted">
-                              <i className="fas fa-upload text-lg text-gray-400" aria-hidden />
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted shadow-sm">
+                              <i className="fas fa-upload text-lg text-muted-foreground" aria-hidden />
                             </div>
                             <div className="text-center">
-                              <p className="text-sm font-medium text-gray-700 dark:text-foreground">
+                              <p className="text-sm font-medium text-foreground">
                                 {t("uploadMediaHint")}
                               </p>
-                              <p className="mt-1 text-xs text-gray-400 dark:text-muted-foreground">
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 {t("supportedFormats")}
                               </p>
-                              <p className="text-xs text-gray-400 dark:text-muted-foreground">
+                              <p className="text-xs text-muted-foreground">
                                 {t("videoTrimHint")}
                               </p>
                             </div>
                           </>
                         )}
                         {selectedFile ? (
-                          <p className="text-xs text-gray-500 dark:text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {selectedFile.name}
                           </p>
                         ) : null}
@@ -111,7 +111,7 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                         <div className="flex items-center gap-2">
                           <div className="relative flex-1">
                             <i
-                              className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-300 dark:text-muted-foreground"
+                              className="fas fa-link absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
                               aria-hidden
                             />
                             <Input
@@ -153,10 +153,10 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                   type="button"
                   disabled={running || !canRun}
                   className={cn(
-                    "flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3.5 text-base font-semibold text-white shadow-sm transition-all md:py-3 md:text-sm",
+                    "flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-brand)] px-4 py-3.5 text-base font-semibold text-white shadow-sm transition-all md:py-3 md:text-sm",
                     running || !canRun
                       ? "cursor-not-allowed opacity-45"
-                      : "hover:bg-violet-500 active:scale-[0.99]",
+                      : "hover:bg-[var(--color-brand-hover)] active:scale-[0.99]",
                   )}
                   onClick={() => void handleRun()}
                 >

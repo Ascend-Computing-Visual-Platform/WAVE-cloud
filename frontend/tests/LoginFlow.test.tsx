@@ -89,6 +89,22 @@ vi.mock("@/api/auth", () => ({
   githubAuthorize: vi.fn(),
   wechatAuthorize: vi.fn(),
   huaweiConsumerAuthorize: vi.fn(),
+  getAuthProviders: vi.fn(() =>
+    Promise.resolve({
+      password: true,
+      test_account: false,
+      github: true,
+      wechat: true,
+      wechat_native: false,
+      huawei_consumer: true,
+    }),
+  ),
+  testLogin: vi.fn(() =>
+    Promise.resolve({
+      access_token: "test-token",
+      user: { username: "tester" },
+    }),
+  ),
   exchangeOAuthGrant: vi.fn(),
   verifyAndConsumeOAuthFlow: vi.fn(),
 }));

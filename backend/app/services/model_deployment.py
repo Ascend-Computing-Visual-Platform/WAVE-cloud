@@ -36,16 +36,6 @@ class InferenceResult:
     output_shape: list[int]
 
 
-@dataclass(frozen=True)
-class ModelHealth:
-    ready: bool
-    runtime: str
-    input_shape: list[Any]
-    output_shapes: list[list[Any]]
-    storage: str
-    latency_ms: float
-
-
 _session_cache: dict[str, tuple[float, Any]] = {}
 _session_lock = threading.RLock()
 
@@ -185,25 +175,6 @@ def validate_onnx_model(model: ModelFile) -> dict[str, Any]:
         "inputs": [tensor_info(value) for value in session.get_inputs()[:20]],
         "outputs": [tensor_info(value) for value in session.get_outputs()[:20]],
     }
-
-
-def check_model_health(model: ModelFile) -> ModelHealth:
-    started = time.perf_counter()
-    session = _load_session(model)
-    model_path = _materialize_model(model)
-    is_cloud_uri = model.storage_key.startswith(("obs://", "oss://"))
-    return ModelHealth(
-        ready=True,
-        runtime="onnxruntime-cpu",
-        input_shape=list(session.get_inputs()[0].shape),
-        output_shapes=[list(output.shape) for output in session.get_outputs()],
-        storage=(
-            "cloud-cache"
-            if is_cloud_uri
-            else ("local" if model_path.is_file() else "cloud")
-        ),
-        latency_ms=round((time.perf_counter() - started) * 1000, 2),
-    )
 
 
 def _decode_image(raw: bytes) -> Image.Image:

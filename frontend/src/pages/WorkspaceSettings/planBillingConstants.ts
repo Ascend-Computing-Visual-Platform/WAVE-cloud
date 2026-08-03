@@ -2,6 +2,9 @@ export const settingsPageClass = "w-full px-6 pt-1 pb-10 md:px-8";
 export const sectionClass = "flex flex-col mb-10";
 export const sectionTitleClass =
   "text-base font-semibold text-foreground mb-3";
+/** 内容区块卡片（单层；内容区不要再嵌同类卡片，避免 card-in-card） */
+export const settingsCardClass =
+  "rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none";
 export const settingsRowClass =
   "flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none";
 export const settingsRowTitleClass = "text-[0.9375rem] font-semibold text-foreground";

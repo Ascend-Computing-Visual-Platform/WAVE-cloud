@@ -60,3 +60,22 @@ export async function cleanupLogs(days = 90): Promise<{ deleted: number }> {
     }),
   );
 }
+
+// ---------------------------------------------------------------------------
+// 前端错误上报（无需登录）（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export type FrontendLogPayload = {
+  level?: "ERROR" | "WARNING" | "INFO";
+  event: string;
+  message: string;
+  url?: string | null;
+  user_agent?: string | null;
+  stack?: string | null;
+  component_stack?: string | null;
+  extra?: Record<string, unknown> | null;
+};
+
+export async function reportFrontendLog(payload: FrontendLogPayload) {
+  return unwrapApi(api.post("/logs/report", payload));
+}

@@ -55,7 +55,6 @@ from app.routers import (
     activity,
     agent_tokens,
     auth,
-    cloud_credentials,
     compute,
     copilot,
     custom_roles,
@@ -81,6 +80,7 @@ from app.routers import (
     workflows_api,
     workflow_runs,
     teams,
+    user_storage,
     workspaces,
 )
 from app.services.tier_errors import (
@@ -478,6 +478,7 @@ async def general_exception_handler(request: Request, exc: Exception):
 # 所有 API 路由注册到此路由器，同时挂载到 /api (向后兼容) 和 /api/v1 (版本化)
 def _register_routes(router: APIRouter) -> None:
     router.include_router(auth.router, prefix="/auth", tags=["auth"])
+    router.include_router(user_storage.router, prefix="/storage", tags=["storage"])
     router.include_router(datasets.router, prefix="/datasets", tags=["datasets"])
     router.include_router(
         datasets_bulk.router, prefix="/datasets", tags=["datasets-bulk"]
@@ -536,11 +537,6 @@ def _register_routes(router: APIRouter) -> None:
         custom_roles.router, prefix="/workspaces/{workspace_slug}/roles", tags=["roles"]
     )
     router.include_router(deploy.router, prefix="/deploy", tags=["deploy"])
-    router.include_router(
-        cloud_credentials.router,
-        prefix="/deploy/cloud",
-        tags=["cloud-credentials"],
-    )
 
 
 # 向后兼容路径

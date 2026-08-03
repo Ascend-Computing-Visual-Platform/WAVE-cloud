@@ -191,9 +191,6 @@ class Settings(BaseSettings):
     functiongraph_endpoint: str | None = None
     functiongraph_urn: str | None = None
     huawei_project_id: str | None = None
-    cce_cluster_id: str | None = None
-    cce_endpoint: str | None = None
-    cce_namespace: str = "acvp-cloud"
 
     # Compute market live provider preflight. Default remains simulation so
     # local demos never create billable resources by accident.
@@ -337,9 +334,6 @@ class Settings(BaseSettings):
         self.modelarts_project_training_enabled = False
         self.modelarts_project_id = None
         self.modelarts_endpoint = None
-        self.huawei_project_id = None
-        self.cce_cluster_id = None
-        self.cce_endpoint = None
         self.huawei_billing_enabled = False
         self.aliyun_project_training_enabled = False
         self.aliyun_access_key_id = None

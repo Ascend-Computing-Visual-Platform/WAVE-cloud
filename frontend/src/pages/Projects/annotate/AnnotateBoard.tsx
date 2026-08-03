@@ -82,7 +82,7 @@ export function AnnotateBoard({
               className="m3-annotate-column-action"
               onClick={onUploadMore}
             >
-              <i className="far fa-arrow-square-up text-xs" aria-hidden />
+              <i className="far fa-cloud-arrow-up text-xs" aria-hidden />
               <span>{t("annotateBoard.uploadMoreImages")}</span>
             </Button>
             <Button
