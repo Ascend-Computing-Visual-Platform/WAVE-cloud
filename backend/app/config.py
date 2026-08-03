@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     )
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
+    shared_test_username: str | None = None
+    shared_test_password: str | None = None
+    shared_test_display_name: str = "Shared Tester"
+    credential_encryption_key: str | None = None
 
     # CORS 允许的源（逗号分隔或 JSON 数组）；生产环境必须设置具体值
     cors_origins: list[str] = Field(default_factory=_default_cors_origins)
@@ -191,6 +195,7 @@ class Settings(BaseSettings):
     # local demos never create billable resources by accident.
     wave_compute_provider_mode: str = "simulation"
     compute_mock_grant_enabled: bool = False
+    account_immediate_delete_enabled: bool = False
     autodl_api_base: str = "https://api.autodl.com"
     autodl_enable_real_create: bool = False
     autodl_smoke_training: bool = False

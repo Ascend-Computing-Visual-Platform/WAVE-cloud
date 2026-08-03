@@ -19,6 +19,13 @@ htmlcov/
 .tmp/
 .DS_Store
 *.key
+*.p12
+*.p7b
+*.cer
+*.pem
+*.jks
+*.keystore
+*.profile
 .vscode/
 backend/.venv/
 backend/data/
@@ -35,6 +42,14 @@ artifacts/train-runs/
 *.deb
 .eslintcache
 
+# IDE / agent tooling local config (dev-only, do not commit)
+.codewhale/
+.codeartsdoer/
+.agents/
+.arts/
+
+k8s/secret.yaml
+
 # WAVE-client offline image bundles are generated locally.
 release/*.tar
 release/*.tar.sha256
@@ -46,3 +61,4 @@ docs/reports/*.out
 
 # Playwright test artifacts
 .playwright-cli/
+deploy/appgallery/.env.runtime

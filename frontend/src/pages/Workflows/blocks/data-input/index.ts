@@ -1,6 +1,7 @@
 import { workflowRegistry } from "../../registry";
 import type { BlockDefinition, StepSchema } from "../../registry/types";
 import { valueRefField } from "../shared/schemas";
+import "./registerFieldComponents";
 
 const DATA_INPUT_BLOCKS: BlockDefinition[] = [
   {
@@ -30,11 +31,14 @@ const DATA_INPUT_SCHEMAS: Record<string, StepSchema> = {
     category: "Dataset Import",
     icon: "far fa-database",
     fields: [
-      valueRefField("project_id", "Project", {
+      {
+        kind: "custom",
+        name: "project_id",
+        label: "Project",
         required: true,
         hintKey: "blocks.fieldHints.waveProjectSlug",
-        icon: "far fa-database",
-      }),
+        componentKey: "project_selector",
+      },
       {
         kind: "select",
         name: "split",
@@ -46,12 +50,21 @@ const DATA_INPUT_SCHEMAS: Record<string, StepSchema> = {
           { value: "test", label: "Test" },
         ],
       },
+      {
+        kind: "select",
+        name: "scope",
+        label: "Image Scope",
+        options: [
+          { value: "all", label: "All Images" },
+          { value: "unannotated", label: "Unannotated Images" },
+        ],
+      },
     ],
     outputs: [
       { name: "dataset", label: "dataset", icon: "far fa-database" },
       { name: "images", label: "images", icon: "far fa-images" },
     ],
-    defaultInputs: { project_id: "", split: "all" },
+    defaultInputs: { project_id: "", split: "all", scope: "unannotated" },
   },
   "wave/video_stream@v1": {
     stepName: "video_stream",

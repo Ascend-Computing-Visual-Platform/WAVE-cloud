@@ -216,7 +216,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            == "f0a2b4c6d8e0"
+            == "0a1b2c3d4e5f"
         )
         migrated = connection.execute(
             text(
@@ -248,6 +248,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             "agent_turn_traces",
             "agent_audit_events",
             "oauth_login_flows",
+            "account_deletion_requests",
         }.issubset(table_names)
         model_columns = {
             item["name"] for item in inspect(connection).get_columns("model_files")
@@ -265,6 +266,7 @@ def _exercise_vela_migration(database_url: str) -> None:
         assert "agent_tokens" not in table_names
         assert "agent_turn_traces" not in table_names
         assert "agent_audit_events" not in table_names
+        assert "account_deletion_requests" not in table_names
         columns = {
             item["name"] for item in inspect(connection).get_columns("copilot_sessions")
         }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.models import (
+    AccountDeletionRequest,
     AgentActionProposal,
     AgentAuditEvent,
     AgentSession,
@@ -46,6 +47,7 @@ from app.models import (
     TeamProjectPermission,
     TrainingJob,
     User,
+    UserCloudCredential,
     UserPreference,
     Workspace,
     WorkspaceInvite,
@@ -62,6 +64,7 @@ __all__ = [
     "AgentSession",
     "AgentToken",
     "AgentTurnTrace",
+    "AccountDeletionRequest",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",
@@ -100,6 +103,7 @@ __all__ = [
     "TeamProjectPermission",
     "TrainingJob",
     "User",
+    "UserCloudCredential",
     "UserPreference",
     "Workspace",
     "WorkspaceInvite",
