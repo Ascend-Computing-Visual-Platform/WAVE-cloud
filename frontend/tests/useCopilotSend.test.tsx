@@ -21,6 +21,13 @@ const session = {
   annotation_state: { verification: { verified: false, evidence: [{ reason: "persisted" }] } },
 };
 
+const sessionB = {
+  ...session,
+  id: "copilot-2",
+  graph_thread_id: "thread-2",
+  annotation_state: { mission: { goal: "第二个会话" } },
+};
+
 describe("useCopilotSend", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -64,10 +71,12 @@ describe("useCopilotSend", () => {
     });
     await waitFor(() => expect(emit).toBeDefined());
     act(() => emit?.({ type: "verification", verification: { verified: false, evidence: [{ reason: "live" }] } }));
+    act(() => emit?.({ type: "verification", verification: { verified: false, evidence: [{ reason: "live" }] } }));
     expect(result.current.annotationState?.verification?.evidence).toEqual([
       { reason: "persisted" },
-      { reason: "live" },
+      { reason: "live" }, { reason: "live" },
     ]);
+    expect(result.current.liveEvents).toHaveLength(2);
 
     act(() => result.current.cancel());
     expect(abort).toHaveBeenCalledOnce();
@@ -75,6 +84,35 @@ describe("useCopilotSend", () => {
     expect(result.current.annotationState?.verification?.evidence).toEqual([{ reason: "persisted" }]);
 
     await sending!;
+  });
+
+  it("clears stale state during new-chat and session switching, then replaces persisted state", async () => {
+    let resolveSecond: ((value: typeof sessionB) => void) | undefined;
+    api.getCopilotSession
+      .mockResolvedValueOnce(session)
+      .mockImplementationOnce(() => new Promise<typeof sessionB>((resolve) => { resolveSecond = resolve; }));
+    const { result, rerender } = renderHook<ReturnType<typeof useCopilotSend>, { id: string | null }>(
+      ({ id }: { id: string | null }) => useCopilotSend(id),
+      { initialProps: { id: "copilot-1" } },
+    );
+    await waitFor(() => expect(result.current.session?.id).toBe("copilot-1"));
+
+    rerender({ id: "copilot-2" });
+    expect(result.current.session).toBeNull();
+    expect(result.current.annotationState).toBeNull();
+    expect(result.current.liveEvents).toEqual([]);
+    expect(result.current.streamLog).toEqual([]);
+
+    act(() => { resolveSecond?.(sessionB); });
+    await waitFor(() => expect(result.current.annotationState?.mission?.goal).toBe("第二个会话"));
+    act(() => result.current.replaceSession(session));
+    expect(result.current.annotationState?.verification?.evidence).toEqual([{ reason: "persisted" }]);
+
+    rerender({ id: null });
+    expect(result.current.session).toBeNull();
+    expect(result.current.annotationState).toBeNull();
+    expect(result.current.liveEvents).toEqual([]);
+    expect(result.current.streamLog).toEqual([]);
   });
 
   it("passes stream context and refreshes after the stream completes", async () => {

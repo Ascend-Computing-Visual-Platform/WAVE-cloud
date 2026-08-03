@@ -32,10 +32,27 @@ export function useCopilotSend(initialSessionId?: string | null) {
   const cancelledTurnRef = useRef(false);
   const persistedAnnotationStateRef = useRef<CopilotAnnotationState | null>(null);
 
-  const setPersistedSession = useCallback((next: CopilotSessionDetail) => {
+  const replaceSession = useCallback((next: CopilotSessionDetail) => {
     persistedAnnotationStateRef.current = next.annotation_state ?? null;
     setSession(next);
     setAnnotationState(persistedAnnotationStateRef.current);
+    setError(undefined);
+  }, []);
+
+  const resetConversation = useCallback(() => {
+    abortRef.current?.();
+    abortRef.current = null;
+    finishStreamRef.current?.();
+    finishStreamRef.current = null;
+    cancelledTurnRef.current = false;
+    persistedAnnotationStateRef.current = null;
+    setSession(null);
+    setAnnotationState(null);
+    setLiveEvents([]);
+    setStreamLog([]);
+    setError(undefined);
+    setBusy(false);
+    setLoadingSession(false);
   }, []);
 
   const cancel = useCallback(() => {
@@ -51,17 +68,20 @@ export function useCopilotSend(initialSessionId?: string | null) {
 
   const refresh = useCallback(async (id: string) => {
     const next = await getCopilotSession(id);
-    setPersistedSession(next);
+    replaceSession(next);
     return next;
-  }, [setPersistedSession]);
+  }, [replaceSession]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- A new session identity is a security boundary for scoped annotation state.
+    resetConversation();
     if (!initialSessionId) return;
     let cancelled = false;
+    setLoadingSession(true);
     void (async () => {
       try {
         const next = await getCopilotSession(initialSessionId);
-        if (!cancelled) setPersistedSession(next);
+        if (!cancelled) replaceSession(next);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "加载会话失败");
       } finally {
@@ -71,14 +91,14 @@ export function useCopilotSend(initialSessionId?: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [initialSessionId, setPersistedSession]);
+  }, [initialSessionId, replaceSession, resetConversation]);
 
   const ensureSession = useCallback(async (goal?: string) => {
     if (session) return session;
     const next = await createCopilotSession(goal);
-    setPersistedSession(next);
+    replaceSession(next);
     return next;
-  }, [session, setPersistedSession]);
+  }, [session, replaceSession]);
 
   const appendUserMessage = useCallback((text: string) => {
     setSession((previous) => previous
@@ -94,10 +114,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
   }, []);
 
   const acceptEvent = useCallback((event: CopilotSseEvent) => {
-    setLiveEvents((previous) => {
-      const key = JSON.stringify(event);
-      return previous.some((item) => JSON.stringify(item) === key) ? previous : [...previous, event];
-    });
+    setLiveEvents((previous) => [...previous, event]);
     setStreamLog((previous) => [...previous, eventSummary(event)]);
     setAnnotationState((previous) => reduceCopilotEvent(previous, event));
   }, []);
@@ -168,7 +185,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
     cancelledTurnRef.current = false;
     try {
       const current = await createCopilotSession(trimmed);
-      setPersistedSession(current);
+      replaceSession(current);
       await streamTurn(current, trimmed);
       return current.id;
     } catch (e) {
@@ -177,11 +194,13 @@ export function useCopilotSend(initialSessionId?: string | null) {
     } finally {
       setBusy(false);
     }
-  }, [setPersistedSession, streamTurn]);
+  }, [replaceSession, streamTurn]);
 
   return {
     session,
-    setSession,
+    setSession: replaceSession,
+    replaceSession,
+    resetConversation,
     busy,
     error,
     setError,
