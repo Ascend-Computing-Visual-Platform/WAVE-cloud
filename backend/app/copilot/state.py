@@ -47,7 +47,7 @@ class CopilotGraphState(TypedDict, total=False):
     annotation_apply_result: ApplyResult | None
     annotation_verification: VerificationResult | None
     annotation_route: Literal[
-        "context", "readiness", "planner", "policy", "review", "apply", "verify", "coach"
+        "scope", "context", "readiness", "planner", "policy", "review", "apply", "verify", "coach"
     ] | None
     annotation_review_kind: Literal["approval", "clarification"] | None
     annotation_review_outcome: Literal[

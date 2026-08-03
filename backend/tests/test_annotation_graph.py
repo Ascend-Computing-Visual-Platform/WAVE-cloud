@@ -8,10 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.copilot.annotation.contracts import (
     AnnotationActionDraft,
+    AnnotationContextHint,
     AnnotationPlan,
     AnnotationScope,
 )
 from app.copilot.annotation.graph import MAX_ANNOTATION_STEPS, build_annotation_subgraph
+from app.copilot.context import CopilotRunContext, set_run_context
 from app.db_models import Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
 
 
@@ -79,6 +81,84 @@ def test_missing_annotation_scope_returns_clarification_without_pending_write(
     data = response.json()["data"]
     assert data["pending_action"] is None
     assert any(event["type"] == "clarification_required" for event in data["events"])
+
+
+def test_clarification_answer_resumes_annotation_context_in_same_thread(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, _dataset = _annotation_project(db, user)
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup",
+            reply="已补全项目范围。",
+            mission_update={},
+            proposed_actions=[],
+            navigation=None,
+        ),
+    )
+    created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
+    session_id = created.json()["data"]["id"]
+
+    interrupted = client.post(
+        f"/api/copilot/sessions/{session_id}/messages",
+        headers=auth_headers,
+        json={"content": "我要做安全帽检测"},
+    )
+    assert interrupted.status_code == 200
+    assert any(
+        event["type"] == "clarification_required"
+        for event in interrupted.json()["data"]["events"]
+    )
+
+    answered = client.post(
+        f"/api/copilot/sessions/{session_id}/messages",
+        headers=auth_headers,
+        json={"content": project.slug},
+    )
+
+    assert answered.status_code == 200
+    assert not any(
+        event["type"] == "approval_required"
+        for event in answered.json()["data"]["events"]
+    )
+    assert not any(
+        event["type"] == "tool" for event in answered.json()["data"]["events"]
+    )
+    persisted = client.get(
+        f"/api/copilot/sessions/{session_id}", headers=auth_headers
+    ).json()["data"]
+    assert persisted["annotation_state"]["mission"]["scope"]["project_slug"] == project.slug
+    assert persisted["annotation_state"]["scope"]["workspace_slug"] == workspace.slug
+
+
+def test_step_limit_routes_to_coach_with_recoverable_failure(
+    db: Session, auth_headers: dict[str, str]
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _annotation_project(db, user)
+    set_run_context(CopilotRunContext(db=db, user=user, session_id="step-limit"))
+
+    result = build_annotation_subgraph().invoke(
+        {
+            "goal": "检查标注任务",
+            "annotation_hint": AnnotationContextHint(
+                workspace_slug=workspace.slug,
+                project_slug=project.slug,
+                dataset_id=dataset.id,
+            ),
+            "annotation_step_count": MAX_ANNOTATION_STEPS - 1,
+            "events": [],
+        }
+    )
+
+    assert result["status"] == "failed"
+    assert result["error"] == "标注助手已达到本轮步骤上限，请补充更具体的范围后继续。"
+    assert result["annotation_step_count"] == MAX_ANNOTATION_STEPS + 1
 
 
 def test_read_only_annotation_guidance_completes_without_approval(
