@@ -196,12 +196,14 @@ export function ProjectTemplateBuilder({
   topTab,
   batchId,
   onSubmitConfigChange,
+  onCurrentImageChange,
 }: {
   workspaceSlug?: string;
   projectSlug?: string;
   topTab: TopTab;
   batchId?: string;
   onSubmitConfigChange?: (config: AnnotationSubmitConfig | null) => void;
+  onCurrentImageChange?: (imageId: string | undefined) => void;
 }) {
   const { t } = useTranslation("projects");
   const dataset = useProjectDataset(projectSlug);
@@ -388,6 +390,10 @@ export function ProjectTemplateBuilder({
     useUploadImages,
   ]);
 
+  useEffect(() => {
+    onCurrentImageChange?.(currentBatchImage?.id);
+  }, [currentBatchImage?.id, onCurrentImageChange]);
+
   const handleAnnotationsChange = useCallback(
     (results: LabelStudioPolygonResult[]) => {
       if (!currentBatchImage) return;
@@ -500,6 +506,7 @@ export function ProjectTemplateBuilder({
                   dataPanelCollapsed ? "h-full" : "xl:min-h-full",
                 )}
               >
+                <p className="px-3 pt-2 text-xs text-muted-foreground">模板 XML 辅助（不处理标注任务）</p>
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
                   <ProjectTemplateCodeEditor
                     value={templateXml}
