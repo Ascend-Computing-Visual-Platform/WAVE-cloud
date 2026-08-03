@@ -141,3 +141,88 @@ def test_second_user_cannot_approve_owned_session_action(
     )
 
     assert response.status_code == 404
+
+
+def test_clarification_response_resumes_without_dispatching_a_tool(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, _dataset = _project_scope(db, user)
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup",
+            reply="已补全项目范围。",
+            mission_update={},
+            proposed_actions=[],
+            navigation=None,
+        ),
+    )
+    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    interrupted = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json={"content": "我要做安全帽检测"},
+    ).json()["data"]
+
+    pending = interrupted["pending_action"]
+    assert pending is not None
+    assert pending["review_kind"] == "clarification"
+    assert pending["question"]
+
+    resumed = client.post(
+        f"/api/copilot/sessions/{session['id']}/approve",
+        headers=auth_headers,
+        json={"action_id": pending["id"], "response": project.slug},
+    )
+
+    assert resumed.status_code == 200, resumed.text
+    data = resumed.json()["data"]
+    assert data["status"] == "completed"
+    assert not any(event["type"] == "tool" for event in data["events"])
+    persisted = data["session"]
+    assert any(
+        message["role"] == "user" and message["content"]["text"] == project.slug
+        for message in persisted["messages"]
+    )
+    assert persisted["annotation_state"]["scope"]["workspace_slug"] == workspace.slug
+
+
+def test_annotation_rejection_stays_active_and_persists_coach_output(
+    client: TestClient, auth_headers: dict[str, str], db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _project_scope(db, user)
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup", reply="可以先检查模板。", mission_update={},
+            proposed_actions=[AnnotationActionDraft(
+                action_type="update_annotation_template",
+                arguments={"project_id": project.id, "template": "<View><Old/></View>"},
+                before={}, after={}, requires_approval=True,
+                scope=AnnotationScope(workspace_id=workspace.id, project_id=project.id,
+                    project_slug=project.slug, dataset_id=dataset.id),
+            )], navigation=None,
+        ),
+    )
+    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    proposed = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages", headers=auth_headers,
+        json={"content": "更新标注模板", "context": {"workspace_slug": workspace.slug,
+              "project_slug": project.slug, "dataset_id": dataset.id}},
+    ).json()["data"]
+    assert proposed.get("pending_action"), proposed
+    response = client.post(
+        f"/api/copilot/sessions/{session['id']}/approve", headers=auth_headers,
+        json={"action_id": proposed["pending_action"]["id"], "approved": False},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["status"] == "active"
+    assert data["session"]["status"] == "active"
+    assert any(message["role"] == "assistant" for message in data["session"]["messages"])

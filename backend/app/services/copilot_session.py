@@ -206,6 +206,34 @@ def create_annotation_pending_action(
     )
 
 
+def create_annotation_clarification_pending_action(
+    db: Session,
+    session_id: str,
+    question: str,
+    expected_answer_field: str | None,
+) -> CopilotPendingAction:
+    return create_pending_action(
+        db,
+        session_id,
+        "annotation:clarification",
+        {
+            "review_kind": "clarification",
+            "question": question,
+            "expected_answer_field": expected_answer_field,
+        },
+        "low",
+        question,
+    )
+
+
+def pending_review_kind(pending: CopilotPendingAction) -> str | None:
+    try:
+        value = json.loads(pending.arguments_json)
+    except json.JSONDecodeError:
+        return None
+    return value.get("review_kind") if isinstance(value, dict) else None
+
+
 def add_message(
     db: Session,
     session_id: str,
