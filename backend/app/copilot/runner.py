@@ -438,9 +438,10 @@ def run_message_turn(
         collected,
         content,
         event_cursor=event_cursor,
-        # Annotation nodes already emitted these current-turn events through
-        # the callback. Legacy graph turns still merge their result events.
-        merge_result_events=result.get("annotation_capsule") is None,
+        # The parser sets intent_type for this invoke. Annotation nodes already
+        # emitted their current-turn events through the callback; all other
+        # turns still merge their result events.
+        merge_result_events=result.get("intent_type") != "annotation",
     )
 
 

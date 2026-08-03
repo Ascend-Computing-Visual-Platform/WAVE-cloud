@@ -228,7 +228,9 @@ def test_completed_annotation_root_turn_persists_current_events_once(
             navigation=None,
         ),
     )
-    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    session = client.post(
+        "/api/copilot/sessions", headers=auth_headers, json={}
+    ).json()["data"]
     prior_turn = client.post(
         f"/api/copilot/sessions/{session['id']}/messages",
         headers=auth_headers,
@@ -269,6 +271,71 @@ def test_completed_annotation_root_turn_persists_current_events_once(
     ).json()["data"]
     assistant_events = persisted["messages"][-1]["content"]["events"]
     assert assistant_events == [event for event in events if event["type"] != "done"]
+
+
+@pytest.mark.parametrize(
+    ("follow_up", "expected_counts"),
+    [
+        ("你好", {"plan": 1, "message": 1}),
+        ("列出我的工作流", {"plan": 2, "tool": 1}),
+    ],
+)
+def test_non_annotation_follow_up_after_annotation_keeps_current_events_once(
+    follow_up: str,
+    expected_counts: dict[str, int],
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _annotation_project(db, user)
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup",
+            reply="请检查当前标注范围。",
+            mission_update={},
+            proposed_actions=[],
+            navigation=None,
+        ),
+    )
+    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    annotation = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json={
+            "content": "检查标注范围",
+            "context": {
+                "workspace_slug": workspace.slug,
+                "project_slug": project.slug,
+                "dataset_id": dataset.id,
+            },
+        },
+    )
+    assert annotation.status_code == 200
+    assert annotation.json()["data"]["status"] == "completed"
+
+    response = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json={"content": follow_up},
+    )
+
+    assert response.status_code == 200
+    events = response.json()["data"]["events"]
+    for event_type, count in expected_counts.items():
+        assert sum(event["type"] == event_type for event in events) == count
+    assert not any(
+        event["type"] in {"context", "mission", "verification"}
+        for event in events
+    )
+    persisted = client.get(
+        f"/api/copilot/sessions/{session['id']}", headers=auth_headers
+    ).json()["data"]
+    assert persisted["messages"][-1]["content"]["events"] == [
+        event for event in events if event["type"] != "done"
+    ]
 
 
 def test_enabled_write_proposal_applies_and_verifies_after_resume(
