@@ -8,6 +8,8 @@ WAVE-cloud 已有 `/health`、JWT 用户鉴权、owner/workspace/project/dataset
 
 当前仍为 `BLOCKED_BY_BACKEND`：没有可确认的正式域名、公网 HTTPS/证书链、生产数据库/对象存储、审核账号、持续服务时段、真实可用推理模型、生产日志/备份删除验收和外网 Phone 测试。
 
+2026-08-03 在锁定依赖上运行 `npm audit --omit=dev --json`，结果为 10 项 production 依赖公告：8 high、2 moderate、0 critical。直接依赖涉及 `@antv/g2plot`（high）、`axios`（high）和 `react-router-dom`（moderate），其余为传递依赖。`@antv/g2plot` 的 npm 自动建议包含可能破坏兼容性的降级，未自动执行 `audit fix --force`。在正式部署前必须逐项核对公告可达性、升级/替换并重新运行前端测试与构建，或由安全负责人形成有期限的风险接受；当前不得称为生产安全验收通过。
+
 ## 外部审核门禁
 
 首次部署此分支前，必须在备份和回滚方案就绪后运行 `python -m alembic upgrade head`，确认 head 为 `0a1b2c3d4e5f`，再启动接收删除申请的 API。数据库迁移成功不等于删除人工流程已闭环。
@@ -27,6 +29,7 @@ WAVE-cloud 已有 `/health`、JWT 用户鉴权、owner/workspace/project/dataset
 | 数据删除 | 新申请 API；即时删除默认关闭 | 人工受理角色、SLA、资源权属、对象存储、备份、法定保留与通知流程 |
 | 日志 | 客户端不发送敏感日志；后端路径多 | 生产集中日志扫描 Token/密码/帧/完整响应，访问控制与保留期确认 |
 | 可用性 | 单 worker 模板 | 审核期间值守、告警、维护窗口、超时和上传并发验收 |
+| 依赖安全 | production audit 为 8 high、2 moderate | 修复/替换或书面风险接受；复跑 audit、235 个前端测试与 production build |
 
 ## 真实性边界
 
