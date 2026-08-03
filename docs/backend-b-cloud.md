@@ -11,9 +11,7 @@
 | 华为 BSS 钱包 | 已实现 | 查询现金、代金券、保证金、信用额度和欠款 |
 | ModelArts 真实训练 | 已实现 | compute Provider 路径完成 create、status/log、stop 和 OBS artifact 真实验收 |
 | `/deploy/cloud/modelarts/*` | 预览契约 | 仍返回 readiness/payload preview；不是上述真实 Provider 路径 |
-| 用户 OBS 凭证 | 已实现 | 按用户 Fernet 加密保存，支持保存前真实桶访问校验，不回显 AK/SK |
-| CCE 集群验收 | 已实现 | 配置检查、SDK-HMAC 签名集群查询和安全状态响应 |
-| OBS 临时访问 | 未实现 | 已移除伪 STS 返回；接入 IAM agency 前不会向客户端下发 Token 或长期 AK/SK |
+| OBS 临时访问 | 部分实现 | 调用 IAM token，但返回的 AK/SK 是脱敏值；proxy 回退需单独验收，不能当成完整客户端 STS |
 | SWR | 部分实现 | 有 image 配置/元数据；镜像构建、推送、签名和版本治理未闭环 |
 | FunctionGraph | 部分实现 | 有 readiness/trigger contract；不等同于完整生产触发链路 |
 | 云 artifact 回写 | 已实现 | ModelArts 训练产物可从 OBS 关联回任务；生产级恢复/完整性仍需加固 |
@@ -23,9 +21,6 @@
 | 路径 | 用途 |
 |---|---|
 | `backend/app/services/obs.py` | OBS URL、上传、列表和预签名 |
-| `backend/app/services/user_cloud_credentials.py` | 用户凭证加密、读取和删除 |
-| `backend/app/services/huawei_cce.py` | CCE 配置检查、签名请求和集群验收 |
-| `backend/app/routers/cloud_credentials.py` | OBS 凭证与 CCE/OBS 验收 API |
 | `backend/app/storage_local.py` | 本地文件回退和路径安全 |
 | `backend/app/services/compute_providers/huawei_modelarts.py` | ModelArts 真实请求和生命周期 |
 | `backend/app/services/compute_providers/provider_registry.py` | compute Provider submit/status/stop |
@@ -76,9 +71,9 @@ POST /api/deploy/cloud/sts
 POST /api/v1/deploy/cloud/sts
 ```
 
-端点只返回 Job 对象前缀、TTL 和允许动作契约。OBS 未配置时返回本地存储模式；OBS 已配置但 IAM agency 适配器未接入时返回 `501`。它不会返回 IAM Token、长期 AK/SK 或不可用的掩码凭证。
+端点为 Job 构造对象前缀、TTL 和允许动作，并尝试调用华为 IAM token API。但当前返回的 `access_key_id` / `secret_access_key` 是脱敏值，而不是客户端可直接签名 OBS 请求的临时 AK/SK；失败回退为服务端 proxy 信息。
 
-路径级 OBS STS 的关闭标准：
+因此当前准确表述是“存在 IAM/代理契约”，不是“已签发路径级 OBS STS”。关闭标准：
 
 1. 使用 IAM agency/STS 获得真正的短期 AK/SK/security token；
 2. policy 只允许目标 workspace/job 前缀和必要动作；
@@ -87,14 +82,6 @@ POST /api/v1/deploy/cloud/sts
 5. 若保留 proxy 模式，上传路由、大小限制和权限需端到端验收。
 
 不得把长期 `HW_AK` / `HW_SK` 下发给浏览器、Training Agent 或 Executor。
-
-## CCE / OBS 真实验收
-
-```powershell
-.\backend\.venv\Scripts\python.exe scripts\verify_huawei_cloud.py --require-live
-```
-
-完整配置、API 和验收标准见 [huawei-cloud-live-acceptance.md](huawei-cloud-live-acceptance.md)。
 
 ## ModelArts 真实链路
 
