@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.models import (
+    AccountDeletionRequest,
     AgentActionProposal,
     AgentAuditEvent,
     AgentSession,
@@ -63,6 +64,7 @@ __all__ = [
     "AgentSession",
     "AgentToken",
     "AgentTurnTrace",
+    "AccountDeletionRequest",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",

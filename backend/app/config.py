@@ -195,6 +195,7 @@ class Settings(BaseSettings):
     # local demos never create billable resources by accident.
     wave_compute_provider_mode: str = "simulation"
     compute_mock_grant_enabled: bool = False
+    account_immediate_delete_enabled: bool = False
     autodl_api_base: str = "https://api.autodl.com"
     autodl_enable_real_create: bool = False
     autodl_smoke_training: bool = False

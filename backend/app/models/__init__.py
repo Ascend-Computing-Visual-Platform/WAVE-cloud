@@ -34,7 +34,7 @@ from app.models.project import (
 from app.models.resource_file import ResourceFile
 from app.models.system import SystemLog, UserPreference
 from app.models.team import Team, TeamMember, TeamProjectPermission
-from app.models.user import OAuthAccount, OAuthLoginFlow, User
+from app.models.user import AccountDeletionRequest, OAuthAccount, OAuthLoginFlow, User
 from app.models.vela import AgentAuditEvent, AgentToken, AgentTurnTrace
 from app.models.workflow import SavedWorkflow
 from app.models.workspace import (
@@ -55,6 +55,7 @@ __all__ = [
     "AgentSession",
     "AgentToken",
     "AgentTurnTrace",
+    "AccountDeletionRequest",
     "AnnotationTask",
     "BillingAccount",
     "BillingLedger",
