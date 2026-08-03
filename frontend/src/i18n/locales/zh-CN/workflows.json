@@ -324,6 +324,11 @@
       "inpaintDescription": "描述修复区域的提示。",
       "textPromptGeneration": "图像生成的文本提示。",
       "optionalReferenceImage": "可选的参考图像。"
+    },
+    "tags": {
+      "popular": "热门",
+      "gpu": "GPU",
+      "inDevelopment": "开发中"
     }
   },
   "tips": {
@@ -469,5 +474,6 @@
     "body": "确定要放弃未保存的更改吗？此操作无法撤销，自上次保存以来的所有修改将永久丢失。",
     "keepEditing": "继续编辑",
     "discard": "放弃更改"
-  }
+  },
+  "loadFailed": "加载失败"
 }

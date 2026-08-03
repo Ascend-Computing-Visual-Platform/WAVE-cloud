@@ -12,9 +12,11 @@ import {
 import { getWorkspace } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -24,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { settingsPageClass } from "./planBillingConstants";
+import { settingsCardClass, settingsPageClass } from "./planBillingConstants";
 
 const DEFAULT_SCOPES: AgentTokenScope[] = [
   "agent:read",
@@ -41,6 +43,19 @@ const SCOPE_LABELS: Record<AgentTokenScope, string> = {
   "deployment:create": "创建部署提案",
 };
 
+/** 只读作用域 */
+const READ_SCOPES: AgentTokenScope[] = [
+  "agent:read",
+  "training:read",
+  "deployment:read",
+];
+
+/** 创建类作用域：依赖 agent:write（选中时自动勾选 agent:write） */
+const CREATE_SCOPES: AgentTokenScope[] = [
+  "training:create",
+  "deployment:create",
+];
+
 function formatDate(value?: string | null, empty = "永久"): string {
   if (!value) return empty;
   return new Date(value).toLocaleString("zh-CN", {
@@ -56,6 +71,41 @@ function copy(text: string, success: string) {
   void navigator.clipboard.writeText(text).then(
     () => toast.success(success),
     () => toast.error("复制失败"),
+  );
+}
+
+function ScopeCheckbox({
+  scope,
+  indent,
+  checked,
+  onToggle,
+}: {
+  scope: AgentTokenScope;
+  indent?: boolean;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <label
+      htmlFor={`wave-agent-scope-${scope}`}
+      className={`flex cursor-pointer items-start gap-2 rounded-lg p-3 transition-colors hover:bg-[var(--state-hover)]${indent ? " pl-8" : ""}`}
+    >
+      <Checkbox
+        id={`wave-agent-scope-${scope}`}
+        aria-label={`${scope}：${SCOPE_LABELS[scope]}`}
+        className="mt-0.5"
+        checked={checked}
+        onCheckedChange={onToggle}
+      />
+      <span>
+        <span className="block font-mono text-xs text-foreground">
+          {scope}
+        </span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {SCOPE_LABELS[scope]}
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -208,7 +258,7 @@ export function WorkspaceApiKeysTab() {
       <section
         id="mcp-connect"
         aria-labelledby="mcp-connect-title"
-        className="scroll-mt-6 rounded-xl border border-primary/20 bg-primary/[0.035] p-5"
+        className="scroll-mt-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -230,7 +280,8 @@ export function WorkspaceApiKeysTab() {
           </Chip>
         </div>
 
-        <ol className="mt-5 grid gap-3 md:grid-cols-3">
+        <div className="mt-6 flex flex-col gap-4">
+        <ol className="grid gap-4 md:grid-cols-3">
           {[
             ["1", "创建 Token", "下方创建一个最小权限 Token，并立即安全保存。"],
             ["2", "安装客户端", "在 Codex 中添加本地 Marketplace 并选择 WAVE Agent。"],
@@ -242,7 +293,7 @@ export function WorkspaceApiKeysTab() {
           ].map(([step, title, description]) => (
             <li
               key={step}
-              className="rounded-lg border border-border bg-background p-4"
+              className={settingsCardClass}
             >
               <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                 {step}
@@ -257,8 +308,8 @@ export function WorkspaceApiKeysTab() {
           ))}
         </ol>
 
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          <div className="rounded-lg border border-border bg-background p-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className={settingsCardClass}>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium text-muted-foreground">MCP 地址</p>
               <Button
@@ -274,7 +325,7 @@ export function WorkspaceApiKeysTab() {
               {mcpUrl}
             </code>
           </div>
-          <div className="rounded-lg border border-border bg-background p-4">
+          <div className={settingsCardClass}>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium text-muted-foreground">
                 Codex 安装
@@ -300,7 +351,7 @@ export function WorkspaceApiKeysTab() {
           </div>
         </div>
 
-        <div className="mt-3 rounded-lg border border-border bg-background p-4">
+        <div className={settingsCardClass}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
@@ -325,10 +376,11 @@ export function WorkspaceApiKeysTab() {
             {tokenEnvTemplate}
           </pre>
         </div>
+        </div>
 
         <a
           href="#create-agent-token"
-          className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-6 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           创建接入 Token
         </a>
@@ -369,7 +421,7 @@ export function WorkspaceApiKeysTab() {
 
       <section
         id="create-agent-token"
-        className="mt-6 scroll-mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5"
+        className={`mt-6 scroll-mt-6 ${settingsCardClass}`}
       >
         <h3 className="text-sm font-semibold text-foreground">创建新 Token</h3>
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_180px]">
@@ -387,54 +439,69 @@ export function WorkspaceApiKeysTab() {
               onChange={(event) => setLabel(event.target.value)}
             />
           </label>
-          <label className="text-xs text-muted-foreground">
-            有效期
-            <select
+          <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+            <span>有效期</span>
+            <M3Select
               aria-label="Token 有效期"
-              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
-              value={expiresInDays ?? 0}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                setExpiresInDays(value === 0 ? null : value);
+              className="h-10"
+              value={String(expiresInDays ?? 0)}
+              onValueChange={(value) => {
+                const n = Number(value);
+                setExpiresInDays(n === 0 ? null : n);
               }}
-            >
-              <option value={7}>7 天</option>
-              <option value={30}>30 天</option>
-              <option value={90}>90 天</option>
-              <option value={365}>365 天</option>
-              <option value={0}>不过期</option>
-            </select>
-          </label>
+              options={[
+                { value: "7", label: "7 天" },
+                { value: "30", label: "30 天" },
+                { value: "90", label: "90 天" },
+                { value: "365", label: "365 天" },
+                { value: "0", label: "不过期" },
+              ]}
+            />
+          </div>
         </div>
         <fieldset className="mt-4">
           <legend className="text-xs font-medium text-muted-foreground">
             最小权限作用域
           </legend>
-          <div className="mt-2 grid gap-2 md:grid-cols-2">
-            {AGENT_TOKEN_SCOPES.map((scope) => (
-              <label
-                key={scope}
-                htmlFor={`wave-agent-scope-${scope}`}
-                className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-background p-3"
-              >
-                <input
-                  id={`wave-agent-scope-${scope}`}
-                  type="checkbox"
-                  aria-label={`${scope}：${SCOPE_LABELS[scope]}`}
-                  className="mt-0.5"
-                  checked={scopes.includes(scope)}
-                  onChange={() => toggleScope(scope)}
+          <div className="mt-2 flex flex-col gap-3">
+            <div>
+              <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                只读
+              </p>
+              <div className="grid gap-1 md:grid-cols-2">
+                {READ_SCOPES.map((scope) => (
+                  <ScopeCheckbox
+                    key={scope}
+                    scope={scope}
+                    checked={scopes.includes(scope)}
+                    onToggle={() => toggleScope(scope)}
+                  />
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                创建操作 · 依赖 agent:write
+              </p>
+              <div className="flex flex-col gap-1">
+                <ScopeCheckbox
+                  scope="agent:write"
+                  checked={scopes.includes("agent:write")}
+                  onToggle={() => toggleScope("agent:write")}
                 />
-                <span>
-                  <span className="block font-mono text-xs text-foreground">
-                    {scope}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {SCOPE_LABELS[scope]}
-                  </span>
-                </span>
-              </label>
-            ))}
+                <div className="grid gap-1 pl-8 md:grid-cols-2">
+                  {CREATE_SCOPES.map((scope) => (
+                    <ScopeCheckbox
+                      key={scope}
+                      scope={scope}
+                      indent
+                      checked={scopes.includes(scope)}
+                      onToggle={() => toggleScope(scope)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </fieldset>
         <Button
@@ -449,9 +516,9 @@ export function WorkspaceApiKeysTab() {
 
       <section className="mt-6">
         <h3 className="text-sm font-semibold text-foreground">现有 Token</h3>
-        <div className="mt-3 overflow-hidden rounded-xl border border-border">
+        <div className="mt-3 overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-[var(--surface-container-high)]">
               <TableRow>
                 <TableHead>名称与前缀</TableHead>
                 <TableHead>作用域</TableHead>
@@ -547,7 +614,7 @@ export function WorkspaceApiKeysTab() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border border-border bg-[var(--surface-container)] p-5">
+      <section className={`mt-6 ${settingsCardClass}`}>
         <h3 className="text-sm font-semibold text-foreground">安全边界</h3>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           MCP 与内置 Agent 使用同一套 Skills、权限和 Tool Gateway。外部

@@ -389,7 +389,7 @@ export function ProjectTemplateBuilder({
           aria-hidden={topTab !== "gallery"}
         >
           <div className={pe.iconFrame}>
-            <i className="far fa-grid-2" aria-hidden />
+            <i className="far fa-table-cells" aria-hidden />
           </div>
           <p className="text-base font-medium text-foreground">{t("template.galleryComingSoon")}</p>
           <p className="max-w-md text-sm text-muted-foreground">

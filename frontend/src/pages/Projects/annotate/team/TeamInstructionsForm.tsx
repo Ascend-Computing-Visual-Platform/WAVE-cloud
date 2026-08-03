@@ -1,8 +1,11 @@
+import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import MDEditor from "@uiw/react-md-editor";
 import "@uiw/react-md-editor/markdown-editor.css";
 import { Button } from "@/components/ui/button";
 import { useEditorColorMode } from "./useEditorColorMode";
+
+// 懒加载：MDEditor 整包（codemirror + remark + dompurify）约 1MB，仅打开编辑器时下载
+const MDEditor = lazy(() => import("@uiw/react-md-editor"));
 
 export function TeamInstructionsForm({
   draft,
@@ -38,13 +41,15 @@ export function TeamInstructionsForm({
       </div>
       <p className="text-sm text-muted-foreground">{t("teamPanel.instructionsDescFull")}</p>
       <div className="editAnnotationInstructions" data-color-mode={colorMode}>
-        <MDEditor
-          value={draft}
-          onChange={(value) => onDraftChange(value ?? "")}
-          height={200}
-          preview="edit"
-          visibleDragbar={false}
-        />
+        <Suspense fallback={<div className="h-[200px] animate-pulse rounded bg-muted" />}>
+          <MDEditor
+            value={draft}
+            onChange={(value) => onDraftChange(value ?? "")}
+            height={200}
+            preview="edit"
+            visibleDragbar={false}
+          />
+        </Suspense>
       </div>
       <Button type="button" size="sm" className="w-full shadow-none sm:w-auto" onClick={onSave}>
         {t("teamPanel.saveInstructionsBtn")}

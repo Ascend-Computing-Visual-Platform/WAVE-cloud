@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
 function sameDay(a: Date, b: Date) {
   return (
@@ -29,6 +28,7 @@ export function Calendar({
   minDate?: Date;
   maxDate?: Date;
 }) {
+  const { t } = useTranslation("common");
   const [view, setView] = useState(() => selected ?? new Date());
 
   const { year, month, cells } = useMemo(() => {
@@ -50,26 +50,26 @@ export function Calendar({
           type="button"
           size="icon-sm"
           variant="ghost"
-          aria-label="上个月"
+          aria-label={t("calendar.prevMonth")}
           onClick={() => setView(new Date(year, month - 1, 1))}
         >
           <i className="far fa-chevron-left" aria-hidden />
         </Button>
         <span className="text-sm font-medium text-foreground">
-          {year} 年 {month + 1} 月
+          {t("calendar.yearMonth", { year, month: month + 1 })}
         </span>
         <Button
           type="button"
           size="icon-sm"
           variant="ghost"
-          aria-label="下个月"
+          aria-label={t("calendar.nextMonth")}
           onClick={() => setView(new Date(year, month + 1, 1))}
         >
           <i className="far fa-chevron-right" aria-hidden />
         </Button>
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center text-xs text-muted-foreground">
-        {WEEKDAYS.map((w) => (
+        {(t("calendar.weekdays", { returnObjects: true }) as string[]).map((w: string) => (
           <span key={w} className="py-1">
             {w}
           </span>

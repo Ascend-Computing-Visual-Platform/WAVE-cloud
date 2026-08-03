@@ -104,7 +104,7 @@ function ImagePanel({
   if (imgLoading) {
     return (
       <div className="flex h-full min-h-[200px] items-center justify-center">
-        <i className="far fa-spinner-third fa-spin text-2xl text-muted-foreground/60" />
+        <i className="far fa-spinner fa-spin text-2xl text-muted-foreground/60" />
       </div>
     );
   }
@@ -450,7 +450,7 @@ export function DatasetAnalyticsView({
         <div className="flex flex-row flex-wrap gap-3">
           <StatCard title={t("analytics.numberOfImages")} value={data.imageCount}>
             <StatRow icon="far fa-circle-check text-green-500" text={`${data.missingAnnotations} ${t("analytics.missingAnnotations")}`} />
-            <StatRow icon="far fa-empty-set" text={`${data.nullExamples} ${t("analytics.nullExamples")}`} warning={data.nullExamples > 60} />
+            <StatRow icon="far fa-ban" text={`${data.nullExamples} ${t("analytics.nullExamples")}`} warning={data.nullExamples > 60} />
           </StatCard>
           <StatCard title={t("analytics.numberOfAnnotations")} value={data.annotationCount}>
             <StatRow icon="far fa-vector-square" text={`${data.avgAnnotationsPerImage.toFixed(1)} ${t("analytics.perImage")}`} />
@@ -461,7 +461,7 @@ export function DatasetAnalyticsView({
             <StatRow icon="far fa-search-plus" text={`${t("analytics.to")} ${data.maxImageSizeMP.toFixed(2)} mp`} />
           </StatCard>
           <StatCard title={t("analytics.medianImageRatio")} value={`${data.medianWidth}x${data.medianHeight}`}>
-            <StatRow icon="far fa-compress-wide" text={t(String(`analytics.${data.medianRatio}`))} />
+            <StatRow icon="far fa-expand" text={t(String(`analytics.${data.medianRatio}`))} />
           </StatCard>
         </div>
 
@@ -471,7 +471,7 @@ export function DatasetAnalyticsView({
             <Button variant="outline" size="sm" onClick={() => {
               if (projectSlug) { void navigate(buildProjectSegmentHref(projectSlug, "versions")); }
             }}>
-              <i className="far fa-balance-scale-right" />
+              <i className="far fa-scale-balanced" />
               {t("analytics.rebalanceSplits")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => downloadCsv(data.classes)}>
@@ -650,7 +650,7 @@ export function DatasetAnalyticsView({
                 ) : (
                   <div className="flex items-center justify-center" style={{ height: 500 }}>
                     <div className="flex flex-col items-center justify-center gap-4">
-                      <i className="fa-light fa-grid-2 text-4xl text-tertiary" />
+                      <i className="far fa-table-cells text-4xl text-tertiary" />
                       <p className="m-0 max-w-sm text-center text-sm text-tertiary">{t("analytics.noAnnotationData")}</p>
                     </div>
                   </div>
@@ -679,13 +679,6 @@ export function DatasetAnalyticsView({
                   <div className="h-5 w-full rounded-lg border-1 border-white/[0.06] mb-3" style={{ background: "linear-gradient(90deg, #ffffff 0%, #add8e6 25%, #3084ce 50%, #ff7f0e 75%, #d62728 100%)" }} />
                   <div className="flex items-center gap-2 mb-2">
                     <M3Select value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} options={[{ value: "25", label: "25 x 25" }, { value: "50", label: "50 x 50" }, { value: "100", label: "100 x 100" }]} />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button className="toggle custom-toggle-class" id="headlessui-switch-:r4m:" role="switch" type="button" tabIndex={0} aria-checked="false" data-headlessui-state="">
-                      <span className="sr-only">{t("analytics.showBoxes")}</span>
-                      <span aria-hidden="true" className="switch" />
-                    </button>
-                    <p className="!m-0 text-xs text-secondary">{t("analytics.showBoxes")}</p>
                   </div>
                 </div>
               )}

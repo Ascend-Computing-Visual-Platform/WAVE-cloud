@@ -107,7 +107,7 @@ export function ChatPanel({
           aria-label={tc("feedback")}
           onClick={openProductFeedback}
         >
-          <i className="far fa-comment-smile" aria-hidden />
+          <i className="far fa-face-smile" aria-hidden />
           <span>{tc("feedback")}</span>
         </Button>
       </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Heatmap } from "@antv/g2plot";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,7 @@ export function HeatmapChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<Heatmap | null>(null);
   const [brush, setBrush] = useState<BrushState | null>(null);
+  const { t } = useTranslation("projects");
 
   // ── G2Plot Heatmap ──
   useEffect(() => {
@@ -223,7 +225,7 @@ export function HeatmapChart({
         )}
         style={{ height }}
       >
-        暂无标注分布数据
+        {t("charts.noAnnotationData")}
       </div>
     );
   }
@@ -249,7 +251,7 @@ export function HeatmapChart({
       style={{ position: "relative", height, width: "100%" }}
       className={cn(className)}
       role="application"
-      aria-label="标注热力图"
+      aria-label={t("charts.heatmapAria")}
       onMouseDown={onBrushSelect ? handleMouseDown : undefined}
       onMouseMove={onBrushSelect ? handleMouseMove : undefined}
       onMouseUp={onBrushSelect ? handleMouseUp : undefined}

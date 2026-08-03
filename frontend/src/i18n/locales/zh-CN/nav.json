@@ -27,5 +27,9 @@
   "home": {
     "tryPublicModels": "试用公开模型",
     "useOwnData": "使用自有数据"
-  }
+  },
+  "placeholder": "输入消息…",
+  "chatMessage": "聊天消息",
+  "sendMessage": "发送消息",
+  "stopGenerating": "停止生成"
 }

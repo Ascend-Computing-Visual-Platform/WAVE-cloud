@@ -84,54 +84,52 @@ export function WorkspaceUsageTab() {
           )}
         </section>
 
-        <div>
+        <div className="flex flex-col gap-4">
           <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{t("usageCreditsMonthly")}</span>
-                  <span className="font-medium text-foreground">{used} / {limit}</span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-container-high)]">
-                  <div
-                    className="h-full rounded-full bg-[var(--color-brand)] transition-all duration-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                {usage?.reset_label && (
-                  <p className="text-xs text-muted-foreground">{usage.reset_label}</p>
-                )}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">{t("usageCreditsMonthly")}</span>
+                <span className="font-medium text-foreground">{used} / {limit}</span>
               </div>
-
-              <div className="mt-4 overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--divider)] bg-[var(--surface-container)]">
-                      <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCategory")}</th>
-                      <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageUsage")}</th>
-                      <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCredits")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {breakdownRows.map((row) => (
-                      <tr key={row.label} className="border-b border-[var(--divider)] last:border-0">
-                        <td className="px-4 py-2.5 text-foreground">{row.label}</td>
-                        <td className="px-4 py-2.5 text-muted-foreground">{row.usage}</td>
-                        <td className="px-4 py-2.5 font-mono text-foreground">{row.credits}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-container-high)]">
+                <div
+                  className="h-full rounded-full bg-[var(--color-brand)] transition-all duration-500"
+                  style={{ width: `${pct}%` }}
+                />
               </div>
-
-              <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" asChild>
-                <Link to="/workspace-settings/plan">
-                  <i className="far fa-credit-card" aria-hidden />
-                  {t("usageManagePlan")}
-                </Link>
-              </Button>
+              {usage?.reset_label && (
+                <p className="text-xs text-muted-foreground">{usage.reset_label}</p>
+              )}
             </div>
           </div>
+
+          <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--divider)]">
+                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCategory")}</th>
+                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageUsage")}</th>
+                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCredits")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {breakdownRows.map((row) => (
+                  <tr key={row.label} className="border-b border-[var(--divider)] last:border-0">
+                    <td className="px-4 py-2.5 text-foreground">{row.label}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">{row.usage}</td>
+                    <td className="px-4 py-2.5 font-mono text-foreground">{row.credits}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" asChild>
+            <Link to="/workspace-settings/plan">
+              <i className="far fa-credit-card" aria-hidden />
+              {t("usageManagePlan")}
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

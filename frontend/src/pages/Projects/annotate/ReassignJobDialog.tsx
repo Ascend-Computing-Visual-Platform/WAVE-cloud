@@ -164,22 +164,11 @@ export function ReassignJobDialog({
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
-        showCloseButton={false}
         aria-describedby={undefined}
         className="m3-reassign-dialog flex w-full flex-col gap-0 p-0 sm:max-w-md"
       >
-        <div className="flex items-center justify-between border-b px-6 py-4">
+        <div className="flex items-center border-b px-6 py-4 pr-12">
           <SheetTitle className="text-lg font-semibold">{t("annotateBoard.reassignDialog.title")}</SheetTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full shadow-none"
-            aria-label={t("annotateBoard.reassignDialog.close")}
-            onClick={() => handleOpenChange(false)}
-          >
-            <i className="fal fa-times" aria-hidden />
-          </Button>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4">

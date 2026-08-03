@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { getMe } from "@/api/auth";
+import {
+  deleteObsStorageConfiguration,
+  getObsStorageConfiguration,
+  saveObsStorageConfiguration,
+} from "@/api/storage";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getSessionUsername } from "@/lib/sessionUser";
@@ -38,6 +44,12 @@ export function AccountLoginTab() {
   const provider = authProviderLabel();
   const [changeEmailOpen, setChangeEmailOpen] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [obsLoading, setObsLoading] = useState(true);
+  const [obsConfigured, setObsConfigured] = useState(false);
+  const [obsUrl, setObsUrl] = useState("");
+  const [obsAccessKey, setObsAccessKey] = useState("");
+  const [obsSecretKey, setObsSecretKey] = useState("");
+  const [obsSaving, setObsSaving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +74,67 @@ export function AccountLoginTab() {
       cancelled = true;
     };
   }, []);
+
+
+  useEffect(() => {
+    let cancelled = false;
+    void getObsStorageConfiguration()
+      .then((configuration) => {
+        if (cancelled) return;
+        setObsConfigured(configuration.configured);
+        setObsUrl(configuration.obs_url ?? "");
+      })
+      .catch(() => {
+        if (!cancelled) toast.error(t("obsStorageLoadFailed"));
+      })
+      .finally(() => {
+        if (!cancelled) setObsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  async function saveObsStorage() {
+    if (!obsUrl.trim() || !obsAccessKey.trim() || !obsSecretKey.trim()) {
+      toast.error(t("obsStorageFieldsRequired"));
+      return;
+    }
+    setObsSaving(true);
+    try {
+      const configuration = await saveObsStorageConfiguration({
+        obs_url: obsUrl.trim(),
+        access_key: obsAccessKey.trim(),
+        secret_key: obsSecretKey,
+      });
+      setObsConfigured(configuration.configured);
+      setObsUrl(configuration.obs_url ?? "");
+      setObsAccessKey("");
+      setObsSecretKey("");
+      toast.success(t("obsStorageSaved"));
+    } catch {
+      toast.error(t("obsStorageSaveFailed"));
+    } finally {
+      setObsSaving(false);
+    }
+  }
+
+  async function removeObsStorage() {
+    if (!confirm(t("obsStorageDeleteConfirm"))) return;
+    setObsSaving(true);
+    try {
+      await deleteObsStorageConfiguration();
+      setObsConfigured(false);
+      setObsUrl("");
+      setObsAccessKey("");
+      setObsSecretKey("");
+      toast.success(t("obsStorageDeleted"));
+    } catch {
+      toast.error(t("obsStorageDeleteFailed"));
+    } finally {
+      setObsSaving(false);
+    }
+  }
 
   const [privacyOptOut, setPrivacyOptOut] = useState(() => {
     try {
@@ -90,8 +163,8 @@ export function AccountLoginTab() {
       <p className="text-sm text-muted-foreground mb-4">{t("signedInWith", { provider })}</p>
 
       {/* Profile */}
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
-        <div className="flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-4 md:px-5">
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container-high)] p-5 shadow-none mb-6">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {avatarUrl ? (
               <img
@@ -144,6 +217,63 @@ export function AccountLoginTab() {
             <i className="far fa-user-slash" aria-hidden />
             {t("deleteAccount")}
           </Button>
+        </div>
+      </div>
+
+
+      {/* Account object storage */}
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("obsStorageTitle")}</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <div className="mb-4 flex items-center gap-2 text-sm">
+          <span className={"inline-block size-2 rounded-full " + (obsConfigured ? "bg-emerald-500" : "bg-amber-400")} />
+          <span className="font-medium text-foreground">
+            {obsConfigured ? t("obsStorageConfigured") : t("obsStorageNotConfigured")}
+          </span>
+        </div>
+        <p className="mb-4 text-sm text-muted-foreground">{t("obsStorageDesc")}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-sm md:col-span-2">
+            <span className="font-medium text-foreground">OBS URL</span>
+            <input
+              value={obsUrl}
+              onChange={(event) => setObsUrl(event.target.value)}
+              placeholder="https://bucket.obs.cn-east-3.myhuaweicloud.com"
+              disabled={obsLoading || obsSaving}
+              className="h-10 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 text-foreground outline-none focus:border-primary"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">Access Key</span>
+            <input
+              type="password"
+              value={obsAccessKey}
+              onChange={(event) => setObsAccessKey(event.target.value)}
+              autoComplete="off"
+              disabled={obsLoading || obsSaving}
+              className="h-10 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 text-foreground outline-none focus:border-primary"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">Secret Key</span>
+            <input
+              type="password"
+              value={obsSecretKey}
+              onChange={(event) => setObsSecretKey(event.target.value)}
+              autoComplete="new-password"
+              disabled={obsLoading || obsSaving}
+              className="h-10 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 text-foreground outline-none focus:border-primary"
+            />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={obsLoading || obsSaving} onClick={() => void saveObsStorage()}>
+            {obsSaving ? t("obsStorageSaving") : t("obsStorageSave")}
+          </Button>
+          {obsConfigured ? (
+            <Button type="button" variant="outline" size="sm" disabled={obsSaving} onClick={() => void removeObsStorage()}>
+              {t("obsStorageDelete")}
+            </Button>
+          ) : null}
         </div>
       </div>
 

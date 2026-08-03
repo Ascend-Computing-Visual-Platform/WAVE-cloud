@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import {
   releaseComputeSession,
   validateTaskSpec,
   validateYoloDataset,
+  checkSshConnectivity,
 } from "@/api/trainStudio";
 import {
   getJob,
@@ -144,6 +145,7 @@ export function TrainStudioPanel({
     useState<TrainingAgentStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
   const [computeSession, setComputeSession] = useState<ComputeSession | null>(null);
+  const [sshStatus, setSshStatus] = useState<{ ssh?: { connected?: boolean }; docker?: { available?: boolean } } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -343,6 +345,19 @@ export function TrainStudioPanel({
       window.clearInterval(timer);
     };
   }, []);
+
+  // SSH / Docker 连通性检查（本地 GPU 场景）
+  useEffect(() => {
+    if (form.provider !== "local_gpu_agent") {
+      startTransition(() => setSshStatus(null));
+      return;
+    }
+    let cancelled = false;
+    void checkSshConnectivity()
+      .then((res) => { if (!cancelled) setSshStatus(res); })
+      .catch(() => { if (!cancelled) setSshStatus(null); });
+    return () => { cancelled = true; };
+  }, [form.provider]);
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
@@ -1258,20 +1273,26 @@ export function TrainStudioPanel({
                       label: PROVIDER_LABELS[provider],
                     }))}
                   />
-                  {form.provider === "local_gpu_agent" ? (
-                    <div
-                      className={cn(
-                        "mt-1 text-xs",
-                        trainingAgentStatus?.online
-                          ? "text-green-600 dark:text-green-400"
-                          : "text-destructive",
-                      )}
-                    >
-                      {trainingAgentStatus?.online
-                        ? `${t("localAgentReady")}${trainingAgentStatus.runner_id ? ` · ${trainingAgentStatus.runner_id}` : ""}`
-                        : t("localAgentOffline")}
-                    </div>
-                  ) : null}
+                   {form.provider === "local_gpu_agent" ? (
+                     <div
+                       className={cn(
+                         "mt-1 text-xs",
+                         trainingAgentStatus?.online
+                           ? "text-green-600 dark:text-green-400"
+                           : "text-destructive",
+                       )}
+                     >
+                       {trainingAgentStatus?.online
+                         ? `${t("localAgentReady")}${trainingAgentStatus.runner_id ? ` · ${trainingAgentStatus.runner_id}` : ""}`
+                         : t("localAgentOffline")}
+                       {sshStatus ? (
+                         <span className="ml-2 text-muted-foreground">
+                           {sshStatus.ssh?.connected ? "SSH 已连接" : "SSH 未连接"}
+                           {sshStatus.docker?.available ? " · Docker 可用" : " · Docker 不可用"}
+                         </span>
+                       ) : null}
+                     </div>
+                   ) : null}
                 </Field>
                 <Field label={t("profileId")}>
                   <Input

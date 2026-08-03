@@ -111,7 +111,7 @@ export function ProjectTileMenu({
                 <button
                   type="button"
                   disabled={busy}
-                  className="project-tile-menu-trigger btn2 ghost circle trigger !shadow-none"
+                  className="project-tile-menu-trigger !shadow-none"
                   aria-label={t("sidebar.openMenu")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}

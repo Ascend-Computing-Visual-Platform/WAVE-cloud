@@ -1,4 +1,5 @@
 import { type ReactElement, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
@@ -9,6 +10,7 @@ const markdownClass =
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
+  const { t } = useTranslation("common");
 
   function handleCopy() {
     void navigator.clipboard.writeText(text).then(() => {
@@ -26,12 +28,12 @@ function CopyButton({ text }: { text: string }) {
       {copied ? (
         <span className="flex items-center gap-1">
           <i className="fas fa-check text-[10px] text-green-500" aria-hidden />
-          已复制
+          {t("copied")}
         </span>
       ) : (
         <span className="flex items-center gap-1">
           <i className="far fa-copy text-[10px]" aria-hidden />
-          复制
+          {t("copy")}
         </span>
       )}
     </button>

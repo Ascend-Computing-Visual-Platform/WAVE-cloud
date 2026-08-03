@@ -153,20 +153,6 @@ export function ProjectTile({
               onProjectRemoved={onProjectRemoved}
             />
           </div>
-          <div className="check" aria-hidden>
-            <label
-              htmlFor={`checkbox_${project.id}`}
-              aria-label={formatProjectDisplayLabel(project.name)}
-            >
-              <input
-                type="checkbox"
-                id={`checkbox_${project.id}`}
-                data-url={project.slug}
-                tabIndex={-1}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </label>
-          </div>
         </div>
       </div>
     </div>

@@ -312,7 +312,7 @@ export const AUGMENTATION_STEPS: AugmentationStepConfig[] = [
   {
     type: "mosaic",
     label: "马赛克",
-    icon: "fa-grid-4",
+    icon: "fa-table-cells",
     description:
       "将四张图像拼接为一张训练样本，并合并标注，源自 YOLO 系列常用技巧。可丰富小批量内的目标尺度与背景组合。需升级至专业版后可用。",
     image: "/images/augmentation/mosaic.jpg",
@@ -323,7 +323,7 @@ export const AUGMENTATION_STEPS: AugmentationStepConfig[] = [
   {
     type: "motion-blur",
     label: "运动模糊",
-    icon: "fa-gauge-simple-fast",
+    icon: "fa-gauge-high",
     description:
       "沿随机方向应用运动模糊核，模拟传送带、手持拍摄等相对运动造成的拖影。比高斯模糊更贴近产线动态场景。需升级至专业版后可用。",
     image: "/images/augmentation/motion-blur.jpg",
@@ -434,7 +434,7 @@ export const AUGMENTATION_STEPS: AugmentationStepConfig[] = [
   {
     type: "bb-motion-blur",
     label: "运动模糊",
-    icon: "fa-gauge-simple-fast",
+    icon: "fa-gauge-high",
     description:
       "仅对边界框内区域施加运动模糊，适合目标移动而背景静止的场景。需升级至专业版后可用。",
     image: "/images/augmentation/bbmotion-blur.jpg",

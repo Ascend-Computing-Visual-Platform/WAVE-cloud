@@ -14,7 +14,6 @@ from app.services.compute_providers.huawei_modelarts import (
     resolve_credentials,
     resolve_project_id,
 )
-from app.services.huawei_cce import cce_readiness
 from app.services.huawei_signed_http import HuaweiHttpError, request_signed_json
 
 
@@ -55,7 +54,6 @@ def integration_status() -> dict:
             "ttl_seconds": 900,
             "required": ["HW_AK", "HW_SK", "OBS_URL", "IAM_STS_ADAPTER"],
         },
-        "cce": cce_readiness(settings),
         "modelarts": {
             "configured": _configured(
                 settings.modelarts_project_id,
