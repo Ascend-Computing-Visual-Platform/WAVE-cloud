@@ -3,7 +3,7 @@ import type { TrainBlockDef, TrainBlockCategory } from "@/types/trainPipeline";
 const CATEGORY_META: Record<TrainBlockCategory, { icon: string; colorClass: string; title: string; description: string }> = {
   data_layer:           { icon: "far fa-database",        colorClass: "teal",    title: "Data Layer",          description: "Dataset loading, augmentation, and splitting" },
   model_architecture:   { icon: "far fa-cubes",           colorClass: "purple",  title: "Model Architecture",  description: "Backbone, neck, and head configuration" },
-  loss_functions:       { icon: "far fa-chart-scatter",    colorClass: "orange",  title: "Loss Functions",      description: "Loss computation and combination" },
+  loss_functions:       { icon: "far fa-chart-line",    colorClass: "orange",  title: "Loss Functions",      description: "Loss computation and combination" },
   optimizer_scheduler:  { icon: "far fa-gauge-high",      colorClass: "blue",    title: "Optimizer & Scheduler", description: "Optimizer and learning rate scheduling" },
   training_control:     { icon: "far fa-sliders",         colorClass: "green",   title: "Training Control",    description: "Engine, stopping, checkpoints, and logging" },
 };
@@ -208,7 +208,7 @@ export const TRAIN_BLOCKS: TrainBlockDef[] = [
     type: "train/loss_combiner",
     label: "Loss Combiner",
     description: "Combine multiple loss functions with weights",
-    icon: "far fa-merge",
+    icon: "far fa-code-merge",
     category: "loss_functions",
     fields: [
       { kind: "number", name: "box_weight",  label: "BBox Weight",  min: 0, max: 10, step: 0.1 },
@@ -244,7 +244,7 @@ export const TRAIN_BLOCKS: TrainBlockDef[] = [
     type: "train/lr_scheduler",
     label: "LR Scheduler",
     description: "Learning rate scheduling strategy",
-    icon: "far fa-chart-line-down",
+    icon: "far fa-chart-line",
     category: "optimizer_scheduler",
     fields: [
       {
@@ -269,7 +269,7 @@ export const TRAIN_BLOCKS: TrainBlockDef[] = [
     type: "train/trainer_engine",
     label: "Trainer Engine",
     description: "Core training loop configuration",
-    icon: "far fa-engine",
+    icon: "far fa-gears",
     category: "training_control",
     fields: [
       { kind: "number", name: "epochs",  label: "Epochs", min: 1, max: 1000 },

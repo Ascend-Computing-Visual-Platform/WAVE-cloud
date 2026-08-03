@@ -165,3 +165,48 @@ export async function exchangeOAuthGrant(
     }),
   );
 }
+
+// ---------------------------------------------------------------------------
+// 认证补充：providers / test-login / wechat native（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export type AuthProviders = {
+  password: boolean;
+  test_account: boolean;
+  github: boolean;
+  wechat: boolean;
+  wechat_native: boolean;
+  huawei_consumer: boolean;
+};
+
+export async function getAuthProviders(): Promise<AuthProviders> {
+  return unwrapApi(api.get<ApiEnvelope<AuthProviders>>("/auth/providers"));
+}
+
+export async function testLogin(): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/test-login"));
+}
+
+export type WechatNativeAuthorizeResponse = {
+  mode: "native";
+  provider: string;
+  client: string;
+  app_id: string;
+  state: string;
+  flow_nonce: string;
+  expires_in: number;
+};
+
+export async function wechatNativeAuthorize(): Promise<WechatNativeAuthorizeResponse> {
+  return unwrapApi(
+    api.get<ApiEnvelope<WechatNativeAuthorizeResponse>>("/auth/wechat/native/authorize"),
+  );
+}
+
+export async function wechatNativeCallback(body: {
+  flow_nonce: string;
+  state: string;
+  code: string;
+}): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/wechat/native/callback", body));
+}

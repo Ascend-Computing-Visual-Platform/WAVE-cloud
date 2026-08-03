@@ -20,11 +20,26 @@ export function HomePage() {
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
     let cancelled = false;
-    void (async () => {
-      const ok = await isCopilotAvailable();
-      if (!cancelled) setCopilotOk(ok);
-    })();
-    return () => { cancelled = true; };
+    // 延迟到浏览器空闲期再探测，避免与首屏关键请求抢占带宽
+    const run = () => {
+      void isCopilotAvailable()
+        .then((ok) => { if (!cancelled) setCopilotOk(ok); })
+        .catch(() => {});
+    };
+    let id: number;
+    if (typeof window.requestIdleCallback === "function") {
+      id = window.requestIdleCallback(run, { timeout: 3000 });
+    } else {
+      id = window.setTimeout(run, 1000);
+    }
+    return () => {
+      cancelled = true;
+      if (typeof window.requestIdleCallback === "function") {
+        window.cancelIdleCallback(id);
+      } else {
+        window.clearTimeout(id);
+      }
+    };
   }, []);
 
   async function handleSend(text?: string) {

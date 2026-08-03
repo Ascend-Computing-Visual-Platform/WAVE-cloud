@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { settingsPageClass } from "./planBillingConstants";
+import { settingsCardClass, settingsPageClass } from "./planBillingConstants";
 
 export function WorkspaceRolesTab() {
   const { t } = useTranslation("workspace");
@@ -67,8 +67,8 @@ export function WorkspaceRolesTab() {
   return (
     <div className={settingsPageClass}>
       <p className="text-sm text-muted-foreground mb-4">{t("customRolesDesc")}</p>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <div className={settingsCardClass}>
           <div className="flex flex-wrap items-end gap-3">
             <Input
               className="min-w-[12rem] flex-1"
@@ -80,24 +80,24 @@ export function WorkspaceRolesTab() {
               {t("createRole")}
             </Button>
           </div>
-
-          {loading ? (
-            <Skeleton className="h-20 w-full" />
-          ) : roles.length === 0 ? (
-            <EmptyState title={t("noCustomRoles")} description={t("noCustomRolesDesc")} />
-          ) : (
-            <ul className="divide-y divide-[var(--divider)] rounded-lg">
-              {roles.map((r) => (
-                <li key={r.id} className="px-4 py-3">
-                  <p className="font-medium text-foreground">{r.name}</p>
-                  {r.description ? (
-                    <p className="mt-1 text-sm text-muted-foreground">{r.description}</p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
+
+        {loading ? (
+          <Skeleton className="h-20 w-full" />
+        ) : roles.length === 0 ? (
+          <EmptyState title={t("noCustomRoles")} description={t("noCustomRolesDesc")} />
+        ) : (
+          <ul className="divide-y divide-[var(--divider)] overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
+            {roles.map((r) => (
+              <li key={r.id} className="px-4 py-3">
+                <p className="font-medium text-foreground">{r.name}</p>
+                {r.description ? (
+                  <p className="mt-1 text-sm text-muted-foreground">{r.description}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

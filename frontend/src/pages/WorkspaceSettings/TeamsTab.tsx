@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceTeams } from "./useWorkspaceTeams";
-import { settingsPageClass } from "./planBillingConstants";
+import { settingsCardClass, settingsPageClass } from "./planBillingConstants";
 
 export function WorkspaceTeamsTab() {
   const { t } = useTranslation("workspace");
@@ -42,8 +42,8 @@ export function WorkspaceTeamsTab() {
   return (
     <div className={settingsPageClass}>
       <p className="text-sm text-muted-foreground mb-4">{t("teamsDesc")}</p>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <div className={settingsCardClass}>
           <div className="flex flex-wrap items-end gap-3">
             <Input
               className="min-w-[12rem] flex-1"
@@ -55,32 +55,31 @@ export function WorkspaceTeamsTab() {
               {t("createTeam")}
             </Button>
           </div>
-
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-
-          {loading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : teams.length === 0 ? (
-            <EmptyState title={t("noTeams")} description={t("noTeamsDesc")} />
-          ) : (
-            <ul className="divide-y divide-[var(--divider)] rounded-lg">
-              {teams.map((team) => (
-                <li key={String(team.id)}>
-                  <Link
-                    to={`/workspace-settings/teams/${team.slug}`}
-                    className="flex items-center justify-between px-4 py-3 text-sm hover:bg-[var(--state-hover)]"
-                  >
-                    <span className="font-medium text-foreground">{team.name}</span>
-                    <i className="far fa-chevron-right text-muted-foreground" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
         </div>
+
+        {loading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : teams.length === 0 ? (
+          <EmptyState title={t("noTeams")} description={t("noTeamsDesc")} />
+        ) : (
+          <ul className="divide-y divide-[var(--divider)] overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
+            {teams.map((team) => (
+              <li key={String(team.id)}>
+                <Link
+                  to={`/workspace-settings/teams/${team.slug}`}
+                  className="flex items-center justify-between px-4 py-3 text-sm hover:bg-[var(--state-hover)]"
+                >
+                  <span className="font-medium text-foreground">{team.name}</span>
+                  <i className="far fa-chevron-right text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

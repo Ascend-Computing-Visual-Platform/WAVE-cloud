@@ -90,8 +90,8 @@ export function AccountLoginTab() {
       <p className="text-sm text-muted-foreground mb-4">{t("signedInWith", { provider })}</p>
 
       {/* Profile */}
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
-        <div className="flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-4 md:px-5">
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container-high)] p-5 shadow-none mb-6">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {avatarUrl ? (
               <img

@@ -104,9 +104,9 @@ export function WorkspaceDatasourcesTab() {
       ) : sources.length === 0 ? (
         <EmptyState title={t("datasourcesEmpty")} description={t("datasourcesEmptyDesc")} />
       ) : (
-        <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--divider)]">
+        <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-[var(--surface-container-high)]">
                 <TableRow>
                   <TableHead className="min-w-40">{tc("name")}</TableHead>
                   <TableHead className="min-w-36">{t("datasourcesProvider")}</TableHead>

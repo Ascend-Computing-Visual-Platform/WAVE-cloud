@@ -70,7 +70,7 @@ export function WorkflowJsonInspectorPanel({
         onPointerDown={(e) => startDrag("move", e)}
       >
         <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground select-none">
-          <i className="far fa-grip-dots-vertical shrink-0 text-[10px] text-muted-foreground" aria-hidden />
+          <i className="far fa-grip-vertical shrink-0 text-[10px] text-muted-foreground" aria-hidden />
           <span className="truncate">{title}</span>
         </span>
         <button

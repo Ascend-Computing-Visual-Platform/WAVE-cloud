@@ -94,7 +94,7 @@ function AgentTurnMeta({
           className="rounded-full bg-[var(--surface-container-high)] px-2 py-1 text-primary hover:underline"
         >
           {resource.label}
-          <i className="far fa-arrow-up-right ml-1" aria-hidden />
+          <i className="far fa-arrow-up-right-from-square ml-1" aria-hidden />
         </a>
       ))}
     </div>
