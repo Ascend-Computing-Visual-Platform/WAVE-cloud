@@ -1,7 +1,7 @@
 """add encrypted per-user cloud credentials
 
 Revision ID: a2c4e6f8b0d2
-Revises: f0a2b4c6d8e0
+Revises: 0a1b2c3d4e5f
 """
 
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a2c4e6f8b0d2"
-down_revision: str | None = "f0a2b4c6d8e0"
+down_revision: str | None = "0a1b2c3d4e5f"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
