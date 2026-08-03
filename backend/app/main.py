@@ -13,7 +13,6 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from app.middleware import LocalOnlyPolicyMiddleware, RateLimitMiddleware
 from sqlalchemy import text
@@ -221,6 +220,23 @@ async def lifespan(_: FastAPI):
     ensure_user_lockout_schema(engine)
     ensure_billing_schema(engine)
     ensure_vela_schema(engine)
+
+    from app.services.shared_test_user import ensure_shared_test_user
+    from app.services.user_cloud_credentials import (
+        import_shared_test_user_obs_credentials,
+    )
+
+    with SessionLocal() as db:
+        shared_test_user = ensure_shared_test_user(db, settings)
+        if shared_test_user:
+            credential = import_shared_test_user_obs_credentials(
+                db, shared_test_user, settings
+            )
+            logger.info(
+                "shared_test_user_ready",
+                username=shared_test_user.username,
+                obs_credentials_bound=credential is not None,
+            )
     # 配置数据库日志持久化
     if settings.log_db_enabled:
         configure_db_logging(SessionLocal, db_models.SystemLog)
@@ -300,9 +316,6 @@ app.add_middleware(
 # Rate limiting
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(LocalOnlyPolicyMiddleware)
-
-# 静态资源与 JSON 响应压缩（≥1KB 响应启用 gzip）
-app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 # 文件上传大小限制
@@ -602,21 +615,6 @@ def health() -> dict:
 _static_dir = os.path.join(os.path.dirname(__file__), "..", "static", "dist")
 logger.info(f"Static dir: {_static_dir} exists={os.path.isdir(_static_dir)}")
 if os.path.isdir(_static_dir):
-    # hashed 静态资源（/assets/**）可长缓存：文件名带内容哈希，更新后 URL 变化。
-    # starlette 0.41 的 StaticFiles 不支持 headers 参数，用子类补 Cache-Control。
-    class _ImmutableAssets(StaticFiles):
-        def file_response(self, full_path, stat_result, scope, status_code=200):
-            resp = super().file_response(full_path, stat_result, scope, status_code)
-            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-            return resp
-
-    _assets_dir = os.path.join(_static_dir, "assets")
-    if os.path.isdir(_assets_dir):
-        app.mount(
-            "/assets",
-            _ImmutableAssets(directory=_assets_dir),
-            name="static-assets",
-        )
     app.mount("/", SPAStaticFiles(directory=_static_dir, html=True), name="static")
 else:
     logger.warning(f"Static directory not found: {_static_dir}")
