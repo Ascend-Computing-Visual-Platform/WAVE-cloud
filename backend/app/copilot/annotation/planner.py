@@ -15,6 +15,7 @@ from app.copilot.annotation.contracts import (
     AnnotationPlan,
 )
 from app.copilot.llm import extract_json_from_llm_content, invoke_llm_prompt
+from app.copilot.context import get_run_context
 
 
 ALLOWED_NAVIGATION_PATTERNS = (
@@ -231,7 +232,12 @@ def plan_annotation_actions(capsule: AnnotationContextCapsule) -> AnnotationPlan
     """Ask the LLM for a draft only; this function never executes an action."""
 
     try:
-        raw = invoke_llm_prompt(build_annotation_planner_prompt(capsule))
+        prompt = build_annotation_planner_prompt(capsule)
+        try:
+            injected = get_run_context().planner_callable
+        except RuntimeError:
+            injected = None
+        raw = injected(prompt) if injected is not None else invoke_llm_prompt(prompt)
     except Exception:
         raw = None
     return parse_annotation_plan(raw, capsule)
