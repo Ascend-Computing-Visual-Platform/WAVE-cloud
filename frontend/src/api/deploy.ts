@@ -22,19 +22,6 @@ export type DeploymentService = {
 
 export type DeploymentCredential = DeploymentService & { api_key: string };
 
-export type DeploymentHealth = {
-  service_id: string;
-  model_id: string;
-  status: DeploymentStatus;
-  ready: boolean;
-  detail?: string | null;
-  runtime?: string;
-  input_shape?: Array<number | string | null>;
-  output_shapes?: Array<Array<number | string | null>>;
-  storage?: string;
-  latency_ms?: number;
-};
-
 export type DeploymentPrediction = {
   class_id: number;
   class_name: string;
@@ -74,10 +61,6 @@ export async function createDeployKey(): Promise<DeployKey & { key: string }> {
 
 export async function listDeploymentServices(): Promise<DeploymentService[]> {
   return unwrapApi(api.get("/deploy/services"));
-}
-
-export async function getDeploymentServiceHealth(id: string): Promise<DeploymentHealth> {
-  return unwrapApi(api.get(`/deploy/services/${id}/health`));
 }
 
 export async function createDeploymentService(input: {
