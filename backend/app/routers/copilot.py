@@ -128,7 +128,10 @@ async def post_message(
 ) -> dict:
     _check_enabled()
     sess = _get_owned_session(db, user, session_id)
-    if sess.status == "waiting_approval":
+    pending = sess_service.get_pending_action(db, session_id)
+    if sess.status == "waiting_approval" and (
+        pending is None or sess_service.pending_review_kind(pending) != "clarification"
+    ):
         raise HTTPException(status_code=409, detail="请先处理待审批操作")
 
     from app.copilot.runner import run_message_turn  # lazy: langgraph +28 MB
@@ -154,7 +157,10 @@ async def post_message_stream(
 ) -> StreamingResponse:
     _check_enabled()
     sess = _get_owned_session(db, user, session_id)
-    if sess.status == "waiting_approval":
+    pending = sess_service.get_pending_action(db, session_id)
+    if sess.status == "waiting_approval" and (
+        pending is None or sess_service.pending_review_kind(pending) != "clarification"
+    ):
         raise HTTPException(status_code=409, detail="请先处理待审批操作")
 
     events: list[dict] = []
@@ -203,6 +209,14 @@ async def approve_action(
     pending = sess_service.get_pending_action(db, session_id)
     if not pending or pending.id != body.action_id:
         raise HTTPException(status_code=404, detail="待审批操作不存在")
+    review_kind = sess_service.pending_review_kind(pending)
+    if review_kind == "clarification":
+        if body.edited_arguments is not None:
+            raise HTTPException(status_code=422, detail="澄清卡不接受 edited_arguments")
+        if body.response is None:
+            raise HTTPException(status_code=422, detail="澄清卡需要 response")
+    elif body.approved is None:
+        raise HTTPException(status_code=422, detail="审批卡需要 approved")
 
     from app.copilot.runner import run_approval_resume  # lazy: langgraph +28 MB
 

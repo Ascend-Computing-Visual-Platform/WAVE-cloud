@@ -65,7 +65,7 @@ def _annotation_project(db: Session, user: User) -> tuple[Workspace, Project, Da
     return workspace, project, dataset
 
 
-def test_missing_annotation_scope_returns_clarification_without_pending_write(
+def test_missing_annotation_scope_returns_typed_clarification_pending_action(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
     created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
@@ -79,7 +79,7 @@ def test_missing_annotation_scope_returns_clarification_without_pending_write(
 
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["pending_action"] is None
+    assert data["pending_action"]["review_kind"] == "clarification"
     assert any(event["type"] == "clarification_required" for event in data["events"])
 
 

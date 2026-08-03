@@ -81,13 +81,38 @@ def _clarification_hint(
 def _annotation_action_from_pending(
     pending: CopilotPendingAction,
     edited_arguments: dict[str, Any] | None,
+    fallback_capsule: Any | None = None,
 ) -> tuple[AnnotationActionDraft, dict[str, Any]]:
     try:
         envelope = json.loads(pending.arguments_json)
     except json.JSONDecodeError as exc:
         raise ValueError("审批操作格式无效") from exc
-    if not isinstance(envelope, dict) or envelope.get("review_kind") != "approval":
-        raise ValueError("不是标注审批操作")
+    if not isinstance(envelope, dict):
+        raise ValueError("审批操作格式无效")
+    if envelope.get("review_kind") != "approval":
+        if fallback_capsule is None:
+            raise ValueError("旧标注审批卡缺少服务器范围")
+        action_type = pending.tool_name.removeprefix("annotation:")
+        raw_arguments = edited_arguments if edited_arguments is not None else envelope
+        if not isinstance(raw_arguments, dict):
+            raise ValueError("审批操作参数无效")
+        action = AnnotationActionDraft(
+            action_type=action_type,
+            arguments=raw_arguments,
+            before={},
+            after={},
+            scope=fallback_capsule.scope,
+            requires_approval=True,
+        )
+        return action, {
+            "review_kind": "approval",
+            "action": {"action_type": action_type, "arguments": raw_arguments},
+            "scope": fallback_capsule.scope.model_dump(),
+            "preview": {"before": {}, "after": {}},
+            "editor": {
+                "has_unsaved_changes": fallback_capsule.editor.has_unsaved_changes
+            },
+        }
     action_value = envelope.get("action")
     if not isinstance(action_value, dict):
         raise ValueError("审批操作缺少 action")
@@ -116,6 +141,69 @@ def _annotation_hint_from_envelope(envelope: dict[str, Any]) -> AnnotationContex
         image_id=scope.image_id,
         has_unsaved_changes=bool(editor.get("has_unsaved_changes")),
     )
+
+
+def _clarification_envelope(pending: CopilotPendingAction) -> dict[str, Any]:
+    try:
+        envelope = json.loads(pending.arguments_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError("澄清卡格式无效") from exc
+    if not isinstance(envelope, dict) or envelope.get("review_kind") != "clarification":
+        raise ValueError("不是标注澄清卡")
+    return envelope
+
+
+def _resume_annotation_clarification(
+    db: Session,
+    user: User,
+    session: CopilotSession,
+    pending: CopilotPendingAction,
+    response: str,
+    *,
+    annotation_hint: AnnotationContextHint | None = None,
+    collected: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Consume a clarification card without executing an external tool."""
+
+    envelope = _clarification_envelope(pending)
+    graph = get_compiled_graph()
+    config = {"configurable": {"thread_id": session.graph_thread_id}}
+    snap = graph.get_state(config)
+    clarified_hint = _clarification_hint(
+        snap,
+        response,
+        annotation_hint,
+        envelope.get("expected_answer_field"),
+    )
+    pending.decision = "approved"
+    pending.comment = response
+    pending.decided_at = datetime.now(timezone.utc)
+    session.status = "active"
+    sess_service.add_message(db, session.id, "user", {"text": response})
+    set_run_context(
+        CopilotRunContext(
+            db=db,
+            user=user,
+            session_id=session.id,
+            annotation_hint=clarified_hint,
+        )
+    )
+    graph.update_state(
+        config,
+        {
+            "annotation_hint": clarified_hint,
+            "user_message": response,
+            "annotation_step_count": 0,
+        },
+    )
+    result = graph.invoke(
+        Command(resume={"kind": "clarification", "response": response}),
+        config=config,
+    )
+    snap = graph.get_state(config)
+    if _extract_interrupts(snap):
+        return _handle_interrupt(db, session, snap, collected or [], response)
+    return _finalize_run(db, session, result, collected or [], response)
 
 
 def _persist_pipeline(
@@ -228,7 +316,7 @@ def run_message_turn(
         raise RuntimeError("Copilot 未启用")
 
     pending = sess_service.get_pending_action(db, session.id)
-    if pending:
+    if pending and sess_service.pending_review_kind(pending) != "clarification":
         raise RuntimeError("会话有待审批操作，请先批准或拒绝")
 
     pipeline = PipelineConfig.from_json(session.pipeline_config_json)
@@ -274,6 +362,17 @@ def run_message_turn(
 
     graph = get_compiled_graph()
     config = {"configurable": {"thread_id": session.graph_thread_id}}
+
+    if pending:
+        return _resume_annotation_clarification(
+            db,
+            user,
+            session,
+            pending,
+            content,
+            annotation_hint=annotation_hint,
+            collected=collected,
+        )
 
     snap = graph.get_state(config)
     clarification = _clarification_payload(snap)
@@ -325,10 +424,18 @@ def _handle_interrupt(
     review_kind = interrupt_val.get("review_kind")
 
     if review_kind == "clarification":
+        question = str(interrupt_val.get("question", summary))
+        pa = sess_service.create_annotation_clarification_pending_action(
+            db,
+            session.id,
+            question,
+            interrupt_val.get("expected_answer_field"),
+        )
         ev = {
             "type": "clarification_required",
-            "question": interrupt_val.get("question", summary),
+            "question": question,
             "expected_answer_field": interrupt_val.get("expected_answer_field"),
+            "pending_action": sess_service.pending_action_to_dict(pa),
         }
         collected.append(ev)
         emit_event(ev)
@@ -339,7 +446,11 @@ def _handle_interrupt(
             str(ev["question"]),
             collected,
         )
-        return {"status": "active", "events": collected, "pending_action": None}
+        return {
+            "status": "waiting_approval",
+            "events": collected,
+            "pending_action": sess_service.pending_action_to_dict(pa),
+        }
 
     state_action = _annotation_content_action(snap.values)
     state_capsule = snap.values.get("annotation_capsule")
@@ -497,6 +608,13 @@ async def run_approval_resume(
     edited_arguments: dict[str, Any] | None = None,
     response: str | None = None,
 ) -> dict[str, Any]:
+    if sess_service.pending_review_kind(pending) == "clarification":
+        if edited_arguments is not None:
+            raise ValueError("澄清卡不接受 edited_arguments")
+        if not response:
+            raise ValueError("澄清卡需要 response")
+        return _resume_annotation_clarification(db, user, session, pending, response)
+
     is_annotation = pending.tool_name.startswith("annotation:")
     if is_annotation:
         if approved is None:
@@ -504,7 +622,14 @@ async def run_approval_resume(
         if response is not None:
             raise ValueError("标注审批不接受 clarification response")
         if approved:
-            action, envelope = _annotation_action_from_pending(pending, edited_arguments)
+            graph = get_compiled_graph()
+            config = {"configurable": {"thread_id": session.graph_thread_id}}
+            snap = graph.get_state(config)
+            action, envelope = _annotation_action_from_pending(
+                pending,
+                edited_arguments,
+                snap.values.get("annotation_capsule"),
+            )
             hint = _annotation_hint_from_envelope(envelope)
             capsule = build_annotation_context_capsule(
                 db, user, hint, session.goal_text or "标注操作"
@@ -518,9 +643,6 @@ async def run_approval_resume(
             }
             pending.arguments_json = json.dumps(envelope, ensure_ascii=False)
 
-            graph = get_compiled_graph()
-            config = {"configurable": {"thread_id": session.graph_thread_id}}
-            snap = graph.get_state(config)
             plan = snap.values.get("annotation_plan")
             if plan is not None:
                 plan = plan.model_copy(update={"proposed_actions": [action]})
@@ -528,6 +650,27 @@ async def run_approval_resume(
                 config,
                 {"annotation_capsule": capsule, "annotation_plan": plan},
             )
+
+    if is_annotation and not approved:
+        pending.decision = "rejected"
+        pending.comment = comment
+        pending.decided_at = datetime.now(timezone.utc)
+        session.status = "active"
+        db.commit()
+        set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))
+        graph = get_compiled_graph()
+        config = {"configurable": {"thread_id": session.graph_thread_id}}
+        result = graph.invoke(
+            Command(resume={"approved": False, "comment": comment}), config=config
+        )
+        snap = graph.get_state(config)
+        if _extract_interrupts(snap):
+            return _handle_interrupt(db, session, snap, [], "")
+        finalized = _finalize_run(db, session, result, [], "")
+        session.status = "active"
+        db.commit()
+        finalized["status"] = "active"
+        return finalized
 
     pending.decision = "approved" if approved else "rejected"
     pending.comment = comment

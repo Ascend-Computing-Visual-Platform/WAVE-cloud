@@ -206,7 +206,7 @@ def annotation_review(state: CopilotGraphState) -> dict[str, Any]:
         annotation_plan=updated_plan,
         annotation_review_outcome="approved" if approved else "rejected",
         annotation_route="apply" if approved else "coach",
-        error=None if approved else "标注操作未获批准",
+        error=None,
     )
 
 
@@ -220,9 +220,12 @@ def annotation_apply(state: CopilotGraphState) -> dict[str, Any]:
         validate_annotation_action(ctx.db, ctx.user, action, capsule)
         result = apply_annotation_action(ctx.db, ctx.user, action)
         error = None
-    except ValueError as exc:
-        result = ApplyResult(action_type=action.action_type, changed=False, detail={"error": str(exc)})
-        error = str(exc)
+    except (ValueError, HTTPException) as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+        result = ApplyResult(
+            action_type=action.action_type, changed=False, detail={"error": detail}
+        )
+        error = str(detail)
     return _advance(
         state,
         annotation_apply_result=result,
@@ -239,8 +242,13 @@ def annotation_verify(state: CopilotGraphState) -> dict[str, Any]:
     try:
         ctx = get_run_context()
         result = verify_annotation_action(ctx.db, ctx.user, action, applied)
-    except ValueError as exc:
-        result = VerificationResult(action_type=action.action_type, verified=False, evidence=[{"reason": str(exc)}])
+    except (ValueError, HTTPException) as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+        result = VerificationResult(
+            action_type=action.action_type,
+            verified=False,
+            evidence=[{"reason": detail}],
+        )
     return _advance(
         state,
         annotation_verification=result,
