@@ -64,7 +64,8 @@ export function parseCopilotSseBlock(block: string): CopilotSseEvent | null {
   if (type === "navigation") {
     const navigation = isRecord(data.navigation) ? data.navigation : data;
     if (typeof navigation.path === "string") {
-      const { type: _eventType, ...value } = navigation;
+      const value = { ...navigation };
+      delete value.type;
       return { type, navigation: value as { path: string } };
     }
   }
