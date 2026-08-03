@@ -24,6 +24,12 @@ def test_classify_training_as_pipeline() -> None:
     assert classify_intent("训练一个小模型") == "pipeline"
 
 
+def test_classify_annotation_goal_without_regressing_training() -> None:
+    assert classify_intent("我要做安全帽检测") == "annotation"
+    assert classify_intent("请帮我配置多边形标注") == "annotation"
+    assert classify_intent("训练安全帽检测模型") == "pipeline"
+
+
 def test_classify_workflow_intent() -> None:
     assert classify_intent("创建一个目标检测工作流") == "workflow"
     assert classify_intent("列出我的工作流") == "workflow"
@@ -57,6 +63,10 @@ def test_planner_workflow_single_step() -> None:
 
 def test_detect_intent_type_routes_chat() -> None:
     assert _detect_intent_type({"intent_type": "chat"}) == "chat"
+
+
+def test_detect_intent_type_routes_annotation_subgraph() -> None:
+    assert _detect_intent_type({"intent_type": "annotation"}) == "annotation"
 
 
 def test_resolve_step_route_finish_when_done() -> None:

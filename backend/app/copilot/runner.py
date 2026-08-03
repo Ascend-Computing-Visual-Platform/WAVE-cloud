@@ -11,7 +11,8 @@ from langgraph.types import Command
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.copilot.context import CopilotRunContext, set_run_context
+from app.copilot.annotation.contracts import AnnotationContextHint
+from app.copilot.context import CopilotRunContext, emit_event, set_run_context
 from app.copilot.graph import get_compiled_graph
 from app.copilot.state import CopilotGraphState
 from app.db_models import CopilotPendingAction, CopilotSession, User
@@ -58,6 +59,8 @@ async def _execute_approved_tool(
     tool_name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    if tool_name.startswith("annotation:"):
+        return {"deferred": True, "tool": tool_name}
     if tool_name in ("create_job", "create_and_start_job"):
         job = copilot_tools.create_job(
             db,
@@ -142,6 +145,7 @@ def run_message_turn(
     session: CopilotSession,
     content: str,
     *,
+    annotation_hint: AnnotationContextHint | None = None,
     event_sink: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Run one user message through the graph (or resume if waiting)."""
@@ -163,6 +167,7 @@ def run_message_turn(
         "job_id": session.job_id,
         "step_index": 0,
         "events": [],
+        "annotation_hint": annotation_hint,
     }
 
     if not session.goal_text:
@@ -184,7 +189,13 @@ def run_message_turn(
             pass
 
     set_run_context(
-        CopilotRunContext(db=db, user=user, session_id=session.id, on_event=on_event)
+        CopilotRunContext(
+            db=db,
+            user=user,
+            session_id=session.id,
+            on_event=on_event,
+            annotation_hint=annotation_hint,
+        )
     )
 
     graph = get_compiled_graph()
@@ -212,23 +223,51 @@ def _handle_interrupt(
     arguments = interrupt_val.get("arguments") or {}
     risk = interrupt_val.get("risk", "high")
     summary = interrupt_val.get("summary", "需要您的批准")
+    review_kind = interrupt_val.get("review_kind")
+
+    if review_kind == "clarification":
+        ev = {
+            "type": "clarification_required",
+            "question": interrupt_val.get("question", summary),
+            "expected_answer_field": interrupt_val.get("expected_answer_field"),
+        }
+        collected.append(ev)
+        emit_event(ev)
+        _persist_annotation_assistant_message(
+            db,
+            session,
+            snap.values,
+            str(ev["question"]),
+            collected,
+        )
+        return {"status": "active", "events": collected, "pending_action": None}
 
     pa = sess_service.create_pending_action(
         db, session.id, tool_name, arguments, risk, summary
     )
 
+    approval_ev = {
+        "type": "approval_required",
+        "pending_action": sess_service.pending_action_to_dict(pa),
+        "summary": summary,
+    }
+    collected.append(approval_ev)
+    emit_event(approval_ev)
     ev = {
         "type": "interrupt",
         "pending_action": sess_service.pending_action_to_dict(pa),
         "summary": summary,
     }
     collected.append(ev)
+    emit_event(ev)
 
-    sess_service.add_message(
+    _persist_annotation_assistant_message(
         db,
-        session.id,
-        "assistant",
-        {"text": summary, "interrupt": True, "pending_action_id": pa.id},
+        session,
+        snap.values,
+        summary,
+        collected,
+        fallback={"interrupt": True, "pending_action_id": pa.id},
     )
 
     return {
@@ -236,6 +275,46 @@ def _handle_interrupt(
         "events": collected,
         "pending_action": sess_service.pending_action_to_dict(pa),
     }
+
+
+def _annotation_content(
+    state: dict[str, Any],
+    assistant_text: str,
+    collected: list[dict[str, Any]],
+    *,
+    fallback: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    mission = state.get("annotation_mission")
+    capsule = state.get("annotation_capsule")
+    plan = state.get("annotation_plan")
+    if mission is not None and capsule is not None:
+        action = plan.proposed_actions[0] if plan and plan.proposed_actions else None
+        return sess_service.annotation_assistant_content(
+            assistant_text,
+            collected,
+            mission,
+            capsule,
+            action=action,
+            verification=state.get("annotation_verification"),
+        )
+    return {"text": assistant_text, "events": collected, **(fallback or {})}
+
+
+def _persist_annotation_assistant_message(
+    db: Session,
+    session: CopilotSession,
+    state: dict[str, Any],
+    assistant_text: str,
+    collected: list[dict[str, Any]],
+    *,
+    fallback: dict[str, Any] | None = None,
+) -> None:
+    sess_service.add_message(
+        db,
+        session.id,
+        "assistant",
+        _annotation_content(state, assistant_text, collected, fallback=fallback),
+    )
 
 
 def _finalize_run(
@@ -269,8 +348,8 @@ def _finalize_run(
     if result.get("error"):
         assistant_text = f"失败：{result['error']}"
 
-    sess_service.add_message(
-        db, session.id, "assistant", {"text": assistant_text, "events": collected}
+    _persist_annotation_assistant_message(
+        db, session, result, assistant_text, collected
     )
 
     done_ev = {"type": "done", "message": assistant_text, "job_id": session.job_id}

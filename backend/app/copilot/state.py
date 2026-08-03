@@ -12,6 +12,7 @@ from app.copilot.annotation.contracts import (
     AnnotationContextHint,
     AnnotationMission,
     AnnotationPlan,
+    AnnotationScope,
     ApplyResult,
     VerificationResult,
 )
@@ -38,9 +39,17 @@ class CopilotGraphState(TypedDict, total=False):
     wants_compression: bool
     intent_type: Literal["chat", "pipeline", "workflow", "annotation"]
     annotation_hint: AnnotationContextHint | None
+    annotation_resolved_scope: AnnotationScope | None
     annotation_capsule: AnnotationContextCapsule | None
     annotation_mission: AnnotationMission | None
     annotation_plan: AnnotationPlan | None
     annotation_step_count: int
     annotation_apply_result: ApplyResult | None
     annotation_verification: VerificationResult | None
+    annotation_route: Literal[
+        "context", "readiness", "planner", "policy", "review", "apply", "verify", "coach"
+    ] | None
+    annotation_review_kind: Literal["approval", "clarification"] | None
+    annotation_review_outcome: Literal[
+        "approved", "rejected", "clarified", "cancelled"
+    ] | None

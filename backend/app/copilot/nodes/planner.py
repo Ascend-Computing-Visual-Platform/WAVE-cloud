@@ -42,6 +42,14 @@ def planner_node(state: CopilotGraphState) -> dict[str, Any]:
             ],
         }
 
+    if intent_type == "annotation":
+        return {
+            "steps": ["annotation"],
+            "step_index": 0,
+            "plan_summary": "",
+            "events": [],
+        }
+
     steps = list(DEFAULT_STEPS)
     if not state.get("wants_compression"):
         steps = [s for s in steps if s != "compression"]
