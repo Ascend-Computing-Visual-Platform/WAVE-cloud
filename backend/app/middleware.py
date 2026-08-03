@@ -13,7 +13,9 @@ from typing import Callable
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import get_settings
 
@@ -82,20 +84,30 @@ _LOCAL_ONLY_BLOCKED_PREFIXES = (
 )
 
 
-class LocalOnlyPolicyMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        settings = get_settings()
-        path = request.url.path.rstrip("/") or "/"
-        if settings.wave_local_only and path.startswith(_LOCAL_ONLY_BLOCKED_PREFIXES):
-            return JSONResponse(
-                status_code=403,
-                content={
-                    "ok": False,
-                    "error": "local_only_policy",
-                    "detail": "WAVE-client 离线隐私模式已禁用云端和远程服务",
-                },
-            )
-        return await call_next(request)
+class LocalOnlyPolicyMiddleware(GZipMiddleware):
+    """Apply local-only policy and gzip responses of at least 1 KiB."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        super().__init__(app, minimum_size=1000)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            settings = get_settings()
+            path = (scope.get("path") or "/").rstrip("/") or "/"
+            if settings.wave_local_only and path.startswith(
+                _LOCAL_ONLY_BLOCKED_PREFIXES
+            ):
+                response = JSONResponse(
+                    status_code=403,
+                    content={
+                        "ok": False,
+                        "error": "local_only_policy",
+                        "detail": "WAVE-client 离线隐私模式已禁用云端和远程服务",
+                    },
+                )
+                await response(scope, receive, send)
+                return
+        await super().__call__(scope, receive, send)
 
 
 def _is_delete_or_stop(request: Request) -> bool:
