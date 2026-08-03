@@ -142,10 +142,13 @@ def message_to_dict(m: CopilotMessage) -> dict[str, Any]:
 
 def pending_action_to_dict(pa: CopilotPendingAction) -> dict[str, Any]:
     try:
-        args = json.loads(pa.arguments_json)
+        stored = json.loads(pa.arguments_json)
     except json.JSONDecodeError:
-        args = {}
-    return {
+        stored = {}
+    envelope = stored if isinstance(stored, dict) else {}
+    action = envelope.get("action") if isinstance(envelope.get("action"), dict) else {}
+    args = action.get("arguments", {}) if action else stored
+    result = {
         "id": pa.id,
         "tool_name": pa.tool_name,
         "arguments": args,
@@ -153,8 +156,54 @@ def pending_action_to_dict(pa: CopilotPendingAction) -> dict[str, Any]:
         "summary": pa.summary,
         "decision": pa.decision,
         "comment": pa.comment,
+        "approved_by_user_id": pa.approved_by_user_id,
+        "decided_at": pa.decided_at.isoformat() if pa.decided_at else None,
         "created_at": pa.created_at.isoformat() if pa.created_at else None,
     }
+    if envelope.get("review_kind"):
+        result.update(
+            {
+                "review_kind": envelope.get("review_kind"),
+                "question": envelope.get("question"),
+                "scope": envelope.get("scope"),
+                "preview": envelope.get("preview"),
+                "editor": envelope.get("editor"),
+            }
+        )
+    return result
+
+
+def annotation_pending_envelope(
+    action: AnnotationActionDraft, capsule: AnnotationContextCapsule
+) -> dict[str, Any]:
+    """Persist only the reviewed action draft and server-derived scope facts."""
+
+    return {
+        "review_kind": "approval",
+        "action": {
+            "action_type": action.action_type,
+            "arguments": action.arguments,
+        },
+        "scope": action.scope.model_dump(),
+        "preview": {"before": action.before, "after": action.after},
+        "editor": {"has_unsaved_changes": capsule.editor.has_unsaved_changes},
+    }
+
+
+def create_annotation_pending_action(
+    db: Session,
+    session_id: str,
+    action: AnnotationActionDraft,
+    capsule: AnnotationContextCapsule,
+) -> CopilotPendingAction:
+    return create_pending_action(
+        db,
+        session_id,
+        f"annotation:{action.action_type}",
+        annotation_pending_envelope(action, capsule),
+        "medium",
+        f"请确认执行标注操作：{action.action_type}",
+    )
 
 
 def add_message(

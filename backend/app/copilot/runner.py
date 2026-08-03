@@ -5,13 +5,19 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Callable, Iterator
+from datetime import datetime, timezone
 from typing import Any
 
 from langgraph.types import Command
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.copilot.annotation.contracts import AnnotationContextHint
+from app.copilot.annotation.context import build_annotation_context_capsule
+from app.copilot.annotation.contracts import (
+    AnnotationActionDraft,
+    AnnotationContextHint,
+    AnnotationScope,
+)
 from app.copilot.context import CopilotRunContext, emit_event, set_run_context
 from app.copilot.graph import get_compiled_graph
 from app.copilot.state import CopilotGraphState
@@ -70,6 +76,46 @@ def _clarification_hint(
     if expected_answer_field == "project_slug" and not values.get("project_slug"):
         values["project_slug"] = answer.strip()
     return AnnotationContextHint.model_validate(values)
+
+
+def _annotation_action_from_pending(
+    pending: CopilotPendingAction,
+    edited_arguments: dict[str, Any] | None,
+) -> tuple[AnnotationActionDraft, dict[str, Any]]:
+    try:
+        envelope = json.loads(pending.arguments_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError("审批操作格式无效") from exc
+    if not isinstance(envelope, dict) or envelope.get("review_kind") != "approval":
+        raise ValueError("不是标注审批操作")
+    action_value = envelope.get("action")
+    if not isinstance(action_value, dict):
+        raise ValueError("审批操作缺少 action")
+    arguments = edited_arguments if edited_arguments is not None else action_value.get("arguments")
+    if not isinstance(arguments, dict):
+        raise ValueError("审批操作参数无效")
+    action = AnnotationActionDraft(
+        action_type=action_value.get("action_type"),
+        arguments=arguments,
+        before=(envelope.get("preview") or {}).get("before", {}),
+        after=(envelope.get("preview") or {}).get("after", {}),
+        scope=AnnotationScope.model_validate(envelope.get("scope")),
+        requires_approval=True,
+    )
+    return action, envelope
+
+
+def _annotation_hint_from_envelope(envelope: dict[str, Any]) -> AnnotationContextHint:
+    scope = AnnotationScope.model_validate(envelope.get("scope"))
+    editor = envelope.get("editor") if isinstance(envelope.get("editor"), dict) else {}
+    return AnnotationContextHint(
+        workspace_slug=scope.workspace_slug,
+        project_slug=scope.project_slug,
+        dataset_id=scope.dataset_id,
+        batch_id=scope.batch_id,
+        image_id=scope.image_id,
+        has_unsaved_changes=bool(editor.get("has_unsaved_changes")),
+    )
 
 
 def _persist_pipeline(
@@ -295,9 +341,31 @@ def _handle_interrupt(
         )
         return {"status": "active", "events": collected, "pending_action": None}
 
-    pa = sess_service.create_pending_action(
-        db, session.id, tool_name, arguments, risk, summary
-    )
+    state_action = _annotation_content_action(snap.values)
+    state_capsule = snap.values.get("annotation_capsule")
+    if review_kind == "approval" and state_action is not None and state_capsule is not None:
+        pa = sess_service.create_annotation_pending_action(
+            db, session.id, state_action, state_capsule
+        )
+    elif review_kind == "approval" and isinstance(interrupt_val.get("action"), dict):
+        raw_action = interrupt_val["action"]
+        envelope = {
+            "review_kind": "approval",
+            "action": {
+                "action_type": raw_action.get("action_type"),
+                "arguments": raw_action.get("arguments", {}),
+            },
+            "scope": interrupt_val.get("scope", raw_action.get("scope", {})),
+            "preview": interrupt_val.get("preview", {"before": raw_action.get("before", {}), "after": raw_action.get("after", {})}),
+            "editor": interrupt_val.get("editor", {}),
+        }
+        pa = sess_service.create_pending_action(
+            db, session.id, tool_name, envelope, risk, summary
+        )
+    else:
+        pa = sess_service.create_pending_action(
+            db, session.id, tool_name, arguments, risk, summary
+        )
 
     approval_ev = {
         "type": "approval_required",
@@ -351,6 +419,13 @@ def _annotation_content(
             verification=state.get("annotation_verification"),
         )
     return {"text": assistant_text, "events": collected, **(fallback or {})}
+
+
+def _annotation_content_action(state: dict[str, Any]) -> AnnotationActionDraft | None:
+    plan = state.get("annotation_plan")
+    if plan and plan.proposed_actions:
+        return plan.proposed_actions[0]
+    return None
 
 
 def _persist_annotation_assistant_message(
@@ -416,11 +491,48 @@ async def run_approval_resume(
     user: User,
     session: CopilotSession,
     pending: CopilotPendingAction,
-    approved: bool,
+    approved: bool | None,
     comment: str | None = None,
+    *,
+    edited_arguments: dict[str, Any] | None = None,
+    response: str | None = None,
 ) -> dict[str, Any]:
+    is_annotation = pending.tool_name.startswith("annotation:")
+    if is_annotation:
+        if approved is None:
+            raise ValueError("标注审批需要 approved")
+        if response is not None:
+            raise ValueError("标注审批不接受 clarification response")
+        if approved:
+            action, envelope = _annotation_action_from_pending(pending, edited_arguments)
+            hint = _annotation_hint_from_envelope(envelope)
+            capsule = build_annotation_context_capsule(
+                db, user, hint, session.goal_text or "标注操作"
+            )
+            from app.copilot.annotation.actions import validate_annotation_action
+
+            validate_annotation_action(db, user, action, capsule)
+            envelope["action"] = {
+                "action_type": action.action_type,
+                "arguments": action.arguments,
+            }
+            pending.arguments_json = json.dumps(envelope, ensure_ascii=False)
+
+            graph = get_compiled_graph()
+            config = {"configurable": {"thread_id": session.graph_thread_id}}
+            snap = graph.get_state(config)
+            plan = snap.values.get("annotation_plan")
+            if plan is not None:
+                plan = plan.model_copy(update={"proposed_actions": [action]})
+            graph.update_state(
+                config,
+                {"annotation_capsule": capsule, "annotation_plan": plan},
+            )
+
     pending.decision = "approved" if approved else "rejected"
     pending.comment = comment
+    pending.approved_by_user_id = user.id if approved else None
+    pending.decided_at = datetime.now(timezone.utc)
     session.status = "active" if approved else "failed"
     db.commit()
 
@@ -439,7 +551,28 @@ async def run_approval_resume(
         )
         return {"status": "failed", "events": [{"type": "done", "message": "已拒绝"}]}
 
-    # Execute tool then resume graph
+    # Annotation graph owns typed apply/verification after the reviewed state
+    # patch above; legacy tools retain their existing execution path.
+    if is_annotation:
+        set_run_context(CopilotRunContext(db=db, user=user, session_id=session.id))
+        graph = get_compiled_graph()
+        config = {"configurable": {"thread_id": session.graph_thread_id}}
+        result = graph.invoke(
+            Command(
+                resume={
+                    "approved": True,
+                    "comment": comment,
+                    "action": action.model_dump(),
+                }
+            ),
+            config=config,
+        )
+        snap = graph.get_state(config)
+        if _extract_interrupts(snap):
+            return _handle_interrupt(db, session, snap, [], "")
+        return _finalize_run(db, session, result, [], "")
+
+    # Execute legacy tool then resume graph.
     try:
         tool_result = await _execute_approved_tool(
             db, user, session, pending.tool_name, json.loads(pending.arguments_json)

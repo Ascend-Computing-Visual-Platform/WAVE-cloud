@@ -3,6 +3,7 @@ from __future__ import annotations
 from sqlalchemy import text
 
 from app.database import engine
+from app.db_models import CopilotPendingAction
 from app.db_migrate import (
     ensure_project_trash_schema,
     ensure_saved_workflows_schema,
@@ -109,3 +110,8 @@ def test_ensure_saved_workflows_schema_adds_folder_id() -> None:
     ensure_saved_workflows_schema(engine)
 
     assert "folder_id" in _table_columns(engine, "saved_workflows")
+
+
+def test_copilot_pending_action_has_approval_audit_columns() -> None:
+    assert "approved_by_user_id" in CopilotPendingAction.__table__.columns
+    assert "decided_at" in CopilotPendingAction.__table__.columns
