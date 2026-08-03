@@ -248,6 +248,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             "agent_turn_traces",
             "agent_audit_events",
             "oauth_login_flows",
+            "account_deletion_requests",
             "user_cloud_credentials",
         }.issubset(table_names)
         model_columns = {
@@ -266,6 +267,7 @@ def _exercise_vela_migration(database_url: str) -> None:
         assert "agent_tokens" not in table_names
         assert "agent_turn_traces" not in table_names
         assert "agent_audit_events" not in table_names
+        assert "account_deletion_requests" not in table_names
         assert "user_cloud_credentials" not in table_names
         columns = {
             item["name"] for item in inspect(connection).get_columns("copilot_sessions")
