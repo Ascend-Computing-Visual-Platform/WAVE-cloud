@@ -39,6 +39,7 @@ artifacts/train-runs/
 .codeartsdoer/
 .agents/
 .arts/
+.worktrees/
 
 
 k8s/secret.yaml
