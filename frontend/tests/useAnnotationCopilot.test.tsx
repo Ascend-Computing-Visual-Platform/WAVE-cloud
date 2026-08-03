@@ -158,4 +158,40 @@ describe("useAnnotationCopilot", () => {
     expect(api.createCopilotSession).toHaveBeenCalledOnce();
     expect(result.current.openFullSessionHref).toBe("/copilot?session=session-new");
   });
+
+  it("retries only the failed supplied session before streaming its preserved turn", async () => {
+    const retryLoad = deferred<typeof session>();
+    api.getCopilotSession
+      .mockRejectedValueOnce(new Error("load failed"))
+      .mockReturnValueOnce(retryLoad.promise);
+    const { result } = renderHook(() => useAnnotationCopilot({
+      sessionId: "session-existing",
+      projectSlug: "project-a",
+      hasUnsavedChanges: false,
+      currentRoute: "/projects/project-a/annotate?session=session-existing",
+    }));
+
+    await waitFor(() => expect(result.current.error).toBe("load failed"));
+    let retrying: Promise<unknown>;
+    act(() => { retrying = result.current.retrySessionLoad(); });
+    expect(result.current.loadingSession).toBe(true);
+    expect(api.createCopilotSession).not.toHaveBeenCalled();
+
+    act(() => retryLoad.resolve(session));
+    await retrying!;
+    await waitFor(() => expect(result.current.session?.id).toBe("session-existing"));
+    await act(async () => { await result.current.sendAnnotationMessage("保留的消息"); });
+
+    expect(api.getCopilotSession).toHaveBeenNthCalledWith(1, "session-existing");
+    expect(api.getCopilotSession).toHaveBeenNthCalledWith(2, "session-existing");
+    expect(api.streamCopilotMessage).toHaveBeenCalledWith(
+      "session-existing",
+      "保留的消息",
+      expect.any(Object),
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(api.createCopilotSession).not.toHaveBeenCalled();
+  });
 });

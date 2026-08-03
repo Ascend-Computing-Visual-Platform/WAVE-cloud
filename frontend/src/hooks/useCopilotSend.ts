@@ -110,6 +110,25 @@ export function useCopilotSend(initialSessionId?: string | null) {
     return commitSession(next, generation, id) ? next : null;
   }, [commitSession, isCurrent]);
 
+  const retryCurrentSessionLoad = useCallback(async () => {
+    const sessionId = activeSessionIdRef.current;
+    const generation = generationRef.current;
+    if (!sessionId || sessionRef.current || !isCurrent(generation, sessionId)) return null;
+    setError(undefined);
+    setLoadingSession(true);
+    try {
+      const next = await getCopilotSession(sessionId);
+      return commitSession(next, generation, sessionId) ? next : null;
+    } catch (e) {
+      if (isCurrent(generation, sessionId)) {
+        setError(e instanceof Error ? e.message : "加载会话失败");
+      }
+      return null;
+    } finally {
+      if (isCurrent(generation, sessionId)) setLoadingSession(false);
+    }
+  }, [commitSession, isCurrent]);
+
   useEffect(() => {
     const targetSessionId = initialSessionId ?? null;
     const isAlreadyLoaded = activeSessionIdRef.current === targetSessionId
@@ -273,6 +292,7 @@ export function useCopilotSend(initialSessionId?: string | null) {
     setLiveEvents,
     annotationState,
     loadingSession,
+    retryCurrentSessionLoad,
     refresh,
     ensureSession,
     send,

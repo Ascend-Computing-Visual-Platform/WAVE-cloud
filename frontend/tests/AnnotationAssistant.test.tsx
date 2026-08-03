@@ -148,4 +148,45 @@ describe("AnnotationAssistant", () => {
     await screen.findByRole("alert");
     expect(composer).toHaveValue("加载后继续");
   });
+
+  it("offers a disabled-during-retry loader instead of a fake supplied-session send", () => {
+    const retrySessionLoad = vi.fn();
+    copilot.useAnnotationCopilot.mockReturnValue({
+      session: null,
+      sendAnnotationMessage,
+      retrySessionLoad,
+      busy: false,
+      loadingSession: false,
+      error: "加载会话失败",
+      annotationState: null,
+      openFullSessionHref: "/copilot?session=session-7",
+    });
+    render(
+      <AnnotationAssistant
+        sessionId="session-7"
+        projectSlug="demo"
+        hasUnsavedChanges={false}
+        currentRoute="/projects/demo/annotate?session=session-7"
+      />,
+    );
+
+    expect(screen.getByRole("textbox", { name: "向标注助手提问" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "重试加载" }));
+    expect(retrySessionLoad).toHaveBeenCalledOnce();
+  });
+
+  it("notifies the page when the shared session becomes ready", () => {
+    const onSessionReady = vi.fn();
+    render(
+      <AnnotationAssistant
+        sessionId={null}
+        projectSlug="demo"
+        hasUnsavedChanges={false}
+        currentRoute="/projects/demo/annotate"
+        onSessionReady={onSessionReady}
+      />,
+    );
+
+    expect(onSessionReady).toHaveBeenCalledWith("session-7");
+  });
 });

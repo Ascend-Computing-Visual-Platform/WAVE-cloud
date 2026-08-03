@@ -25,8 +25,11 @@ vi.mock("@/pages/Projects/annotate/template/ProjectTemplateBuilder", () => ({
   ProjectTemplateTopControls: () => <div />,
 }));
 vi.mock("@/pages/Projects/annotate/AnnotationAssistant", () => ({
-  AnnotationAssistant: ({ sessionId, batchId }: { sessionId?: string | null; batchId?: string }) => (
-    <div data-testid="annotation-assistant">{sessionId}:{batchId}</div>
+  AnnotationAssistant: ({ sessionId, batchId, onSessionReady }: { sessionId?: string | null; batchId?: string; onSessionReady?: (id: string) => void }) => (
+    <>
+      <div data-testid="annotation-assistant">{sessionId}:{batchId}</div>
+      <button type="button" onClick={() => onSessionReady?.("session-new")}>commit shared session</button>
+    </>
   ),
 }));
 
@@ -78,5 +81,19 @@ describe("ProjectAnnotatePage annotation route state", () => {
     expect(params.get("workspace")).toBe("acme");
     expect(params.get("group")).toBe("vision");
     expect(params.get("filter")).toBe("mine");
+  });
+
+  it("writes a newly-ready session into the route without dropping batch, workspace, group, filters, or duplicate keys", () => {
+    renderPage("/projects/demo/annotate?workspace=acme&group=vision&batch=batch-1&filter=mine&tag=one&tag=two");
+
+    fireEvent.click(screen.getByRole("button", { name: "commit shared session" }));
+
+    const params = new URLSearchParams(screen.getByTestId("location").textContent?.split("?")[1]);
+    expect(params.get("session")).toBe("session-new");
+    expect(params.get("batch")).toBe("batch-1");
+    expect(params.get("workspace")).toBe("acme");
+    expect(params.get("group")).toBe("vision");
+    expect(params.get("filter")).toBe("mine");
+    expect(params.getAll("tag")).toEqual(["one", "two"]);
   });
 });
