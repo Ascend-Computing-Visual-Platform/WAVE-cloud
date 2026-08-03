@@ -210,6 +210,67 @@ def test_read_only_annotation_guidance_completes_without_approval(
     assert not any(event["type"] == "approval_required" for event in data["events"])
 
 
+def test_completed_annotation_root_turn_persists_current_events_once(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _annotation_project(db, user)
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup",
+            reply="请检查当前标注范围。",
+            mission_update={},
+            proposed_actions=[],
+            navigation=None,
+        ),
+    )
+    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    prior_turn = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json={"content": "你好"},
+    )
+    assert prior_turn.status_code == 200
+    request = {
+        "content": "检查标注范围",
+        "context": {
+            "workspace_slug": workspace.slug,
+            "project_slug": project.slug,
+            "dataset_id": dataset.id,
+        },
+    }
+
+    response = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json=request,
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    events = data["events"]
+    assert data["status"] == "completed"
+    assert sum(event["type"] == "context" for event in events) == 1
+    assert sum(
+        event["type"] == "mission" and "readiness" in event for event in events
+    ) == 1
+    assert sum(
+        event["type"] == "mission"
+        and "readiness" not in event
+        for event in events
+    ) == 1
+    assert sum(event["type"] == "done" for event in events) == 1
+    persisted = client.get(
+        f"/api/copilot/sessions/{session['id']}", headers=auth_headers
+    ).json()["data"]
+    assistant_events = persisted["messages"][-1]["content"]["events"]
+    assert assistant_events == [event for event in events if event["type"] != "done"]
+
+
 def test_enabled_write_proposal_applies_and_verifies_after_resume(
     client: TestClient,
     auth_headers: dict[str, str],
