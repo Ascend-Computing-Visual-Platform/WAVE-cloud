@@ -40,6 +40,7 @@ artifacts/train-runs/
 .agents/
 .arts/
 .worktrees/
+.superpowers/
 
 
 k8s/secret.yaml
