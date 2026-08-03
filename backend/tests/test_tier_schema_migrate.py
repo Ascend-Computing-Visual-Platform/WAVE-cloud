@@ -44,11 +44,16 @@ def test_ensure_tier_schema_adds_plan_tier_and_backfills_config() -> None:
         row = conn.execute(
             text(
                 """
-                SELECT c.copilot_llm_provider
+                SELECT
+                    c.copilot_llm_provider,
+                    c.audit_log_enabled,
+                    c.audit_log_immutable,
+                    c.obs_sts_enabled,
+                    c.dedicated_queue_enabled
                 FROM workspace_tier_config c
                 JOIN workspaces w ON w.id = c.workspace_id
                 WHERE w.slug = 'legacy-ws'
                 """
             )
         ).one()
-        assert row[0] == "external"
+        assert row == ("external", False, True, False, False)
