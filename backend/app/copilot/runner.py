@@ -44,6 +44,34 @@ def _interrupt_payload(intr: Any) -> dict[str, Any]:
     return {"summary": str(val)}
 
 
+def _clarification_payload(snap: Any) -> dict[str, Any] | None:
+    for intr in _extract_interrupts(snap):
+        payload = _interrupt_payload(intr)
+        if payload.get("review_kind") == "clarification":
+            return payload
+    return None
+
+
+def _clarification_hint(
+    snap: Any,
+    answer: str,
+    annotation_hint: AnnotationContextHint | None,
+    expected_answer_field: str | None,
+) -> AnnotationContextHint:
+    previous = snap.values.get("annotation_hint") if snap is not None else None
+    if isinstance(previous, AnnotationContextHint):
+        values = previous.model_dump()
+    elif isinstance(previous, dict):
+        values = AnnotationContextHint.model_validate(previous).model_dump()
+    else:
+        values = {}
+    if annotation_hint is not None:
+        values.update(annotation_hint.model_dump(exclude_none=True))
+    if expected_answer_field == "project_slug" and not values.get("project_slug"):
+        values["project_slug"] = answer.strip()
+    return AnnotationContextHint.model_validate(values)
+
+
 def _persist_pipeline(
     db: Session, session: CopilotSession, cfg_dict: dict[str, Any]
 ) -> None:
@@ -200,6 +228,31 @@ def run_message_turn(
 
     graph = get_compiled_graph()
     config = {"configurable": {"thread_id": session.graph_thread_id}}
+
+    snap = graph.get_state(config)
+    clarification = _clarification_payload(snap)
+    if clarification is not None:
+        clarified_hint = _clarification_hint(
+            snap,
+            content,
+            annotation_hint,
+            clarification.get("expected_answer_field"),
+        )
+        graph.update_state(
+            config,
+            {
+                "annotation_hint": clarified_hint,
+                "user_message": content,
+                "annotation_step_count": 0,
+            },
+        )
+        result = graph.invoke(
+            Command(resume={"project_slug": clarified_hint.project_slug}), config=config
+        )
+        snap = graph.get_state(config)
+        if _extract_interrupts(snap):
+            return _handle_interrupt(db, session, snap, collected, content)
+        return _finalize_run(db, session, result, collected, content)
 
     result = graph.invoke(initial, config=config)
 

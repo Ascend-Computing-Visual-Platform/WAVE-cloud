@@ -13,7 +13,6 @@ from app.copilot.annotation.context import (
 from app.copilot.annotation.contracts import (
     AnnotationActionDraft,
     AnnotationContextHint,
-    AnnotationMission,
     ApplyResult,
     VerificationResult,
 )
@@ -24,11 +23,12 @@ from app.copilot.state import CopilotGraphState
 from app.services.annotation_grounding import resolve_annotation_scope
 
 MAX_ANNOTATION_STEPS = 8
+_STEP_LIMIT_ERROR = "标注助手已达到本轮步骤上限，请补充更具体的范围后继续。"
 
 
 def _advance(state: CopilotGraphState, **updates: Any) -> dict[str, Any]:
     """Record a bounded subgraph step and forward events to the existing sink."""
-    count = min(MAX_ANNOTATION_STEPS, int(state.get("annotation_step_count") or 0) + 1)
+    count = int(state.get("annotation_step_count") or 0) + 1
     events = list(updates.pop("events", []))
     for event in events:
         emit_event(event)
@@ -169,7 +169,8 @@ def annotation_review(state: CopilotGraphState) -> dict[str, Any]:
         return _advance(
             state,
             annotation_review_outcome="clarified" if response else "cancelled",
-            annotation_route="coach",
+            annotation_route="scope" if response else "coach",
+            error=None if response else "标注范围未补全",
         )
 
     action = _action(state)
@@ -231,11 +232,20 @@ def annotation_verify(state: CopilotGraphState) -> dict[str, Any]:
 def annotation_coach(state: CopilotGraphState) -> dict[str, Any]:
     capsule = state.get("annotation_capsule")
     plan = state.get("annotation_plan")
+    limit_reached = int(state.get("annotation_step_count") or 0) >= MAX_ANNOTATION_STEPS
     if capsule is None:
         return _advance(
             state,
             status="failed",
-            plan_summary="无法解析标注上下文，请重新选择项目和数据集。",
+            error=_STEP_LIMIT_ERROR if limit_reached else "无法解析标注上下文，请重新选择项目和数据集。",
+            plan_summary=(
+                _STEP_LIMIT_ERROR
+                if limit_reached
+                else "无法解析标注上下文，请重新选择项目和数据集。"
+            ),
+            events=[{"type": "error", "message": _STEP_LIMIT_ERROR}]
+            if limit_reached
+            else [],
         )
     mission = reduce_annotation_mission(
         state.get("annotation_mission"),
@@ -243,7 +253,7 @@ def annotation_coach(state: CopilotGraphState) -> dict[str, Any]:
         plan=plan,
         verification=state.get("annotation_verification"),
     )
-    error = state.get("error")
+    error = _STEP_LIMIT_ERROR if limit_reached else state.get("error")
     summary = plan.reply if plan is not None else "已读取标注上下文。"
     if error:
         summary = f"{summary} {error}"
@@ -252,5 +262,8 @@ def annotation_coach(state: CopilotGraphState) -> dict[str, Any]:
         annotation_mission=mission,
         status="failed" if error else "completed",
         plan_summary=summary,
-        events=[{"type": "mission", "mission": mission.model_dump()}],
+        events=[
+            *([{"type": "error", "message": _STEP_LIMIT_ERROR}] if limit_reached else []),
+            {"type": "mission", "mission": mission.model_dump()},
+        ],
     )

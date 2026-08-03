@@ -24,7 +24,7 @@ from app.copilot.state import CopilotGraphState
 def _next_route(
     state: CopilotGraphState, default: str
 ) -> Literal[
-    "context", "readiness", "planner", "policy", "review", "apply", "verify", "coach"
+    "scope", "context", "readiness", "planner", "policy", "review", "apply", "verify", "coach"
 ]:
     if int(state.get("annotation_step_count") or 0) >= MAX_ANNOTATION_STEPS:
         return "coach"
@@ -37,10 +37,13 @@ def _policy_route(state: CopilotGraphState) -> Literal["review", "coach"]:
     return "review" if state.get("annotation_route") == "review" else "coach"
 
 
-def _review_route(state: CopilotGraphState) -> Literal["apply", "coach"]:
+def _review_route(state: CopilotGraphState) -> Literal["scope", "apply", "coach"]:
     if int(state.get("annotation_step_count") or 0) >= MAX_ANNOTATION_STEPS:
         return "coach"
-    return "apply" if state.get("annotation_review_outcome") == "approved" else "coach"
+    outcome = state.get("annotation_review_outcome")
+    if outcome == "clarified":
+        return "scope"
+    return "apply" if outcome == "approved" else "coach"
 
 
 def build_annotation_subgraph():
@@ -78,7 +81,11 @@ def build_annotation_subgraph():
     )
     graph.add_conditional_edges(
         "annotation_review", _review_route,
-        {"apply": "annotation_apply", "coach": "annotation_coach"},
+        {
+            "scope": "annotation_scope",
+            "apply": "annotation_apply",
+            "coach": "annotation_coach",
+        },
     )
     graph.add_conditional_edges(
         "annotation_apply", lambda state: _next_route(state, "verify"),
