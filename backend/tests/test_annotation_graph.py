@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.copilot.annotation.contracts import (
+    AnnotationActionDraft,
+    AnnotationPlan,
+    AnnotationScope,
+)
+from app.copilot.annotation.graph import MAX_ANNOTATION_STEPS, build_annotation_subgraph
+from app.db_models import Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
+
+
+def test_annotation_subgraph_is_bounded_to_eight_steps() -> None:
+    assert MAX_ANNOTATION_STEPS == 8
+    assert build_annotation_subgraph() is not None
+
+
+def _annotation_project(db: Session, user: User) -> tuple[Workspace, Project, Dataset]:
+    workspace = Workspace(
+        slug="graph-workspace", display_name="Graph workspace", owner_id=user.id
+    )
+    db.add(workspace)
+    db.flush()
+    db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="owner"))
+    project = Project(
+        workspace_id=workspace.id,
+        slug="graph-helmets",
+        name="Graph helmets",
+        project_type="object_detection",
+        created_by=user.id,
+        label_config_xml=(
+            '<View><Image name="image" value="$image"/>'
+            '<RectangleLabels name="label" toName="image">'
+            '<Label value="helmet"/></RectangleLabels></View>'
+        ),
+    )
+    db.add(project)
+    db.flush()
+    dataset = Dataset(
+        owner_id=user.id,
+        name="Graph data",
+        wave_project_id=project.id,
+        label_config_json=json.dumps({"labels": ["helmet"]}),
+    )
+    db.add(dataset)
+    db.flush()
+    image = DatasetImage(
+        dataset_id=dataset.id,
+        filename="helmet.jpg",
+        storage_key="datasets/graph/helmet.jpg",
+    )
+    db.add(image)
+    db.flush()
+    project.workflow_json = json.dumps(
+        {"batches": [{"id": "graph-batch", "imageIds": [image.id], "status": "annotating"}]}
+    )
+    db.commit()
+    return workspace, project, dataset
+
+
+def test_missing_annotation_scope_returns_clarification_without_pending_write(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
+    session_id = created.json()["data"]["id"]
+
+    response = client.post(
+        f"/api/copilot/sessions/{session_id}/messages",
+        headers=auth_headers,
+        json={"content": "我要做安全帽检测"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["pending_action"] is None
+    assert any(event["type"] == "clarification_required" for event in data["events"])
+
+
+def test_read_only_annotation_guidance_completes_without_approval(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _annotation_project(db, user)
+
+    monkeypatch.setattr(
+        "app.copilot.annotation.nodes.plan_annotation_actions",
+        lambda _capsule: AnnotationPlan(
+            intent="annotation_setup",
+            reply="请在标注页选择矩形工具后开始标注。",
+            mission_update={},
+            proposed_actions=[],
+            navigation=None,
+        ),
+    )
+    created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
+    response = client.post(
+        f"/api/copilot/sessions/{created.json()['data']['id']}/messages",
+        headers=auth_headers,
+        json={
+            "content": "怎么标注安全帽？",
+            "context": {
+                "workspace_slug": workspace.slug,
+                "project_slug": project.slug,
+                "dataset_id": dataset.id,
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["status"] == "completed"
+    assert not any(event["type"] == "approval_required" for event in data["events"])
+
+
+def test_enabled_write_proposal_interrupts_then_retains_mission_after_resume(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = db.query(User).filter(User.username == "testuser").one()
+    workspace, project, dataset = _annotation_project(db, user)
+
+    def _write_plan(_capsule) -> AnnotationPlan:
+        return AnnotationPlan(
+            intent="annotation_setup",
+            reply="建议更新模板。",
+            mission_update={},
+            proposed_actions=[
+                AnnotationActionDraft(
+                    action_type="update_annotation_template",
+                    arguments={"project_id": project.id, "template": "<View/>"},
+                    before={},
+                    after={},
+                    scope=AnnotationScope(
+                        workspace_id=workspace.id,
+                        project_id=project.id,
+                        project_slug=project.slug,
+                        dataset_id=dataset.id,
+                    ),
+                    requires_approval=True,
+                )
+            ],
+            navigation=None,
+        )
+
+    monkeypatch.setattr("app.copilot.annotation.nodes.plan_annotation_actions", _write_plan)
+    created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
+    session_id = created.json()["data"]["id"]
+    response = client.post(
+        f"/api/copilot/sessions/{session_id}/messages",
+        headers=auth_headers,
+        json={
+            "content": "更新标注模板",
+            "context": {
+                "workspace_slug": workspace.slug,
+                "project_slug": project.slug,
+                "dataset_id": dataset.id,
+                "batch_id": "graph-batch",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["status"] == "waiting_approval"
+    assert any(event["type"] == "action_proposed" for event in data["events"])
+    assert any(event["type"] == "approval_required" for event in data["events"])
+
+    approved = client.post(
+        f"/api/copilot/sessions/{session_id}/approve",
+        headers=auth_headers,
+        json={"action_id": data["pending_action"]["id"], "approved": True},
+    )
+
+    assert approved.status_code == 200
+    resumed = approved.json()["data"]
+    assert resumed["status"] == "failed"
+    assert any(event["type"] == "verification" for event in resumed["events"]), resumed
+    assert resumed["session"]["annotation_state"]["mission"] is not None
+    assert resumed["session"]["annotation_state"]["mission"]["scope"]["dataset_id"] == dataset.id
+    assert resumed["session"]["annotation_state"]["verification"]["verified"] is False
+    assert project.label_config_xml != "<View/>"
+
+
+def test_message_context_rejects_unknown_fields(client: TestClient, auth_headers: dict[str, str]) -> None:
+    created = client.post("/api/copilot/sessions", headers=auth_headers, json={})
+    response = client.post(
+        f"/api/copilot/sessions/{created.json()['data']['id']}/messages",
+        headers=auth_headers,
+        json={"content": "标注", "context": {"unexpected": True}},
+    )
+
+    assert response.status_code == 422

@@ -7,6 +7,7 @@ from typing import Any, Literal
 from langgraph.graph import END, StateGraph
 
 from app.copilot import checkpointer as _checkpoint_mod
+from app.copilot.annotation.graph import build_annotation_subgraph
 from app.copilot.context import get_run_context
 from app.copilot.nodes.chat import chat_agent_node
 from app.copilot.nodes.compression import compression_agent_node
@@ -20,7 +21,7 @@ from app.copilot.nodes.workflow import workflow_agent_node
 from app.copilot.state import CopilotGraphState
 
 _PIPELINE_STEPS = frozenset(
-    {"dataset", "model_config", "compression", "train", "deploy", "workflow"}
+    {"dataset", "model_config", "compression", "train", "deploy", "workflow", "annotation"}
 )
 
 RouteTarget = Literal[
@@ -30,6 +31,7 @@ RouteTarget = Literal[
     "train",
     "deploy",
     "workflow",
+    "annotation",
     "chat",
     "finish",
 ]
@@ -65,6 +67,8 @@ def _detect_intent_type(state: CopilotGraphState) -> RouteTarget:
         return "chat"
     if intent_type == "workflow":
         return "workflow"
+    if intent_type == "annotation":
+        return "annotation"
     return _resolve_step_route(state)
 
 
@@ -79,6 +83,7 @@ def build_copilot_graph() -> StateGraph:
     g.add_node("deploy", deploy_agent_node)
     g.add_node("workflow", workflow_agent_node)
     g.add_node("chat", chat_agent_node)
+    g.add_node("annotation", build_annotation_subgraph())
 
     g.set_entry_point("intent_parser")
     g.add_edge("intent_parser", "planner")
@@ -93,6 +98,7 @@ def build_copilot_graph() -> StateGraph:
             "train": "train",
             "deploy": "deploy",
             "workflow": "workflow",
+            "annotation": "annotation",
             "finish": END,
         },
     )
@@ -115,6 +121,7 @@ def build_copilot_graph() -> StateGraph:
     g.add_edge("deploy", END)
     g.add_edge("workflow", END)
     g.add_edge("chat", END)
+    g.add_edge("annotation", END)
     return g
 
 
