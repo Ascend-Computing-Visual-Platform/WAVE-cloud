@@ -42,30 +42,43 @@ export async function updateWorkflowMeta(
 }
 
 // ---------------------------------------------------------------------------
-// 工作流运行 / 单步调试 / 校验（接口层对齐）
+// 工作流运行 / 单步调试 / 校验
 // ---------------------------------------------------------------------------
 
 export type WorkflowRunResult = {
   run_id: string;
-  workflow_name?: string;
-  status: string;
+  workflow_name: string;
+  status: "pending" | "running" | "completed" | "failed";
   steps: Array<{
     step_name: string;
     step_type: string;
     status: string;
-    inputs?: unknown;
-    outputs?: unknown;
+    inputs: Record<string, unknown>;
+    outputs: Record<string, unknown>;
     error?: string | null;
-    duration_ms?: number;
+    duration_ms: number;
   }>;
-  final_outputs?: unknown;
-  total_duration_ms?: number;
+  final_outputs: Record<string, unknown>;
+  total_duration_ms: number;
 };
 
-export async function runWorkflow(urlSlug: string, inputData?: Record<string, unknown>): Promise<WorkflowRunResult> {
+export async function runSavedWorkflow(
+  urlSlug: string,
+  inputData: Record<string, unknown> = {},
+): Promise<WorkflowRunResult> {
   return unwrapApi(
-    api.post(`/workflows/${urlSlug}/run`, { input_data: inputData ?? null }),
+    api.post<ApiEnvelope<WorkflowRunResult>>(`/workflows/${urlSlug}/run`, {
+      input_data: inputData,
+    }),
   );
+}
+
+/** Backward-compatible name used by the optimized frontend branch. */
+export async function runWorkflow(
+  urlSlug: string,
+  inputData: Record<string, unknown> = {},
+): Promise<WorkflowRunResult> {
+  return runSavedWorkflow(urlSlug, inputData);
 }
 
 export type WorkflowStepRunResult = {
@@ -83,10 +96,13 @@ export async function runWorkflowStep(
   inputData?: Record<string, unknown>,
 ): Promise<WorkflowStepRunResult> {
   return unwrapApi(
-    api.post(`/workflows/${urlSlug}/run/step`, { step_name: stepName, input_data: inputData ?? null }),
+    api.post<ApiEnvelope<WorkflowStepRunResult>>(`/workflows/${urlSlug}/run/step`, {
+      step_name: stepName,
+      input_data: inputData ?? null,
+    }),
   );
 }
 
-export async function validateWorkflow(urlSlug: string) {
-  return unwrapApi(api.post(`/workflows/${urlSlug}/validate`));
+export async function validateWorkflow(urlSlug: string): Promise<unknown> {
+  return unwrapApi(api.post<ApiEnvelope<unknown>>(`/workflows/${urlSlug}/validate`));
 }
