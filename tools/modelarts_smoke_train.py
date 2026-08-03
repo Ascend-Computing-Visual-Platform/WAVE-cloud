@@ -4,11 +4,35 @@ from __future__ import annotations
 
 import csv
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 
 import torch
 from torch import nn
+
+
+def write_artifact_manifest(output: Path) -> None:
+    artifacts = []
+    for path in sorted(output.iterdir()):
+        if not path.is_file() or path.name == "artifact_manifest.json":
+            continue
+        artifacts.append(
+            {
+                "path": path.name,
+                "size_bytes": path.stat().st_size,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+        )
+    (output / "artifact_manifest.json").write_text(
+        json.dumps(
+            {"version": 1, "algorithm": "sha256", "artifacts": artifacts},
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
 
 
 def main() -> None:
@@ -39,6 +63,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
     (output / "training.log").write_text("ModelArts smoke training completed\n", encoding="utf-8")
+    write_artifact_manifest(output)
 
 
 if __name__ == "__main__":
