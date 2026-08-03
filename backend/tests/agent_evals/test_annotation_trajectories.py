@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,8 @@ from app.copilot.annotation.contracts import AnnotationActionDraft, AnnotationCo
 from app.copilot.annotation.mission import reduce_annotation_mission
 from app.copilot.annotation.planner import plan_annotation_actions
 from app.copilot.context import CopilotRunContext, set_run_context
-from app.db_models import Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
+from app.copilot.graph import get_compiled_graph
+from app.db_models import CopilotPendingAction, Dataset, DatasetImage, Project, User, Workspace, WorkspaceMember
 from .fake_annotation_model import FakeAnnotationModel
 
 
@@ -113,18 +115,67 @@ def test_edited_proposal_applies_final_arguments(db: Session, auth_headers: dict
     assert db.get(Project, project.id).label_config_xml == "<View><Label value=\"helmet-final\"/></View>"
 
 
-def test_rejected_proposal_returns_safe_alternative(db: Session, auth_headers: dict[str, str]) -> None:
+def test_rejected_proposal_returns_safe_alternative(
+    client,
+    db: Session,
+    auth_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     user = db.query(User).filter(User.username == "testuser").one()
     workspace, project, dataset = _fixture(db, user)
-    capsule = _capsule(db, user, workspace, project, dataset)
     original = project.label_config_xml
-    plan = _plan(db, user, capsule, "rejected_alternative")
-    mission = reduce_annotation_mission(None, capsule, plan=plan)
+    fake = FakeAnnotationModel("rejection_proposal")
 
-    assert mission.status == "ready"
-    assert plan.proposed_actions == []
-    assert "安全替代方案" in plan.reply
-    assert mission.latest_evidence
+    def set_fake_run_context(context: CopilotRunContext) -> None:
+        set_run_context(replace(context, planner_callable=fake))
+
+    monkeypatch.setattr("app.copilot.runner.set_run_context", set_fake_run_context)
+    session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]
+    proposed = client.post(
+        f"/api/copilot/sessions/{session['id']}/messages",
+        headers=auth_headers,
+        json={
+            "content": "更新安全帽标注模板",
+            "context": {
+                "workspace_slug": workspace.slug,
+                "project_slug": project.slug,
+                "dataset_id": dataset.id,
+                "batch_id": "eval-batch",
+            },
+        },
+    )
+
+    assert proposed.status_code == 200
+    pending = proposed.json()["data"]["pending_action"]
+    assert pending is not None
+    assert pending["review_kind"] == "approval"
+    assert pending["tool_name"] == "annotation:update_annotation_template"
+
+    resumed = client.post(
+        f"/api/copilot/sessions/{session['id']}/approve",
+        headers=auth_headers,
+        json={"action_id": pending["id"], "approved": False},
+    )
+
+    assert resumed.status_code == 200, resumed.text
+    data = resumed.json()["data"]
+    assert data["status"] == "active"
+    assert data["session"]["status"] == "active"
+    assert data["session"]["graph_thread_id"] == session["graph_thread_id"]
+    assert not any(event["type"] in {"action_result", "verification"} for event in data["events"])
+    mission = data["session"]["annotation_state"]["mission"]
+    assert mission["status"] == "ready"
+    assert mission["scope"]["project_id"] == project.id
+    assert data["session"]["annotation_state"]["verification"] is None
+    snapshot = get_compiled_graph().get_state(
+        {"configurable": {"thread_id": session["graph_thread_id"]}}
+    )
+    assert snapshot.values["annotation_review_outcome"] == "rejected"
+    assert snapshot.values["annotation_route"] == "coach"
+    recorded = db.get(CopilotPendingAction, pending["id"])
+    assert recorded is not None
+    assert recorded.decision == "rejected"
+    assert recorded.approved_by_user_id is None
     assert db.get(Project, project.id).label_config_xml == original
 
 
