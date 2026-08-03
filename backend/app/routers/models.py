@@ -13,7 +13,8 @@ from app.dependencies import get_current_user
 from app.services import obs as obs_service
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services.resource_files import delete_resource_files, record_resource_file
-from app.storage_local import new_storage_key, write_local_file
+from app.services.user_storage import UserStorage
+from app.storage_local import new_storage_key
 
 router = APIRouter()
 
@@ -67,32 +68,38 @@ async def upload_model(
     if not raw:
         return {"ok": False, "error": "空文件"}
     fname = file.filename or "model.bin"
-    key = new_storage_key(f"models/{user.id}", fname)
-    if obs_service.obs_configured():
-        obs_service.put_object_bytes(key, raw, file.content_type)
-    else:
-        write_local_file(key, raw, file.content_type)
-    mf = ModelFile(
-        owner_id=user.id,
-        wave_project_id=wave_project_id,
-        filename=fname,
-        storage_key=key,
-        size_bytes=len(raw),
-    )
-    db.add(mf)
-    db.flush()
-    record_resource_file(
-        db,
-        owner=user,
-        resource_type="model",
-        resource_id=mf.id,
-        storage_key=key,
-        filename=fname,
-        content_type=file.content_type,
-        size_bytes=len(raw),
-    )
-    db.commit()
-    db.refresh(mf)
+    key = new_storage_key("models", fname)
+    storage = UserStorage(db, user)
+    stored = None
+    try:
+        stored = storage.put_bytes(key, raw, file.content_type)
+        mf = ModelFile(
+            owner_id=user.id,
+            wave_project_id=wave_project_id,
+            filename=fname,
+            storage_key=stored.key,
+            size_bytes=len(raw),
+        )
+        db.add(mf)
+        db.flush()
+        record_resource_file(
+            db,
+            owner=user,
+            resource_type="model",
+            resource_id=mf.id,
+            storage_key=stored.key,
+            filename=fname,
+            content_type=file.content_type,
+            size_bytes=len(raw),
+            storage_backend_override=stored.backend,
+        )
+        db.commit()
+        db.refresh(mf)
+    except Exception:
+        db.rollback()
+        if stored is not None:
+            storage.delete(stored.key, stored.backend)
+        raise
     return {
         "ok": True,
         "data": {
@@ -136,7 +143,7 @@ def presign_download(
 
         url = presign_aliyun_oss_get_url(mf.storage_key, 3600)
     else:
-        url = obs_service.presign_get_url(mf.storage_key, 3600)
+        url = UserStorage(db, user).presign_get_url(mf.storage_key, 3600)
     if url:
         return {
             "ok": True,
