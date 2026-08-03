@@ -2,7 +2,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: wave-cloud-public
-  namespace: wave-cloud
+  namespace: acvp-cloud
   annotations:
     kubernetes.io/elb.class: performance
     kubernetes.io/elb.id: "REPLACE_ELB_ID"

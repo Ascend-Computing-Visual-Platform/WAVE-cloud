@@ -137,6 +137,10 @@ pre-commit install --hook-type pre-push
 pre-commit run --all-files
 ```
 
+Windows users can run `scripts/ensure-backend-venv.ps1` before installing the
+hooks. The pre-push integration hook uses its managed Python environment, so it
+does not depend on a separate `python3` executable being available on `PATH`.
+
 主要钩子包括：文件格式检查、Black、Flake8、前端 ESLint，以及 pre-push 阶段的 `ci-integration.sh`。修改 CI 时应同时决定是否同步本地钩子，不能在文档中假设两者自动一致。
 
 ## 生产镜像
