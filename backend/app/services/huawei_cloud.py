@@ -49,11 +49,12 @@ def integration_status() -> dict:
             "required": ["HW_AK", "HW_SK", "OBS_URL"],
         },
         "sts": {
-            "configured": False,
-            "credential_mode": "sts",
-            "policy_scope": "wave/jobs/{job_id}/checkpoints/",
+            "configured": True,
+            "adapter": "owner_scoped_authenticated_proxy",
+            "credential_mode": "authenticated_proxy",
+            "policy_scope": "users/{owner}/wave/jobs/{job_id}/checkpoints/",
             "ttl_seconds": 900,
-            "required": ["HW_AK", "HW_SK", "OBS_URL", "IAM_STS_ADAPTER"],
+            "required": ["AUTHENTICATED_USER"],
         },
         "modelarts": {
             "configured": _configured(

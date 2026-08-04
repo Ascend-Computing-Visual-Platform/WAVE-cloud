@@ -11,18 +11,22 @@
 | 华为 BSS 钱包 | 已实现 | 查询现金、代金券、保证金、信用额度和欠款 |
 | ModelArts 真实训练 | 已实现 | compute Provider 路径完成 create、status/log、stop 和 OBS artifact 真实验收 |
 | `/deploy/cloud/modelarts/*` | 预览契约 | 仍返回 readiness/payload preview；不是上述真实 Provider 路径 |
-| 用户 OBS 凭证 | 已实现 | 按用户 Fernet 加密保存，支持保存前真实桶访问校验，不回显 AK/SK |
-| CCE 集群验收 | 已实现 | 配置检查、SDK-HMAC 签名集群查询和安全状态响应 |
-| OBS 临时访问 | 未实现 | 已移除伪 STS 返回；接入 IAM agency 前不会向客户端下发 Token 或长期 AK/SK |
+| 账号级 OBS | 已实现 | 每个用户独立保存 Fernet 加密凭证，文件按用户前缀写入个人 OBS 或本地回退，不回显 AK/SK |
+| OBS 上传代理 | 已实现 | 返回用户级 authenticated proxy 契约，校验 Job 归属、路径前缀和大小，不向客户端返回 AK/SK |
 | SWR | 只读验收已实现 | 支持签名查询标签详情、摘要、可信与扫描状态；镜像构建、推送和签名仍由发布流水线负责 |
 | FunctionGraph | 已实现 | simulation 返回安全预览，live 模式执行签名异步调用并返回 request ID |
-| 云 artifact 回写 | 已实现 | 训练端生成 SHA-256 清单，回写 OBS ETag、来源、远程任务及项目版本绑定；下载复算验收仍需按产物大小执行 |
+| 云 artifact 回写 | 已实现 | 训练端生成 SHA-256 清单，并支持服务端限量流式下载复算、状态持久化和摘要不一致拒绝 |
+| 云 Job 同步 | 已实现 | 独立 `job-sync-worker` 进程轮询，避免 Web 多进程重复同步 |
 
 ## 关键代码
 
 | 路径 | 用途 |
 |---|---|
 | `backend/app/services/obs.py` | OBS URL、上传、列表和预签名 |
+| `backend/app/services/user_cloud_credentials.py` | 账号 OBS 凭证加密、读取与删除 |
+| `backend/app/services/user_storage.py` | 用户前缀隔离、个人 OBS 与本地存储回退 |
+| `backend/app/routers/user_storage.py` | 当前用户 OBS 配置、严格代理上传和删除 API |
+| `backend/app/services/artifact_integrity.py` | OBS 产物流式 SHA-256 复算和大小上限 |
 | `backend/app/storage_local.py` | 本地文件回退和路径安全 |
 | `backend/app/services/compute_providers/huawei_modelarts.py` | ModelArts 真实请求和生命周期 |
 | `backend/app/services/huawei_signed_http.py` | 华为云签名请求的超时、瞬时错误重试和安全错误边界 |
@@ -65,7 +69,7 @@ GET /api/jobs/{job_id}/checkpoints
 GET /api/v1/jobs/{job_id}/checkpoints
 ```
 
-OBS 模式按任务前缀列对象，本地模式扫描任务目录，返回文件名、URI/key、大小和 latest 等元数据。ModelArts artifact 同步已能回写产物，但恢复训练、校验和失败补偿仍需单独验收。
+OBS 模式按任务前缀列对象，本地模式扫描任务目录，返回文件名、URI/key、大小和 latest 等元数据。ModelArts artifact 同步会回写产物；高价值 OBS 产物可调用 `POST /api/compute/sessions/{session_id}/artifacts/verify` 执行服务端 SHA-256 复算。复算受字节数和超时硬限制，摘要不一致返回 409 并持久化 `mismatch` 状态。
 
 ## 临时访问契约
 
@@ -74,15 +78,9 @@ POST /api/deploy/cloud/sts
 POST /api/v1/deploy/cloud/sts
 ```
 
-端点为 Job 构造对象前缀、TTL 和允许动作，并尝试调用华为 IAM token API。但当前返回的 `access_key_id` / `secret_access_key` 是脱敏值，而不是客户端可直接签名 OBS 请求的临时 AK/SK；失败回退为服务端 proxy 信息。
+端点保留兼容名称，但不再伪装成客户端 STS。它会校验当前用户对目标 Job 的归属，返回 `authenticated_proxy` 契约和用户级对象前缀。客户端携带现有 Bearer Token 调用 `POST /api/storage/objects?key=...`；后端限制上传大小、拒绝 `..`、反斜杠和其他用户前缀，再写入该用户的 OBS 或本地回退。删除走同一用户隔离规则。
 
-因此当前准确表述是“存在 IAM/代理契约”，不是“已签发路径级 OBS STS”。关闭标准：
-
-1. 使用 IAM agency/STS 获得真正的短期 AK/SK/security token；
-2. policy 只允许目标 workspace/job 前缀和必要动作；
-3. 端点校验当前用户对目标 Job 的归属；
-4. 完成过期、吊销、越权前缀、重放和审计测试；
-5. 若保留 proxy 模式，上传路由、大小限制和权限需端到端验收。
+这条代理链路已经可用。若未来业务必须让客户端直传 OBS，可另行接入 IAM agency/真正的临时 AK/SK/security token；不得把长期 `HW_AK` / `HW_SK` 下发给浏览器、Training Agent 或 Executor。
 
 不得把长期 `HW_AK` / `HW_SK` 下发给浏览器、Training Agent 或 Executor。
 
@@ -138,11 +136,9 @@ SWR 校验是只读操作，返回镜像 digest、扫描和可信状态。Functi
 
 ## 仍需加固
 
-1. 将 Job 同步从 Web lifespan 拆为独立 worker，避免 Gunicorn 多进程重复轮询。
-2. 在现有瞬时错误退避基础上补 create/stop 的业务幂等键、失败补偿和资源清理。
-3. 对高价值 OBS artifact 执行下载复算，将训练端声明的 SHA-256 升级为服务端已验证状态。
-4. 完成最小权限 IAM、真正路径级临时凭据或严格 proxy 上传。
-5. 将 SWR 镜像构建、推送、签名和 digest 固定纳入发布流水线；后端已可读取扫描/可信状态供门禁使用。
-6. 完成跨地域、额度不足、OBS 不可达、权限失败和账单异常测试。
+1. 真实租户使用最小权限 IAM/agency 完成 OBS、ModelArts、SWR 与 FunctionGraph 实云验收。
+2. 在数据库层增加并发唯一约束，进一步强化同一 Job 同时创建算力会话的竞争保护。
+3. 将 SWR 镜像构建、推送、签名和 digest 固定纳入部署团队的发布流水线；后端已可读取扫描/可信状态供门禁使用。
+4. 在真实租户补做跨地域、额度不足、OBS 不可达、权限失败和账单异常演练；仓库测试已覆盖超限、摘要不一致、未知 Job 和跨用户路径。
 
 配置预览或 readiness 为绿色，只证明请求前置条件，不等于真实训练或生产就绪。
