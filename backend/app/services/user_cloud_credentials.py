@@ -58,12 +58,15 @@ def get_user_obs_credentials(
     user: User,
     settings: Settings | None = None,
 ) -> ObsCredentials | None:
+    resolved_settings = settings or get_settings()
     row = db.execute(
         select(UserCloudCredential).where(UserCloudCredential.user_id == user.id)
     ).scalar_one_or_none()
     if row is None:
-        return None
-    cipher = _cipher((settings or get_settings()).credential_encryption_key)
+        row = import_shared_test_user_obs_credentials(db, user, resolved_settings)
+        if row is None:
+            return None
+    cipher = _cipher(resolved_settings.credential_encryption_key)
     try:
         access_key = cipher.decrypt(row.access_key_encrypted.encode()).decode()
         secret_key = cipher.decrypt(row.secret_key_encrypted.encode()).decode()
