@@ -22,8 +22,11 @@ def test_integration_status_contains_backend_b_targets() -> None:
     data = huawei_cloud.integration_status()
 
     assert set(data) == {"obs", "sts", "modelarts", "swr", "functiongraph"}
-    assert data["sts"]["required"] == ["HW_AK", "HW_SK", "OBS_URL", "IAM_STS_ADAPTER"]
-    assert data["sts"]["policy_scope"] == "wave/jobs/{job_id}/checkpoints/"
+    assert data["sts"]["required"] == ["AUTHENTICATED_USER"]
+    assert data["sts"]["policy_scope"] == (
+        "users/{owner}/wave/jobs/{job_id}/checkpoints/"
+    )
+    assert data["sts"]["adapter"] == "owner_scoped_authenticated_proxy"
     assert data["modelarts"]["required"] == [
         "MODELARTS_PROJECT_ID",
         "MODELARTS_ENDPOINT",
@@ -50,20 +53,37 @@ def test_integration_status_contains_backend_b_targets() -> None:
     assert data["functiongraph"]["adapter"] == "signed_async_invoke"
 
 
-def test_cloud_sts_contract_is_safe_failure(client, auth_headers) -> None:
+def test_cloud_sts_contract_is_owner_scoped_proxy(client, auth_headers) -> None:
+    job = client.post(
+        "/api/jobs", headers=auth_headers, json={"name": "proxy-upload-job"}
+    )
+    assert job.status_code == 200
+    job_id = job.json()["data"]["id"]
     res = client.post(
         "/api/deploy/cloud/sts",
         headers=auth_headers,
-        json={"job_id": "job-123", "expires_seconds": 7200},
+        json={"job_id": job_id, "expires_seconds": 7200},
     )
 
     assert res.status_code == 200
     data = res.json()["data"]
     contract = data
-    assert contract["object_prefix"] == "wave/jobs/job-123/checkpoints/"
+    assert contract["object_prefix"].startswith("users/testuser-")
+    assert contract["object_prefix"].endswith(f"wave/jobs/{job_id}/checkpoints/")
     assert contract["ttl_seconds"] == 7200
-    assert contract["credential_mode"] == "local"
+    assert contract["credential_mode"] == "authenticated_proxy"
+    assert contract["upload"]["url"] == "/api/storage/objects"
     assert "secret" not in str(res.json()).lower()
+
+
+def test_cloud_sts_contract_rejects_unknown_job(client, auth_headers) -> None:
+    res = client.post(
+        "/api/deploy/cloud/sts",
+        headers=auth_headers,
+        json={"job_id": "not-owned", "expires_seconds": 900},
+    )
+
+    assert res.status_code == 404
 
 
 def test_modelarts_job_contract_is_safe_failure(client, auth_headers) -> None:

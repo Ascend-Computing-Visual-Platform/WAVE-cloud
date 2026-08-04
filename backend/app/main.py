@@ -260,13 +260,13 @@ async def lifespan(_: FastAPI):
                 db.close()
         except Exception:
             pass
-    # 启动后台云作业同步 worker (Phase 3)
+    # 单进程开发可显式嵌入同步器；生产由独立 worker 服务运行。
     from app.tasks.job_sync_worker import start_sync_worker, stop_sync_worker
 
     sync_interval = float(
         getattr(settings, "wave_job_sync_interval_seconds", None) or 30
     )
-    if not settings.wave_local_only:
+    if not settings.wave_local_only and settings.wave_job_sync_embedded:
         start_sync_worker(interval_seconds=sync_interval)
 
     # 启动训练 Agent auto-runner (Phase 4)
