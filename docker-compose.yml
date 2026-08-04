@@ -2,6 +2,7 @@
 # 推荐：scripts/docker-dev.ps1（禁用 Compose 交互菜单，Ctrl+C 一次即可退出）
 services:
   api:
+    image: acvp-cloud-api:dev
     init: true
     stop_grace_period: 8s
     network_mode: host
@@ -28,6 +29,8 @@ services:
         https_proxy: ""
     env_file:
       - .env
+    environment:
+      WAVE_JOB_SYNC_EMBEDDED: "false"
     # 开发：数据目录绑定到仓库 backend/data（SQLite、上传图片 files/datasets/ 可直接在 IDE 查看）
     volumes:
       - ./backend/data:/app/backend/data
@@ -44,6 +47,22 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  job-sync-worker:
+    init: true
+    stop_grace_period: 8s
+    image: acvp-cloud-api:dev
+    command: ["python", "-m", "app.tasks.job_sync_worker"]
+    env_file:
+      - .env
+    environment:
+      WAVE_JOB_SYNC_EMBEDDED: "false"
+    volumes:
+      - ./backend/data:/app/backend/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
   web:
     init: true

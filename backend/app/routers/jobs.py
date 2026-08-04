@@ -771,6 +771,20 @@ def stop_cloud_job(
             detail="任务尚未获得 remote_job_id，无法发送停止指令。",
         )
 
+    if job.status == "stopped":
+        return {
+            "ok": True,
+            "data": {
+                "job": jobs_service.job_to_dict(job),
+                "stopped": True,
+                "idempotent_replay": True,
+                "remote_status": "stopped",
+                "provider": _job_compute_provider(job) or "huawei_modelarts",
+                "mode": "stored",
+                "warnings": [],
+                "errors": [],
+            },
+        }
     if job.status in jobs_service.FINAL_JOB_STATUSES:
         raise HTTPException(
             status_code=409,
@@ -797,6 +811,7 @@ def stop_cloud_job(
         "data": {
             "job": jobs_service.job_to_dict(job),
             "stopped": result.ok,
+            "idempotent_replay": False,
             "remote_status": result.status,
             "provider": provider,
             "mode": result.mode,

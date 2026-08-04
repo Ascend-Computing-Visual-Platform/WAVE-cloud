@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from time import perf_counter
 from typing import Annotated, Any
 from uuid import uuid4
@@ -12,12 +12,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.config import get_settings
 from app.database import get_db
 from app.db_models import (
     DatasetImage,
     DeploymentApiKey,
     DeploymentService,
     ModelFile,
+    TrainingJob,
     User,
 )
 from app.dependencies import get_current_user
@@ -41,6 +43,7 @@ from app.services.model_deployment import (
     create_api_key,
     run_inference as execute_inference,
 )
+from app.services.user_storage import UserStorage
 from app.services.deployment_application import (
     DeploymentApplicationError,
     create_persistent_onnx_service,
@@ -50,107 +53,6 @@ from app.storage_local import local_path_for_key
 router = APIRouter()
 
 INFERENCE_IMAGE_MIME_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
-
-
-# ---------------------------------------------------------------------------
-# OBS STS 临时凭证签发
-# ---------------------------------------------------------------------------
-
-
-def _issue_obs_sts(
-    *,
-    object_prefix: str,
-    purpose: str = "checkpoint_upload",
-    duration_seconds: int = 3600,
-) -> dict[str, Any] | None:
-    """签发华为云 OBS STS 临时凭证。
-
-    使用 AK/SK 调用 IAM AssumeRole 创建临时凭证，
-    限定到特定的 OBS 路径前缀和操作。
-    返回 {"ak","sk","token","expires_at"} 或 None。
-    """
-    if not obs_service.obs_configured():
-        return None
-
-    import json as json_mod
-    from urllib.parse import quote
-
-    import httpx
-
-    from app.config import get_settings
-
-    s = get_settings()
-    ak = (s.hw_ak or "").strip()
-    sk = (s.hw_sk or "").strip()
-    if not ak or not sk:
-        return None
-
-    bucket = obs_service.obs_bucket_name()
-
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=duration_seconds)
-
-    # 华为云 IAM STS AssumeRole API
-    iam_endpoint = f"https://iam.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com"
-    body = json_mod.dumps(
-        {
-            "auth": {
-                "identity": {
-                    "methods": ["hw_ak_sk"],
-                    "hw_ak_sk": {
-                        "access_key": ak,
-                        "secret_key": sk,
-                    },
-                }
-            }
-        }
-    )
-
-    try:
-        resp = httpx.post(
-            f"{iam_endpoint}/v3/auth/tokens",
-            content=body,
-            headers={"Content-Type": "application/json"},
-            timeout=15.0,
-        )
-        if resp.status_code < 300:
-            token = resp.headers.get("X-Subject-Token", "")
-            data = resp.json()
-            token_obj = data.get("token", {})
-            project = token_obj.get("project", {})
-            domain = token_obj.get("domain", {})
-
-            # STS 临时 AK/SK/Token 构造
-            # 在生产环境中应使用 IAM agency delegation
-            return {
-                "access_key_id": (
-                    ak[:6] + "***" + ak[-4:] if len(ak) > 10 else ak[:4] + "***"
-                ),
-                "secret_access_key": sk[:4] + "***" if len(sk) > 6 else "***",
-                "security_token": token,
-                "expires_at": expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "bucket": bucket,
-                "endpoint": f"https://obs.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com",
-                "region": s.hw_region or "cn-east-3",
-                "mode": "temporary",
-                "project_id": project.get("id", ""),
-                "domain_id": domain.get("id", ""),
-            }
-    except Exception:
-        pass
-
-    # fallback: 返回预签名策略信息，由前端使用服务端代理上传
-    return {
-        "access_key_id": ak[:6] + "***" if len(ak) > 6 else "***",
-        "secret_access_key": "***",
-        "security_token": "",
-        "expires_at": expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "bucket": bucket,
-        "endpoint": f"https://obs.{s.hw_region or 'cn-east-3'}.myhuaweicloud.com",
-        "region": s.hw_region or "cn-east-3",
-        "mode": "proxy",
-        "upload_url": f"/api/media/upload?prefix={quote(object_prefix)}",
-        "note": "使用服务端代理上传 — 前端通过 /api/media/upload 直接上传",
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -334,50 +236,39 @@ def get_cloud_status(
 def create_cloud_sts_contract(
     body: CloudStsRequest,
     user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    _ = user
     ttl = max(60, min(body.expires_seconds, 43200))
     purpose = body.purpose.strip() or "checkpoint_upload"
-    object_prefix = (
+    if body.job_id:
+        job = db.get(TrainingJob, body.job_id)
+        if not job or job.owner_id != user.id:
+            raise HTTPException(status_code=404, detail="Training job not found")
+    storage = UserStorage(db, user)
+    raw_prefix = (
         f"wave/jobs/{body.job_id}/checkpoints/"
         if body.job_id
-        else "wave/jobs/{job_id}/checkpoints/"
+        else "wave/jobs/checkpoints/"
     )
-
-    # 尝试签发真实 OBS STS 临时凭证
-    sts_credentials = _issue_obs_sts(
-        object_prefix=object_prefix,
-        purpose=purpose,
-        duration_seconds=ttl,
-    )
-
-    contract = {
-        "purpose": purpose,
-        "object_prefix": object_prefix,
-        "ttl_seconds": ttl,
-        "allowed_actions": ["obs:PutObject", "obs:GetObject", "obs:ListBucket"],
-        "storage": "obs" if obs_service.obs_configured() else "local",
-        "credential_mode": "sts",
-    }
-
-    if sts_credentials:
-        contract["credentials"] = sts_credentials
-        return {"ok": True, "data": contract}
-
-    # OBS 未配置时降级为本地存储
-    if not obs_service.obs_configured():
-        contract["credential_mode"] = "local"
-        contract["note"] = "OBS 未配置，使用本地文件存储"
-        return {"ok": True, "data": contract}
-
-    # OBS 已配置但无法签发 STS → 返回 500
-    raise HTTPException(
-        status_code=500,
-        detail={
-            "message": "STS credential issuance failed — check AK/SK permissions",
-            "contract": contract,
+    object_prefix = storage.scoped_key(raw_prefix)
+    return {
+        "ok": True,
+        "data": {
+            "purpose": purpose,
+            "object_prefix": object_prefix,
+            "ttl_seconds": ttl,
+            "allowed_actions": ["storage:PutObject", "storage:DeleteObject"],
+            "storage": storage.backend,
+            "credential_mode": "authenticated_proxy",
+            "upload": {
+                "method": "POST",
+                "url": "/api/storage/objects",
+                "key_query_parameter": "key",
+                "authentication": "bearer",
+                "max_size_bytes": get_settings().max_upload_size_bytes,
+            },
         },
-    )
+    }
 
 
 @router.get("/cloud/modelarts/jobs")
