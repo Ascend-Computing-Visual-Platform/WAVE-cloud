@@ -235,7 +235,11 @@ def apply_annotation_action(
         labels = [str(value).strip() for value in arguments["label_names"]]
         dataset.label_config_json = json.dumps({"labels": labels}, ensure_ascii=False)
         db.commit()
-        return ApplyResult(action_type=action.action_type, changed=True, detail={"dataset_id": dataset.id, "labels": labels})
+        return ApplyResult(
+            action_type=action.action_type,
+            changed=True,
+            detail={"dataset_id": dataset.id, "labels": labels},
+        )
 
     if action.action_type == "update_annotation_template":
         project = db.get(Project, _required_int(arguments, "project_id"))
@@ -244,7 +248,11 @@ def apply_annotation_action(
         template = _required_string(arguments, "template")
         project.label_config_xml = template
         db.commit()
-        return ApplyResult(action_type=action.action_type, changed=True, detail={"project_id": project.id, "xml_hash": _xml_hash(template)})
+        return ApplyResult(
+            action_type=action.action_type,
+            changed=True,
+            detail={"project_id": project.id, "xml_hash": _xml_hash(template)},
+        )
 
     if action.action_type == "transition_annotation_batch":
         project = db.get(Project, action.scope.project_id)
@@ -253,7 +261,11 @@ def apply_annotation_action(
         updated = transition_annotation_batch(
             db, user, project, _required_string(arguments, "batch_id"), _required_string(arguments, "status")
         )
-        return ApplyResult(action_type=action.action_type, changed=True, detail={"batch_id": updated["id"], "status": updated["status"]})
+        return ApplyResult(
+            action_type=action.action_type,
+            changed=True,
+            detail={"batch_id": updated["id"], "status": updated["status"]},
+        )
 
     if action.action_type == "save_annotation":
         dataset_id = action.scope.dataset_id
@@ -280,7 +292,15 @@ def apply_annotation_action(
         task.annotation_json = json.dumps(annotation, ensure_ascii=False, sort_keys=True)
         task.status = "completed"
         db.commit()
-        return ApplyResult(action_type=action.action_type, changed=True, detail={"dataset_id": dataset_id, "image_id": image_id, "annotation_hash": _xml_hash(task.annotation_json)})
+        return ApplyResult(
+            action_type=action.action_type,
+            changed=True,
+            detail={
+                "dataset_id": dataset_id,
+                "image_id": image_id,
+                "annotation_hash": _xml_hash(task.annotation_json),
+            },
+        )
 
     raise ValueError("不支持的标注操作")
 
@@ -296,7 +316,10 @@ def verify_annotation_action(
     actual: dict[str, Any] = {}
     if action.action_type == "create_project":
         project = db.get(Project, result.detail.get("project_id"))
-        expected = {"workspace_id": _required_int(arguments, "workspace_id"), "name": _required_string(arguments, "name")}
+        expected = {
+            "workspace_id": _required_int(arguments, "workspace_id"),
+            "name": _required_string(arguments, "name"),
+        }
         actual = {"workspace_id": project.workspace_id, "name": project.name} if project else {}
         verified = actual == expected
     elif action.action_type == "apply_label_schema":
@@ -324,7 +347,11 @@ def verify_annotation_action(
         actual = {"status": batch.get("status")} if isinstance(batch, dict) else {}
         verified = actual == expected
     elif action.action_type == "save_annotation":
-        task = db.execute(select(AnnotationTask).where(AnnotationTask.image_id == arguments.get("image_id"))).scalar_one_or_none()
+        task = db.execute(
+            select(AnnotationTask).where(
+                AnnotationTask.image_id == arguments.get("image_id")
+            )
+        ).scalar_one_or_none()
         expected = {"annotation_hash": result.detail.get("annotation_hash")}
         actual = {"annotation_hash": _xml_hash(task.annotation_json)} if task and task.annotation_json else {}
         verified = actual == expected

@@ -210,14 +210,28 @@ def test_annotation_rejection_stays_active_and_persists_coach_output(
     monkeypatch.setattr(
         "app.copilot.annotation.nodes.plan_annotation_actions",
         lambda _capsule: AnnotationPlan(
-            intent="annotation_setup", reply="可以先检查模板。", mission_update={},
-            proposed_actions=[AnnotationActionDraft(
-                action_type="update_annotation_template",
-                arguments={"project_id": project.id, "template": "<View><Old/></View>"},
-                before={}, after={}, requires_approval=True,
-                scope=AnnotationScope(workspace_id=workspace.id, project_id=project.id,
-                    project_slug=project.slug, dataset_id=dataset.id),
-            )], navigation=None,
+            intent="annotation_setup",
+            reply="可以先检查模板。",
+            mission_update={},
+            proposed_actions=[
+                AnnotationActionDraft(
+                    action_type="update_annotation_template",
+                    arguments={
+                        "project_id": project.id,
+                        "template": "<View><Old/></View>",
+                    },
+                    before={},
+                    after={},
+                    requires_approval=True,
+                    scope=AnnotationScope(
+                        workspace_id=workspace.id,
+                        project_id=project.id,
+                        project_slug=project.slug,
+                        dataset_id=dataset.id,
+                    ),
+                )
+            ],
+            navigation=None,
         ),
     )
     session = client.post("/api/copilot/sessions", headers=auth_headers, json={}).json()["data"]

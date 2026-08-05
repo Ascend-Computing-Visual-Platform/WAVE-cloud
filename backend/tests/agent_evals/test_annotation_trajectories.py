@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.copilot.annotation.actions import apply_annotation_action, validate_annotation_action
 from app.copilot.annotation.context import build_annotation_context_capsule
-from app.copilot.annotation.contracts import AnnotationActionDraft, AnnotationContextHint, VerificationResult
+from app.copilot.annotation.contracts import AnnotationContextHint, VerificationResult
 from app.copilot.annotation.mission import reduce_annotation_mission
 from app.copilot.annotation.planner import plan_annotation_actions
 from app.copilot.context import CopilotRunContext, set_run_context
@@ -58,13 +58,25 @@ def _fixture(db: Session, user: User, *, complete: bool = True) -> tuple[Workspa
 def _capsule(db: Session, user: User, workspace: Workspace, project: Project, dataset: Dataset):
     return build_annotation_context_capsule(
         db, user,
-        AnnotationContextHint(workspace_slug=workspace.slug, project_slug=project.slug, dataset_id=dataset.id, batch_id="eval-batch"),
+        AnnotationContextHint(
+            workspace_slug=workspace.slug,
+            project_slug=project.slug,
+            dataset_id=dataset.id,
+            batch_id="eval-batch",
+        ),
         "安全帽检测",
     )
 
 
 def _plan(db: Session, user: User, capsule, scenario: str):
-    set_run_context(CopilotRunContext(db=db, user=user, session_id=f"eval-{scenario}", planner_callable=FakeAnnotationModel(scenario)))
+    set_run_context(
+        CopilotRunContext(
+            db=db,
+            user=user,
+            session_id=f"eval-{scenario}",
+            planner_callable=FakeAnnotationModel(scenario),
+        )
+    )
     return plan_annotation_actions(capsule)
 
 
@@ -102,12 +114,24 @@ def test_edited_proposal_applies_final_arguments(db: Session, auth_headers: dict
     workspace, project, dataset = _fixture(db, user)
     capsule = _capsule(db, user, workspace, project, dataset)
     plan = _plan(db, user, capsule, "template_proposal")
-    edited = plan.proposed_actions[0].model_copy(update={"arguments": {"project_id": project.id, "template": "<View><Label value=\"helmet-final\"/></View>"}})
+    edited = plan.proposed_actions[0].model_copy(
+        update={
+            "arguments": {
+                "project_id": project.id,
+                "template": '<View><Label value="helmet-final"/></View>',
+            }
+        }
+    )
     validate_annotation_action(db, user, edited, capsule)
     result = apply_annotation_action(db, user, edited)
     from app.copilot.annotation.actions import verify_annotation_action
     verification = verify_annotation_action(db, user, edited, result)
-    mission = reduce_annotation_mission(None, capsule, plan=plan.model_copy(update={"proposed_actions": [edited]}), verification=verification)
+    mission = reduce_annotation_mission(
+        None,
+        capsule,
+        plan=plan.model_copy(update={"proposed_actions": [edited]}),
+        verification=verification,
+    )
 
     assert mission.status == "ready"
     assert verification.verified is True
@@ -232,7 +256,13 @@ def test_verification_mismatch_is_never_reported_as_success(db: Session, auth_he
     workspace, project, dataset = _fixture(db, user)
     capsule = _capsule(db, user, workspace, project, dataset)
     plan = _plan(db, user, capsule, "verification_mismatch")
-    verification = VerificationResult(action_type="update_annotation_template", verified=False, expected={"template": "new"}, actual={"template": project.label_config_xml}, evidence=[{"reason": "模板校验不匹配"}])
+    verification = VerificationResult(
+        action_type="update_annotation_template",
+        verified=False,
+        expected={"template": "new"},
+        actual={"template": project.label_config_xml},
+        evidence=[{"reason": "模板校验不匹配"}],
+    )
     mission = reduce_annotation_mission(None, capsule, plan=plan, verification=verification)
 
     assert mission.status == "blocked"

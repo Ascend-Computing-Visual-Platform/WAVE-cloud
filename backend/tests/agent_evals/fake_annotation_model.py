@@ -29,7 +29,13 @@ class FakeAnnotationModel:
         }:
             plan["proposed_actions"] = [{
                 "action_type": "update_annotation_template",
-                "arguments": {"project_id": scope["project_id"], "template": "<View><RectangleLabels><Label value=\"helmet\"/></RectangleLabels></View>"},
+                "arguments": {
+                    "project_id": scope["project_id"],
+                    "template": (
+                        '<View><RectangleLabels><Label value="helmet"/>'
+                        "</RectangleLabels></View>"
+                    ),
+                },
                 "before": {"template": "old"},
                 "after": {"template": "helmet"},
                 "scope": scope,
