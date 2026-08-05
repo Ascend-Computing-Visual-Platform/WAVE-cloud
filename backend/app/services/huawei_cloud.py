@@ -14,7 +14,6 @@ from app.services.compute_providers.huawei_modelarts import (
     resolve_credentials,
     resolve_project_id,
 )
-from app.services.huawei_cce import cce_readiness
 from app.services.huawei_signed_http import HuaweiHttpError, request_signed_json
 
 

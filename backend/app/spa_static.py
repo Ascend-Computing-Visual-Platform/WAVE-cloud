@@ -19,9 +19,7 @@ class SPAStaticFiles(StaticFiles):
         if normalized == "index.html":
             response.headers["Cache-Control"] = "no-cache"
         elif normalized.startswith("assets/"):
-            response.headers["Cache-Control"] = (
-                "public, max-age=31536000, immutable"
-            )
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
     async def get_response(self, path: str, scope: Scope) -> Response:

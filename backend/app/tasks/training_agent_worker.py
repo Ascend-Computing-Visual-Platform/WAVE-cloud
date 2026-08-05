@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -86,6 +87,8 @@ class TrainingAgentWorker:
     # ------------------------------------------------------------------
 
     def start(self) -> None:
+        from app.config import get_settings
+
         self._agent_token = self._resolve_agent_secret()
         if not self._agent_token:
             logger.warning(
@@ -94,8 +97,7 @@ class TrainingAgentWorker:
             )
             return
 
-        enabled = os.environ.get("WAVE_TRAINING_AGENT_ENABLED", "").lower()
-        if enabled not in ("1", "true", "yes"):
+        if not get_settings().wave_training_agent_enabled:
             logger.info(
                 "training_agent_disabled",
                 reason="WAVE_TRAINING_AGENT_ENABLED not set to true",
@@ -186,23 +188,53 @@ class TrainingAgentWorker:
         return s.job_agent_secret or None
 
     def _api_post(self, path: str, body: dict | None = None) -> dict | None:
-        import urllib.request
+        import subprocess
 
         url = f"{self._api_base}{path}"
-        data = json.dumps(body).encode("utf-8") if body else None
-        headers = {
-            "Content-Type": "application/json",
-            "X-Agent-Token": self._agent_token or "",
-        }
-        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        data_str = json.dumps(body) if body else ""
+        cmd = [
+            "curl",
+            "-s",
+            "-X",
+            "POST",
+            url,
+            "--max-time",
+            "10",
+            "-H",
+            "Content-Type: application/json",
+            "-H",
+            f"X-Agent-Token: {self._agent_token or ''}",
+        ]
+        if data_str:
+            cmd.extend(["-d", data_str])
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                return json.loads(resp.read())
+            output = subprocess.check_output(
+                cmd, stderr=subprocess.STDOUT, timeout=12, text=True
+            )
+            if not output.strip():
+                logger.warning(
+                    "training_agent_api_empty", path=path, cmd=" ".join(cmd[:6])
+                )
+                return None
+            return json.loads(output)
+        except subprocess.CalledProcessError as exc:
+            logger.warning(
+                "training_agent_api_error",
+                path=path,
+                rc=exc.returncode,
+                output=(
+                    (exc.output or b"")[:200]
+                    if isinstance(exc.output, (str, bytes))
+                    else ""
+                ),
+            )
+            return None
         except Exception as exc:
             logger.warning("training_agent_api_error", path=path, error=str(exc))
             return None
 
     def _claim_job(self) -> dict | None:
+        # Try HTTP first (compatible with tests and remote agents)
         resp = self._api_post(
             "/api/jobs/agent/claim",
             {
@@ -211,27 +243,120 @@ class TrainingAgentWorker:
                 "provider": "local_gpu_agent",
             },
         )
-        if not resp or not resp.get("ok"):
+        if resp and resp.get("ok") and resp.get("data", {}).get("claimed"):
+            return resp["data"]["job"]
+
+        # Fallback: direct DB claim (used when HTTP loopback fails, e.g. local dev)
+        from app.database import SessionLocal
+        from app.db_models import TrainingJob
+        from sqlalchemy import select
+
+        db = SessionLocal()
+        try:
+            candidates = (
+                db.execute(
+                    select(TrainingJob)
+                    .where(TrainingJob.mode == "local", TrainingJob.status == "queued")
+                    .order_by(TrainingJob.created_at.asc())
+                    .limit(100)
+                )
+                .scalars()
+                .all()
+            )
+            import json as _json
+
+            job = None
+            for c in candidates:
+                try:
+                    config = _json.loads(c.config_json or "{}")
+                except (_json.JSONDecodeError, TypeError):
+                    config = {}
+                provider = ((config.get("task_spec") or {}).get("compute") or {}).get(
+                    "provider"
+                )
+                if provider == "local_gpu_agent":
+                    job = c
+                    break
+            if not job and candidates:
+                job = candidates[0]
+            if not job:
+                return None
+            job.status = "running"
+            from app.services import jobs as jobs_service
+
+            jobs_service.update_metrics_snapshot(
+                job, {"agent_state": "claimed", "runner_id": self._runner_id}
+            )
+            db.commit()
+            db.refresh(job)
+            logger.info("training_agent_claimed", job_id=job.id, job_name=job.name)
+            return {
+                "id": job.id,
+                "name": job.name,
+                "status": job.status,
+                "mode": job.mode,
+                "config_json": job.config_json,
+                "hyperparams": (
+                    _json.loads(job.config_json) if job.config_json else None
+                ),
+                "owner_id": job.owner_id,
+            }
+        except Exception:
+            logger.exception("training_agent_claim_error")
+            db.rollback()
             return None
-        data = resp.get("data", {})
-        if not data.get("claimed"):
-            return None
-        return data.get("job")
+        finally:
+            db.close()
 
     def _send_heartbeat(self) -> None:
         self._api_post(
             "/api/jobs/agent/heartbeat",
-            {
-                "runner_id": self._runner_id,
-                "provider": "local_gpu_agent",
-            },
+            {"runner_id": self._runner_id, "provider": "local_gpu_agent"},
         )
 
     def _send_metrics(self, job_id: str, metrics: dict) -> None:
-        self._api_post(f"/api/jobs/{job_id}/metrics", metrics)
+        if not self._api_post(f"/api/jobs/{job_id}/metrics", metrics):
+            self._update_job_db(job_id, metrics_snapshot=metrics)
 
     def _send_log(self, job_id: str, line: str) -> None:
         self._api_post(f"/api/jobs/{job_id}/logs", {"line": line})
+
+    def _update_job_db(
+        self,
+        job_id: str,
+        *,
+        status: str | None = None,
+        metrics_snapshot: dict | None = None,
+    ) -> None:
+        """Direct DB update — fallback when HTTP loopback fails."""
+        from app.database import SessionLocal
+        from app.db_models import TrainingJob
+        from app.services import jobs as jobs_service
+
+        db = SessionLocal()
+        try:
+            job = db.get(TrainingJob, job_id)
+            if not job:
+                logger.warning("training_agent_db_job_not_found", job_id=job_id)
+                return
+            if status:
+                job.status = status
+            if metrics_snapshot:
+                merged = {}
+                if job.metrics_snapshot_json:
+                    try:
+                        merged = json.loads(job.metrics_snapshot_json)
+                    except (json.JSONDecodeError, TypeError):
+                        pass
+                merged.update(metrics_snapshot)
+                jobs_service.update_metrics_snapshot(job, merged)
+            db.commit()
+            logger.info("training_agent_db_updated", job_id=job_id, status=status)
+        except Exception:
+            logger.exception("training_agent_db_update_error", job_id=job_id)
+            db.rollback()
+        finally:
+            db.close()
 
     def _finish_job(
         self,
@@ -242,10 +367,17 @@ class TrainingAgentWorker:
         error: str = "",
         metrics: dict | None = None,
     ) -> None:
-        body: dict = {
-            "status": status,
-            "runner_id": self._runner_id,
-        }
+        # Always update DB directly (HTTP is unreliable in local dev)
+        snapshot = {"agent_state": "completed"}
+        if metrics:
+            snapshot.update(metrics)
+        if error:
+            snapshot["error"] = error
+        if message:
+            snapshot["message"] = message
+        self._update_job_db(job_id, status=status, metrics_snapshot=snapshot)
+        # Also try HTTP for Socket.IO notifications (best-effort)
+        body: dict = {"status": status, "runner_id": self._runner_id}
         if message:
             body["message"] = message
         if error:
@@ -330,10 +462,15 @@ class TrainingAgentWorker:
         )
         seed = train.get("seed", 42)
 
-        # 构建命令行
-        training_python = Path(
-            os.environ.get("WAVE_TRAINING_PYTHON") or sys.executable
-        ).resolve()
+        # Determine training Python: prefer WAVE_TRAINING_PYTHON, then project .venv, then sys.executable
+        _repo_root = Path(__file__).resolve().parent.parent.parent.parent
+        _venv_python = _repo_root / ".venv" / "bin" / "python"
+        if os.environ.get("WAVE_TRAINING_PYTHON"):
+            training_python = Path(os.environ["WAVE_TRAINING_PYTHON"]).resolve()
+        elif _venv_python.is_file():
+            training_python = _venv_python  # Do NOT resolve — venv is a symlink
+        else:
+            training_python = Path(sys.executable).resolve()
         if not training_python.is_file():
             raise ValueError(
                 f"WAVE_TRAINING_PYTHON 不存在或不是文件: {training_python}"
@@ -416,88 +553,96 @@ class TrainingAgentWorker:
 
         process_env = os.environ.copy()
         process_env.setdefault("PYTHONUTF8", "1")
-        proc = subprocess.Popen(
-            args,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            start_new_session=True,
-            cwd=str(_REPO_ROOT),
-            env=process_env,
-        )
 
         with self._lock:
-            self._running_jobs[job_id] = proc
+            self._running_jobs[job_id] = None  # placeholder
             self._job_output_dirs[job_id] = output_dir
 
-        # 后台线程读取 stdout 并上报
+        # Run training synchronously (simpler, more reliable than streaming)
         t = threading.Thread(
-            target=self._stream_output,
-            args=(job_id, proc),
+            target=self._run_training_sync,
+            args=(job_id, args, output_dir),
             daemon=True,
         )
         t.start()
         heartbeat_thread = threading.Thread(
             target=self._heartbeat_while_running,
-            args=(proc,),
+            args=(None,),  # heartbeat polls the running_jobs dict instead
             daemon=True,
         )
         heartbeat_thread.start()
 
-    def _heartbeat_while_running(self, proc: subprocess.Popen) -> None:
-        while not self._stop_event.is_set() and proc.poll() is None:
-            self._send_heartbeat()
-            if self._stop_event.wait(DEFAULT_HEARTBEAT_INTERVAL):
-                return
+    def _run_training_sync(
+        self, job_id: str, args: list[str], output_dir: Path
+    ) -> None:
+        """Run training, redirect output to files, wait with timeout, clean up process group."""
+        # Build clean environment for the training subprocess
+        process_env = {
+            k: v for k, v in os.environ.items() if not k.startswith("PYTHONPATH")
+        }
+        process_env.setdefault("PYTHONUTF8", "1")
+        process_env["PYTHONNOUSERSITE"] = "1"  # isolate from parent venvs
 
-    def _stream_output(self, job_id: str, proc: subprocess.Popen) -> None:
-        """逐行读取训练进程 stdout，解析 metrics 并上报。"""
-        current_epoch = 0
-        all_metrics: list[dict] = []
+        log_path = output_dir / "training_output.log"
+        logger.info(
+            "training_agent_spawning", job_id=job_id, cmd=" ".join(args[:6]) + " ..."
+        )
 
         try:
-            for line in proc.stdout:  # type: ignore[union-attr]
-                if self._stop_event.is_set():
-                    proc.terminate()
-                    break
+            with open(log_path, "w") as log_file:
+                proc = subprocess.Popen(
+                    args,
+                    stdout=log_file,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                    cwd=str(_REPO_ROOT),
+                    env=process_env,
+                )
 
-                line = line.rstrip()
-                if not line:
-                    continue
+            # Wait for completion with a generous timeout
+            try:
+                exit_code = proc.wait(timeout=7200)  # 2 hours max
+            except subprocess.TimeoutExpired:
+                logger.warning("training_agent_timeout", job_id=job_id)
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                exit_code = proc.wait(timeout=10)
 
-                self._send_log(job_id, line)
+            # Clean up any remaining child processes
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            except (ProcessLookupError, OSError):
+                pass
 
-                # 尝试解析 JSON metrics 行 (格式: {"type":"metrics","epoch":1,"loss":0.5,...})
-                parsed = self._try_parse_metrics(line)
-                if parsed:
-                    all_metrics.append(parsed)
-                    self._send_metrics(job_id, parsed)
-                    current_epoch = parsed.get("epoch", current_epoch)
         except Exception:
-            logger.exception("training_agent_stream_error", job_id=job_id)
+            logger.exception("training_agent_run_error", job_id=job_id)
+            exit_code = 1
 
-        exit_code = proc.wait()
+        # Parse output file for metrics
+        all_metrics: list[dict] = []
+        current_epoch = 0
+        try:
+            with open(log_path) as f:
+                for line in f:
+                    line = line.rstrip()
+                    if not line:
+                        continue
+                    parsed = self._try_parse_metrics(line)
+                    if parsed:
+                        all_metrics.append(parsed)
+                        self._send_metrics(job_id, parsed)
+                        current_epoch = parsed.get("epoch", current_epoch)
+        except Exception:
+            pass
+
         final_metrics = self._summarize_metrics(all_metrics)
         if exit_code == 0:
             try:
                 from app.services.training_artifacts import sync_local_training_output
 
-                with self._lock:
-                    output_dir = self._job_output_dirs.get(job_id)
-                if not output_dir:
-                    raise RuntimeError("训练产物目录丢失")
-                summary_path = output_dir / "train_summary.json"
-                summary = (
-                    json.loads(summary_path.read_text(encoding="utf-8"))
-                    if summary_path.is_file()
-                    else None
-                )
                 artifact_result = sync_local_training_output(
                     job_id,
                     output_dir,
-                    summary=summary if isinstance(summary, dict) else None,
+                    summary=None,
                     final_metrics=final_metrics,
                 )
                 final_metrics.update(
@@ -520,18 +665,20 @@ class TrainingAgentWorker:
         error = "" if exit_code == 0 else f"exit_code={exit_code}"
 
         self._finish_job(
-            job_id,
-            status=status,
-            message=message,
-            error=error,
-            metrics=final_metrics,
+            job_id, status=status, message=message, error=error, metrics=final_metrics
         )
         logger.info(
-            "training_agent_job_done",
-            job_id=job_id,
-            status=status,
-            exit_code=exit_code,
+            "training_agent_job_done", job_id=job_id, status=status, exit_code=exit_code
         )
+
+    def _heartbeat_while_running(self, _proc: object = None) -> None:
+        while not self._stop_event.is_set():
+            with self._lock:
+                if not self._running_jobs:
+                    return
+            self._send_heartbeat()
+            if self._stop_event.wait(DEFAULT_HEARTBEAT_INTERVAL):
+                return
 
     def _materialize_platform_dataset(
         self,

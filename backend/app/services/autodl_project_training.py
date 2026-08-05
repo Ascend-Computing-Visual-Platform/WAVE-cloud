@@ -811,6 +811,7 @@ def _annotation_object(task: AnnotationTask) -> dict[str, Any]:
 
 
 def _rectangle_boxes(annotation: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract bounding boxes from annotation JSON, normalizing x/y/w/h or x1/y1/x2/y2 formats."""
     result = annotation.get("result")
     if not isinstance(result, list):
         return []
@@ -822,12 +823,30 @@ def _rectangle_boxes(annotation: dict[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(value, dict):
             continue
         label = value.get("label")
-        coordinates = [value.get(key) for key in ("x1", "y1", "x2", "y2")]
         if not isinstance(label, str) or not label.strip():
             continue
-        if not all(isinstance(item, (int, float)) for item in coordinates):
+
+        # Support both x1/y1/x2/y2 (corners) and x/y/w/h (top-left + size) formats
+        x1 = value.get("x1")
+        y1 = value.get("y1")
+        x2 = value.get("x2")
+        y2 = value.get("y2")
+        if all(isinstance(v, (int, float)) for v in (x1, y1, x2, y2)):
+            boxes.append(
+                {"label": label.strip(), "x1": x1, "y1": y1, "x2": x2, "y2": y2}
+            )
             continue
-        boxes.append({**value, "label": label.strip()})
+
+        x = value.get("x")
+        y = value.get("y")
+        w = value.get("w")
+        h = value.get("h")
+        if all(isinstance(v, (int, float)) for v in (x, y, w, h)):
+            boxes.append(
+                {"label": label.strip(), "x1": x, "y1": y, "x2": x + w, "y2": y + h}
+            )
+            continue
+
     return boxes
 
 

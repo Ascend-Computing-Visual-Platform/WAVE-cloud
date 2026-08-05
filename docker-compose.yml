@@ -5,7 +5,6 @@ services:
     image: acvp-cloud-api:dev
     init: true
     stop_grace_period: 8s
-    network_mode: host
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -27,6 +26,8 @@ services:
         HTTPS_PROXY: ""
         http_proxy: ""
         https_proxy: ""
+    ports:
+      - "5000:5000"
     env_file:
       - .env
     environment:
@@ -87,7 +88,7 @@ services:
       # 浏览器侧必须用相对路径，经 Vite 代理到 api；勿把 http://api:5000 写入 VITE_API_BASE
       VITE_API_BASE: /api
       # 仅 Vite 开发服务器代理目标（容器内服务名）
-      VITE_DEV_PROXY_TARGET: http://localhost:5000
+      VITE_DEV_PROXY_TARGET: http://api:5000
       VITE_USE_MOCK: "false"
     depends_on:
       api:
