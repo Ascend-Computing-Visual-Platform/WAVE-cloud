@@ -33,7 +33,9 @@ def test_probe_only_tries_configured_base_and_normalized_v1_variant() -> None:
 
 def test_probe_filters_deepseek_ids_without_exposing_provider_payload() -> None:
     probe = _probe_module()
-    assert probe.deepseek_model_ids({"data": [{"id": "DeepSeek-V4-Flash"}, {"id": "other"}, {"id": 9}]}) == ["DeepSeek-V4-Flash"]
+    assert probe.deepseek_model_ids(
+        {"data": [{"id": "DeepSeek-V4-Flash"}, {"id": "other"}, {"id": 9}]}
+    ) == ["DeepSeek-V4-Flash"]
 
 
 def test_probe_uses_httpx_get_with_timeout_and_raises_for_error_status() -> None:

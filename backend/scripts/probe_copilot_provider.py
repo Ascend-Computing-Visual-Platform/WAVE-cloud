@@ -88,7 +88,11 @@ async def _verify_model(base_url: str, model: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify-model", metavar="MODEL", help="optionally run the existing connection check for this discovered model")
+    parser.add_argument(
+        "--verify-model",
+        metavar="MODEL",
+        help="optionally run the existing connection check for this discovered model",
+    )
     args = parser.parse_args()
 
     from app.config import get_settings

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from app.copilot.annotation.context import evaluate_annotation_readiness
 from app.copilot.annotation.contracts import (
     AnnotationContextCapsule,

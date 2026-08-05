@@ -304,12 +304,45 @@ def test_label_batch_and_save_actions_apply_then_verify(
     db.add(image)
     project.workflow_json = '{"batches":[{"id":"b1","status":"pending"}]}'
     db.commit()
-    scope = AnnotationScope(workspace_id=workspace.id, project_id=project.id,
-        project_slug=project.slug, dataset_id=dataset.id, batch_id="b1", image_id=image.id)
+    scope = AnnotationScope(
+        workspace_id=workspace.id,
+        project_id=project.id,
+        project_slug=project.slug,
+        dataset_id=dataset.id,
+        batch_id="b1",
+        image_id=image.id,
+    )
     for action in (
-        AnnotationActionDraft(action_type="apply_label_schema", arguments={"dataset_id": dataset.id, "label_names": ["helmet"]}, before={}, after={}, scope=scope, requires_approval=True),
-        AnnotationActionDraft(action_type="transition_annotation_batch", arguments={"batch_id": "b1", "status": "annotating"}, before={}, after={}, scope=scope, requires_approval=True),
-        AnnotationActionDraft(action_type="save_annotation", arguments={"image_id": image.id, "width": 10, "height": 10, "boxes": [], "polygons": []}, before={}, after={}, scope=scope, requires_approval=True),
+        AnnotationActionDraft(
+            action_type="apply_label_schema",
+            arguments={"dataset_id": dataset.id, "label_names": ["helmet"]},
+            before={},
+            after={},
+            scope=scope,
+            requires_approval=True,
+        ),
+        AnnotationActionDraft(
+            action_type="transition_annotation_batch",
+            arguments={"batch_id": "b1", "status": "annotating"},
+            before={},
+            after={},
+            scope=scope,
+            requires_approval=True,
+        ),
+        AnnotationActionDraft(
+            action_type="save_annotation",
+            arguments={
+                "image_id": image.id,
+                "width": 10,
+                "height": 10,
+                "boxes": [],
+                "polygons": [],
+            },
+            before={},
+            after={},
+            scope=scope,
+            requires_approval=True,
+        ),
     ):
         capsule = _capsule(user, scope, allowed_write_tools=[action.action_type])
         validate_annotation_action(db, user, action, capsule)
@@ -320,16 +353,38 @@ def test_dirty_editor_alone_rejects_a_grounded_action(db: Session, auth_headers:
     user = db.query(User).filter(User.username == "testuser").one()
     workspace = _workspace(db, user)
     scope = AnnotationScope(workspace_id=workspace.id, workspace_slug=workspace.slug)
-    action = AnnotationActionDraft(action_type="create_project", arguments={"workspace_id": workspace.id, "name": "Dirty", "project_type": "object_detection"}, before={}, after={}, scope=scope, requires_approval=True)
+    action = AnnotationActionDraft(
+        action_type="create_project",
+        arguments={
+            "workspace_id": workspace.id,
+            "name": "Dirty",
+            "project_type": "object_detection",
+        },
+        before={},
+        after={},
+        scope=scope,
+        requires_approval=True,
+    )
     with pytest.raises(ValueError, match="保存"):
-        validate_annotation_action(db, user, action, _capsule(user, scope, allowed_write_tools=["create_project"], dirty=True))
+        validate_annotation_action(
+            db,
+            user,
+            action,
+            _capsule(user, scope, allowed_write_tools=["create_project"], dirty=True),
+        )
 
 
 def test_failed_verification_blocks_mission(db: Session, auth_headers: dict[str, str]) -> None:
     user = db.query(User).filter(User.username == "testuser").one()
     capsule = _capsule(user, AnnotationScope(), allowed_write_tools=[])
     mission = reduce_annotation_mission(
-        None, capsule, verification=VerificationResult(action_type="save_annotation", verified=False, evidence=[{"reason": "mismatch"}])
+        None,
+        capsule,
+        verification=VerificationResult(
+            action_type="save_annotation",
+            verified=False,
+            evidence=[{"reason": "mismatch"}],
+        ),
     )
     assert mission.status == "blocked"
     assert "mismatch" in mission.blockers

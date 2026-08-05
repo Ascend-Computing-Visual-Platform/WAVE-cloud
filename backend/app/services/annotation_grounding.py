@@ -159,15 +159,23 @@ def _batch_image_ids(db: Session, scope: AnnotationScope) -> tuple[list[str], st
         return [], None
     raw_ids = batch.get("imageIds")
     ids = [image_id for image_id in raw_ids if isinstance(image_id, str)] if isinstance(raw_ids, list) else []
-    actual_ids = set(
-        db.execute(
-            select(DatasetImage.id).where(
-                DatasetImage.dataset_id == scope.dataset_id,
-                DatasetImage.id.in_(ids),
-            )
-        ).scalars()
-    ) if ids else set()
-    return [image_id for image_id in ids if image_id in actual_ids], batch.get("status") if isinstance(batch.get("status"), str) else None
+    actual_ids = (
+        set(
+            db.execute(
+                select(DatasetImage.id).where(
+                    DatasetImage.dataset_id == scope.dataset_id,
+                    DatasetImage.id.in_(ids),
+                )
+            ).scalars()
+        )
+        if ids
+        else set()
+    )
+    status = batch.get("status")
+    return (
+        [image_id for image_id in ids if image_id in actual_ids],
+        status if isinstance(status, str) else None,
+    )
 
 
 def get_annotation_progress(

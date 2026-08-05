@@ -519,7 +519,13 @@ def _handle_interrupt(
                 "arguments": raw_action.get("arguments", {}),
             },
             "scope": interrupt_val.get("scope", raw_action.get("scope", {})),
-            "preview": interrupt_val.get("preview", {"before": raw_action.get("before", {}), "after": raw_action.get("after", {})}),
+            "preview": interrupt_val.get(
+                "preview",
+                {
+                    "before": raw_action.get("before", {}),
+                    "after": raw_action.get("after", {}),
+                },
+            ),
             "editor": interrupt_val.get("editor", {}),
         }
         pa = sess_service.create_pending_action(
