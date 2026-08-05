@@ -278,10 +278,12 @@ def _object_to_dict(obj: object) -> dict:
     key = getattr(obj, "key", None) or getattr(obj, "objectKey", None)
     size = getattr(obj, "size", None)
     last_modified = getattr(obj, "lastModified", None)
+    etag = getattr(obj, "etag", None) or getattr(obj, "eTag", None)
     return {
         "key": str(key or ""),
         "size": int(size or 0),
         "last_modified": str(last_modified) if last_modified else None,
+        "etag": str(etag).strip('"') if etag else None,
     }
 
 

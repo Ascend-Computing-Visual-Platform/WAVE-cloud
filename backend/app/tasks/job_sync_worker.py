@@ -3,8 +3,8 @@
 Phase 3: 后台 worker 自动轮询所有 mode=cloud 的非终态 TrainingJob，
 调用 provider_registry.query_job_status() 并将结果写回 DB。
 
-启动: 在 FastAPI lifespan 中调用 start_sync_worker()
-停止: 在 lifespan shutdown 中调用 stop_sync_worker()
+生产启动: python -m app.tasks.job_sync_worker
+单进程开发: WAVE_JOB_SYNC_EMBEDDED=true 时由 FastAPI lifespan 管理
 
 配置 (env):
   WAVE_JOB_SYNC_INTERVAL_SECONDS: 轮询间隔，默认 30s
@@ -14,6 +14,8 @@ Phase 3: 后台 worker 自动轮询所有 mode=cloud 的非终态 TrainingJob，
 from __future__ import annotations
 
 import json
+import argparse
+import signal
 import threading
 from datetime import datetime, timezone
 
@@ -85,6 +87,17 @@ class JobSyncWorker:
             except Exception:
                 logger.exception("job_sync_worker_cycle_error")
             self._stop_event.wait(self._interval)
+
+    def run_forever(self) -> None:
+        """Run in the current process for a dedicated worker deployment."""
+        self._stop_event.clear()
+        self._run_loop()
+
+    def request_stop(self) -> None:
+        self._stop_event.set()
+
+    def run_once(self) -> None:
+        self._sync_cycle()
 
     # ------------------------------------------------------------------
     # 单次同步周期
@@ -236,3 +249,32 @@ def stop_sync_worker(timeout: float = 5.0) -> None:
     if _worker is not None:
         _worker.stop(timeout=timeout)
         _worker = None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="WAVE cloud job sync worker")
+    parser.add_argument("--once", action="store_true", help="run one sync cycle")
+    parser.add_argument("--interval", type=float, default=None)
+    args = parser.parse_args()
+
+    from app.config import get_settings
+
+    settings = get_settings()
+    interval = args.interval or settings.wave_job_sync_interval_seconds
+    worker = JobSyncWorker(interval_seconds=interval)
+    if args.once:
+        worker.run_once()
+        return
+
+    def stop_handler(_signum, _frame) -> None:
+        worker.request_stop()
+
+    signal.signal(signal.SIGINT, stop_handler)
+    signal.signal(signal.SIGTERM, stop_handler)
+    logger.info("job_sync_worker_process_started", interval_seconds=interval)
+    worker.run_forever()
+    logger.info("job_sync_worker_process_stopped")
+
+
+if __name__ == "__main__":
+    main()

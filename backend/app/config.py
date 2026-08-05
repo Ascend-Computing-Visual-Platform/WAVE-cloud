@@ -190,6 +190,7 @@ class Settings(BaseSettings):
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None
     functiongraph_urn: str | None = None
+    huawei_project_id: str | None = None
 
     # Compute market live provider preflight. Default remains simulation so
     # local demos never create billable resources by accident.
@@ -246,6 +247,11 @@ class Settings(BaseSettings):
 
     # 后台云作业同步 worker 轮询间隔 (秒)
     wave_job_sync_interval_seconds: float = 30.0
+    # Production should run ``python -m app.tasks.job_sync_worker`` as one
+    # dedicated process. Enable this only for single-process local development.
+    wave_job_sync_embedded: bool = False
+    huawei_artifact_verify_max_bytes: int = 512 * 1024 * 1024
+    huawei_artifact_verify_timeout_seconds: float = 120.0
 
     # WAVE Agent / Executor
     agent_llm_api_key: str | None = (
