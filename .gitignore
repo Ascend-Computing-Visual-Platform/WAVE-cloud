@@ -33,3 +33,5 @@ artifacts/train-runs/
 *.whl
 *.deb
 .eslintcache
+.worktrees/
+.superpowers/

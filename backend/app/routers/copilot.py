@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.copilot.annotation.contracts import AnnotationContextHint
 from app.database import get_db
 from app.db_models import CopilotSession, User
 from app.dependencies import get_current_user
@@ -26,12 +27,15 @@ class SessionCreate(BaseModel):
 
 class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
+    context: AnnotationContextHint | None = None
 
 
 class ApproveBody(BaseModel):
     action_id: str
-    approved: bool
-    comment: str | None = None
+    approved: bool | None = None
+    comment: str | None = Field(default=None, max_length=2000)
+    edited_arguments: dict[str, Any] | None = None
+    response: str | None = Field(default=None, min_length=1, max_length=4000)
 
 
 class SessionRename(BaseModel):
@@ -124,13 +128,18 @@ async def post_message(
 ) -> dict:
     _check_enabled()
     sess = _get_owned_session(db, user, session_id)
-    if sess.status == "waiting_approval":
+    pending = sess_service.get_pending_action(db, session_id)
+    if sess.status == "waiting_approval" and (
+        pending is None or sess_service.pending_review_kind(pending) != "clarification"
+    ):
         raise HTTPException(status_code=409, detail="请先处理待审批操作")
 
     from app.copilot.runner import run_message_turn  # lazy: langgraph +28 MB
 
     try:
-        result = run_message_turn(db, user, sess, body.content.strip())
+        result = run_message_turn(
+            db, user, sess, body.content.strip(), annotation_hint=body.context
+        )
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
@@ -148,7 +157,10 @@ async def post_message_stream(
 ) -> StreamingResponse:
     _check_enabled()
     sess = _get_owned_session(db, user, session_id)
-    if sess.status == "waiting_approval":
+    pending = sess_service.get_pending_action(db, session_id)
+    if sess.status == "waiting_approval" and (
+        pending is None or sess_service.pending_review_kind(pending) != "clarification"
+    ):
         raise HTTPException(status_code=409, detail="请先处理待审批操作")
 
     events: list[dict] = []
@@ -159,7 +171,14 @@ async def post_message_stream(
     from app.copilot.runner import run_message_turn, stream_sse_events  # lazy
 
     try:
-        result = run_message_turn(db, user, sess, body.content.strip(), event_sink=sink)
+        result = run_message_turn(
+            db,
+            user,
+            sess,
+            body.content.strip(),
+            annotation_hint=body.context,
+            event_sink=sink,
+        )
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -168,7 +187,8 @@ async def post_message_stream(
     async def gen() -> AsyncIterator[str]:
         for chunk in stream_sse_events(all_events):
             yield chunk
-        yield f"event: done\ndata: {json.dumps({'status': result.get('status')}, ensure_ascii=False)}\n\n"
+        if not any(event.get("type") == "done" for event in all_events):
+            yield f"event: done\ndata: {json.dumps({'status': result.get('status')}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         gen(),
@@ -189,6 +209,14 @@ async def approve_action(
     pending = sess_service.get_pending_action(db, session_id)
     if not pending or pending.id != body.action_id:
         raise HTTPException(status_code=404, detail="待审批操作不存在")
+    review_kind = sess_service.pending_review_kind(pending)
+    if review_kind == "clarification":
+        if body.edited_arguments is not None:
+            raise HTTPException(status_code=422, detail="澄清卡不接受 edited_arguments")
+        if body.response is None:
+            raise HTTPException(status_code=422, detail="澄清卡需要 response")
+    elif body.approved is None:
+        raise HTTPException(status_code=422, detail="审批卡需要 approved")
 
     from app.copilot.runner import run_approval_resume  # lazy: langgraph +28 MB
 
@@ -200,6 +228,8 @@ async def approve_action(
             pending,
             body.approved,
             body.comment,
+            edited_arguments=body.edited_arguments,
+            response=body.response,
         )
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

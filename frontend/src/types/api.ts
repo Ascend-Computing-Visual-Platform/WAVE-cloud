@@ -87,11 +87,95 @@ export type AnnotationPayload = {
     x2: number;
     y2: number;
   }>;
-  polygons?: Array<{
+  polygons: Array<{
     id: string;
     label: string;
-    points: number[];
+    points: Array<[number, number]>;
+    from_name: string;
+    to_name: string;
   }>;
+};
+
+export type DatasetAnnotationRecord = {
+  version: 1;
+  image_id: string;
+  width: number;
+  height: number;
+  result: Array<{
+    type: "polygonlabels";
+    value: AnnotationPayload["polygons"][number];
+  }>;
+};
+
+export type CopilotTurnContext = {
+  workspace_slug?: string | null;
+  project_slug?: string | null;
+  dataset_id?: string | null;
+  batch_id?: string | null;
+  image_id?: string | null;
+  current_route?: string | null;
+  has_unsaved_changes?: boolean;
+  active_tool?: string | null;
+};
+
+export type CopilotAnnotationScope = {
+  workspace_id?: number | null;
+  workspace_slug?: string | null;
+  project_id?: number | null;
+  project_slug?: string | null;
+  dataset_id?: string | null;
+  batch_id?: string | null;
+  image_id?: string | null;
+  user_role?: string | null;
+};
+
+export type AnnotationReadinessCheck = {
+  code: string;
+  passed: boolean;
+  blocking: boolean;
+  message: string;
+  evidence?: Record<string, unknown>;
+};
+
+export type AnnotationMission = {
+  goal?: string;
+  task_type?: string | null;
+  scope?: CopilotAnnotationScope;
+  current_step?: string;
+  next_recommended_step?: string | null;
+  status?: string;
+  blockers?: string[];
+  [key: string]: unknown;
+};
+
+export type CopilotActionPreview = {
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+};
+
+export type CopilotVerificationEvidence = Record<string, unknown>;
+
+export type CopilotVerification = {
+  verified: boolean;
+  expected?: Record<string, unknown>;
+  actual?: Record<string, unknown>;
+  evidence?: CopilotVerificationEvidence[];
+  [key: string]: unknown;
+};
+
+export type CopilotNavigation = {
+  path: string;
+  [key: string]: unknown;
+};
+
+export type CopilotAnnotationState = {
+  mission?: AnnotationMission | null;
+  scope?: CopilotAnnotationScope | null;
+  readiness?: AnnotationReadinessCheck[];
+  latest_action?: Record<string, unknown> | null;
+  verification?: CopilotVerification | null;
+  pending_action?: CopilotPendingAction | null;
+  navigation?: CopilotNavigation | null;
 };
 
 export type CopilotPendingAction = {
@@ -102,8 +186,26 @@ export type CopilotPendingAction = {
   summary: string;
   decision: string;
   comment?: string | null;
+  review_kind?: "approval" | "clarification";
+  question?: string | null;
+  scope?: CopilotAnnotationScope | null;
+  preview?: CopilotActionPreview | null;
+  approved_by_user_id?: number | null;
+  decided_at?: string | null;
   created_at?: string | null;
 };
+
+export type CopilotSseEvent =
+  | { type: "context"; scope: CopilotAnnotationScope }
+  | { type: "mission"; mission: AnnotationMission; readiness?: AnnotationReadinessCheck[] }
+  | { type: "action_proposed"; action: Record<string, unknown> }
+  | { type: "approval_required"; pending_action: CopilotPendingAction; summary?: string }
+  | { type: "clarification_required"; pending_action?: CopilotPendingAction; question: string; expected_answer_field?: string | null }
+  | { type: "action_result"; result: Record<string, unknown> }
+  | { type: "verification"; verification: CopilotVerification }
+  | { type: "navigation"; navigation: CopilotNavigation }
+  | { type: "error"; message: string; recoverable?: boolean }
+  | { type: "message" | "plan" | "tool" | "interrupt" | "done"; [key: string]: unknown };
 
 export type CopilotMessageItem = {
   id: string;
@@ -122,6 +224,7 @@ export type CopilotSessionDetail = {
   pipeline_config: Record<string, unknown>;
   pending_action?: CopilotPendingAction | null;
   messages: CopilotMessageItem[];
+  annotation_state?: CopilotAnnotationState | null;
   created_at?: string | null;
   updated_at?: string | null;
 };

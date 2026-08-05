@@ -46,6 +46,7 @@ export function ProjectTemplatePreview({
   onAddLabel,
   annotationResults,
   onAnnotationsChange,
+  onImageSizeChange,
 }: {
   workspaceSlug?: string;
   projectSlug?: string;
@@ -56,6 +57,7 @@ export function ProjectTemplatePreview({
   onAddLabel?: () => void;
   annotationResults?: LabelStudioPolygonResult[];
   onAnnotationsChange?: (results: LabelStudioPolygonResult[]) => void;
+  onImageSizeChange?: (size: { w: number; h: number }) => void;
 }) {
   const { t } = useTranslation("projects");
   const [parsed, setParsed] = useState<ParsedTemplate | null>(null);
@@ -249,11 +251,13 @@ export function ProjectTemplatePreview({
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       setImageStatus("loaded");
       const img = e.currentTarget;
-      setImageSize({ w: img.naturalWidth, h: img.naturalHeight });
+      const size = { w: img.naturalWidth, h: img.naturalHeight };
+      setImageSize(size);
+      onImageSizeChange?.(size);
       setLoadedImageUrl(displayImageUrl);
       safeLog("image_loaded");
     },
-    [displayImageUrl, safeLog],
+    [displayImageUrl, onImageSizeChange, safeLog],
   );
 
   const handleImageError = useCallback(() => {
