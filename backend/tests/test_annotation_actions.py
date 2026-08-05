@@ -307,9 +307,9 @@ def test_label_batch_and_save_actions_apply_then_verify(
     scope = AnnotationScope(workspace_id=workspace.id, project_id=project.id,
         project_slug=project.slug, dataset_id=dataset.id, batch_id="b1", image_id=image.id)
     for action in (
-        AnnotationActionDraft(action_type="apply_label_schema", arguments={"dataset_id": dataset.id, "label_names": ["helmet"]}, before={}, after={}, scope=scope, requires_approval=True),
-        AnnotationActionDraft(action_type="transition_annotation_batch", arguments={"batch_id": "b1", "status": "annotating"}, before={}, after={}, scope=scope, requires_approval=True),
-        AnnotationActionDraft(action_type="save_annotation", arguments={"image_id": image.id, "width": 10, "height": 10, "boxes": [], "polygons": []}, before={}, after={}, scope=scope, requires_approval=True),
+        AnnotationActionDraft(action_type="apply_label_schema", arguments={"dataset_id": dataset.id, "label_names": ["helmet"]}, before={}, after={}, scope=scope, requires_approval=True),  # noqa: E501
+        AnnotationActionDraft(action_type="transition_annotation_batch", arguments={"batch_id": "b1", "status": "annotating"}, before={}, after={}, scope=scope, requires_approval=True),  # noqa: E501
+        AnnotationActionDraft(action_type="save_annotation", arguments={"image_id": image.id, "width": 10, "height": 10, "boxes": [], "polygons": []}, before={}, after={}, scope=scope, requires_approval=True),  # noqa: E501
     ):
         capsule = _capsule(user, scope, allowed_write_tools=[action.action_type])
         validate_annotation_action(db, user, action, capsule)
