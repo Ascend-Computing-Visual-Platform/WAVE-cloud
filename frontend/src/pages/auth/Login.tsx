@@ -136,15 +136,20 @@ export function LoginPage() {
       </div>
 
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-10 px-6 py-16 md:flex-row md:gap-20">
-        {/* ── 左：Logo（白/浅紫容器，Logo 文字为黑色）── */}
+        {/* ── 左：Logo（无容器，浅色/深色双图切换）── */}
         <div className={cn(
-          "flex w-full max-w-[400px] items-center justify-center rounded-[var(--radius-xl)] bg-white p-10 shadow-2xl shadow-primary/10 transition-all duration-500",
-          mounted ? "scale-100" : "scale-90",
+          "flex w-full max-w-[520px] items-center justify-center transition-all duration-500",
+          mounted ? "scale-100 opacity-100" : "scale-90 opacity-0",
         )}>
           <img
             src="/wave.png"
             alt={PRODUCT_NAME}
-            className="h-44 w-auto object-contain md:h-52"
+            className="h-[420px] w-auto object-contain dark:hidden md:h-[560px]"
+          />
+          <img
+            src="/wave_dark.png"
+            alt={PRODUCT_NAME}
+            className="hidden h-[420px] w-auto object-contain dark:block md:h-[560px]"
           />
         </div>
 
