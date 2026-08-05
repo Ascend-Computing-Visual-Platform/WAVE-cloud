@@ -170,6 +170,7 @@ class Settings(BaseSettings):
 
     # Huawei cloud training/deploy integrations (optional; Backend B)
     modelarts_project_id: str | None = None
+    huawei_project_id: str | None = None  # alias for modelarts_project_id
     modelarts_endpoint: str | None = None
     huawei_modelarts_workspace_id: str | None = None
     huawei_modelarts_pool_id: str | None = None
@@ -235,6 +236,9 @@ class Settings(BaseSettings):
 
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
+    wave_training_agent_enabled: bool = False
+    wave_training_python: str = ""
+    wave_training_agent_runner_id: str = "local-gpu"
 
     # Remote GPU server via SSH (for training dispatch)
     wave_ssh_host: str | None = None

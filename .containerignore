@@ -80,5 +80,8 @@ README.md
 # ---- 其他 ----
 docker/
 tools/
+!tools/wave_train.py
+!tools/modelarts_yolo_train.py
+!tools/aliyun_yolo_train.py
 scripts/
 artifacts/
