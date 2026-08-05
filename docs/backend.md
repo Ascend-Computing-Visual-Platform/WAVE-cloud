@@ -27,7 +27,7 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 
 - `asgi_app` 同时提供 FastAPI 与 Socket.IO；`app.main:app` 只有 HTTP。
 - `GET /health` 无 API 前缀，并检查数据库等依赖。
-- lifespan 创建必要目录/schema、启动日志清理、Job 同步 worker，以及按配置启用 Training Agent。
+- lifespan 创建必要目录/schema、启动日志清理并按配置启用 Training Agent；云 Job 同步默认由独立 `job-sync-worker` 进程负责。
 - 正式 schema 变更应使用 Alembic；启动期 `create_all`/兼容迁移不是生产迁移替代品。
 - Gunicorn 多 worker 会让 lifespan 在每个进程执行，后台任务必须在生产环境拆分或加分布式锁。
 
@@ -87,7 +87,7 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 | 系统日志 | 写入 DB 并在启动时执行保留期清理 |
 | 备份 | 仓库已有备份脚本；定期执行和恢复演练仍属部署责任 |
 
-OBS 临时访问端点目前包含 IAM 调用/代理回退，但没有向客户端提供完整可用的路径级临时 AK/SK，不能标记为完整 STS。
+OBS 临时访问兼容端点返回用户级 authenticated proxy 契约，校验 Job 归属并使用现有 Bearer Token 上传；它不签发也不回显 AK/SK。
 
 ## 训练执行
 

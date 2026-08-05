@@ -492,6 +492,17 @@ class TestReadiness:
 
 
 class TestJobSyncWorker:
+    def test_run_once_executes_one_cycle(self, monkeypatch):
+        from app.tasks.job_sync_worker import JobSyncWorker
+
+        worker = JobSyncWorker(interval_seconds=999)
+        called: list[bool] = []
+        monkeypatch.setattr(worker, "_sync_cycle", lambda: called.append(True))
+
+        worker.run_once()
+
+        assert called == [True]
+
     def test_extract_provider_from_config(self):
         from app.tasks.job_sync_worker import JobSyncWorker
 
