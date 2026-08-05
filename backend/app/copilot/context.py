@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from contextvars import ContextVar
 from dataclasses import dataclass
+from typing import Callable
 
 from sqlalchemy.orm import Session
 
+from app.copilot.annotation.contracts import AnnotationContextHint
 from app.db_models import User
+
+
+PlannerCallable = Callable[[str], str | dict | None]
 
 
 @dataclass
@@ -16,6 +21,8 @@ class CopilotRunContext:
     user: User
     session_id: str
     on_event: object | None = None  # callable[[dict], None] optional
+    annotation_hint: AnnotationContextHint | None = None
+    planner_callable: PlannerCallable | None = None
 
 
 _run_ctx: ContextVar[CopilotRunContext | None] = ContextVar(

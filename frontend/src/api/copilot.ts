@@ -8,9 +8,16 @@ import {
 } from "@/mocks/mockApi";
 import type {
   ApiEnvelope,
+  CopilotSseEvent,
   CopilotSessionDetail,
   CopilotSessionSummary,
+  CopilotTurnContext,
 } from "@/types/api";
+import { parseCopilotSseBlock } from "@/lib/copilotEventState";
+
+export type CopilotApprovalInput =
+  | { approved: boolean; editedArguments?: Record<string, unknown>; comment?: string }
+  | { response: string };
 
 export async function listCopilotSessions(): Promise<CopilotSessionSummary[]> {
   if (isMockEnabled()) {
@@ -46,6 +53,7 @@ export async function getCopilotSession(sessionId: string): Promise<CopilotSessi
 export async function sendCopilotMessage(
   sessionId: string,
   content: string,
+  context?: CopilotTurnContext,
 ): Promise<{ status: string; events?: unknown[]; job_id?: string | null }> {
   if (isMockEnabled()) {
     const res = await mockCopilotMessage(sessionId, content);
@@ -55,7 +63,7 @@ export async function sendCopilotMessage(
   return unwrapApi(
     api.post<ApiEnvelope<{ status: string; events?: unknown[]; job_id?: string | null }>>(
       `/copilot/sessions/${sessionId}/messages`,
-      { content },
+      { content, ...(context ? { context } : {}) },
     ),
   );
 }
@@ -63,18 +71,26 @@ export async function sendCopilotMessage(
 export async function approveCopilotAction(
   sessionId: string,
   actionId: string,
-  approved: boolean,
-  comment?: string,
+  input: CopilotApprovalInput,
 ): Promise<{ session: CopilotSessionDetail }> {
   if (isMockEnabled()) {
-    const res = await mockCopilotApprove(sessionId, actionId, approved);
+    const res = await mockCopilotApprove(sessionId, actionId, "approved" in input ? input.approved : true);
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
   return unwrapApi(
     api.post<ApiEnvelope<{ session: CopilotSessionDetail }>>(
       `/copilot/sessions/${sessionId}/approve`,
-      { action_id: actionId, approved, comment },
+      {
+        action_id: actionId,
+        ...("response" in input
+          ? { response: input.response }
+          : {
+              approved: input.approved,
+              ...(input.editedArguments ? { edited_arguments: input.editedArguments } : {}),
+              ...(input.comment ? { comment: input.comment } : {}),
+            }),
+      },
     ),
   );
 }
@@ -98,7 +114,8 @@ export async function deleteCopilotSession(sessionId: string): Promise<void> {
 export function streamCopilotMessage(
   sessionId: string,
   content: string,
-  onEvent: (type: string, data: Record<string, unknown>) => void,
+  context: CopilotTurnContext | undefined,
+  onEvent: (event: CopilotSseEvent) => void,
   onDone: () => void,
   onError: (err: Error) => void,
 ): () => void {
@@ -114,7 +131,7 @@ export function streamCopilotMessage(
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, ...(context ? { context } : {}) }),
         signal: controller.signal,
       });
       if (!res.ok) {
@@ -126,31 +143,36 @@ export function streamCopilotMessage(
 
       const decoder = new TextDecoder();
       let buffer = "";
+      let doneSeen = false;
+      const finish = () => {
+        if (doneSeen) return;
+        doneSeen = true;
+        onDone();
+      };
+      const processBlock = (block: string) => {
+        const event = parseCopilotSseBlock(block);
+        if (!event) return;
+        onEvent(event);
+        if (event.type === "done") finish();
+      };
+      const processBufferedBlocks = (atEof = false) => {
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? "";
+        parts.forEach(processBlock);
+        if (atEof && buffer.trim()) {
+          processBlock(buffer);
+          buffer = "";
+        }
+      };
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() ?? "";
-        for (const block of parts) {
-          const lines = block.split("\n");
-          let eventType = "message";
-          let dataLine = "";
-          for (const line of lines) {
-            if (line.startsWith("event:")) eventType = line.slice(6).trim();
-            if (line.startsWith("data:")) dataLine = line.slice(5).trim();
-          }
-          if (dataLine) {
-            try {
-              onEvent(eventType, JSON.parse(dataLine) as Record<string, unknown>);
-            } catch {
-              onEvent(eventType, { raw: dataLine });
-            }
-          }
-          if (eventType === "done") onDone();
-        }
+        processBufferedBlocks();
       }
-      onDone();
+      buffer += decoder.decode();
+      processBufferedBlocks(true);
+      finish();
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         onError(e instanceof Error ? e : new Error(String(e)));

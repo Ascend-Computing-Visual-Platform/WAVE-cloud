@@ -6,6 +6,7 @@ WAVE 的 Web 控制台 monorepo：React（`frontend/`）+ FastAPI（`backend/`�
 - **愿景与当前进度**：[docs/project-progress.md](docs/project-progress.md)
 - **系统边界**：[docs/architecture-overview.md](docs/architecture-overview.md)
 - **开发与测试**：[docs/development-and-ci.md](docs/development-and-ci.md)
+- **Grounded Annotation Copilot**：[docs/agent/grounded-annotation-agent.md](docs/agent/grounded-annotation-agent.md)
 
 ## 运行环境
 
@@ -79,3 +80,13 @@ docker compose down
 pip install -r requirements-dev.txt && cd backend && pytest tests/ -v
 cd frontend && npm ci && npm run test && npm run build
 ```
+
+## Grounded Annotation Copilot
+
+Copilot 的 annotation 路径只把经服务端鉴权和重新解析后的项目、数据集、批次、图片与编辑器状态交给 LangGraph。
+写操作始终先形成待审批 action，审批后才 apply，并独立 verification。没有配置 provider 时，服务端仍返回
+确定性的 readiness/blocker 指导，且不会调用工具或写数据库。
+
+将 `.env.example` 复制为本地 `.env` 后，使用 `backend/scripts/probe_copilot_provider.py` 发现 custom provider 的
+DeepSeek model；该脚本只显示 DeepSeek model ID 与清洗后的错误，绝不显示 key、headers、request object 或响应体。
+完整架构、SSE 与“安全帽检测”演示流程见 [grounded annotation agent 文档](docs/agent/grounded-annotation-agent.md)。

@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
+import { AnnotationActionCard } from "@/components/copilot/AnnotationActionCard";
+import { AnnotationMissionCard } from "@/components/copilot/AnnotationMissionCard";
+import { AnnotationScopeBadge } from "@/components/copilot/AnnotationScopeBadge";
+import { ClarificationCard } from "@/components/copilot/ClarificationCard";
 import { PlanCard } from "@/components/copilot/PlanCard";
-import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
+import { ReadinessChecklistCard } from "@/components/copilot/ReadinessChecklistCard";
+import { VerificationEvidenceCard } from "@/components/copilot/VerificationEvidenceCard";
+import type { CopilotAnnotationState, CopilotMessageItem, CopilotSessionDetail, CopilotSseEvent } from "@/types/api";
 import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
@@ -25,21 +31,28 @@ export function AgentChatMessages({
   error,
   onApprove,
   onReject,
+  onRespond,
   approveBusy,
   emptyHint,
+  annotationState,
+  liveEvents,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
   busy: boolean;
   error?: string;
-  onApprove: () => void;
-  onReject: () => void;
+  onApprove: (input: { editedArguments?: Record<string, unknown>; comment?: string }) => void;
+  onReject: (comment?: string) => void;
+  onRespond?: (response: string) => void;
   approveBusy?: boolean;
   emptyHint?: string;
+  annotationState?: CopilotAnnotationState | null;
+  liveEvents?: CopilotSseEvent[];
 }) {
   const { t } = useTranslation("agent");
   const bottomRef = useRef<HTMLDivElement>(null);
   const pending = session?.pending_action;
+  const structured = annotationState ?? session?.annotation_state ?? null;
   const messages = useMemo(() => session?.messages ?? [], [session?.messages]);
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -52,7 +65,7 @@ export function AgentChatMessages({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [session?.messages, streamLog, busy, pending]);
+  }, [session?.messages, streamLog, busy, pending, liveEvents]);
 
   return (
     <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
@@ -115,14 +128,16 @@ export function AgentChatMessages({
             </div>
           )}
 
+          {structured?.scope && <AnnotationScopeBadge scope={structured.scope} />}
+          {structured?.mission && <AnnotationMissionCard mission={structured.mission} />}
+          {structured?.readiness && <ReadinessChecklistCard checks={structured.readiness} />}
+          {structured?.latest_action && <AnnotationActionCard action={structured.latest_action} />}
           {pending && (
-            <ApprovalCard
-              action={pending}
-              busy={approveBusy}
-              onApprove={onApprove}
-              onReject={onReject}
-            />
+            pending.review_kind === "clarification"
+              ? <ClarificationCard action={pending} busy={approveBusy} onRespond={onRespond ?? (() => undefined)} />
+              : <ApprovalCard action={pending} busy={approveBusy} onApprove={onApprove} onReject={onReject} />
           )}
+          {structured?.verification && <VerificationEvidenceCard verification={structured.verification} />}
 
           {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
             <PlanCard pipelineConfig={session.pipeline_config} />

@@ -10,8 +10,7 @@ COPY requirements.txt /app/requirements.txt
 # 精确复制后端代码（避免 COPY backend /app/backend 把 data/ .venv/ 1.7GB 全复制进去）
 COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
-COPY backend/alembic.ini /app/backend/alembic.ini 2>/dev/null || true
-COPY backend/pyproject.toml /app/backend/pyproject.toml 2>/dev/null || true
+COPY backend/alembic.ini /app/backend/alembic.ini
 # 如果有其他必要目录，在这里单独添加，例如：
 # COPY backend/scripts /app/backend/scripts
 

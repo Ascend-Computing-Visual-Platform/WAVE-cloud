@@ -93,6 +93,7 @@ export function importedPayloadToAnnotationPayload(
     width,
     height,
     boxes,
+    polygons: [],
   };
 }
 

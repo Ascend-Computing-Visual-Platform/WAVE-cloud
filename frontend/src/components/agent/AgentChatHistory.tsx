@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listAgentSessions } from "@/api/agent";
-import type { AgentSessionItem } from "@/types/agent";
+import { listCopilotSessions } from "@/api/copilot";
+import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -38,7 +38,7 @@ export function AgentChatHistory({
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation("agent");
-  const [sessions, setSessions] = useState<AgentSessionItem[]>([]);
+  const [sessions, setSessions] = useState<CopilotSessionSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
@@ -48,7 +48,7 @@ export function AgentChatHistory({
     void (async () => {
       setLoading(true);
       try {
-        const list = await listAgentSessions();
+        const list = await listCopilotSessions();
         if (!cancelled) setSessions(list);
       } finally {
         if (!cancelled) setLoading(false);
@@ -161,7 +161,7 @@ export function AgentChatHistory({
                   </div>
                   <div className="ml-2 mt-0.5 flex min-w-0 flex-1 flex-col items-start gap-1">
                     <span className="line-clamp-1 w-full break-all text-sm font-medium leading-tight text-foreground">
-                      {s.title || "新对话"}
+                      {s.goal_text ?? "新对话"}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {s.updated_at ? formatRelativeTime(s.updated_at) : "—"}
