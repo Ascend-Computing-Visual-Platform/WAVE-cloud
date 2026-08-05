@@ -60,6 +60,11 @@ MODEL_CATALOG: dict[str, dict[str, object]] = {
         "family": "yolo",
         "tasks": ["detect", "segment"],
     },
+    "yolo11": {
+        "label": "YOLO11",
+        "family": "yolo",
+        "tasks": ["detect", "segment"],
+    },
     "yolo26": {
         "label": "YOLOv26",
         "family": "yolo",
@@ -106,7 +111,7 @@ class DatasetSpec(BaseModel):
     id: str = Field(default="local-drone-dataset", min_length=1)
     version_id: str | None = None
     format: DatasetFormat | None = None
-    local_path: str | None = Field(default=r"E:\test_drone_data")
+    local_path: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -141,6 +146,9 @@ class ModelSpec(BaseModel):
             "yolo26n": "yolo26",
             "yolov26": "yolo26",
             "yolov26n": "yolo26",
+            "yolo11n": "yolo11",
+            "yolov11n": "yolov11",
+            "yolov11": "yolov11",
             "siamfc++": "siamfcpp",
             "unet++": "unetpp",
             "u-net": "unet",

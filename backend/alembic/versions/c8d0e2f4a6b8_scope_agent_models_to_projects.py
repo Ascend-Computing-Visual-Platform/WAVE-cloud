@@ -21,9 +21,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     with op.batch_alter_table("model_files") as batch_op:
-        batch_op.add_column(
-            sa.Column("wave_project_id", sa.Integer(), nullable=True)
-        )
+        batch_op.add_column(sa.Column("wave_project_id", sa.Integer(), nullable=True))
         batch_op.create_foreign_key(
             "fk_model_files_wave_project_id",
             "projects",
