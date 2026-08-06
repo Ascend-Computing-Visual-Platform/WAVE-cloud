@@ -188,7 +188,7 @@ function UploadThumbnail({
   onSelect: () => void;
   onRemove: () => void;
 }) {
-  const showUploadBar = item.status === "uploading";
+  const showUploadBar = item.status === "uploading" || item.status === "throttled";
   const showProcessing = item.status === "processing";
   const showComplete = item.status === "complete";
 
@@ -267,6 +267,7 @@ function UploadProgressBanner({
   overallProgress,
   completedCount,
   uploadingCount,
+  throttledCount,
   waitingCount,
   remainingMs,
 }: {
@@ -274,6 +275,7 @@ function UploadProgressBanner({
   overallProgress: number;
   completedCount: number;
   uploadingCount: number;
+  throttledCount: number;
   waitingCount: number;
   remainingMs: number;
 }) {
@@ -290,7 +292,7 @@ function UploadProgressBanner({
       <p className="mt-1 text-xs text-muted-foreground">
         {completedCount >= fileCount
           ? `已完成 ${fileCount} 个文件的上传`
-          : `已完成 ${completedCount} / ${fileCount}，当前批次 ${uploadingCount} 个，队列等待 ${waitingCount} 个`}
+          : `已完成 ${completedCount} / ${fileCount}，当前批次 ${uploadingCount} 个${throttledCount > 0 ? `，等待限流 ${throttledCount} 个` : ""}，队列等待 ${waitingCount} 个`}
       </p>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
         <div
@@ -473,7 +475,10 @@ export function ProjectUploadFilesPanel({
   const uploading = uploadPhase === "uploading";
   const overallProgress = useMemo(() => uploadOverallProgress(files), [files]);
   const completedCount = files.filter((f) => f.status === "complete").length;
-  const uploadingCount = files.filter((f) => f.status === "uploading").length;
+  const uploadingCount = files.filter(
+    (f) => f.status === "uploading" || f.status === "throttled",
+  ).length;
+  const throttledCount = files.filter((f) => f.status === "throttled").length;
   const waitingCount = files.filter((f) => f.status === "ready").length;
   const canSave =
     uploadPhase === "idle" &&
@@ -525,6 +530,7 @@ export function ProjectUploadFilesPanel({
             overallProgress={overallProgress}
             completedCount={completedCount}
             uploadingCount={uploadingCount}
+            throttledCount={throttledCount}
             waitingCount={waitingCount}
             remainingMs={uploadRemainingMs}
           />
