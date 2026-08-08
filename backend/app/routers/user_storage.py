@@ -21,7 +21,10 @@ from app.config import get_settings
 from app.database import get_db
 from app.db_models import User, UserCloudCredential
 from app.dependencies import get_current_user
-from app.services.user_cloud_credentials import upsert_user_obs_credentials
+from app.services.user_cloud_credentials import (
+    import_shared_test_user_obs_credentials,
+    upsert_user_obs_credentials,
+)
 from app.services.user_storage import UserStorage
 
 router = APIRouter()
@@ -44,7 +47,13 @@ def get_obs_configuration(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    settings = get_settings()
     row = _credential(db, user)
+    if row is None:
+        try:
+            row = import_shared_test_user_obs_credentials(db, user, settings)
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
         "ok": True,
         "data": {

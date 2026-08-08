@@ -20,7 +20,13 @@ const EXCLUDE_FILE_NAMES = new Set([
 
 export type UploadFilterTab = "all" | "annotated" | "unannotated";
 
-export type UploadFileStatus = "processing" | "ready" | "uploading" | "complete" | "failed";
+export type UploadFileStatus =
+  | "processing"
+  | "ready"
+  | "uploading"
+  | "throttled"
+  | "complete"
+  | "failed";
 
 export type UploadPhase = "idle" | "uploading" | "done";
 
@@ -69,13 +75,13 @@ export const UPLOAD_ENRICH_CONCURRENCY = 8;
 export const UPLOAD_THUMB_PAGE_SIZE = 60;
 
 /** 保存上传时每批并发数量 */
-export const UPLOAD_TRANSFER_BATCH_SIZE = 5;
+export const UPLOAD_TRANSFER_BATCH_SIZE = 8;
 
 /** 批次之间的间隔（毫秒） */
 export const UPLOAD_BATCH_GAP_MS = 120;
 
 /** 后端真实上传：每批（UPLOAD_TRANSFER_BATCH_SIZE 张并发）平均耗时 */
-export const UPLOAD_BACKEND_BATCH_MS = 1200;
+export const UPLOAD_BACKEND_BATCH_MS = 400;
 
 export type UploadFileItem = {
   id: string;
@@ -282,7 +288,9 @@ export function estimateUploadRemainingMs(files: UploadFileItem[]): number {
   const pending = files.filter((f) => f.status !== "complete" && f.status !== "failed");
   if (pending.length === 0) return 0;
 
-  const inFlight = pending.filter((f) => f.status === "uploading");
+  const inFlight = pending.filter(
+    (f) => f.status === "uploading" || f.status === "throttled",
+  );
   const batchesRemaining = Math.ceil(pending.length / UPLOAD_TRANSFER_BATCH_SIZE);
   let total = batchesRemaining * UPLOAD_BACKEND_BATCH_MS;
 
@@ -312,7 +320,7 @@ export function uploadOverallProgress(files: UploadFileItem[]): number {
   if (!files.length) return 0;
   const total = files.reduce((sum, f) => {
     if (f.status === "complete") return sum + 100;
-    if (f.status === "uploading") return sum + f.progress;
+    if (f.status === "uploading" || f.status === "throttled") return sum + f.progress;
     return sum;
   }, 0);
   return total / files.length;

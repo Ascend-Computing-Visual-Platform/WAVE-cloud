@@ -13,6 +13,7 @@ import {
   setUploadSimulationModeForTests,
   startNextUploadBatch,
   type UploadFileItem,
+  uploadOverallProgress,
 } from "@/pages/Projects/upload/uploadPageUtils";
 
 function mockUploadItem(status: UploadFileItem["status"], progress = 0): UploadFileItem {
@@ -103,7 +104,7 @@ describe("remaining time estimates", () => {
   it("estimates backend upload from pending file count", () => {
     setUploadSimulationModeForTests("instant");
     const pending = Array.from({ length: 100 }, () => mockUploadItem("ready"));
-    expect(estimateUploadRemainingMs(pending)).toBeGreaterThan(20_000);
+    expect(estimateUploadRemainingMs(pending)).toBeGreaterThan(4_000);
     expect(estimateUploadRemainingMs([mockUploadItem("complete")])).toBe(0);
   });
 
@@ -124,6 +125,20 @@ describe("remaining time estimates", () => {
     const estimate = estimateUploadRemainingMs([...uploading, ...waiting]);
     expect(estimate).toBeGreaterThanOrEqual(800);
     expect(estimateUploadRemainingMs([mockUploadItem("complete")])).toBe(0);
+  });
+
+  it("treats rate-limited (throttled) files as in-flight", () => {
+    setUploadSimulationModeForTests("simulated");
+    const throttled = [mockUploadItem("throttled", 5)];
+    const waiting = [mockUploadItem("ready"), mockUploadItem("ready"), mockUploadItem("ready")];
+    const estimate = estimateUploadRemainingMs([...throttled, ...waiting]);
+    expect(estimate).toBeGreaterThanOrEqual(800);
+    expect(estimateUploadRemainingMs([mockUploadItem("throttled", 5)])).toBeGreaterThan(0);
+  });
+
+  it("counts throttled progress in the overall upload progress", () => {
+    const files = [mockUploadItem("complete"), mockUploadItem("throttled", 30)];
+    expect(uploadOverallProgress(files)).toBe(65);
   });
 
   it("formats remaining duration for display", () => {
