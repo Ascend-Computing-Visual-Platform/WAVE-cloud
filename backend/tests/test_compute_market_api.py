@@ -495,6 +495,10 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
         assert artifact["name"] == "result.csv"
         assert artifact["path"] == f"obs://artifact-bucket/{artifact['key']}"
         assert artifact["uri"] == artifact["path"]
+        assert artifact["integrity"] == {"status": "unavailable"}
+        assert artifact["provenance"]["provider"] == "huawei_modelarts"
+        assert artifact["provenance"]["remote_job_id"] == "modelarts-job-1"
+        assert artifact["provenance"]["training_job_id"] == linked_job_id
 
         synced_job = client.get(f"/api/jobs/{linked_job_id}", headers=auth_headers)
         assert synced_job.status_code == 200
@@ -1139,6 +1143,34 @@ def test_failed_provider_log_tail_preserves_python_error_context() -> None:
     assert len(result) <= 12000
     assert "NotImplementedError: Optimizer adamw not implemented." in result
     assert "provider terminal tail" in result
+
+
+def test_linked_compute_session_creation_is_idempotent(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    job = client.post(
+        "/api/jobs", headers=auth_headers, json={"name": "idempotent-compute-job"}
+    )
+    assert job.status_code == 200
+    payload = {
+        "task_spec": _detect_spec(imgsz=640),
+        "sku_id": "huawei-rtx-3080",
+        "max_hours": 1,
+        "job_id": job.json()["data"]["id"],
+    }
+
+    first = client.post("/api/compute/sessions", headers=auth_headers, json=payload)
+    replay = client.post("/api/compute/sessions", headers=auth_headers, json=payload)
+
+    assert first.status_code == 200
+    assert replay.status_code == 200
+    assert first.json()["data"]["id"] == replay.json()["data"]["id"]
+    assert first.json()["data"]["idempotent_replay"] is False
+    assert replay.json()["data"]["idempotent_replay"] is True
+
+    changed = {**payload, "task_spec": _detect_spec(imgsz=320)}
+    conflict = client.post("/api/compute/sessions", headers=auth_headers, json=changed)
+    assert conflict.status_code == 409
 
 
 def _detect_spec(imgsz: int) -> dict[str, Any]:

@@ -70,7 +70,11 @@ def test_worker_maps_nested_task_spec_to_real_training_command(
     captured: dict[str, object] = {}
 
     class FakeProcess:
+        returncode = 0
         stdout = []
+
+        def communicate(self, timeout=None):
+            return ("", "")
 
     class FakeThread:
         def __init__(self, *, target, args, daemon):
@@ -80,6 +84,10 @@ def test_worker_maps_nested_task_spec_to_real_training_command(
 
         def start(self) -> None:
             captured["thread_started"] = True
+            # Run the target function so Popen is called and captured
+            target_fn = captured.get("thread_target")
+            if target_fn:
+                target_fn(*captured.get("thread_args", ()))
 
     def fake_popen(args, **kwargs):
         captured["args"] = args
@@ -101,6 +109,7 @@ def test_worker_maps_nested_task_spec_to_real_training_command(
 
     worker = TrainingAgentWorker()
     worker._send_log = lambda *_args, **_kwargs: None  # type: ignore[method-assign]
+    worker._api_post = lambda *a, **k: {"ok": True}  # prevent curl from calling Popen
     worker._materialize_platform_dataset = (  # type: ignore[method-assign]
         lambda *_args, **_kwargs: dataset_root
     )

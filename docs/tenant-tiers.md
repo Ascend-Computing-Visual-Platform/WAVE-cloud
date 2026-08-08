@@ -45,7 +45,7 @@
 | `audit_log_enabled` | `false` | `true` | 审计能力开关 |
 | `audit_log_retention_days` | `90` | `90` | 审计保留期策略 |
 | `audit_log_immutable` | `true` | `true` | 不可变审计策略标志 |
-| `obs_sts_enabled` | `false` | `true` | OBS 临时访问功能标志；IAM/代理契约存在，但尚无客户端可用的路径级临时 AK/SK |
+| `obs_sts_enabled` | `false` | `true` | OBS 临时访问功能标志；当前实现为用户级 authenticated proxy，不向客户端签发 AK/SK |
 | `obs_sts_token_ttl_seconds` | `900` | `900` | 目标 STS 有效期，单位秒 |
 | `byok_kms_key_id` | `null` | `null` | 可选 BYOK 绑定标识 |
 | `dedicated_queue_enabled` | `false` | `false` | 专属队列标志；执行层尚未实现 |
@@ -145,7 +145,7 @@ Business 降级到 Standard 前会检查：
 | PlanBillingTab 档位展示与切换 | 部分实现；支付和账单未接 |
 | 审计日志策略字段 | 已实现 |
 | append-only 审计记录与导出 | 未实现 |
-| OBS 临时访问配置和契约端点 | 部分实现；会尝试 IAM token 并提供代理回退，但返回 AK/SK 为脱敏值，不是完整客户端 STS |
+| OBS 临时访问配置和契约端点 | 已实现用户级 authenticated proxy、Job 归属检查、路径隔离和大小限制；不提供客户端 STS |
 | Copilot confidential 策略 | 部分实现；策略函数存在，执行点和 UI 未闭环 |
 | BYOK 与专属队列执行层 | 未实现 |
 
