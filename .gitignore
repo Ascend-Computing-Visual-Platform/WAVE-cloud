@@ -33,6 +33,8 @@ backend/data/
 # Large local model/runtime artifacts generated during Ascend validation.
 Ultralytics/
 artifacts/train-runs/
+artifacts/demo-readiness/generated/
+artifacts/demo-readiness/*.log
 *.onnx
 *.om
 *.pt

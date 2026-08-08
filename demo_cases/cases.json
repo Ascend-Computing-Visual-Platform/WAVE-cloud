@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0",
+  "generated_materials_version": "2026-08-02",
+  "cases": [
+    {
+      "id": "rf-spectrum-coexistence",
+      "title": "通信｜2.4 GHz RF 频谱信号共存检测",
+      "adapter": "yolo-split-files",
+      "root_env": "WAVE_DEMO_RF_ROOT",
+      "default_root": "E:\\Doc\\WAVE-demo-datasets\\01_communication\\RF-Spectrum-Drone-WiFi-Bluetooth\\Dataset_Drones_Bluetooth_Wifi",
+      "source": {"name": "RF Spectrum Drone WiFi Bluetooth", "url": "https://data.mendeley.com/datasets/y4w96kzsb5/1", "license": "CC BY 4.0", "license_status": "verified-open", "provenance_status": "publisher-page-and-local-copy-recorded", "usage_scope": "research-demo"},
+      "classes": ["Drone_Signal", "WiFi", "Bluetooth"],
+      "split": {"strategy": "preserve-existing", "seed": 42},
+      "task_spec": {
+        "task_type": "detect",
+        "dataset": {"id": "demo-rf-spectrum-v1", "format": "yolo"},
+        "model": {"family": "yolo", "name": "yolov11", "pretrained": true, "checkpoint": "yolo11n.pt"},
+        "train": {"epochs": 100, "batch": 16, "imgsz": 640, "optimizer": "adamw", "lr": 0.001, "workers": 4, "seed": 42},
+        "compression": {"distill": {"enabled": false}, "prune": {"enabled": false}, "quantize": {"enabled": false}},
+        "compute": {"provider": "local_gpu_agent", "max_hours": 8, "gpu_type": "RTX 4050"},
+        "export": {"formats": ["onnx"], "benchmark": true}
+      },
+      "deployment": {
+        "runtime": "onnxruntime", "target": "WAVE 在线推理服务",
+        "input": {"type": "image", "color": "RGB", "shape": [1, 3, 640, 640], "normalization": "0-1"},
+        "output": {"type": "detections", "classes": ["Drone_Signal", "WiFi", "Bluetooth"], "postprocess": "NMS"},
+        "application": "上传频谱图后返回共存信号类别、位置、置信度和信道占用摘要"
+      },
+      "acceptance": ["test mAP50 >= 0.75（首轮基线后复核）", "每类 recall >= 0.60", "ONNX 与 PyTorch 同一测试集 mAP50 差值 <= 0.02", "单图推理结果可写回工作流可视化节点"],
+      "capability_gaps": ["现有自定义工作流训练与可视分析 handler 尚未注册"],
+      "external_gates": ["本地实例数与发布页统计不一致，训练报告必须保留差异说明"]
+    },
+    {
+      "id": "kvasir-polyp-segmentation",
+      "title": "医学｜Kvasir-SEG 内镜息肉分割",
+      "adapter": "mask-pairs",
+      "root_env": "WAVE_DEMO_KVASIR_ROOT",
+      "default_root": "E:\\Doc\\WAVE-demo-datasets\\02_medical\\Kvasir-SEG\\Kvasir-SEG",
+      "source": {"name": "Kvasir-SEG", "url": "https://datasets.simula.no/kvasir-seg/", "license": "research-and-education-only", "license_status": "verified-restricted", "provenance_status": "official-page-and-local-copy-recorded", "usage_scope": "non-commercial-research-demo"},
+      "classes": ["polyp"],
+      "split": {"strategy": "deterministic-random", "seed": 42, "ratios": [0.7, 0.15, 0.15]},
+      "task_spec": {
+        "task_type": "segment",
+        "dataset": {"id": "demo-kvasir-seg-v1", "format": "mask-pairs"},
+        "model": {"family": "unet", "name": "unetpp", "pretrained": true},
+        "train": {"epochs": 80, "batch": 8, "imgsz": 512, "optimizer": "adamw", "lr": 0.0003, "workers": 4, "seed": 42},
+        "compression": {"distill": {"enabled": false}, "prune": {"enabled": false}, "quantize": {"enabled": false}},
+        "compute": {"provider": "local_gpu_agent", "max_hours": 10, "gpu_type": "RTX 4050"},
+        "export": {"formats": ["onnx"], "benchmark": true}
+      },
+      "deployment": {
+        "runtime": "onnxruntime", "target": "WAVE 医学图像分割服务",
+        "input": {"type": "image", "color": "RGB", "resize": "letterbox-512", "normalization": "ImageNet"},
+        "output": {"type": "binary-mask", "threshold": 0.5, "postprocess": "restore-original-size"},
+        "application": "输出息肉掩膜、面积占比、轮廓叠加图；界面必须标注科研演示且不构成诊断"
+      },
+      "acceptance": ["固定 test split Dice >= 0.80（首轮基线后复核）", "固定 test split IoU >= 0.70", "掩膜恢复到原图后尺寸完全一致", "部署页面显示科研演示与非诊断声明"],
+      "capability_gaps": ["需要实现 mask-pairs 数据加载器、UNet++ 训练 runner 与 mask 在线推理输出"],
+      "external_gates": ["官方条款限制为科研教育用途；商业或公开商用部署需书面许可", "缺少患者/视频组 ID，当前固定划分无法证明患者级隔离"]
+    },
+    {
+      "id": "mot17-traffic-tracking",
+      "title": "交通｜MOT17 多目标跟踪与流量统计",
+      "adapter": "mot17-coco-half",
+      "root_env": "WAVE_DEMO_MOT17_ROOT",
+      "default_root": "E:\\Doc\\WAVE-demo-datasets\\03_traffic\\MOT17\\MOT17",
+      "source": {"name": "MOT17", "url": "https://motchallenge.net/data/MOT17Det/", "license": "benchmark-terms", "license_status": "terms-review-required", "provenance_status": "official-benchmark-and-local-copy-recorded", "usage_scope": "research-benchmark-demo"},
+      "classes": ["pedestrian"],
+      "split": {"strategy": "preserve-train-half-val-half-and-official-test", "seed": 42},
+      "task_spec": {
+        "task_type": "track",
+        "dataset": {"id": "demo-mot17-half-v1", "format": "mot"},
+        "model": {"family": "bytetrack", "name": "bytetrack", "pretrained": true},
+        "train": {"epochs": 50, "batch": 8, "imgsz": 640, "optimizer": "adamw", "lr": 0.0005, "workers": 4, "seed": 42},
+        "compression": {"distill": {"enabled": false}, "prune": {"enabled": false}, "quantize": {"enabled": false}},
+        "compute": {"provider": "local_gpu_agent", "max_hours": 16, "gpu_type": "RTX 4050"},
+        "export": {"formats": ["onnx"], "benchmark": true}
+      },
+      "deployment": {
+        "runtime": "onnxruntime-plus-bytetrack", "target": "WAVE 视频流跟踪服务",
+        "input": {"type": "video-or-rtsp", "frame_sampling": "native-or-configurable", "color": "BGR-to-RGB"},
+        "output": {"type": "tracked-boxes", "fields": ["frame_id", "track_id", "bbox", "score", "class_id"]},
+        "application": "跨帧轨迹、入口/出口过线计数、单位时间流量、轨迹可视化"
+      },
+      "acceptance": ["固定 validation half 上 HOTA >= 0.45（首轮基线后复核）", "IDF1 >= 0.55", "重复运行同一视频的计数结果一致", "30 FPS 输入在目标部署机上实测并记录端到端 FPS"],
+      "capability_gaps": ["需要把检测器 ONNX 与 ByteTrack 状态机组成真实视频 runner", "现有视频跟踪工作流 handler 为模拟执行"],
+      "external_gates": ["公开展示前需复核 MOTChallenge 当前使用条款", "官方 test 无公开真值，验收以 validation half 为准"]
+    },
+    {
+      "id": "pipeline-corrosion-segmentation",
+      "title": "化工｜管道内壁腐蚀分割与严重度评估",
+      "adapter": "coco-seg",
+      "root_env": "WAVE_DEMO_CORROSION_ROOT",
+      "default_root": "E:\\Doc\\WAVE-demo-datasets\\04_chemical\\Corrosion_Pipelines\\job_100_dataset_2025_04_09_17_18_29_coco 1.0",
+      "source": {"name": "Local corrosion pipeline COCO export", "url": null, "license": "unconfirmed", "license_status": "unresolved", "provenance_status": "local-export-only", "usage_scope": "internal-poc-only"},
+      "classes": ["corrosion"],
+      "split": {"strategy": "deterministic-random", "seed": 42, "ratios": [0.7, 0.15, 0.15]},
+      "task_spec": {
+        "task_type": "segment",
+        "dataset": {"id": "demo-pipeline-corrosion-v1", "format": "coco-seg"},
+        "model": {"family": "unet", "name": "unetpp", "pretrained": true},
+        "train": {"epochs": 100, "batch": 4, "imgsz": 640, "optimizer": "adamw", "lr": 0.0003, "workers": 4, "seed": 42},
+        "compression": {"distill": {"enabled": false}, "prune": {"enabled": false}, "quantize": {"enabled": false}},
+        "compute": {"provider": "local_gpu_agent", "max_hours": 12, "gpu_type": "RTX 4050"},
+        "export": {"formats": ["onnx"], "benchmark": true}
+      },
+      "deployment": {
+        "runtime": "onnxruntime", "target": "WAVE 缺陷分割与报告服务",
+        "input": {"type": "image", "color": "RGB", "resize": "letterbox-640"},
+        "output": {"type": "mask-and-severity", "fields": ["mask", "corrosion_area_ratio", "largest_region_ratio", "severity_band"]},
+        "application": "输出腐蚀区域、面积比例与规则化严重度；严重度仅作图像指标，不替代工程检验"
+      },
+      "acceptance": ["固定 test split Dice >= 0.75（首轮基线后复核）", "固定 test split IoU >= 0.60", "面积比在 PyTorch 与 ONNX 间绝对差 <= 0.01", "报告中明确图像严重度与实际壁厚/安全等级的边界"],
+      "capability_gaps": ["需要实现 COCO polygon 到 mask 的训练适配器与分割在线服务"],
+      "external_gates": ["数据集许可、来源 URL、采集主体和发布日期尚未确认", "本地 README 声称 660 张增强图，但实际只有 110 张，禁止按 660 张汇报", "缺少管段/视频组 ID，固定随机划分可能高估泛化能力"]
+    },
+    {
+      "id": "wm811k-wafer-classification",
+      "title": "集成电路｜WM811K 晶圆缺陷分类",
+      "adapter": "imagefolder-stratified",
+      "root_env": "WAVE_DEMO_WM811K_ROOT",
+      "default_root": "E:\\Doc\\WAVE-demo-datasets\\05_semiconductor\\WM811K-demo-902\\WM811k_Dataset",
+      "source": {"name": "WM-811K local image subset", "url": "https://doi.org/10.1109/TSM.2014.2364237", "license": "not-recorded-for-local-subset", "license_status": "unresolved", "provenance_status": "paper-known-local-subset-transform-unknown", "usage_scope": "internal-research-poc"},
+      "classes": ["Center", "Donut", "Edge Local", "Edge Ring", "Local", "near full", "none", "random", "Scratch"],
+      "split": {"strategy": "deterministic-stratified", "seed": 42, "ratios": [0.7, 0.15, 0.15]},
+      "task_spec": {
+        "task_type": "classify",
+        "dataset": {"id": "demo-wm811k-subset-v1", "format": "imagefolder"},
+        "model": {"family": "resnet", "name": "resnet50", "pretrained": true},
+        "train": {"epochs": 50, "batch": 32, "imgsz": 224, "optimizer": "adamw", "lr": 0.0005, "workers": 4, "seed": 42},
+        "compression": {"distill": {"enabled": false}, "prune": {"enabled": false}, "quantize": {"enabled": false}},
+        "compute": {"provider": "local_gpu_agent", "max_hours": 6, "gpu_type": "RTX 4050"},
+        "export": {"formats": ["onnx"], "benchmark": true}
+      },
+      "deployment": {
+        "runtime": "onnxruntime", "target": "WAVE 晶圆缺陷分类服务",
+        "input": {"type": "wafer-map-image", "color": "RGB", "shape": [1, 3, 224, 224], "normalization": "ImageNet"},
+        "output": {"type": "classification", "fields": ["class", "confidence", "top3"]},
+        "application": "单图缺陷分类、批量统计、混淆矩阵和低置信度复核队列"
+      },
+      "acceptance": ["固定 test split macro-F1 >= 0.85（首轮基线后复核）", "每类 recall >= 0.70", "ONNX 与 PyTorch top-1 一致率 >= 0.99", "批量结果保留样本文件名、模型版本和置信度"],
+      "capability_gaps": ["需要实现 ImageFolder 分类训练 runner、混淆矩阵和分类在线推理"],
+      "external_gates": ["本地 902 张子集缺少来源、转换脚本、lot/wafer ID 和许可记录", "没有 lot ID，当前分层划分无法证明生产批次隔离"]
+    },
+    {
+      "id": "anti-drone-edge-detection",
+      "title": "反无人机｜YOLO 检测、量化与边缘告警",
+      "adapter": "yolo-directories",
+      "root_env": "WAVE_DEMO_DRONE_ROOT",
+      "default_root": "E:\\Drone_dataset_train",
+      "source": {"name": "Local anti-drone YOLO dataset", "url": null, "license": "unconfirmed", "license_status": "unresolved", "provenance_status": "local-copy-only", "usage_scope": "internal-poc-only"},
+      "classes": ["drone"],
+      "split": {"strategy": "preserve-train-valid-test", "seed": 42},
+      "task_spec": {
+        "task_type": "detect",
+        "dataset": {"id": "demo-anti-drone-v1", "format": "yolo"},
+        "model": {"family": "yolo", "name": "yolo26", "pretrained": true, "checkpoint": "yolo26n.pt"},
+        "train": {"epochs": 100, "batch": 16, "imgsz": 640, "optimizer": "adamw", "lr": 0.001, "workers": 4, "seed": 42},
+        "compression": {"distill": {"enabled": false}, "prune": {"enabled": false}, "quantize": {"enabled": false}},
+        "compute": {"provider": "local_gpu_agent", "max_hours": 24, "gpu_type": "RTX 4050"},
+        "export": {"formats": ["onnx"], "benchmark": true}
+      },
+      "deployment": {
+        "runtime": "onnxruntime-first-ascend-poc-later", "target": "WAVE 视频流告警服务；Ascend 310 作为后续真实 POC",
+        "input": {"type": "video-or-rtsp", "color": "BGR-to-RGB", "shape": [1, 3, 640, 640]},
+        "output": {"type": "detections-and-alerts", "fields": ["timestamp", "bbox", "confidence", "alert_state"]},
+        "application": "视频检测、连续帧去抖告警、截图留证、阈值与冷却时间配置"
+      },
+      "acceptance": ["固定 test split mAP50 >= 0.80（首轮基线后复核）", "recall >= 0.75", "告警连续帧阈值和冷却时间可配置且有回归测试", "ONNX 本机实测后，再以真实 ATC 转换和 Ascend 设备日志关闭边缘 POC"],
+      "capability_gaps": ["现有 4 个权重缺少训练日志与可复现实验记录，不能直接认定为基线", "需要真实视频状态、告警 handler 和 Ascend 设备验证"],
+      "external_gates": ["数据集来源、许可、采集序列/视频组信息未记录", "data.yaml、工作流和旧训练脚本存在三个不同根路径，必须以本配置或环境变量为唯一入口"]
+    }
+  ]
+}
