@@ -33,6 +33,8 @@ def test_task_templates_include_four_tasks_and_initial_models(
         "UNET",
         "UNET++",
     }.issubset(models)
+    segment = next(item for item in data if item["task_type"] == "segment")
+    assert "mask-pairs" in segment["dataset_formats"]
 
 
 def test_validate_yolo_dataset_structure(
