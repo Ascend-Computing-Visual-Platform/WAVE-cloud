@@ -17,9 +17,9 @@
 |---|---|
 | 前后端 | [frontend.md](frontend.md)、[backend.md](backend.md)、[ui.md](ui.md)、[mobile-guide.md](mobile-guide.md) |
 | 原生客户端 | [Ascend-Computing-Visual-Platform/WAVE-app](https://github.com/Ascend-Computing-Visual-Platform/WAVE-app)（HarmonyOS 工程与验证文档） |
-| 训练与发布 | [train-studio.md](train-studio.md)、[model-serving.md](model-serving.md) |
+| 训练与发布 | [train-studio.md](train-studio.md)、[model-serving.md](model-serving.md)、[六个跨学科 Demo 详细实施方案](cross-disciplinary-6-demo-plan.md) |
 | 云与集成 | [cloud-compute-integration.md](cloud-compute-integration.md)、[modelarts-live-operations.md](modelarts-live-operations.md)、[backend-b-cloud.md](backend-b-cloud.md)、[integrations.md](integrations.md) |
-| 配置与网络 | [configuration.md](configuration.md)、[storage-file-structure.md](storage-file-structure.md)、[deploy-network.md](deploy-network.md)、[production-readiness.md](production-readiness.md) |
+| 配置与网络 | [configuration.md](configuration.md)、[storage-file-structure.md](storage-file-structure.md)、[deploy-network.md](deploy-network.md)、[cloudflare-tunnel-demo.md](cloudflare-tunnel-demo.md)、[production-readiness.md](production-readiness.md) |
 | 华为云网站部署 | [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md) |
 | AppGallery 审核后端 | [release/production-backend-readiness.md](release/production-backend-readiness.md)、[release/account-deletion-operations.md](release/account-deletion-operations.md) |
 | CCE / SWR 测试环境接手 | [cce-swr-deploy-guide.md](cce-swr-deploy-guide.md) |

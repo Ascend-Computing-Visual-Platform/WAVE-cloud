@@ -33,6 +33,7 @@ from app.schemas.compute_market import (
     BillingMockGrantRequest,
     ComputeChip,
     ComputeArtifactDownloadRequest,
+    ComputeArtifactVerifyRequest,
     ComputeQuoteRequest,
     ComputeSessionCreate,
     ComputeSessionOut,
@@ -89,6 +90,11 @@ from app.services.compute_providers.provider_registry import (
     query_job_status,
     stop_job,
     submit_job,
+)
+from app.services.artifact_integrity import (
+    ArtifactIntegrityError,
+    ArtifactTooLargeError,
+    verify_url_sha256,
 )
 
 router = APIRouter()
@@ -381,6 +387,7 @@ def create_compute_session(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    request_fingerprint = _compute_session_request_fingerprint(body)
     sku = get_sku(body.sku_id)
     if not sku:
         raise HTTPException(
@@ -392,6 +399,41 @@ def create_compute_session(
         job = db.get(TrainingJob, body.job_id)
         if not job or job.owner_id != user.id:
             raise HTTPException(status_code=404, detail="训练任务不存在或无权访问")
+        active_session = (
+            db.execute(
+                select(ComputeSession)
+                .where(
+                    ComputeSession.owner_id == user.id,
+                    ComputeSession.job_id == body.job_id,
+                    ComputeSession.status.in_(
+                        {"creating", "starting", "queued", "running", "stopping"}
+                    ),
+                )
+                .order_by(ComputeSession.created_at.desc())
+            )
+            .scalars()
+            .first()
+        )
+        if active_session:
+            active_payload = json.loads(active_session.provider_payload_json)
+            stored_fingerprint = (active_payload.get("idempotency") or {}).get(
+                "request_fingerprint"
+            )
+            if (
+                active_session.sku_id != body.sku_id
+                or active_session.max_hours != body.max_hours
+                or (
+                    stored_fingerprint is not None
+                    and stored_fingerprint != request_fingerprint
+                )
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="训练任务已有参数不同的活跃算力会话。",
+                )
+            replay = _session_to_out(active_session).model_dump()
+            replay["idempotent_replay"] = True
+            return {"ok": True, "data": replay}
 
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
@@ -492,6 +534,10 @@ def create_compute_session(
         task_spec=body.task_spec,
         runtime_plan=quote.runtime_plan.model_dump(),
     )
+    provider_payload["idempotency"] = {
+        "scope": "owner_training_job",
+        "request_fingerprint": request_fingerprint,
+    }
     instance_id = f"sim-{sku.provider}-{now.strftime('%Y%m%d%H%M%S')}"
     status = "running"
     cloud_result = None
@@ -674,7 +720,22 @@ def create_compute_session(
             prepared_dataset.archive_path,
             body.task_spec.model_dump(mode="json"),
         )
-    return {"ok": True, "data": _session_to_out(session).model_dump()}
+    data = _session_to_out(session).model_dump()
+    data["idempotent_replay"] = False
+    return {"ok": True, "data": data}
+
+
+def _compute_session_request_fingerprint(body: ComputeSessionCreate) -> str:
+    canonical = {
+        "task_spec": body.task_spec.model_dump(mode="json"),
+        "sku_id": body.sku_id,
+        "max_hours": body.max_hours,
+        "job_id": body.job_id,
+    }
+    encoded = json.dumps(
+        canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return sha256(encoded).hexdigest()
 
 
 def _maybe_create_autodl_instance(sku, task_spec) -> dict | None:
@@ -870,6 +931,28 @@ def get_compute_session(
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
+def _owned_training_artifact(
+    session: ComputeSession, artifact_uri: str
+) -> tuple[dict, dict, list[dict], dict]:
+    payload = json.loads(session.provider_payload_json)
+    training = payload.get("training")
+    artifacts = training.get("artifacts") if isinstance(training, dict) else None
+    if not isinstance(training, dict) or not isinstance(artifacts, list):
+        raise HTTPException(status_code=404, detail="Training artifact not found")
+    artifact = next(
+        (
+            item
+            for item in artifacts
+            if isinstance(item, dict)
+            and str(item.get("uri") or item.get("path")) == artifact_uri
+        ),
+        None,
+    )
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Training artifact not found")
+    return payload, training, artifacts, artifact
+
+
 @router.post("/sessions/{session_id}/artifacts/download")
 def get_compute_artifact_download(
     session_id: str,
@@ -878,17 +961,8 @@ def get_compute_artifact_download(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     session = _get_owned_session(db, user.id, session_id)
-    payload = json.loads(session.provider_payload_json)
-    training = payload.get("training")
-    artifacts = training.get("artifacts") if isinstance(training, dict) else None
-    allowed_uris = {
-        str(item.get("uri") or item.get("path"))
-        for item in artifacts or []
-        if isinstance(item, dict) and (item.get("uri") or item.get("path"))
-    }
     artifact_uri = body.artifact_uri.strip()
-    if artifact_uri not in allowed_uris:
-        raise HTTPException(status_code=404, detail="Training artifact not found")
+    _owned_training_artifact(session, artifact_uri)
     if not artifact_uri.startswith("obs://"):
         raise HTTPException(
             status_code=409,
@@ -910,6 +984,80 @@ def get_compute_artifact_download(
         "ok": True,
         "data": {"url": url, "expires_at": expires_at_iso(900)},
     }
+
+
+@router.post("/sessions/{session_id}/artifacts/verify")
+def verify_compute_artifact(
+    session_id: str,
+    body: ComputeArtifactVerifyRequest,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    session = _get_owned_session(db, user.id, session_id)
+    artifact_uri = body.artifact_uri.strip()
+    payload, training, artifacts, artifact = _owned_training_artifact(
+        session, artifact_uri
+    )
+    integrity = artifact.get("integrity")
+    expected = integrity.get("checksum") if isinstance(integrity, dict) else None
+    if not isinstance(expected, str):
+        raise HTTPException(
+            status_code=409,
+            detail="Artifact has no training-manifest SHA-256 to verify",
+        )
+    if not artifact_uri.startswith("obs://"):
+        raise HTTPException(
+            status_code=409,
+            detail="Server-side verification currently supports OBS artifacts",
+        )
+    raw = artifact_uri.removeprefix("obs://")
+    bucket, separator, key = raw.partition("/")
+    if not bucket or not separator or not key:
+        raise HTTPException(status_code=409, detail="Invalid OBS artifact URI")
+    settings = get_settings()
+    url = presign_bucket_get_url(bucket, key, 300, region=settings.hw_region)
+    if not url:
+        raise HTTPException(status_code=502, detail="Failed to sign OBS artifact URL")
+    try:
+        result = verify_url_sha256(
+            url,
+            expected,
+            max_bytes=settings.huawei_artifact_verify_max_bytes,
+            timeout_seconds=settings.huawei_artifact_verify_timeout_seconds,
+        )
+    except ArtifactTooLargeError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except ArtifactIntegrityError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    verified_at = datetime.now(timezone.utc).isoformat()
+    artifact["integrity"] = {
+        **integrity,
+        "status": "verified" if result.matched else "mismatch",
+        "computed_sha256": result.computed_sha256,
+        "verified_size_bytes": result.size_bytes,
+        "verified_at": verified_at,
+    }
+    payload["training"] = {**training, "artifacts": artifacts}
+    session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
+    if session.job_id:
+        job = db.get(TrainingJob, session.job_id)
+        if job and job.owner_id == user.id:
+            from app.services import jobs as jobs_service
+
+            jobs_service.update_metrics_snapshot(job, {"artifacts": artifacts})
+    db.commit()
+    data = {
+        "artifact_uri": artifact_uri,
+        "status": artifact["integrity"]["status"],
+        "expected_sha256": result.expected_sha256,
+        "computed_sha256": result.computed_sha256,
+        "size_bytes": result.size_bytes,
+        "verified_at": verified_at,
+    }
+    if not result.matched:
+        raise HTTPException(status_code=409, detail=data)
+    return {"ok": True, "data": data}
 
 
 @router.post("/sessions/{session_id}/power-off")
@@ -1266,6 +1414,73 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
     return artifacts
 
 
+def _enrich_artifact_metadata(
+    db: Session,
+    session: ComputeSession,
+    artifacts: list[dict],
+) -> list[dict]:
+    job = db.get(TrainingJob, session.job_id) if session.job_id else None
+    if job and job.owner_id != session.owner_id:
+        job = None
+    provenance = {
+        "provider": _managed_provider_name(session),
+        "compute_session_id": session.id,
+        "remote_job_id": session.instance_id,
+        "training_job_id": job.id if job else None,
+        "wave_project_id": job.wave_project_id if job else None,
+        "wave_version_id": job.wave_version_id if job else None,
+    }
+
+    manifest_artifact = next(
+        (
+            item
+            for item in artifacts
+            if str(item.get("name") or "") == "artifact_manifest.json"
+        ),
+        None,
+    )
+    manifest = (
+        _read_training_json(str(manifest_artifact.get("uri")))
+        if manifest_artifact
+        else None
+    )
+    manifest_entries = manifest.get("artifacts") if isinstance(manifest, dict) else []
+    if not isinstance(manifest_entries, list):
+        manifest_entries = []
+
+    enriched: list[dict] = []
+    for item in artifacts:
+        artifact = {**item, "provenance": provenance}
+        etag = str(item.get("etag") or "").strip() or None
+        declared = next(
+            (
+                entry
+                for entry in manifest_entries
+                if isinstance(entry, dict)
+                and str(artifact.get("uri") or "").endswith(
+                    "/" + str(entry.get("path") or "")
+                )
+            ),
+            None,
+        )
+        if declared and declared.get("sha256"):
+            artifact["integrity"] = {
+                "algorithm": "sha256",
+                "checksum": str(declared["sha256"]),
+                "status": "declared_by_training_job",
+                "provider_etag": etag,
+            }
+        elif etag:
+            artifact["integrity"] = {
+                "status": "provider_version_only",
+                "provider_etag": etag,
+            }
+        else:
+            artifact["integrity"] = {"status": "unavailable"}
+        enriched.append(artifact)
+    return enriched
+
+
 def _oss_bucket_from_uri(uri: str) -> str:
     authority = uri.removeprefix("oss://").split("/", 1)[0]
     return authority.split(".oss-", 1)[0]
@@ -1306,6 +1521,8 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     if result.data.get("log_url"):
         training["logUrlAvailable"] = True
     artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
+    if artifact_items:
+        artifact_items = _enrich_artifact_metadata(db, session, artifact_items)
     if artifact_items:
         training["artifacts"] = artifact_items
     payload["training"] = training

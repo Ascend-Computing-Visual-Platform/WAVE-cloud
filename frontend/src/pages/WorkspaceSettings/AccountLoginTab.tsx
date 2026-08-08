@@ -14,7 +14,9 @@ import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
 import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
+import { AccountDeletionRequestSection } from "./AccountDeletionRequestSection";
 import { settingsPageClass } from "./planBillingConstants";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -159,7 +161,8 @@ export function AccountLoginTab() {
   }
 
   return (
-    <div className={settingsPageClass}>
+    <ScrollAreaFill className="min-h-0 flex-1">
+      <div className={settingsPageClass}>
       <p className="text-sm text-muted-foreground mb-4">{t("signedInWith", { provider })}</p>
 
       {/* Profile */}
@@ -219,6 +222,9 @@ export function AccountLoginTab() {
           </Button>
         </div>
       </div>
+
+      {/* 账号删除申请（两步流程：申请 → 人工审核 → 执行） */}
+      <AccountDeletionRequestSection />
 
 
       {/* Account object storage */}
@@ -296,6 +302,7 @@ export function AccountLoginTab() {
 
       <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
       <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
-    </div>
+      </div>
+    </ScrollAreaFill>
   );
 }

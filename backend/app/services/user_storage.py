@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 
 from sqlalchemy.orm import Session
 
@@ -29,10 +30,17 @@ class UserStorage:
         return "obs" if self.obs_client.configured() else "local"
 
     def scoped_key(self, key: str) -> str:
-        normalized = key.lstrip("/")
+        if "\\" in key:
+            raise ValueError("Storage keys must use forward slashes")
+        normalized = key.strip().lstrip("/")
+        parts = PurePosixPath(normalized).parts
+        if not normalized or any(part in {"", ".", ".."} for part in parts):
+            raise ValueError("Storage key contains an unsafe path segment")
         safe_username = re.sub(r"[^\w.-]+", "-", self.user.username).strip("-._")
         user_segment = f"{safe_username or 'user'}-{self.user.id}"
         prefix = f"users/{user_segment}/"
+        if normalized.startswith("users/") and not normalized.startswith(prefix):
+            raise ValueError("Storage key belongs to another user")
         return normalized if normalized.startswith(prefix) else f"{prefix}{normalized}"
 
     def put_bytes(
@@ -48,13 +56,14 @@ class UserStorage:
     def presign_get_url(self, key: str, expires_seconds: int = 3600) -> str | None:
         if self.backend != "obs":
             return None
-        return self.obs_client.presign_get_url(key, expires_seconds)
+        return self.obs_client.presign_get_url(self.scoped_key(key), expires_seconds)
 
     def delete(self, key: str, backend: str | None = None) -> bool:
+        scoped_key = self.scoped_key(key)
         selected_backend = backend or self.backend
         if selected_backend == "obs":
-            return self.obs_client.delete_object(key)
+            return self.obs_client.delete_object(scoped_key)
         try:
-            return delete_local_file(key)
+            return delete_local_file(scoped_key)
         except (ValueError, OSError):
             return False

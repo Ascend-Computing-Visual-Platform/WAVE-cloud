@@ -1,7 +1,13 @@
 import type { JobItem } from "@/types/api";
 
 export type TaskType = "classify" | "detect" | "track" | "segment";
-export type DatasetFormat = "imagefolder" | "yolo" | "coco" | "coco-seg" | "mot";
+export type DatasetFormat =
+  | "imagefolder"
+  | "mask-pairs"
+  | "yolo"
+  | "coco"
+  | "coco-seg"
+  | "mot";
 export type ComputeProviderName =
   | "local_docker"
   | "local_gpu_agent"

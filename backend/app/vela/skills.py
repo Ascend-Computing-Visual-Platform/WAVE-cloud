@@ -101,7 +101,7 @@ _FALLBACK_TERMS: dict[str, tuple[str, ...]] = {
 
 
 def default_skills_root() -> Path:
-    return Path(__file__).resolve().parents[3] / "plugins" / "wave-agent" / "skills"
+    return Path(__file__).resolve().parents[1] / "plugins" / "wave-agent" / "skills"
 
 
 def _split_frontmatter(raw: str, path: Path) -> tuple[dict, str]:

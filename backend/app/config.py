@@ -170,6 +170,7 @@ class Settings(BaseSettings):
 
     # Huawei cloud training/deploy integrations (optional; Backend B)
     modelarts_project_id: str | None = None
+    huawei_project_id: str | None = None  # alias for modelarts_project_id
     modelarts_endpoint: str | None = None
     huawei_modelarts_workspace_id: str | None = None
     huawei_modelarts_pool_id: str | None = None
@@ -190,6 +191,7 @@ class Settings(BaseSettings):
     swr_namespace: str | None = None
     functiongraph_endpoint: str | None = None
     functiongraph_urn: str | None = None
+    huawei_project_id: str | None = None
 
     # Compute market live provider preflight. Default remains simulation so
     # local demos never create billable resources by accident.
@@ -234,6 +236,9 @@ class Settings(BaseSettings):
 
     # Training Agent ingest (POST /api/jobs/{id}/metrics|logs); header X-Agent-Token
     job_agent_secret: str | None = None
+    wave_training_agent_enabled: bool = False
+    wave_training_python: str = ""
+    wave_training_agent_runner_id: str = "local-gpu"
 
     # Remote GPU server via SSH (for training dispatch)
     wave_ssh_host: str | None = None
@@ -246,6 +251,11 @@ class Settings(BaseSettings):
 
     # 后台云作业同步 worker 轮询间隔 (秒)
     wave_job_sync_interval_seconds: float = 30.0
+    # Production should run ``python -m app.tasks.job_sync_worker`` as one
+    # dedicated process. Enable this only for single-process local development.
+    wave_job_sync_embedded: bool = False
+    huawei_artifact_verify_max_bytes: int = 512 * 1024 * 1024
+    huawei_artifact_verify_timeout_seconds: float = 120.0
 
     # WAVE Agent / Executor
     agent_llm_api_key: str | None = (

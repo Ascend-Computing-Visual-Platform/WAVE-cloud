@@ -611,7 +611,9 @@ def agent_node(state: CopilotGraphState) -> dict[str, Any]:
             # If the model has repeatedly failed to call ask_human correctly,
             # stop looping and give a conversational fallback.
             if ask_human_failures >= 2:
-                _logger.warning("agent_node giving up after repeated ask_human failures")
+                _logger.warning(
+                    "agent_node giving up after repeated ask_human failures"
+                )
                 fallback_text = (
                     "I need a bit more information to help you. "
                     "Could you tell me what you'd like to do?"
@@ -621,9 +623,7 @@ def agent_node(state: CopilotGraphState) -> dict[str, Any]:
                 return {
                     "status": "completed",
                     "plan_summary": fallback_text,
-                    "events": [
-                        {"type": "message", "message": fallback_text}
-                    ],
+                    "events": [{"type": "message", "message": fallback_text}],
                 }
 
             continue  # Loop again for LLM to process tool results

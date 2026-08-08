@@ -66,6 +66,45 @@ export async function deleteMe(): Promise<{ deleted: boolean }> {
   return unwrapApi(response);
 }
 
+// ---------------------------------------------------------------------------
+// 账号删除申请（两步流程：申请 → 审核 → 确认）
+// ---------------------------------------------------------------------------
+
+export type AccountDeletionRequestItem = {
+  id: string;
+  request_number: string;
+  status: "pending" | "processing" | "completed" | "cancelled";
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export async function createAccountDeletionRequest(
+  reason?: string,
+): Promise<AccountDeletionRequestItem> {
+  return unwrapApi(
+    api.post<ApiEnvelope<AccountDeletionRequestItem>>("/auth/me/deletion-requests", {
+      confirmation: "REQUEST ACCOUNT DELETION",
+      reason: reason ?? null,
+    }),
+  );
+}
+
+export async function getLatestAccountDeletionRequest(): Promise<AccountDeletionRequestItem | null> {
+  return unwrapApi(
+    api.get<ApiEnvelope<AccountDeletionRequestItem | null>>("/auth/me/deletion-requests/latest"),
+  );
+}
+
+export async function cancelAccountDeletionRequest(
+  requestId: string,
+): Promise<AccountDeletionRequestItem> {
+  return unwrapApi(
+    api.post<ApiEnvelope<AccountDeletionRequestItem>>(
+      `/auth/me/deletion-requests/${requestId}/cancel`,
+    ),
+  );
+}
+
 export async function login(username: string, password: string): Promise<LoginResult> {
   if (isMockEnabled()) {
     const env = await mockLogin(username);

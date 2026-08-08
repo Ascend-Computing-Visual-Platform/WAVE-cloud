@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+from hashlib import sha256
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +25,7 @@ from app.services.user_cloud_credentials import (
     import_shared_test_user_obs_credentials,
     upsert_user_obs_credentials,
 )
+from app.services.user_storage import UserStorage
 
 router = APIRouter()
 
@@ -99,4 +110,55 @@ def delete_obs_configuration(
     if row is not None:
         db.delete(row)
         db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/objects", status_code=status.HTTP_201_CREATED)
+async def upload_object_proxy(
+    file: Annotated[UploadFile, File()],
+    key: Annotated[str, Query(min_length=1, max_length=1024)],
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Strict owner-scoped proxy upload for local storage or personal OBS."""
+    limit = get_settings().max_upload_size_bytes
+    content = await file.read(limit + 1)
+    if len(content) > limit:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Upload exceeds the {limit}-byte limit",
+        )
+    storage = UserStorage(db, user)
+    try:
+        stored = storage.put_bytes(key, content, file.content_type)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=502, detail="Object storage upload failed"
+        ) from exc
+    return {
+        "ok": True,
+        "data": {
+            "key": stored.key,
+            "backend": stored.backend,
+            "size_bytes": len(content),
+            "sha256": sha256(content).hexdigest(),
+        },
+    }
+
+
+@router.delete("/objects", status_code=status.HTTP_204_NO_CONTENT)
+def delete_object_proxy(
+    key: Annotated[str, Query(min_length=1, max_length=1024)],
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    storage = UserStorage(db, user)
+    try:
+        scoped_key = storage.scoped_key(key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not storage.delete(scoped_key):
+        raise HTTPException(status_code=404, detail="Stored object not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

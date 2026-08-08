@@ -17,7 +17,7 @@
 | SKU、库存和参考价格 | 部分实现 | 含本地参考/模拟目录；最终资源与费用必须以 Provider 响应和账单为准 |
 | Provider readiness | 已实现 | 只返回 ready/missing，不返回密钥值；readiness 不等于真实作业验收 |
 | 脱敏 payload 预览 | 已实现 | 用于检查请求结构，不等于调用云 API |
-| 云任务同步 | 部分实现 | 有后台同步 worker；当前在 Web lifespan 中运行，生产多 Worker 需独立队列/锁 |
+| 云任务同步 | 已实现 | 默认以独立 `job-sync-worker` 进程运行；单进程开发可显式启用嵌入模式 |
 
 不要用“已支持三云训练”概括当前状态。准确说法是：**AutoDL 与 ModelArts 已有真实闭环；PAI adapter 尚未达到可启用状态。**
 

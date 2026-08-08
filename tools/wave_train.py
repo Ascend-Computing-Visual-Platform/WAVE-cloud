@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -10,6 +11,30 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+
+def write_artifact_manifest(output_dir: Path) -> dict[str, Any]:
+    entries: list[dict[str, Any]] = []
+    for path in sorted(output_dir.iterdir()):
+        if not path.is_file() or path.name == "artifact_manifest.json":
+            continue
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        entries.append(
+            {
+                "path": path.relative_to(output_dir).as_posix(),
+                "size_bytes": path.stat().st_size,
+                "sha256": digest.hexdigest(),
+            }
+        )
+    manifest = {"version": 1, "algorithm": "sha256", "artifacts": entries}
+    (output_dir / "artifact_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return manifest
 
 
 def parse_args() -> argparse.Namespace:
@@ -459,6 +484,7 @@ def main() -> int:
         json.dumps(summary, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    write_artifact_manifest(output_dir)
     print(json.dumps({"summary": summary}, ensure_ascii=False), flush=True)
     return 0
 

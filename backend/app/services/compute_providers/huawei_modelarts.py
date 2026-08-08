@@ -20,6 +20,7 @@ import httpx
 
 from app.config import Settings, get_settings
 from app.schemas.task_spec import TaskSpec
+from app.services.huawei_signed_http import HuaweiHttpError, request_signed_json
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +195,7 @@ class HuaweiModelArtsClient:
 
     @property
     def project_id(self) -> str:
-        return (self.settings.modelarts_project_id or "").strip()
+        return resolve_project_id(self.settings) or ""
 
     @property
     def endpoint(self) -> str:
@@ -291,32 +292,31 @@ class HuaweiModelArtsClient:
                 "MODELARTS_PROJECT_ID and MODELARTS_ENDPOINT are required"
             )
 
-        body = _json_dumps(json)
         region = self.settings.hw_region or "cn-north-4"
-        headers = _sign_request(
-            method, url, body=body, ak=creds.ak, sk=creds.sk, region=region
-        )
 
-        client = self._client or httpx.Client(timeout=60.0)
-        close_client = self._client is None
+        def sign(request_method: str, request_url: str, body: str) -> dict[str, str]:
+            return _sign_request(
+                request_method,
+                request_url,
+                body=body,
+                ak=creds.ak,
+                sk=creds.sk,
+                region=region,
+            )
+
         try:
-            response = client.request(method, url, headers=headers, content=body)
-            response.raise_for_status()
-            data = response.json()
-        except httpx.HTTPStatusError as exc:
-            try:
-                detail = exc.response.json()
-            except ValueError:
-                detail = exc.response.text[:2000]
-            raise ModelArtsError(
-                f"ModelArts request failed ({exc.response.status_code}): {detail}"
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise ModelArtsError(f"ModelArts request failed: {exc}") from exc
-        finally:
-            if close_client:
-                client.close()
+            result = request_signed_json(
+                method,
+                url,
+                payload=json,
+                sign=sign,
+                expected_statuses=frozenset({200, 201, 202, 204}),
+                client=self._client,
+            )
+        except HuaweiHttpError as exc:
+            raise ModelArtsError(str(exc).replace("Huawei Cloud", "ModelArts")) from exc
 
+        data = result.data
         if isinstance(data, dict) and data.get("error_code"):
             raise ModelArtsError(
                 f"ModelArts error [{data.get('error_code')}]: {data.get('error_msg', 'unknown')}"
