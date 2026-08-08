@@ -6,7 +6,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 TaskType = Literal["classify", "detect", "track", "segment"]
-DatasetFormat = Literal["imagefolder", "yolo", "coco", "coco-seg", "mot"]
+DatasetFormat = Literal[
+    "imagefolder",
+    "mask-pairs",
+    "yolo",
+    "coco",
+    "coco-seg",
+    "mot",
+]
 ModelFamily = Literal[
     "alexnet",
     "resnet",
@@ -103,7 +110,7 @@ TASK_DATASET_FORMATS: dict[str, set[str]] = {
     "classify": {"imagefolder"},
     "detect": {"yolo", "coco"},
     "track": {"mot", "yolo"},
-    "segment": {"coco-seg", "coco", "yolo"},
+    "segment": {"mask-pairs", "coco-seg", "coco", "yolo"},
 }
 
 
