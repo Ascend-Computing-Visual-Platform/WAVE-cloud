@@ -132,6 +132,67 @@ def test_prepare_modelarts_yolo_training_uploads_dataset_and_code(
     assert any("/images/val/" in key for key in keys)
     assert "wave/code/yolo/modelarts_yolo_train.py" in keys
     assert "wave/code/yolo/wave_train.py" in keys
+    assert "wave/code/yolo/wave_classify.py" in keys
+
+
+def test_prepare_modelarts_classification_uploads_imagefolder(
+    db: Session, monkeypatch, tmp_path: Path
+) -> None:
+    user = User(
+        username="classification-owner",
+        password_hash="test-only",
+        email="classification-owner@example.com",
+    )
+    db.add(user)
+    db.flush()
+    for split in ("train", "val"):
+        for class_name in ("Center", "Edge Local"):
+            class_dir = tmp_path / split / class_name
+            class_dir.mkdir(parents=True)
+            (class_dir / f"{split}.jpg").write_bytes(b"image")
+    uploaded: list[tuple[str, str, int]] = []
+
+    def fake_put(
+        bucket: str,
+        key: str,
+        data: bytes,
+        content_type: str | None = None,
+        *,
+        region: str | None = None,
+    ) -> None:
+        _ = content_type, region
+        uploaded.append((bucket, key, len(data)))
+
+    monkeypatch.setattr(service, "put_bucket_object_bytes", fake_put)
+    task_spec = TaskSpec(
+        task_type="classify",
+        dataset={
+            "id": "demo-5",
+            "format": "imagefolder",
+            "local_path": str(tmp_path),
+        },
+        model={"name": "resnet50"},
+        train={"epochs": 1, "batch": 4, "imgsz": 224},
+    )
+
+    prepared = service.prepare_modelarts_training(
+        db,
+        user.id,
+        task_spec,
+        "classify-run",
+        Settings(
+            huawei_obs_data_bucket="data-bucket",
+            huawei_obs_code_uri="obs://code-bucket/wave/code/classify",
+        ),
+    )
+
+    keys = {key for _, key, _ in uploaded}
+    assert prepared.image_count == 4
+    assert prepared.box_count == 0
+    assert prepared.class_names == ["center", "edge_local"]
+    assert any("/train/center/" in key for key in keys)
+    assert any("/val/edge_local/" in key for key in keys)
+    assert "wave/code/classify/wave_classify.py" in keys
 
 
 def test_modelarts_runner_uses_python37_compatible_yolo() -> None:

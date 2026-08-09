@@ -284,3 +284,24 @@ export type YoloDatasetCheck = {
   errors: string[];
   warnings: string[];
 };
+
+export type DatasetSplitCheck = {
+  name: string;
+  image_dir?: string | null;
+  image_count: number;
+  class_count: number;
+  classes: string[];
+};
+
+export type DatasetStructureCheck = {
+  valid: boolean;
+  task_type: TaskType;
+  format: DatasetFormat;
+  root: string;
+  image_count: number;
+  class_count: number;
+  classes: string[];
+  splits: DatasetSplitCheck[];
+  errors: string[];
+  warnings: string[];
+};

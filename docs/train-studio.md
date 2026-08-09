@@ -1,5 +1,32 @@
 # Train Studio
 
+## Platform-owned classification training
+
+Classification is now a first-class platform task. The user only supplies an
+ImageFolder directory and selects `classify`; the platform owns the training
+entrypoint and does not ask the user to write or upload a Python training
+script.
+
+Accepted input layouts are either `dataset/<class>/*` or the explicit layout
+`dataset/train/<class>/*` and `dataset/val/<class>/*`. For an unsplit dataset,
+the backend creates a deterministic per-class validation split before it
+uploads or runs the job. Empty files and Windows `Zone.Identifier` sidecar
+files are ignored. At least two classes and two images per class are required
+when the split must be generated.
+
+The platform runner is `tools/wave_train.py --task classify`; its implementation
+is in `tools/wave_classify.py`. It uses the selected platform model (AlexNet or
+ResNet50), writes checkpoints, metrics, class names, a summary and optional
+ONNX/TorchScript exports. ModelArts, AutoDL and Alibaba PAI upload this runner
+as part of the job preparation. The frontend validation endpoint is
+`POST /api/task-specs/validate-dataset`.
+
+The Training Agent preserves classification metrics (`accuracy`,
+`val_accuracy`, `loss`, and `val_loss`) and imports `train_summary.json` when
+it registers the generated checkpoints and deployable ONNX model. This keeps
+classification results available through the same job result APIs as
+detection training.
+
 本文说明项目训练页的当前控制面、实际执行路径和验收边界。项目级状态见 [project-progress.md](project-progress.md)，云供应商细节见 [cloud-compute-integration.md](cloud-compute-integration.md)。
 
 ## 当前能力
@@ -79,6 +106,8 @@ AUTODL_IMAGE_UUID=<image-id>
 ## ModelArts
 
 ModelArts adapter 已实现 create/status/log/stop，并能从 OBS 回写/列出产物。2026-07-27 已从 Train Studio 链路使用项目现有 8 张标注图片，在 Tesla V100 上完成 1 epoch YOLO 训练；关联任务最终为 `succeeded`，会话已释放，OBS 中存在权重、指标、摘要和通过校验的 ONNX。该验收不等于完成了所有地域、规格、失败恢复和生产容灾。
+
+产物面板按文件名去重；如果训练器同时在输出根目录和内部运行目录写入同名权重或指标，页面优先显示输出根目录中的规范文件。云端原始对象不会因页面去重而被删除。
 
 实际操作与脱敏验收要求见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 

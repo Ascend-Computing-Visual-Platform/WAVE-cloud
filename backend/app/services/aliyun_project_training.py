@@ -14,7 +14,7 @@ from app.config import Settings, get_settings
 from app.schemas.task_spec import TaskSpec
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
-    prepare_autodl_yolo_dataset,
+    prepare_autodl_training_dataset,
 )
 
 
@@ -60,7 +60,7 @@ def prepare_aliyun_yolo_training(
     _require_credentials(s)
 
     try:
-        prepared = prepare_autodl_yolo_dataset(db, owner_id, task_spec, s)
+        prepared = prepare_autodl_training_dataset(db, owner_id, task_spec, s)
     except AutoDLProjectTrainingError as exc:
         raise AliyunProjectTrainingError(
             str(exc).replace("AutoDL", "Alibaba Cloud PAI-DLC")
@@ -94,7 +94,7 @@ def prepare_aliyun_yolo_training(
                     s,
                 )
                 object_count += 1
-        for filename in ("aliyun_yolo_train.py", "wave_train.py"):
+        for filename in ("aliyun_yolo_train.py", "wave_train.py", "wave_classify.py"):
             source = _repo_root() / "tools" / filename
             if not source.is_file():
                 raise AliyunProjectTrainingError(
@@ -112,7 +112,7 @@ def prepare_aliyun_yolo_training(
         if isinstance(exc, AliyunProjectTrainingError):
             raise
         raise AliyunProjectTrainingError(
-            f"Failed to prepare Alibaba Cloud YOLO inputs: {exc}"
+            f"Failed to prepare Alibaba Cloud training inputs: {exc}"
         ) from exc
     finally:
         Path(prepared.archive_path).unlink(missing_ok=True)
@@ -176,9 +176,12 @@ def presign_aliyun_oss_get_url(
 def _training_command(task_spec: TaskSpec) -> str:
     export_formats = ",".join(task_spec.export.formats)
     selected_model = task_spec.model.checkpoint or task_spec.model.name or ""
+    data_path = (
+        "/mnt/data" if task_spec.task_type == "classify" else "/mnt/data/data.yaml"
+    )
     return (
         "python /mnt/data/code/aliyun_yolo_train.py "
-        "--data /mnt/data/data.yaml "
+        f"--data {data_path} "
         "--output /mnt/output "
         f"--task {task_spec.task_type} "
         f"--model {shlex.quote(selected_model)} "

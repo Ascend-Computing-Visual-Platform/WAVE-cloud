@@ -10,6 +10,7 @@ import type {
   ComputeProviderStatus,
   ComputeSession,
   ComputeSku,
+  DatasetStructureCheck,
   DryRunCommand,
   PipelineJobCreateResult,
   PipelinePreview,
@@ -37,6 +38,18 @@ export async function validateYoloDataset(localPath: string): Promise<YoloDatase
   return unwrapApi(
     api.post<ApiEnvelope<YoloDatasetCheck>>("/task-specs/validate-yolo", {
       local_path: localPath,
+    }),
+  );
+}
+
+export async function validateTrainingDataset(
+  taskSpec: TaskSpecPayload,
+): Promise<DatasetStructureCheck> {
+  return unwrapApi(
+    api.post<ApiEnvelope<DatasetStructureCheck>>("/task-specs/validate-dataset", {
+      task_type: taskSpec.task_type,
+      format: taskSpec.dataset.format,
+      local_path: taskSpec.dataset.local_path,
     }),
   );
 }
