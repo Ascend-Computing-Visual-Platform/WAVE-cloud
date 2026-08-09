@@ -334,5 +334,7 @@
   "invoiceLoadFailed": "加载发票详情失败",
   "packPurchased": "额度包购买成功",
   "packPurchaseFailed": "购买失败",
-  "purchasing": "购买中…"
+  "purchasing": "购买中…",
+  "logs": "系统日志",
+  "logsDesc": "查看系统运行日志与错误统计。"
 }

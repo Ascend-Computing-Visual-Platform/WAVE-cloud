@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { JobItem } from "@/types/api";
-import { controlJob, patchJob } from "@/api/jobs";
+import { controlJob, listJobCheckpoints, patchJob, readRecentJobLogs } from "@/api/jobs";
 import { connectSocket, subscribeJob, unsubscribeJob } from "@/socket/socketClient";
 import { useConnectionStore } from "@/stores/connectionStore";
 
@@ -513,6 +514,16 @@ export function TrainingProgressSection({
 
   const [cancelling, setCancelling] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false);
+  const [checkpointsLoading, setCheckpointsLoading] = useState(false);
+  const [checkpointData, setCheckpointData] = useState<{
+    storage?: string;
+    current_key?: string;
+    checkpoints?: Array<{ filename: string; storage_key?: string; uri?: string }>;
+  } | null>(null);
 
   const modelName = `${projectSlug}-${versionId.slice(0, 6)}-rfdetr-small-t1`;
   const modelType = "Roboflow RF-DETR Object Detection (Small)";
@@ -541,6 +552,34 @@ export function TrainingProgressSection({
       toast.error("操作失败");
     } finally {
       setStopping(false);
+    }
+  }
+
+  async function handleOpenLogs() {
+    setLogsOpen(true);
+    setLogsLoading(true);
+    try {
+      const res = (await readRecentJobLogs(job.id, 100)) as { lines?: string[] };
+      setLogLines(Array.isArray(res.lines) ? res.lines : []);
+    } catch {
+      setLogLines([]);
+      toast.error("加载日志失败");
+    } finally {
+      setLogsLoading(false);
+    }
+  }
+
+  async function handleOpenCheckpoints() {
+    setCheckpointsOpen(true);
+    setCheckpointsLoading(true);
+    try {
+      const res = await listJobCheckpoints(job.id);
+      setCheckpointData(res as { storage?: string; current_key?: string; checkpoints?: Array<{ filename: string; storage_key?: string; uri?: string }> });
+    } catch {
+      setCheckpointData(null);
+      toast.error("加载检查点失败");
+    } finally {
+      setCheckpointsLoading(false);
     }
   }
 
@@ -632,6 +671,14 @@ export function TrainingProgressSection({
                 <i className="fas fa-arrow-right" />
               </Button>
             )}
+            <Button variant="outline" size="toolbar" className="gap-1" onClick={() => void handleOpenLogs()}>
+              <i className="far fa-file-lines" />
+              日志
+            </Button>
+            <Button variant="outline" size="toolbar" className="gap-1" onClick={() => void handleOpenCheckpoints()}>
+              <i className="far fa-box-archive" />
+              检查点
+            </Button>
           </div>
         </div>
 
@@ -664,6 +711,76 @@ export function TrainingProgressSection({
           </div>
         )}
       </div>
+
+      <Dialog open={logsOpen} onOpenChange={setLogsOpen}>
+        <DialogContent className="flex max-h-[75vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="px-6 py-5">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+              <i className="far fa-file-lines text-primary" aria-hidden />
+              训练日志
+            </DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+            {logsLoading ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">加载中…</p>
+            ) : logLines.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">暂无日志</p>
+            ) : (
+              <pre className="whitespace-pre-wrap rounded-lg bg-[var(--surface-container-high)] p-4 font-mono text-xs leading-relaxed text-foreground">
+                {logLines.join("\n")}
+              </pre>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={checkpointsOpen} onOpenChange={setCheckpointsOpen}>
+        <DialogContent className="flex max-h-[75vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="px-6 py-5">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+              <i className="far fa-box-archive text-primary" aria-hidden />
+              训练检查点
+            </DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+            {checkpointsLoading ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">加载中…</p>
+            ) : !checkpointData ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">暂无检查点</p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {checkpointData.storage ? (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    存储后端：{checkpointData.storage}
+                  </p>
+                ) : null}
+                {checkpointData.checkpoints && checkpointData.checkpoints.length > 0 ? (
+                  checkpointData.checkpoints.map((cp, i) => (
+                    <div
+                      key={cp.storage_key ?? i}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">{cp.filename}</p>
+                        {cp.storage_key ? (
+                          <p className="truncate font-mono text-xs text-muted-foreground">{cp.storage_key}</p>
+                        ) : null}
+                      </div>
+                      {checkpointData.current_key === cp.storage_key ? (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                          当前
+                        </span>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <p className="py-4 text-center text-sm text-muted-foreground">暂无检查点文件</p>
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

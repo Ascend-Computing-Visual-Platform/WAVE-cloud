@@ -7,6 +7,7 @@ import {
   createMarketplaceAsset,
   deleteCommunityReply,
   deleteCommunityThread,
+  deleteMarketplaceAsset,
   getCommunityThread,
   importMarketplaceWorkflow,
   listCommunityThreads,
@@ -45,11 +46,12 @@ function splitTags(value: string) {
 }
 
 /* ── Asset Card ── */
-function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false }: {
+function AssetCard({ asset, onToggleSave, onPublish, onImport, onDelete, importing = false }: {
   asset: MarketplaceAsset;
   onToggleSave: (a: MarketplaceAsset) => void;
   onPublish?: (a: MarketplaceAsset) => void;
   onImport?: (a: MarketplaceAsset) => void;
+  onDelete?: (a: MarketplaceAsset) => void;
   importing?: boolean;
 }) {
   const meta = KIND_META[asset.kind];
@@ -108,6 +110,18 @@ function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false
       {onPublish && asset.status !== "published" && (
         <Button type="button" className="mt-3 w-full" size="sm" onClick={() => onPublish(asset)}>
           <i className="far fa-paper-plane mr-1.5 text-xs" aria-hidden />发布到市场
+        </Button>
+      )}
+
+      {onDelete && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-2 w-full gap-1.5 text-destructive hover:bg-destructive/10"
+          onClick={() => onDelete(asset)}
+        >
+          <i className="far fa-trash mr-1.5 text-xs" aria-hidden />删除
         </Button>
       )}
     </article>
@@ -275,6 +289,15 @@ export function MarketplacePage() {
   async function publishAsset(asset: MarketplaceAsset) {
     try { await publishMarketplaceAsset(asset.id); toast.success("已发布到市场"); await refresh(); }
     catch (err) { toast.error(err instanceof Error ? err.message : "发布失败"); }
+  }
+
+  async function deleteAsset(asset: MarketplaceAsset) {
+    if (!window.confirm(`确定删除资源「${asset.title}」吗？`)) return;
+    try {
+      await deleteMarketplaceAsset(asset.id);
+      toast.success("资源已删除");
+      await refresh();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "删除失败"); }
   }
 
   async function importWorkflow(asset: MarketplaceAsset) {
@@ -461,7 +484,7 @@ export function MarketplacePage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {filteredMine.map((asset) => (
-                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} onPublish={(a) => { void publishAsset(a); }} />
+                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} onPublish={(a) => { void publishAsset(a); }} onDelete={(a) => { void deleteAsset(a); }} />
                 ))}
               </div>
             )}

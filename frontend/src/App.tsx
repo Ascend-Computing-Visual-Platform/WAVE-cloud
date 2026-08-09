@@ -113,6 +113,10 @@ const WorkspaceAuditLogsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/WorkspaceAuditLogsTab");
   return { default: m.WorkspaceAuditLogsTab };
 });
+const WorkspaceLogsTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceLogsTab");
+  return { default: m.WorkspaceLogsTab };
+});
 const WorkspaceDatasourcesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/WorkspaceDatasourcesTab");
   return { default: m.WorkspaceDatasourcesTab };
@@ -214,6 +218,7 @@ export default function App() {
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
                 <Route path="usage" element={<WorkspaceUsageTab />} />
                 <Route path="audit-logs" element={<WorkspaceAuditLogsTab />} />
+                <Route path="logs" element={<WorkspaceLogsTab />} />
                 <Route path="api" element={<WorkspaceApiKeysTab />} />
                 <Route path="datasources" element={<WorkspaceDatasourcesTab />} />
               </Route>
