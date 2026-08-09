@@ -3,11 +3,6 @@
   --color-brand: #6706ce;
   --color-brand-hover: #5a05b8;
   --color-brand-muted: #e8def8;
-  --color-purboflow-100: #f3e8ff;
-  --color-purboflow-300: #d8b4fe;
-  --color-purboflow-400: #c084fc;
-  --color-purboflow-500: #a855f7;
-  --color-purboflow-700: #4c1d95;
 
   /* ── M3 surface hierarchy (light: tonal elevation, no shadow) ── */
   --surface-container-lowest: #fef7ff;
@@ -148,11 +143,6 @@
   --color-brand: #d0bcff;
   --color-brand-hover: #e8def8;
   --color-brand-muted: #4a4458;
-  --color-purboflow-100: #381e72;
-  --color-purboflow-300: #6750a4;
-  --color-purboflow-400: #7c4dff;
-  --color-purboflow-500: #b388ff;
-  --color-purboflow-700: #e8def8;
 
   /* ── M3 surface hierarchy (dark) ── */
   --surface-container-lowest: #141218;

@@ -170,14 +170,14 @@ export function AgentChatLayout({
         <Link
           to="/home"
           aria-label={t("home.ariaLabel")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
         >
           <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
         </Link>
         <button
           type="button"
           aria-label={t("newConversation.ariaLabel")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={onNewChat}
         >
           <i className="far fa-plus text-base" aria-hidden />
@@ -191,7 +191,7 @@ export function AgentChatLayout({
         <button
           type="button"
           aria-label={t("chatHistory.ariaLabel")}
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={() => setHistoryOpen(true)}
         >
           <i className="far fa-clock-rotate-left text-base" aria-hidden />

@@ -228,10 +228,10 @@ function LossChart({
         <div className="text-[10px] font-medium text-muted-foreground mb-1 ml-10">{title}</div>
         <div className="relative min-h-0 flex-1">
           <div className="absolute bottom-[4.5rem] right-5 z-[5] flex items-center gap-2.5">
-            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
+            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
               <i className="far fa-plus" />
             </button>
-            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
+            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
               <i className="far fa-minus" />
             </button>
           </div>
@@ -406,10 +406,10 @@ function GraphsSection({
                   <div className="flex h-full flex-col">
                     <div className="relative min-h-0 flex-1">
                       <div className="absolute bottom-[4.5rem] right-5 z-[5] flex items-center gap-2.5">
-                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
                           <i className="far fa-plus" />
                         </button>
-                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
                           <i className="far fa-minus" />
                         </button>
                       </div>
@@ -437,7 +437,7 @@ function GraphsSection({
 
 function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
   return (
-    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-yellow-600 bg-card p-6">
+    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-6">
       <div className="flex w-full flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-row items-center gap-3">
           <div className="self-center flex items-center justify-center">
@@ -445,7 +445,7 @@ function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
               <i className="fas fa-lock" />
             </div>
           </div>
-          <h4 className="text-lg font-medium text-yellow-700">
+          <h4 className="text-lg font-medium text-[var(--warning-banner-strong-fg)]">
             {t("versionDetail.training.evaluationTitle")}
           </h4>
         </div>
@@ -456,7 +456,7 @@ function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
           <div className="chip text yellow text-xs">{t("versionDetail.training.moreFeatures")}</div>
         </div>
       </div>
-      <p className="py-1 text-left text-sm text-yellow-900">
+      <p className="py-1 text-left text-sm text-[var(--warning-banner-fg)]">
         {t("versionDetail.training.evaluationDesc")}
       </p>
       <Button type="button" className="relative w-full">

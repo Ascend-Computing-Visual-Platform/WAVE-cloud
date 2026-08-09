@@ -328,7 +328,7 @@ export function ProjectTestPage() {
             </p>
           </div>
 
-          <section className="rounded-2xl bg-[var(--surface-container)] px-6 py-5">
+          <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] px-6 py-5 shadow-none">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted-foreground">模型</p>
@@ -427,7 +427,7 @@ export function ProjectTestPage() {
             </section>
 
             <aside className="flex flex-col gap-4">
-              <section className="rounded-2xl bg-[var(--surface-container)] p-5">
+              <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
                 <label className="flex justify-between text-xs">
                   <span className="text-muted-foreground">置信度阈值</span>
                   <span className="font-mono">{confidence}%</span>
@@ -450,7 +450,7 @@ export function ProjectTestPage() {
                 </Button>
               </section>
 
-              <section className="flex min-h-48 flex-1 flex-col rounded-2xl bg-[var(--surface-container)] p-5">
+              <section className="flex min-h-48 flex-1 flex-col rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
                 <h3 className="mb-3 text-sm font-semibold">真实输出</h3>
                 <ScrollAreaFill className="min-h-0 flex-1 rounded-xl bg-[var(--surface-container-high)]">
                   <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[11px]">
@@ -475,7 +475,7 @@ export function ProjectTestPage() {
           </div>
 
           {jobResult?.artifacts.length ? (
-            <section className="rounded-2xl border border-[var(--outline-variant)] p-5">
+            <section className="rounded-xl border border-[var(--outline-variant)] p-5 shadow-none">
               <h2 className="text-sm font-medium">训练产物</h2>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {jobResult.artifacts.map((artifact) => (

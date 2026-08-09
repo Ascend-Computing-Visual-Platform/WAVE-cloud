@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 export function WorkflowRunOutput({
@@ -45,16 +46,17 @@ export function WorkflowRunOutput({
         <div className="flex shrink-0 items-center gap-2 bg-primary/10 px-4 py-2">
           <i className="fas fa-vector-square text-primary" aria-hidden />
           <span className="flex-1 text-sm text-foreground">{t("tryVisualizationBlock")}</span>
-          <button
+          <Button
             type="button"
-            className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            variant="default"
+            size="sm"
             onClick={() => {
               toast.success(`${t("addVisualizationBlock")} - 已添加`);
               onDismissVizHint();
             }}
           >
             {t("add")}
-          </button>
+          </Button>
           <button
             type="button"
             className="flex h-6 w-6 items-center justify-center rounded-md text-primary transition-colors hover:bg-primary/15"

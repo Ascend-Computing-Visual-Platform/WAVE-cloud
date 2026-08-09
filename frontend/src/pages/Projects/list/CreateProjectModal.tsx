@@ -152,9 +152,9 @@ export function CreateProjectModal({
       {/* Step 1: Choose project type */}
       {step === 1 && (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <div className="flex flex-col gap-2">
-              <h2 className={pe.titleLg}>{t("create.heading")}</h2>
+              <h2 className={pe.titleMd}>{t("create.heading")}</h2>
               <div className="flex flex-row flex-wrap items-center gap-2">
                 <Chip
                   color="muted"
@@ -176,8 +176,8 @@ export function CreateProjectModal({
 
             <div>
               <FieldLabel>{t("create.fields.projectType")}</FieldLabel>
-              <div className="flex w-full flex-col gap-4 lg:flex-row lg:gap-6">
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <div className="flex w-full flex-col gap-4">
+                <div className="flex w-full flex-col gap-3">
                   <div className={pe.card}>
                     <div
                       className={cn(
@@ -211,37 +211,28 @@ export function CreateProjectModal({
                     </div>
 
                     {visibleTypes.map((type) => {
-                      const selected = selectedType === type.id;
                       return (
                         <button
                           key={type.id}
                           type="button"
-                          className={cn(
-                            pe.listItem,
-                            selected && pe.listItemActive,
-                          )}
-                          onClick={() => setSelectedType(type.id)}
+                          className={pe.listItem}
+                          onClick={() => {
+                            setSelectedType(type.id);
+                            setStep(2);
+                          }}
                         >
                           <div className="flex w-full flex-1 flex-col gap-2">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <h3 className="text-sm font-medium text-foreground">
                                 {type.label}
                               </h3>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <div className="flex flex-wrap justify-start gap-1">
-                                  {type.chips.map((chip) => (
-                                    <Chip key={chip.label} color="muted" className="gap-1 text-[11px]">
-                                      <i className={chip.icon} aria-hidden />
-                                      {chip.label}
-                                    </Chip>
-                                  ))}
-                                </div>
-                                {selected && (
-                                  <i
-                                    className="far fa-circle-check shrink-0 text-primary"
-                                    aria-hidden
-                                  />
-                                )}
+                              <div className="flex flex-wrap justify-start gap-1">
+                                {type.chips.map((chip) => (
+                                  <Chip key={chip.label} color="muted" className="gap-1 text-[11px]">
+                                    <i className={chip.icon} aria-hidden />
+                                    {chip.label}
+                                  </Chip>
+                                ))}
                               </div>
                             </div>
                             <p className={pe.body}>{type.description}</p>
@@ -263,26 +254,6 @@ export function CreateProjectModal({
                     </Button>
                   )}
                 </div>
-
-                <div
-                  className={cn(
-                    "relative hidden min-h-[280px] flex-1 overflow-hidden rounded-[var(--radius-xl)] lg:flex lg:min-h-[420px]",
-                    pe.outline,
-                    "bg-[var(--surface-container-high)]",
-                  )}
-                  aria-hidden
-                >
-                  <div
-                    className="absolute inset-0 opacity-90"
-                    style={{ background: activeType.gradient }}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
-                  <div className="relative z-10 flex flex-col items-center justify-end gap-2 p-6 pb-8">
-                    <span className="rounded-[var(--radius-sm)] bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm ring-1 ring-[var(--outline-variant)]">
-                      {activeType.label}
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -293,7 +264,7 @@ export function CreateProjectModal({
       {step === 2 && (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
-            <h2 className={pe.titleLg}>{t("create.fields.projectType")}</h2>
+            <h2 className={pe.titleMd}>{t("create.fields.projectType")}</h2>
 
             {/* Selected type summary */}
             <div className={cn(pe.card, "p-4")}>
@@ -402,53 +373,26 @@ export function CreateProjectModal({
                     </Label>
                   </div>
                 </div>
+
+                <Button
+                  type="button"
+                  className="mt-2 w-full rounded-[var(--radius-full)]"
+                  disabled={busy || !canProceed}
+                  onClick={() =>
+                    onSubmit({
+                      name: name.trim(),
+                      visibility,
+                      projectType: selectedType,
+                    })
+                  }
+                >
+                  {busy ? t("create.creating") : createLabel}
+                </Button>
               </div>
             </div>
           </div>
         </div>
       )}
-
-      <footer
-        className={cn(
-          "flex shrink-0 items-center justify-between gap-3 border-t px-4 py-4 sm:px-6",
-          pe.outline,
-          "bg-card",
-        )}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          className="rounded-[var(--radius-full)]"
-          onClick={step === 1 ? onCancel : () => setStep(1)}
-          disabled={busy}
-        >
-          {step === 1 ? t("create.cancel") : t("create.backToList", "上一步")}
-        </Button>
-        {step === 1 ? (
-          <Button
-            type="button"
-            className="rounded-[var(--radius-full)]"
-            onClick={() => setStep(2)}
-          >
-            {t("create.next", "下一步")}
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            className="rounded-[var(--radius-full)]"
-            disabled={busy || !canProceed}
-            onClick={() =>
-              onSubmit({
-                name: name.trim(),
-                visibility,
-                projectType: selectedType,
-              })
-            }
-          >
-            {busy ? t("create.creating") : createLabel}
-          </Button>
-        )}
-      </footer>
     </div>
   );
 }

@@ -1615,7 +1615,7 @@ export function TrainStudioPanel({
                         <span className="text-foreground">{computeTraining.message ?? "--"}</span>
                       </div>
                       {computeTraining.logTail ? (
-                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-950 p-3 text-[11px] text-zinc-100">
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[var(--surface-container-highest)] p-3 text-[11px] text-foreground">
                           {computeTraining.logTail}
                         </pre>
                       ) : null}
@@ -1759,7 +1759,7 @@ export function TrainStudioPanel({
             <Panel title={t("dryRunCommand")} icon="fa-terminal">
               {dryRun ? (
                 <div className="min-w-0 space-y-3">
-                  <pre className="max-h-72 max-w-full overflow-x-auto whitespace-pre rounded-md bg-zinc-950 p-3 text-xs text-zinc-100">
+                  <pre className="max-h-72 max-w-full overflow-x-auto whitespace-pre rounded-md bg-[var(--surface-container-highest)] p-3 text-xs text-foreground">
                     {dryRun.commands.join("\n\n")}
                   </pre>
                   {dryRun.required_profile_fields.length ? (
@@ -1817,7 +1817,7 @@ function Panel({
         <i className={`fa-solid ${icon} text-primary`} />
         {title}
       </h2>
-      <section className="rounded-2xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+      <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
         {children}
       </section>
     </div>

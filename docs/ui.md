@@ -8,6 +8,8 @@ WAVE-cloud 前端采用 Material Design 3 语义、shadcn/ui（Radix）和 Tailw
 - `frontend/src/lib/m3Classes.ts`
 - `frontend/src/components/ui/`
 
+`m3Classes.ts` 是全局样式常量的唯一来源。除下述类外，`m3.card`、`m3.panel`、`m3Grid`、`m3Segmented*`、`m3Select*` 均定义于此。新增跨页样式惯例时优先在此沉淀为常量，而非在各页面重复内联。
+
 本文维护跨页面的视觉和交互约定，不重复记录单个业务页面的内部结构。
 
 ## 1. 核心原则
@@ -92,7 +94,17 @@ mx-auto max-w-7xl px-4 py-6 md:px-8
 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none p-5
 ```
 
-卡片内图片/图标容器：`bg-primary/10 text-primary rounded-lg`。
+**全局常量**：`m3Classes.ts` 提供 `cardClass`（含 `p-5 shadow-none`）、`cardHoverClass`（`hover:border-white/[0.12]`）、`m3.card`（`overflow-hidden` 无 padding 变体）。页面新卡片应直接复用这些常量，不再内联拼写。
+
+卡片内图片/图标容器：`bg-primary/10 text-primary rounded-lg`。统一使用全局 `iconFrameClass(variant, size)`：
+
+| variant | size | 类 |
+|---|---|---|
+| `accent` | `md` | `size-10 rounded-full bg-primary/10 text-primary` |
+| `neutral` | `md` | `size-10 rounded-full bg-[var(--surface-container-high)]` |
+| `destructive` | `md` | `size-10 rounded-full bg-destructive/10 text-destructive` |
+
+size 支持 `sm`(8) / `md`(10) / `lg`(12)。
 
 ### 2.4 Tab 切换
 
@@ -110,12 +122,45 @@ rounded-full px-4 py-2 text-sm font-medium
 统一使用居中卡片式空状态：
 
 ```
-rounded-xl border border-white/[0.06] bg-[var(--surface-container)]/40 px-6 py-12
+rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-12
   图标: size-12 rounded-full bg-primary/10 text-primary/60
   标题: text-sm font-medium text-foreground
   提示: text-xs text-muted-foreground
   操作按钮: mt-2
 ```
+
+**全局常量**：`m3Classes.ts` 的 `emptyStateClass` 已封装上述容器（虚线边框）。简单空状态优先使用 `EmptyState` 组件，插图空状态使用 `EmptyStateHero`，不再手写内联空态容器。
+
+### 2.6 状态徽章
+
+状态徽章统一使用 `m3Classes.ts` 的 `statusBadgeClass(tone)`：
+
+```
+rounded-full px-2.5 py-0.5 text-[11px] font-medium
+```
+
+| tone | 着色 |
+|---|---|
+| `primary` | `bg-primary/10 text-primary` |
+| `neutral` | `bg-[var(--surface-container-high)] text-muted-foreground` |
+| `amber` | `bg-amber-500/15 text-amber-400` |
+| `blue` | `bg-blue-500/15 text-blue-400` |
+| `emerald` | `bg-emerald-500/15 text-emerald-400` |
+| `destructive` | `bg-destructive/10 text-destructive` |
+
+禁止使用 `bg-*-50/100 text-*-700/800` 旧式配色（如 `bg-amber-100 text-amber-800`、`bg-blue-50 text-blue-800`）——这些在暗色下需额外 dark: 覆盖且易遗漏。
+
+### 2.7 危险区（Danger Zone）
+
+删除/高危操作区块统一：
+
+- 小节标签：`dangerZoneHeadingClass` = `text-xs font-semibold uppercase tracking-wide text-destructive`
+- 容器：`dangerZoneCardClass` = `rounded-xl border-2 border-destructive/20 bg-destructive/5 p-5`
+- 危险描边按钮：`destructiveOutlineButtonClass` = `border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive`
+
+### 2.8 区块标题
+
+区块标题统一使用 `sectionTitleClass` = `text-base font-semibold text-foreground`。
 
 ### 2.6 搜索和 CTA 布局
 
@@ -289,6 +334,27 @@ disabled:opacity-50
 
 业务模块不得各自重新实现一套 Tab、Toast 或空状态视觉规则。
 
+## 8.1 全局样式常量清单（`src/lib/m3Classes.ts`）
+
+以下跨页惯例已沉淀为全局常量，页面代码应复用而非内联拼写：
+
+| 常量 | 值 | 用途 |
+|---|---|---|
+| `cardClass` | `rounded-xl border-white/[0.06] bg-surface-container p-5 shadow-none` | 标准卡片（带 padding） |
+| `cardHoverClass` | `transition-colors hover:border-white/[0.12]` | 卡片悬浮态 |
+| `m3.card` | 同上但含 `overflow-hidden` 无 padding | 需要裁切的卡片 |
+| `iconFrameClass(variant, size)` | `size-8/10/12 rounded-full bg-primary/10 \| surface-container-high \| destructive/10` | 图标框 |
+| `statusBadgeClass(tone)` | `rounded-full px-2.5 py-0.5 text-[11px] font-medium` + 6 色 tone | 状态徽章 |
+| `emptyStateClass` | 虚线边框空态容器 | 空状态容器 |
+| `dangerZoneCardClass` / `dangerZoneHeadingClass` | 危险区卡片 / 标签 | Danger Zone |
+| `destructiveOutlineButtonClass` | 危险描边按钮 | 危险按钮 |
+| `sectionTitleClass` | 区块标题 | 区块头部 |
+| `m3SegmentedTrack/Item/ItemActiveClassName` | 分段控件 | 分段切换 |
+| `m3SelectTrigger/Content/Item/Compact/ChevronClassName` | Select 部件 | 下拉 |
+| `m3Grid` | DataGrid 全套类 | 表格 |
+| `m3ToolbarInputClassName` | 工具栏输入框 | 搜索等 |
+| `m3ButtonControlShellClassName` | Outlined 控件壳 | Select/按钮共用 |
+
 ## 9. 数据密集组件
 
 项目未引入 `@mui`，但部分 API 命名参考 MUI X：
@@ -337,8 +403,11 @@ CodeMirror gutter 不得使用会破坏高度同步的 `min-height: 0 !important
 - [ ] 页面容器统一 `mx-auto max-w-7xl px-4 py-6 md:px-8`。
 - [ ] 卡片统一 `rounded-xl border-white/[0.06] bg-surface-container shadow-none`。
 - [ ] Button、Tab、空状态和 Toast 复用共享组件。
+- [ ] 状态徽章使用 `statusBadgeClass(tone)`，图标框使用 `iconFrameClass()`，危险区使用 `dangerZone*Class`。
 - [ ] 弹出层动画使用正确的 `data-[state=open]` 选择器。
 - [ ] 动效尊重减少动态效果设置。
 - [ ] 移动端点击目标和输入字号符合规范。
-- [ ] 没有新增长期存在的硬编码灰色、白色或黑色。
+- [ ] 没有新增长期存在的硬编码灰色、白色或黑色（`bg-white`、`text-gray-*`、`bg-zinc-*` 等）。
+- [ ] 表单输入统一使用 `Input` 组件（药丸形），禁止手写 `<input>` 自定义样式。
+- [ ] 操作按钮统一使用 `Button` 组件，禁止手写 `<button>` 拼接药丸样式。
 - [ ] `npm run test` 和 `npm run build` 通过。

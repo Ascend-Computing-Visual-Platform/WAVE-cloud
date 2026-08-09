@@ -669,7 +669,7 @@ export function DatasetAnalyticsView({
                       </span>
                     </span>
                   </div>
-                  <div className="grid grid-cols-5 text-xs text-gray-500 mb-1">
+                  <div className="grid grid-cols-5 text-xs text-muted-foreground mb-1">
                     <span>Min ({heatmapData.legend.min})</span>
                     <span className="text-center">Q1 ({heatmapData.legend.q1})</span>
                     <span className="text-center">Median ({heatmapData.legend.median})</span>
