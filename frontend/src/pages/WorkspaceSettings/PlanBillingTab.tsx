@@ -10,6 +10,9 @@ import {
   listPrepaidPacks,
   purchasePrepaidPack,
   listInvoices,
+  upgradeSubscription,
+  cancelSubscription,
+  getInvoice,
   type BillingInvoice,
   type WorkspaceSubscription,
   type BillingPacksResult,
@@ -70,12 +73,28 @@ export function WorkspacePlanBillingTab() {
     if (!wsSlug) return;
     const next = planTier === "business" ? "standard" : "business";
     try {
+      if (next === "business") {
+        await upgradeSubscription(wsSlug);
+      } else if (subscription?.status && subscription.status !== "canceled") {
+        await cancelSubscription(wsSlug);
+      }
       const tier = await patchWorkspaceTier(wsSlug, next);
       setPlanTier(tier.plan_tier);
       setPlanName(tier.plan_tier);
       toast.success(t("switchedToPlan", { tier: tier.plan_tier }));
+      await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("switchPlanFailed"));
+    }
+  }
+
+  async function onViewInvoice(inv: BillingInvoice) {
+    if (!wsSlug) return;
+    try {
+      const detail = await getInvoice(wsSlug, inv.id);
+      toast.info(`发票 ${detail.invoice_number}: ${formatUsd(detail.amount_cents)} ${detail.currency} · ${detail.status}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("invoiceLoadFailed"));
     }
   }
 
@@ -162,6 +181,7 @@ export function WorkspacePlanBillingTab() {
                   <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceAmount")}</th>
                   <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceStatus")}</th>
                   <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceDate")}</th>
+                  <th className="w-1" />
                 </tr>
               </thead>
               <tbody>
@@ -174,6 +194,18 @@ export function WorkspacePlanBillingTab() {
                     <td className="px-4 py-2.5 text-muted-foreground">{inv.status}</td>
                     <td className="px-4 py-2.5 text-muted-foreground">
                       {inv.created_at ? new Date(inv.created_at).toLocaleDateString("zh-CN") : "-"}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        title={t("invoiceDetail")}
+                        aria-label={t("invoiceDetail")}
+                        onClick={() => void onViewInvoice(inv)}
+                      >
+                        <i className="far fa-eye" aria-hidden />
+                      </Button>
                     </td>
                   </tr>
                 ))}

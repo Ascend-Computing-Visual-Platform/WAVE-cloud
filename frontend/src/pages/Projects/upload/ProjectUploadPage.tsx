@@ -247,8 +247,8 @@ export function ProjectUploadPage() {
                   className="h-10 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm placeholder:text-muted-foreground"
                 />
               </div>
-              <div className="flex items-center gap-4 pb-0.5">
-                <label className="flex items-center gap-2">
+              <div className="flex items-end gap-4 pb-1">
+                <label className="flex items-center gap-2 pb-2.5">
                   <Checkbox
                     id="instant-batch"
                     checked={instantBatch}

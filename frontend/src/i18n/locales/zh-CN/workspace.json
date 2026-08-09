@@ -330,6 +330,8 @@
   "invoiceAmount": "金额",
   "invoiceStatus": "状态",
   "invoiceDate": "日期",
+  "invoiceDetail": "查看发票详情",
+  "invoiceLoadFailed": "加载发票详情失败",
   "packPurchased": "额度包购买成功",
   "packPurchaseFailed": "购买失败",
   "purchasing": "购买中…"

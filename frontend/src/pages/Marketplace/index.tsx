@@ -15,6 +15,8 @@ import {
   publishMarketplaceAsset,
   saveMarketplaceAsset,
   unsaveMarketplaceAsset,
+  updateCommunityReply,
+  updateCommunityThread,
   type CommunityReply,
   type CommunityThread,
   type MarketplaceAsset,
@@ -234,6 +236,9 @@ export function MarketplacePage() {
   const [detailReplies, setDetailReplies] = useState<CommunityReply[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [editingThreadBody, setEditingThreadBody] = useState<string | null>(null);
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
+  const [editingReplyBody, setEditingReplyBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [resourceSheetOpen, setResourceSheetOpen] = useState(false);
   const [threadSheetOpen, setThreadSheetOpen] = useState(false);
@@ -340,6 +345,27 @@ export function MarketplacePage() {
       toast.success("回复已删除");
       setDetailReplies((rs) => rs.filter((r) => r.id !== replyId));
     } catch (err) { toast.error(err instanceof Error ? err.message : "删除回复失败"); }
+  }
+
+  async function handleUpdateThread(body: string) {
+    if (!detailThread) return;
+    try {
+      const updated = await updateCommunityThread(detailThread.id, { body });
+      setDetailThread(updated);
+      setEditingThreadBody(null);
+      toast.success("讨论已更新");
+      await refresh();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "更新讨论失败"); }
+  }
+
+  async function handleUpdateReply(replyId: string, body: string) {
+    try {
+      const updated = await updateCommunityReply(replyId, body);
+      setDetailReplies((rs) => rs.map((r) => (r.id === replyId ? updated : r)));
+      setEditingReplyId(null);
+      setEditingReplyBody("");
+      toast.success("回复已更新");
+    } catch (err) { toast.error(err instanceof Error ? err.message : "更新回复失败"); }
   }
 
   async function handleReply(threadId: string, body: string) {
@@ -493,10 +519,42 @@ export function MarketplacePage() {
               <p className="text-sm text-muted-foreground">加载中…</p>
             ) : detailThread ? (
               <>
-                <p className="text-sm leading-relaxed text-muted-foreground">{detailThread.body}</p>
+                {editingThreadBody !== null ? (
+                  <>
+                    <Textarea
+                      value={editingThreadBody}
+                      onChange={(e) => setEditingThreadBody(e.target.value)}
+                      rows={6}
+                      className="bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+                    />
+                    <div className="flex items-center gap-2">
+                      <Button type="button" variant="outline" size="xs" onClick={() => setEditingThreadBody(null)}>
+                        取消
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={!editingThreadBody.trim()}
+                        onClick={() => void handleUpdateThread(editingThreadBody)}
+                      >
+                        保存
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm leading-relaxed text-muted-foreground">{detailThread.body}</p>
+                )}
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{detailThread.author}</span>
                   <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setEditingThreadBody(detailThread.body)}
+                    >
+                      编辑
+                    </Button>
                     <Button type="button" variant="outline" size="xs" onClick={() => void handleDeleteThread(detailThread.id)}>
                       删除讨论
                     </Button>
@@ -514,15 +572,56 @@ export function MarketplacePage() {
                         <li key={r.id} className="rounded-lg bg-[var(--surface-container-high)] p-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-foreground">{r.author}</span>
-                            <button
-                              type="button"
-                              className="text-xs text-destructive hover:underline"
-                              onClick={() => void handleDeleteReply(r.id)}
-                            >
-                              删除
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                                onClick={() => {
+                                  setEditingReplyId(r.id);
+                                  setEditingReplyBody(r.body);
+                                }}
+                              >
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                className="text-xs text-destructive hover:underline"
+                                onClick={() => void handleDeleteReply(r.id)}
+                              >
+                                删除
+                              </button>
+                            </div>
                           </div>
-                          <p className="mt-1 text-sm text-muted-foreground">{r.body}</p>
+                          {editingReplyId === r.id ? (
+                            <>
+                              <Textarea
+                                value={editingReplyBody}
+                                onChange={(e) => setEditingReplyBody(e.target.value)}
+                                rows={3}
+                                className="mt-2 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+                              />
+                              <div className="mt-2 flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => { setEditingReplyId(null); setEditingReplyBody(""); }}
+                                >
+                                  取消
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  disabled={!editingReplyBody.trim()}
+                                  onClick={() => void handleUpdateReply(r.id, editingReplyBody)}
+                                >
+                                  保存
+                                </Button>
+                              </div>
+                            </>
+                          ) : (
+                            <p className="mt-1 text-sm text-muted-foreground">{r.body}</p>
+                          )}
                         </li>
                       ))}
                     </ul>
