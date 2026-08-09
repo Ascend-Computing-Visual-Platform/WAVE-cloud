@@ -24,7 +24,16 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def ensure_ultralytics() -> None:
+def ensure_runtime(task: str) -> None:
+    if task == "classify":
+        try:
+            import torch  # noqa: F401
+            import torchvision  # noqa: F401
+        except ImportError as exc:
+            raise RuntimeError(
+                "PAI-DLC classification image requires torch and torchvision"
+            ) from exc
+        return
     try:
         import ultralytics  # noqa: F401
     except ImportError:
@@ -43,7 +52,7 @@ def ensure_ultralytics() -> None:
 
 def main() -> int:
     args = parse_args()
-    ensure_ultralytics()
+    ensure_runtime(args.task)
     runner = Path(__file__).with_name("wave_train.py")
     if not runner.is_file():
         raise FileNotFoundError(f"WAVE YOLO runner is missing: {runner}")

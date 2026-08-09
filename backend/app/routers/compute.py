@@ -59,7 +59,7 @@ from app.services.compute_providers.autodl import (
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
     PreparedAutoDLDataset,
-    prepare_autodl_yolo_dataset,
+    prepare_autodl_training_dataset,
     run_autodl_project_training,
 )
 from app.services.aliyun_project_training import (
@@ -485,7 +485,7 @@ def create_compute_session(
     )
     if project_training_enabled:
         try:
-            prepared_dataset = prepare_autodl_yolo_dataset(
+            prepared_dataset = prepare_autodl_training_dataset(
                 db,
                 user.id,
                 body.task_spec,
@@ -636,7 +636,7 @@ def create_compute_session(
 
     if prepared_dataset:
         provider_payload["training"] = {
-            "mode": "project_dataset_yolo",
+            "mode": f"project_dataset_{body.task_spec.dataset.format}",
             "stage": "queued",
             "message": "Dataset validated; waiting for background dispatch",
             "dataset": prepared_dataset.summary(),
@@ -649,9 +649,9 @@ def create_compute_session(
         }
     if prepared_modelarts_dataset:
         provider_payload["training"] = {
-            "mode": "project_dataset_yolo",
+            "mode": f"project_dataset_{body.task_spec.dataset.format}",
             "stage": status,
-            "message": "YOLO dataset and training code uploaded; ModelArts job submitted",
+            "message": "Dataset and platform training code uploaded; ModelArts job submitted",
             "dataset": prepared_modelarts_dataset.summary(),
             "guardrails": {
                 "model": body.task_spec.model.name,
@@ -661,9 +661,9 @@ def create_compute_session(
         }
     if prepared_aliyun_dataset:
         provider_payload["training"] = {
-            "mode": "project_dataset_yolo",
+            "mode": f"project_dataset_{body.task_spec.dataset.format}",
             "stage": status,
-            "message": "YOLO dataset and training code uploaded; PAI-DLC job submitted",
+            "message": "Dataset and platform training code uploaded; PAI-DLC job submitted",
             "dataset": prepared_aliyun_dataset.summary(),
             "guardrails": {
                 "model": body.task_spec.model.name,
@@ -1371,7 +1371,7 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
             objects = list_aliyun_oss_objects(uri)
         except AliyunProjectTrainingError:
             return []
-        return [
+        artifacts = [
             {
                 **item,
                 "name": str(item.get("key") or "").rsplit("/", 1)[-1],
@@ -1381,6 +1381,7 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
             for item in objects
             if item.get("key") and not str(item["key"]).endswith("/")
         ]
+        return _dedupe_artifact_listing(artifacts, _artifact_prefix_from_uri(uri))
     if not uri.startswith("obs://"):
         return []
     raw = uri[6:]
@@ -1411,7 +1412,42 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
                 "uri": obs_uri,
             }
         )
-    return artifacts
+    return _dedupe_artifact_listing(artifacts, prefix)
+
+
+def _artifact_prefix_from_uri(uri: str) -> str:
+    return uri.partition("://")[2].partition("/")[2].strip("/")
+
+
+def _dedupe_artifact_listing(
+    artifacts: list[dict],
+    prefix: str,
+) -> list[dict]:
+    """Keep one logical artifact per filename, preferring the shallowest object."""
+    deduped: list[dict] = []
+    positions: dict[str, int] = {}
+    scores: dict[str, tuple[int, int]] = {}
+    normalized_prefix = prefix.strip("/")
+
+    for artifact in artifacts:
+        name = str(artifact.get("name") or "").strip()
+        if not name:
+            continue
+        key = str(artifact.get("key") or "").strip("/")
+        relative_key = key
+        if normalized_prefix and key.startswith(f"{normalized_prefix}/"):
+            relative_key = key[len(normalized_prefix) + 1 :]
+        score = (relative_key.count("/"), len(relative_key))
+        identity = name.casefold()
+        position = positions.get(identity)
+        if position is None:
+            positions[identity] = len(deduped)
+            scores[identity] = score
+            deduped.append(artifact)
+        elif score < scores[identity]:
+            scores[identity] = score
+            deduped[position] = artifact
+    return deduped
 
 
 def _enrich_artifact_metadata(
@@ -1856,11 +1892,28 @@ def _session_to_out(session: ComputeSession) -> ComputeSessionOut:
         estimated_hold_cents=session.estimated_hold_cents,
         actual_cost_cents=session.actual_cost_cents,
         runtime_plan=json.loads(session.runtime_plan_json),
-        provider_payload=json.loads(session.provider_payload_json),
+        provider_payload=_provider_payload_for_output(session),
         created_at=_iso(session.created_at),
         started_at=_iso(session.started_at),
         stopped_at=_iso(session.stopped_at),
     )
+
+
+def _provider_payload_for_output(session: ComputeSession) -> dict:
+    payload = json.loads(session.provider_payload_json)
+    training = payload.get("training")
+    artifacts = training.get("artifacts") if isinstance(training, dict) else None
+    if not isinstance(artifacts, list):
+        return payload
+
+    artifact_uri = payload.get("artifact_uri")
+    prefix = (
+        _artifact_prefix_from_uri(artifact_uri) if isinstance(artifact_uri, str) else ""
+    )
+    normalized_training = dict(training)
+    normalized_training["artifacts"] = _dedupe_artifact_listing(artifacts, prefix)
+    payload["training"] = normalized_training
+    return payload
 
 
 def _iso(value: datetime | None) -> str | None:

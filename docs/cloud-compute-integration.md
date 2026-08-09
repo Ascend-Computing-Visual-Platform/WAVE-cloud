@@ -1,5 +1,16 @@
 # 云算力真实接入
 
+## Classification dataset contract
+
+For `classify` jobs, users provide only an ImageFolder dataset. The platform
+supplies `tools/wave_train.py` and `tools/wave_classify.py`; user training
+scripts are not required. Both `dataset/<class>/*` and explicit
+`dataset/train/<class>/*` plus `dataset/val/<class>/*` layouts are accepted.
+The backend validates classes, ignores zero-byte and `Zone.Identifier` files,
+and creates a deterministic validation split when the input has no split.
+The resulting archive is used consistently by local Agent, AutoDL, Huawei
+ModelArts and Alibaba PAI preparation paths.
+
 本文维护 AutoDL、华为 ModelArts 和阿里云 PAI 的**当前真实接入边界**。项目级结论见 [project-progress.md](project-progress.md)，ModelArts 操作见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 
 所有云账号密钥只能保存在后端环境变量或密钥管理系统中，不能进入浏览器、TaskSpec、聊天消息、数据库 payload 或日志。
@@ -94,6 +105,7 @@ TaskSpec → ModelArts create → status/log 轮询
 - 状态同步：ModelArts `Completed`，关联 WAVE `TrainingJob` 为 `succeeded`，`ComputeSession` 已释放。
 - 产物前缀：`obs://wave-train-artifacts-bj/wave/jobs/wave-detect-3a4e3836b5d4/output/`。
 - 产物：`best.pt`、`last.pt`、`results.csv`、`train_summary.json`、验证图片和 `best.onnx`；下载后的 ONNX 已通过 `onnx.checker.check_model`。
+- 产物列表按文件名去重；当输出根目录与 Ultralytics 运行子目录存在同名文件时，优先展示输出根目录版本，避免前端出现重复的 `best.pt`、`last.pt` 和 `results.csv`。
 
 ModelArts Python 3.7/PyTorch 1.8 运行时固定使用兼容的 NumPy、ONNX 和 protobuf 版本；旧版 Ultralytics 的优化器名称与导出路径返回值也在 runner 中统一转换。验收记录不包含 AK/SK 或临时签名 URL。
 

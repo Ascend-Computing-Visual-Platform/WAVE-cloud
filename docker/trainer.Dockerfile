@@ -8,5 +8,6 @@ ENV PYTHONUNBUFFERED=1 \
     YOLO_CONFIG_DIR=/workspace/.config/Ultralytics
 
 COPY tools/wave_train.py /workspace/wave_train.py
+COPY tools/wave_classify.py /workspace/wave_classify.py
 
 ENTRYPOINT ["python", "/workspace/wave_train.py"]

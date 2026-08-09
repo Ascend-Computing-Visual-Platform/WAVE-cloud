@@ -31,6 +31,10 @@ from app.db_models import (
     TrainingJob,
 )
 from app.schemas.task_spec import TaskSpec
+from app.services.imagefolder_dataset import (
+    ImageFolderDatasetError,
+    prepare_imagefolder_archive,
+)
 from app.services import obs as obs_service
 from app.services.compute_market import estimate_cost_cents
 from app.services.compute_providers.autodl import AutoDLClient, AutoDLError
@@ -192,6 +196,47 @@ def prepare_autodl_yolo_dataset(
     except Exception:
         Path(archive_path).unlink(missing_ok=True)
         raise
+
+
+def prepare_autodl_training_dataset(
+    db: Session,
+    owner_id: int,
+    task_spec: TaskSpec,
+    settings: Settings | None = None,
+    *,
+    enforce_transfer_limits: bool = True,
+) -> PreparedAutoDLDataset:
+    if task_spec.task_type == "detect":
+        return prepare_autodl_yolo_dataset(
+            db,
+            owner_id,
+            task_spec,
+            settings,
+            enforce_transfer_limits=enforce_transfer_limits,
+        )
+    if task_spec.task_type != "classify" or task_spec.dataset.format != "imagefolder":
+        raise AutoDLProjectTrainingError(
+            f"Platform training does not support {task_spec.task_type}/{task_spec.dataset.format}"
+        )
+    if not task_spec.dataset.local_path:
+        raise AutoDLProjectTrainingError(
+            "Classification requires a server-accessible ImageFolder local_path"
+        )
+    try:
+        prepared = prepare_imagefolder_archive(
+            task_spec.dataset.local_path,
+            seed=task_spec.train.seed,
+        )
+    except ImageFolderDatasetError as exc:
+        raise AutoDLProjectTrainingError(str(exc)) from exc
+    return PreparedAutoDLDataset(
+        archive_path=prepared.archive_path,
+        dataset_id=task_spec.dataset.id,
+        image_count=prepared.image_count,
+        box_count=0,
+        class_names=prepared.class_names,
+        archive_bytes=prepared.archive_bytes,
+    )
 
 
 def run_autodl_project_training(
@@ -359,6 +404,12 @@ def _train_over_ssh(
         sftp = ssh.open_sftp()
         try:
             sftp.put(archive_path, f"{remote_root}/dataset.zip")
+            repo_root = Path(__file__).resolve().parents[3]
+            for filename in ("wave_train.py", "wave_classify.py"):
+                sftp.put(
+                    str(repo_root / "tools" / filename),
+                    f"{remote_root}/{filename}",
+                )
         finally:
             sftp.close()
 
@@ -366,7 +417,7 @@ def _train_over_ssh(
         _update_session(
             session_id,
             stage="training",
-            message="Dataset uploaded; running the selected YOLO training configuration",
+            message="Dataset uploaded; running the selected platform training configuration",
         )
         script = _remote_training_script(remote_root, task_spec)
         encoded = base64.b64encode(script.encode("utf-8")).decode("ascii")
@@ -449,6 +500,8 @@ def _connect_ssh_with_retry(
 
 
 def _remote_training_script(remote_root: str, task_spec: TaskSpec) -> str:
+    if task_spec.task_type == "classify":
+        return _remote_classification_script(remote_root, task_spec)
     epochs = task_spec.train.epochs
     batch = task_spec.train.batch
     resolved_batch = 4 if batch == "auto" else int(batch)
@@ -540,6 +593,55 @@ print(json.dumps({{
 """
 
 
+def _remote_classification_script(remote_root: str, task_spec: TaskSpec) -> str:
+    batch = task_spec.train.batch
+    resolved_batch = 32 if batch == "auto" else int(batch)
+    model_name = task_spec.model.name or "resnet50"
+    export_value = ",".join(task_spec.export.formats)
+    return f"""
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+root = Path({remote_root!r})
+with zipfile.ZipFile(root / "dataset.zip") as archive:
+    archive.extractall(root)
+try:
+    import torch
+    import torchvision
+except ImportError as exc:
+    raise RuntimeError("AutoDL image must provide torch and torchvision") from exc
+if "onnx" in {export_value!r}.split(","):
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "onnx>=1.16"],
+        check=True,
+        timeout=600,
+    )
+subprocess.run(
+    [
+        sys.executable,
+        str(root / "wave_train.py"),
+        "--task", "classify",
+        "--data", str(root / "dataset"),
+        "--output", str(root / "artifacts"),
+        "--model", {model_name!r},
+        "--epochs", {str(task_spec.train.epochs)!r},
+        "--batch", {str(resolved_batch)!r},
+        "--imgsz", {str(task_spec.train.imgsz)!r},
+        "--workers", {str(task_spec.train.workers)!r},
+        "--device", "0",
+        "--seed", {str(task_spec.train.seed)!r},
+        "--dataset-format", "imagefolder",
+        "--optimizer", {task_spec.train.optimizer!r},
+        "--lr", {str(task_spec.train.lr)!r},
+        "--export", {export_value!r},
+    ],
+    check=True,
+)
+"""
+
+
 def _run_remote_command(
     ssh: Any,
     command: str,
@@ -595,6 +697,15 @@ def _download_artifacts(
     local_root = Path(settings.data_dir) / "artifacts" / "autodl" / session_id
     local_root.mkdir(parents=True, exist_ok=True)
     candidates = [
+        ("artifacts/best.pt", "best.pt"),
+        ("artifacts/last.pt", "last.pt"),
+        ("artifacts/best.onnx", "best.onnx"),
+        ("artifacts/best.torchscript.pt", "best.torchscript.pt"),
+        ("artifacts/results.csv", "results.csv"),
+        ("artifacts/classes.json", "classes.json"),
+        ("artifacts/train_summary.json", "train_summary.json"),
+        ("artifacts/training_metrics.json", "training_metrics.json"),
+        ("artifacts/artifact_manifest.json", "artifact_manifest.json"),
         ("runs/train/weights/best.pt", "best.pt"),
         ("runs/train/weights/last.pt", "last.pt"),
         ("runs/train/weights/best.onnx", "best.onnx"),
