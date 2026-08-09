@@ -29,7 +29,7 @@ export function NewConversationDialog({
       <AlertDialogContent
         className={cn(
           "relative gap-6 sm:max-w-lg",
-          "rounded-[var(--radius-xl)] bg-card p-6 text-card-foreground ",
+          "rounded-[var(--radius-xl)] bg-[var(--surface-container-highest)] p-6 text-foreground",
         )}
       >
         <Button

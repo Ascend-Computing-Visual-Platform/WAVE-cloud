@@ -161,6 +161,18 @@ export async function getComputeArtifactDownloadUrl(
   );
 }
 
+export async function verifyComputeArtifact(
+  sessionId: string,
+  artifactUri: string,
+): Promise<{ verified: boolean; checksum?: string; message?: string }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ verified: boolean; checksum?: string; message?: string }>>(
+      `/compute/sessions/${sessionId}/artifacts/verify`,
+      { artifact_uri: artifactUri },
+    ),
+  );
+}
+
 /** Phase 3: 轮询云 Provider 真实作业状态。
  *
  * 仅 cloud 模式任务可用；返回同步后的 job 与 remote status。
