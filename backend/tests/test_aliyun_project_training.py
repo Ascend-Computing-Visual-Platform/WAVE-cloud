@@ -97,7 +97,7 @@ def test_prepare_aliyun_yolo_training_uploads_dataset_code_and_output_prefix(
     keys = {key for _, key, _ in uploaded}
     assert prepared.image_count == 2
     assert prepared.box_count == 2
-    assert prepared.object_count == 7
+    assert prepared.object_count == 8
     assert prepared.data_uri == (
         "oss://data-bucket.oss-cn-hangzhou-internal.aliyuncs.com/"
         f"base-data/wave/datasets/{dataset.id}/v1/"
@@ -111,5 +111,6 @@ def test_prepare_aliyun_yolo_training_uploads_dataset_code_and_output_prefix(
     assert any("/images/val/" in key for key in keys)
     assert any(key.endswith("/code/aliyun_yolo_train.py") for key in keys)
     assert any(key.endswith("/code/wave_train.py") for key in keys)
+    assert any(key.endswith("/code/wave_classify.py") for key in keys)
     assert "python /mnt/data/code/aliyun_yolo_train.py" in prepared.command
     assert "--output /mnt/output" in prepared.command

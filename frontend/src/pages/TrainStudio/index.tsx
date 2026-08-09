@@ -18,7 +18,7 @@ import {
   refreshJobStatus,
   releaseComputeSession,
   validateTaskSpec,
-  validateYoloDataset,
+  validateTrainingDataset,
   checkSshConnectivity,
 } from "@/api/trainStudio";
 import {
@@ -47,13 +47,14 @@ import type {
   DryRunCommand,
   ExportFormat,
   DatasetFormat,
+  DatasetStructureCheck,
   PipelinePreview,
   TaskSpecPayload,
   TaskTemplate,
   TaskType,
-  YoloDatasetCheck,
 } from "@/types/taskSpec";
 import { cn } from "@/lib/utils";
+import { readComputeArtifacts } from "@/pages/TrainStudio/computeTrainingArtifacts";
 import { IS_WAVE_CLIENT } from "@/brand";
 import { PageHeader } from "@/components/ui/layout";
 import { Button } from "@/components/ui/button";
@@ -130,7 +131,7 @@ export function TrainStudioPanel({
   });
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(true);
-  const [yoloCheck, setYoloCheck] = useState<YoloDatasetCheck | null>(null);
+  const [datasetCheck, setDatasetCheck] = useState<DatasetStructureCheck | null>(null);
   const [pipeline, setPipeline] = useState<PipelinePreview | null>(null);
   const [dryRun, setDryRun] = useState<DryRunCommand | null>(null);
   const [createdJob, setCreatedJob] = useState<JobItem | null>(null);
@@ -496,6 +497,7 @@ export function TrainStudioPanel({
       template ? applyTemplate(prev, template) : { ...prev, taskType },
     );
     setPipeline(null);
+    setDatasetCheck(null);
     setDryRun(null);
     setCreatedJob(null);
     setComputeQuote(null);
@@ -539,11 +541,11 @@ export function TrainStudioPanel({
     });
   }
 
-  async function runYoloCheck() {
+  async function runDatasetCheck() {
     setBusy("yolo");
     setError(null);
     try {
-      setYoloCheck(await validateYoloDataset(form.datasetPath));
+      setDatasetCheck(await validateTrainingDataset(buildTaskSpec(form)));
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -844,11 +846,15 @@ export function TrainStudioPanel({
               <Button
                 variant="secondary"
                 size="default"
-                onClick={() => void runYoloCheck()}
+                onClick={() => void runDatasetCheck()}
                 disabled={busy === "yolo" || !form.datasetPath}
               >
                 <i className="fa-solid fa-list-check" />
-                {busy === "yolo" ? t("checking") : t("validateYolo")}
+                {busy === "yolo"
+                  ? t("checking")
+                  : form.taskType === "classify"
+                    ? "校验 ImageFolder"
+                    : t("validateYolo")}
               </Button>
               <Button variant="secondary" size="default" onClick={() => { void runPreview(); setPreviewOpen(true); }} disabled={busy === "preview"}>
                 <i className="fa-solid fa-diagram-project" />
@@ -1012,8 +1018,8 @@ export function TrainStudioPanel({
                 </Field>
                 <Field label={t("datasetPath")} className="md:col-span-2">
                   <Input
-                    value={project ? "使用项目中已完成标注的数据集" : form.datasetPath}
-                    readOnly={Boolean(project)}
+                    value={project && form.taskType !== "classify" ? "使用项目中已完成标注的数据集" : form.datasetPath}
+                    readOnly={Boolean(project) && form.taskType !== "classify"}
                     onChange={(event) => update({ datasetPath: event.target.value })}
                   />
                 </Field>
@@ -1031,7 +1037,7 @@ export function TrainStudioPanel({
                   />
                 </Field>
                 <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
-                  {renderYoloCheck(yoloCheck, t)}
+                  {renderDatasetCheck(datasetCheck, form.taskType, t)}
                 </div>
               </div>
             </Panel>
@@ -1911,12 +1917,20 @@ function renderProviderReadiness(
   return `${t("providerReadiness")}: ${readiness.label} / ${state}`;
 }
 
-function renderYoloCheck(check: YoloDatasetCheck | null, t: (key: string) => string) {
+function renderDatasetCheck(
+  check: DatasetStructureCheck | null,
+  taskType: TaskType,
+  t: (key: string) => string,
+) {
   if (!check) {
     return (
       <div className="flex items-center gap-3 rounded-md border border-dashed border-[var(--outline-variant)] p-3 text-sm text-muted-foreground">
         <i className="fa-solid fa-list-check text-lg opacity-50" />
-        <span>{t("yoloCheckHint")}</span>
+        <span>
+          {taskType === "classify"
+            ? "选择 ImageFolder 目录：类别文件夹内放图片（可选 train/val 分目录）"
+            : t("yoloCheckHint")}
+        </span>
       </div>
     );
   }
@@ -1926,10 +1940,15 @@ function renderYoloCheck(check: YoloDatasetCheck | null, t: (key: string) => str
         {check.valid ? t("yoloCheck.valid") : t("yoloCheck.invalid")}
       </div>
       <div className="text-xs text-muted-foreground">{check.root}</div>
+      {check.class_count ? (
+        <div className="text-xs">
+          {check.class_count} classes: {check.classes.join(", ")}
+        </div>
+      ) : null}
       {check.splits.map((split) => (
         <div key={split.name} className="text-xs">
-          {split.name}: {split.image_count} images / {split.label_count} labels
-          {split.missing_label_count ? ` / missing ${split.missing_label_count}` : ""}
+          {split.name}: {split.image_count} images
+          {split.class_count ? ` / ${split.class_count} classes` : ""}
         </div>
       ))}
       {[...check.errors, ...check.warnings].map((line) => (
@@ -1953,15 +1972,7 @@ function readComputeTraining(session: ComputeSession | null): ComputeTrainingVie
   const value = session.provider_payload.training;
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const training = value as Record<string, unknown>;
-  const rawArtifacts = Array.isArray(training.artifacts) ? training.artifacts : [];
-  const artifacts = rawArtifacts.flatMap((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-    const artifact = item as Record<string, unknown>;
-    return [{
-      name: typeof artifact.name === "string" ? artifact.name : undefined,
-      path: typeof artifact.path === "string" ? artifact.path : undefined,
-    }];
-  });
+  const artifacts = readComputeArtifacts(training.artifacts);
   return {
     stage: typeof training.stage === "string" ? training.stage : undefined,
     message: typeof training.message === "string" ? training.message : undefined,
