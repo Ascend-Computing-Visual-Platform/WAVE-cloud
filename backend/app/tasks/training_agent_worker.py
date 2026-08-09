@@ -639,10 +639,25 @@ class TrainingAgentWorker:
             try:
                 from app.services.training_artifacts import sync_local_training_output
 
+                training_summary = None
+                summary_path = output_dir / "train_summary.json"
+                if summary_path.is_file():
+                    try:
+                        parsed_summary = json.loads(
+                            summary_path.read_text(encoding="utf-8")
+                        )
+                        if isinstance(parsed_summary, dict):
+                            training_summary = parsed_summary
+                    except (OSError, json.JSONDecodeError):
+                        logger.warning(
+                            "training_agent_summary_invalid",
+                            job_id=job_id,
+                            path=str(summary_path),
+                        )
                 artifact_result = sync_local_training_output(
                     job_id,
                     output_dir,
-                    summary=None,
+                    summary=training_summary,
                     final_metrics=final_metrics,
                 )
                 final_metrics.update(
@@ -691,14 +706,14 @@ class TrainingAgentWorker:
         from app.database import SessionLocal
         from app.db_models import TrainingJob
         from app.schemas.task_spec import TaskSpec
-        from app.services.autodl_project_training import prepare_autodl_yolo_dataset
+        from app.services.autodl_project_training import prepare_autodl_training_dataset
 
         task_spec = TaskSpec.model_validate(task_spec_raw)
         with SessionLocal() as db:
             job = db.get(TrainingJob, job_id)
             if not job:
                 raise ValueError("训练任务不存在")
-            prepared = prepare_autodl_yolo_dataset(
+            prepared = prepare_autodl_training_dataset(
                 db,
                 job.owner_id,
                 task_spec,
@@ -711,8 +726,15 @@ class TrainingAgentWorker:
         finally:
             Path(prepared.archive_path).unlink(missing_ok=True)
         dataset_root = output_dir / "dataset"
-        if not (dataset_root / "data.yaml").is_file():
+        if (
+            task_spec.task_type == "detect"
+            and not (dataset_root / "data.yaml").is_file()
+        ):
             raise ValueError("标注数据集物化失败：缺少 data.yaml")
+        if task_spec.task_type == "classify" and not all(
+            (dataset_root / split).is_dir() for split in ("train", "val")
+        ):
+            raise ValueError("Materialized classification dataset is missing train/val")
         return dataset_root
 
     # ------------------------------------------------------------------
@@ -771,7 +793,17 @@ class TrainingAgentWorker:
             "total_metrics_records": len(all_metrics),
             "final_epoch": last.get("epoch", 0),
         }
-        for key in ("loss", "mAP50", "mAP50-95", "precision", "recall", "lr"):
+        for key in (
+            "loss",
+            "accuracy",
+            "val_loss",
+            "val_accuracy",
+            "mAP50",
+            "mAP50-95",
+            "precision",
+            "recall",
+            "lr",
+        ):
             if key in last:
                 summary[key] = last[key]
         return summary

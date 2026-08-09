@@ -1,4 +1,6 @@
 param(
+  [ValidateSet("detect", "classify")]
+  [string]$Task = "detect",
   [string]$DatasetPath = "E:\test_drone_data",
   [string]$Image = "wave-trainer:latest",
   [string]$Model = "yolo11n.yaml",
@@ -34,7 +36,7 @@ $runDir = Join-Path $runRoot $RunName
 New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 
 $runnerArgs = @(
-  "--task", "detect",
+  "--task", $Task,
   "--data", "/workspace/dataset",
   "--output", "/workspace/artifacts",
   "--model", $Model,

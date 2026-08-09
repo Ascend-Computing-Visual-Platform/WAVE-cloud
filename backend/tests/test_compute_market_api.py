@@ -379,7 +379,10 @@ def test_modelarts_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
         "app.routers.compute.list_bucket_objects",
         lambda bucket, prefix, region=None: [
             {"key": f"{prefix}/", "size": 0},
-            {"key": f"{prefix}/result.csv", "size": 42},
+            {"key": f"{prefix}/results.csv", "size": 42},
+            {"key": f"{prefix}/modelarts-yolo/results.csv", "size": 41},
+            {"key": f"{prefix}/modelarts-yolo/weights/best.pt", "size": 99},
+            {"key": f"{prefix}/best.pt", "size": 100},
         ],
     )
     from app.routers.compute import _artifact_listing_from_uri
@@ -390,12 +393,19 @@ def test_modelarts_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
 
     assert artifacts == [
         {
-            "key": "wave/jobs/test/output/result.csv",
+            "key": "wave/jobs/test/output/results.csv",
             "size": 42,
-            "name": "result.csv",
-            "path": "obs://artifact-bucket/wave/jobs/test/output/result.csv",
-            "uri": "obs://artifact-bucket/wave/jobs/test/output/result.csv",
-        }
+            "name": "results.csv",
+            "path": "obs://artifact-bucket/wave/jobs/test/output/results.csv",
+            "uri": "obs://artifact-bucket/wave/jobs/test/output/results.csv",
+        },
+        {
+            "key": "wave/jobs/test/output/best.pt",
+            "size": 100,
+            "name": "best.pt",
+            "path": "obs://artifact-bucket/wave/jobs/test/output/best.pt",
+            "uri": "obs://artifact-bucket/wave/jobs/test/output/best.pt",
+        },
     ]
 
 

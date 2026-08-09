@@ -146,3 +146,91 @@ def test_worker_maps_nested_task_spec_to_real_training_command(
     assert args[args.index("--export") + 1] == "onnx,torchscript"
     assert "coco8.yaml" not in args
     assert captured["thread_started"] is True
+
+
+def test_worker_maps_classification_task_to_platform_runner(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    dataset_root = tmp_path / "dataset"
+    dataset_root.mkdir()
+    captured: dict[str, object] = {}
+
+    class FakeThread:
+        def __init__(self, *, target, args, daemon):
+            self.target = target
+            self.args = args
+            self.daemon = daemon
+
+        def start(self) -> None:
+            self.target(*self.args)
+
+    monkeypatch.setattr(
+        "app.config.get_settings", lambda: SimpleNamespace(data_dir=str(tmp_path))
+    )
+    monkeypatch.setattr("app.tasks.training_agent_worker.threading.Thread", FakeThread)
+    worker = TrainingAgentWorker()
+    worker._send_log = lambda *_args, **_kwargs: None  # type: ignore[method-assign]
+    worker._run_training_sync = (  # type: ignore[method-assign]
+        lambda job_id, args, output_dir: captured.update(
+            job_id=job_id,
+            args=args,
+            output_dir=output_dir,
+        )
+    )
+    worker._heartbeat_while_running = (  # type: ignore[method-assign]
+        lambda _process: None
+    )
+    worker._materialize_platform_dataset = (  # type: ignore[method-assign]
+        lambda *_args, **_kwargs: dataset_root
+    )
+
+    worker._spawn_training(
+        {
+            "id": "job-classify",
+            "name": "classification",
+            "hyperparams": {
+                "task_spec": {
+                    "task_type": "classify",
+                    "dataset": {"id": "demo-5", "format": "imagefolder"},
+                    "model": {"name": "resnet50"},
+                    "train": {"epochs": 1, "batch": 4, "imgsz": 224},
+                    "compression": {},
+                    "export": {"formats": ["onnx"]},
+                }
+            },
+        }
+    )
+
+    args = captured["args"]
+    assert isinstance(args, list)
+    assert args[args.index("--task") + 1] == "classify"
+    assert args[args.index("--dataset-format") + 1] == "imagefolder"
+    assert args[args.index("--model") + 1] == "resnet50"
+
+
+def test_worker_preserves_classification_metrics() -> None:
+    worker = TrainingAgentWorker()
+
+    summary = worker._summarize_metrics(
+        [
+            {
+                "epoch": 1,
+                "loss": 0.4,
+                "accuracy": 0.75,
+                "val_loss": 0.5,
+                "val_accuracy": 0.7,
+                "lr": 0.001,
+            }
+        ]
+    )
+
+    assert summary == {
+        "total_metrics_records": 1,
+        "final_epoch": 1,
+        "loss": 0.4,
+        "accuracy": 0.75,
+        "val_loss": 0.5,
+        "val_accuracy": 0.7,
+        "lr": 0.001,
+    }

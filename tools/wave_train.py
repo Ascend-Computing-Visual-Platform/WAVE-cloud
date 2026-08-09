@@ -40,8 +40,12 @@ def write_artifact_manifest(output_dir: Path) -> dict[str, Any]:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="WAVE local GPU training runner")
     parser.add_argument("command", nargs="?", choices=["wave-train"], help=argparse.SUPPRESS)
-    parser.add_argument("--task", default="detect", choices=["detect"])
-    parser.add_argument("--data", required=True, help="YOLO dataset root or data.yaml path")
+    parser.add_argument("--task", default="detect", choices=["detect", "classify"])
+    parser.add_argument(
+        "--data",
+        required=True,
+        help="YOLO root/data.yaml or ImageFolder root",
+    )
     parser.add_argument("--output", default="/workspace/artifacts")
     parser.add_argument("--model", default="yolo11n.yaml")
     parser.add_argument("--epochs", type=int, default=1)
@@ -220,9 +224,12 @@ def normalize_model(model: str) -> str:
     return aliases.get(model.lower(), model)
 
 
-def print_runtime() -> dict[str, Any]:
+def print_runtime(
+    *,
+    include_ultralytics: bool = True,
+    require_cuda: bool = True,
+) -> dict[str, Any]:
     import torch
-    import ultralytics
 
     info = {
         "python": sys.version.split()[0],
@@ -230,10 +237,13 @@ def print_runtime() -> dict[str, Any]:
         "torch_cuda": torch.version.cuda,
         "cuda_available": torch.cuda.is_available(),
         "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
-        "ultralytics": getattr(ultralytics, "__version__", "unknown"),
     }
+    if include_ultralytics:
+        import ultralytics
+
+        info["ultralytics"] = getattr(ultralytics, "__version__", "unknown")
     print(json.dumps({"runtime": info}, ensure_ascii=False), flush=True)
-    if not info["cuda_available"]:
+    if require_cuda and not info["cuda_available"]:
         raise RuntimeError("CUDA is not available inside the training container")
     return info
 
@@ -395,6 +405,16 @@ def training_metrics(result: Any) -> dict[str, Any]:
 
 def main() -> int:
     args = parse_args()
+    if args.task == "classify":
+        from wave_classify import run as run_classification
+
+        return run_classification(
+            args,
+            print_runtime=print_runtime,
+            normalize_optimizer=normalize_optimizer,
+            export_formats=export_formats,
+            write_artifact_manifest=write_artifact_manifest,
+        )
     if args.dataset_format.lower() != "yolo":
         raise ValueError("tools/wave_train.py currently supports YOLO datasets only")
 
