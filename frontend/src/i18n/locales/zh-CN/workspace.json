@@ -336,5 +336,7 @@
   "packPurchaseFailed": "购买失败",
   "purchasing": "购买中…",
   "logs": "系统日志",
-  "logsDesc": "查看系统运行日志与错误统计。"
+  "logsDesc": "查看系统运行日志与错误统计。",
+  "storage": "存储文件",
+  "storageDesc": "查看账户上传的所有文件（模型、数据集、训练产物）。"
 }
