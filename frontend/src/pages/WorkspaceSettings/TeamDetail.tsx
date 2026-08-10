@@ -34,6 +34,7 @@ import {
 } from "@/api/collaboration";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { DataTable, type DataTableColumn } from "@/components/ui/table";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -256,7 +257,7 @@ export function TeamDetailPage() {
           {members.map((m) => (
             <li key={m.user.id} className="flex items-center justify-between gap-2">
               <span>{m.user.username}</span>
-              <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5 text-xs">{m.role}</span>
+              <span className={statusBadgeClass("neutral")}>{m.role}</span>
             </li>
           ))}
           {members.length === 0 ? <li>暂无成员</li> : null}

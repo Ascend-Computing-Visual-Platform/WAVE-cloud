@@ -7,6 +7,7 @@ import { createFolder } from "@/api/folders";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
+import { SearchInput } from "@/components/ui/input";
 import { getSessionUsername } from "@/lib/sessionUser";
 import type { ProjectSummary } from "@/types/workspace";
 import { hydrateProjectDatasetFromServer } from "../shared/projectDatasetHydration";
@@ -192,15 +193,12 @@ export function ProjectsWorkspaceView({
         onTabChange={(id) => setActiveTab(id as WorkspaceTab)}
         actions={
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative">
-              <i className="far fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none" aria-hidden />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("workspaceList.searchProjects")}
-                className="h-9 w-44 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-[var(--surface-container)] pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t("workspaceList.searchProjects")}
+              containerClassName="w-44"
+            />
             {hasUser && (
               <Button variant="secondary" size="toolbar" asChild>
                 <Link to="/workspace-settings/members">

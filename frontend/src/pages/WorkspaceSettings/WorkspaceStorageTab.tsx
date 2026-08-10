@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listResourceFiles, type ResourceFile } from "@/api/resourceFiles";
 import { DataTable } from "@/components/ui/table";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { settingsPageClass } from "./planBillingConstants";
 
 const RESOURCE_TYPE_LABELS: Record<string, string> = {
@@ -32,7 +33,7 @@ function formatDate(iso?: string | null): string {
 
 function TypeBadge({ type }: { type?: string | null }) {
   const label = (type && RESOURCE_TYPE_LABELS[type]) || type || "未知";
-  return <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">{label}</span>;
+  return <span className={statusBadgeClass("primary")}>{label}</span>;
 }
 
 export function WorkspaceStorageTab() {

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { DataTable, TablePagination } from "@/components/ui/table";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { settingsPageClass } from "./planBillingConstants";
 
 const LEVEL_OPTIONS = [
@@ -30,15 +31,15 @@ function formatDate(iso: string): string {
 }
 
 function LevelBadge({ level }: { level: string }) {
-  const color =
+  const tone =
     level === "ERROR"
-      ? "bg-destructive/10 text-destructive"
+      ? "destructive"
       : level === "WARNING"
-        ? "bg-amber-500/15 text-amber-400"
+        ? "amber"
         : level === "DEBUG"
-          ? "bg-blue-500/15 text-blue-400"
-          : "bg-primary/10 text-primary";
-  return <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${color}`}>{level}</span>;
+          ? "blue"
+          : "primary";
+  return <span className={statusBadgeClass(tone)}>{level}</span>;
 }
 
 export function WorkspaceLogsTab() {

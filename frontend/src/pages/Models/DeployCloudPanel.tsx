@@ -14,6 +14,7 @@ import { apiErrorMessage } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { statusBadgeClass } from "@/lib/m3Classes";
 
 type CloudStatus = {
   obs?: { configured?: boolean; bucket?: string | null; storage?: string; required?: string[] };
@@ -38,12 +39,7 @@ const MODULE_META: Array<{
 
 function StatusPill({ configured }: { configured?: boolean }) {
   return (
-    <span
-      className={cn(
-        "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-        configured ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400",
-      )}
-    >
+    <span className={statusBadgeClass(configured ? "emerald" : "amber")}>
       {configured ? "已配置" : "未配置"}
     </span>
   );

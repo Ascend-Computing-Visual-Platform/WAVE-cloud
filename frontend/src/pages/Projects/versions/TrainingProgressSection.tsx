@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import type { JobItem } from "@/types/api";
 import { controlJob, listJobCheckpoints, patchJob, readRecentJobLogs } from "@/api/jobs";
 import { connectSocket, subscribeJob, unsubscribeJob } from "@/socket/socketClient";
@@ -767,7 +768,7 @@ export function TrainingProgressSection({
                         ) : null}
                       </div>
                       {checkpointData.current_key === cp.storage_key ? (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        <span className={statusBadgeClass("primary")}>
                           当前
                         </span>
                       ) : null}

@@ -265,13 +265,12 @@ export function CopilotPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/workspace-settings/api#mcp-connect"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <i className="far fa-plug text-xs" aria-hidden />
-            MCP 接入
-          </Link>
+          <Button variant="outline" size="sm" className="gap-1.5" asChild>
+            <Link to="/workspace-settings/api#mcp-connect">
+              <i className="far fa-plug text-xs" aria-hidden />
+              MCP 接入
+            </Link>
+          </Button>
           {llmStatus && !displayedProviderStatus?.configured && (
             <span className={statusBadgeClass("amber")}>
               降级模式 ·{" "}

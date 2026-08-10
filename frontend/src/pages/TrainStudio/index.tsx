@@ -65,6 +65,7 @@ import type {
   TaskType,
 } from "@/types/taskSpec";
 import { cn } from "@/lib/utils";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { readComputeArtifacts } from "@/pages/TrainStudio/computeTrainingArtifacts";
 import { IS_WAVE_CLIENT } from "@/brand";
 import { PageHeader } from "@/components/ui/layout";
@@ -1184,21 +1185,21 @@ export function TrainStudioPanel({
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label={t("codeArtsRepoUrlLabel")} className="min-w-[240px] flex-1">
-                    <input
+                    <Input
                       type="text"
                       value={codeArtsRepoUrl}
                       onChange={(e) => setCodeArtsRepoUrl(e.target.value)}
                       placeholder="https://git.example.com/org/repo.git"
-                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                      className="h-9"
                     />
                   </Field>
                   <Field label={t("codeArtsRepoBranchLabel")} className="w-40">
-                    <input
+                    <Input
                       type="text"
                       value={codeArtsRepoBranch}
                       onChange={(e) => setCodeArtsRepoBranch(e.target.value)}
                       placeholder="main"
-                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                      className="h-9"
                     />
                   </Field>
                   <Button
@@ -1240,7 +1241,7 @@ export function TrainStudioPanel({
                           <p className="truncate font-medium text-foreground">{repo.name}</p>
                           <p className="truncate font-mono text-xs text-muted-foreground">{repo.repo_url}</p>
                         </div>
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        <span className={statusBadgeClass("primary")}>
                           {repo.default_branch}
                         </span>
                       </div>
@@ -1728,7 +1729,7 @@ export function TrainStudioPanel({
                               {inst.name ?? inst.uuid}
                             </span>
                             {inst.status ? (
-                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                              <span className={statusBadgeClass("primary")}>
                                 {inst.status}
                               </span>
                             ) : null}
@@ -1786,12 +1787,12 @@ export function TrainStudioPanel({
               <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex items-end gap-2">
                   <Field label={t("mockGrantAmountLabel")} className="w-32">
-                    <input
+                    <Input
                       type="number"
                       min={1}
                       value={mockGrantAmount}
                       onChange={(e) => setMockGrantAmount(e.target.value)}
-                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                      className="h-9"
                     />
                   </Field>
                   <Button

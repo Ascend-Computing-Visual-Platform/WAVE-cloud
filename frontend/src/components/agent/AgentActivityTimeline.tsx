@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { AgentResourceLink } from "@/types/api";
 import type { AgentStreamEvent } from "@/hooks/useCopilotSend";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type ActivityStatus = "running" | "completed" | "waiting" | "failed";
@@ -205,14 +206,18 @@ export function AgentActivityTimeline({
       {resources.length ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {resources.map((resource) => (
-            <a
+            <Button
               key={`${resource.kind}-${resource.id}`}
-              href={resource.url}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              variant="tonal"
+              size="sm"
+              className="gap-1.5"
+              asChild
             >
-              <i className={cn("far", resource.kind === "workflow" ? "fa-diagram-project" : "fa-arrow-up-right-from-square")} aria-hidden />
-              {resource.label}
-            </a>
+              <a href={resource.url}>
+                <i className={cn("far", resource.kind === "workflow" ? "fa-diagram-project" : "fa-arrow-up-right-from-square")} aria-hidden />
+                {resource.label}
+              </a>
+            </Button>
           ))}
         </div>
       ) : null}
