@@ -706,7 +706,7 @@ export function TrainingProgressSection({
         </div>
 
         {isFailed && (
-          <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
             <i className="fas fa-exclamation-circle mr-1" />
             训练失败。请检查训练配置或日志。
           </div>

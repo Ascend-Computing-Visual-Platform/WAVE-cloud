@@ -2071,15 +2071,15 @@ export function TrainStudioPanel({
                           })}
                     </div>
                   ) : createdJob.mode === "local" && createdJob.status === "succeeded" ? (
-                    <div className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700 dark:bg-green-950 dark:text-green-300">
+                    <div className="rounded-md bg-emerald-500/10 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400">
                       {t("localJobSucceeded")}
                     </div>
                   ) : createdJob.mode === "local" && createdJob.status === "failed" ? (
-                    <div className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
+                    <div className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
                       本机 GPU 训练失败，请查看任务日志。
                     </div>
                   ) : createdJob.mode === "cloud" && TERMINAL_JOB_STATUSES.has(createdJob.status) ? (
-                    <div className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-700 dark:bg-green-950 dark:text-green-300">
+                    <div className="rounded-md bg-emerald-500/10 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400">
                       {createdJob.status === "succeeded"
                         ? t("cloudJobSucceeded", { defaultValue: "云作业已完成，状态同步结束。" })
                         : t("cloudJobTerminal", { defaultValue: `云作业已结束: ${createdJob.status}` })}
