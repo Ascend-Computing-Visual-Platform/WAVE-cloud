@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import "./m3-dialog.css";
 
 const dialogFrameClass =
-  "gap-0 overflow-hidden p-0 rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-xl";
+  "gap-0 overflow-hidden p-0 rounded-[var(--radius-xl)] bg-[var(--surface-container-highest)] shadow-xl";
 
 export function M3DialogFrame({
   open,
@@ -53,7 +53,7 @@ export function M3DialogHeader({
       <DialogTitle className="m-0 flex flex-1 items-center gap-3 pr-6 text-lg font-semibold text-foreground">
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)]",
+            "flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container)]",
             iconClassName,
           )}
           aria-hidden

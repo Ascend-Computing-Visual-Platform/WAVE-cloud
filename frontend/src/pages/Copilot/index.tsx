@@ -278,7 +278,7 @@ export function CopilotPage() {
           )}
           {displayedProviderStatus?.configured && (
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+              <span className="rounded-full bg-blue-500/15 px-2.5 py-1 text-xs text-blue-400">
                 已配置 · 连通性未测试
               </span>
               <button

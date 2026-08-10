@@ -19,6 +19,7 @@ import {
   PublishDeploymentDialog,
 } from "@/pages/Models/DeploymentDialogs";
 import { DeploymentServicesPanel } from "@/pages/Models/DeploymentServicesPanel";
+import { DeployCloudPanel } from "@/pages/Models/DeployCloudPanel";
 import { useResolveProject } from "../shared/useResolveProject";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 
@@ -126,6 +127,10 @@ export function ProjectDeployPage() {
             onRefresh={refresh}
             onCredential={setCredential}
           />
+
+          <section className="mt-6">
+            <DeployCloudPanel />
+          </section>
         </div>
       </ScrollAreaFill>
 

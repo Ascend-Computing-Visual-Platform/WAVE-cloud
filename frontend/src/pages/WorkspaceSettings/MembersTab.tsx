@@ -1,15 +1,25 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { InviteRoleMenu } from "./InviteRoleMenu";
 import { displayMemberRole, inviteRoleLabel } from "./membersConstants";
 import { settingsPageClass } from "./planBillingConstants";
-import type { WorkspaceMember } from "@/api/workspaces";
+import { updateWorkspace, type WorkspaceMember } from "@/api/workspaces";
 import { useWorkspaceMembers } from "./useWorkspaceMembers";
 
 export function WorkspaceMembersTab() {
@@ -17,6 +27,9 @@ export function WorkspaceMembersTab() {
   const { t: tc } = useTranslation("common");
   const {
     wsSlug,
+    workspaceName,
+    workspaceDescription,
+    refresh,
 
     seatsAvailable,
     loading,
@@ -41,6 +54,35 @@ export function WorkspaceMembersTab() {
 
   const inviteRoleLabelText = inviteRoleLabel(inviteRole);
   const linkRoleLabelText = inviteRoleLabel(linkRole);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editing, setEditing] = useState(false);
+
+  function openEdit() {
+    setEditName(workspaceName);
+    setEditDesc(workspaceDescription ?? "");
+    setEditOpen(true);
+  }
+
+  async function handleSaveWorkspace() {
+    if (!wsSlug) return;
+    setEditing(true);
+    try {
+      await updateWorkspace(wsSlug, {
+        display_name: editName.trim() || undefined,
+        description: editDesc.trim() || undefined,
+      });
+      toast.success("工作区已更新");
+      setEditOpen(false);
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "更新失败");
+    } finally {
+      setEditing(false);
+    }
+  }
 
   const memberColumns = useMemo((): GridColDef<WorkspaceMember>[] => {
     return [
@@ -120,6 +162,26 @@ export function WorkspaceMembersTab() {
 
   return (
     <div className={settingsPageClass}>
+      <div className="mb-6 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-container-high)] text-primary">
+                <i className="far fa-building text-base" aria-hidden />
+              </span>
+              <h2 className="truncate text-lg font-semibold text-foreground">{workspaceName}</h2>
+            </div>
+            {workspaceDescription ? (
+              <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{workspaceDescription}</p>
+            ) : null}
+          </div>
+          <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={openEdit}>
+            <i className="far fa-pen text-xs" aria-hidden />
+            编辑
+          </Button>
+        </div>
+      </div>
+
       <h2 className="text-base font-semibold text-foreground mb-4">{t("inviteTeamMembers")}</h2>
       <p className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
         <i className="far fa-envelope" aria-hidden />
@@ -213,6 +275,50 @@ export function WorkspaceMembersTab() {
           hideFooter
         />
       )}
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>编辑工作区</DialogTitle>
+            <DialogDescription>更新工作区名称与描述。</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="ws-name" className="text-xs font-medium text-muted-foreground">名称</label>
+              <Input
+                id="ws-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="工作区名称"
+                className="h-10"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="ws-desc" className="text-xs font-medium text-muted-foreground">描述</label>
+              <Textarea
+                id="ws-desc"
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder="工作区描述（可选）"
+                rows={3}
+                className="bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={editing} onClick={() => setEditOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button
+              type="button"
+              disabled={editing || !editName.trim()}
+              onClick={() => void handleSaveWorkspace()}
+            >
+              {editing ? "正在保存…" : tc("save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

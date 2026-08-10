@@ -56,7 +56,7 @@ export function AgentMarkdown({
         markdownClass,
         tone === "reasoning"
           ? "text-sm leading-relaxed text-muted-foreground"
-          : "text-base text-gray-700 dark:text-foreground/90",
+          : "text-base leading-relaxed text-foreground/90",
         className,
       )}
     >

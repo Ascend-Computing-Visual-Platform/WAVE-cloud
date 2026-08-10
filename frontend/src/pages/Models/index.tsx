@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Rocket } from "lucide-react";
-import { listModels, presignModelDownload, uploadModelFile } from "@/api/models";
+import { Rocket, Trash2 } from "lucide-react";
+import { deleteModel, listModels, presignModelDownload, uploadModelFile } from "@/api/models";
 import { listDeploymentServices, type DeploymentCredential, type DeploymentService } from "@/api/deploy";
 import type { ModelFileItem } from "@/types/api";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { type LineTabItem } from "@/components/ui/line-tabs";
 import { OPEN_SOURCE_MODELS } from "./openSourceCatalog";
@@ -18,6 +28,7 @@ import {
   PublishDeploymentDialog,
 } from "./DeploymentDialogs";
 import { DeploymentServicesPanel } from "./DeploymentServicesPanel";
+import { DeployCloudPanel } from "./DeployCloudPanel";
 
 type TabId = "myModels" | "openSource" | "monitoring";
 
@@ -56,10 +67,12 @@ function ModelCard({
   item,
   onDownload,
   onDeploy,
+  onDelete,
 }: {
   item: ModelFileItem;
   onDownload: (id: string) => void;
   onDeploy: (item: ModelFileItem) => void;
+  onDelete: (item: ModelFileItem) => void;
 }) {
   const { t } = useTranslation("models");
   const { t: tc } = useTranslation("common");
@@ -126,6 +139,20 @@ function ModelCard({
           {t("deploy")}
         </Button>
       </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="mt-2 w-full gap-1.5 text-destructive hover:bg-destructive/10"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(item);
+        }}
+      >
+        <Trash2 className="size-3.5" aria-hidden />
+        删除
+      </Button>
     </article>
   );
 }
@@ -143,6 +170,8 @@ export function ModelsPage() {
   const [servicesLoading, setServicesLoading] = useState(false);
   const [publishTarget, setPublishTarget] = useState<ModelFileItem | null>(null);
   const [credential, setCredential] = useState<DeploymentCredential | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ModelFileItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -206,6 +235,20 @@ export function ModelsPage() {
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
       setError(e instanceof Error ? e.message : t("downloadLinkFailed"));
+    }
+  }
+
+  async function handleDelete(item: ModelFileItem) {
+    setDeleting(true);
+    try {
+      await deleteModel(item.id);
+      toast.success(`已删除模型「${item.filename}」`);
+      setDeleteTarget(null);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("deleteFailed"));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -322,6 +365,7 @@ export function ModelsPage() {
                       item={item}
                       onDownload={(id) => { void handleDownload(id); }}
                       onDeploy={setPublishTarget}
+                      onDelete={setDeleteTarget}
                     />
                   ))}
                 </div>
@@ -332,12 +376,17 @@ export function ModelsPage() {
       ) : tab === "openSource" ? (
         <OpenSourceModelsSection showHeading={false} />
       ) : (
-        <DeploymentServicesPanel
-          services={services}
-          loading={servicesLoading}
-          onRefresh={refreshServices}
-          onCredential={setCredential}
-        />
+        <>
+          <DeploymentServicesPanel
+            services={services}
+            loading={servicesLoading}
+            onRefresh={refreshServices}
+            onCredential={setCredential}
+          />
+          <div className="mt-6">
+            <DeployCloudPanel />
+          </div>
+        </>
       )}
       <PublishDeploymentDialog
         key={publishTarget?.id ?? "closed"}
@@ -353,6 +402,30 @@ export function ModelsPage() {
         credential={credential}
         onOpenChange={(open) => { if (!open) setCredential(null); }}
       />
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除模型</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除模型「{deleteTarget?.filename ?? ""}」吗？此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) void handleDelete(deleteTarget);
+              }}
+            >
+              {deleting ? "正在删除…" : "删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
   );
 }

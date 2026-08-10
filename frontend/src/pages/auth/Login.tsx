@@ -315,7 +315,7 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-14 w-full rounded-xl border-2 border-[var(--outline-variant)] bg-transparent px-4 text-base text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary"
+        className="h-14 w-full rounded-[var(--radius-full)] border-2 border-[var(--outline-variant)] bg-transparent px-4 text-base text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary"
       />
     </div>
   );

@@ -467,7 +467,9 @@
     "unstarAria": "取消收藏",
     "deleteConfirm": "确定删除工作流「{{name}}」？",
     "deleted": "工作流已删除",
-    "deleteFailed": "删除失败"
+    "deleteFailed": "删除失败",
+    "validateSuccess": "工作流「{{name}}」校验通过",
+    "validateFailed": "工作流校验失败"
   },
   "discardChanges": {
     "title": "放弃未保存的更改？",

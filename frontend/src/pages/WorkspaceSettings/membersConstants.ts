@@ -19,5 +19,3 @@ export function inviteRoleLabel(value: InviteRole): string {
   const found = INVITE_ROLES.find((r) => r.value === value);
   return found ? i18n.t(`workspace:${found.labelKey}`) : i18n.t("workspace:roleAdmin");
 }
-
-export const settingsPageClass = "w-full p-6 pb-10 md:px-8";
