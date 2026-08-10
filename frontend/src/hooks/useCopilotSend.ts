@@ -10,6 +10,12 @@ import type { CopilotSessionDetail } from "@/types/api";
 
 const EMPTY_SESSION_OPTIONS: WaveAgentSessionCreate = {};
 
+export type AgentStreamEvent = {
+  id: string;
+  type: string;
+  data: Record<string, unknown>;
+};
+
 function streamString(value: unknown, fallback: string): string {
   return typeof value === "string" || typeof value === "number"
     ? String(value)
@@ -45,7 +51,10 @@ export function useCopilotSend(
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [streamLog, setStreamLog] = useState<string[]>([]);
+  const [streamEvents, setStreamEvents] = useState<AgentStreamEvent[]>([]);
   const [streamText, setStreamText] = useState("");
+  const streamTextBufferRef = useRef("");
+  const streamTextFrameRef = useRef<number | null>(null);
   const [loadingSession, setLoadingSession] = useState(!!initialSessionId);
   const abortRef = useRef<(() => void) | null>(null);
   const requestIdRef = useRef(0);
@@ -54,8 +63,47 @@ export function useCopilotSend(
     requestIdRef.current += 1;
     abortRef.current?.();
     abortRef.current = null;
+    if (streamTextFrameRef.current !== null) {
+      window.cancelAnimationFrame(streamTextFrameRef.current);
+      streamTextFrameRef.current = null;
+    }
     setBusy(false);
   }, []);
+
+  const resetStream = useCallback(() => {
+    if (streamTextFrameRef.current !== null) {
+      window.cancelAnimationFrame(streamTextFrameRef.current);
+      streamTextFrameRef.current = null;
+    }
+    streamTextBufferRef.current = "";
+    setStreamLog([]);
+    setStreamEvents([]);
+    setStreamText("");
+  }, []);
+
+  const appendStreamText = useCallback((token: string) => {
+    streamTextBufferRef.current += token;
+    if (streamTextFrameRef.current !== null) return;
+    streamTextFrameRef.current = window.requestAnimationFrame(() => {
+      streamTextFrameRef.current = null;
+      setStreamText(streamTextBufferRef.current);
+    });
+  }, []);
+
+  const appendStreamEvent = useCallback(
+    (type: string, data: Record<string, unknown>) => {
+      setStreamEvents((previous) => [
+        ...previous,
+        {
+          id: `${type}-${Date.now()}-${previous.length}`,
+          type,
+          data,
+        },
+      ]);
+      setStreamLog((previous) => [...previous, streamEventLabel(type, data)]);
+    },
+    [],
+  );
 
   useEffect(() => cancel, [cancel]);
 
@@ -121,8 +169,7 @@ export function useCopilotSend(
       if (!trimmed) return null;
       setError(undefined);
       setBusy(true);
-      setStreamLog([]);
-      setStreamText("");
+      resetStream();
       const requestId = ++requestIdRef.current;
       const isCurrent = () => requestIdRef.current === requestId;
       try {
@@ -138,9 +185,7 @@ export function useCopilotSend(
               (type, data) => {
                 if (!isCurrent()) return;
                 if (type === "token") {
-                  setStreamText(
-                    (prev) => prev + streamString(data.token, ""),
-                  );
+                  appendStreamText(streamString(data.token, ""));
                 } else if (type === "reasoning") {
                   setStreamLog((prev) => [
                     ...prev,
@@ -155,10 +200,7 @@ export function useCopilotSend(
                     "error",
                   ].includes(type)
                 ) {
-                  setStreamLog((prev) => [
-                    ...prev,
-                    streamEventLabel(type, data),
-                  ]);
+                  appendStreamEvent(type, data);
                 }
               },
               () => {
@@ -189,7 +231,7 @@ export function useCopilotSend(
         if (isCurrent()) setBusy(false);
       }
     },
-    [appendUserMessage, ensureSession, refresh],
+    [appendStreamEvent, appendStreamText, appendUserMessage, ensureSession, refresh, resetStream],
   );
 
   /** Create session with goal, send first message, return session id (for Home → Copilot handoff). */
@@ -199,8 +241,7 @@ export function useCopilotSend(
       if (!trimmed) return null;
       setError(undefined);
       setBusy(true);
-      setStreamLog([]);
-      setStreamText("");
+      resetStream();
       const requestId = ++requestIdRef.current;
       const isCurrent = () => requestIdRef.current === requestId;
       try {
@@ -214,7 +255,7 @@ export function useCopilotSend(
             (type, data) => {
               if (!isCurrent()) return;
               if (type === "token") {
-                setStreamText((prev) => prev + streamString(data.token, ""));
+                appendStreamText(streamString(data.token, ""));
               } else if (type === "reasoning") {
                 setStreamLog((prev) => [
                   ...prev,
@@ -229,10 +270,7 @@ export function useCopilotSend(
                   "error",
                 ].includes(type)
               ) {
-                setStreamLog((prev) => [
-                  ...prev,
-                  streamEventLabel(type, data),
-                ]);
+                appendStreamEvent(type, data);
               }
             },
             () => {
@@ -256,7 +294,7 @@ export function useCopilotSend(
         if (isCurrent()) setBusy(false);
       }
     },
-    [sessionOptions],
+    [appendStreamEvent, appendStreamText, resetStream, sessionOptions],
   );
 
   return {
@@ -266,6 +304,7 @@ export function useCopilotSend(
     error,
     setError,
     streamLog,
+    streamEvents,
     streamText,
     setStreamLog,
     loadingSession,

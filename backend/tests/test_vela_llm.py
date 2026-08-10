@@ -143,6 +143,36 @@ def test_llm_client_sends_only_selected_provider_credential(
     assert "must-not-leak" not in str(captured)
 
 
+def test_skill_router_prompt_requires_clarification_for_ambiguous_goals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict = {}
+
+    def fake_post(url, *, headers, json, timeout):
+        captured.update({"url": url, "headers": headers, "json": json})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"skill":null}'}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    config = resolve_llm_config(
+        provider="deepseek",
+        settings=_settings(vela_deepseek_api_key="deepseek-only"),
+    )
+    selected = VelaLlmClient(config).select_skill(
+        "我想做一个视觉项目",
+        [],
+    )
+
+    assert selected is None
+    system_prompt = captured["json"]["messages"][0]["content"]
+    assert "Require high confidence" in system_prompt
+    assert "I want to make a vision project" in system_prompt
+    assert "Select wave-build-workflow only" in system_prompt
+
+
 def test_llm_status_is_configuration_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.config import get_settings
 
