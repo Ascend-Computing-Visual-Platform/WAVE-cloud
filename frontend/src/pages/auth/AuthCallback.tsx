@@ -62,10 +62,10 @@ export function AuthCallbackPage() {
   }, [navigate, params, provider]);
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-center bg-zinc-950 p-6 text-zinc-200">
+    <div className="flex min-h-full flex-col items-center justify-center bg-background p-6 text-foreground">
       <p className="text-sm">{msg}</p>
-      <p className="mt-4 max-w-md text-center text-xs text-zinc-500">
-        开发环境可在后端开启 <code className="text-zinc-300">HUAWEI_IAM_DEMO</code>，或使用登录页的「IAM 演示登录」跳过 OIDC。
+      <p className="mt-4 max-w-md text-center text-xs text-muted-foreground">
+        开发环境可在后端开启 <code className="text-foreground">HUAWEI_IAM_DEMO</code>，或使用登录页的「IAM 演示登录」跳过 OIDC。
       </p>
     </div>
   );

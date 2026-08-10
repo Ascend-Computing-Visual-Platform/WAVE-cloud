@@ -40,6 +40,7 @@ export function WorkspaceSettingsLayout() {
       plan: "planBillingDesc",
       usage: "usageDesc",
       "audit-logs": "auditLogsDesc",
+      logs: "logsDesc",
       members: "membersDesc",
       api: "apiKeysDesc",
       datasources: "datasourcesDesc",

@@ -11,27 +11,26 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import {
+  cardClass,
+  cardHoverClass,
+  dangerZoneCardClass,
+  dangerZoneHeadingClass,
+  destructiveOutlineButtonClass,
+  emptyStateClass,
+  iconFrameClass,
+  sectionTitleClass,
+  statusBadgeClass,
+} from "@/lib/m3Classes";
 
 const STATUS_META: Record<
   AccountDeletionRequestItem["status"],
   { key: string; className: string }
 > = {
-  pending: {
-    key: "deleteRequestStatusPending",
-    className: "bg-amber-500/15 text-amber-400",
-  },
-  processing: {
-    key: "deleteRequestStatusProcessing",
-    className: "bg-blue-500/15 text-blue-400",
-  },
-  completed: {
-    key: "deleteRequestStatusCompleted",
-    className: "bg-emerald-500/15 text-emerald-400",
-  },
-  cancelled: {
-    key: "deleteRequestStatusCancelled",
-    className: "bg-[var(--surface-container-high)] text-muted-foreground",
-  },
+  pending: { key: "deleteRequestStatusPending", className: statusBadgeClass("amber") },
+  processing: { key: "deleteRequestStatusProcessing", className: statusBadgeClass("blue") },
+  completed: { key: "deleteRequestStatusCompleted", className: statusBadgeClass("emerald") },
+  cancelled: { key: "deleteRequestStatusCancelled", className: statusBadgeClass("neutral") },
 };
 
 function formatDate(value: string | null): string {
@@ -52,7 +51,7 @@ function EmptyState({ icon, title, hint, action }: {
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-10 text-center">
+    <div className={cn(emptyStateClass, "py-10")}>
       <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
         <i className={`far ${icon} text-xl text-primary/60`} aria-hidden />
       </span>
@@ -135,13 +134,13 @@ export function AccountDeletionRequestSection() {
   return (
     <>
       <section className="mt-8 flex flex-col gap-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-destructive">
+        <h3 className={dangerZoneHeadingClass}>
           {t("deleteRequestTitle")}
         </h3>
 
-        <div className="flex flex-col gap-4 rounded-xl border-2 border-destructive/20 bg-destructive/5 p-5 sm:gap-6">
+        <div className={cn(dangerZoneCardClass, "sm:gap-6")}>
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold text-foreground">{t("deleteRequestTitle")}</h2>
+            <h2 className={sectionTitleClass}>{t("deleteRequestTitle")}</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("deleteRequestDesc")}</p>
           </div>
 
@@ -149,9 +148,9 @@ export function AccountDeletionRequestSection() {
           {loading ? (
             <div className="h-32 animate-pulse rounded-xl bg-[var(--surface-container)]" />
           ) : request ? (
-            <article className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]">
+            <article className={cn(cardClass, cardHoverClass, "flex flex-col gap-3")}>
               <div className="flex flex-wrap items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+                <span className={iconFrameClass("destructive", "md")}>
                   <i className="far fa-user-slash text-base" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -160,10 +159,7 @@ export function AccountDeletionRequestSection() {
                       {request.request_number}
                     </h3>
                     <span
-                      className={cn(
-                        "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                        STATUS_META[request.status].className,
-                      )}
+                      className={STATUS_META[request.status].className}
                     >
                       {t(STATUS_META[request.status].key)}
                     </span>
@@ -187,7 +183,7 @@ export function AccountDeletionRequestSection() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className={destructiveOutlineButtonClass}
                     disabled={cancelling}
                     onClick={() => void handleCancel()}
                   >

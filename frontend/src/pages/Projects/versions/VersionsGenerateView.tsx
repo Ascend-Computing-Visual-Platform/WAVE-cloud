@@ -10,6 +10,7 @@ import { ScrollAreaFill, ScrollAreaX } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { cardClass, iconFrameClass, sectionTitleClass } from "@/lib/m3Classes";
 import { createProjectVersion } from "@/api/versions";
 import type { ProjectVersionItem, JobItem } from "@/types/api";
 import { apiErrorMessage } from "@/api/client";
@@ -342,7 +343,7 @@ export function VersionsGenerateView({
                         <div
                           key={ver.id}
                           className={cn(
-                            "cursor-pointer rounded-lg px-3 py-2.5 transition-colors",
+                            "cursor-pointer rounded-[var(--radius-md)] px-3 py-2.5 transition-colors",
                             selected
                               ? "bg-[var(--surface-container-high)]"
                               : "hover:bg-[var(--state-hover)]",
@@ -390,22 +391,30 @@ export function VersionsGenerateView({
           <div className="min-w-0 flex-1">
             {showWizard ? (
               <div className="flex flex-col gap-5">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold">{t("versionsPage.createNewVersion")}</h2>
-                  <Badge variant="secondary" className="gap-1.5">
-                    <i className="far fa-coins" aria-hidden />
-                    {t("versionsPage.usesCredits")}
-                  </Badge>
+                <div className={cn(cardClass, "flex flex-col gap-4")}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className={iconFrameClass("accent", "md")}>
+                        <i className="far fa-wand-magic-sparkles text-base" aria-hidden />
+                      </span>
+                      <h2 className={sectionTitleClass}>{t("versionsPage.createNewVersion")}</h2>
+                    </div>
+                    <Badge variant="secondary" className="gap-1.5">
+                      <i className="far fa-coins" aria-hidden />
+                      {t("versionsPage.usesCredits")}
+                    </Badge>
+                  </div>
+                  <InputField
+                    id="versionName"
+                    label={t("versionsPage.versionNameLabel")}
+                    value={versionName}
+                    maxLength={50}
+                    placeholder={defaultVersionName()}
+                    fieldClassName="gap-0"
+                    labelClassName="mb-1.5"
+                    onChange={(e) => setVersionName(e.target.value)}
+                  />
                 </div>
-                <InputField
-                  id="versionName"
-                  label={t("versionsPage.versionNameLabel")}
-                  value={versionName}
-                  maxLength={50}
-                  placeholder={defaultVersionName()}
-                  fieldClassName="max-w-lg"
-                  onChange={(e) => setVersionName(e.target.value)}
-                />
 
                 <VersionWizardSection
                   step="images"

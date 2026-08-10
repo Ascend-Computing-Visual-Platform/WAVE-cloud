@@ -11,15 +11,17 @@ type WorkspaceApiRow = {
   name?: string;
   plan?: string;
   member_count?: number;
+  description?: string | null;
 };
 
-function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceSummary {
+function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceDetail {
   return {
     id: String(row.id),
     name: row.display_name ?? row.name ?? row.slug,
     slug: row.slug,
     plan: row.plan ?? "Free",
     member_count: row.member_count ?? 0,
+    description: row.description ?? null,
   };
 }
 
