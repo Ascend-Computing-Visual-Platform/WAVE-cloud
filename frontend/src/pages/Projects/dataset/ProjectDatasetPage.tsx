@@ -40,6 +40,7 @@ export function ProjectDatasetPage() {
           images={dataset.images}
           uploadHref={uploadHref}
           projectSlug={projectSlug}
+          projectId={resolvedProject.id}
         />
     </main>
   );

@@ -39,7 +39,7 @@ export type DeploymentInferenceResult = {
   output_shape: number[];
 };
 
-type DeployKey = {
+export type DeployKey = {
   id: string;
   service_id?: string | null;
   label: string;
@@ -182,6 +182,18 @@ export async function createModelArtsJobContract(req: ModelArtsTrainingRequest =
 
 export async function getSwrImageMetadata(params?: { repository?: string; tag?: string }) {
   return unwrapApi(api.get("/deploy/cloud/swr/images", { params }));
+}
+
+export async function verifySwrImageTag(params: {
+  repository: string;
+  tag?: string;
+}) {
+  return unwrapApi(
+    api.post("/deploy/cloud/swr/images/verify", {
+      repository: params.repository,
+      tag: params.tag ?? "latest",
+    }),
+  );
 }
 
 export type FunctionGraphTriggerRequest = {

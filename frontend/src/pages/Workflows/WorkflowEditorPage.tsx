@@ -174,7 +174,7 @@ export function WorkflowEditorPage() {
           <Link
             to="/home"
             aria-label={t("home")}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
           >
             <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
           </Link>
@@ -182,7 +182,7 @@ export function WorkflowEditorPage() {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="rounded-lg"
+            className="rounded-full"
             aria-label={t("newChat")}
             onClick={handleNewChat}
           >
@@ -221,7 +221,7 @@ export function WorkflowEditorPage() {
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="rounded-lg"
+              className="rounded-full"
               aria-label={t("chatHistory")}
               onClick={handleConversationHistory}
             >

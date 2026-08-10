@@ -12,6 +12,7 @@ export function WorkflowCardContextMenu({
   onStar,
   onPin,
   onDuplicate,
+  onValidate,
 }: {
   href: string;
   workflowName: string;
@@ -19,6 +20,7 @@ export function WorkflowCardContextMenu({
   onStar?: () => void;
   onPin?: () => void;
   onDuplicate?: () => void;
+  onValidate?: () => void | Promise<void>;
 }) {
   const navigate = useNavigate();
 
@@ -47,6 +49,13 @@ export function WorkflowCardContextMenu({
           icon: "fa-folder",
           label: "移动工作流",
           onClick: () => toast.info("移动工作流 - 功能开发中"),
+        },
+        {
+          icon: "fa-circle-check",
+          label: "校验工作流",
+          onClick: () => {
+            void onValidate?.();
+          },
         },
         { type: "divider" },
         {
