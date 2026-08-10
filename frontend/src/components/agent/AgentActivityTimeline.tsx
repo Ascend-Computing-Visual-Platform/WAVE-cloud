@@ -116,8 +116,8 @@ function StatusIcon({ status }: { status: ActivityStatus }) {
         "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px]",
         status === "completed" && "bg-primary/10 text-primary",
         status === "running" && "bg-primary/10 text-primary",
-        status === "waiting" && "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-        status === "failed" && "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300",
+        status === "waiting" && "bg-amber-500/15 text-amber-400",
+        status === "failed" && "bg-destructive/10 text-destructive",
       )}
       aria-hidden
     >
@@ -197,7 +197,7 @@ export function AgentActivityTimeline({
       ) : null}
 
       {degradedReason ? (
-        <div className="mt-3 rounded-[var(--radius-md)] bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] px-3 py-2 text-xs leading-5 text-[var(--warning-banner-fg)]">
           降级模式：{degradedReason}
         </div>
       ) : null}

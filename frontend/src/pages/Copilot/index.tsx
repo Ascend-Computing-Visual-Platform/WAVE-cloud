@@ -10,8 +10,9 @@ import {
 import { listProjects } from "@/api/projects";
 import { listWorkspaces } from "@/api/workspaces";
 import { AgentChatLayout } from "@/components/agent/AgentChatLayout";
-import { findLatestWorkflowArtifact } from "@/components/agent/agentChatUtils";
 import { M3Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import {
   getActiveWorkspaceId,
   setActiveWorkspaceId,
@@ -81,10 +82,6 @@ export function CopilotPage() {
     (session?.workspace_id
       ? workspaces.find((item) => Number(item.id) === session.workspace_id)?.slug
       : undefined) ?? workspaceSlug;
-  const workflowArtifact = useMemo(
-    () => findLatestWorkflowArtifact(session),
-    [session],
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -257,25 +254,26 @@ export function CopilotPage() {
 
   const contextLocked = Boolean(session);
   const header = (
-    <div className="z-10 flex shrink-0 flex-col gap-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur md:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-sm font-semibold text-foreground">WAVE Agent</h1>
-          <p className="text-xs text-muted-foreground">
-            {session?.selected_skill
-              ? `当前 Skill：${session.selected_skill}`
-              : "共享 Skills、Tool Gateway 与服务端审批"}
-          </p>
+    <div className="z-10 flex shrink-0 flex-col gap-3 border-b border-[var(--divider)] bg-background/95 px-4 py-3 backdrop-blur md:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h1 className="text-base font-semibold text-foreground">WAVE Agent</h1>
+          {session?.selected_skill ? (
+            <span className={statusBadgeClass("primary")}>{session.selected_skill}</span>
+          ) : (
+            <span className={statusBadgeClass("neutral")}>共享 Skills · Tool Gateway · 服务端审批</span>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/workspace-settings/api#mcp-connect"
-            className="inline-flex h-8 items-center rounded-md border border-primary/30 bg-primary/5 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
+            <i className="far fa-plug text-xs" aria-hidden />
             MCP 接入
           </Link>
           {llmStatus && !displayedProviderStatus?.configured && (
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <span className={statusBadgeClass("amber")}>
               降级模式 ·{" "}
               {displayedProviderStatus?.reason ??
                 llmStatus.reason ??
@@ -284,17 +282,16 @@ export function CopilotPage() {
           )}
           {displayedProviderStatus?.configured && (
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-blue-500/15 px-2.5 py-1 text-xs text-blue-400">
-                已配置 · 连通性未测试
-              </span>
-              <button
+              <span className={statusBadgeClass("blue")}>已配置 · 连通性未测试</span>
+              <Button
                 type="button"
-                className="rounded-md border border-input px-2.5 py-1 text-xs text-foreground disabled:opacity-50"
+                variant="outline"
+                size="sm"
                 disabled={contextLocked || llmTestBusy || !displayedModel}
                 onClick={() => void testConnection()}
               >
                 {llmTestBusy ? "测试中…" : "测试真实连通"}
-              </button>
+              </Button>
               {llmTestMessage && (
                 <span className="text-xs text-muted-foreground">{llmTestMessage}</span>
               )}
@@ -302,9 +299,9 @@ export function CopilotPage() {
           )}
         </div>
       </div>
-      <div className={workflowArtifact ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 md:grid-cols-4"}>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">工作区</span>
+          <span className="text-xs font-medium text-muted-foreground">工作区</span>
           <M3Select
             aria-label="WAVE Agent 工作区"
             value={displayedWorkspaceSlug}
@@ -315,7 +312,7 @@ export function CopilotPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">项目</span>
+          <span className="text-xs font-medium text-muted-foreground">项目</span>
           <M3Select
             aria-label="WAVE Agent 项目"
             value={displayedProjectSlug}
@@ -326,7 +323,7 @@ export function CopilotPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">系统模型</span>
+          <span className="text-xs font-medium text-muted-foreground">系统模型</span>
           <M3Select
             aria-label="WAVE Agent 模型厂商"
             value={displayedProvider}
@@ -346,7 +343,7 @@ export function CopilotPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">模型版本</span>
+          <span className="text-xs font-medium text-muted-foreground">模型版本</span>
           <M3Select
             aria-label="WAVE Agent 模型版本"
             value={displayedModel}

@@ -211,7 +211,7 @@ export function AgentChatMessages({
           )}
 
           {oneTimeSecret && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+            <div className="rounded-[var(--radius-md)] border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-4 text-sm text-[var(--warning-banner-fg)]">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">一次性部署 API Key</p>
