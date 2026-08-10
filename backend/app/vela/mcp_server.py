@@ -8,6 +8,7 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 
 from app.config import get_settings
 from app.database import SessionLocal
@@ -18,6 +19,32 @@ from app.services.agent_gateway import (
 )
 from app.services.agent_tokens import AgentTokenError, authenticate_agent_token
 from app.vela.feature import is_vela_enabled
+
+
+_READ_ONLY_CLOSED = ToolAnnotations(
+    readOnlyHint=True,
+    destructiveHint=False,
+    idempotentHint=True,
+    openWorldHint=False,
+)
+_READ_ONLY_EXTERNAL = ToolAnnotations(
+    readOnlyHint=True,
+    destructiveHint=False,
+    idempotentHint=True,
+    openWorldHint=True,
+)
+_SAFE_WRITE_CLOSED = ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=False,
+    idempotentHint=False,
+    openWorldHint=False,
+)
+_SAFE_WRITE_EXTERNAL = ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=False,
+    idempotentHint=False,
+    openWorldHint=True,
+)
 
 
 class WaveAgentTokenVerifier(TokenVerifier):
@@ -96,41 +123,57 @@ def _invoke(tool_name: str, **arguments):
         db.close()
 
 
-@_tool_template.tool(description="List projects visible in the token-bound workspace.")
+@_tool_template.tool(
+    description="List projects visible in the token-bound workspace.",
+    annotations=_READ_ONLY_CLOSED,
+)
 def projects_list(include_archived: bool = False) -> dict:
     return _invoke("projects_list", include_archived=include_archived)
 
 
-@_tool_template.tool(description="Get one visible project by numeric ID or slug.")
+@_tool_template.tool(
+    description="Get one visible project by numeric ID or slug.",
+    annotations=_READ_ONLY_CLOSED,
+)
 def projects_get(project_id: str) -> dict:
     return _invoke("projects_get", project_id=project_id)
 
 
 @_tool_template.tool(
-    description="Summarize live project, dataset, version, training, model, and deployment state."
+    description="Summarize live project, dataset, version, training, model, and deployment state.",
+    annotations=_READ_ONLY_EXTERNAL,
 )
 def project_overview(project_id: str) -> dict:
     return _invoke("project_overview", project_id=project_id)
 
 
 @_tool_template.tool(
-    description="List visible datasets, optionally within one project."
+    description="List visible datasets, optionally within one project.",
+    annotations=_READ_ONLY_CLOSED,
 )
 def datasets_list(project_id: str | None = None) -> dict:
     return _invoke("datasets_list", project_id=project_id)
 
 
-@_tool_template.tool(description="Get one visible dataset.")
+@_tool_template.tool(
+    description="Get one visible dataset.", annotations=_READ_ONLY_CLOSED
+)
 def datasets_get(dataset_id: str) -> dict:
     return _invoke("datasets_get", dataset_id=dataset_id)
 
 
-@_tool_template.tool(description="Compute a bounded, evidence-backed dataset audit.")
+@_tool_template.tool(
+    description="Compute a bounded, evidence-backed dataset audit.",
+    annotations=_READ_ONLY_CLOSED,
+)
 def dataset_audit(dataset_id: str) -> dict:
     return _invoke("dataset_audit", dataset_id=dataset_id)
 
 
-@_tool_template.tool(description="List immutable dataset versions for a project.")
+@_tool_template.tool(
+    description="List immutable dataset versions for a project.",
+    annotations=_READ_ONLY_CLOSED,
+)
 def versions_list(project_id: str) -> dict:
     return _invoke("versions_list", project_id=project_id)
 
@@ -139,7 +182,8 @@ def versions_list(project_id: str) -> dict:
     description=(
         "Prepare a Tier 2 YOLO training proposal. This never approves or creates "
         "a job/compute session by itself."
-    )
+    ),
+    annotations=_SAFE_WRITE_EXTERNAL,
 )
 def training_prepare(
     project_id: str,
@@ -173,25 +217,33 @@ def training_prepare(
 
 
 @_tool_template.tool(
-    description="Get bounded WAVE and provider status for one training job."
+    description="Get bounded WAVE and provider status for one training job.",
+    annotations=_READ_ONLY_EXTERNAL,
 )
 def training_status(job_id: str) -> dict:
     return _invoke("training_status", job_id=job_id)
 
 
 @_tool_template.tool(
-    description="Get a bounded training log tail; never returns an unbounded log."
+    description="Get a bounded training log tail; never returns an unbounded log.",
+    annotations=_READ_ONLY_EXTERNAL,
 )
 def training_logs(job_id: str, max_chars: int = 4000) -> dict:
     return _invoke("training_logs", job_id=job_id, max_chars=max_chars)
 
 
-@_tool_template.tool(description="List model files owned by the token user.")
+@_tool_template.tool(
+    description="List model files owned by the token user.",
+    annotations=_READ_ONLY_CLOSED,
+)
 def models_list() -> dict:
     return _invoke("models_list")
 
 
-@_tool_template.tool(description="Get one model file and its ONNX readiness.")
+@_tool_template.tool(
+    description="Get one model file and its ONNX readiness.",
+    annotations=_READ_ONLY_CLOSED,
+)
 def models_get(model_id: str) -> dict:
     return _invoke("models_get", model_id=model_id)
 
@@ -200,7 +252,8 @@ def models_get(model_id: str) -> dict:
     description=(
         "Create a Tier 1 editable Workflow draft from a validated registered-block "
         "spec after an explicit user request. This does not run the workflow."
-    )
+    ),
+    annotations=_SAFE_WRITE_CLOSED,
 )
 def workflow_create(spec: dict, name: str | None = None) -> dict:
     return _invoke("workflow_create", spec=spec, name=name)
@@ -210,7 +263,8 @@ def workflow_create(spec: dict, name: str | None = None) -> dict:
     description=(
         "Prepare a Tier 2 persistent ONNX Runtime CPU service proposal. This "
         "never approves or creates the service by itself."
-    )
+    ),
+    annotations=_SAFE_WRITE_EXTERNAL,
 )
 def deployment_prepare(
     model_id: str,
@@ -227,7 +281,10 @@ def deployment_prepare(
     )
 
 
-@_tool_template.tool(description="Get one persisted ONNX service status.")
+@_tool_template.tool(
+    description="Get one persisted ONNX service status.",
+    annotations=_READ_ONLY_EXTERNAL,
+)
 def deployment_status(service_id: str) -> dict:
     return _invoke("deployment_status", service_id=service_id)
 
@@ -235,7 +292,8 @@ def deployment_status(service_id: str) -> dict:
 @_tool_template.tool(
     description=(
         "Inspect a proposal. No MCP tool can approve, reject, or execute a proposal."
-    )
+    ),
+    annotations=_READ_ONLY_CLOSED,
 )
 def proposals_get(proposal_id: str) -> dict:
     return _invoke("proposals_get", proposal_id=proposal_id)

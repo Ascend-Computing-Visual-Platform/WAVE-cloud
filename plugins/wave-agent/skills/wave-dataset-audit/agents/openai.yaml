@@ -1,0 +1,4 @@
+interface:
+  display_name: "WAVE Dataset Audit"
+  short_description: "Audit dataset labels, splits, quality, and leakage"
+  default_prompt: "Use $wave-dataset-audit to inspect my WAVE dataset quality."

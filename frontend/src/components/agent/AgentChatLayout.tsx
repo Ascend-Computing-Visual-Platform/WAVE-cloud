@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { CopilotSessionDetail } from "@/types/api";
@@ -6,10 +6,25 @@ import { AgentChatComposer } from "./AgentChatComposer";
 import { AgentChatHistory } from "./AgentChatHistory";
 import { Button } from "@/components/ui/button";
 import { AgentChatMessages } from "./AgentChatMessages";
+import { AgentWorkflowPanel } from "./AgentWorkflowPanel";
+import { findLatestWorkflowArtifact } from "./agentChatUtils";
+import type { AgentStreamEvent } from "@/hooks/useCopilotSend";
+
+function WaveAgentIcon() {
+  return (
+    <img
+      src="/wave-app-icon.png"
+      alt=""
+      aria-hidden
+      className="h-7 w-7 rounded-md object-cover"
+    />
+  );
+}
 
 export function AgentChatLayout({
   session,
   streamLog,
+  streamEvents = [],
   streamText,
   busy,
   error,
@@ -30,6 +45,7 @@ export function AgentChatLayout({
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
+  streamEvents?: AgentStreamEvent[];
   streamText: string;
   busy: boolean;
   error?: string;
@@ -51,6 +67,10 @@ export function AgentChatLayout({
   const navigate = useNavigate();
   const [historyOpen, setHistoryOpen] = useState(false);
   const { t } = useTranslation("agent");
+  const workflowArtifact = useMemo(
+    () => findLatestWorkflowArtifact(session),
+    [session],
+  );
 
   const waitingApproval = !!session?.pending_action;
 
@@ -95,11 +115,11 @@ export function AgentChatLayout({
           </Button>
       </header>
 
-      <div className="flex min-h-0 flex-1 w-full flex-col md:flex-row">
+      <div className="flex min-h-0 w-full flex-1 flex-col md:flex-row">
         {/* 桌面窄侧栏 */}
         <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
           <Link to="/home" aria-label={t("home.ariaLabel")} className="mb-4 shrink-0">
-            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
+            <WaveAgentIcon />
           </Link>
           <div className="flex flex-1 flex-col items-center justify-between gap-4 py-2">
             <div className="flex flex-col items-center gap-4">
@@ -130,39 +150,52 @@ export function AgentChatLayout({
           </div>
         </div>
 
-        <section className="relative flex min-h-0 flex-1 flex-col bg-background">
-          {header}
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <AgentChatMessages
-              session={session}
-              streamLog={streamLog}
-              streamText={streamText}
-              busy={busy}
-              error={error}
-              onApprove={onApprove}
-              onReject={onReject}
-              onAnswer={onAnswer}
-              approveBusy={approveBusy}
-              oneTimeSecret={oneTimeSecret}
-              onDismissSecret={onDismissSecret}
-            />
-            <AgentChatComposer
-              value={input}
-              onChange={onInputChange}
-              onSend={onSend}
-              onStop={busy ? onStop : undefined}
-              busy={busy}
-              disabled={waitingApproval}
-              messageCount={session?.messages.length ?? 0}
-              totalChars={
-                session?.messages.reduce(
-                  (n, m) => n + (m.content?.text?.toString().length ?? 0),
-                  0,
-                ) ?? 0
-              }
-            />
-          </div>
-        </section>
+        <main className="flex min-h-0 min-w-0 flex-1">
+          <section
+            className={workflowArtifact
+              ? "relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:w-[520px] md:flex-none xl:w-[640px] 2xl:w-[680px]"
+              : "relative flex min-h-0 min-w-0 flex-1 flex-col bg-background"}
+          >
+            {header}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <AgentChatMessages
+                session={session}
+                streamLog={streamLog}
+                streamEvents={streamEvents}
+                streamText={streamText}
+                busy={busy}
+                error={error}
+                onApprove={onApprove}
+                onReject={onReject}
+                onAnswer={onAnswer}
+                approveBusy={approveBusy}
+                oneTimeSecret={oneTimeSecret}
+                onDismissSecret={onDismissSecret}
+              />
+              <AgentChatComposer
+                value={input}
+                onChange={onInputChange}
+                onSend={onSend}
+                onStop={busy ? onStop : undefined}
+                busy={busy}
+                disabled={waitingApproval}
+                messageCount={session?.messages.length ?? 0}
+                totalChars={
+                  session?.messages.reduce(
+                    (n, m) => n + (m.content?.text?.toString().length ?? 0),
+                    0,
+                  ) ?? 0
+                }
+              />
+            </div>
+          </section>
+
+          {workflowArtifact ? (
+            <div className="hidden min-h-0 min-w-0 flex-1 border-l border-border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-3 motion-safe:duration-500 md:flex">
+              <AgentWorkflowPanel artifact={workflowArtifact} />
+            </div>
+          ) : null}
+        </main>
       </div>
 
       {/* 移动端底栏 */}
@@ -172,7 +205,7 @@ export function AgentChatLayout({
           aria-label={t("home.ariaLabel")}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
         >
-          <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
+          <WaveAgentIcon />
         </Link>
         <button
           type="button"

@@ -6,7 +6,7 @@ import remarkBreaks from "remark-breaks";
 import { cn } from "@/lib/utils";
 
 const markdownClass =
-  "agent-markdown min-w-0 max-w-full overflow-hidden [overflow-wrap:anywhere] [&_*]:max-w-full [&_*]:[overflow-wrap:anywhere] [&_a]:break-words [&_code]:!whitespace-pre-wrap [&_code]:break-words [&_pre]:max-w-full [&_pre]:!whitespace-pre-wrap [&_pre]:overflow-x-hidden [&_p]:my-0 [&_p+p]:mt-2";
+  "agent-markdown min-w-0 max-w-full overflow-hidden [overflow-wrap:anywhere] [&_*]:max-w-full [&_*]:[overflow-wrap:anywhere] [&_a]:break-words [&_code]:!whitespace-pre-wrap [&_code]:break-words [&_pre]:max-w-full [&_pre]:!whitespace-pre-wrap [&_pre]:overflow-x-hidden [&_p]:my-0 [&_p]:leading-[1.85] [&_p+p]:mt-3 [&_li]:leading-[1.8] [&_li+li]:mt-1.5 [&_ul]:my-3 [&_ol]:my-3 [&_h1]:mb-3 [&_h1]:mt-5 [&_h2]:mb-3 [&_h2]:mt-5 [&_h3]:mb-2 [&_h3]:mt-4";
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);

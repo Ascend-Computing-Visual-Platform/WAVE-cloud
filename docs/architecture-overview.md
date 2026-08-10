@@ -14,7 +14,7 @@
 | `backend/app/tasks/` | Training Agent 与云任务同步 worker |
 | `backend/app/vela/` | WAVE Agent Skill 选择、LLM、策略和 MCP 协议 |
 | `backend/app/services/agent_gateway.py` | 内置 Agent 与外部 MCP 共用的固定工具网关 |
-| `plugins/wave-agent/` | Codex/Claude/MCP 插件和 Skills 唯一内容源 |
+| `plugins/wave-agent/` | Codex/Claude/MCP 插件与 Skills 发布源；后端保留经校验的运行时镜像 |
 | `tools/wave_train.py` | 本地 YOLO runner |
 | `tools/wave_executor.py` | 未挂载的历史通用命令 POC |
 
@@ -79,7 +79,9 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  Builtin[/agent] --> Runtime[Skill Runtime]
+  Builtin[/agent] --> Router[Conversation Router]
+  Router --> Chat[Contextual LLM Chat]
+  Router --> Runtime[Skill Runtime]
   External[Codex/Claude/MCP] --> MCP[/api/v1/mcp]
   Runtime --> Gateway[AgentToolGateway]
   MCP --> Gateway
