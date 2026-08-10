@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ReactFlowProvider } from "@xyflow/react";
+import { Button } from "@/components/ui/button";
 import { useTrainCanvasStore } from "@/stores/trainCanvasStore";
 import { cn } from "@/lib/utils";
 import type { PipelineVersion } from "@/types/trainPipeline";
@@ -78,21 +79,23 @@ export function PipelineCards() {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
-              className="rounded-full px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              variant="ghost"
+              size="sm"
               onClick={() => setEditingName(null)}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-interactive-hover)] transition-colors"
+              variant="default"
+              size="sm"
               onClick={handleEditorSave}
             >
               <i className="far fa-floppy-disk text-xs" aria-hidden />
               Save &amp; Close
-            </button>
+            </Button>
           </div>
         </div>
         <div className="flex-1 min-h-0">
@@ -112,14 +115,15 @@ export function PipelineCards() {
           <i className="fa-solid fa-diagram-project text-primary" />
           Training Architectures
         </h2>
-        <button
+        <Button
           type="button"
-          className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-interactive-hover)] transition-colors"
+          variant="default"
+          size="sm"
           onClick={handleNew}
         >
           <i className="far fa-plus text-xs" aria-hidden />
           New Architecture
-        </button>
+        </Button>
       </div>
 
       {grouped.length === 0 ? (
@@ -170,7 +174,7 @@ function PipelineCard({
       type="button"
       className={cn(
         "group flex flex-col rounded-xl border border-[var(--outline-variant)] bg-background p-4 text-left",
-        "hover:border-primary/30 hover:shadow-sm transition-all",
+        "hover:border-primary/30 transition-all",
       )}
       onClick={onEdit}
     >

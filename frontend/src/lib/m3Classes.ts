@@ -6,19 +6,13 @@ import { cn } from "@/lib/utils";
 export const m3 = {
   outline: "border-[var(--outline-variant)]",
   card: "overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
-  panel:
-    "rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
   surfaceHigh: "bg-[var(--surface-container-high)]",
-  surfaceHighest: "bg-[var(--surface-container-highest)]",
-  titleLg: "text-2xl font-semibold tracking-tight text-foreground",
   titleMd: "text-2xl font-semibold tracking-tight text-foreground",
   titleSm: "text-lg font-medium text-foreground",
   /** 表单字段标签（M3 Title Small） */
   fieldLabel: "text-sm font-medium text-foreground",
   label: "text-xs font-medium uppercase tracking-wide text-muted-foreground",
   body: "mt-1 max-w-2xl text-sm text-muted-foreground",
-  bodyEmphasis: "text-sm text-foreground leading-relaxed",
-  link: "font-medium text-primary underline-offset-4 transition-colors hover:text-primary/90 hover:underline",
 } as const;
 
 /** M3 按钮交互态（悬停 / 聚焦 / 禁用），各 variant 共用。 */
@@ -83,6 +77,82 @@ export const m3ButtonVariants = cva(
 
 export type M3ButtonVariantProps = VariantProps<typeof m3ButtonVariants>;
 
+/**
+ * 全局状态徽章（status badge）— 对应 docs/ui.md §8。
+ * 基础壳：`rounded-full px-2.5 py-0.5 text-[11px] font-medium`。
+ * `tone` 为可选着色，未传则仅为基础壳（颜色由调用方叠加）。
+ */
+export type M3StatusTone =
+  | "primary"
+  | "neutral"
+  | "amber"
+  | "blue"
+  | "emerald"
+  | "destructive";
+
+export const statusBadgeBaseClass =
+  "inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium";
+
+export function statusBadgeClass(tone: M3StatusTone = "neutral"): string {
+  const tones: Record<M3StatusTone, string> = {
+    primary: "bg-primary/10 text-primary",
+    neutral: "bg-[var(--surface-container-high)] text-muted-foreground",
+    amber: "bg-amber-500/15 text-amber-400",
+    blue: "bg-blue-500/15 text-blue-400",
+    emerald: "bg-emerald-500/15 text-emerald-400",
+    destructive: "bg-destructive/10 text-destructive",
+  };
+  return cn(statusBadgeBaseClass, tones[tone]);
+}
+
+/** 全局图标框（icon frame / icon tile）— 对应 docs/ui.md §2.3 */
+export function iconFrameClass(
+  variant: "accent" | "neutral" | "destructive" = "neutral",
+  size: "sm" | "md" | "lg" = "md",
+): string {
+  const sizes = { sm: "size-8", md: "size-10", lg: "size-12" } as const;
+  const tones = {
+    accent: "bg-primary/10 text-primary",
+    neutral: "bg-[var(--surface-container-high)]",
+    destructive: "bg-destructive/10 text-destructive",
+  } as const;
+  return cn(
+    "flex shrink-0 items-center justify-center rounded-full",
+    sizes[size],
+    tones[variant],
+  );
+}
+
+/** 全局空状态容器（对应 docs/ui.md §2.5） */
+export const emptyStateClass = cn(
+  "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-12 text-center",
+);
+
+/** 全局危险区（Danger Zone）卡片 — 对应 docs/ui.md §2.7 */
+export const dangerZoneCardClass = cn(
+  "flex flex-col gap-4 rounded-xl border-2 border-destructive/20 bg-destructive/5 p-5",
+);
+
+/** 全局危险区小节标签 */
+export const dangerZoneHeadingClass =
+  "text-xs font-semibold uppercase tracking-wide text-destructive";
+
+/** 区块标题（对应 docs/ui.md §2.2） */
+export const sectionTitleClass = "text-base font-semibold text-foreground";
+
+/** 危险描边按钮（outline destructive），对应 docs/ui.md §2.8 */
+export const destructiveOutlineButtonClass =
+  "gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive";
+
+/** 卡片配方（带 padding），对应 docs/ui.md §2.3 */
+export const cardClass = cn(
+  "rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none",
+);
+
+/** 卡片悬浮态（hover 边框加深） */
+export const cardHoverClass = "transition-colors hover:border-white/[0.12]";
+
+
 /** Outlined 工具栏按钮（如「以图搜图」）— 纯 className 复用 */
 export const m3ButtonOutlinedClassName = m3ButtonVariants({
   variant: "outlined",
@@ -92,13 +162,12 @@ export const m3ButtonOutlinedClassName = m3ButtonVariants({
 
 /**
  * Outlined 控件壳层（Select 触发器、Outlined 按钮共用）。
- * Select 在此基础上追加 `justify-between`、`min-w-*` 等。
+ * 与 `m3ButtonOutlinedClassName` 相同，保留为语义化别名。
  */
 export const m3ButtonControlShellClassName = m3ButtonOutlinedClassName;
 
 export {
   inputClassName as m3InputClassName,
-  inputClassName as m3OutlinedInputClassName,
 } from "@/components/ui/input/inputVariants";
 
 /** 工具栏控件壳层样式（输入框等） */

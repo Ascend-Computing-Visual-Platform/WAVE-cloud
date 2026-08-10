@@ -22,7 +22,7 @@ export function TrainCanvasToolbar({
 }) {
   return (
     <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
-      <div className="flex items-center gap-1.5 rounded-full bg-[var(--surface-container)] border border-[var(--outline-variant)] px-2 py-1.5 shadow-sm">
+      <div className="flex items-center gap-1.5 rounded-full bg-[var(--surface-container)] border border-[var(--outline-variant)] px-2 py-1.5 shadow-none">
         <span className="text-xs font-medium text-foreground max-w-[120px] truncate">
           {pipelineName}
         </span>
@@ -33,7 +33,7 @@ export function TrainCanvasToolbar({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-1 rounded-full bg-[var(--surface-container)] border border-[var(--outline-variant)] px-1 py-1 shadow-sm">
+      <div className="flex items-center gap-1 rounded-full bg-[var(--surface-container)] border border-[var(--outline-variant)] px-1 py-1 shadow-none">
         <button
           type="button"
           className={cn(

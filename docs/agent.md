@@ -6,7 +6,9 @@ WAVE 面向用户只有一个产品 Agent。代码包名 `vela` 是内部实现�
 
 ```mermaid
 flowchart LR
-  Builtin[WAVE /agent] --> Runtime[Skill Runtime]
+  Builtin[WAVE /agent] --> Router[Conversation Router]
+  Router --> Chat[Contextual LLM Chat]
+  Router --> Runtime[Skill Runtime]
   External[Codex / Claude / MCP] --> MCP[/api/v1/mcp]
   Runtime --> Gateway[AgentToolGateway]
   MCP --> Gateway
@@ -14,7 +16,8 @@ flowchart LR
   Policy --> Services[Application Services]
 ```
 
-- Skills 唯一内容源：`plugins/wave-agent/skills/*/SKILL.md`。
+- Skills 发布源：`plugins/wave-agent/skills/*/SKILL.md`；后端镜像位于
+  `backend/app/plugins/wave-agent/skills`，插件校验要求两边逐文件一致。
 - 内置路线：`backend/app/vela/runtime.py`。
 - 外部路线：Streamable HTTP MCP + 工作区绑定 PAT。
 - 两条路线最终只调用 `backend/app/services/agent_gateway.py`，不直接访问数据库或通用执行器。
@@ -30,7 +33,11 @@ flowchart LR
 | `wave-monitor-training` | 分别读取 WAVE 与 Provider 状态，按需返回有界日志 tail |
 | `wave-publish-onnx` | 只接受当前项目可访问且能由生产 CPU ONNX Runtime 实际加载的模型，生成 Tier 2 proposal |
 
-显式 `$skill-name` 优先；其次使用已配置 LLM 选择；LLM 不可用时仅做有限、确定的中英文匹配。无法唯一匹配时返回可用列表，不猜测写操作。
+显式 `$skill-name` 优先；其次由已配置 LLM 仅在高置信度下选择 Skill。
+问候、通用计算机视觉问题、能力咨询和目标不明确的请求进入带最近会话上下文的
+自然对话；目标不明确时先提出一个有用的澄清问题，不要求用户记忆 Skill 名称。
+自然对话不会调用工具，也不会声称已经读取或修改项目。LLM 不可用时返回友好的
+确定性说明；明确的平台请求仍可使用有限的中英文规则降级路由。
 
 ## 固定工具面
 
@@ -43,6 +50,8 @@ flowchart LR
 - 审批查询：`proposals_get`
 
 没有 proposal 批准、Shell、任意 Python、Docker、通用 Executor 或密钥读取工具。列表、日志和审计输出均有限长并递归脱敏。
+只读工具通过 MCP 标准 annotations 标记为只读、幂等、非破坏；创建草稿或
+proposal 的工具明确标记为写操作，客户端仍可据此要求确认。
 
 ## API、PAT 与 LLM
 

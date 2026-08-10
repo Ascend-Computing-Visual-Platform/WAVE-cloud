@@ -5,6 +5,7 @@ import { ImageUp, LoaderCircle, Rocket } from "lucide-react";
 import { toast } from "sonner";
 
 import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
+import { detectImage, type DetectResult } from "@/api/detect";
 import {
   runDatasetImageInference,
   runInference,
@@ -115,6 +116,8 @@ export function ProjectTestPage() {
   const [activeSampleUrl, setActiveSampleUrl] = useState("");
   const [inference, setInference] = useState<ModelInferenceResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [detectResult, setDetectResult] = useState<DetectResult | null>(null);
+  const [detectRunning, setDetectRunning] = useState(false);
 
   const samples = useMemo(
     () =>
@@ -270,6 +273,35 @@ export function ProjectTestPage() {
     }
   }
 
+  async function handleDetect() {
+    let file: File | null = selectedFile;
+    if (!file && activeSampleUrl) {
+      try {
+        const response = await fetch(activeSampleUrl);
+        if (response.ok) {
+          const blob = await response.blob();
+          file = new File([blob], "detect-image.jpg", { type: blob.type });
+        }
+      } catch {
+        file = null;
+      }
+    }
+    if (!file) {
+      toast.error("请先选择或上传一张测试图片");
+      return;
+    }
+    setDetectRunning(true);
+    try {
+      const result = await detectImage(file);
+      setDetectResult(result);
+      toast.success(result.stub ? "快速检测完成（模拟结果）" : "快速检测完成");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "快速检测失败"));
+    } finally {
+      setDetectRunning(false);
+    }
+  }
+
   if (projectLoading || !projectSlug) {
     return (
       <div className="flex h-full items-center justify-center p-8">
@@ -328,7 +360,7 @@ export function ProjectTestPage() {
             </p>
           </div>
 
-          <section className="rounded-2xl bg-[var(--surface-container)] px-6 py-5">
+          <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] px-6 py-5 shadow-none">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted-foreground">模型</p>
@@ -427,7 +459,7 @@ export function ProjectTestPage() {
             </section>
 
             <aside className="flex flex-col gap-4">
-              <section className="rounded-2xl bg-[var(--surface-container)] p-5">
+              <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
                 <label className="flex justify-between text-xs">
                   <span className="text-muted-foreground">置信度阈值</span>
                   <span className="font-mono">{confidence}%</span>
@@ -448,9 +480,19 @@ export function ProjectTestPage() {
                   {running ? <LoaderCircle className="size-4 animate-spin" /> : <ImageUp className="size-4" />}
                   {running ? "测试中" : "运行模型测试"}
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2 w-full gap-1.5"
+                  disabled={!displayedImage || detectRunning}
+                  onClick={() => void handleDetect()}
+                >
+                  {detectRunning ? <LoaderCircle className="size-4 animate-spin" /> : <Rocket className="size-4" />}
+                  {detectRunning ? "检测中…" : "快速检测（无需模型）"}
+                </Button>
               </section>
 
-              <section className="flex min-h-48 flex-1 flex-col rounded-2xl bg-[var(--surface-container)] p-5">
+              <section className="flex min-h-48 flex-1 flex-col rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
                 <h3 className="mb-3 text-sm font-semibold">真实输出</h3>
                 <ScrollAreaFill className="min-h-0 flex-1 rounded-xl bg-[var(--surface-container-high)]">
                   <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[11px]">
@@ -465,6 +507,29 @@ export function ProjectTestPage() {
                     )}
                   </pre>
                 </ScrollAreaFill>
+                {detectResult ? (
+                  <div className="mt-3 flex flex-col gap-1.5">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      快速检测 · {detectResult.filename}
+                      {detectResult.stub ? " · 模拟" : ""}
+                    </p>
+                    {detectResult.detections.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">未检测到目标</p>
+                    ) : (
+                      detectResult.detections.map((d, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between rounded-md bg-[var(--surface-container-high)] px-3 py-1.5 text-xs"
+                        >
+                          <span className="font-medium text-foreground">{d.label}</span>
+                          <span className="font-mono text-muted-foreground">
+                            {Math.round(d.confidence * 100)}%
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : null}
                 {inference ? (
                   <p className="mt-2 text-xs text-muted-foreground">
                     推理耗时 {inference.latency_ms} ms · {inference.runtime}
@@ -475,7 +540,7 @@ export function ProjectTestPage() {
           </div>
 
           {jobResult?.artifacts.length ? (
-            <section className="rounded-2xl border border-[var(--outline-variant)] p-5">
+            <section className="rounded-xl border border-[var(--outline-variant)] p-5 shadow-none">
               <h2 className="text-sm font-medium">训练产物</h2>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {jobResult.artifacts.map((artifact) => (

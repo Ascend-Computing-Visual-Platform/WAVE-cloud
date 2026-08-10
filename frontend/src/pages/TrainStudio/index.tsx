@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import {
   createComputeSession,
@@ -20,7 +21,17 @@ import {
   validateTaskSpec,
   validateTrainingDataset,
   checkSshConnectivity,
+  listAutoDLInstances,
+  powerOnAutoDLInstance,
+  powerOffAutoDLInstance,
+  releaseAutoDLInstance,
+  listBillingLedger,
+  grantMockBalanceIdempotent,
+  type AutoDLInstance,
+  type BillingLedgerEntry,
 } from "@/api/trainStudio";
+import { createCodeArtsBinding, listCodeArtsRepos } from "@/api/train";
+import type { CodeArtsRepoItem } from "@/types/api";
 import {
   getJob,
   getTrainingAgentStatus,
@@ -151,6 +162,22 @@ export function TrainStudioPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // ---- AutoDL 实例 + 账单流水 ----
+  const [autoDLInstances, setAutoDLInstances] = useState<AutoDLInstance[]>([]);
+  const [autoDLInstancesLoading, setAutoDLInstancesLoading] = useState(false);
+  const [billingLedger, setBillingLedger] = useState<BillingLedgerEntry[]>([]);
+  const [billingLedgerLoading, setBillingLedgerLoading] = useState(false);
+  const [mockGrantAmount, setMockGrantAmount] = useState("10");
+  const [mockGranting, setMockGranting] = useState(false);
+  const autodlBusyRef = useRef<string | null>(null);
+
+  // ---- CodeArts 代码仓库 ----
+  const [codeArtsRepos, setCodeArtsRepos] = useState<CodeArtsRepoItem[]>([]);
+  const [codeArtsLoading, setCodeArtsLoading] = useState(false);
+  const [codeArtsRepoUrl, setCodeArtsRepoUrl] = useState("");
+  const [codeArtsRepoBranch, setCodeArtsRepoBranch] = useState("");
+  const [codeArtsBinding, setCodeArtsBinding] = useState(false);
 
   // ---- cloud job polling ----
   const [pollingActive, setPollingActive] = useState(false);
@@ -316,6 +343,16 @@ export function TrainStudioPanel({
         setError(apiErrorMessage(err));
       }
     })();
+  }, []);
+
+  useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
+    void refreshAutoDLInstances();
+    void refreshBillingLedger();
+  }, []);
+
+  useEffect(() => {
+    void refreshCodeArtsRepos();
   }, []);
 
   useEffect(() => {
@@ -606,6 +643,106 @@ export function TrainStudioPanel({
       setError(apiErrorMessage(err));
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function refreshAutoDLInstances() {
+    setAutoDLInstancesLoading(true);
+    try {
+      const rows = await listAutoDLInstances();
+      setAutoDLInstances(rows);
+    } catch {
+      setAutoDLInstances([]);
+    } finally {
+      setAutoDLInstancesLoading(false);
+    }
+  }
+
+  async function refreshBillingLedger() {
+    setBillingLedgerLoading(true);
+    try {
+      const rows = await listBillingLedger(50);
+      setBillingLedger(rows);
+    } catch {
+      setBillingLedger([]);
+    } finally {
+      setBillingLedgerLoading(false);
+    }
+  }
+
+  async function handleAutoDLAction(instanceUuid: string, action: "power-on" | "power-off" | "release") {
+    if (autodlBusyRef.current) return;
+    autodlBusyRef.current = `${instanceUuid}:${action}`;
+    try {
+      if (action === "power-on") {
+        await powerOnAutoDLInstance(instanceUuid);
+        toast.success(t("autoDLPowerOnSuccess"));
+      } else if (action === "power-off") {
+        await powerOffAutoDLInstance(instanceUuid);
+        toast.success(t("autoDLPowerOffSuccess"));
+      } else {
+        await releaseAutoDLInstance(instanceUuid);
+        toast.success(t("autoDLReleaseSuccess"));
+      }
+      await refreshAutoDLInstances();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      autodlBusyRef.current = null;
+    }
+  }
+
+  async function handleMockGrant() {
+    setMockGranting(true);
+    try {
+      const amountCny = Number(mockGrantAmount);
+      if (!Number.isFinite(amountCny) || amountCny <= 0) {
+        toast.error(t("mockGrantInvalidAmount"));
+        return;
+      }
+      const key = `grant-${Date.now()}`;
+      await grantMockBalanceIdempotent(Math.round(amountCny * 100), key);
+      toast.success(t("mockGrantSuccess"));
+      await refreshBillingLedger();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setMockGranting(false);
+    }
+  }
+
+  async function refreshCodeArtsRepos() {
+    setCodeArtsLoading(true);
+    try {
+      setCodeArtsRepos(await listCodeArtsRepos());
+    } catch {
+      setCodeArtsRepos([]);
+    } finally {
+      setCodeArtsLoading(false);
+    }
+  }
+
+  async function handleCreateCodeArtsBinding() {
+    if (!codeArtsRepoUrl.trim()) {
+      toast.error("请输入代码仓库地址");
+      return;
+    }
+    setCodeArtsBinding(true);
+    try {
+      await createCodeArtsBinding({
+        name: codeArtsRepoUrl.split("/").pop() ?? "code-repo",
+        repo_url: codeArtsRepoUrl.trim(),
+        default_branch: codeArtsRepoBranch.trim() || undefined,
+        project_id: project?.projectSlug,
+      });
+      toast.success("代码仓库绑定成功");
+      setCodeArtsRepoUrl("");
+      setCodeArtsRepoBranch("");
+      await refreshCodeArtsRepos();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setCodeArtsBinding(false);
     }
   }
 
@@ -1038,6 +1175,76 @@ export function TrainStudioPanel({
                 </Field>
                 <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                   {renderDatasetCheck(datasetCheck, form.taskType, t)}
+                </div>
+              </div>
+            </Panel>
+
+            <Panel title={t("codeArtsRepos")} icon="fa-code-branch">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label={t("codeArtsRepoUrlLabel")} className="min-w-[240px] flex-1">
+                    <input
+                      type="text"
+                      value={codeArtsRepoUrl}
+                      onChange={(e) => setCodeArtsRepoUrl(e.target.value)}
+                      placeholder="https://git.example.com/org/repo.git"
+                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                    />
+                  </Field>
+                  <Field label={t("codeArtsRepoBranchLabel")} className="w-40">
+                    <input
+                      type="text"
+                      value={codeArtsRepoBranch}
+                      onChange={(e) => setCodeArtsRepoBranch(e.target.value)}
+                      placeholder="main"
+                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                    />
+                  </Field>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    disabled={codeArtsBinding}
+                    onClick={() => void handleCreateCodeArtsBinding()}
+                  >
+                    <i className="fa-solid fa-link text-xs" aria-hidden />
+                    {codeArtsBinding ? t("codeArtsBinding") : t("codeArtsBind")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void refreshCodeArtsRepos()}
+                    disabled={codeArtsLoading}
+                  >
+                    <RefreshCw className={cn("size-4", codeArtsLoading && "animate-spin")} aria-hidden />
+                    {t("refresh")}
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {codeArtsLoading ? (
+                    <div className="flex flex-col gap-2">
+                      <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                      <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                    </div>
+                  ) : codeArtsRepos.length === 0 ? (
+                    <p className="py-3 text-center text-sm text-muted-foreground">{t("codeArtsNoRepos")}</p>
+                  ) : (
+                    codeArtsRepos.map((repo) => (
+                      <div
+                        key={repo.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{repo.name}</p>
+                          <p className="truncate font-mono text-xs text-muted-foreground">{repo.repo_url}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                          {repo.default_branch}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </Panel>
@@ -1482,8 +1689,178 @@ export function TrainStudioPanel({
             </Panel>
           </section>
 
+          {!IS_WAVE_CLIENT && (
+            <Panel title={t("autoDLInstances")} icon="fa-server">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">{t("autoDLInstancesDesc")}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void refreshAutoDLInstances()}
+                  disabled={autoDLInstancesLoading}
+                >
+                  <RefreshCw className={cn("size-4", autoDLInstancesLoading && "animate-spin")} aria-hidden />
+                  {t("refresh")}
+                </Button>
+              </div>
+              {autoDLInstancesLoading ? (
+                <div className="flex flex-col gap-2">
+                  <div className="h-16 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                  <div className="h-16 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                </div>
+              ) : autoDLInstances.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">{t("autoDLNoInstances")}</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {autoDLInstances.map((inst) => {
+                    const busyKey = autodlBusyRef.current;
+                    const isBusy = busyKey?.startsWith(`${inst.uuid}:`);
+                    return (
+                      <div
+                        key={inst.uuid}
+                        className="flex flex-col gap-2 rounded-lg bg-[var(--surface-container-high)] p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {inst.name ?? inst.uuid}
+                            </span>
+                            {inst.status ? (
+                              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                {inst.status}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {[inst.region, inst.gpu_type ? `${inst.gpu_type}${inst.gpu_count ? ` ×${inst.gpu_count}` : ""}` : "", inst.charge_type].filter(Boolean).join(" · ") || inst.uuid}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {inst.status !== "running" && inst.status !== "on" ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={Boolean(isBusy)}
+                              onClick={() => void handleAutoDLAction(inst.uuid, "power-on")}
+                            >
+                              <i className="fa-solid fa-play text-xs" aria-hidden />
+                              {t("autoDLPowerOn")}
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={Boolean(isBusy)}
+                              onClick={() => void handleAutoDLAction(inst.uuid, "power-off")}
+                            >
+                              <i className="fa-solid fa-pause text-xs" aria-hidden />
+                              {t("autoDLPowerOff")}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={Boolean(isBusy)}
+                            onClick={() => void handleAutoDLAction(inst.uuid, "release")}
+                          >
+                            <i className="fa-solid fa-trash text-xs" aria-hidden />
+                            {t("autoDLRelease")}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Panel>
+          )}
+
+          {!IS_WAVE_CLIENT && (
+            <Panel title={t("billingLedger")} icon="fa-coins">
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                <div className="flex items-end gap-2">
+                  <Field label={t("mockGrantAmountLabel")} className="w-32">
+                    <input
+                      type="number"
+                      min={1}
+                      value={mockGrantAmount}
+                      onChange={(e) => setMockGrantAmount(e.target.value)}
+                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                    />
+                  </Field>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    disabled={mockGranting}
+                    onClick={() => void handleMockGrant()}
+                  >
+                    {mockGranting ? t("mockGranting") : t("mockGrant")}
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void refreshBillingLedger()}
+                  disabled={billingLedgerLoading}
+                >
+                  <RefreshCw className={cn("size-4", billingLedgerLoading && "animate-spin")} aria-hidden />
+                  {t("refresh")}
+                </Button>
+              </div>
+              {billingLedgerLoading ? (
+                <div className="flex flex-col gap-2">
+                  <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                  <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                </div>
+              ) : billingLedger.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">{t("billingLedgerEmpty")}</p>
+              ) : (
+                <div className="overflow-hidden rounded-lg border border-white/[0.06]">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--divider)] bg-[var(--surface-container-high)]">
+                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerType")}</th>
+                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerAmount")}</th>
+                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerBalance")}</th>
+                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerTime")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {billingLedger.slice(0, 8).map((entry) => (
+                        <tr key={entry.id} className="border-b border-[var(--divider)] last:border-0">
+                          <td className="px-3 py-2 text-muted-foreground">
+                            {entry.entry_type ?? entry.description ?? "-"}
+                            {entry.mock ? (
+                              <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">mock</span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-foreground">
+                            {entry.amount_cents != null ? formatCny(entry.amount_cents) : "-"}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-muted-foreground">
+                            {entry.balance_after_cents != null ? formatCny(entry.balance_after_cents) : "-"}
+                          </td>
+                          <td className="px-3 py-2 text-muted-foreground">
+                            {entry.created_at ? new Date(entry.created_at).toLocaleString("zh-CN") : "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          )}
+
           <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-            <DialogContent className="max-h-[90vh] !w-[70vw] !max-w-[70vw] overflow-x-hidden overflow-y-auto [&>*]:min-w-0">
+            <DialogContent className="max-h-[90vh] max-w-3xl overflow-x-hidden overflow-y-auto [&>*]:min-w-0 sm:max-w-3xl">
               <DialogHeader>
                 <DialogTitle>{t("trainingPreview")}</DialogTitle>
               </DialogHeader>
@@ -1615,7 +1992,7 @@ export function TrainStudioPanel({
                         <span className="text-foreground">{computeTraining.message ?? "--"}</span>
                       </div>
                       {computeTraining.logTail ? (
-                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-zinc-950 p-3 text-[11px] text-zinc-100">
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-[var(--surface-container-highest)] p-3 text-[11px] text-foreground">
                           {computeTraining.logTail}
                         </pre>
                       ) : null}
@@ -1759,7 +2136,7 @@ export function TrainStudioPanel({
             <Panel title={t("dryRunCommand")} icon="fa-terminal">
               {dryRun ? (
                 <div className="min-w-0 space-y-3">
-                  <pre className="max-h-72 max-w-full overflow-x-auto whitespace-pre rounded-md bg-zinc-950 p-3 text-xs text-zinc-100">
+                  <pre className="max-h-72 max-w-full overflow-x-auto whitespace-pre rounded-md bg-[var(--surface-container-highest)] p-3 text-xs text-foreground">
                     {dryRun.commands.join("\n\n")}
                   </pre>
                   {dryRun.required_profile_fields.length ? (
@@ -1817,7 +2194,7 @@ function Panel({
         <i className={`fa-solid ${icon} text-primary`} />
         {title}
       </h2>
-      <section className="rounded-2xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+      <section className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
         {children}
       </section>
     </div>

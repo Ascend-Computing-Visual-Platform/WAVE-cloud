@@ -44,6 +44,23 @@ from app.vela.skills import (
 
 logger = logging.getLogger(__name__)
 
+_GENERAL_CHAT_SYSTEM_PROMPT = """You are WAVE Agent, a conversational copilot for
+computer-vision projects. Respond directly and naturally to greetings, general
+questions, conceptual questions, and requests that need clarification.
+
+WAVE can help users understand projects, audit datasets, prepare YOLO training,
+monitor training, design editable Workflows, and prepare ONNX deployment. Those
+platform operations are routed separately through scoped Skills and tools.
+
+Rules for this conversational fallback:
+- Answer in the user's language and keep the response focused.
+- Ask one useful clarifying question when the user's goal is ambiguous.
+- Never claim that you inspected, changed, trained, deployed, or saved anything.
+- Never invent project state, tool results, job status, models, or deployment state.
+- Explain capabilities naturally; do not require the user to type a Skill name.
+- Do not expose secrets or repeat credentials from conversation history.
+"""
+
 
 @dataclass(frozen=True)
 class TurnResult:
@@ -103,6 +120,53 @@ def _message_history(db: Session, session_id: str) -> list[dict[str, Any]]:
             item["interaction"] = content["interaction"]
         history.append(item)
     return history
+
+
+def _general_chat_messages(
+    history: list[dict[str, Any]], prompt: str
+) -> list[dict[str, str]]:
+    """Build a bounded, redacted conversational context for the system LLM."""
+
+    bounded: list[dict[str, str]] = []
+    remaining_chars = 12_000
+    for item in reversed(history[-16:]):
+        role = str(item.get("role", ""))
+        if role not in {"user", "assistant"}:
+            continue
+        content = str(redact(item.get("content", ""))).strip()
+        if not content:
+            continue
+        content = content[-min(2_000, remaining_chars) :]
+        bounded.append({"role": role, "content": content})
+        remaining_chars -= len(content)
+        if remaining_chars <= 0:
+            break
+    bounded.reverse()
+    clean_prompt = str(redact(prompt)).strip()
+    if not bounded or bounded[-1] != {"role": "user", "content": clean_prompt}:
+        bounded.append({"role": "user", "content": clean_prompt[:2_000]})
+    return [{"role": "system", "content": _GENERAL_CHAT_SYSTEM_PROMPT}, *bounded]
+
+
+def _deterministic_general_reply(prompt: str) -> str:
+    normalized = prompt.strip().casefold()
+    if re.search(r"(^|\s)(hello|hi|hey)([!.！。\s]|$)", normalized) or any(
+        greeting in normalized for greeting in ("你好", "您好", "嗨")
+    ):
+        return (
+            "你好！我是 WAVE Agent。你可以直接和我讨论计算机视觉方案，也可以让我查看项目、"
+            "检查数据集、准备训练、查看训练进度、设计 Workflow 或准备 ONNX 部署。"
+        )
+    if any(term in normalized for term in ("你能做什么", "可以做什么", "help", "能力")):
+        return (
+            "我可以回答计算机视觉问题，并协助查看 WAVE 项目、审计数据集、准备和监控训练、"
+            "设计可编辑 Workflow，以及准备 ONNX 部署。涉及实际操作时，我会展示结果或"
+            "Proposal，并保留必要的人工确认。"
+        )
+    return (
+        "我理解你的问题。当前系统模型暂时无法生成完整回答；你可以继续说明目标，"
+        "例如想讨论视觉方案，还是查看项目、数据、训练、Workflow 或部署。"
+    )
 
 
 def _visible_workspaces(db: Session, user_id: int) -> list[Workspace]:
@@ -386,6 +450,28 @@ class WaveAgentRuntime:
         )
         return selected, degraded, llm_error or self.llm_unavailable_reason
 
+    def _general_chat(
+        self,
+        prompt: str,
+        history: list[dict[str, Any]],
+        degraded_reason: str | None,
+    ) -> tuple[str, bool, str | None]:
+        if self.llm_client is not None:
+            try:
+                reply = self.llm_client.complete(
+                    _general_chat_messages(history, prompt),
+                    temperature=0.2,
+                    max_tokens=800,
+                )
+                return reply, False, None
+            except Exception as exc:
+                degraded_reason = safe_error_message(exc)
+                logger.warning(
+                    "wave_agent_llm_general_chat_failed: %s",
+                    degraded_reason,
+                )
+        return _deterministic_general_reply(prompt), True, degraded_reason
+
     def run_turn(
         self,
         db: Session,
@@ -407,24 +493,25 @@ class WaveAgentRuntime:
             else:
                 selected, degraded, degraded_reason = self._select(clean_prompt)
             if selected is None:
-                text = (
-                    "我没有找到唯一匹配的 WAVE Skill。你可以明确使用 "
-                    "`$wave-build-workflow`、`$wave-project-overview`、"
-                    "`$wave-dataset-audit`、"
-                    "`$wave-train-yolo`、`$wave-monitor-training` 或 "
-                    "`$wave-publish-onnx`。"
+                text, degraded, degraded_reason = self._general_chat(
+                    clean_prompt,
+                    history,
+                    degraded_reason,
                 )
                 content = {
                     "text": text,
                     "skill": None,
+                    "mode": "chat",
                     "degraded_mode": degraded,
                     "degraded_reason": degraded_reason,
                     "tools": [],
                 }
                 _add_message(db, session.id, "assistant", content)
+                session.selected_skill = None
                 session.degraded_mode = degraded
                 session.status = "active"
                 db.commit()
+                events.append({"type": "assistant_message", "content": content})
                 return TurnResult("completed", None, degraded, events, content)
             selected_name = selected.name
             selected_degraded = degraded

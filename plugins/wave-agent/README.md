@@ -5,6 +5,8 @@ Code, Cursor-compatible MCP clients, and WAVE's built-in Agent.
 
 The plugin never stores credentials. It connects to the existing WAVE backend
 over Streamable HTTP MCP and uses a scoped, revocable WAVE Agent Token.
+Read-only tools publish standard MCP `readOnlyHint`/non-destructive annotations
+so clients such as Codex can distinguish inspection from proposal or draft writes.
 
 ## Local installation
 
@@ -31,6 +33,12 @@ After installation, validation must include an MCP `initialize`, `tools/list`,
 and one authenticated read-only call such as `projects_get`. Static manifest
 validation alone does not prove that a WAVE backend or token is reachable.
 
+Claude Code keeps its own tool permission boundary. Interactive sessions can
+approve the requested WAVE tool normally; non-interactive checks should allow
+only the exact read tool, for example
+`--permission-mode dontAsk --allowedTools mcp__plugin_wave-agent_wave__projects_list`.
+Do not use a global permission bypass for routine WAVE access.
+
 ## Skills
 
 - `$wave-build-workflow`
@@ -46,6 +54,10 @@ blocks. Generated custom blocks contain non-executable configuration
 placeholders. The read-only Skills call live WAVE services directly. Training
 and deployment Skills create proposals; only an authenticated user in the WAVE
 UI can approve them. External MCP clients have no approval tool.
+
+`plugins/wave-agent/skills` is the distributable source. The backend image keeps
+an embedded runtime mirror under `backend/app/plugins/wave-agent/skills`; plugin
+validation requires both trees to match byte-for-byte.
 
 Training preparation verifies the immutable version image snapshot and
 annotation readiness. ONNX publication verifies that the stored file can

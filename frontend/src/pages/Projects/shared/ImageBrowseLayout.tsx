@@ -213,11 +213,13 @@ export function ImageBrowseLayout({
       )}
 
       {/* 控制栏 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 md:px-6">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--divider)] px-4 py-3 md:px-6">
         <InputSlot className="h-9 min-w-0 flex-1 sm:max-w-sm">
+          <i className="far fa-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground" aria-hidden />
           <Input
             type="search"
             size="sm"
+            className="pl-9"
             placeholder={t("datasetPage.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => {
