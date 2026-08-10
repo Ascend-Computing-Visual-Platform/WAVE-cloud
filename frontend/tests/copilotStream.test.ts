@@ -1,9 +1,21 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { streamCopilotMessage } from "@/api/copilot";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { streamCopilotMessage as StreamCopilotMessageFn } from "@/api/copilot";
+
+// 根 .env 设置了 VITE_USE_MOCK=true（vitest envDir 指向仓库根），
+// 而本测试验证的是真实 SSE 解析分支。这里强制关闭 mock 并动态导入，
+// 确保 useMock 在模块加载时为 false。
+let streamCopilotMessage: typeof StreamCopilotMessageFn;
+
+beforeEach(async () => {
+  vi.stubEnv("VITE_USE_MOCK", "false");
+  const mod = await import("@/api/copilot");
+  streamCopilotMessage = mod.streamCopilotMessage;
+});
 
 describe("streamCopilotMessage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     localStorage.clear();
   });
 

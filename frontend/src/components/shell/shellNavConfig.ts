@@ -77,7 +77,7 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
     { to: "/workspace-settings/usage", labelKey: "wsCreditUsage", icon: "fa-coins" },
     { to: "/workspace-settings/audit-logs", labelKey: "wsAuditLogs", icon: "fa-clipboard-list" },
     { to: "/workspace-settings/logs", labelKey: "wsLogs", icon: "fa-file-lines" },
-    { to: "/workspace-settings/storage", labelKey: "wsStorage", icon: "fa-database" },
+    { to: "/workspace-settings/storage", labelKey: "wsStorage", icon: "fa-hard-drive" },
     { to: "/workspace-settings/members", labelKey: "wsTeamMembers", icon: "fa-users" },
     { to: "/workspace-settings/api", labelKey: "wsApiKeys", icon: "fa-key" },
     { to: "/workspace-settings/datasources", labelKey: "wsDatasources", icon: "fa-database" },
