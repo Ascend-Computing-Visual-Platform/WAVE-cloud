@@ -274,7 +274,7 @@ const mockCopilotSessionId = "copilot-mock-1";
 type MockCopilotMessage = {
   id: string;
   role: string;
-  content: { text?: string };
+  content: import("@/types/api").CopilotMessageItem["content"];
   created_at?: string;
 };
 
@@ -356,22 +356,37 @@ export async function mockCopilotMessage(
     content: { text: content },
     created_at: new Date().toISOString(),
   });
+  const createsWorkflow = /工作流|workflow/i.test(content);
   mockCopilotMessages.push({
     id: `m-a-${now}`,
     role: "assistant",
-    content: {
-      text: [
-        "已根据你的描述生成 Label Studio 模板：",
-        "```xml",
-        "<View>",
-        '  <Image name="image" value="$image"/>',
-        '  <PolygonLabels name="label" toName="image">',
-        '    <Label value="Class" background="blue"/>',
-        "  </PolygonLabels>",
-        "</View>",
-        "```",
-      ].join("\n"),
-    },
+    content: createsWorkflow
+      ? {
+          text: "安全帽监控工作流已经创建。你可以在右侧画布继续调整检测、过滤和告警步骤。",
+          skill: "wave-build-workflow",
+          tools: [{ name: "workflow_create", status: "succeeded" }],
+          resources: [
+            {
+              kind: "workflow",
+              id: "mock-safety-workflow",
+              label: "打开工作流草稿",
+              url: "/workflows/mock-safety-workflow",
+            },
+          ],
+        }
+      : {
+          text: [
+            "已根据你的描述生成 Label Studio 模板：",
+            "```xml",
+            "<View>",
+            '  <Image name="image" value="$image"/>',
+            '  <PolygonLabels name="label" toName="image">',
+            '    <Label value="Class" background="blue"/>',
+            "  </PolygonLabels>",
+            "</View>",
+            "```",
+          ].join("\n"),
+        },
     created_at: new Date().toISOString(),
   });
   return {

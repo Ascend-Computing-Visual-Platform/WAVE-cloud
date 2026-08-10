@@ -163,6 +163,39 @@ export function streamCopilotMessage(
   onDone: (completion?: "completed" | "aborted") => void,
   onError: (err: Error) => void,
 ): () => void {
+  if (isMockEnabled()) {
+    let aborted = false;
+    const timers: number[] = [];
+    const createsWorkflow = /工作流|workflow/i.test(content);
+    const later = (delay: number, callback: () => void) => {
+      timers.push(window.setTimeout(() => {
+        if (!aborted) callback();
+      }, delay));
+    };
+    if (createsWorkflow) {
+      later(80, () => onEvent("skill_selected", { skill: "wave-build-workflow" }));
+      later(180, () => onEvent("tool_started", { tool: "workflow_create" }));
+    }
+    later(320, () => {
+      void mockCopilotMessage(sessionId, content)
+        .then(() => {
+          if (aborted) return;
+          if (createsWorkflow) {
+            onEvent("tool_result", { tool: "workflow_create" });
+          }
+          onDone("completed");
+        })
+        .catch((error: unknown) => {
+          if (!aborted) onError(error instanceof Error ? error : new Error(String(error)));
+        });
+    });
+    return () => {
+      aborted = true;
+      timers.forEach((timer) => window.clearTimeout(timer));
+      onDone("aborted");
+    };
+  }
+
   const base = resolveApiBase();
   const token = localStorage.getItem("access_token");
   const controller = new AbortController();

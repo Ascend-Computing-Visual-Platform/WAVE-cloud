@@ -90,7 +90,8 @@ def test_mcp_initialize_list_and_real_read_call(client, db: Session) -> None:
 
     listed = _rpc(client, token, "tools/list", rpc_id=2)
     assert listed.status_code == 200, listed.text
-    names = {tool["name"] for tool in listed.json()["result"]["tools"]}
+    tools = listed.json()["result"]["tools"]
+    names = {tool["name"] for tool in tools}
     assert {
         "projects_list",
         "project_overview",
@@ -102,6 +103,23 @@ def test_mcp_initialize_list_and_real_read_call(client, db: Session) -> None:
     }.issubset(names)
     assert "proposal_approve" not in names
     assert not any("shell" in name or "executor" in name for name in names)
+    by_name = {tool["name"]: tool for tool in tools}
+    assert by_name["projects_list"]["annotations"] == {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    }
+    assert by_name["training_status"]["annotations"]["readOnlyHint"] is True
+    assert by_name["training_status"]["annotations"]["openWorldHint"] is True
+    assert by_name["workflow_create"]["annotations"] == {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": False,
+    }
+    assert by_name["training_prepare"]["annotations"]["readOnlyHint"] is False
+    assert by_name["training_prepare"]["annotations"]["destructiveHint"] is False
 
     called = _rpc(
         client,

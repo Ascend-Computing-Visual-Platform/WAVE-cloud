@@ -1,36 +1,40 @@
 ---
 name: wave-build-workflow
-description: Build a WAVE vision workflow DAG from blocks such as dataset loading, annotation filtering, YOLO detection, ONNX export, and deployment. Use for build workflow, create workflow, workflow diagram, vision workflow, 构建工作流, 创建工作流, 工作流, 流程图, 停留时长, or 车辆跟踪. Always creates an editable DAG proposal first; never deploys without human approval in WAVE.
+description: 针对视觉 AI 使用场景提出建议，在信息不足时给出结构化选择，并生成可编辑的 WAVE Workflow DAG 草稿。
 ---
 
-# wave-build-workflow
-
-Build a WAVE vision workflow DAG from existing blocks and validate it against the platform's block registry.
-
-## Inputs
-
-- `project_id` (str): WAVE project identifier.
-- `description` (str): Natural-language description of what the workflow should accomplish.
-- `blocks` (list[str], optional): Specific block IDs to include. When omitted, infer blocks from the description using the platform catalog.
-
-## Outputs
-
-- `dag_json`: Editable workflow DAG serialized as JSON.
-- `block_summary`: List of block IDs with their input/output contracts.
-- `validation_notes`: Warnings about missing connections, unsupported block combinations, or schema mismatches.
-- `next_steps`: Ordered next-step recommendations (annotate → train → export → deploy).
+# WAVE 场景化工作流
 
 ## Required context
 
-Resolve one accessible WAVE project with its block registry. If the project is not specified, ask the user to select one. The block catalog must be loaded so the agent can validate block IDs and their input/output contracts.
+- 用户的业务目标和期望输出。
+- 当前工作区，以及可选的项目、数据集和模型信息。
+- 只有会改变 DAG 结构的未知变量才是必需上下文。
+
+按以下顺序处理用户请求：
+
+1. 先读取当前项目可见的数据集、模型和 WAVE 已注册工作流块；不能虚构能力。
+2. 判断哪些未知信息会改变图结构。只询问最关键的一项，并为每个选项说明影响和推荐项。
+3. 给出与场景相关的采集、标注、指标、阈值、时延和隐私建议。
+4. 使用 `workflow_create` 生成完整、可编辑的 DAG 草稿，连接应来自真实输入依赖，独立分支可以并行。
+5. 明确列出仍需用户配置的模型、数据源、ROI、阈值和自定义处理器。
 
 ## Stop and ask
 
-Stop when the project is inaccessible, the block catalog cannot be loaded, or the description is too ambiguous to infer a valid DAG. Always present a Tier 2 proposal that lists each block, its contract, and any known gaps before creating the workflow. Never create or deploy a workflow without human approval in WAVE.
+- 输入类型会决定是否需要时序跟踪，而用户尚未说明。
+- 用户只说“创建工作流”，尚未说明检测、分类、分割或全流程任务。
+- 同一工作区存在多个候选资源且无法唯一匹配。
+
+## 安全与能力边界
+
+- 只使用编辑器已注册的块类型，步骤名必须唯一。
+- Agent 生成的自定义 Python 块只能是不可执行的配置占位符，不生成或运行任意代码。
+- 工作流草稿不等于已保存的生产版本，也不等于真实云训练、部署或 PPU 执行。
+- 真实训练和部署继续走 WAVE 服务端 proposal 与人工审批。
+- 静态图片没有时间维度；不能声称可计算同一目标的停留时长。
 
 ## Success criteria
 
-- The user confirms the DAG matches their intent.
-- All blocks exist in the platform registry (no unknown handlers).
-- Every required input port of each block is connected to a compatible output.
-- The workflow is saved and linked to the target project.
+- 回复包含针对场景的建议和仍需配置项。
+- 信息不足时返回带说明与推荐项的结构化选择。
+- 信息充分时创建经过白名单和依赖校验、可在画布编辑的 DAG 草稿。

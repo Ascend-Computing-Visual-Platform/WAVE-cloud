@@ -306,7 +306,17 @@ class VelaLlmClient:
                 {
                     "role": "system",
                     "content": (
-                        "Select at most one WAVE Skill. Return JSON only as "
+                        "Route the request to at most one WAVE Skill. Select a Skill "
+                        "only when the user clearly and specifically needs WAVE "
+                        "platform data or an operation. Require high confidence; a "
+                        "computer-vision topic alone is not a Skill request. Greetings, "
+                        "general questions, capability questions, unrelated conversation, "
+                        "and ambiguous goals must use null so the conversational Agent "
+                        "can answer or clarify naturally. In particular, requests like "
+                        "'I want to make a vision project' are ambiguous and must use "
+                        "null. Select wave-build-workflow only when the user explicitly "
+                        "asks for a Workflow, DAG, pipeline, or describes a multi-step "
+                        "vision flow to construct. Return JSON only as "
                         '{"skill":"name"} or {"skill":null}. Never invent a name.'
                     ),
                 },
