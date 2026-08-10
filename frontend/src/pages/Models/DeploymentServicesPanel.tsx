@@ -40,6 +40,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableHeader,
   TableRow,
@@ -145,9 +146,9 @@ export function DeploymentServicesPanel({
             尚未发布服务。请在“我的模型”中点击发布按钮。
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-[var(--outline-variant)]">
+          <TableContainer>
             <Table>
-              <TableHeader><TableRow>
+              <TableHeader><TableRow className="hover:bg-transparent">
                 <TableHead>服务</TableHead><TableHead>状态</TableHead><TableHead>调用地址</TableHead>
                 <TableHead>调用次数</TableHead><TableHead className="text-right">操作</TableHead>
               </TableRow></TableHeader>
@@ -170,7 +171,7 @@ export function DeploymentServicesPanel({
                 </TableRow>;
               })}</TableBody>
             </Table>
-          </div>
+          </TableContainer>
         )}
       </div>
 

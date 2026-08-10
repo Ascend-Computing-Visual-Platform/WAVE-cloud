@@ -72,6 +72,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   applyTemplate,
   AUTODL_IMAGE_ENVIRONMENTS,
@@ -1822,39 +1823,39 @@ export function TrainStudioPanel({
               ) : billingLedger.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted-foreground">{t("billingLedgerEmpty")}</p>
               ) : (
-                <div className="overflow-hidden rounded-lg border border-white/[0.06]">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-[var(--divider)] bg-[var(--surface-container-high)]">
-                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerType")}</th>
-                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerAmount")}</th>
-                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerBalance")}</th>
-                        <th className="px-3 py-2 text-left font-medium text-foreground">{t("billingLedgerTime")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                <TableContainer>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>{t("billingLedgerType")}</TableHead>
+                        <TableHead>{t("billingLedgerAmount")}</TableHead>
+                        <TableHead>{t("billingLedgerBalance")}</TableHead>
+                        <TableHead>{t("billingLedgerTime")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {billingLedger.slice(0, 8).map((entry) => (
-                        <tr key={entry.id} className="border-b border-[var(--divider)] last:border-0">
-                          <td className="px-3 py-2 text-muted-foreground">
+                        <TableRow key={entry.id}>
+                          <TableCell className="text-muted-foreground">
                             {entry.entry_type ?? entry.description ?? "-"}
                             {entry.mock ? (
                               <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">mock</span>
                             ) : null}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-foreground">
+                          </TableCell>
+                          <TableCell className="font-mono text-foreground">
                             {entry.amount_cents != null ? formatCny(entry.amount_cents) : "-"}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="font-mono text-muted-foreground">
                             {entry.balance_after_cents != null ? formatCny(entry.balance_after_cents) : "-"}
-                          </td>
-                          <td className="px-3 py-2 text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
                             {entry.created_at ? new Date(entry.created_at).toLocaleString("zh-CN") : "-"}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
               )}
             </Panel>
           )}

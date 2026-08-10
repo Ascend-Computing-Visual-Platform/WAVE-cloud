@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelFileItem } from "@/types/api";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
 
 export function MyModelsList({
@@ -59,8 +58,8 @@ export function MyModelsList({
   ], [t, onDownload]);
 
   return (
-    <Card padding={false} className="overflow-hidden bg-muted/30">
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-foreground">{t("uploadedWeights")}</p>
         <Button
           type="button"
@@ -83,6 +82,6 @@ export function MyModelsList({
         hideFooter
         localeText={{ noRowsLabel: loading ? tc("loading") : t("noWeights") }}
       />
-    </Card>
+    </div>
   );
 }

@@ -137,9 +137,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               action={<Button size="sm" asChild><Link to="/workflows">{t("overview.createWorkflow")}</Link></Button>}
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-              <DataGrid rows={workflows} columns={columns} getRowId={(r) => r.id} autoHeight hideFooter />
-            </div>
+            <DataGrid rows={workflows} columns={columns} getRowId={(r) => r.id} autoHeight hideFooter />
           )
         ) : (
           <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">

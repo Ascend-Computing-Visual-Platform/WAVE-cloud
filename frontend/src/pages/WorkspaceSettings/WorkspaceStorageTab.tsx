@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listResourceFiles, type ResourceFile } from "@/api/resourceFiles";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DataTable } from "@/components/ui/table";
 import { settingsPageClass } from "./planBillingConstants";
 
 const RESOURCE_TYPE_LABELS: Record<string, string> = {
@@ -69,47 +69,40 @@ export function WorkspaceStorageTab() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-[var(--divider)] bg-[var(--surface-container-high)]">
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">文件名</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">类型</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">大小</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">存储</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">上传时间</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <tr key={i} className="border-b border-[var(--divider)] last:border-0">
-                  <td colSpan={5} className="px-4 py-2"><Skeleton className="h-4 w-full" /></td>
-                </tr>
-              ))
-            ) : files.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                  暂无文件记录
-                </td>
-              </tr>
-            ) : (
-              files.map((f) => (
-                <tr key={f.id} className="border-b border-[var(--divider)] last:border-0">
-                  <td className="max-w-[280px] truncate px-4 py-2 font-medium text-foreground">
-                    <i className="far fa-file mr-2 text-muted-foreground" aria-hidden />
-                    {f.filename}
-                  </td>
-                  <td className="px-4 py-2"><TypeBadge type={f.resource_type} /></td>
-                  <td className="px-4 py-2 font-mono text-muted-foreground">{formatBytes(f.size_bytes)}</td>
-                  <td className="px-4 py-2 text-muted-foreground">{f.storage_backend ?? "-"}</td>
-                  <td className="px-4 py-2 text-muted-foreground">{formatDate(f.created_at)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={files}
+        columns={[
+          {
+            key: "filename",
+            header: "文件名",
+            render: (f) => (
+              <span className="flex items-center gap-2">
+                <i className="far fa-file text-muted-foreground" aria-hidden />
+                <span className="truncate">{f.filename}</span>
+              </span>
+            ),
+          },
+          { key: "resource_type", header: "类型", render: (f) => <TypeBadge type={f.resource_type} /> },
+          {
+            key: "size_bytes",
+            header: "大小",
+            render: (f) => <span className="font-mono text-muted-foreground">{formatBytes(f.size_bytes)}</span>,
+          },
+          {
+            key: "storage_backend",
+            header: "存储",
+            render: (f) => <span className="text-muted-foreground">{f.storage_backend ?? "-"}</span>,
+          },
+          {
+            key: "created_at",
+            header: "上传时间",
+            render: (f) => <span className="text-muted-foreground">{formatDate(f.created_at)}</span>,
+          },
+        ]}
+        getRowId={(f) => f.id}
+        loading={loading}
+        emptyTitle="暂无文件记录"
+      />
     </div>
   );
 }

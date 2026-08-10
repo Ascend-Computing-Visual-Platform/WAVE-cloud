@@ -266,15 +266,14 @@ export function TeamDetailPage() {
       </div>
 
       <h2 className="text-base font-semibold text-foreground mb-4">项目权限</h2>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <DataGrid
-          rows={perms}
-          columns={permColumns}
-          getRowId={(row) => row.project_slug}
-          autoHeight
-          hideFooter
-        />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+      <DataGrid
+        rows={perms}
+        columns={permColumns}
+        getRowId={(row) => row.project_slug}
+        autoHeight
+        hideFooter
+      />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
           <M3Select
             value={addProjectSlug || "_placeholder"}
             onValueChange={(v) => setAddProjectSlug(v === "_placeholder" ? "" : v)}
@@ -297,7 +296,6 @@ export function TeamDetailPage() {
             添加
           </Button>
         </div>
-      </div>
 
       <h2 className="mt-6 text-base font-semibold text-foreground mb-4">团队协作</h2>
       {collabLoading ? (

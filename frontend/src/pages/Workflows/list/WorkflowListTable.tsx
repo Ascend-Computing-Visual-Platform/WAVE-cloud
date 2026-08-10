@@ -56,7 +56,6 @@ export function WorkflowListTable({ workflows }: { workflows: WorkflowSummary[] 
         hideFooter
         rowHeight={40}
         columnHeaderHeight={44}
-        className="mm-table"
         onRowClick={({ row }) => {
           void navigate(`/workflows/${encodeURIComponent(row.url_slug)}`);
         }}
@@ -68,10 +67,10 @@ export function WorkflowListTable({ workflows }: { workflows: WorkflowSummary[] 
 export function WorkflowListTableSkeleton() {
   return (
     <div className="w-full pb-4">
-      <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--outline-variant)] bg-card">
-        <div className="h-11 bg-[var(--surface-container-high)]" />
+      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
+        <div className="h-11 border-b border-[var(--divider)] bg-[var(--surface-container-high)]" />
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-10 last:border-0" />
+          <div key={i} className="h-10 border-b border-[var(--divider)] last:border-0" />
         ))}
       </div>
     </div>
