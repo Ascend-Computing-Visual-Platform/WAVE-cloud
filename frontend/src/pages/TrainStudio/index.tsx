@@ -30,6 +30,8 @@ import {
   type AutoDLInstance,
   type BillingLedgerEntry,
 } from "@/api/trainStudio";
+import { createCodeArtsBinding, listCodeArtsRepos } from "@/api/train";
+import type { CodeArtsRepoItem } from "@/types/api";
 import {
   getJob,
   getTrainingAgentStatus,
@@ -169,6 +171,13 @@ export function TrainStudioPanel({
   const [mockGrantAmount, setMockGrantAmount] = useState("10");
   const [mockGranting, setMockGranting] = useState(false);
   const autodlBusyRef = useRef<string | null>(null);
+
+  // ---- CodeArts 代码仓库 ----
+  const [codeArtsRepos, setCodeArtsRepos] = useState<CodeArtsRepoItem[]>([]);
+  const [codeArtsLoading, setCodeArtsLoading] = useState(false);
+  const [codeArtsRepoUrl, setCodeArtsRepoUrl] = useState("");
+  const [codeArtsRepoBranch, setCodeArtsRepoBranch] = useState("");
+  const [codeArtsBinding, setCodeArtsBinding] = useState(false);
 
   // ---- cloud job polling ----
   const [pollingActive, setPollingActive] = useState(false);
@@ -340,6 +349,10 @@ export function TrainStudioPanel({
     if (IS_WAVE_CLIENT) return;
     void refreshAutoDLInstances();
     void refreshBillingLedger();
+  }, []);
+
+  useEffect(() => {
+    void refreshCodeArtsRepos();
   }, []);
 
   useEffect(() => {
@@ -695,6 +708,41 @@ export function TrainStudioPanel({
       toast.error(apiErrorMessage(err));
     } finally {
       setMockGranting(false);
+    }
+  }
+
+  async function refreshCodeArtsRepos() {
+    setCodeArtsLoading(true);
+    try {
+      setCodeArtsRepos(await listCodeArtsRepos());
+    } catch {
+      setCodeArtsRepos([]);
+    } finally {
+      setCodeArtsLoading(false);
+    }
+  }
+
+  async function handleCreateCodeArtsBinding() {
+    if (!codeArtsRepoUrl.trim()) {
+      toast.error("请输入代码仓库地址");
+      return;
+    }
+    setCodeArtsBinding(true);
+    try {
+      await createCodeArtsBinding({
+        name: codeArtsRepoUrl.split("/").pop() ?? "code-repo",
+        repo_url: codeArtsRepoUrl.trim(),
+        default_branch: codeArtsRepoBranch.trim() || undefined,
+        project_id: project?.projectSlug,
+      });
+      toast.success("代码仓库绑定成功");
+      setCodeArtsRepoUrl("");
+      setCodeArtsRepoBranch("");
+      await refreshCodeArtsRepos();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setCodeArtsBinding(false);
     }
   }
 
@@ -1127,6 +1175,76 @@ export function TrainStudioPanel({
                 </Field>
                 <div className="rounded-md border border-[var(--outline-variant)] bg-white/[0.02] p-3 text-sm">
                   {renderDatasetCheck(datasetCheck, form.taskType, t)}
+                </div>
+              </div>
+            </Panel>
+
+            <Panel title={t("codeArtsRepos")} icon="fa-code-branch">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label={t("codeArtsRepoUrlLabel")} className="min-w-[240px] flex-1">
+                    <input
+                      type="text"
+                      value={codeArtsRepoUrl}
+                      onChange={(e) => setCodeArtsRepoUrl(e.target.value)}
+                      placeholder="https://git.example.com/org/repo.git"
+                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                    />
+                  </Field>
+                  <Field label={t("codeArtsRepoBranchLabel")} className="w-40">
+                    <input
+                      type="text"
+                      value={codeArtsRepoBranch}
+                      onChange={(e) => setCodeArtsRepoBranch(e.target.value)}
+                      placeholder="main"
+                      className="h-9 w-full rounded-full border border-[var(--outline-variant)] bg-background px-3 text-sm outline-none focus:border-primary"
+                    />
+                  </Field>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    disabled={codeArtsBinding}
+                    onClick={() => void handleCreateCodeArtsBinding()}
+                  >
+                    <i className="fa-solid fa-link text-xs" aria-hidden />
+                    {codeArtsBinding ? t("codeArtsBinding") : t("codeArtsBind")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void refreshCodeArtsRepos()}
+                    disabled={codeArtsLoading}
+                  >
+                    <RefreshCw className={cn("size-4", codeArtsLoading && "animate-spin")} aria-hidden />
+                    {t("refresh")}
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {codeArtsLoading ? (
+                    <div className="flex flex-col gap-2">
+                      <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                      <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
+                    </div>
+                  ) : codeArtsRepos.length === 0 ? (
+                    <p className="py-3 text-center text-sm text-muted-foreground">{t("codeArtsNoRepos")}</p>
+                  ) : (
+                    codeArtsRepos.map((repo) => (
+                      <div
+                        key={repo.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{repo.name}</p>
+                          <p className="truncate font-mono text-xs text-muted-foreground">{repo.repo_url}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                          {repo.default_branch}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </Panel>

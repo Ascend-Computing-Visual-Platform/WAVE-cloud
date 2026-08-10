@@ -143,5 +143,11 @@
   "billingLedgerType": "类型",
   "billingLedgerAmount": "金额",
   "billingLedgerBalance": "余额",
-  "billingLedgerTime": "时间"
+  "billingLedgerTime": "时间",
+  "codeArtsRepos": "CodeArts 代码仓库",
+  "codeArtsRepoUrlLabel": "仓库地址",
+  "codeArtsRepoBranchLabel": "分支",
+  "codeArtsBind": "绑定仓库",
+  "codeArtsBinding": "绑定中…",
+  "codeArtsNoRepos": "暂无已绑定的代码仓库"
 }

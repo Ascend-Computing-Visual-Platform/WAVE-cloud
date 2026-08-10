@@ -5,6 +5,7 @@ import { ImageUp, LoaderCircle, Rocket } from "lucide-react";
 import { toast } from "sonner";
 
 import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
+import { detectImage, type DetectResult } from "@/api/detect";
 import {
   runDatasetImageInference,
   runInference,
@@ -115,6 +116,8 @@ export function ProjectTestPage() {
   const [activeSampleUrl, setActiveSampleUrl] = useState("");
   const [inference, setInference] = useState<ModelInferenceResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [detectResult, setDetectResult] = useState<DetectResult | null>(null);
+  const [detectRunning, setDetectRunning] = useState(false);
 
   const samples = useMemo(
     () =>
@@ -267,6 +270,35 @@ export function ProjectTestPage() {
       await infer(new File([blob], "project-test-image.jpg", { type: blob.type }));
     } catch (error) {
       toast.error(apiErrorMessage(error, "读取测试图片失败"));
+    }
+  }
+
+  async function handleDetect() {
+    let file: File | null = selectedFile;
+    if (!file && activeSampleUrl) {
+      try {
+        const response = await fetch(activeSampleUrl);
+        if (response.ok) {
+          const blob = await response.blob();
+          file = new File([blob], "detect-image.jpg", { type: blob.type });
+        }
+      } catch {
+        file = null;
+      }
+    }
+    if (!file) {
+      toast.error("请先选择或上传一张测试图片");
+      return;
+    }
+    setDetectRunning(true);
+    try {
+      const result = await detectImage(file);
+      setDetectResult(result);
+      toast.success(result.stub ? "快速检测完成（模拟结果）" : "快速检测完成");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "快速检测失败"));
+    } finally {
+      setDetectRunning(false);
     }
   }
 
@@ -448,6 +480,16 @@ export function ProjectTestPage() {
                   {running ? <LoaderCircle className="size-4 animate-spin" /> : <ImageUp className="size-4" />}
                   {running ? "测试中" : "运行模型测试"}
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2 w-full gap-1.5"
+                  disabled={!displayedImage || detectRunning}
+                  onClick={() => void handleDetect()}
+                >
+                  {detectRunning ? <LoaderCircle className="size-4 animate-spin" /> : <Rocket className="size-4" />}
+                  {detectRunning ? "检测中…" : "快速检测（无需模型）"}
+                </Button>
               </section>
 
               <section className="flex min-h-48 flex-1 flex-col rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
@@ -465,6 +507,29 @@ export function ProjectTestPage() {
                     )}
                   </pre>
                 </ScrollAreaFill>
+                {detectResult ? (
+                  <div className="mt-3 flex flex-col gap-1.5">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      快速检测 · {detectResult.filename}
+                      {detectResult.stub ? " · 模拟" : ""}
+                    </p>
+                    {detectResult.detections.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">未检测到目标</p>
+                    ) : (
+                      detectResult.detections.map((d, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between rounded-md bg-[var(--surface-container-high)] px-3 py-1.5 text-xs"
+                        >
+                          <span className="font-medium text-foreground">{d.label}</span>
+                          <span className="font-mono text-muted-foreground">
+                            {Math.round(d.confidence * 100)}%
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : null}
                 {inference ? (
                   <p className="mt-2 text-xs text-muted-foreground">
                     推理耗时 {inference.latency_ms} ms · {inference.runtime}

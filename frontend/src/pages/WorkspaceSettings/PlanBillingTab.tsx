@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import {
   getWorkspaceTier,
   patchWorkspaceTier,
+  patchWorkspaceTierConfig,
+  type WorkspaceTierConfig,
 } from "@/api/workspaces";
 import {
   getSubscription,
@@ -18,6 +20,7 @@ import {
   type BillingPacksResult,
 } from "@/api/billing";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
+import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { PlanTierSection } from "./PlanTierSection";
@@ -40,12 +43,15 @@ export function WorkspacePlanBillingTab() {
   const [packs, setPacks] = useState<BillingPacksResult | null>(null);
   const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [purchasing, setPurchasing] = useState(false);
+  const [tierConfig, setTierConfig] = useState<WorkspaceTierConfig | null>(null);
+  const [configSaving, setConfigSaving] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!wsSlug) return;
     const tier = await getWorkspaceTier(wsSlug);
     setPlanTier(tier.plan_tier);
     setPlanName(wsSlug);
+    setTierConfig(tier.config);
     const [sub, pk, inv] = await Promise.all([
       getSubscription(wsSlug).catch(() => null),
       listPrepaidPacks(wsSlug).catch(() => null),
@@ -55,6 +61,25 @@ export function WorkspacePlanBillingTab() {
     setPacks(pk);
     setInvoices(inv);
   }, [wsSlug]);
+
+  async function handleSaveConfig(patch: {
+    audit_log_enabled?: boolean;
+    audit_log_immutable?: boolean;
+    obs_sts_enabled?: boolean;
+    dedicated_queue_enabled?: boolean;
+  }) {
+    if (!wsSlug) return;
+    setConfigSaving(true);
+    try {
+      await patchWorkspaceTierConfig(wsSlug, patch);
+      toast.success("套餐配置已保存");
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "保存配置失败");
+    } finally {
+      setConfigSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!wsSlug) return;
@@ -135,6 +160,63 @@ export function WorkspacePlanBillingTab() {
         onPurchase={onPurchase}
         purchasing={purchasing}
       />
+
+      {tierConfig ? (
+        <section className={sectionClass}>
+          <h2 className={sectionTitleClass}>安全与审计配置</h2>
+          <div className={settingsRowClass}>
+            <div className="flex w-full flex-col gap-3">
+              <label htmlFor="cfg-audit" className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  id="cfg-audit"
+                  checked={tierConfig.audit_log_enabled}
+                  onCheckedChange={(v) => void handleSaveConfig({ audit_log_enabled: v === true })}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className={settingsRowTitleClass}>审计日志</span>
+                  <span className={settingsRowDescClass}>记录工作区内的关键操作。</span>
+                </span>
+              </label>
+              <label htmlFor="cfg-immutable" className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  id="cfg-immutable"
+                  checked={tierConfig.audit_log_immutable}
+                  onCheckedChange={(v) => void handleSaveConfig({ audit_log_immutable: v === true })}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className={settingsRowTitleClass}>审计日志不可篡改</span>
+                  <span className={settingsRowDescClass}>审计日志一旦写入即不可删除或修改。</span>
+                </span>
+              </label>
+              <label htmlFor="cfg-sts" className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  id="cfg-sts"
+                  checked={tierConfig.obs_sts_enabled}
+                  onCheckedChange={(v) => void handleSaveConfig({ obs_sts_enabled: v === true })}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className={settingsRowTitleClass}>OBS STS 临时凭证</span>
+                  <span className={settingsRowDescClass}>允许训练产物通过临时凭证上传到 OBS。</span>
+                </span>
+              </label>
+              <label htmlFor="cfg-queue" className="flex cursor-pointer items-start gap-3">
+                <Checkbox
+                  id="cfg-queue"
+                  checked={tierConfig.dedicated_queue_enabled}
+                  onCheckedChange={(v) => void handleSaveConfig({ dedicated_queue_enabled: v === true })}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className={settingsRowTitleClass}>专属任务队列</span>
+                  <span className={settingsRowDescClass}>为该工作区启用专属训练任务队列。</span>
+                </span>
+              </label>
+              {configSaving ? (
+                <p className="text-xs text-muted-foreground">保存中…</p>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {subscription ? (
         <section className={sectionClass}>
