@@ -1,16 +1,8 @@
 import { useState, useMemo, useCallback, useEffect, startTransition } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
-import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -18,7 +10,12 @@ import { Chip } from "@/components/ui/chip";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { XIcon, ChartNetworkIcon } from "lucide-react";
+import {
+  M3DialogBody,
+  M3DialogFooter,
+  M3DialogFrame,
+  M3DialogHeader,
+} from "@/components/dialogs/M3DialogShell";
 import { listModels } from "@/api/models";
 import type { ModelFileItem } from "@/types/api";
 
@@ -182,37 +179,20 @@ export function ModelSelectDialog({
       : t("modelSelect.noPublicModelsFound");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="flex max-h-[min(70vh,calc(100dvh-2rem))] w-full max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
-        showCloseButton={false}
-        aria-describedby="model-select-dialog-description"
-      >
-        <DialogTitle className="sr-only">{t("selectModel")}</DialogTitle>
-        <DialogDescription id="model-select-dialog-description" className="sr-only">
-          {t("blocks.fieldHints.roboflowModelId")}
-        </DialogDescription>
-        <div className="relative shrink-0 px-6 pt-6">
-          <SectionHeader
-            title={
-              <span className="inline-flex items-center gap-2">
-                <ChartNetworkIcon className="size-5 text-muted-foreground" aria-hidden />
-                {t("selectModel")}
-              </span>
-            }
-            info={t("blocks.fieldHints.roboflowModelId")}
-          />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="absolute right-4 top-4"
-            onClick={() => onOpenChange(false)}
-          >
-            <XIcon className="size-4" />
-          </Button>
-        </div>
+    <M3DialogFrame
+      open={open}
+      onOpenChange={onOpenChange}
+      maxWidthClass="sm:max-w-2xl"
+    >
+      <M3DialogHeader
+        title={t("selectModel")}
+        icon="far fa-diagram-project"
+        onClose={() => onOpenChange(false)}
+        closeLabel={t("close", { ns: "common" })}
+      />
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pb-4 pt-4">
+      <M3DialogBody className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-0">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-4 pt-4">
           <SegmentedControl<ModelTab>
             role="tablist"
             value={activeTab}
@@ -291,14 +271,17 @@ export function ModelSelectDialog({
             </ScrollArea>
           </div>
         </div>
+      </M3DialogBody>
 
-        <DialogFooter className="mx-0 mb-0 shrink-0 justify-end border-0 bg-transparent px-6 py-4">
-          <Button onClick={handleSelect} disabled={!tempSelectedModel}>
-            {t("modelSelect.confirm")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <M3DialogFooter
+        cancelLabel={t("close", { ns: "common" })}
+        confirmLabel={t("modelSelect.confirm")}
+        onCancel={() => onOpenChange(false)}
+        onConfirm={handleSelect}
+        confirmDisabled={!tempSelectedModel}
+        confirmVariant="default"
+      />
+    </M3DialogFrame>
   );
 }
 
