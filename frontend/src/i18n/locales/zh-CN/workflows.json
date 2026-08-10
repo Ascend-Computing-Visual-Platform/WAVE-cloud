@@ -477,5 +477,6 @@
     "keepEditing": "继续编辑",
     "discard": "放弃更改"
   },
-  "loadFailed": "加载失败"
+  "loadFailed": "加载失败",
+  "stepTestServerFailed": "服务端单步执行失败"
 }

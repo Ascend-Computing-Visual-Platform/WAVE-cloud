@@ -41,7 +41,10 @@ type State = {
   savedSnapshot: string | null;
   runSelectedFile: File | null;
   runPreviewUrl: string | null;
+  /** 当前工作流的 url_slug（服务端单步执行需要） */
+  urlSlug: string | null;
   setWorkflow: (wf: WorkflowSpec) => void;
+  setWorkflowUrl: (urlSlug: string | null) => void;
   /** 应用 Agent 生成的未保存草稿，保留保存基线以支持 Save / Discard。 */
   applyWorkflowDraft: (wf: WorkflowSpec) => void;
   /** 仅更新 outputs，不重建画布节点/连线（避免 Output 编辑时重置拓扑或 ghost 状态）。 */
@@ -74,6 +77,7 @@ export const useWorkflowStore = create<State>((set, get) => ({
   savedSnapshot: null,
   runSelectedFile: null,
   runPreviewUrl: null,
+  urlSlug: null,
   setWorkflow: (wf) => {
     const { nodes, edges } = specToFlow(wf);
     set({
@@ -83,6 +87,7 @@ export const useWorkflowStore = create<State>((set, get) => ({
       savedSnapshot: captureWorkflowSnapshot(wf, nodes, edges),
     });
   },
+  setWorkflowUrl: (urlSlug) => set({ urlSlug }),
   applyWorkflowDraft: (wf) => {
     const { nodes, edges } = specToFlow(wf);
     set({ workflow: wf, nodes, edges });
