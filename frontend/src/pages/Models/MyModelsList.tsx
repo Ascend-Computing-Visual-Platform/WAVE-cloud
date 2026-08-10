@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelFileItem } from "@/types/api";
 import { Button } from "@/components/ui/button";
-import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { DataTable, type DataTableColumn } from "@/components/ui/table";
 
 export function MyModelsList({
   items,
@@ -20,30 +20,24 @@ export function MyModelsList({
   const { t } = useTranslation("models");
   const { t: tc } = useTranslation("common");
 
-  const columns: GridColDef<ModelFileItem>[] = useMemo(() => [
-    { field: "filename", headerName: t("columns.filename"), flex: 1, minWidth: 160 },
+  const columns: DataTableColumn<ModelFileItem>[] = useMemo(() => [
+    { key: "filename", header: t("columns.filename") },
     {
-      field: "size_bytes",
-      headerName: t("columns.size"),
-      width: 120,
-      valueFormatter: (v) => `${(Number(v) / (1024 * 1024)).toFixed(2)} MB`,
+      key: "size_bytes",
+      header: t("columns.size"),
+      render: (row) => `${(Number(row.size_bytes) / (1024 * 1024)).toFixed(2)} MB`,
     },
     {
-      field: "created_at",
-      headerName: t("columns.createdAt"),
-      width: 180,
-      valueFormatter: (v) =>
-        typeof v === "string" || typeof v === "number"
-          ? new Date(v).toLocaleString()
-          : "—",
+      key: "created_at",
+      header: t("columns.createdAt"),
+      render: (row) =>
+        row.created_at ? new Date(row.created_at).toLocaleString() : "—",
     },
     {
-      field: "id",
-      headerName: t("columns.actions"),
-      type: "actions",
-      width: 100,
-      sortable: false,
-      renderCell: ({ row }) => (
+      key: "id",
+      header: t("columns.actions"),
+      align: "right",
+      render: (row) => (
         <Button
           type="button"
           variant="link"
@@ -73,14 +67,12 @@ export function MyModelsList({
           {uploading ? t("uploading") : t("uploadWeights")}
         </Button>
       </div>
-      <DataGrid
+      <DataTable
         rows={items}
         columns={columns}
         loading={loading}
         getRowId={(row) => row.id}
-        autoHeight
-        hideFooter
-        localeText={{ noRowsLabel: loading ? tc("loading") : t("noWeights") }}
+        emptyTitle={loading ? tc("loading") : t("noWeights")}
       />
     </div>
   );

@@ -33,7 +33,7 @@ import {
   type AnnotationTaskSummary,
 } from "@/api/collaboration";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { DataTable, type DataTableColumn } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -207,15 +207,13 @@ export function TeamDetailPage() {
     }
   }
 
-  const permColumns = useMemo((): GridColDef<TeamProjectPerm>[] => {
+  const permColumns = useMemo((): DataTableColumn<TeamProjectPerm>[] => {
     return [
-      { field: "project_name", headerName: "项目", flex: 1, minWidth: 160 },
+      { key: "project_name", header: "项目" },
       {
-        field: "permission",
-        headerName: "权限",
-        width: 200,
-        sortable: false,
-        renderCell: ({ row }) => (
+        key: "permission",
+        header: "权限",
+        render: (row) => (
           <M3Select
             value={row.permission}
             onValueChange={(v) => void onPermChange(row.project_slug, v)}
@@ -266,12 +264,10 @@ export function TeamDetailPage() {
       </div>
 
       <h2 className="text-base font-semibold text-foreground mb-4">项目权限</h2>
-      <DataGrid
+      <DataTable
         rows={perms}
         columns={permColumns}
         getRowId={(row) => row.project_slug}
-        autoHeight
-        hideFooter
       />
       <div className="mt-4 flex flex-wrap items-center gap-2">
           <M3Select
