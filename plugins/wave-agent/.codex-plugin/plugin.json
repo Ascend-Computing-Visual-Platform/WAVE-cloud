@@ -1,6 +1,6 @@
 {
   "name": "wave-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Use WAVE vision-project Skills and authenticated MCP tools from Codex.",
   "author": {
     "name": "WAVE contributors",
@@ -37,7 +37,7 @@
       "Prepare a one-epoch YOLO training proposal."
     ],
     "brandColor": "#6706CE",
-    "composerIcon": "./assets/icon.svg",
-    "logo": "./assets/icon.svg"
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
   }
 }

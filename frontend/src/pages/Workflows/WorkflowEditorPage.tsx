@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner";
 import { openProductFeedback } from "@/lib/uiFeedback";
 import { PRODUCT_NAME } from "@/brand";
+import { WaveLogoMark } from "@/components/WaveLogoMark";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -100,7 +101,7 @@ export function WorkflowEditorPage() {
             className="mb-4 flex-shrink-0"
             aria-label={`${PRODUCT_NAME} Home`}
           >
-            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
+            <WaveLogoMark className="h-5 w-9" />
           </Link>
           <div className="flex flex-col items-center gap-4">
             <Button
@@ -176,7 +177,7 @@ export function WorkflowEditorPage() {
             aria-label={t("home")}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
           >
-            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
+            <WaveLogoMark className="h-5 w-9" />
           </Link>
           <Button
             type="button"

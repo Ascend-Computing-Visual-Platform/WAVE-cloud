@@ -10,6 +10,7 @@ import {
 import { listProjects } from "@/api/projects";
 import { listWorkspaces } from "@/api/workspaces";
 import { AgentChatLayout } from "@/components/agent/AgentChatLayout";
+import { findLatestWorkflowArtifact } from "@/components/agent/agentChatUtils";
 import { M3Select } from "@/components/ui/select";
 import {
   getActiveWorkspaceId,
@@ -70,6 +71,7 @@ export function CopilotPage() {
     error,
     setError,
     streamLog,
+    streamEvents,
     streamText,
     loadingSession,
     send,
@@ -79,6 +81,10 @@ export function CopilotPage() {
     (session?.workspace_id
       ? workspaces.find((item) => Number(item.id) === session.workspace_id)?.slug
       : undefined) ?? workspaceSlug;
+  const workflowArtifact = useMemo(
+    () => findLatestWorkflowArtifact(session),
+    [session],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -296,7 +302,7 @@ export function CopilotPage() {
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div className={workflowArtifact ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 md:grid-cols-4"}>
         <div className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">工作区</span>
           <M3Select
@@ -358,6 +364,7 @@ export function CopilotPage() {
     <AgentChatLayout
       session={session}
       streamLog={streamLog}
+      streamEvents={streamEvents}
       streamText={streamText}
       busy={busy}
       error={error}

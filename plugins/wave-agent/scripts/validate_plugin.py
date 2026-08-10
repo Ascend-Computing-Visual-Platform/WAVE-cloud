@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import json
+import struct
 import sys
 from pathlib import Path
-from xml.etree import ElementTree
 
 import yaml
 
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PLUGIN_ROOT.parents[1]
+EMBEDDED_SKILLS_ROOT = (
+    REPO_ROOT / "backend" / "app" / "plugins" / "wave-agent" / "skills"
+)
 EXPECTED_SKILLS = {
     "wave-build-workflow",
     "wave-project-overview",
@@ -41,6 +44,16 @@ def _frontmatter(path: Path) -> dict:
     if not isinstance(value, dict):
         raise ValueError(f"{path} frontmatter must be an object")
     return value
+
+
+def _skill_files(root: Path) -> dict[str, bytes]:
+    if not root.is_dir():
+        raise ValueError(f"WAVE Skills directory does not exist: {root}")
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
 
 
 def validate() -> None:
@@ -74,9 +87,12 @@ def validate() -> None:
     icon_path = (PLUGIN_ROOT / str(codex["interface"]["composerIcon"])).resolve()
     if not icon_path.is_file():
         raise ValueError("Codex composer icon does not exist")
-    icon = ElementTree.parse(icon_path).getroot()
-    width = float(str(icon.get("width", "0")).removesuffix("px"))
-    height = float(str(icon.get("height", "0")).removesuffix("px"))
+    if icon_path.suffix.casefold() != ".png":
+        raise ValueError("Codex composer icon must use the WAVE-app PNG asset")
+    header = icon_path.read_bytes()[:24]
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("Codex composer icon is not a valid PNG")
+    width, height = struct.unpack(">II", header[16:24])
     if width < 48 or height < 48:
         raise ValueError("Codex composer icon must be at least 48x48")
 
@@ -107,6 +123,19 @@ def validate() -> None:
         skill_names.add(str(name))
     if skill_names != EXPECTED_SKILLS:
         raise ValueError(f"Unexpected Skill set: {sorted(skill_names)}")
+    plugin_skills = _skill_files(PLUGIN_ROOT / "skills")
+    embedded_skills = _skill_files(EMBEDDED_SKILLS_ROOT)
+    if plugin_skills.keys() != embedded_skills.keys():
+        missing = sorted(plugin_skills.keys() - embedded_skills.keys())
+        extra = sorted(embedded_skills.keys() - plugin_skills.keys())
+        raise ValueError(
+            f"Embedded Skill file set drifted: missing={missing}, extra={extra}"
+        )
+    changed = [
+        name for name in plugin_skills if plugin_skills[name] != embedded_skills[name]
+    ]
+    if changed:
+        raise ValueError(f"Embedded Skill content drifted: {changed}")
 
     plugins = marketplace.get("plugins")
     if not isinstance(plugins, list) or len(plugins) != 1:

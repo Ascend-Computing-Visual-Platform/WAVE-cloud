@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PRODUCT_NAME } from "@/brand";
+import { WaveLogoMark } from "@/components/WaveLogoMark";
 import { cn } from "@/lib/utils";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 
@@ -13,9 +14,7 @@ export function ShellNavLogo({ inDrawer = false }: { inDrawer?: boolean }) {
         inDrawer ? "w-fit gap-1.5 rounded-full px-2 py-1" : "shell-nav-link flex-1 gap-2 rounded-full px-2 py-1.5",
       )}
     >
-      <svg className="shell-nav-logo-mark flex-none text-primary">
-        <use href="#logomark" />
-      </svg>
+      <WaveLogoMark className="shell-nav-logo-mark flex-none" />
       <span className="shell-nav-link-text truncate text-sm font-medium tracking-wide text-foreground">
         {PRODUCT_NAME}
       </span>

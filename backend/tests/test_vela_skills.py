@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.vela.llm import VelaLlmError
-from app.vela.runtime import WaveAgentRuntime
+from app.vela.runtime import WaveAgentRuntime, _general_chat_messages
 from app.vela.skills import SkillRegistry, SkillRegistryError
 
 
@@ -163,6 +163,46 @@ def test_runtime_includes_selected_skill_references_in_llm_prompt() -> None:
     system_prompt = client.messages[0]["content"]
     assert "Reference: capability-boundaries.md" in system_prompt
     assert "`simulation`" in system_prompt
+
+
+def test_general_chat_uses_redacted_bounded_history_and_no_skill_language() -> None:
+    messages = _general_chat_messages(
+        [
+            {"role": "user", "content": "我的 token 是 wave_pat_do-not-leak"},
+            {"role": "assistant", "content": "我会保护凭据。"},
+            {"role": "user", "content": "你好"},
+        ],
+        "你好",
+    )
+
+    assert messages[0]["role"] == "system"
+    assert "do not require the user to type a Skill name" in messages[0]["content"]
+    assert messages[-1] == {"role": "user", "content": "你好"}
+    assert "do-not-leak" not in str(messages)
+    assert "wave_pat_[redacted]" in str(messages)
+
+
+def test_general_chat_calls_llm_without_tools_or_skill_prompt() -> None:
+    class ConversationalLlm:
+        messages = None
+
+        def complete(self, messages, **_kwargs):
+            self.messages = messages
+            return "你好，我是更自然的 WAVE Agent。"
+
+    client = ConversationalLlm()
+    runtime = WaveAgentRuntime(llm_client=client)
+    reply, degraded, reason = runtime._general_chat(
+        "你好",
+        [{"role": "user", "content": "你好"}],
+        None,
+    )
+
+    assert reply == "你好，我是更自然的 WAVE Agent。"
+    assert degraded is False
+    assert reason is None
+    assert client.messages is not None
+    assert "$wave-" not in str(client.messages)
 
 
 def test_unrelated_or_ambiguous_prompt_does_not_trigger() -> None:
