@@ -11,6 +11,7 @@ import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
 import { AgentActivityTimeline } from "./AgentActivityTimeline";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { AgentUserBubble } from "./AgentUserBubble";
 
 function messageText(content: CopilotMessageItem["content"]): string {
@@ -132,9 +133,12 @@ export function AgentChatMessages({
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-32">
         <div className="flex min-w-0 max-w-full flex-col gap-8 overflow-x-hidden px-4 py-8 md:px-7 md:py-10">
           {!messages.length && !busy && (
-            <p className="text-center text-sm text-muted-foreground">
-              {emptyHint ?? t("emptyHint")}
-            </p>
+            <EmptyStateHero
+              icon="far fa-comment-dots"
+              title={emptyHint ?? t("emptyHint")}
+              className="min-h-full"
+              titleClassName="text-sm text-foreground"
+            />
           )}
 
           {messages.map((m) => {
@@ -286,9 +290,12 @@ export function AgentSimpleChatMessages({
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-32">
         <div className="flex min-w-0 max-w-full flex-col gap-8 overflow-x-hidden px-4 py-8 md:px-7 md:py-10">
           {!messages.length && !busy && (
-            <p className="text-center text-sm text-muted-foreground">
-              {t("templateEmptyHint")}
-            </p>
+            <EmptyStateHero
+              icon="far fa-layer-group"
+              title={t("templateEmptyHint")}
+              className="min-h-full"
+              titleClassName="text-sm text-foreground"
+            />
           )}
           {messages.map((m) =>
             m.role === "user" ? (

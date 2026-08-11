@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { statusBadgeClass } from "@/lib/m3Classes";
+import { emptyStateClass, statusBadgeClass } from "@/lib/m3Classes";
 import type { JobItem } from "@/types/api";
 import { controlJob, listJobCheckpoints, patchJob, readRecentJobLogs } from "@/api/jobs";
 import { connectSocket, subscribeJob, unsubscribeJob } from "@/socket/socketClient";
@@ -723,9 +723,13 @@ export function TrainingProgressSection({
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
             {logsLoading ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">加载中…</p>
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">加载中…</p>
+          </div>
             ) : logLines.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">暂无日志</p>
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无日志</p>
+          </div>
             ) : (
               <pre className="whitespace-pre-wrap rounded-lg bg-[var(--surface-container-high)] p-4 font-mono text-xs leading-relaxed text-foreground">
                 {logLines.join("\n")}
@@ -745,9 +749,13 @@ export function TrainingProgressSection({
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
             {checkpointsLoading ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">加载中…</p>
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">加载中…</p>
+          </div>
             ) : !checkpointData ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">暂无检查点</p>
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无检查点</p>
+          </div>
             ) : (
               <div className="flex flex-col gap-1.5">
                 {checkpointData.storage ? (
@@ -775,7 +783,9 @@ export function TrainingProgressSection({
                     </div>
                   ))
                 ) : (
-                  <p className="py-4 text-center text-sm text-muted-foreground">暂无检查点文件</p>
+                  <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无检查点文件</p>
+          </div>
                 )}
               </div>
             )}

@@ -14,7 +14,7 @@ import { apiErrorMessage } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { statusBadgeClass } from "@/lib/m3Classes";
+import { emptyStateClass, statusBadgeClass } from "@/lib/m3Classes";
 
 type CloudStatus = {
   obs?: { configured?: boolean; bucket?: string | null; storage?: string; required?: string[] };
@@ -289,7 +289,9 @@ export function DeployCloudPanel() {
             <div className="h-10 animate-pulse rounded-lg bg-[var(--surface-container-high)]" />
           </div>
         ) : keys.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">暂无部署密钥</p>
+          <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无部署密钥</p>
+          </div>
         ) : (
           <div className="flex flex-col gap-1.5">
             {keys.map((key) => (

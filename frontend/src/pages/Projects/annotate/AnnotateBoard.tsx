@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { AnnotateBoardHeader } from "./AnnotateBoardHeader";
 import { AnnotationJobCard } from "./AnnotationJobCard";
 import { DatasetJobCard } from "./DatasetJobCard";
@@ -15,7 +15,6 @@ import {
   syncAnnotatingBatchCompletion,
 } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
-import { pe } from "../shared/projectM3Classes";
 
 export function AnnotateBoard({
   projectSlug,
@@ -162,9 +161,11 @@ export function AnnotateBoard({
             </Button>
           ) : null}
           {datasetJobs.length === 0 ? (
-            <p className={cn(pe.body, "p-4 text-center")}>
-              {t("annotateBoard.datasetEmptyHint")}
-            </p>
+            <div className={emptyStateClass}>
+              <p className="text-sm text-muted-foreground">
+                {t("annotateBoard.datasetEmptyHint")}
+              </p>
+            </div>
           ) : (
             <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
               <div className="flex min-w-0 w-full max-w-full flex-col gap-4">

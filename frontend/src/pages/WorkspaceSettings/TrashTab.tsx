@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip/Tooltip";
 import { cn } from "@/lib/utils";
 import { pe } from "@/pages/Projects/shared/projectM3Classes";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 import { M3ConfirmDialog } from "@/pages/Projects/shared/M3ConfirmDialog";
 import { DeleteWorkspaceSection } from "./DeleteWorkspaceSection";
 import { settingsPageClass } from "./planBillingConstants";
@@ -280,10 +281,10 @@ export function WorkspaceTrashTab() {
       {loading ? (
         <Skeleton className="h-36 w-full rounded-[var(--radius-lg)]" />
       ) : itemCount === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-6 py-12 text-center">
-          <div className={cn(pe.iconFrame, "size-14 text-xl")}>
+        <div className={cn(emptyStateClass, "bg-[var(--surface-container-high)]")}>
+          <span className={cn(iconFrameClass("neutral", "lg"), "text-xl")}>
             <i className="far fa-trash-can" aria-hidden />
-          </div>
+          </span>
           <p className="text-sm font-medium text-foreground">{t("trashIsEmpty")}</p>
         </div>
       ) : (

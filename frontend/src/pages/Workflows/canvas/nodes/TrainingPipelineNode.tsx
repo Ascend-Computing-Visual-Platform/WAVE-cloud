@@ -6,7 +6,7 @@ import { useWorkflowStore } from "@/stores/workflowStore";
 import { useTrainCanvasStore } from "@/stores/trainCanvasStore";
 import type { RFNodeData } from "@/types/workflow";
 import type { TrainPipelineSpec, PipelineVersion } from "@/types/trainPipeline";
-import { TrainBlockCard } from "@/pages/Projects/train/canvas/nodes/TrainBlockNode";
+import { TrainBlockCard } from "@/pages/Workflows/training-canvas/nodes/TrainBlockNode";
 import { TrainPipelineEditorOverlay } from "./TrainPipelineEditorOverlay";
 
 const HANDLE_CLASS =

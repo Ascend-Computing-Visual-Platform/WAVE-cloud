@@ -10,6 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import {
   M3DialogBody,
   M3DialogFooter,
@@ -256,7 +257,9 @@ export function ModelSelectDialog({
                   ))}
                 </div>
               ) : models.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+                <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+          </div>
               ) : (
                 <RadioGroup
                   value={tempSelectedModel ?? ""}

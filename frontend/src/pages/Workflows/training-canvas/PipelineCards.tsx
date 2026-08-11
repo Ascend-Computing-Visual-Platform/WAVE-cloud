@@ -4,6 +4,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { Button } from "@/components/ui/button";
 import { useTrainCanvasStore } from "@/stores/trainCanvasStore";
 import { cn } from "@/lib/utils";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 import type { PipelineVersion } from "@/types/trainPipeline";
 import { getCategoryMeta } from "./trainBlockRegistry";
 import { TrainCanvasInner } from "./TrainCanvasInner";
@@ -127,9 +128,11 @@ export function PipelineCards() {
       </div>
 
       {grouped.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-8 text-muted-foreground">
-          <i className="far fa-diagram-project text-3xl opacity-30" aria-hidden />
-          <p className="text-sm">No saved architectures yet</p>
+        <div className={emptyStateClass}>
+          <span className={iconFrameClass("accent", "lg")}>
+            <i className="far fa-diagram-project text-xl text-primary/60" aria-hidden />
+          </span>
+          <p className="text-sm text-muted-foreground">No saved architectures yet</p>
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

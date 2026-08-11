@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { listActivity, type ActivityItem } from "@/api/activity";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
@@ -100,13 +101,14 @@ function ActivityList({
       </p>
       {loading && <p className="text-xs text-muted-foreground">{t("activity.loading")}</p>}
       {!loading && items.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-6 text-center">
-          <i className="far fa-bell text-2xl text-muted-foreground/30" aria-hidden />
-          <p className="text-xs text-muted-foreground">{t("activity.noItems")}</p>
-          <p className="max-w-[16rem] text-[11px] leading-relaxed text-muted-foreground/60">
-            {t("activity.noItemsHint")}
-          </p>
-        </div>
+        <EmptyStateHero
+          icon="far fa-bell"
+          title={t("activity.noItems")}
+          description={t("activity.noItemsHint")}
+          className="py-4"
+          titleClassName="text-xs font-medium text-foreground"
+          descriptionClassName="text-[11px] leading-relaxed text-muted-foreground/60"
+        />
       )}
       <ul className="flex flex-col gap-1">
         {items.map((item) => (

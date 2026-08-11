@@ -45,6 +45,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { DeploymentTestDialog } from "./DeploymentDialogs";
 
 function ActionButton({
@@ -142,8 +143,10 @@ export function DeploymentServicesPanel({
           <Button variant="outline" onClick={() => void onRefresh()}><RefreshCw className="size-4" />刷新</Button>
         </div>
         {services.length === 0 ? (
-          <div className="border-y border-[var(--divider)] py-16 text-center text-sm text-muted-foreground">
-            尚未发布服务。请在“我的模型”中点击发布按钮。
+          <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">
+              尚未发布服务。请在“我的模型”中点击发布按钮。
+            </p>
           </div>
         ) : (
           <TableContainer>

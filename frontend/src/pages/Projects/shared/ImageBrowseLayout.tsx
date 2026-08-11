@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ProjectPageHeader } from "./ProjectPageHeader";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import type { ProjectImage } from "./projectDatasetStore";
 import { DatasetImageCard } from "../dataset/DatasetImageCard";
 import { DatasetAnnotationThumb } from "../dataset/DatasetAnnotationThumb";
@@ -414,7 +415,9 @@ export function ImageBrowseLayout({
             iconClassName="far fa-images"
           />
         ) : showNoResults ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
+          <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
+          </div>
         ) : viewMode === "grid" ? (
           <ul data-test="searchResultsList" className="m3-dataset-results-grid px-4 md:px-6">
             {pageImages.map((img) => {
