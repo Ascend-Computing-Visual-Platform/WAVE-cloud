@@ -228,7 +228,7 @@ export function DeployCloudPanel() {
               查询
             </Button>
             <Button type="button" variant="outline" size="sm" disabled={swrLoading} onClick={() => void handleVerifySwr()}>
-              <i className="far fa-shield-check text-xs" aria-hidden />
+              <i className="far fa-shield-halved text-xs" aria-hidden />
               校验 tag
             </Button>
           </div>

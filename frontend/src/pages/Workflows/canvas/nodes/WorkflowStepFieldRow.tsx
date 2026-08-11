@@ -41,7 +41,7 @@ function refChipIcon(field: StepField, ref: string): string {
   if ((field.kind === "image_ref" || field.kind === "value_ref") && "icon" in field && field.icon) {
     return field.icon;
   }
-  if (ref.includes("predictions") || ref.includes("mask")) return "far fa-object-intersect";
+  if (ref.includes("predictions") || ref.includes("mask")) return "far fa-object-group";
   if (ref.includes("image") || ref.includes("dataset")) return "far fa-image";
   if (ref.includes("url") || ref.includes("endpoint") || ref.includes("stream")) return "far fa-link";
   return "far fa-plug";

@@ -21,7 +21,7 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
     "Instance Segmentation",
     [
       ...MODEL_OUTPUTS,
-      { name: "masks", label: "masks", icon: "far fa-object-intersect" },
+      { name: "masks", label: "masks", icon: "far fa-object-group" },
     ],
   ),
   "roboflow_core/roboflow_instance_segmentation_model@v2": modelInferenceSchema(
@@ -29,7 +29,7 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
     "Instance Segmentation Model",
     [
       ...MODEL_OUTPUTS,
-      { name: "masks", label: "masks", icon: "far fa-object-intersect" },
+      { name: "masks", label: "masks", icon: "far fa-object-group" },
     ],
   ),
   "roboflow_core/classification@v1": modelInferenceSchema("classification", "Classification"),
@@ -103,8 +103,8 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
       },
     ],
     outputs: [
-      { name: "masks", label: "masks", icon: "far fa-object-intersect" },
-      { name: "predictions", label: "predictions", icon: "far fa-object-intersect" },
+      { name: "masks", label: "masks", icon: "far fa-object-group" },
+      { name: "predictions", label: "predictions", icon: "far fa-object-group" },
     ],
   },
   "roboflow_core/segment_anything@v1": imageOnlyModelSchema(
@@ -113,7 +113,7 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
     "fa-brands fa-meta",
     [
       ...MODEL_OUTPUTS,
-      { name: "masks", label: "masks", icon: "far fa-object-intersect" },
+      { name: "masks", label: "masks", icon: "far fa-object-group" },
     ],
     [
       {
@@ -148,7 +148,7 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/clip_comparison@v2": {
     stepName: "clip_comparison",
     category: "CLIP Comparison",
-    icon: "fak fa-message-image",
+    icon: "fak fa-image",
     fields: [
       {
         kind: "image_ref",
@@ -173,13 +173,13 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/ocr_model@v1": imageOnlyModelSchema(
     "ocr_model",
     "OCR Model",
-    "far fa-text",
+    "far fa-font",
     TEXT_OUTPUTS,
   ),
   "roboflow_core/easy_ocr@v1": imageOnlyModelSchema(
     "easy_ocr",
     "EasyOCR",
-    "far fa-text",
+    "far fa-font",
     TEXT_OUTPUTS,
   ),
   "roboflow_core/barcode_detector@v1": imageOnlyModelSchema(
@@ -195,9 +195,9 @@ export const LEGACY_MODEL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/gaze@v1": imageOnlyModelSchema(
     "gaze_detection",
     "Gaze Detection",
-    "far fa-eyes",
+    "far fa-eye",
     [
-      { name: "gaze", label: "gaze", icon: "far fa-eyes" },
+      { name: "gaze", label: "gaze", icon: "far fa-eye" },
       { name: "inference_id", label: "inference_id", icon: "far fa-id-badge" },
     ],
   ),
