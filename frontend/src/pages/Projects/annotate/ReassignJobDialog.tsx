@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { getLabelerName } from "./annotateBoardUtils";
@@ -200,9 +201,11 @@ export function ReassignJobDialog({
                 />
               ))}
               {filteredLabelers.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">
-                  {t("annotateBoard.reassignDialog.noLabelersFound")}
-                </p>
+                <div className={emptyStateClass}>
+                  <p className="text-sm text-muted-foreground">
+                    {t("annotateBoard.reassignDialog.noLabelersFound")}
+                  </p>
+                </div>
               ) : null}
             </div>
 

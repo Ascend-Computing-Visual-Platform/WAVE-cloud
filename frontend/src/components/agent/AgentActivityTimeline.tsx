@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { AgentResourceLink } from "@/types/api";
 import type { AgentStreamEvent } from "@/hooks/useCopilotSend";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type ActivityStatus = "running" | "completed" | "waiting" | "failed";
@@ -116,8 +117,8 @@ function StatusIcon({ status }: { status: ActivityStatus }) {
         "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px]",
         status === "completed" && "bg-primary/10 text-primary",
         status === "running" && "bg-primary/10 text-primary",
-        status === "waiting" && "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-        status === "failed" && "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300",
+        status === "waiting" && "bg-amber-500/15 text-amber-400",
+        status === "failed" && "bg-destructive/10 text-destructive",
       )}
       aria-hidden
     >
@@ -197,7 +198,7 @@ export function AgentActivityTimeline({
       ) : null}
 
       {degradedReason ? (
-        <div className="mt-3 rounded-[var(--radius-md)] bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] px-3 py-2 text-xs leading-5 text-[var(--warning-banner-fg)]">
           降级模式：{degradedReason}
         </div>
       ) : null}
@@ -205,14 +206,18 @@ export function AgentActivityTimeline({
       {resources.length ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {resources.map((resource) => (
-            <a
+            <Button
               key={`${resource.kind}-${resource.id}`}
-              href={resource.url}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              variant="tonal"
+              size="sm"
+              className="gap-1.5"
+              asChild
             >
-              <i className={cn("far", resource.kind === "workflow" ? "fa-diagram-project" : "fa-arrow-up-right-from-square")} aria-hidden />
-              {resource.label}
-            </a>
+              <a href={resource.url}>
+                <i className={cn("far", resource.kind === "workflow" ? "fa-diagram-project" : "fa-arrow-up-right-from-square")} aria-hidden />
+                {resource.label}
+              </a>
+            </Button>
           ))}
         </div>
       ) : null}

@@ -10,8 +10,8 @@ import { getWorkflowSnapshot, useWorkflowStore } from "@/stores/workflowStore";
 
 export const WORKFLOW_RUN_MEDIA_TABS = [
   { id: "file" as const, label: "File", icon: "fa-file" },
-  { id: "webcam" as const, label: "Webcam", icon: "fa-webcam" },
-  { id: "stream" as const, label: "Stream", icon: "fa-signal-stream" },
+  { id: "webcam" as const, label: "Webcam", icon: "fa-video-camera" },
+  { id: "stream" as const, label: "Stream", icon: "fa-wave-square" },
 ];
 
 export type WorkflowRunMediaTab = (typeof WORKFLOW_RUN_MEDIA_TABS)[number]["id"];

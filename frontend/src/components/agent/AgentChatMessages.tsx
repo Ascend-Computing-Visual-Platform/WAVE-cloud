@@ -11,6 +11,7 @@ import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
 import { AgentActivityTimeline } from "./AgentActivityTimeline";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { AgentUserBubble } from "./AgentUserBubble";
 
 function messageText(content: CopilotMessageItem["content"]): string {
@@ -132,9 +133,12 @@ export function AgentChatMessages({
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-32">
         <div className="flex min-w-0 max-w-full flex-col gap-8 overflow-x-hidden px-4 py-8 md:px-7 md:py-10">
           {!messages.length && !busy && (
-            <p className="text-center text-sm text-muted-foreground">
-              {emptyHint ?? t("emptyHint")}
-            </p>
+            <EmptyStateHero
+              icon="far fa-comment-dots"
+              title={emptyHint ?? t("emptyHint")}
+              className="min-h-full"
+              titleClassName="text-sm text-foreground"
+            />
           )}
 
           {messages.map((m) => {
@@ -211,7 +215,7 @@ export function AgentChatMessages({
           )}
 
           {oneTimeSecret && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+            <div className="rounded-[var(--radius-md)] border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-4 text-sm text-[var(--warning-banner-fg)]">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-medium">一次性部署 API Key</p>
@@ -254,7 +258,7 @@ export function AgentChatMessages({
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           )}
@@ -286,9 +290,12 @@ export function AgentSimpleChatMessages({
       <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-32">
         <div className="flex min-w-0 max-w-full flex-col gap-8 overflow-x-hidden px-4 py-8 md:px-7 md:py-10">
           {!messages.length && !busy && (
-            <p className="text-center text-sm text-muted-foreground">
-              {t("templateEmptyHint")}
-            </p>
+            <EmptyStateHero
+              icon="far fa-layer-group"
+              title={t("templateEmptyHint")}
+              className="min-h-full"
+              titleClassName="text-sm text-foreground"
+            />
           )}
           {messages.map((m) =>
             m.role === "user" ? (

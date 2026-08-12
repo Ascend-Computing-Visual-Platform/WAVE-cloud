@@ -8,6 +8,7 @@ import { Chip } from "@/components/ui/chip";
 import { FieldLabel, InputField } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { M3Select } from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 
 import { pe } from "../shared/projectM3Classes";
@@ -27,39 +28,6 @@ type CreateProjectModalProps = {
     projectType: ProjectTypeId;
   }) => void;
 };
-
-function SegmentedControl<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: { value: T; label: string; icon?: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className={pe.segmentedTrack} role="group">
-      {options.map((opt) => {
-        const selected = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            className={cn(
-              pe.segmentedItem,
-              selected && pe.segmentedItemActive,
-            )}
-            aria-pressed={selected}
-            onClick={() => onChange(opt.value)}
-          >
-            {opt.icon && <i className={cn(opt.icon, "text-xs")} aria-hidden />}
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function CreateProjectModal({
   workspaceName,
@@ -310,16 +278,18 @@ export function CreateProjectModal({
                   <FieldLabel>{t("create.fields.visibility")}</FieldLabel>
                   <SegmentedControl<"public" | "private">
                     value={visibility}
-                    options={[
+                    items={[
                       {
                         value: "private",
                         label: t("create.visibilityOptions.private"),
-                        icon: "far fa-lock",
+                        icon: <i className="far fa-lock text-xs" aria-hidden />,
+                        ariaLabel: t("create.visibilityOptions.private"),
                       },
                       {
                         value: "public",
                         label: t("create.visibilityOptions.public"),
-                        icon: "far fa-globe",
+                        icon: <i className="far fa-globe text-xs" aria-hidden />,
+                        ariaLabel: t("create.visibilityOptions.public"),
                       },
                     ]}
                     onChange={setVisibility}
@@ -342,16 +312,18 @@ export function CreateProjectModal({
                   <FieldLabel>{t("create.fields.annotationTool")}</FieldLabel>
                   <SegmentedControl<"traditional" | "rapid">
                     value={tool}
-                    options={[
+                    items={[
                       {
                         value: "traditional",
                         label: t("create.annotationToolOptions.traditional"),
-                        icon: "far fa-scroll",
+                        icon: <i className="far fa-scroll text-xs" aria-hidden />,
+                        ariaLabel: t("create.annotationToolOptions.traditional"),
                       },
                       {
                         value: "rapid",
                         label: t("create.annotationToolOptions.rapid"),
-                        icon: "far fa-bolt",
+                        icon: <i className="far fa-bolt text-xs" aria-hidden />,
+                        ariaLabel: t("create.annotationToolOptions.rapid"),
                       },
                     ]}
                     onChange={setTool}

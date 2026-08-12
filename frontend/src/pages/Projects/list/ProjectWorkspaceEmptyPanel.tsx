@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 
 export function ProjectWorkspaceEmptyPanel({ onNewProject }: { onNewProject: () => void }) {
   const { t } = useTranslation("projects");
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)]/40 px-6 py-16 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+    <div className={cn(emptyStateClass, "py-16")}>
+      <span className={iconFrameClass("accent", "lg")}>
         <i className="far fa-folder-open text-xl text-primary/60" aria-hidden />
       </span>
       <div>

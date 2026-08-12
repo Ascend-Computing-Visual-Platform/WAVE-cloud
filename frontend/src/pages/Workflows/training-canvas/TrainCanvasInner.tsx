@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   Background,
   Panel,
@@ -217,14 +218,15 @@ export function TrainCanvasInner({
 
         <Panel position="top-left" className="left-4! top-4! m-0!">
           <div className="pointer-events-auto">
-            <button
+            <Button
               type="button"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-none ring-1 ring-border transition-colors hover:bg-[var(--primary-interactive-hover)]"
+              variant="default"
+              size="icon"
               onClick={() => setShowBlockPicker((v) => !v)}
               aria-label="Add training block"
             >
               <i className="far fa-plus" aria-hidden />
-            </button>
+            </Button>
           </div>
         </Panel>
 

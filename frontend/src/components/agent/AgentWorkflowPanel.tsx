@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { WorkflowCanvas } from "@/pages/Workflows/canvas/WorkflowCanvas";
 import { useWorkflowEditorLoad } from "@/pages/Workflows/useWorkflowEditorLoad";
 
@@ -25,13 +26,12 @@ export function AgentWorkflowPanel({ artifact }: { artifact: AgentWorkflowArtifa
           </p>
           <p className="text-xs text-muted-foreground">AI 已创建草稿 · 可继续编辑</p>
         </div>
-        <Link
-          to={artifact.resourceUrl}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-primary/25 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          全屏编辑
-          <i className="far fa-arrow-up-right-from-square text-[10px]" aria-hidden />
-        </Link>
+        <Button variant="outline" size="sm" className="shrink-0 gap-1.5" asChild>
+          <Link to={artifact.resourceUrl}>
+            全屏编辑
+            <i className="far fa-arrow-up-right-from-square text-[10px]" aria-hidden />
+          </Link>
+        </Button>
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {loading ? (

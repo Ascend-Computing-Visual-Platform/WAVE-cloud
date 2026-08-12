@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { StaggerItem, StaggerList } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import {
   MODEL_TASKS,
   OPEN_SOURCE_MODELS,
@@ -157,7 +158,9 @@ export function OpenSourceModelsSection({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">{t("openSource.noMatch")}</p>
+        <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("openSource.noMatch")}</p>
+          </div>
       ) : (
         <StaggerList
           enabled={filtered.length > 0}

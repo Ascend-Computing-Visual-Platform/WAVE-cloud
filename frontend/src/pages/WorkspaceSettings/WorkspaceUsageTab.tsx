@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
+import { Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { settingsPageClass } from "./planBillingConstants";
 
 export function WorkspaceUsageTab() {
@@ -103,26 +104,26 @@ export function WorkspaceUsageTab() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--divider)]">
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCategory")}</th>
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageUsage")}</th>
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("usageCredits")}</th>
-                </tr>
-              </thead>
-              <tbody>
+          <TableContainer>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>{t("usageCategory")}</TableHead>
+                  <TableHead>{t("usageUsage")}</TableHead>
+                  <TableHead>{t("usageCredits")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {breakdownRows.map((row) => (
-                  <tr key={row.label} className="border-b border-[var(--divider)] last:border-0">
-                    <td className="px-4 py-2.5 text-foreground">{row.label}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{row.usage}</td>
-                    <td className="px-4 py-2.5 font-mono text-foreground">{row.credits}</td>
-                  </tr>
+                  <TableRow key={row.label}>
+                    <TableCell className="text-foreground">{row.label}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.usage}</TableCell>
+                    <TableCell className="font-mono text-foreground">{row.credits}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
+          </TableContainer>
 
           <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" asChild>
             <Link to="/workspace-settings/plan">

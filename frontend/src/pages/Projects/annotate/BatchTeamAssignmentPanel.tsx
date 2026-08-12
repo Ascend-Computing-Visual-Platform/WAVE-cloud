@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import {
   assignBatchToAnnotating,
   getProjectBatch,
@@ -261,7 +262,9 @@ export function BatchTeamAssignmentPanel({
                 />
               ))}
               {filteredMembers.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">{t("teamPanel.noMembersFound")}</p>
+                <div className={emptyStateClass}>
+                  <p className="text-sm text-muted-foreground">{t("teamPanel.noMembersFound")}</p>
+                </div>
               ) : null}
             </ScrollAreaFill>
           </div>

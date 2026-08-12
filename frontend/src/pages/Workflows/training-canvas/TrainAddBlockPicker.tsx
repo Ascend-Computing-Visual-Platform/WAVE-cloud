@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { Input } from "@/components/ui/input";
 import type { TrainBlockCategory } from "@/types/trainPipeline";
 import { getCategoryList, getTrainBlocksByCategory } from "./trainBlockRegistry";
@@ -142,7 +143,9 @@ export function TrainAddBlockPicker({
                 </button>
               ))}
               {activeBlocks.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">No matching blocks</p>
+                <div className={emptyStateClass}>
+              <p className="text-sm text-muted-foreground">No matching blocks</p>
+            </div>
               ) : null}
             </>
           ) : (
