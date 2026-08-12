@@ -40,7 +40,7 @@ def write_artifact_manifest(output_dir: Path) -> dict[str, Any]:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="WAVE local GPU training runner")
     parser.add_argument("command", nargs="?", choices=["wave-train"], help=argparse.SUPPRESS)
-    parser.add_argument("--task", default="detect", choices=["detect", "classify"])
+    parser.add_argument("--task", default="detect", choices=["detect", "classify", "segment"])
     parser.add_argument(
         "--data",
         required=True,
@@ -212,16 +212,26 @@ def normalize_optimizer(value: str) -> str:
     }.get(name.lower(), name)
 
 
-def normalize_model(model: str) -> str:
+def normalize_model(model: str, task: str = "detect") -> str:
     aliases = {
         "yolo26": "yolo26n.pt",
+        "yolo26n": "yolo26n.pt",
         "yolov26": "yolo26n.pt",
+        "yolov26n": "yolo26n.pt",
         "yolov11": "yolo11n.pt",
+        "yolov11n": "yolo11n.pt",
         "yolo11": "yolo11n.pt",
+        "yolo11n": "yolo11n.pt",
         "yolov8": "yolov8n.pt",
+        "yolov8n": "yolov8n.pt",
         "yolo8": "yolov8n.pt",
     }
-    return aliases.get(model.lower(), model)
+    normalized = aliases.get(model.lower(), model)
+    # Segmentation models require the -seg suffix; append when task=segment and missing
+    if task == "segment" and not normalized.lower().endswith("-seg.pt") and normalized.lower().endswith(".pt"):
+        base = normalized[:-3]
+        normalized = f"{base}-seg.pt"
+    return normalized
 
 
 def print_runtime(
@@ -379,16 +389,18 @@ def compression_summary(args: argparse.Namespace) -> list[dict[str, Any]]:
     return items
 
 
-def training_metrics(result: Any) -> dict[str, Any]:
+def training_metrics(result: Any, task: str = "detect") -> dict[str, Any]:
     raw = getattr(result, "results_dict", None)
     if not isinstance(raw, dict):
         return {"evaluation_split": "validation"}
 
+    # Segmentation uses (M) for mask metrics, detection uses (B) for box metrics
+    suffix = "M" if task == "segment" else "B"
     aliases = {
-        "metrics/precision(B)": "precision",
-        "metrics/recall(B)": "recall",
-        "metrics/mAP50(B)": "mAP50",
-        "metrics/mAP50-95(B)": "mAP50-95",
+        f"metrics/precision({suffix})": "precision",
+        f"metrics/recall({suffix})": "recall",
+        f"metrics/mAP50({suffix})": "mAP50",
+        f"metrics/mAP50-95({suffix})": "mAP50-95",
         "fitness": "fitness",
     }
     metrics: dict[str, Any] = {"evaluation_split": "validation"}
@@ -436,7 +448,7 @@ def main() -> int:
     from ultralytics import YOLO
 
     start = time.time()
-    model_name = normalize_model(args.model)
+    model_name = normalize_model(args.model, task=args.task)
     train_kwargs: dict[str, Any] = {
         "data": str(runtime_yaml),
         "epochs": args.epochs,
@@ -461,7 +473,7 @@ def main() -> int:
     result = YOLO(model_name).train(**train_kwargs)
     run_dir = Path(getattr(result, "save_dir", output_dir / args.name))
     copy_best_artifacts(run_dir, output_dir)
-    test_results = training_metrics(result)
+    test_results = training_metrics(result, task=args.task)
     print(
         json.dumps(
             {
