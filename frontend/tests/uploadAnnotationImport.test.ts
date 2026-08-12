@@ -10,16 +10,36 @@ describe("parseYoloAnnotationText", () => {
     expect(payload?.width).toBe(1000);
     expect(payload?.height).toBe(800);
     expect(payload?.result).toHaveLength(1);
-    expect(payload?.result[0]?.value.label).toBe("drone");
-    expect(payload?.result[0]?.value.x1).toBeCloseTo(300);
-    expect(payload?.result[0]?.value.y1).toBeCloseTo(320);
-    expect(payload?.result[0]?.value.x2).toBeCloseTo(700);
-    expect(payload?.result[0]?.value.y2).toBeCloseTo(480);
+    const entry = payload?.result[0];
+    expect(entry?.type).toBe("rectanglelabels");
+    if (entry?.type !== "rectanglelabels") throw new Error("expected box");
+    expect(entry.value.label).toBe("drone");
+    expect(entry.value.x1).toBeCloseTo(300);
+    expect(entry.value.y1).toBeCloseTo(320);
+    expect(entry.value.x2).toBeCloseTo(700);
+    expect(entry.value.y2).toBeCloseTo(480);
   });
 
   it("falls back to percent payload without image size", () => {
     const payload = parseYoloAnnotationText("0 0.5 0.5 0.4 0.2", ["drone"]);
-    expect(payload?.result[0]?.value.x).toBeCloseTo(30);
-    expect(payload?.result[0]?.value.width).toBeCloseTo(40);
+    const entry = payload?.result[0];
+    if (entry?.type !== "rectanglelabels") throw new Error("expected box");
+    expect(entry.value.x).toBeCloseTo(30);
+    expect(entry.value.width).toBeCloseTo(40);
+  });
+
+  it("parses YOLO-seg polygon lines into polygon labels", () => {
+    const payload = parseYoloAnnotationText(
+      "0 0.25 0.25 0.75 0.25 0.75 0.75 0.25 0.75",
+      ["polyp"],
+      { width: 100, height: 100 },
+    );
+    expect(payload?.result).toHaveLength(1);
+    const entry = payload?.result[0];
+    expect(entry?.type).toBe("polygonlabels");
+    if (entry?.type !== "polygonlabels") throw new Error("expected polygon");
+    expect(entry.value.label).toBe("polyp");
+    expect(entry.value.points).toHaveLength(4);
+    expect(entry.value.points[0]).toEqual([25, 25]);
   });
 });
