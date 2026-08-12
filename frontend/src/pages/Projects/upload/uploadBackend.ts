@@ -48,7 +48,8 @@ export function importedPayloadToAnnotationPayload(
           ? payload.height
           : 1;
 
-  const boxes = payload.result.map((entry) => {
+  const boxes = payload.result.flatMap((entry) => {
+    if (entry.type !== "rectanglelabels") return [];
     const value = entry.value;
     if (
       value.x1 != null &&
@@ -56,14 +57,14 @@ export function importedPayloadToAnnotationPayload(
       value.x2 != null &&
       value.y2 != null
     ) {
-      return {
+      return [{
         id: entry.id,
         label: value.label,
         x1: value.x1,
         y1: value.y1,
         x2: value.x2,
         y2: value.y2,
-      };
+      }];
     }
 
     const x = value.x ?? 0;
@@ -73,24 +74,33 @@ export function importedPayloadToAnnotationPayload(
     const usesPercent = x <= 100 && y <= 100 && boxW <= 100 && boxH <= 100;
 
     if (usesPercent) {
-      return {
+      return [{
         id: entry.id,
         label: value.label,
         x1: (x / 100) * width,
         y1: (y / 100) * height,
         x2: ((x + boxW) / 100) * width,
         y2: ((y + boxH) / 100) * height,
-      };
+      }];
     }
 
-    return {
+    return [{
       id: entry.id,
       label: value.label,
       x1: x,
       y1: y,
       x2: x + boxW,
       y2: y + boxH,
-    };
+    }];
+  });
+
+  const polygons = payload.result.flatMap((entry) => {
+    if (entry.type !== "polygonlabels") return [];
+    return [{
+      id: entry.id,
+      label: entry.value.label,
+      points: entry.value.points.flat(),
+    }];
   });
 
   return {
@@ -98,6 +108,7 @@ export function importedPayloadToAnnotationPayload(
     width,
     height,
     boxes,
+    polygons,
   };
 }
 

@@ -47,12 +47,7 @@ export function CreateProjectModal({
   const [tool, setTool] = useState<"traditional" | "rapid">("traditional");
   const [shareAnnotations, setShareAnnotations] = useState(false);
   const [selectedType, setSelectedType] = useState<ProjectTypeId>(initialType);
-  const [showMore, setShowMore] = useState(false);
 
-  const visibleTypes = useMemo(
-    () => PROJECT_TYPES.filter((type) => showMore || !type.hidden),
-    [showMore],
-  );
   const activeType = PROJECT_TYPES.find((type) => type.id === selectedType) ?? PROJECT_TYPES[0]!;
 
   const duplicateName = useMemo(
@@ -178,7 +173,7 @@ export function CreateProjectModal({
                       </div>
                     </div>
 
-                    {visibleTypes.map((type) => {
+                    {PROJECT_TYPES.map((type) => {
                       return (
                         <button
                           key={type.id}
@@ -209,18 +204,6 @@ export function CreateProjectModal({
                       );
                     })}
                   </div>
-
-                  {!showMore && PROJECT_TYPES.some((type) => type.hidden) && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full gap-2 rounded-[var(--radius-full)]"
-                      onClick={() => setShowMore(true)}
-                    >
-                      {t("create.showMore")}
-                      <i className="far fa-arrow-down" aria-hidden />
-                    </Button>
-                  )}
                 </div>
               </div>
             </div>
