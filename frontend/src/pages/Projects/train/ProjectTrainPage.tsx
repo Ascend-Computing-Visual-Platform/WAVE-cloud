@@ -7,7 +7,6 @@ import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { useResolveProject } from "../shared/useResolveProject";
 import { useHydrateProjectVersions } from "../versions/useHydrateProjectVersions";
 import { useProjectVersions } from "../versions/useProjectVersions";
-import { PipelineCards } from "./canvas/PipelineCards";
 
 export function ProjectTrainPage() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
@@ -93,11 +92,6 @@ export function ProjectTrainPage() {
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex-1 overflow-auto">
         <TrainStudioPanel project={trainBinding} />
-        <div className="px-4 pb-6 md:px-8">
-          <div className="mx-auto max-w-7xl">
-            <PipelineCards />
-          </div>
-        </div>
       </div>
     </main>
   );

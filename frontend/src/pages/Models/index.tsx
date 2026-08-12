@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { type LineTabItem } from "@/components/ui/line-tabs";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 import { OPEN_SOURCE_MODELS } from "./openSourceCatalog";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
 import { MyModelsEmptyState } from "./MyModelsEmptyState";
@@ -351,8 +352,8 @@ export function ModelsPage() {
               </div>
 
               {filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+                <div className={emptyStateClass}>
+                  <span className={iconFrameClass("accent", "lg")}>
                     <i className="far fa-search text-xl text-primary/60" aria-hidden />
                   </span>
                   <p className="text-sm font-medium text-foreground">{t("openSource.noMatch")}</p>
