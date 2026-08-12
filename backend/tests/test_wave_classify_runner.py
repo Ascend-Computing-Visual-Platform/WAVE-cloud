@@ -19,7 +19,7 @@ def _write_image(path: Path, color: tuple[int, int, int]) -> None:
     from PIL import Image
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (32, 32), color).save(path)
+    Image.new("RGB", (224, 224), color).save(path)
 
 
 def test_classification_model_aliases_are_platform_owned() -> None:
@@ -90,7 +90,7 @@ def test_classification_runner_trains_imagefolder_without_user_script(
         output=str(output),
         device="cpu",
         seed=7,
-        imgsz=32,
+        imgsz=224,
         batch="2",
         workers=0,
         model="alexnet",

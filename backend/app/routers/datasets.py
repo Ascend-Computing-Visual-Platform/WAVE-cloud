@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -27,6 +28,42 @@ from app.services.dataset_bulk import fetch_images_by_ids
 from app.storage_local import new_storage_key, storage_path_segment
 
 router = APIRouter()
+
+
+def _mask_to_polygon_annotations(
+    mask_raw: bytes, label: str = "object", min_area_ratio: float = 0.001
+) -> dict[str, Any] | None:
+    """Convert a binary mask image to polygon annotation payload.
+
+    Uses OpenCV contour detection (available in the backend image stack).
+    Returns {"width", "height", "polygons": [{"label", "points"}]} or None.
+    """
+    try:
+        import numpy as np
+        import cv2
+
+        arr = np.frombuffer(mask_raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            return None
+        h, w = img.shape
+        binary = (img > 0).astype(np.uint8)
+        contours, _ = cv2.findContours(
+            binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        polygons: list[dict[str, Any]] = []
+        for cnt in contours:
+            if len(cnt) < 3 or cv2.contourArea(cnt) < min_area_ratio * h * w:
+                continue
+            pts = cnt.reshape(-1, 2).astype(float)
+            polygons.append(
+                {"label": label, "points": [[float(x), float(y)] for x, y in pts]}
+            )
+        if not polygons:
+            return None
+        return {"width": w, "height": h, "polygons": polygons}
+    except Exception:
+        return None
 
 
 def _dataset_for_project(db: Session, project_id: int) -> Dataset | None:
@@ -345,6 +382,8 @@ async def upload_image(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     file: UploadFile = File(...),
+    mask: UploadFile | None = File(default=None),
+    label: str | None = Form(default=None),
 ) -> dict:
     d = _resolve_dataset(db, dataset_id=dataset_id)
     require_dataset_write(db, user, d)
@@ -388,6 +427,32 @@ async def upload_image(
         )
         task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
         db.add(task)
+        db.flush()
+
+        # Optional mask file: convert binary mask to polygon annotations immediately
+        if mask is not None:
+            try:
+                mask_raw = await mask.read()
+                polygons = _mask_to_polygon_annotations(
+                    mask_raw, label=label or "object"
+                )
+                if polygons:
+                    ls_like = {
+                        "version": 1,
+                        "image_id": img.id,
+                        "width": polygons["width"],
+                        "height": polygons["height"],
+                        "result": [
+                            {"type": "polygonlabels", "value": p}
+                            for p in polygons["polygons"]
+                        ],
+                    }
+                    task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
+                    task.status = "completed"
+            except Exception:
+                logging.getLogger("app.routers.datasets").warning(
+                    "mask_to_polygon_failed dataset_id=%s", dataset_id
+                )
         db.commit()
     except Exception:
         db.rollback()
