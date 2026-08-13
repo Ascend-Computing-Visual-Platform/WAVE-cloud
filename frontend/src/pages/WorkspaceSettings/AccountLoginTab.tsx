@@ -17,6 +17,9 @@ import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
 import { AccountDeletionRequestSection } from "./AccountDeletionRequestSection";
 import { settingsPageClass } from "./planBillingConstants";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { LegalDocumentDialog } from "@/components/privacy/LegalDocumentDialog";
+import type { LegalDocumentKind } from "@/privacy/legalContent";
+import { withdrawPrivacyConsent } from "@/privacy/privacyConsent";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -52,6 +55,7 @@ export function AccountLoginTab() {
   const [obsAccessKey, setObsAccessKey] = useState("");
   const [obsSecretKey, setObsSecretKey] = useState("");
   const [obsSaving, setObsSaving] = useState(false);
+  const [legalDocument, setLegalDocument] = useState<LegalDocumentKind | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,6 +162,13 @@ export function AccountLoginTab() {
     } catch {
       /* ignore */
     }
+  }
+
+  function withdrawConsent() {
+    if (!confirm("撤回后将退出当前账号并清除本地会话，但不会删除服务器已有数据。确定撤回吗？")) return;
+    clearAuthSession();
+    withdrawPrivacyConsent();
+    void navigate("/login", { replace: true });
   }
 
   return (
@@ -298,10 +309,16 @@ export function AccountLoginTab() {
             <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
           </label>
         </div>
+        <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--divider)] pt-5">
+          <Button type="button" variant="outline" size="sm" onClick={() => setLegalDocument("privacy")}>查看隐私政策</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setLegalDocument("agreement")}>查看用户协议</Button>
+          <Button type="button" variant="outline" size="sm" className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={withdrawConsent}>撤回隐私同意</Button>
+        </div>
       </div>
 
       <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
       <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
+      <LegalDocumentDialog document={legalDocument} onClose={() => setLegalDocument(null)} />
       </div>
     </ScrollAreaFill>
   );

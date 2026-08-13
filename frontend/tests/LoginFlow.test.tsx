@@ -117,6 +117,7 @@ vi.mock("@/socket/socketClient", () => ({
 describe("home login flow", () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem("wave.privacy-consent", JSON.stringify({ policyVersion: "2026-08-03-v3", consentedAt: "2026-08-08T00:00:00.000Z" }));
     window.history.pushState({}, "", "/");
   });
 
