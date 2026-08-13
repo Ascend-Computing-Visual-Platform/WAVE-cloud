@@ -90,10 +90,36 @@ function mockWorkspaces(): Promise<WorkspaceSummary[]> {
   ]);
 }
 
+const WORKSPACE_LIST_CACHE_MS = 5_000;
+let workspaceListCache: { rows: WorkspaceSummary[]; expiresAt: number } | null = null;
+let workspaceListRequest: Promise<WorkspaceSummary[]> | null = null;
+
+export function invalidateWorkspaceListCache(): void {
+  workspaceListCache = null;
+}
+
 export async function listWorkspaces(): Promise<WorkspaceSummary[]> {
   if (isMockEnabled()) return mockWorkspaces();
-  const rows = await unwrapApi(api.get<ApiEnvelope<WorkspaceApiRow[]>>("/workspaces/"));
-  return rows.map(mapWorkspaceSummary);
+  if (workspaceListCache && workspaceListCache.expiresAt > Date.now()) {
+    return workspaceListCache.rows;
+  }
+  if (workspaceListRequest) return workspaceListRequest;
+
+  workspaceListRequest = unwrapApi(
+    api.get<ApiEnvelope<WorkspaceApiRow[]>>("/workspaces/"),
+  )
+    .then((rows) => rows.map(mapWorkspaceSummary))
+    .then((rows) => {
+      workspaceListCache = {
+        rows,
+        expiresAt: Date.now() + WORKSPACE_LIST_CACHE_MS,
+      };
+      return rows;
+    })
+    .finally(() => {
+      workspaceListRequest = null;
+    });
+  return workspaceListRequest;
 }
 
 export async function getWorkspaceUsage(workspaceId: string): Promise<WorkspaceUsage> {
@@ -413,6 +439,7 @@ export async function updateWorkspace(
   const row = await unwrapApi(
     api.put<ApiEnvelope<WorkspaceApiRow & { my_role?: string }>>(`/workspaces/${slug}`, payload),
   );
+  invalidateWorkspaceListCache();
   return {
     id: String(row.id),
     name: row.display_name ?? row.name ?? row.slug,
@@ -436,6 +463,7 @@ export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
   const row = await unwrapApi(
     api.post<ApiEnvelope<WorkspaceApiRow>>("/workspaces/", { display_name: name }),
   );
+  invalidateWorkspaceListCache();
   return mapWorkspaceSummary(row);
 }
 
@@ -450,6 +478,7 @@ export async function deleteWorkspace(slug: string, confirmName: string): Promis
         data: { confirm_name: confirmName },
       }),
     );
+    invalidateWorkspaceListCache();
   } catch (e: unknown) {
     throw new Error(apiErrorMessage(e, "删除工作区失败"), { cause: e });
   }

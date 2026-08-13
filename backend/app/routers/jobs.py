@@ -318,6 +318,7 @@ def get_job_result(
                 and model
                 and model.filename.casefold().endswith(".onnx")
             ),
+            "deployment_blocker": snapshot.get("deployment_blocker"),
         },
     }
 
@@ -725,7 +726,12 @@ def refresh_job_status(
 
     from app.services.compute_providers.provider_registry import query_job_status
 
-    result = query_job_status(provider, job.remote_job_id)
+    from app.services.user_cloud_credentials import (
+        settings_with_user_huawei_credentials,
+    )
+
+    settings = settings_with_user_huawei_credentials(db, user)
+    result = query_job_status(provider, job.remote_job_id, settings=settings)
 
     # 同步状态到 DB
     new_status = result.status
@@ -798,7 +804,12 @@ def stop_cloud_job(
 
     from app.services.compute_providers.provider_registry import stop_job
 
-    result = stop_job(provider, job.remote_job_id)
+    from app.services.user_cloud_credentials import (
+        settings_with_user_huawei_credentials,
+    )
+
+    settings = settings_with_user_huawei_credentials(db, user)
+    result = stop_job(provider, job.remote_job_id, settings=settings)
 
     # 同步状态到 DB
     if result.ok and result.status:

@@ -103,6 +103,33 @@ export async function getHuaweiWalletBalance(): Promise<HuaweiWalletBalance> {
   );
 }
 
+export type HuaweiCredentialConfiguration = {
+  configured: boolean;
+  source: "user" | "env" | "ecs_metadata" | "none";
+  access_key_hint: string | null;
+  updated_at: string | null;
+  encryption_ready: boolean;
+};
+
+export async function getHuaweiCredentialConfiguration(): Promise<HuaweiCredentialConfiguration> {
+  return unwrapApi(
+    api.get<ApiEnvelope<HuaweiCredentialConfiguration>>("/storage/huawei"),
+  );
+}
+
+export async function saveHuaweiCredentialConfiguration(payload: {
+  access_key: string;
+  secret_key: string;
+}): Promise<HuaweiCredentialConfiguration> {
+  return unwrapApi(
+    api.put<ApiEnvelope<HuaweiCredentialConfiguration>>("/storage/huawei", payload),
+  );
+}
+
+export async function deleteHuaweiCredentialConfiguration(): Promise<void> {
+  await api.delete("/storage/huawei");
+}
+
 export async function grantMockBalance(amountCny: number): Promise<BillingAccount> {
   return unwrapApi(
     api.post<ApiEnvelope<BillingAccount>>("/compute/account/dev-grant", {
@@ -146,6 +173,24 @@ export async function createComputeSession(body: {
 export async function getComputeSession(sessionId: string): Promise<ComputeSession> {
   return unwrapApi(
     api.get<ApiEnvelope<ComputeSession>>(`/compute/sessions/${sessionId}`),
+  );
+}
+
+export async function listComputeSessions(params?: {
+  jobId?: string;
+  projectId?: number;
+  status?: string;
+  limit?: number;
+}): Promise<ComputeSession[]> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeSession[]>>("/compute/sessions", {
+      params: {
+        job_id: params?.jobId,
+        project_id: params?.projectId,
+        status: params?.status,
+        limit: params?.limit,
+      },
+    }),
   );
 }
 
@@ -239,7 +284,20 @@ export async function listAutoDLInstances(params?: {
   page_index?: number;
   page_size?: number;
 }): Promise<AutoDLInstance[]> {
-  return unwrapApi(api.get<ApiEnvelope<AutoDLInstance[]>>("/compute/autodl/instances", { params }));
+  const payload = await unwrapApi(
+    api.get<ApiEnvelope<unknown>>("/compute/autodl/instances", { params }),
+  );
+  if (Array.isArray(payload)) return payload as AutoDLInstance[];
+
+  // Older backends forwarded AutoDL's raw { data: { list: [...] } } envelope.
+  if (payload && typeof payload === "object") {
+    const data = (payload as { data?: unknown }).data;
+    if (data && typeof data === "object") {
+      const rows = (data as { list?: unknown }).list;
+      if (Array.isArray(rows)) return rows as AutoDLInstance[];
+    }
+  }
+  throw new Error("AutoDL instance list response is invalid");
 }
 
 export async function listAutoDLPrivateImages(params?: {

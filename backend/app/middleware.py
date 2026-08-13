@@ -1,6 +1,6 @@
 """Simple in-memory rate limiter middleware for FastAPI.
 
-Per-IP sliding-window counters. Not distributed — for single-process deployments.
+Per-client sliding-window counters. Not distributed — for single-process deployments.
 For multi-worker production, replace with Redis-backed limiter.
 """
 
@@ -51,6 +51,9 @@ class RateLimiter:
 _auth_limiter: RateLimiter | None = None
 _strict_limiter: RateLimiter | None = None
 _api_limiter: RateLimiter | None = None
+_api_write_limiter: RateLimiter | None = None
+_api_global_limiter: RateLimiter | None = None
+_api_write_global_limiter: RateLimiter | None = None
 _inference_limiter: RateLimiter | None = None
 
 _SENSITIVE_PATHS = frozenset(
@@ -114,6 +117,10 @@ def _is_delete_or_stop(request: Request) -> bool:
     return request.method in ("DELETE",) or "/stop" in request.url.path
 
 
+def _is_api_write(request: Request) -> bool:
+    return request.method in {"POST", "PUT", "PATCH"}
+
+
 def _is_service_inference(path: str) -> bool:
     return path.startswith("/api/deploy/inference/")
 
@@ -126,14 +133,30 @@ def _inference_bucket_key(request: Request, ip: str) -> str:
     return f"key:{digest}"
 
 
+def _api_bucket_key(request: Request, ip: str) -> str:
+    """Keep unrelated control-plane endpoints from exhausting one allowance."""
+    path = request.url.path.rstrip("/") or "/"
+    return f"{ip}:{request.method}:{path}"
+
+
 def _init_limiters() -> None:
-    global _auth_limiter, _strict_limiter, _api_limiter, _inference_limiter
+    global _auth_limiter, _strict_limiter, _api_limiter, _api_write_limiter
+    global _api_global_limiter, _api_write_global_limiter
+    global _inference_limiter
     if _auth_limiter is not None:
         return
     s = get_settings()
     _auth_limiter = RateLimiter(s.rate_limit_auth_per_minute, 60)
     _strict_limiter = RateLimiter(s.rate_limit_strict_per_minute, 60)
     _api_limiter = RateLimiter(s.rate_limit_api_per_minute, 60)
+    _api_write_limiter = RateLimiter(s.rate_limit_api_per_minute, 60)
+    global_limit = getattr(
+        s,
+        "rate_limit_api_global_per_minute",
+        s.rate_limit_api_per_minute * 10,
+    )
+    _api_global_limiter = RateLimiter(global_limit, 60)
+    _api_write_global_limiter = RateLimiter(global_limit, 60)
     _inference_limiter = RateLimiter(s.rate_limit_inference_per_minute, 60)
 
 
@@ -202,15 +225,54 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         elif path.startswith("/api/logs/report") or path.startswith("/api/health"):
             pass
 
+        # Mutations use a separate allowance. A browser query storm must not
+        # prevent a user from creating or updating a project.
+        elif path.startswith("/api/") and _is_api_write(request):
+            bucket_key = _api_bucket_key(request, ip)
+            if not _api_write_limiter.acquire(bucket_key):
+                retry = int(_api_write_limiter.reset_after(bucket_key)) + 1
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "ok": False,
+                        "error": "写入操作过于频繁，请稍后再试",
+                        "retry_after_seconds": retry,
+                    },
+                    headers={"Retry-After": str(retry)},
+                )
+            if not _api_write_global_limiter.acquire(ip):
+                retry = int(_api_write_global_limiter.reset_after(ip)) + 1
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "ok": False,
+                        "error": "Global write request limit exceeded",
+                        "retry_after_seconds": retry,
+                    },
+                    headers={"Retry-After": str(retry)},
+                )
+
         # general API
         elif path.startswith("/api/"):
-            if not _api_limiter.acquire(ip):
-                retry = int(_api_limiter.reset_after(ip)) + 1
+            bucket_key = _api_bucket_key(request, ip)
+            if not _api_limiter.acquire(bucket_key):
+                retry = int(_api_limiter.reset_after(bucket_key)) + 1
                 return JSONResponse(
                     status_code=429,
                     content={
                         "ok": False,
                         "error": "请求过于频繁，请稍后再试",
+                        "retry_after_seconds": retry,
+                    },
+                    headers={"Retry-After": str(retry)},
+                )
+            if not _api_global_limiter.acquire(ip):
+                retry = int(_api_global_limiter.reset_after(ip)) + 1
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "ok": False,
+                        "error": "Global API request limit exceeded",
                         "retry_after_seconds": retry,
                     },
                     headers={"Retry-After": str(retry)},
