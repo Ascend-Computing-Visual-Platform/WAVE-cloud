@@ -30,7 +30,7 @@ export const MODEL_INPUT_FIELDS: StepField[] = [
 
 export const MODEL_OUTPUTS: StepOutput[] = [
   { name: "inference_id", label: "inference_id", icon: "far fa-id-badge" },
-  { name: "predictions", label: "predictions", icon: "far fa-object-intersect" },
+  { name: "predictions", label: "predictions", icon: "far fa-object-group" },
   { name: "model_id", label: "model_id", icon: "far fa-diagram-project" },
 ];
 
@@ -62,12 +62,12 @@ export const PREDICTIONS_FILTER_FIELDS: StepField[] = [
     label: "Predictions",
     required: true,
     hintKey: "blocks.fieldHints.predictionsToFilter",
-    icon: "far fa-object-intersect",
+    icon: "far fa-object-group",
   },
 ];
 
 export const PREDICTIONS_OUTPUT: StepOutput[] = [
-  { name: "predictions", label: "predictions", icon: "far fa-object-intersect" },
+  { name: "predictions", label: "predictions", icon: "far fa-object-group" },
 ];
 
 export function visualizationSchema(
@@ -95,7 +95,7 @@ export function visualizationSchema(
         label: "Predictions",
         required: true,
         hintKey: "blocks.fieldHints.modelPredictionsViz",
-        icon: "far fa-object-intersect",
+        icon: "far fa-object-group",
       },
       ...extraFields,
     ],
@@ -186,7 +186,7 @@ export const KEYPOINT_OUTPUTS: StepOutput[] = [
 ];
 
 export const TEXT_OUTPUTS: StepOutput[] = [
-  { name: "text", label: "text", icon: "far fa-text" },
+  { name: "text", label: "text", icon: "far fa-font" },
   { name: "inference_id", label: "inference_id", icon: "far fa-id-badge" },
 ];
 

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import type { PrepaidPack } from "@/api/billing";
 import {
   PLAN_FEATURE_KEYS,
@@ -57,7 +58,7 @@ export function PlanTierSection({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-semibold capitalize text-foreground">{planName}</h2>
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                <span className={statusBadgeClass("primary")}>
                   {t("currentPlan")}
                 </span>
               </div>

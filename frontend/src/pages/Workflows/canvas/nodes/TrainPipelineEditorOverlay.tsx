@@ -1,7 +1,7 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
-import { TrainCanvasInner } from "@/pages/Projects/train/canvas/TrainCanvasInner";
+import { TrainCanvasInner } from "@/pages/Workflows/training-canvas/TrainCanvasInner";
 
 /**
  * Full-screen overlay shown when editing a training architecture from a workflow block.

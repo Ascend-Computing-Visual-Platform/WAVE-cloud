@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { DataTable, type DataTableColumn } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,14 +84,12 @@ export function WorkspaceMembersTab() {
     }
   }
 
-  const memberColumns = useMemo((): GridColDef<WorkspaceMember>[] => {
+  const memberColumns = useMemo((): DataTableColumn<WorkspaceMember>[] => {
     return [
       {
-        field: "display_name",
-        headerName: tc("name"),
-        flex: 1,
-        minWidth: 200,
-        renderCell: ({ row }) => (
+        key: "display_name",
+        header: tc("name"),
+        render: (row) => (
           <>
             <span className="mr-2 font-medium text-primary">
               {row.display_name || row.username}
@@ -101,22 +99,19 @@ export function WorkspaceMembersTab() {
         ),
       },
       {
-        field: "role",
-        headerName: tc("role"),
-        width: 140,
-        valueFormatter: (value) => displayMemberRole(String(value)),
+        key: "role",
+        header: tc("role"),
+        render: (row) => displayMemberRole(row.role),
       },
       {
-        field: "id",
-        headerName: "",
-        type: "actions",
-        width: 180,
-        sortable: false,
-        renderCell: ({ row }) => {
+        key: "actions",
+        header: "",
+        align: "right",
+        render: (row) => {
           const isOwner = row.role === "owner";
           const isSelf = row.user_id === (window as unknown as Record<string, unknown>).__CURRENT_USER_ID__;
           return (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center justify-end gap-1">
               <M3Select
                 value={row.role}
                 disabled={isOwner}
@@ -267,12 +262,10 @@ export function WorkspaceMembersTab() {
       ) : sortedMembers.length === 0 ? (
         <EmptyState title={t("noMembers")} description={t("noMembersDesc")} />
       ) : (
-        <DataGrid
+        <DataTable
           rows={sortedMembers}
           columns={memberColumns}
           getRowId={(row) => row.id}
-          autoHeight
-          hideFooter
         />
       )}
 

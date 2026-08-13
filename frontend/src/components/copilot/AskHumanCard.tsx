@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { statusBadgeClass } from "@/lib/m3Classes";
 
 export type HumanChoiceOption = {
   label: string;
@@ -56,7 +57,7 @@ export function AskHumanCard({ question, options, busy, onAnswer }: Props) {
               <span className="flex items-center justify-between gap-2 text-sm font-medium text-foreground">
                 {normalized.label}
                 {normalized.recommended ? (
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
+                  <span className={statusBadgeClass("primary")}>
                     推荐
                   </span>
                 ) : null}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { Input } from "@/components/ui/input";
 import {
   getWorkflowBlockSections,
@@ -179,7 +180,9 @@ export function AddBlockPicker({
                 />
               ))}
               {activeItems.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+                <div className={emptyStateClass}>
+              <p className="text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+            </div>
               ) : null}
             </div>
           </div>
@@ -200,7 +203,9 @@ export function AddBlockPicker({
                 </div>
               ))}
             {listSections.every((s) => s.items.length === 0) ? (
-              <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+              <div className={emptyStateClass}>
+              <p className="text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+            </div>
             ) : null}
           </div>
         ) : (
@@ -219,7 +224,9 @@ export function AddBlockPicker({
               />
             ))}
             {listSections.length === 0 ? (
-              <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+              <div className={emptyStateClass}>
+              <p className="text-sm text-muted-foreground">{t("noMatchingBlocks")}</p>
+            </div>
             ) : null}
           </div>
         )}

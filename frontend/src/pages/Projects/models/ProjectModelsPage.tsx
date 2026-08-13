@@ -7,6 +7,7 @@ import { listJobs } from "@/api/jobs";
 import { apiErrorMessage } from "@/api/client";
 import { listModels, presignModelDownload } from "@/api/models";
 import { Button } from "@/components/ui/button";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpenSourceModelsSection } from "@/pages/Models/OpenSourceModelsSection";
@@ -148,10 +149,13 @@ export function ProjectModelsPage() {
                 <Skeleton className="h-44" />
               </div>
             ) : models.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--outline-variant)] p-10 text-center">
+              <div className={emptyStateClass}>
+                <span className={iconFrameClass("accent", "lg")}>
+                  <i className="far fa-cubes text-xl text-primary/60" aria-hidden />
+                </span>
                 <p className="text-sm text-muted-foreground">当前项目还没有训练产物。</p>
                 <Button
-                  className="mt-4"
+                  className="mt-2"
                   size="sm"
                   onClick={() =>
                     void navigate(

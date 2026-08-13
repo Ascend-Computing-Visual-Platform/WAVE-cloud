@@ -27,10 +27,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   deleteProjectVersion,
+  exportVersion,
   getVersionImages,
   renameProjectVersion,
 } from "@/api/versions";
 import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
+import { downloadJsonFile } from "@/lib/uiFeedback";
 import { cardClass, iconFrameClass, sectionTitleClass } from "@/lib/m3Classes";
 import type { ProjectVersionItem, VersionImageItem, JobItem } from "@/types/api";
 import { getAugmentationConfig, augSummaryText } from "./augmentationTypes";
@@ -161,6 +163,21 @@ export function VersionDetailView({
     }
   }
 
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const data = await exportVersion(workspaceSlug, projectSlug, version.id);
+      downloadJsonFile(data, `version-${version.version_num}-export.json`);
+      toast.success("版本导出已下载");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "导出版本失败"));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const ppSteps = parsePreprocessingSteps(version.preprocessing);
   const augSteps = parseAugmentationSteps(version.augmentation);
 
@@ -191,14 +208,12 @@ export function VersionDetailView({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="toolbar" className="gap-1.5" asChild>
-                <a href={`/api/workspaces/${workspaceSlug}/projects/${projectSlug}/versions/${version.id}/export`}>
-                  <i className="far fa-download" aria-hidden />
-                  <span>
-                    {t("versionDetail.download")}
-                    <span className="hidden lg:inline"> {t("versionDetail.dataset")}</span>
-                  </span>
-                </a>
+              <Button variant="secondary" size="toolbar" className="gap-1.5" disabled={exporting} onClick={() => void handleExport()}>
+                <i className={exporting ? "far fa-spinner fa-spin" : "far fa-download"} aria-hidden />
+                <span>
+                  {exporting ? t("versionDetail.downloading") : t("versionDetail.download")}
+                  <span className="hidden lg:inline"> {t("versionDetail.dataset")}</span>
+                </span>
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

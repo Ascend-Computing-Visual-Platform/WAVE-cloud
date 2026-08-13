@@ -4,7 +4,8 @@ import { cleanupLogs, fetchLogs, fetchLogStats, type LogEntry, type LogStatsData
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DataTable, TablePagination } from "@/components/ui/table";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { settingsPageClass } from "./planBillingConstants";
 
 const LEVEL_OPTIONS = [
@@ -30,15 +31,15 @@ function formatDate(iso: string): string {
 }
 
 function LevelBadge({ level }: { level: string }) {
-  const color =
+  const tone =
     level === "ERROR"
-      ? "bg-destructive/10 text-destructive"
+      ? "destructive"
       : level === "WARNING"
-        ? "bg-amber-500/15 text-amber-400"
+        ? "amber"
         : level === "DEBUG"
-          ? "bg-blue-500/15 text-blue-400"
-          : "bg-primary/10 text-primary";
-  return <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${color}`}>{level}</span>;
+          ? "blue"
+          : "primary";
+  return <span className={statusBadgeClass(tone)}>{level}</span>;
 }
 
 export function WorkspaceLogsTab() {
@@ -165,72 +166,39 @@ export function WorkspaceLogsTab() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-[var(--divider)] bg-[var(--surface-container-high)]">
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">级别</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">时间</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">来源</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">事件</th>
-              <th className="px-4 py-2.5 text-left font-medium text-foreground">消息</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              Array.from({ length: 8 }).map((_, i) => (
-                <tr key={i} className="border-b border-[var(--divider)] last:border-0">
-                  <td colSpan={5} className="px-4 py-2">
-                    <Skeleton className="h-4 w-full" />
-                  </td>
-                </tr>
-              ))
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                  暂无日志
-                </td>
-              </tr>
-            ) : (
-              items.map((entry) => (
-                <tr key={entry.id} className="border-b border-[var(--divider)] last:border-0">
-                  <td className="px-4 py-2"><LevelBadge level={entry.level} /></td>
-                  <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">{formatDate(entry.created_at)}</td>
-                  <td className="px-4 py-2 text-muted-foreground">{entry.source}</td>
-                  <td className="max-w-[180px] truncate px-4 py-2 text-foreground">{entry.event}</td>
-                  <td className="max-w-[280px] truncate px-4 py-2 text-muted-foreground">{entry.message}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={items}
+        columns={[
+          { key: "level", header: "级别", render: (e) => <LevelBadge level={e.level} /> },
+          {
+            key: "created_at",
+            header: "时间",
+            render: (e) => <span className="whitespace-nowrap text-muted-foreground">{formatDate(e.created_at)}</span>,
+          },
+          { key: "source", header: "来源", render: (e) => <span className="text-muted-foreground">{e.source}</span> },
+          {
+            key: "event",
+            header: "事件",
+            render: (e) => <span className="max-w-[180px] truncate text-foreground">{e.event}</span>,
+          },
+          {
+            key: "message",
+            header: "消息",
+            render: (e) => <span className="max-w-[280px] truncate text-muted-foreground">{e.message}</span>,
+          },
+        ]}
+        getRowId={(e) => String(e.id)}
+        loading={loading}
+        emptyTitle="暂无日志"
+      />
 
-      <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
-        <span>
-          第 {page} / {totalPages} 页 · 共 {total} 条
-        </span>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            上一页
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
+      <TablePagination
+        page={page}
+        totalPages={totalPages}
+        total={total}
+        onPageChange={setPage}
+        className="mt-4"
+      />
     </div>
   );
 }

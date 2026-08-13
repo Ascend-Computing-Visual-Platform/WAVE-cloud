@@ -1,5 +1,3 @@
-import { cva, type VariantProps } from "class-variance-authority";
-
 import { cn } from "@/lib/utils";
 
 /** 跨模块 M3 表面与排版（对齐 tokens.css / docs/ui.md） */
@@ -14,68 +12,6 @@ export const m3 = {
   label: "text-xs font-medium uppercase tracking-wide text-muted-foreground",
   body: "mt-1 max-w-2xl text-sm text-muted-foreground",
 } as const;
-
-/** M3 按钮交互态（悬停 / 聚焦 / 禁用），各 variant 共用。 */
-export const m3ButtonInteractiveClassName = cn(
-  "cursor-pointer transition-colors outline-none select-none",
-  "focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20",
-  "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-  "[&_svg]:pointer-events-none [&_svg]:shrink-0",
-);
-
-/**
- * Material Design 3 按钮 class（`m3ButtonVariants`）。
- * - 可点击按钮请用 `@/components/ui/button`（药丸）；`M3Button` 为其兼容封装。
- * - `m3ButtonOutlinedClassName` / `m3SelectTriggerClassName`：与 `Button` 一致的药丸壳层。
- */
-export const m3ButtonVariants = cva(
-  cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 font-medium shadow-none",
-    m3ButtonInteractiveClassName,
-  ),
-  {
-    variants: {
-      variant: {
-        outlined: cn(
-          "border bg-background border-[var(--outline-variant)] text-foreground",
-          "hover:bg-[var(--state-hover)]",
-        ),
-        filled: cn(
-          "border border-transparent bg-primary text-primary-foreground",
-          "hover:bg-[var(--primary-interactive-hover)] active:bg-[var(--primary-interactive-active)]",
-        ),
-        tonal: cn(
-          "border border-transparent bg-secondary text-secondary-foreground",
-          "hover:bg-[var(--secondary-interactive-hover)] active:bg-[var(--secondary-interactive-active)]",
-        ),
-        text: cn(
-          "border border-transparent bg-transparent text-primary",
-          "hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]",
-        ),
-      },
-      size: {
-        default: "h-9 px-3 text-sm",
-        compact: "h-7 gap-1 px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-10 gap-2 px-4 text-sm",
-        icon: "size-9 px-0 [&_svg:not([class*='size-'])]:size-4",
-        "icon-sm": "size-8 px-0 [&_svg:not([class*='size-'])]:size-3.5",
-      },
-      shape: {
-        /** @deprecated 与 `pill` 相同，保留兼容 */
-        rounded: "rounded-full",
-        pill: "rounded-full",
-      },
-    },
-    defaultVariants: {
-      variant: "outlined",
-      size: "default",
-      shape: "pill",
-    },
-  },
-);
-
-export type M3ButtonVariantProps = VariantProps<typeof m3ButtonVariants>;
 
 /**
  * 全局状态徽章（status badge）— 对应 docs/ui.md §8。
@@ -152,20 +88,6 @@ export const cardClass = cn(
 /** 卡片悬浮态（hover 边框加深） */
 export const cardHoverClass = "transition-colors hover:border-white/[0.12]";
 
-
-/** Outlined 工具栏按钮（如「以图搜图」）— 纯 className 复用 */
-export const m3ButtonOutlinedClassName = m3ButtonVariants({
-  variant: "outlined",
-  size: "default",
-  shape: "pill",
-});
-
-/**
- * Outlined 控件壳层（Select 触发器、Outlined 按钮共用）。
- * 与 `m3ButtonOutlinedClassName` 相同，保留为语义化别名。
- */
-export const m3ButtonControlShellClassName = m3ButtonOutlinedClassName;
-
 export {
   inputClassName as m3InputClassName,
 } from "@/components/ui/input/inputVariants";
@@ -195,8 +117,11 @@ export const m3SegmentedItemActiveClassName = cn(
 
 /** M3 outlined select trigger (Font Awesome chevron; hide default Lucide icon). */
 export const m3SelectTriggerClassName = cn(
-  m3ButtonControlShellClassName,
-  "h-10 rounded-full px-3 text-sm",
+  "inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2 rounded-full border bg-background text-sm font-medium text-foreground shadow-none outline-none transition-colors",
+  "border-[var(--outline-variant)] hover:bg-[var(--state-hover)]",
+  "focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20",
+  "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+  "h-10 px-3",
   "min-w-[7.5rem] justify-between",
   "[&>svg.lucide-chevron-down]:hidden",
 );
@@ -216,25 +141,3 @@ export const m3SelectTriggerCompactClassName = cn(
 
 export const m3SelectChevronClassName =
   "far fa-chevron-down pointer-events-none text-xs text-muted-foreground";
-
-/** M3 表面上的 DataGrid 样式（对齐 docs/ui.md，无 elevation） */
-export const m3Grid = {
-  root: "flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
-  main: "relative w-full min-h-0 flex-1",
-  columnHeaders:
-    "sticky top-0 z-10 border-b border-white/[0.06] bg-[var(--surface-container-high)]",
-  columnHeader:
-    "px-3 py-2.5 text-left text-[11px] font-medium tracking-wide text-foreground",
-  columnHeaderAlignCenter: "text-center",
-  columnHeaderAlignRight: "text-right",
-  row: "transition-colors last:border-b-0",
-  rowInteractive: "cursor-pointer hover:bg-[var(--state-hover)]",
-  rowSelected: "bg-[var(--menu-list-item-active-bg)]",
-  cell: "px-3 py-2.5 align-middle text-sm text-foreground",
-  cellAlignCenter: "text-center",
-  cellAlignRight: "text-right",
-  footer:
-    "flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] bg-[var(--surface-container)] px-3 py-2 text-sm text-muted-foreground",
-  overlay: "absolute inset-0 z-20 flex items-center justify-center bg-[var(--surface-container)]/80",
-  empty: "px-4 py-12 text-center text-sm text-muted-foreground",
-} as const;

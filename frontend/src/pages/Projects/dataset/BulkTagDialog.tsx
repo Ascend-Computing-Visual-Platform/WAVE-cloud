@@ -1,13 +1,13 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  M3DialogBody,
+  M3DialogFooter,
+  M3DialogFrame,
+  M3DialogHeader,
+} from "@/components/dialogs/M3DialogShell";
 
 type TagMode = "add" | "replace" | "remove";
 
@@ -22,6 +22,7 @@ export function BulkTagDialog({
   selectedCount: number;
   onConfirm: (tags: string[], mode: TagMode) => Promise<void>;
 }) {
+  const { t: tc } = useTranslation("common");
   const [tagInput, setTagInput] = useState("");
   const [mode, setMode] = useState<TagMode>("add");
   const [loading, setLoading] = useState(false);
@@ -48,13 +49,16 @@ export function BulkTagDialog({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-0 shadow-none sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>添加标签与元数据</DialogTitle>
-        </DialogHeader>
+    <M3DialogFrame open={open} onOpenChange={onOpenChange} maxWidthClass="sm:max-w-md">
+      <M3DialogHeader
+        title="添加标签与元数据"
+        icon="far fa-tags"
+        onClose={() => onOpenChange(false)}
+        closeLabel={tc("close")}
+      />
 
-        <div className="flex flex-col gap-4 py-4">
+      <M3DialogBody>
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2">
             {modes.map((m) => (
               <Button
@@ -76,29 +80,19 @@ export function BulkTagDialog({
             onChange={(e) => setTagInput(e.target.value)}
             placeholder="cat, dog, bird"
             variant="outlined"
-            className="focus-visible:border focus-visible:border-(--outline-variant)"
             aria-label={`为选中的 ${selectedCount} 张图片输入标签`}
           />
         </div>
+      </M3DialogBody>
 
-        <DialogFooter className="border-0 bg-transparent">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={loading}
-          >
-            取消
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void handleSubmit()}
-            disabled={loading || !tagInput.trim()}
-          >
-            {loading ? "处理中..." : "确认"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <M3DialogFooter
+        cancelLabel={tc("cancel")}
+        confirmLabel={loading ? "处理中..." : "确认"}
+        onCancel={() => onOpenChange(false)}
+        onConfirm={() => void handleSubmit()}
+        confirmDisabled={loading || !tagInput.trim()}
+        confirmVariant="default"
+      />
+    </M3DialogFrame>
   );
 }

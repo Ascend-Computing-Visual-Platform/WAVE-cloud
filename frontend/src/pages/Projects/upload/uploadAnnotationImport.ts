@@ -12,14 +12,26 @@ export type ImportedAnnotationBoxValue = {
   y2?: number;
 };
 
+export type ImportedAnnotationPolygonValue = {
+  label: string;
+  points: [number, number][];
+};
+
 export type ImportedBrowseAnnotationPayload = {
   width: number;
   height: number;
-  result: Array<{
-    type: "rectanglelabels";
-    id: string;
-    value: ImportedAnnotationBoxValue;
-  }>;
+  result: Array<
+    | {
+        type: "rectanglelabels";
+        id: string;
+        value: ImportedAnnotationBoxValue;
+      }
+    | {
+        type: "polygonlabels";
+        id: string;
+        value: ImportedAnnotationPolygonValue;
+      }
+  >;
 };
 
 export type ImageNaturalSize = { width: number; height: number };
@@ -129,30 +141,51 @@ export function parseYoloAnnotationText(
     if (parts.length < 4) return;
 
     let classId: number | null = null;
-    let cx: number;
-    let cy: number;
-    let w: number;
-    let h: number;
+    let rest: string[];
 
     if (parts.length >= 5) {
       classId = Number.parseInt(parts[0] ?? "", 10);
-      cx = Number.parseFloat(parts[1] ?? "");
-      cy = Number.parseFloat(parts[2] ?? "");
-      w = Number.parseFloat(parts[3] ?? "");
-      h = Number.parseFloat(parts[4] ?? "");
+      rest = parts.slice(1);
     } else {
-      cx = Number.parseFloat(parts[0] ?? "");
-      cy = Number.parseFloat(parts[1] ?? "");
-      w = Number.parseFloat(parts[2] ?? "");
-      h = Number.parseFloat(parts[3] ?? "");
+      rest = parts;
     }
-
-    if (![cx, cy, w, h].every(Number.isFinite)) return;
 
     const label =
       classId !== null && Number.isFinite(classId) && classNames?.[classId]
         ? classNames[classId]
         : `class_${classId !== null && Number.isFinite(classId) ? classId : index}`;
+
+    // YOLO-seg polygon: even number of coordinate tokens (>4) after class id
+    if (rest.length > 4 && rest.length % 2 === 0 && Number.isFinite(Number.parseFloat(rest[0] ?? ""))) {
+      const coords = rest.map((v) => Number.parseFloat(v ?? ""));
+      if (coords.every(Number.isFinite)) {
+        const points: [number, number][] = [];
+        for (let i = 0; i < coords.length; i += 2) {
+          points.push([coords[i]!, coords[i + 1]!]);
+        }
+        if (points.length >= 3) {
+          const pixelPoints =
+            imageSize && imageSize.width > 0 && imageSize.height > 0
+              ? points.map(([x, y]) => [x * imageSize.width, y * imageSize.height] as [number, number])
+              : points.map(([x, y]) => [x * 100, y * 100] as [number, number]);
+          result.push({
+            type: "polygonlabels",
+            id: `yolo-poly-${index}`,
+            value: { label: label!, points: pixelPoints },
+          });
+          return;
+        }
+      }
+    }
+
+    // YOLO box: class cx cy w h
+    if (rest.length < 4) return;
+    const cx = Number.parseFloat(rest[0] ?? "");
+    const cy = Number.parseFloat(rest[1] ?? "");
+    const w = Number.parseFloat(rest[2] ?? "");
+    const h = Number.parseFloat(rest[3] ?? "");
+
+    if (![cx, cy, w, h].every(Number.isFinite)) return;
 
     if (imageSize && imageSize.width > 0 && imageSize.height > 0) {
       const box = yoloBoxToPixels(cx, cy, w, h, imageSize);
