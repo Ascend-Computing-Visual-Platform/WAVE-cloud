@@ -45,3 +45,28 @@ def test_local_training_output_registers_deployable_model_and_results(
     assert result["output_model"]["id"] == synced["output_model_id"]
     assert result["test_results"]["mAP50"] == 0.75
     assert result["deployment_ready"] is True
+    assert result["deployment_blocker"] is None
+
+
+def test_local_training_without_onnx_reports_deployment_blocker(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    job = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "checkpoint only", "status": "succeeded"},
+    ).json()["data"]
+    output = Path(get_settings().data_dir) / "trainings" / job["id"]
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "best.pt").write_bytes(b"checkpoint")
+
+    synced = sync_local_training_output(job["id"], output)
+    result = client.get(
+        f"/api/jobs/{job['id']}/result",
+        headers=auth_headers,
+    ).json()["data"]
+
+    assert synced["deployment_ready"] is False
+    assert result["deployment_ready"] is False
+    assert "ONNX" in result["deployment_blocker"]

@@ -21,6 +21,9 @@ from datetime import datetime, timezone
 
 from app.logging import get_logger
 from app.models.ml import TrainingJob
+from app.services.user_cloud_credentials import (
+    settings_with_user_huawei_credentials,
+)
 
 logger = get_logger("app.tasks.job_sync_worker")
 
@@ -105,7 +108,7 @@ class JobSyncWorker:
 
     def _sync_cycle(self) -> None:
         from app.database import SessionLocal
-        from app.db_models import TrainingJob
+        from app.db_models import ComputeSession, TrainingJob
         from app.services.compute_providers.provider_registry import (
             get_mode,
             query_job_status,
@@ -152,7 +155,43 @@ class JobSyncWorker:
                     continue
 
                 try:
-                    result = query_job_status(provider, job.remote_job_id)
+                    settings = settings_with_user_huawei_credentials(
+                        db,
+                        job.owner_id,
+                    )
+                    result = query_job_status(
+                        provider,
+                        job.remote_job_id,
+                        settings=settings,
+                    )
+
+                    linked_session = (
+                        db.execute(
+                            select(ComputeSession)
+                            .where(
+                                ComputeSession.owner_id == job.owner_id,
+                                ComputeSession.job_id == job.id,
+                                ComputeSession.instance_id == job.remote_job_id,
+                                ComputeSession.status.notin_(
+                                    {"released", "succeeded", "failed", "stopped"}
+                                ),
+                            )
+                            .order_by(ComputeSession.created_at.desc())
+                        )
+                        .scalars()
+                        .first()
+                    )
+                    if linked_session is not None:
+                        # Keep logs, artifacts and model registration synchronized
+                        # even when no browser is polling the session endpoint.
+                        from app.routers.compute import _refresh_managed_cloud_session
+
+                        _refresh_managed_cloud_session(
+                            db,
+                            linked_session,
+                            settings,
+                            status_result=result,
+                        )
 
                     # 同步状态
                     new_status = result.status

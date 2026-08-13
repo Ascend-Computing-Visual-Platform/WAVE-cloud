@@ -1,5 +1,36 @@
 # Train Studio
 
+## Configure a Huawei account in the training page
+
+Select Huawei Cloud in the compute provider section and choose **Configure
+Huawei key**. Enter the IAM user's AK and SK, then save. The form fields are
+password inputs and are cleared after the request. A successful save refreshes
+provider readiness and the Huawei wallet query immediately.
+
+This UI configures only the current user's cloud identity. Administrators must
+still configure `CREDENTIAL_ENCRYPTION_KEY`, ModelArts project/endpoint,
+runtime/flavor and OBS bucket settings on the backend. The create button stays
+disabled and the readiness panel lists missing platform settings until that
+server configuration is complete.
+
+Replacing the key pair requires entering both values again. The stored SK is
+never displayed. Removing the key pair from the same dialog also removes any
+personal OBS credentials stored in the shared credential record.
+
+## Session recovery and deployable results
+
+The page stores the current compute-session ID for fast reloads, but that
+browser value is only a cache. If it is absent or stale, the page asks
+`GET /api/compute/sessions?project_id=<id>&limit=1` for the latest owned session
+and restores its linked job. This keeps training history available after local
+storage is cleared.
+
+Live jobs must have either one dedicated `job_sync_worker` process or embedded
+sync enabled for single-process development. The worker continues status, log,
+artifact, and ONNX registration after the page is closed. A successful job
+without an ONNX export is displayed as training success but not deployment
+ready; the job result includes a concrete `deployment_blocker`.
+
 ## Platform-owned classification training
 
 Classification is now a first-class platform task. The user only supplies an
@@ -88,6 +119,13 @@ WAVE_TRAINING_PYTHON=D:\path\to\cuda-env\python.exe
 - 把 Agent 放进 Web lifespan 时，多 Gunicorn worker 会各启动一份；独立进程模式可避免这一问题。
 
 ## AutoDL
+
+The WAVE endpoint `GET /api/compute/autodl/instances` returns a normalized
+array of redacted instance objects. Provider-specific response envelopes must
+not leak into React state. The frontend API adapter also accepts the previous
+AutoDL `{data: {list: [...]}}` response during rolling upgrades and rejects
+malformed payloads before the training page renders them. This prevents the
+instance panel from replacing the whole page with the global error boundary.
 
 真实项目训练需同时满足：
 

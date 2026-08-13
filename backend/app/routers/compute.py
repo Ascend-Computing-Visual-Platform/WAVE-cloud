@@ -96,6 +96,9 @@ from app.services.artifact_integrity import (
     ArtifactTooLargeError,
     verify_url_sha256,
 )
+from app.services.user_cloud_credentials import (
+    settings_with_user_huawei_credentials,
+)
 
 router = APIRouter()
 
@@ -127,11 +130,15 @@ def get_compute_account(
 
 @router.get("/providers/status")
 def get_compute_provider_status(
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     chip: ComputeChip = Query(default="RTX 4090"),
 ) -> dict:
-    _ = user
-    return {"ok": True, "data": compute_provider_status(autodl_chip=chip)}
+    settings = settings_with_user_huawei_credentials(db, user)
+    return {
+        "ok": True,
+        "data": compute_provider_status(settings, autodl_chip=chip),
+    }
 
 
 @router.get("/autodl/wallet")
@@ -145,10 +152,11 @@ def get_autodl_wallet_balance(
 
 @router.get("/huawei/wallet")
 def get_huawei_wallet_balance(
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    _ = user
-    wallet = _huawei_wallet_out(_huawei_billing_call())
+    settings = settings_with_user_huawei_credentials(db, user)
+    wallet = _huawei_wallet_out(_huawei_billing_call(settings))
     return {"ok": True, "data": wallet.model_dump()}
 
 
@@ -159,7 +167,8 @@ def list_autodl_instances(
     page_size: int = Query(default=10, ge=1, le=100),
 ) -> dict:
     _ = user
-    return {"ok": True, "data": _autodl_call("list", page_index, page_size)}
+    response = _autodl_call("list", page_index, page_size)
+    return {"ok": True, "data": _autodl_instance_rows(response)}
 
 
 @router.get("/autodl/images/private")
@@ -355,15 +364,16 @@ def quote_compute_session(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    settings = settings_with_user_huawei_credentials(db, user)
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_balance = _uses_real_autodl_billing(body.provider)
-    uses_real_huawei_balance = _uses_real_huawei_billing(body.provider)
+    uses_real_huawei_balance = _uses_real_huawei_billing(body.provider, settings)
     available_balance_cents = _available_cents(account)
     if uses_real_autodl_balance:
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
         available_balance_cents = wallet.available_milli_cny // 10
     elif uses_real_huawei_balance:
-        _huawei_wallet_out(_huawei_billing_call())
+        _huawei_wallet_out(_huawei_billing_call(settings))
         # BSS cash balance does not include every postpaid, enterprise-credit,
         # or resource-package arrangement. ModelArts remains authoritative.
         available_balance_cents = None
@@ -387,6 +397,7 @@ def create_compute_session(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
+    settings = settings_with_user_huawei_credentials(db, user)
     request_fingerprint = _compute_session_request_fingerprint(body)
     sku = get_sku(body.sku_id)
     if not sku:
@@ -437,14 +448,14 @@ def create_compute_session(
 
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
-    uses_real_huawei_billing = _uses_real_huawei_billing(sku.provider)
+    uses_real_huawei_billing = _uses_real_huawei_billing(sku.provider, settings)
     uses_real_provider_billing = _uses_real_provider_billing(sku.provider)
     available_balance_cents = _available_cents(account)
     if uses_real_autodl_billing:
         wallet = _autodl_wallet_out(_autodl_call("wallet"))
         available_balance_cents = wallet.available_milli_cny // 10
     elif uses_real_huawei_billing:
-        _huawei_wallet_out(_huawei_billing_call())
+        _huawei_wallet_out(_huawei_billing_call(settings))
         available_balance_cents = None
     elif uses_real_provider_billing:
         available_balance_cents = None
@@ -472,7 +483,6 @@ def create_compute_session(
         raise HTTPException(status_code=409, detail="模拟余额不足，无法开机。")
 
     now = datetime.now(timezone.utc)
-    settings = get_settings()
     prepared_dataset: PreparedAutoDLDataset | None = None
     prepared_modelarts_dataset: PreparedModelArtsDataset | None = None
     prepared_aliyun_dataset: PreparedAliyunDataset | None = None
@@ -533,6 +543,7 @@ def create_compute_session(
         sku=sku,
         task_spec=body.task_spec,
         runtime_plan=quote.runtime_plan.model_dump(),
+        settings=settings,
     )
     provider_payload["idempotency"] = {
         "scope": "owner_training_job",
@@ -725,6 +736,39 @@ def create_compute_session(
     return {"ok": True, "data": data}
 
 
+@router.get("/sessions")
+def list_compute_sessions(
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    job_id: str | None = Query(default=None),
+    project_id: int | None = Query(default=None, ge=1),
+    status: str | None = Query(default=None, max_length=32),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    query = select(ComputeSession).where(ComputeSession.owner_id == user.id)
+    if job_id:
+        query = query.where(ComputeSession.job_id == job_id)
+    if project_id is not None:
+        query = query.join(
+            TrainingJob,
+            TrainingJob.id == ComputeSession.job_id,
+        ).where(
+            TrainingJob.owner_id == user.id,
+            TrainingJob.wave_project_id == project_id,
+        )
+    if status:
+        query = query.where(ComputeSession.status == status.strip().lower())
+    rows = (
+        db.execute(query.order_by(ComputeSession.created_at.desc()).limit(limit))
+        .scalars()
+        .all()
+    )
+    return {
+        "ok": True,
+        "data": [_session_to_out(session).model_dump() for session in rows],
+    }
+
+
 def _compute_session_request_fingerprint(body: ComputeSessionCreate) -> str:
     canonical = {
         "task_spec": body.task_spec.model_dump(mode="json"),
@@ -809,6 +853,21 @@ def _autodl_call(action: str, *args, **kwargs) -> dict:
     raise HTTPException(status_code=400, detail=f"未知 AutoDL 操作：{action}")
 
 
+def _autodl_instance_rows(response: dict) -> list[dict]:
+    data = response.get("data")
+    if isinstance(data, list):
+        rows = data
+    elif isinstance(data, dict):
+        rows = data.get("list")
+    else:
+        rows = None
+    if not isinstance(rows, list):
+        raise HTTPException(
+            status_code=502, detail="AutoDL instance list response is invalid"
+        )
+    return [row for row in rows if isinstance(row, dict)]
+
+
 def _autodl_wallet_out(response: dict) -> AutoDLWalletBalanceOut:
     data = response.get("data")
     if not isinstance(data, dict):
@@ -829,9 +888,15 @@ def _autodl_wallet_out(response: dict) -> AutoDLWalletBalanceOut:
     )
 
 
-def _huawei_billing_call() -> dict:
+def _huawei_billing_call(settings=None) -> dict:
+    client = HuaweiBillingClient(settings or get_settings())
+    if not client.configured:
+        raise HTTPException(
+            status_code=409,
+            detail="Huawei Cloud credentials are not configured; set HW_AK and HW_SK",
+        )
     try:
-        return HuaweiBillingClient(get_settings()).account_balance()
+        return client.account_balance()
     except HuaweiBillingError as exc:
         raise HTTPException(
             status_code=502, detail=f"华为云余额查询失败：{exc}"
@@ -891,8 +956,8 @@ def _uses_real_autodl_billing(provider: str | None) -> bool:
     )
 
 
-def _uses_real_huawei_billing(provider: str | None) -> bool:
-    settings = get_settings()
+def _uses_real_huawei_billing(provider: str | None, settings=None) -> bool:
+    settings = settings or get_settings()
     return (
         provider == "huawei_cloud"
         and settings.huawei_billing_enabled
@@ -927,7 +992,8 @@ def get_compute_session(
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
     session = _get_owned_session(db, user.id, session_id)
-    _refresh_managed_cloud_session(db, session)
+    settings = settings_with_user_huawei_credentials(db, user)
+    _refresh_managed_cloud_session(db, session, settings)
     return {"ok": True, "data": _session_to_out(session).model_dump()}
 
 
@@ -977,6 +1043,7 @@ def get_compute_artifact_download(
         key,
         900,
         region=get_settings().hw_region,
+        settings=settings_with_user_huawei_credentials(db, user),
     )
     if not url:
         raise HTTPException(status_code=502, detail="Failed to sign OBS artifact URL")
@@ -1014,8 +1081,14 @@ def verify_compute_artifact(
     bucket, separator, key = raw.partition("/")
     if not bucket or not separator or not key:
         raise HTTPException(status_code=409, detail="Invalid OBS artifact URI")
-    settings = get_settings()
-    url = presign_bucket_get_url(bucket, key, 300, region=settings.hw_region)
+    settings = settings_with_user_huawei_credentials(db, user)
+    url = presign_bucket_get_url(
+        bucket,
+        key,
+        300,
+        region=settings.hw_region,
+        settings=settings,
+    )
     if not url:
         raise HTTPException(status_code=502, detail="Failed to sign OBS artifact URL")
     try:
@@ -1069,7 +1142,8 @@ def power_off_compute_session(
     settings = _require_autodl_live("关闭真实算力会话")
     session = _get_owned_session(db, user.id, session_id)
     if session.provider in {"huawei_cloud", "aliyun_cloud"}:
-        return _stop_managed_cloud_session(db, session)
+        settings = settings_with_user_huawei_credentials(db, user)
+        return _stop_managed_cloud_session(db, session, settings)
     instance_id = _real_autodl_instance_id(session)
     if session.status == "released":
         raise HTTPException(status_code=409, detail="AutoDL 实例已经释放，无法再次关机")
@@ -1363,7 +1437,7 @@ def _provider_log_tail(logs: str, status: str, limit: int = 12000) -> str:
     )
 
 
-def _artifact_listing_from_uri(uri: object) -> list[dict]:
+def _artifact_listing_from_uri(uri: object, settings=None) -> list[dict]:
     if not isinstance(uri, str):
         return []
     if uri.startswith("oss://"):
@@ -1389,10 +1463,12 @@ def _artifact_listing_from_uri(uri: object) -> list[dict]:
     if not bucket:
         return []
     try:
+        resolved_settings = settings or get_settings()
         objects = list_bucket_objects(
             bucket,
             prefix.rstrip("/") if separator else "",
-            region=get_settings().hw_region,
+            region=resolved_settings.hw_region,
+            settings=resolved_settings,
         )
     except RuntimeError:
         return []
@@ -1454,6 +1530,7 @@ def _enrich_artifact_metadata(
     db: Session,
     session: ComputeSession,
     artifacts: list[dict],
+    settings=None,
 ) -> list[dict]:
     job = db.get(TrainingJob, session.job_id) if session.job_id else None
     if job and job.owner_id != session.owner_id:
@@ -1476,7 +1553,7 @@ def _enrich_artifact_metadata(
         None,
     )
     manifest = (
-        _read_training_json(str(manifest_artifact.get("uri")))
+        _read_training_json(str(manifest_artifact.get("uri")), settings)
         if manifest_artifact
         else None
     )
@@ -1522,7 +1599,12 @@ def _oss_bucket_from_uri(uri: str) -> str:
     return authority.split(".oss-", 1)[0]
 
 
-def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None:
+def _refresh_managed_cloud_session(
+    db: Session,
+    session: ComputeSession,
+    settings=None,
+    status_result=None,
+) -> None:
     provider = _managed_provider_name(session)
     if (
         not provider
@@ -1530,9 +1612,14 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
         or session.status in {"released", "succeeded", "failed", "stopped"}
     ):
         return
-    if get_settings().wave_compute_provider_mode.lower() != "live":
+    resolved_settings = settings or get_settings()
+    if resolved_settings.wave_compute_provider_mode.lower() != "live":
         return
-    result = query_job_status(provider, session.instance_id)
+    result = status_result or query_job_status(
+        provider,
+        session.instance_id,
+        settings=resolved_settings,
+    )
     if not result.ok:
         return
     session.status = result.status
@@ -1556,9 +1643,17 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
         training["taskId"] = result.data["pod_id"]
     if result.data.get("log_url"):
         training["logUrlAvailable"] = True
-    artifact_items = _artifact_listing_from_uri(payload.get("artifact_uri"))
+    artifact_items = _artifact_listing_from_uri(
+        payload.get("artifact_uri"),
+        resolved_settings,
+    )
     if artifact_items:
-        artifact_items = _enrich_artifact_metadata(db, session, artifact_items)
+        artifact_items = _enrich_artifact_metadata(
+            db,
+            session,
+            artifact_items,
+            resolved_settings,
+        )
     if artifact_items:
         training["artifacts"] = artifact_items
     payload["training"] = training
@@ -1566,8 +1661,13 @@ def _refresh_managed_cloud_session(db: Session, session: ComputeSession) -> None
     payload["provider_status_response"] = result.data
     session.provider_payload_json = json.dumps(payload, ensure_ascii=False)
     _sync_linked_training_job(db, session)
-    if artifact_items:
-        _sync_remote_training_artifacts(db, session, artifact_items)
+    if artifact_items or _training_job_status(session.status) == "succeeded":
+        _sync_remote_training_artifacts(
+            db,
+            session,
+            artifact_items,
+            resolved_settings,
+        )
     _record_session_lifecycle(
         session,
         "status_sync",
@@ -1583,6 +1683,7 @@ def _sync_remote_training_artifacts(
     db: Session,
     session: ComputeSession,
     artifacts: list[dict],
+    settings=None,
 ) -> None:
     """把托管训练产物接入统一测试/部署契约。"""
     if not session.job_id:
@@ -1632,6 +1733,17 @@ def _sync_remote_training_artifacts(
                 "output_model_id": model.id,
                 "output_model_filename": model.filename,
                 "output_model_runtime": "onnxruntime",
+                "deployment_ready": True,
+                "deployment_blocker": None,
+            }
+        )
+    elif _training_job_status(session.status) == "succeeded":
+        patch.update(
+            {
+                "deployment_ready": False,
+                "deployment_blocker": (
+                    "Training succeeded, but no ONNX export is available for deployment"
+                ),
             }
         )
 
@@ -1645,7 +1757,7 @@ def _sync_remote_training_artifacts(
         None,
     )
     if summary_artifact:
-        summary = _read_training_json(str(summary_artifact["uri"]))
+        summary = _read_training_json(str(summary_artifact["uri"]), settings)
         if isinstance(summary, dict):
             patch["training_summary"] = summary
             test_results = summary.get("test_results") or summary.get("metrics")
@@ -1655,17 +1767,19 @@ def _sync_remote_training_artifacts(
     jobs_service.update_metrics_snapshot(job, patch)
 
 
-def _read_training_json(uri: str) -> dict | None:
+def _read_training_json(uri: str, settings=None) -> dict | None:
     if uri.startswith("obs://"):
         raw = uri.removeprefix("obs://")
         bucket, separator, key = raw.partition("/")
         if not separator or not bucket or not key:
             return None
+        resolved_settings = settings or get_settings()
         url = presign_bucket_get_url(
             bucket,
             key,
             300,
-            region=get_settings().hw_region,
+            region=resolved_settings.hw_region,
+            settings=resolved_settings,
         )
     elif uri.startswith("oss://"):
         url = presign_aliyun_oss_get_url(uri, 300)
@@ -1686,7 +1800,11 @@ def _read_training_json(uri: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-def _stop_managed_cloud_session(db: Session, session: ComputeSession) -> dict:
+def _stop_managed_cloud_session(
+    db: Session,
+    session: ComputeSession,
+    settings=None,
+) -> dict:
     provider = _managed_provider_name(session)
     if not provider or not session.instance_id:
         raise HTTPException(
@@ -1694,7 +1812,7 @@ def _stop_managed_cloud_session(db: Session, session: ComputeSession) -> dict:
         )
     if session.status in {"stopped", "succeeded", "failed", "released"}:
         return {"ok": True, "data": _session_to_out(session).model_dump()}
-    result = stop_job(provider, session.instance_id)
+    result = stop_job(provider, session.instance_id, settings=settings)
     if not result.ok:
         raise HTTPException(
             status_code=502, detail="; ".join(result.errors) or "Cloud job stop failed"
