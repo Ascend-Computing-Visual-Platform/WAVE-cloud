@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEnvelope } from "@/types/api";
 import { api, extractTierRequiredPayload, resolveApiBase, unwrapApi } from "@/api/client";
 import { listDatasets } from "@/api/datasets";
+import {
+  invalidateWorkspaceListCache,
+  listWorkspaces,
+} from "@/api/workspaces";
+import { listAutoDLInstances } from "@/api/trainStudio";
 
 // 本地开发 .env（vite.config.ts envDir 指向仓库根）可能开启 VITE_USE_MOCK=true，
 // 导致本文件测试 listDatasets 走 mock 分支而非 axios adapter。
@@ -93,10 +98,70 @@ describe("API collection paths", () => {
 
   afterEach(() => {
     api.defaults.adapter = originalAdapter;
+    invalidateWorkspaceListCache();
   });
 
   it("uses the backend canonical datasets path to avoid auth-dropping redirects", async () => {
     await expect(listDatasets()).resolves.toEqual([]);
     expect(requestedUrls).toEqual(["/datasets"]);
+  });
+
+  it("coalesces concurrent workspace list requests and supports invalidation", async () => {
+    const first = listWorkspaces();
+    const second = listWorkspaces();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([[], []]);
+    expect(requestedUrls).toEqual(["/workspaces/"]);
+
+    invalidateWorkspaceListCache();
+    await expect(listWorkspaces()).resolves.toEqual([]);
+    expect(requestedUrls).toEqual(["/workspaces/", "/workspaces/"]);
+  });
+});
+
+describe("listAutoDLInstances", () => {
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+  });
+
+  it("returns the standardized WAVE array response", async () => {
+    api.defaults.adapter = (config) => Promise.resolve({
+      config,
+      data: { ok: true, data: [{ uuid: "pro-standard" }] },
+      headers: {},
+      status: 200,
+      statusText: "OK",
+    });
+
+    await expect(listAutoDLInstances()).resolves.toEqual([{ uuid: "pro-standard" }]);
+  });
+
+  it("accepts the legacy nested AutoDL response without crashing the page", async () => {
+    api.defaults.adapter = (config) => Promise.resolve({
+      config,
+      data: {
+        ok: true,
+        data: { code: "Success", data: { list: [{ uuid: "pro-legacy" }] } },
+      },
+      headers: {},
+      status: 200,
+      statusText: "OK",
+    });
+
+    await expect(listAutoDLInstances()).resolves.toEqual([{ uuid: "pro-legacy" }]);
+  });
+
+  it("rejects malformed responses instead of leaking them into React state", async () => {
+    api.defaults.adapter = (config) => Promise.resolve({
+      config,
+      data: { ok: true, data: { code: "Success", data: {} } },
+      headers: {},
+      status: 200,
+      statusText: "OK",
+    });
+
+    await expect(listAutoDLInstances()).rejects.toThrow(
+      "AutoDL instance list response is invalid",
+    );
   });
 });

@@ -116,7 +116,15 @@ def sync_local_training_output(
         if onnx_paths:
             model = register_local_model_artifact(db, job, onnx_paths[0])
 
-        patch: dict[str, Any] = {"artifacts": artifacts}
+        patch: dict[str, Any] = {
+            "artifacts": artifacts,
+            "deployment_ready": bool(model),
+            "deployment_blocker": (
+                None
+                if model
+                else "Training completed, but no ONNX export is available for deployment"
+            ),
+        }
         if summary:
             patch["training_summary"] = summary
             test_results = summary.get("test_results") or summary.get("metrics")
@@ -141,6 +149,8 @@ def sync_local_training_output(
         return {
             "artifacts": artifacts,
             "output_model_id": model.id if model else None,
+            "deployment_ready": bool(model),
+            "deployment_blocker": patch["deployment_blocker"],
         }
 
 

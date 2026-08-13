@@ -88,6 +88,7 @@ def prepare_modelarts_training(
                     archive.read(info),
                     content_type,
                     region=s.hw_region,
+                    settings=s,
                 )
                 object_count += 1
         _upload_training_code(code_uri, s)
@@ -126,6 +127,7 @@ def _upload_training_code(code_uri: str, settings: Settings) -> None:
             source.read_bytes(),
             "text/x-python",
             region=settings.hw_region,
+            settings=settings,
         )
 
 

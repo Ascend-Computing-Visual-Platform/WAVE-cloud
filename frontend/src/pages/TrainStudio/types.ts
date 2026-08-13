@@ -8,6 +8,7 @@ export type TrainStudioVersionOption = {
 };
 
 export type TrainStudioProjectBinding = {
+  projectId?: number;
   projectSlug: string;
   projectName: string;
   datasetId?: string;

@@ -5,9 +5,11 @@ import {
   createPipelineJob,
   generateDryRun,
   getAutoDLWalletBalance,
+  getHuaweiCredentialConfiguration,
   getComputeProviderStatus,
   getComputeArtifactDownloadUrl,
   getComputeSession,
+  listComputeSessions,
   getHuaweiWalletBalance,
   listComputeSkus,
   listTaskTemplates,
@@ -16,9 +18,12 @@ import {
   quoteCompute,
   refreshJobStatus,
   releaseComputeSession,
+  saveHuaweiCredentialConfiguration,
+  deleteHuaweiCredentialConfiguration,
   validateTaskSpec,
   validateTrainingDataset,
   checkSshConnectivity,
+  type HuaweiCredentialConfiguration,
 } from "@/api/trainStudio";
 import {
   getJob,
@@ -96,6 +101,11 @@ export function useTrainStudio({
   const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
   const [huaweiWallet, setHuaweiWallet] = useState<HuaweiWalletBalance | null>(null);
   const [huaweiWalletError, setHuaweiWalletError] = useState<string | null>(null);
+  const [huaweiCredential, setHuaweiCredential] =
+    useState<HuaweiCredentialConfiguration | null>(null);
+  const [huaweiCredentialOpen, setHuaweiCredentialOpen] = useState(false);
+  const [huaweiAccessKey, setHuaweiAccessKey] = useState("");
+  const [huaweiSecretKey, setHuaweiSecretKey] = useState("");
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
   const [trainingAgentStatus, setTrainingAgentStatus] =
@@ -225,6 +235,13 @@ export function useTrainStudio({
   }, [form.marketProvider]);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT || form.marketProvider !== "huawei_cloud") return;
+    void getHuaweiCredentialConfiguration()
+      .then(setHuaweiCredential)
+      .catch((err) => setHuaweiWalletError(apiErrorMessage(err)));
+  }, [form.marketProvider]);
+
+  useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
 
@@ -234,11 +251,24 @@ export function useTrainStudio({
       return;
     }
     const sessionId = window.localStorage.getItem(computeSessionStorageKey);
-    if (!sessionId) return;
     let cancelled = false;
-    void getComputeSession(sessionId)
+    const recoverSession = async () => {
+      if (sessionId) {
+        try {
+          return await getComputeSession(sessionId);
+        } catch {
+          window.localStorage.removeItem(computeSessionStorageKey);
+        }
+      }
+      const sessions = await listComputeSessions({
+        projectId: project?.projectId,
+        limit: 1,
+      });
+      return sessions[0] ?? null;
+    };
+    void recoverSession()
       .then(async (session) => {
-        if (cancelled) return;
+        if (cancelled || !session) return;
         setComputeSession(session);
         if (session.job_id) {
           try {
@@ -249,13 +279,11 @@ export function useTrainStudio({
           }
         }
       })
-      .catch(() => {
-        if (!cancelled) window.localStorage.removeItem(computeSessionStorageKey);
-      });
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [computeSessionStorageKey]);
+  }, [computeSessionStorageKey, project?.projectId]);
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
@@ -780,6 +808,47 @@ export function useTrainStudio({
       setBusy(null);
     }
   }
+  async function saveHuaweiCredentials() {
+    const accessKey = huaweiAccessKey.trim();
+    const secretKey = huaweiSecretKey.trim();
+    if (!accessKey || !secretKey) {
+      setHuaweiWalletError(t("huaweiCredentialRequired"));
+      return;
+    }
+    setBusy("save-huawei-credentials");
+    setHuaweiWalletError(null);
+    try {
+      const saved = await saveHuaweiCredentialConfiguration({
+        access_key: accessKey,
+        secret_key: secretKey,
+      });
+      setHuaweiCredential(saved);
+      setHuaweiAccessKey("");
+      setHuaweiSecretKey("");
+      setHuaweiCredentialOpen(false);
+      setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+      await refreshHuaweiWallet();
+    } catch (err) {
+      setHuaweiWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function deleteHuaweiCredentials() {
+    if (!window.confirm(t("huaweiCredentialDeleteConfirm"))) return;
+    setBusy("delete-huawei-credentials");
+    setHuaweiWalletError(null);
+    try {
+      await deleteHuaweiCredentialConfiguration();
+      setHuaweiCredential(await getHuaweiCredentialConfiguration());
+      setHuaweiWallet(null);
+      setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+    } catch (err) {
+      setHuaweiWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
   const computeTraining = readComputeTraining(computeSession);
   const isManagedCloudSession =
     computeSession?.provider === 'huawei_cloud' ||
@@ -916,6 +985,15 @@ export function useTrainStudio({
     huaweiWallet,
     huaweiWalletError,
     refreshHuaweiWallet,
+    huaweiCredential,
+    huaweiCredentialOpen,
+    setHuaweiCredentialOpen,
+    huaweiAccessKey,
+    setHuaweiAccessKey,
+    huaweiSecretKey,
+    setHuaweiSecretKey,
+    saveHuaweiCredentials,
+    deleteHuaweiCredentials,
     sshStatus,
     warnings,
     busy,

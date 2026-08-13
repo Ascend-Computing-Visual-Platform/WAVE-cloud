@@ -45,11 +45,21 @@ export function StepDataset({ store }: { store: TrainStudioStore }) {
           <div className="flex flex-col gap-2">
             <span className="text-muted-foreground">
               {t("huaweiRealBalance")}{" "}
-              {huaweiWallet ? formatMilliCny(huaweiWallet.available_milli_cny) : "--"}
-              {huaweiWallet?.bonus_balance_milli_cny
-                ? ` / ${t("huaweiBonus")}：${formatMilliCny(huaweiWallet.bonus_balance_milli_cny)}`
-                : ""}
+              {huaweiWallet ? formatMilliCny(huaweiWallet.cash_balance_milli_cny) : "--"}
             </span>
+            {huaweiWallet ? (
+              <div className="w-full text-xs text-muted-foreground">
+                {t("huaweiBalanceBreakdown", {
+                  cash: formatMilliCny(huaweiWallet.cash_balance_milli_cny),
+                  bonus: formatMilliCny(huaweiWallet.bonus_balance_milli_cny),
+                  credit: formatMilliCny(huaweiWallet.credit_limit_milli_cny),
+                  deposit: formatMilliCny(huaweiWallet.deposit_balance_milli_cny),
+                })}
+              </div>
+            ) : null}
+            <div className="w-full text-xs text-muted-foreground">
+              {t("huaweiBalanceSourceNote")}
+            </div>
             {huaweiWallet && huaweiWallet.debt_milli_cny > 0 ? (
               <div className="w-full text-xs text-destructive">
                 {t("huaweiDebt")}：{formatMilliCny(huaweiWallet.debt_milli_cny)}

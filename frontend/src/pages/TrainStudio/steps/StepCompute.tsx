@@ -1,3 +1,11 @@
+import { ExternalLink, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { IS_WAVE_CLIENT } from "@/brand";
@@ -17,10 +25,31 @@ import {
   PROVIDER_LABELS,
 } from "../trainStudioState";
 import { StepField, StepHeader } from "../ui";
+import { formatMilliCny } from "../utils";
 import type { TrainStudioStore } from "../useTrainStudio";
 
 export function StepCompute({ store }: { store: TrainStudioStore }) {
-  const { t, form, update, computeSkus, trainingAgentStatus, sshStatus } = store;
+  const {
+    t,
+    form,
+    update,
+    computeSkus,
+    trainingAgentStatus,
+    sshStatus,
+    busy,
+    huaweiWallet,
+    huaweiWalletError,
+    refreshHuaweiWallet,
+    huaweiCredential,
+    huaweiCredentialOpen,
+    setHuaweiCredentialOpen,
+    huaweiAccessKey,
+    setHuaweiAccessKey,
+    huaweiSecretKey,
+    setHuaweiSecretKey,
+    saveHuaweiCredentials,
+    deleteHuaweiCredentials,
+  } = store;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -61,6 +90,70 @@ export function StepCompute({ store }: { store: TrainStudioStore }) {
               }))}
             />
           </StepField>
+
+          {form.marketProvider === "huawei_cloud" ? (
+            <div className="flex flex-col gap-3 rounded-md border border-[var(--outline-variant)] p-4">
+              <div className="text-sm font-medium text-foreground">
+                {t("huaweiRealBalance")} {huaweiWallet
+                  ? formatMilliCny(huaweiWallet.cash_balance_milli_cny)
+                  : "--"}
+              </div>
+              {huaweiWallet ? (
+                <div className="text-xs text-muted-foreground">
+                  {t("huaweiBalanceBreakdown", {
+                    cash: formatMilliCny(huaweiWallet.cash_balance_milli_cny),
+                    bonus: formatMilliCny(huaweiWallet.bonus_balance_milli_cny),
+                    credit: formatMilliCny(huaweiWallet.credit_limit_milli_cny),
+                    deposit: formatMilliCny(huaweiWallet.deposit_balance_milli_cny),
+                  })}
+                </div>
+              ) : null}
+              <div className="text-xs text-muted-foreground">
+                {t("huaweiBalanceSourceNote")}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {huaweiCredential?.configured
+                  ? t("huaweiCredentialConfigured", {
+                      hint: huaweiCredential.access_key_hint ?? t("serverManaged"),
+                    })
+                  : t("huaweiCredentialNotConfigured")}
+              </div>
+              {huaweiWalletError ? (
+                <div className="text-xs text-destructive">{huaweiWalletError}</div>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => void refreshHuaweiWallet()}
+                  disabled={busy === "refresh-huawei-wallet"}
+                >
+                  <RefreshCw className="size-4" />
+                  {busy === "refresh-huawei-wallet"
+                    ? t("refreshingBalance")
+                    : t("refreshBalance")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => setHuaweiCredentialOpen(true)}
+                >
+                  <KeyRound className="size-4" />
+                  {t("configureHuaweiCredential")}
+                </Button>
+                <Button variant="secondary" type="button" asChild>
+                  <a
+                    href="https://console.huaweicloud.com/modelarts/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink className="size-4" />
+                    {t("openCloudConsole")}
+                  </a>
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           <StepField label={t("computeChip")}>
             <M3Select
@@ -163,6 +256,77 @@ export function StepCompute({ store }: { store: TrainStudioStore }) {
               }
             />
           </StepField>
+
+          <Dialog open={huaweiCredentialOpen} onOpenChange={setHuaweiCredentialOpen}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{t("huaweiCredentialTitle")}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  {t("huaweiCredentialSecurityNote")}
+                </p>
+                {huaweiCredential && !huaweiCredential.encryption_ready ? (
+                  <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {t("huaweiCredentialEncryptionMissing")}
+                  </div>
+                ) : null}
+                <StepField label="HW_AK">
+                  <Input
+                    type="password"
+                    autoComplete="off"
+                    value={huaweiAccessKey}
+                    onChange={(event) => setHuaweiAccessKey(event.target.value)}
+                    placeholder={huaweiCredential?.access_key_hint ?? "Access Key ID"}
+                  />
+                </StepField>
+                <StepField label="HW_SK">
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={huaweiSecretKey}
+                    onChange={(event) => setHuaweiSecretKey(event.target.value)}
+                    placeholder="Secret Access Key"
+                  />
+                </StepField>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {huaweiCredential?.source === "user" ? (
+                    <Button
+                      variant="destructive"
+                      type="button"
+                      onClick={() => void deleteHuaweiCredentials()}
+                      disabled={busy === "delete-huawei-credentials"}
+                    >
+                      <Trash2 className="size-4" />
+                      {t("deleteHuaweiCredential")}
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    type="button"
+                    onClick={() => setHuaweiCredentialOpen(false)}
+                  >
+                    {t("cancel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => void saveHuaweiCredentials()}
+                    disabled={
+                      busy === "save-huawei-credentials" ||
+                      !huaweiAccessKey.trim() ||
+                      !huaweiSecretKey.trim() ||
+                      huaweiCredential?.encryption_ready === false
+                    }
+                  >
+                    <KeyRound className="size-4" />
+                    {busy === "save-huawei-credentials"
+                      ? t("savingHuaweiCredential")
+                      : t("saveHuaweiCredential")}
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </div>

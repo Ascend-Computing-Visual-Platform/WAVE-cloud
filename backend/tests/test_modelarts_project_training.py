@@ -98,8 +98,9 @@ def test_prepare_modelarts_yolo_training_uploads_dataset_and_code(
         content_type: str | None = None,
         *,
         region: str | None = None,
+        settings: Settings | None = None,
     ) -> None:
-        _ = content_type, region
+        _ = content_type, region, settings
         uploaded.append((bucket, key, len(data)))
 
     monkeypatch.setattr(service, "put_bucket_object_bytes", fake_put)
@@ -159,8 +160,9 @@ def test_prepare_modelarts_classification_uploads_imagefolder(
         content_type: str | None = None,
         *,
         region: str | None = None,
+        settings: Settings | None = None,
     ) -> None:
-        _ = content_type, region
+        _ = content_type, region, settings
         uploaded.append((bucket, key, len(data)))
 
     monkeypatch.setattr(service, "put_bucket_object_bytes", fake_put)

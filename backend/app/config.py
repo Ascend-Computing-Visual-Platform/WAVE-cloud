@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -82,6 +82,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_auth_per_minute: int = 10  # 登录/注册每分钟最大请求数
     rate_limit_api_per_minute: int = 120  # 普通 API 每分钟最大请求数
+    rate_limit_api_global_per_minute: int = 1200
     rate_limit_inference_per_minute: int = 600  # 每个部署 API Key 每分钟推理数
     rate_limit_strict_per_minute: int = 10  # 敏感操作 (删除/停止) 每分钟
 
@@ -315,6 +316,25 @@ class Settings(BaseSettings):
     copilot_model: str = "gpt-4o-mini"
     copilot_max_steps: int = 12
     copilot_require_approval: bool = True
+
+    @field_validator("wave_compute_provider_mode", mode="before")
+    @classmethod
+    def normalize_compute_provider_mode(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        if (
+            len(normalized) >= 2
+            and normalized[0] == normalized[-1]
+            and normalized[0] in {"'", '"'}
+        ):
+            normalized = normalized[1:-1].strip()
+        normalized = normalized.lower()
+        if normalized not in {"simulation", "live", "local"}:
+            raise ValueError(
+                "WAVE_COMPUTE_PROVIDER_MODE must be simulation, live, or local"
+            )
+        return normalized
 
     @model_validator(mode="after")
     def enforce_local_only_edition(self) -> "Settings":
