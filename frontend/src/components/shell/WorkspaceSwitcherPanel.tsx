@@ -7,6 +7,7 @@ import {
 } from "./shellNavLinkClass";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { ShellMenuPanelHeader, ShellMenuScroll } from "./ShellMenuPanel";
 import type { WorkspaceSummary } from "@/types/workspace";
 import { workspaceMemberLabel } from "./workspaceMemberLabel";
@@ -30,7 +31,9 @@ export function WorkspaceSwitcherPanel({
   const { t } = useTranslation("common");
   const listBody =
     workspaces.length === 0 ? (
-      <p className="px-4 py-6 text-center text-sm text-muted-foreground">暂无工作区</p>
+      <div className={cn(emptyStateClass, "gap-1 px-4 py-4")}>
+        <p className="text-sm text-muted-foreground">暂无工作区</p>
+      </div>
     ) : (
       workspaces.map((w) => {
         const selected = w.slug === (activeSlug ?? active?.slug);

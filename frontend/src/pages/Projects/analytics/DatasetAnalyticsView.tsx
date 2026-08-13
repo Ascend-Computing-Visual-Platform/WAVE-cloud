@@ -455,7 +455,7 @@ export function DatasetAnalyticsView({
             value={`${data.avgImageSizeMP.toFixed(2)} mp`}
             icon="far fa-expand"
             metadata={[
-              { icon: "far fa-arrow-down-right-to-square", text: `${t("analytics.from")} ${data.minImageSizeMP.toFixed(2)} mp` },
+              { icon: "far fa-arrow-trend-down", text: `${t("analytics.from")} ${data.minImageSizeMP.toFixed(2)} mp` },
               { icon: "far fa-arrow-up-right-from-square", text: `${t("analytics.to")} ${data.maxImageSizeMP.toFixed(2)} mp` },
             ]}
           />

@@ -5,9 +5,14 @@ import { useWorkflowStore } from "@/stores/workflowStore";
 
 export function useWorkflowEditorLoad(workflowUrl: string) {
   const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
+  const setWorkflowUrl = useWorkflowStore((s) => s.setWorkflowUrl);
   const [loading, setLoading] = useState(true);
   const [workflowName, setWorkflowName] = useState("Custom Workflow");
   const [folderId, setFolderId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setWorkflowUrl(workflowUrl);
+  }, [workflowUrl, setWorkflowUrl]);
 
   useEffect(() => {
     let cancelled = false;

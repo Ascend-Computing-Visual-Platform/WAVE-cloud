@@ -1,4 +1,5 @@
 import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
+import { applyMockFolderDelete } from "@/api/projects";
 import { isSiblingNameTaken } from "@/lib/siblingNameUtils";
 import { listWorkspaces } from "@/api/workspaces";
 import type { ApiEnvelope } from "@/types/api";
@@ -198,7 +199,6 @@ export async function deleteFolder(
   if (isMockEnabled()) {
     const existing = [...mockFolders.values()].find((f) => f.slug === folderSlug);
     if (!existing) return;
-    const { applyMockFolderDelete } = await import("@/api/projects");
     const parentFolder = existing.parent_slug
       ? [...mockFolders.values()].find((f) => f.slug === existing.parent_slug)
       : undefined;

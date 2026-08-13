@@ -30,6 +30,7 @@ import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { type LineTabItem } from "@/components/ui/line-tabs";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { emptyStateClass, iconFrameClass, statusBadgeClass } from "@/lib/m3Classes";
 
 const KIND_META: Record<MarketplaceKind, { label: string; icon: string; empty: string; emptyHint: string }> = {
   workflow: { label: "工作流案例", icon: "fa-diagram-project", empty: "暂无工作流案例", emptyHint: "可从工作流编辑器发布案例" },
@@ -64,9 +65,9 @@ function AssetCard({ asset, onToggleSave, onPublish, onImport, onDelete, importi
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-sm font-semibold text-foreground">{asset.title}</h3>
-            <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">{meta.label}</span>
+            <span className={statusBadgeClass("primary")}>{meta.label}</span>
             {asset.status !== "published" && (
-              <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-400">草稿</span>
+              <span className={statusBadgeClass("amber")}>草稿</span>
             )}
           </div>
           <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -131,8 +132,8 @@ function AssetCard({ asset, onToggleSave, onPublish, onImport, onDelete, importi
 /* ── Empty State ── */
 function EmptyState({ icon, title, hint, action }: { icon: string; title: string; hint: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+    <div className={emptyStateClass}>
+      <span className={iconFrameClass("accent", "lg")}>
         <i className={`far ${icon} text-xl text-primary/60`} aria-hidden />
       </span>
       <div>
@@ -505,8 +506,7 @@ export function MarketplacePage() {
                   <article key={thread.id} className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                        thread.category === activeKind ? "bg-primary/15 text-primary" : "bg-[var(--surface-container-high)] text-muted-foreground",
+                        statusBadgeClass(thread.category === activeKind ? "primary" : "neutral"),
                       )}>{thread.category}</span>
                       <h3 className="text-sm font-semibold text-foreground">{thread.title}</h3>
                     </div>

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 import { DatasetAnnotationThumb } from "../dataset/DatasetAnnotationThumb";
 
@@ -62,35 +62,31 @@ export function BatchImagePreviewLightbox({
             imgClassName="max-h-[85vh] max-w-[min(90vw,100%)]"
           />
 
-          <button
+          <Button
             type="button"
-            className={cn(
-              "absolute -right-10 top-0 flex size-8 items-center justify-center rounded-full",
-              "bg-card text-foreground shadow-lg transition-colors duration-200",
-              "hover:bg-red-500 hover:text-white md:-right-12 dark:hover:bg-red-600",
-            )}
+            variant="secondary"
+            size="icon-sm"
+            className="absolute -right-10 top-0 md:-right-12"
             aria-label={t("preview.close")}
             onClick={onClose}
           >
-            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={4} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+          </Button>
 
           {onDelete ? (
             <div className="absolute -right-10 top-12 z-10 md:-right-12">
-              <button
+              <Button
                 type="button"
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-full bg-red-500 shadow-lg dark:bg-red-600",
-                  "transition-all duration-200 hover:scale-110 hover:bg-red-600 dark:hover:bg-red-700",
-                )}
+                variant="destructive"
+                size="icon-sm"
                 title={t("preview.deleteImage")}
                 aria-label={t("preview.deleteImage")}
                 onClick={onDelete}
               >
-                <i className="fas fa-trash text-sm text-white" aria-hidden />
-              </button>
+                <i className="fas fa-trash text-sm" aria-hidden />
+              </Button>
             </div>
           ) : null}
         </div>

@@ -164,7 +164,7 @@ export function formatOutputRefChipLabel(ref: string): string {
 }
 
 export function refIconForOutputChip(ref: string): string {
-  if (ref.includes("predictions") || ref.includes("mask")) return "far fa-object-intersect";
+  if (ref.includes("predictions") || ref.includes("mask")) return "far fa-object-group";
   if (ref.includes("image") || ref.includes("dataset")) return "far fa-image";
   if (ref.includes("inference_id")) return "far fa-id-badge";
   if (ref.includes("model_id") || ref.includes("model")) return "far fa-diagram-project";

@@ -45,14 +45,16 @@ export function MobileNavDrawer({
             <div className="flex flex-col">
             <div className="mb-3 flex shrink-0 items-center justify-between px-1">
               <SheetTitle className="text-sm font-medium text-foreground">{t("menu")}</SheetTitle>
-              <button
+              <Button
                 type="button"
-                className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--state-hover)]"
+                variant="ghost"
+                size="icon-xs"
+                className="rounded-full text-muted-foreground"
                 onClick={onClose}
                 aria-label={t("closeMenu")}
               >
                 <i className="far fa-times" />
-              </button>
+              </Button>
             </div>
             <ShellNavLogo inDrawer />
             <WorkspaceSwitcher />

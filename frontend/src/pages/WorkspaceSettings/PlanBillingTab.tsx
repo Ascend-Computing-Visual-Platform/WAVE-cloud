@@ -23,6 +23,7 @@ import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage"
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/table";
 import { PlanTierSection } from "./PlanTierSection";
 import { BillingSettingsSection } from "./BillingSettingsSection";
 import { sectionClass, sectionTitleClass, settingsPageClass, settingsRowClass, settingsRowDescClass, settingsRowTitleClass } from "./planBillingConstants";
@@ -255,45 +256,45 @@ export function WorkspacePlanBillingTab() {
       {invoices.length > 0 ? (
         <section className={sectionClass}>
           <h2 className={sectionTitleClass}>{t("billingInvoices")}</h2>
-          <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--divider)] bg-[var(--surface-container-high)]">
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceNumber")}</th>
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceAmount")}</th>
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceStatus")}</th>
-                  <th className="px-4 py-2.5 text-left font-medium text-foreground">{t("invoiceDate")}</th>
-                  <th className="w-1" />
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv.id} className="border-b border-[var(--divider)] last:border-0">
-                    <td className="px-4 py-2.5 text-foreground">{inv.invoice_number}</td>
-                    <td className="px-4 py-2.5 font-mono text-foreground">
-                      {formatUsd(inv.amount_cents)} {inv.currency}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{inv.status}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">
-                      {inv.created_at ? new Date(inv.created_at).toLocaleDateString("zh-CN") : "-"}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        title={t("invoiceDetail")}
-                        aria-label={t("invoiceDetail")}
-                        onClick={() => void onViewInvoice(inv)}
-                      >
-                        <i className="far fa-eye" aria-hidden />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            rows={invoices}
+            columns={[
+              { key: "invoice_number", header: t("invoiceNumber"), render: (inv) => <span className="text-foreground">{inv.invoice_number}</span> },
+              {
+                key: "amount_cents",
+                header: t("invoiceAmount"),
+                render: (inv) => <span className="font-mono text-foreground">{formatUsd(inv.amount_cents)} {inv.currency}</span>,
+              },
+              { key: "status", header: t("invoiceStatus"), render: (inv) => <span className="text-muted-foreground">{inv.status}</span> },
+              {
+                key: "created_at",
+                header: t("invoiceDate"),
+                render: (inv) => (
+                  <span className="text-muted-foreground">
+                    {inv.created_at ? new Date(inv.created_at).toLocaleDateString("zh-CN") : "-"}
+                  </span>
+                ),
+              },
+              {
+                key: "detail",
+                header: "",
+                align: "right",
+                render: (inv) => (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    title={t("invoiceDetail")}
+                    aria-label={t("invoiceDetail")}
+                    onClick={() => void onViewInvoice(inv)}
+                  >
+                    <i className="far fa-eye" aria-hidden />
+                  </Button>
+                ),
+              },
+            ]}
+            getRowId={(inv) => inv.id}
+          />
         </section>
       ) : null}
 

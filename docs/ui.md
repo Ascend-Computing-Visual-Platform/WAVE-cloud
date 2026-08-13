@@ -361,15 +361,13 @@ disabled:opacity-50
 
 | 能力 | 导入路径 |
 |---|---|
-| 数据表格 | `@/components/ui/datagrid` |
-| 树形列表 | `@/components/ui/treeview` |
-| 虚拟滚动 | `@/components/ui/virtualizer` |
+| 数据表格（推荐） | `@/components/ui/table`（`DataTable` / `Table` / `TableContainer`） |
 | 图表 | `@/components/ui/charts` |
 | 日期选择 | `@/components/ui/datepicker` |
 
-页面列表优先使用 `DataGrid`；裸 `<table>` 主要作为底层实现或简单静态表格。
+页面列表统一使用 `DataTable`（声明式列 + 内置 loading/空态/卡片容器）；简单静态表格使用 `Table` + `TableContainer`。裸 `<table>` 仅作底层实现，不在页面中出现。
 
-`DataGrid` 外框统一为 `rounded-xl border border-white/[0.06] bg-[var(--surface-container)]`，表头 `bg-[var(--surface-container-high)]`。
+`TableContainer` / `DataTable` 外框统一为 `rounded-xl border-white/[0.06] bg-[var(--surface-container)]`，表头背景 `bg-[var(--surface-container-high)]`，行分隔线 `border-[var(--divider)]`。
 
 ## 10. 滚动条和嵌入式编辑器
 

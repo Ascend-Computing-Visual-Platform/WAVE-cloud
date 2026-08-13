@@ -33,7 +33,8 @@ import {
   type AnnotationTaskSummary,
 } from "@/api/collaboration";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { DataTable, type DataTableColumn } from "@/components/ui/table";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { Button } from "@/components/ui/button";
 import { M3Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -207,15 +208,13 @@ export function TeamDetailPage() {
     }
   }
 
-  const permColumns = useMemo((): GridColDef<TeamProjectPerm>[] => {
+  const permColumns = useMemo((): DataTableColumn<TeamProjectPerm>[] => {
     return [
-      { field: "project_name", headerName: "项目", flex: 1, minWidth: 160 },
+      { key: "project_name", header: "项目" },
       {
-        field: "permission",
-        headerName: "权限",
-        width: 200,
-        sortable: false,
-        renderCell: ({ row }) => (
+        key: "permission",
+        header: "权限",
+        render: (row) => (
           <M3Select
             value={row.permission}
             onValueChange={(v) => void onPermChange(row.project_slug, v)}
@@ -258,7 +257,7 @@ export function TeamDetailPage() {
           {members.map((m) => (
             <li key={m.user.id} className="flex items-center justify-between gap-2">
               <span>{m.user.username}</span>
-              <span className="rounded-full bg-[var(--surface-container-high)] px-2 py-0.5 text-xs">{m.role}</span>
+              <span className={statusBadgeClass("neutral")}>{m.role}</span>
             </li>
           ))}
           {members.length === 0 ? <li>暂无成员</li> : null}
@@ -266,15 +265,12 @@ export function TeamDetailPage() {
       </div>
 
       <h2 className="text-base font-semibold text-foreground mb-4">项目权限</h2>
-      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
-        <DataGrid
-          rows={perms}
-          columns={permColumns}
-          getRowId={(row) => row.project_slug}
-          autoHeight
-          hideFooter
-        />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+      <DataTable
+        rows={perms}
+        columns={permColumns}
+        getRowId={(row) => row.project_slug}
+      />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
           <M3Select
             value={addProjectSlug || "_placeholder"}
             onValueChange={(v) => setAddProjectSlug(v === "_placeholder" ? "" : v)}
@@ -297,7 +293,6 @@ export function TeamDetailPage() {
             添加
           </Button>
         </div>
-      </div>
 
       <h2 className="mt-6 text-base font-semibold text-foreground mb-4">团队协作</h2>
       {collabLoading ? (
