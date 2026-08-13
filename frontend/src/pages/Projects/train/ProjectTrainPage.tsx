@@ -47,7 +47,11 @@ export function ProjectTrainPage() {
 
   const trainBinding = useMemo<TrainStudioProjectBinding | undefined>(() => {
     if (!projectSlug || !resolvedProject) return undefined;
+    const numericProjectId = Number(resolvedProject.id);
     return {
+      ...(Number.isInteger(numericProjectId) && numericProjectId > 0
+        ? { projectId: numericProjectId }
+        : {}),
       projectSlug,
       projectName: resolvedProject.name,
       datasetId: linkedDatasetId ?? projectSlug,

@@ -1,5 +1,54 @@
 # 配置与环境变量
 
+## Per-user Huawei credential encryption
+
+Set a stable Fernet key on the backend before users configure Huawei AK/SK in
+Train Studio:
+
+```dotenv
+CREDENTIAL_ENCRYPTION_KEY=<fernet-key>
+```
+
+Generate it once with
+`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+and store it in the deployment secret manager. Do not expose it as a `VITE_*`
+variable. Rotating or losing this key makes existing encrypted user credentials
+unreadable, so rotation requires a credential re-entry or migration procedure.
+
+`HW_AK` and `HW_SK` remain optional server-level fallback credentials. A key
+pair saved by an authenticated user takes precedence only for that user's
+Huawei BSS, ModelArts and related OBS requests. Region, project, runtime,
+flavor, endpoint and bucket values stay platform-managed environment settings.
+
+## Compute mode and background synchronization
+
+`WAVE_COMPUTE_PROVIDER_MODE` accepts only `simulation`, `live`, or `local`.
+The backend normalizes whitespace, letter case, and one accidental pair of
+outer shell quotes. Unknown values fail startup instead of silently selecting
+simulation. Use the plain dotenv form below:
+
+```dotenv
+WAVE_COMPUTE_PROVIDER_MODE=live
+```
+
+Live managed training also needs a synchronization worker. Production should
+run exactly one dedicated process:
+
+```powershell
+python -m app.tasks.job_sync_worker
+```
+
+Single-process local development may set `WAVE_JOB_SYNC_EMBEDDED=true` instead.
+`GET /api/compute/providers/status` reports the active synchronization strategy
+and whether an external worker is required. The worker synchronizes the linked
+`TrainingJob` and `ComputeSession`, including status, logs, artifacts, and ONNX
+model registration.
+
+Rate limiting has per-method/per-path query and write buckets plus a broader
+per-client fallback. `RATE_LIMIT_API_PER_MINUTE` controls each path and
+`RATE_LIMIT_API_GLOBAL_PER_MINUTE` controls the fallback (default `1200`). The
+fallback prevents changing job or session IDs from bypassing rate limits.
+
 本文维护配置加载规则和关键环境变量。字段最终事实源是 `backend/app/config.py`、Vite 配置和直接读取环境变量的 worker 代码。
 
 ## 加载顺序
@@ -50,6 +99,10 @@ DATABASE_URL=postgresql+psycopg://...
 | `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | MySQL/PostgreSQL 连接池 |
 
 当前 rate limiter 不是共享存储，多 worker/多实例生产环境仍需 Redis 等实现。
+普通 GET 查询与 POST/PUT/PATCH 写操作分别计数，并按客户端、HTTP 方法和
+接口路径隔离，两者都使用 `RATE_LIMIT_API_PER_MINUTE` 作为每分钟上限。
+因此某个状态查询的高频请求不会耗尽工作区或项目创建的额度。前端工作区列表会合并并发请求并做短期缓存，
+减少多个布局组件重复读取 `/workspaces/`。
 
 ## 数据库、文件与日志
 

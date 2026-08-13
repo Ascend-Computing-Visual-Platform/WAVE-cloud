@@ -7,9 +7,11 @@ import {
   createPipelineJob,
   generateDryRun,
   getAutoDLWalletBalance,
+  getHuaweiCredentialConfiguration,
   getComputeProviderStatus,
   getComputeArtifactDownloadUrl,
   getComputeSession,
+  listComputeSessions,
   getHuaweiWalletBalance,
   listComputeSkus,
   listTaskTemplates,
@@ -18,6 +20,8 @@ import {
   quoteCompute,
   refreshJobStatus,
   releaseComputeSession,
+  saveHuaweiCredentialConfiguration,
+  deleteHuaweiCredentialConfiguration,
   validateTaskSpec,
   validateTrainingDataset,
   checkSshConnectivity,
@@ -29,6 +33,7 @@ import {
   grantMockBalanceIdempotent,
   type AutoDLInstance,
   type BillingLedgerEntry,
+  type HuaweiCredentialConfiguration,
 } from "@/api/trainStudio";
 import { createCodeArtsBinding, listCodeArtsRepos } from "@/api/train";
 import type { CodeArtsRepoItem } from "@/types/api";
@@ -105,6 +110,7 @@ export type TrainStudioVersionOption = {
 };
 
 export type TrainStudioProjectBinding = {
+  projectId?: number;
   projectSlug: string;
   projectName: string;
   datasetId?: string;
@@ -151,6 +157,11 @@ export function TrainStudioPanel({
   const [autodlWalletError, setAutoDLWalletError] = useState<string | null>(null);
   const [huaweiWallet, setHuaweiWallet] = useState<HuaweiWalletBalance | null>(null);
   const [huaweiWalletError, setHuaweiWalletError] = useState<string | null>(null);
+  const [huaweiCredential, setHuaweiCredential] =
+    useState<HuaweiCredentialConfiguration | null>(null);
+  const [huaweiCredentialOpen, setHuaweiCredentialOpen] = useState(false);
+  const [huaweiAccessKey, setHuaweiAccessKey] = useState("");
+  const [huaweiSecretKey, setHuaweiSecretKey] = useState("");
   const [computeProviderStatus, setComputeProviderStatus] =
     useState<ComputeProviderStatus | null>(null);
   const [trainingAgentStatus, setTrainingAgentStatus] =
@@ -295,6 +306,13 @@ export function TrainStudioPanel({
   }, [form.marketProvider]);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT || form.marketProvider !== "huawei_cloud") return;
+    void getHuaweiCredentialConfiguration()
+      .then(setHuaweiCredential)
+      .catch((err) => setHuaweiWalletError(apiErrorMessage(err)));
+  }, [form.marketProvider]);
+
+  useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
 
@@ -304,11 +322,24 @@ export function TrainStudioPanel({
       return;
     }
     const sessionId = window.localStorage.getItem(computeSessionStorageKey);
-    if (!sessionId) return;
     let cancelled = false;
-    void getComputeSession(sessionId)
+    const recoverSession = async () => {
+      if (sessionId) {
+        try {
+          return await getComputeSession(sessionId);
+        } catch {
+          window.localStorage.removeItem(computeSessionStorageKey);
+        }
+      }
+      const sessions = await listComputeSessions({
+        projectId: project?.projectId,
+        limit: 1,
+      });
+      return sessions[0] ?? null;
+    };
+    void recoverSession()
       .then(async (session) => {
-        if (cancelled) return;
+        if (cancelled || !session) return;
         setComputeSession(session);
         if (session.job_id) {
           try {
@@ -319,13 +350,11 @@ export function TrainStudioPanel({
           }
         }
       })
-      .catch(() => {
-        if (!cancelled) window.localStorage.removeItem(computeSessionStorageKey);
-      });
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [computeSessionStorageKey]);
+  }, [computeSessionStorageKey, project?.projectId]);
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
@@ -650,7 +679,7 @@ export function TrainStudioPanel({
     setAutoDLInstancesLoading(true);
     try {
       const rows = await listAutoDLInstances();
-      setAutoDLInstances(rows);
+      setAutoDLInstances(Array.isArray(rows) ? rows : []);
     } catch {
       setAutoDLInstances([]);
     } finally {
@@ -947,6 +976,49 @@ export function TrainStudioPanel({
       setBusy(null);
     }
   }
+  async function saveHuaweiCredentials() {
+    const accessKey = huaweiAccessKey.trim();
+    const secretKey = huaweiSecretKey.trim();
+    if (!accessKey || !secretKey) {
+      setHuaweiWalletError(t("huaweiCredentialRequired"));
+      return;
+    }
+    setBusy("save-huawei-credentials");
+    setHuaweiWalletError(null);
+    try {
+      const saved = await saveHuaweiCredentialConfiguration({
+        access_key: accessKey,
+        secret_key: secretKey,
+      });
+      setHuaweiCredential(saved);
+      setHuaweiAccessKey("");
+      setHuaweiSecretKey("");
+      setHuaweiCredentialOpen(false);
+      setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+      await refreshHuaweiWallet();
+      toast.success(t("huaweiCredentialSaved"));
+    } catch (err) {
+      setHuaweiWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function deleteHuaweiCredentials() {
+    if (!window.confirm(t("huaweiCredentialDeleteConfirm"))) return;
+    setBusy("delete-huawei-credentials");
+    setHuaweiWalletError(null);
+    try {
+      await deleteHuaweiCredentialConfiguration();
+      setHuaweiCredential(await getHuaweiCredentialConfiguration());
+      setHuaweiWallet(null);
+      setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
+      toast.success(t("huaweiCredentialDeleted"));
+    } catch (err) {
+      setHuaweiWalletError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
   const computeTraining = readComputeTraining(computeSession);
   const isManagedCloudSession =
     computeSession?.provider === 'huawei_cloud' ||
@@ -1112,11 +1184,21 @@ export function TrainStudioPanel({
                     <>
                       <span className="text-muted-foreground">
                         {t("huaweiRealBalance")}{" "}
-                        {huaweiWallet ? formatMilliCny(huaweiWallet.available_milli_cny) : "--"}
-                        {huaweiWallet?.bonus_balance_milli_cny
-                          ? ` / ${t("huaweiBonus")}：${formatMilliCny(huaweiWallet.bonus_balance_milli_cny)}`
-                          : ""}
+                        {huaweiWallet ? formatMilliCny(huaweiWallet.cash_balance_milli_cny) : "--"}
                       </span>
+                      {huaweiWallet ? (
+                        <div className="w-full text-xs text-muted-foreground">
+                          {t("huaweiBalanceBreakdown", {
+                            cash: formatMilliCny(huaweiWallet.cash_balance_milli_cny),
+                            bonus: formatMilliCny(huaweiWallet.bonus_balance_milli_cny),
+                            credit: formatMilliCny(huaweiWallet.credit_limit_milli_cny),
+                            deposit: formatMilliCny(huaweiWallet.deposit_balance_milli_cny),
+                          })}
+                        </div>
+                      ) : null}
+                      <div className="w-full text-xs text-muted-foreground">
+                        {t("huaweiBalanceSourceNote")}
+                      </div>
                       {huaweiWallet && huaweiWallet.debt_milli_cny > 0 ? (
                         <div className="w-full text-xs text-destructive">
                           {t("huaweiDebt")}：{formatMilliCny(huaweiWallet.debt_milli_cny)}
@@ -1576,6 +1658,67 @@ export function TrainStudioPanel({
                         </Button>
                       </div>
                     </>
+                  ) : form.marketProvider === "huawei_cloud" ? (
+                    <>
+                      <div className="min-w-0">
+                        <div className="text-muted-foreground">
+                          {t("huaweiRealBalance")} {huaweiWallet ? formatMilliCny(huaweiWallet.cash_balance_milli_cny) : "--"}
+                        </div>
+                        {huaweiWallet ? (
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {t("huaweiBalanceBreakdown", {
+                              cash: formatMilliCny(huaweiWallet.cash_balance_milli_cny),
+                              bonus: formatMilliCny(huaweiWallet.bonus_balance_milli_cny),
+                              credit: formatMilliCny(huaweiWallet.credit_limit_milli_cny),
+                              deposit: formatMilliCny(huaweiWallet.deposit_balance_milli_cny),
+                            })}
+                          </div>
+                        ) : null}
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {t("huaweiBalanceSourceNote")}
+                        </div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {huaweiCredential?.configured
+                            ? t("huaweiCredentialConfigured", {
+                                hint: huaweiCredential.access_key_hint ?? t("serverManaged"),
+                              })
+                            : t("huaweiCredentialNotConfigured")}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          type="button"
+                          onClick={() => void refreshHuaweiWallet()}
+                          disabled={busy === "refresh-huawei-wallet"}
+                        >
+                          <i className="fa-solid fa-rotate" />
+                          {busy === "refresh-huawei-wallet"
+                            ? t("refreshingBalance")
+                            : t("refreshBalance")}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          type="button"
+                          onClick={() => setHuaweiCredentialOpen(true)}
+                        >
+                          <i className="fa-solid fa-key" />
+                          {t("configureHuaweiCredential")}
+                        </Button>
+                        <Button variant="secondary" size="default" asChild>
+                          <a
+                            href="https://console.huaweicloud.com/modelarts/"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <i className="fa-solid fa-arrow-up-right-from-square" />
+                            {t("openCloudConsole")}
+                          </a>
+                        </Button>
+                      </div>
+                    </>
                   ) : (
                     <>
                       <span className="text-muted-foreground">
@@ -1583,11 +1726,7 @@ export function TrainStudioPanel({
                       </span>
                       <Button variant="secondary" size="default" asChild>
                         <a
-                          href={
-                            form.marketProvider === "huawei_cloud"
-                              ? "https://console.huaweicloud.com/modelarts/"
-                              : "https://pai.console.aliyun.com/"
-                          }
+                          href="https://pai.console.aliyun.com/"
                           target="_blank"
                           rel="noreferrer"
                         >
@@ -2165,6 +2304,76 @@ export function TrainStudioPanel({
                 docker compose up --build{"\n"}# 前端 http://127.0.0.1:5173{"\n"}# 后端 http://127.0.0.1:5000/health
               </pre>
             </Panel>
+              </div>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={huaweiCredentialOpen} onOpenChange={setHuaweiCredentialOpen}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{t("huaweiCredentialTitle")}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  {t("huaweiCredentialSecurityNote")}
+                </p>
+                {huaweiCredential && !huaweiCredential.encryption_ready ? (
+                  <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {t("huaweiCredentialEncryptionMissing")}
+                  </div>
+                ) : null}
+                <Field label="HW_AK">
+                  <Input
+                    type="password"
+                    autoComplete="off"
+                    value={huaweiAccessKey}
+                    onChange={(event) => setHuaweiAccessKey(event.target.value)}
+                    placeholder={huaweiCredential?.access_key_hint ?? "Access Key ID"}
+                  />
+                </Field>
+                <Field label="HW_SK">
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={huaweiSecretKey}
+                    onChange={(event) => setHuaweiSecretKey(event.target.value)}
+                    placeholder="Secret Access Key"
+                  />
+                </Field>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {huaweiCredential?.source === "user" ? (
+                    <Button
+                      variant="destructive"
+                      type="button"
+                      onClick={() => void deleteHuaweiCredentials()}
+                      disabled={busy === "delete-huawei-credentials"}
+                    >
+                      <i className="fa-solid fa-trash" />
+                      {t("deleteHuaweiCredential")}
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    type="button"
+                    onClick={() => setHuaweiCredentialOpen(false)}
+                  >
+                    {t("cancel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => void saveHuaweiCredentials()}
+                    disabled={
+                      busy === "save-huawei-credentials" ||
+                      !huaweiAccessKey.trim() ||
+                      !huaweiSecretKey.trim() ||
+                      huaweiCredential?.encryption_ready === false
+                    }
+                  >
+                    <i className="fa-solid fa-floppy-disk" />
+                    {busy === "save-huawei-credentials"
+                      ? t("savingHuaweiCredential")
+                      : t("saveHuaweiCredential")}
+                  </Button>
+                </div>
               </div>
             </DialogContent>
           </Dialog>
