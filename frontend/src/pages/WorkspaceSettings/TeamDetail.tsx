@@ -28,7 +28,7 @@ import {
   getReviewQueue,
   submitTaskForReview,
   reviewAnnotationTask,
-  type TeamWorkloadRow,
+  type TeamWorkloadResult,
   type TeamActivityItem,
   type AnnotationTaskSummary,
 } from "@/api/collaboration";
@@ -56,7 +56,7 @@ export function TeamDetailPage() {
   const [perms, setPerms] = useState<TeamProjectPerm[]>([]);
   const [allProjects, setAllProjects] = useState<ProjectItem[]>([]);
   const [addProjectSlug, setAddProjectSlug] = useState("");
-  const [workload, setWorkload] = useState<TeamWorkloadRow[]>([]);
+  const [workload, setWorkload] = useState<TeamWorkloadResult | null>(null);
   const [activity, setActivity] = useState<TeamActivityItem[]>([]);
   const [trainingJobs, setTrainingJobs] = useState<unknown[]>([]);
   const [teamDatasets, setTeamDatasets] = useState<unknown[]>([]);
@@ -107,7 +107,7 @@ export function TeamDetailPage() {
     let cancelled = false;
     startTransition(() => setCollabLoading(true));
     void Promise.all([
-      getTeamWorkload(wsSlug, Number(teamId)).catch(() => []),
+      getTeamWorkload(wsSlug, Number(teamId)).catch(() => ({ team_id: Number(teamId), members: [] })),
       getTeamActivity(wsSlug, Number(teamId)).catch(() => []),
       getTeamTrainingJobs(wsSlug, Number(teamId)).catch(() => [] as unknown[]),
       getTeamDatasets(wsSlug, Number(teamId)).catch(() => [] as unknown[]),
@@ -307,10 +307,16 @@ export function TeamDetailPage() {
               <p className="text-sm font-medium text-foreground mb-2">最近活动</p>
               <ul className="space-y-1.5 text-sm text-muted-foreground">
                 {activity.slice(0, 6).map((a, i) => (
-                  <li key={a.id ?? i} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{a.description ?? a.kind}</span>
-                    <span className="shrink-0 text-xs">
-                      {a.created_at ? new Date(a.created_at).toLocaleDateString("zh-CN") : ""}
+                  <li key={a.task_id ?? a.job_id ?? i} className="flex items-center justify-between gap-2">
+                    <span className="truncate">
+                      {a.type === "annotation_submitted"
+                        ? `标注提交 ${a.dataset_id ? `· ${a.dataset_id.slice(0, 8)}` : ""}`
+                        : a.type === "training_updated"
+                          ? `训练更新 ${a.job_name ? `· ${a.job_name}` : ""}`
+                          : a.type ?? "-"}
+                    </span>
+                    <span className="shrink-0">
+                      {a.timestamp ? new Date(a.timestamp).toLocaleDateString("zh-CN") : ""}
                     </span>
                   </li>
                 ))}
@@ -318,15 +324,15 @@ export function TeamDetailPage() {
             </div>
           ) : null}
 
-          {workload.length > 0 ? (
+          {workload && workload.members.length > 0 ? (
             <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
               <p className="text-sm font-medium text-foreground mb-2">任务工作负载</p>
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                {workload.map((w) => (
+                {workload.members.map((w) => (
                   <li key={w.user_id} className="flex items-center justify-between gap-2">
                     <span>{w.username ?? `#${w.user_id}`}</span>
                     <span className="shrink-0">
-                      待办 {w.assigned ?? 0} · 完成 {w.completed ?? 0} · 待审 {w.pending_review ?? 0}
+                      待办 {w.tasks_pending ?? 0} · 完成 {w.tasks_completed ?? 0} · 待审 {w.reviews_pending ?? 0}
                     </span>
                   </li>
                 ))}
@@ -355,11 +361,11 @@ export function TeamDetailPage() {
                         <div className="min-w-0">
                           <span className="font-mono text-xs text-muted-foreground">{task.id.slice(0, 8)}</span>
                           <span className="ml-2 text-foreground">{task.status ?? "-"}</span>
-                          {task.image_count != null ? (
-                            <span className="ml-2 text-xs text-muted-foreground">{task.image_count} 张</span>
+                          {task.review_status ? (
+                            <span className="ml-2 text-xs text-muted-foreground">审核:{task.review_status}</span>
                           ) : null}
                         </div>
-                        {task.status === "assigned" || task.status === "in_progress" ? (
+                        {task.status === "in_progress" || task.status === "pending" ? (
                           <Button
                             type="button"
                             variant="outline"
