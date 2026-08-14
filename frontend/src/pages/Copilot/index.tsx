@@ -298,11 +298,12 @@ export function CopilotPage() {
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">工作区</span>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">工作区</span>
           <M3Select
             aria-label="WAVE Agent 工作区"
+            className="min-w-0 flex-1"
             value={displayedWorkspaceSlug}
             disabled={contextLocked || contextLoading}
             onValueChange={changeWorkspace}
@@ -310,10 +311,11 @@ export function CopilotPage() {
             options={workspaces.map((w) => ({ value: w.slug, label: w.name }))}
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">项目</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">项目</span>
           <M3Select
             aria-label="WAVE Agent 项目"
+            className="min-w-0 flex-1"
             value={displayedProjectSlug}
             disabled={contextLocked || !displayedWorkspaceSlug}
             onValueChange={setProjectSlug}
@@ -321,10 +323,11 @@ export function CopilotPage() {
             options={projects.map((p) => ({ value: p.slug, label: p.name }))}
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">系统模型</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">系统模型</span>
           <M3Select
             aria-label="WAVE Agent 模型厂商"
+            className="min-w-0 flex-1"
             value={displayedProvider}
             disabled={contextLocked}
             onValueChange={(v) => changeProvider(v as LlmProvider)}
@@ -341,10 +344,11 @@ export function CopilotPage() {
             )).map((item) => ({ value: item.id, label: item.label }))}
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">模型版本</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">模型版本</span>
           <M3Select
             aria-label="WAVE Agent 模型版本"
+            className="min-w-0 flex-1"
             value={displayedModel}
             disabled={contextLocked}
             onValueChange={setModel}
