@@ -16,6 +16,9 @@ class SavedWorkflow(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    workspace_id: Mapped[int | None] = mapped_column(
+        ForeignKey("workspaces.id"), nullable=True, index=True
+    )
     project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id"), nullable=True, index=True
     )

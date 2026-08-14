@@ -21,8 +21,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import Dataset, MarketplaceAsset, ModelFile, SavedWorkflow, User
+from app.db_models import (
+    Dataset,
+    MarketplaceAsset,
+    ModelFile,
+    SavedWorkflow,
+    User,
+    Workspace,
+)
 from app.dependencies import get_current_user
+from app.routers._workspace_utils import get_workspace_by_slug
 from app.services.workflow_assistant import (
     EMPTY_SPEC,
     build_workflow_assistant_reply,
@@ -46,6 +54,7 @@ class WorkflowSave(BaseModel):
 
 class CreateWorkflowRequest(BaseModel):
     name: str | None = None
+    workspace_id: str | None = None
 
 
 class UpdateWorkflowMetaRequest(BaseModel):
@@ -90,6 +99,14 @@ def list_workflows(
         SavedWorkflow.owner_id == user.id,
         SavedWorkflow.deleted_at.is_(None),
     )
+    if workspace_id:
+        workspace = db.execute(
+            select(Workspace).where(Workspace.slug == workspace_id)
+        ).scalar_one_or_none()
+        if workspace:
+            stmt = stmt.where(SavedWorkflow.workspace_id == workspace.id)
+        else:
+            return {"ok": True, "data": []}
     rows = db.scalars(stmt.order_by(SavedWorkflow.updated_at.desc())).all()
     return {"ok": True, "data": [_row_summary(r) for r in rows]}
 
@@ -102,9 +119,14 @@ def create_workflow(
 ) -> dict:
     slug = secrets.token_urlsafe(9).replace("/", "-").replace("+", "-")
     name = (body.name or "Custom Workflow").strip() or "Custom Workflow"
+    workspace_id: int | None = None
+    if body.workspace_id:
+        workspace = get_workspace_by_slug(db, body.workspace_id)
+        workspace_id = workspace.id
     row = SavedWorkflow(
         url_slug=slug,
         owner_id=user.id,
+        workspace_id=workspace_id,
         definition_json=json.dumps(DEFAULT_SPEC),
         name=name,
     )
