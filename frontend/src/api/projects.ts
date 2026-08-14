@@ -7,8 +7,8 @@ import type { ProjectSummary } from "@/types/workspace";
 
 /** Persisted workflow data stored in Project.workflow_json */
 export type ProjectWorkflowData = {
-  batches: unknown[];
-  datasetJobs: unknown[];
+  batches?: unknown[];
+  datasetJobs?: unknown[];
 };
 
 type ProjectApiRow = {

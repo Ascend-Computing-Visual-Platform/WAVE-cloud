@@ -122,8 +122,8 @@ export function useTrainStudio({
   // ---- cloud job polling ----
   const [pollingActive, setPollingActive] = useState(false);
   const [pollingMeta, setPollingMeta] = useState<{
-    remoteStatus?: string;
-    syncMode?: string;
+    remoteStatus?: string | null;
+    syncMode?: string | null;
     pollErrors?: string[];
   }>({});
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);

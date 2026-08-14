@@ -206,12 +206,21 @@ export async function getComputeArtifactDownloadUrl(
   );
 }
 
+export type ComputeArtifactVerifyResult = {
+  artifact_uri: string;
+  status: "verified" | "mismatch";
+  expected_sha256: string;
+  computed_sha256: string;
+  size_bytes: number;
+  verified_at: string;
+};
+
 export async function verifyComputeArtifact(
   sessionId: string,
   artifactUri: string,
-): Promise<{ verified: boolean; checksum?: string; message?: string }> {
+): Promise<ComputeArtifactVerifyResult> {
   return unwrapApi(
-    api.post<ApiEnvelope<{ verified: boolean; checksum?: string; message?: string }>>(
+    api.post<ApiEnvelope<ComputeArtifactVerifyResult>>(
       `/compute/sessions/${sessionId}/artifacts/verify`,
       { artifact_uri: artifactUri },
     ),
@@ -226,9 +235,9 @@ export async function verifyComputeArtifact(
 export async function refreshJobStatus(jobId: string): Promise<{
   job: JobItem;
   synced: boolean;
-  remote_status: string;
-  provider: string;
-  mode: string;
+  remote_status: string | null;
+  provider: string | null;
+  mode: string | null;
   warnings: string[];
   errors: string[];
 }> {
@@ -236,9 +245,9 @@ export async function refreshJobStatus(jobId: string): Promise<{
     api.post<ApiEnvelope<{
       job: JobItem;
       synced: boolean;
-      remote_status: string;
-      provider: string;
-      mode: string;
+      remote_status: string | null;
+      provider: string | null;
+      mode: string | null;
       warnings: string[];
       errors: string[];
     }>>(`/jobs/${jobId}/refresh`),
@@ -360,9 +369,25 @@ export async function listBillingLedger(limit = 50): Promise<BillingLedgerEntry[
 export async function grantMockBalanceIdempotent(
   amountCents: number,
   idempotencyKey: string,
-): Promise<BillingAccount> {
+): Promise<{
+  ledger_id: string;
+  amount_cents: number;
+  balance_before_cents: number;
+  balance_after_cents: number;
+  idempotent_replay: boolean;
+  mock: boolean;
+  account: BillingAccount;
+}> {
   return unwrapApi(
-    api.post<ApiEnvelope<BillingAccount>>("/compute/account/mock-grant", {
+    api.post<ApiEnvelope<{
+      ledger_id: string;
+      amount_cents: number;
+      balance_before_cents: number;
+      balance_after_cents: number;
+      idempotent_replay: boolean;
+      mock: boolean;
+      account: BillingAccount;
+    }>>("/compute/account/mock-grant", {
       amount_cents: amountCents,
       idempotency_key: idempotencyKey,
     }),
