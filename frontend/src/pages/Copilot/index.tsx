@@ -311,16 +311,19 @@ export function CopilotPage() {
           variant="outline"
           size="sm"
           className="gap-1.5"
-          disabled={contextLocked}
           onClick={() => setContextOpen(true)}
         >
           <i className="far fa-sliders text-xs" aria-hidden />
           上下文
-          {displayedWorkspaceSlug ? (
-            <span className="text-muted-foreground">
-              {workspaces.find((w) => w.slug === displayedWorkspaceSlug)?.name ?? displayedWorkspaceSlug}
-            </span>
-          ) : null}
+          {contextLocked ? (
+            <span className="text-xs text-muted-foreground">已锁定</span>
+          ) : (
+            displayedWorkspaceSlug ? (
+              <span className="text-muted-foreground">
+                {workspaces.find((w) => w.slug === displayedWorkspaceSlug)?.name ?? displayedWorkspaceSlug}
+              </span>
+            ) : null
+          )}
         </Button>
       </div>
     </div>
