@@ -216,7 +216,7 @@ export async function runServiceInference(serviceId: string, file: Blob, apiKey:
   fd.append("file", file);
   return unwrapApi(
     api.post(`/deploy/inference/${serviceId}`, fd, {
-      headers: { "X-API-Key": apiKey, "Content-Type": "multipart/form-data" },
+      headers: { "X-API-Key": apiKey },
     }),
   );
 }
