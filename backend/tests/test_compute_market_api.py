@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
+from app.db_models import ComputeSession, TrainingJob
 
 
 def test_compute_market_quote_account_and_session_lifecycle(
@@ -335,8 +338,10 @@ def test_compute_provider_status_reports_missing_live_config_without_secrets(
     data = res.json()["data"]
     assert data["mode"] == "simulation"
     assert data["live_execution_enabled"] is False
+    assert data["job_sync"]["strategy"] in {"embedded", "external"}
     assert set(data["providers"]) == {"autodl", "huawei_cloud", "aliyun_cloud"}
     assert "AUTODL_TOKEN" in data["providers"]["autodl"]["missing"]
+    assert data["providers"]["autodl"]["ready_for_training"] is False
     assert "autodl-secret-token" not in str(data)
 
 
@@ -354,6 +359,7 @@ def test_huawei_provider_status_accepts_preset_engine_runtime(
         "MODELARTS_ENGINE_ID": "pytorch-engine",
         "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/",
         "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_PROJECT_TRAINING_ENABLED": "true",
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)
@@ -368,6 +374,8 @@ def test_huawei_provider_status_accepts_preset_engine_runtime(
         assert response.status_code == 200
         readiness = response.json()["data"]["providers"]["huawei_cloud"]
         assert readiness["configured"] is True
+        assert readiness["execution_enabled"] is True
+        assert readiness["ready_for_training"] is True
         assert readiness["missing"] == []
         assert "MODELARTS_RUNTIME" in readiness["required"]
     finally:
@@ -377,9 +385,12 @@ def test_huawei_provider_status_accepts_preset_engine_runtime(
 def test_modelarts_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
     monkeypatch.setattr(
         "app.routers.compute.list_bucket_objects",
-        lambda bucket, prefix, region=None: [
+        lambda bucket, prefix, region=None, settings=None: [
             {"key": f"{prefix}/", "size": 0},
-            {"key": f"{prefix}/result.csv", "size": 42},
+            {"key": f"{prefix}/results.csv", "size": 42},
+            {"key": f"{prefix}/modelarts-yolo/results.csv", "size": 41},
+            {"key": f"{prefix}/modelarts-yolo/weights/best.pt", "size": 99},
+            {"key": f"{prefix}/best.pt", "size": 100},
         ],
     )
     from app.routers.compute import _artifact_listing_from_uri
@@ -390,12 +401,19 @@ def test_modelarts_artifact_listing_uses_frontend_shape(monkeypatch) -> None:
 
     assert artifacts == [
         {
-            "key": "wave/jobs/test/output/result.csv",
+            "key": "wave/jobs/test/output/results.csv",
             "size": 42,
-            "name": "result.csv",
-            "path": "obs://artifact-bucket/wave/jobs/test/output/result.csv",
-            "uri": "obs://artifact-bucket/wave/jobs/test/output/result.csv",
-        }
+            "name": "results.csv",
+            "path": "obs://artifact-bucket/wave/jobs/test/output/results.csv",
+            "uri": "obs://artifact-bucket/wave/jobs/test/output/results.csv",
+        },
+        {
+            "key": "wave/jobs/test/output/best.pt",
+            "size": 100,
+            "name": "best.pt",
+            "path": "obs://artifact-bucket/wave/jobs/test/output/best.pt",
+            "uri": "obs://artifact-bucket/wave/jobs/test/output/best.pt",
+        },
     ]
 
 
@@ -430,7 +448,7 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
     )
     monkeypatch.setattr(
         "app.routers.compute.query_job_status",
-        lambda provider, job_id: ProviderResult(
+        lambda provider, job_id, settings=None: ProviderResult(
             ok=True,
             provider=provider,
             mode="live",
@@ -445,14 +463,14 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
     )
     monkeypatch.setattr(
         "app.routers.compute.list_bucket_objects",
-        lambda bucket, prefix, region=None: [
+        lambda bucket, prefix, region=None, settings=None: [
             {"key": f"{prefix}/", "size": 0},
             {"key": f"{prefix}/result.csv", "size": 42},
         ],
     )
     monkeypatch.setattr(
         "app.routers.compute.presign_bucket_get_url",
-        lambda bucket, key, expires, region=None: (
+        lambda bucket, key, expires, region=None, settings=None: (
             f"https://download.example/{bucket}/{key}?expires={expires}"
         ),
     )
@@ -859,7 +877,12 @@ def test_autodl_lifecycle_routes_use_server_token_and_redact(
             headers=auth_headers,
         )
         assert instances.status_code == 200
-        assert instances.json()["data"]["data"]["list"][0]["jupyter_token"] == "***"
+        assert instances.json()["data"] == [
+            {
+                "uuid": "pro-test-instance",
+                "jupyter_token": "***",
+            }
+        ]
 
         images = client.get(
             "/api/compute/autodl/images/private",
@@ -1045,6 +1068,115 @@ def test_huawei_zero_bss_balance_does_not_block_modelarts_submission(
         get_settings.cache_clear()
 
 
+def test_huawei_session_uses_current_users_encrypted_credentials(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from app.services.compute_providers.provider_registry import ProviderResult
+    from app.services.modelarts_project_training import PreparedModelArtsDataset
+
+    expected_ak = "user-ak-1234"
+    expected_sk = "user-secret-key-123456"
+    observed: dict[str, tuple[str | None, str | None]] = {}
+
+    class FakeHuaweiBillingClient:
+        def __init__(self, settings):
+            observed["billing"] = (settings.hw_ak, settings.hw_sk)
+
+        @property
+        def configured(self) -> bool:
+            return True
+
+        def account_balance(self) -> dict[str, Any]:
+            return {"currency": "CNY", "account_balances": [], "debt_amount": "0"}
+
+    values = {
+        "CREDENTIAL_ENCRYPTION_KEY": Fernet.generate_key().decode(),
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "HUAWEI_BILLING_ENABLED": "true",
+        "MODELARTS_PROJECT_TRAINING_ENABLED": "true",
+        "MODELARTS_PROJECT_ID": "project-id",
+        "MODELARTS_ENDPOINT": "https://modelarts.example.com",
+        "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_ENGINE_ID": "engine-id",
+        "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
+        "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
+        "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/yolo",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("HW_AK", raising=False)
+    monkeypatch.delenv("HW_SK", raising=False)
+    monkeypatch.setattr(
+        "app.routers.compute.HuaweiBillingClient", FakeHuaweiBillingClient
+    )
+
+    def fake_prepare(db, owner_id, task_spec, run_key, settings):
+        _ = db, owner_id, run_key
+        observed["prepare"] = (settings.hw_ak, settings.hw_sk)
+        return PreparedModelArtsDataset(
+            dataset_id=task_spec.dataset.id,
+            image_count=8,
+            box_count=8,
+            class_names=["drone"],
+            archive_bytes=4096,
+            object_count=17,
+            data_uri="obs://data-bucket/wave/datasets/project/v1/",
+            code_uri="obs://data-bucket/wave/code/yolo/",
+            boot_file="modelarts_yolo_train.py",
+        )
+
+    def fake_submit(provider, payload, settings=None):
+        _ = provider, payload
+        observed["submit"] = (settings.hw_ak, settings.hw_sk)
+        return ProviderResult(
+            ok=True,
+            provider="huawei_modelarts",
+            mode="live",
+            remote_job_id="modelarts-user-credential-job",
+            status="queued",
+        )
+
+    monkeypatch.setattr(
+        "app.routers.compute.prepare_modelarts_yolo_training", fake_prepare
+    )
+    monkeypatch.setattr("app.routers.compute.submit_job", fake_submit)
+    get_settings.cache_clear()
+    try:
+        saved = client.put(
+            "/api/storage/huawei",
+            headers=auth_headers,
+            json={"access_key": expected_ak, "secret_key": expected_sk},
+        )
+        assert saved.status_code == 200, saved.text
+        assert expected_ak not in saved.text
+        assert expected_sk not in saved.text
+
+        status = client.get("/api/compute/providers/status", headers=auth_headers)
+        assert status.status_code == 200
+        assert status.json()["data"]["providers"]["huawei_cloud"]["configured"]
+
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "huawei-rtx-3090",
+                "max_hours": 1,
+            },
+        )
+        assert created.status_code == 200, created.text
+        assert created.json()["data"]["instance_id"] == (
+            "modelarts-user-credential-job"
+        )
+        assert observed == {
+            "billing": (expected_ak, expected_sk),
+            "prepare": (expected_ak, expected_sk),
+            "submit": (expected_ak, expected_sk),
+        }
+    finally:
+        get_settings.cache_clear()
+
+
 def test_aliyun_project_training_submits_uploaded_dataset_and_output_mounts(
     client: TestClient, auth_headers: dict[str, str], monkeypatch
 ) -> None:
@@ -1171,6 +1303,120 @@ def test_linked_compute_session_creation_is_idempotent(
     changed = {**payload, "task_spec": _detect_spec(imgsz=320)}
     conflict = client.post("/api/compute/sessions", headers=auth_headers, json=changed)
     assert conflict.status_code == 409
+
+
+def test_compute_sessions_can_be_recovered_by_linked_job(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    first_job = client.post(
+        "/api/jobs", headers=auth_headers, json={"name": "recover-first"}
+    ).json()["data"]
+    second_job = client.post(
+        "/api/jobs", headers=auth_headers, json={"name": "recover-second"}
+    ).json()["data"]
+    first = client.post(
+        "/api/compute/sessions",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=640),
+            "sku_id": "huawei-rtx-3080",
+            "max_hours": 1,
+            "job_id": first_job["id"],
+        },
+    ).json()["data"]
+    client.post(
+        "/api/compute/sessions",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=320),
+            "sku_id": "huawei-rtx-3080",
+            "max_hours": 1,
+            "job_id": second_job["id"],
+        },
+    )
+
+    response = client.get(
+        "/api/compute/sessions",
+        headers=auth_headers,
+        params={"job_id": first_job["id"], "limit": 1},
+    )
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["data"]] == [first["id"]]
+
+
+def test_job_sync_worker_updates_linked_session_without_browser_polling(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db,
+    monkeypatch,
+) -> None:
+    from app.config import Settings
+    from app.services.compute_providers.provider_registry import ProviderResult
+    from app.tasks.job_sync_worker import JobSyncWorker
+
+    job_data = client.post(
+        "/api/jobs", headers=auth_headers, json={"name": "background-sync"}
+    ).json()["data"]
+    session_data = client.post(
+        "/api/compute/sessions",
+        headers=auth_headers,
+        json={
+            "task_spec": _detect_spec(imgsz=640),
+            "sku_id": "huawei-rtx-3080",
+            "max_hours": 1,
+            "job_id": job_data["id"],
+        },
+    ).json()["data"]
+    job = db.get(TrainingJob, job_data["id"])
+    session = db.get(ComputeSession, session_data["id"])
+    assert job is not None and session is not None
+    job.mode = "cloud"
+    job.status = "running"
+    job.remote_job_id = "modelarts-background-job"
+    job.config_json = json.dumps(
+        {"task_spec": {"compute": {"provider": "huawei_modelarts"}}}
+    )
+    session.status = "running"
+    session.instance_id = job.remote_job_id
+    db.commit()
+
+    settings = Settings(wave_compute_provider_mode="live")
+    monkeypatch.setattr(
+        "app.tasks.job_sync_worker.settings_with_user_huawei_credentials",
+        lambda *_args, **_kwargs: settings,
+    )
+    monkeypatch.setattr(
+        "app.services.compute_providers.provider_registry.get_mode",
+        lambda: "live",
+    )
+    monkeypatch.setattr(
+        "app.services.compute_providers.provider_registry.query_job_status",
+        lambda *_args, **_kwargs: ProviderResult(
+            ok=True,
+            provider="huawei_modelarts",
+            mode="live",
+            remote_job_id="modelarts-background-job",
+            status="succeeded",
+            data={"raw_status": "Completed", "modelarts_logs": {"content": "done"}},
+        ),
+    )
+    monkeypatch.setattr(
+        "app.routers.compute._artifact_listing_from_uri",
+        lambda *_args, **_kwargs: [],
+    )
+
+    JobSyncWorker(interval_seconds=999).run_once()
+
+    db.expire_all()
+    updated_job = db.get(TrainingJob, job.id)
+    updated_session = db.get(ComputeSession, session.id)
+    assert updated_job is not None and updated_session is not None
+    assert updated_job.status == "succeeded"
+    assert updated_session.status == "succeeded"
+    snapshot = json.loads(updated_job.metrics_snapshot_json or "{}")
+    assert snapshot["deployment_ready"] is False
+    assert "ONNX" in snapshot["deployment_blocker"]
 
 
 def _detect_spec(imgsz: int) -> dict[str, Any]:

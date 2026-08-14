@@ -5,6 +5,12 @@ import { toast } from "sonner";
 import { deleteWorkspace, getWorkspace, listWorkspaces } from "@/api/workspaces";
 import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  dangerZoneCardClass,
+  dangerZoneHeadingClass,
+  sectionTitleClass,
+} from "@/lib/m3Classes";
 import { DeleteWorkspaceDialog } from "./DeleteWorkspaceDialog";
 
 export function DeleteWorkspaceSection() {
@@ -58,11 +64,11 @@ export function DeleteWorkspaceSection() {
 
   return (
     <section className="mt-8 flex flex-col gap-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-destructive">Danger Zone</h3>
+      <h3 className={dangerZoneHeadingClass}>Danger Zone</h3>
 
-      <div className="flex flex-col gap-4 rounded-xl border-2 border-destructive/20 bg-destructive/5 p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className={cn(dangerZoneCardClass, "sm:flex-row sm:items-start sm:justify-between sm:gap-6")}>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-foreground">{t("deleteWorkspaceTitle")}</h2>
+          <h2 className={sectionTitleClass}>{t("deleteWorkspaceTitle")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {t("deleteWorkspaceDesc")}
           </p>

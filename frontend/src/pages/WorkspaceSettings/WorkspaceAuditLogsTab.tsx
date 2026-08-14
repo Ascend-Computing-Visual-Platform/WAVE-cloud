@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { settingsPageClass } from "./planBillingConstants";
+import { emptyStateClass } from "@/lib/m3Classes";
 
 export function WorkspaceAuditLogsTab() {
   const { t } = useTranslation("workspace");
@@ -76,8 +77,12 @@ export function WorkspaceAuditLogsTab() {
                   ))
                 : logs.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                        {t("noAuditLogs")}
+                      <TableCell colSpan={5} className="py-4 text-center">
+                        <div className={emptyStateClass}>
+                          <p className="text-sm text-muted-foreground">
+                            {t("noAuditLogs")}
+                          </p>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,7 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
                           />
                         ) : (
                           <>
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted shadow-sm">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted">
                               <i className="fas fa-upload text-lg text-muted-foreground" aria-hidden />
                             </div>
                             <div className="text-center">
@@ -149,19 +150,16 @@ export function WorkflowPreviewPanel({ workflowTitle }: { workflowTitle?: string
               </ScrollAreaFill>
 
               <div className="shrink-0 pt-3">
-                <button
+                <Button
                   type="button"
+                  variant="default"
+                  size="lg"
+                  className="w-full"
                   disabled={running || !canRun}
-                  className={cn(
-                    "flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-brand)] px-4 py-3.5 text-base font-semibold text-white shadow-sm transition-all md:py-3 md:text-sm",
-                    running || !canRun
-                      ? "cursor-not-allowed opacity-45"
-                      : "hover:bg-[var(--color-brand-hover)] active:scale-[0.99]",
-                  )}
                   onClick={() => void handleRun()}
                 >
                   {running ? t("running") : t("runWorkflow")}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

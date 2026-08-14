@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { deleteWorkflow, type WorkflowSummary } from "@/api/workflows";
+import { deleteWorkflow, validateWorkflow, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn, truncateChars } from "@/lib/utils";
@@ -122,6 +122,15 @@ export function WorkflowListCard({
 
   const [isStarred, setIsStarred] = useState(false);
 
+  async function handleValidate() {
+    try {
+      await validateWorkflow(workflow.url_slug);
+      toast.success(t("listCard.validateSuccess", { name: workflow.name }));
+    } catch {
+      toast.error(t("listCard.validateFailed"));
+    }
+  }
+
   function handleStar(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
@@ -207,6 +216,7 @@ export function WorkflowListCard({
           href={href}
           workflowName={workflow.name}
           onDelete={handleDelete}
+          onValidate={handleValidate}
         />
       </div>
     </div>

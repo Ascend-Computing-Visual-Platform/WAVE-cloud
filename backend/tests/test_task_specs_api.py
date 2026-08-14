@@ -65,6 +65,32 @@ def test_validate_yolo_dataset_structure(
     assert {split["name"] for split in body["splits"]} >= {"train", "val"}
 
 
+def test_validate_imagefolder_dataset_structure(
+    client: TestClient, auth_headers: dict[str, str], tmp_path: Path
+) -> None:
+    for split in ("train", "val"):
+        for class_name in ("center", "random"):
+            class_dir = tmp_path / split / class_name
+            class_dir.mkdir(parents=True)
+            (class_dir / f"{split}.jpg").write_bytes(b"fake")
+
+    response = client.post(
+        "/api/task-specs/validate-dataset",
+        headers=auth_headers,
+        json={
+            "task_type": "classify",
+            "format": "imagefolder",
+            "local_path": str(tmp_path),
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["valid"] is True
+    assert data["image_count"] == 4
+    assert data["classes"] == ["center", "random"]
+
+
 def test_pipeline_preview_and_dry_run(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:

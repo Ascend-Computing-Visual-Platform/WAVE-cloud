@@ -11,6 +11,7 @@ import { apiErrorMessage } from "@/api/client";
 import { listModels } from "@/api/models";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import type { ModelFileItem } from "@/types/api";
@@ -19,6 +20,7 @@ import {
   PublishDeploymentDialog,
 } from "@/pages/Models/DeploymentDialogs";
 import { DeploymentServicesPanel } from "@/pages/Models/DeploymentServicesPanel";
+import { DeployCloudPanel } from "@/pages/Models/DeployCloudPanel";
 import { useResolveProject } from "../shared/useResolveProject";
 import { ProjectPageHeader } from "../shared/ProjectPageHeader";
 
@@ -96,8 +98,10 @@ export function ProjectDeployPage() {
             {loading ? (
               <Skeleton className="h-28 w-full" />
             ) : deployableModels.length === 0 ? (
-              <div className="rounded-md border border-dashed border-[var(--outline-variant)] p-10 text-center text-sm text-muted-foreground">
-                还没有可部署的 ONNX 训练产物。请先完成训练和模型导出。
+              <div className={emptyStateClass}>
+                <p className="text-sm text-muted-foreground">
+                  还没有可部署的 ONNX 训练产物。请先完成训练和模型导出。
+                </p>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -126,6 +130,10 @@ export function ProjectDeployPage() {
             onRefresh={refresh}
             onCredential={setCredential}
           />
+
+          <section className="mt-6">
+            <DeployCloudPanel />
+          </section>
         </div>
       </ScrollAreaFill>
 

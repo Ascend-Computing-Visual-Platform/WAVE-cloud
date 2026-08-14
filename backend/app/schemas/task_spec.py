@@ -174,10 +174,12 @@ class ModelSpec(BaseModel):
         stripped = value.strip()
         if not stripped:
             return None
+        yolo_pattern = (
+            r"(?:yolov5[nslmx]u?|yolov8[nslmx]|yolo11[nslmx]|yolo26[nslm])(?:-seg)?\.pt"
+        )
+        classify_pattern = r"resnet50|resnet18|alexnet|mobilenet"
         if not re.fullmatch(
-            r"(?:yolov5[nslmx]u?|yolov8[nslmx]|yolo11[nslmx]|yolo26[nslm])\.pt",
-            stripped,
-            flags=re.IGNORECASE,
+            f"{yolo_pattern}|{classify_pattern}", stripped, flags=re.IGNORECASE
         ):
             raise ValueError(
                 "checkpoint must be a supported model-market weight filename"

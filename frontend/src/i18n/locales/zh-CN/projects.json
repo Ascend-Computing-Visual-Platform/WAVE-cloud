@@ -739,7 +739,8 @@
       "improvementRecommendations": "改进建议",
       "confusionMatrix": "混淆矩阵",
       "moreFeatures": "+ 更多"
-    }
+    },
+    "downloading": "下载中…"
   },
   "assetLibrarySplitLabels": {
     "train": "训练集",

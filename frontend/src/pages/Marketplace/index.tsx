@@ -7,6 +7,7 @@ import {
   createMarketplaceAsset,
   deleteCommunityReply,
   deleteCommunityThread,
+  deleteMarketplaceAsset,
   getCommunityThread,
   importMarketplaceWorkflow,
   listCommunityThreads,
@@ -15,6 +16,8 @@ import {
   publishMarketplaceAsset,
   saveMarketplaceAsset,
   unsaveMarketplaceAsset,
+  updateCommunityReply,
+  updateCommunityThread,
   type CommunityReply,
   type CommunityThread,
   type MarketplaceAsset,
@@ -27,6 +30,7 @@ import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { type LineTabItem } from "@/components/ui/line-tabs";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { emptyStateClass, iconFrameClass, statusBadgeClass } from "@/lib/m3Classes";
 
 const KIND_META: Record<MarketplaceKind, { label: string; icon: string; empty: string; emptyHint: string }> = {
   workflow: { label: "工作流案例", icon: "fa-diagram-project", empty: "暂无工作流案例", emptyHint: "可从工作流编辑器发布案例" },
@@ -43,11 +47,12 @@ function splitTags(value: string) {
 }
 
 /* ── Asset Card ── */
-function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false }: {
+function AssetCard({ asset, onToggleSave, onPublish, onImport, onDelete, importing = false }: {
   asset: MarketplaceAsset;
   onToggleSave: (a: MarketplaceAsset) => void;
   onPublish?: (a: MarketplaceAsset) => void;
   onImport?: (a: MarketplaceAsset) => void;
+  onDelete?: (a: MarketplaceAsset) => void;
   importing?: boolean;
 }) {
   const meta = KIND_META[asset.kind];
@@ -60,9 +65,9 @@ function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-sm font-semibold text-foreground">{asset.title}</h3>
-            <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">{meta.label}</span>
+            <span className={statusBadgeClass("primary")}>{meta.label}</span>
             {asset.status !== "published" && (
-              <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-400">草稿</span>
+              <span className={statusBadgeClass("amber")}>草稿</span>
             )}
           </div>
           <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -108,6 +113,18 @@ function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false
           <i className="far fa-paper-plane mr-1.5 text-xs" aria-hidden />发布到市场
         </Button>
       )}
+
+      {onDelete && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-2 w-full gap-1.5 text-destructive hover:bg-destructive/10"
+          onClick={() => onDelete(asset)}
+        >
+          <i className="far fa-trash mr-1.5 text-xs" aria-hidden />删除
+        </Button>
+      )}
     </article>
   );
 }
@@ -115,8 +132,8 @@ function AssetCard({ asset, onToggleSave, onPublish, onImport, importing = false
 /* ── Empty State ── */
 function EmptyState({ icon, title, hint, action }: { icon: string; title: string; hint: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.08] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+    <div className={emptyStateClass}>
+      <span className={iconFrameClass("accent", "lg")}>
         <i className={`far ${icon} text-xl text-primary/60`} aria-hidden />
       </span>
       <div>
@@ -234,6 +251,9 @@ export function MarketplacePage() {
   const [detailReplies, setDetailReplies] = useState<CommunityReply[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [editingThreadBody, setEditingThreadBody] = useState<string | null>(null);
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
+  const [editingReplyBody, setEditingReplyBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [resourceSheetOpen, setResourceSheetOpen] = useState(false);
   const [threadSheetOpen, setThreadSheetOpen] = useState(false);
@@ -270,6 +290,15 @@ export function MarketplacePage() {
   async function publishAsset(asset: MarketplaceAsset) {
     try { await publishMarketplaceAsset(asset.id); toast.success("已发布到市场"); await refresh(); }
     catch (err) { toast.error(err instanceof Error ? err.message : "发布失败"); }
+  }
+
+  async function deleteAsset(asset: MarketplaceAsset) {
+    if (!window.confirm(`确定删除资源「${asset.title}」吗？`)) return;
+    try {
+      await deleteMarketplaceAsset(asset.id);
+      toast.success("资源已删除");
+      await refresh();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "删除失败"); }
   }
 
   async function importWorkflow(asset: MarketplaceAsset) {
@@ -340,6 +369,27 @@ export function MarketplacePage() {
       toast.success("回复已删除");
       setDetailReplies((rs) => rs.filter((r) => r.id !== replyId));
     } catch (err) { toast.error(err instanceof Error ? err.message : "删除回复失败"); }
+  }
+
+  async function handleUpdateThread(body: string) {
+    if (!detailThread) return;
+    try {
+      const updated = await updateCommunityThread(detailThread.id, { body });
+      setDetailThread(updated);
+      setEditingThreadBody(null);
+      toast.success("讨论已更新");
+      await refresh();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "更新讨论失败"); }
+  }
+
+  async function handleUpdateReply(replyId: string, body: string) {
+    try {
+      const updated = await updateCommunityReply(replyId, body);
+      setDetailReplies((rs) => rs.map((r) => (r.id === replyId ? updated : r)));
+      setEditingReplyId(null);
+      setEditingReplyBody("");
+      toast.success("回复已更新");
+    } catch (err) { toast.error(err instanceof Error ? err.message : "更新回复失败"); }
   }
 
   async function handleReply(threadId: string, body: string) {
@@ -435,7 +485,7 @@ export function MarketplacePage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {filteredMine.map((asset) => (
-                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} onPublish={(a) => { void publishAsset(a); }} />
+                  <AssetCard key={asset.id} asset={asset} onToggleSave={(a) => { void toggleSave(a); }} onPublish={(a) => { void publishAsset(a); }} onDelete={(a) => { void deleteAsset(a); }} />
                 ))}
               </div>
             )}
@@ -456,8 +506,7 @@ export function MarketplacePage() {
                   <article key={thread.id} className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                        thread.category === activeKind ? "bg-primary/15 text-primary" : "bg-[var(--surface-container-high)] text-muted-foreground",
+                        statusBadgeClass(thread.category === activeKind ? "primary" : "neutral"),
                       )}>{thread.category}</span>
                       <h3 className="text-sm font-semibold text-foreground">{thread.title}</h3>
                     </div>
@@ -493,10 +542,42 @@ export function MarketplacePage() {
               <p className="text-sm text-muted-foreground">加载中…</p>
             ) : detailThread ? (
               <>
-                <p className="text-sm leading-relaxed text-muted-foreground">{detailThread.body}</p>
+                {editingThreadBody !== null ? (
+                  <>
+                    <Textarea
+                      value={editingThreadBody}
+                      onChange={(e) => setEditingThreadBody(e.target.value)}
+                      rows={6}
+                      className="bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+                    />
+                    <div className="flex items-center gap-2">
+                      <Button type="button" variant="outline" size="xs" onClick={() => setEditingThreadBody(null)}>
+                        取消
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={!editingThreadBody.trim()}
+                        onClick={() => void handleUpdateThread(editingThreadBody)}
+                      >
+                        保存
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm leading-relaxed text-muted-foreground">{detailThread.body}</p>
+                )}
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{detailThread.author}</span>
                   <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setEditingThreadBody(detailThread.body)}
+                    >
+                      编辑
+                    </Button>
                     <Button type="button" variant="outline" size="xs" onClick={() => void handleDeleteThread(detailThread.id)}>
                       删除讨论
                     </Button>
@@ -514,15 +595,56 @@ export function MarketplacePage() {
                         <li key={r.id} className="rounded-lg bg-[var(--surface-container-high)] p-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-foreground">{r.author}</span>
-                            <button
-                              type="button"
-                              className="text-xs text-destructive hover:underline"
-                              onClick={() => void handleDeleteReply(r.id)}
-                            >
-                              删除
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                                onClick={() => {
+                                  setEditingReplyId(r.id);
+                                  setEditingReplyBody(r.body);
+                                }}
+                              >
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                className="text-xs text-destructive hover:underline"
+                                onClick={() => void handleDeleteReply(r.id)}
+                              >
+                                删除
+                              </button>
+                            </div>
                           </div>
-                          <p className="mt-1 text-sm text-muted-foreground">{r.body}</p>
+                          {editingReplyId === r.id ? (
+                            <>
+                              <Textarea
+                                value={editingReplyBody}
+                                onChange={(e) => setEditingReplyBody(e.target.value)}
+                                rows={3}
+                                className="mt-2 bg-[var(--surface-container)] border-[var(--outline-variant)] focus:border-primary"
+                              />
+                              <div className="mt-2 flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => { setEditingReplyId(null); setEditingReplyBody(""); }}
+                                >
+                                  取消
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  disabled={!editingReplyBody.trim()}
+                                  onClick={() => void handleUpdateReply(r.id, editingReplyBody)}
+                                >
+                                  保存
+                                </Button>
+                              </div>
+                            </>
+                          ) : (
+                            <p className="mt-1 text-sm text-muted-foreground">{r.body}</p>
+                          )}
                         </li>
                       ))}
                     </ul>

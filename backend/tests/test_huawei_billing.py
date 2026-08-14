@@ -45,7 +45,7 @@ def test_huawei_wallet_endpoint_returns_real_bss_shape(
 ) -> None:
     monkeypatch.setattr(
         "app.routers.compute._huawei_billing_call",
-        lambda: {
+        lambda settings=None: {
             "account_balances": [
                 {"account_type": 1, "amount": "100.125"},
                 {"account_type": 2, "amount": "50"},
@@ -68,3 +68,22 @@ def test_huawei_wallet_endpoint_returns_real_bss_shape(
     assert data["available_milli_cny"] == 117000
     assert "test-ak" not in str(data)
     assert "test-sk" not in str(data)
+
+
+def test_huawei_wallet_endpoint_reports_missing_credentials_as_configuration_error(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    monkeypatch.delenv("HW_AK", raising=False)
+    monkeypatch.delenv("HW_SK", raising=False)
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        response = client.get("/api/compute/huawei/wallet", headers=auth_headers)
+
+        assert response.status_code == 409
+        assert "HW_AK and HW_SK" in response.json()["detail"]
+    finally:
+        get_settings.cache_clear()

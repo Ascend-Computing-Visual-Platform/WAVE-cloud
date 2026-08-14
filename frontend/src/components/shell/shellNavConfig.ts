@@ -63,6 +63,8 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
     "/workspace-settings/plan",
     "/workspace-settings/usage",
     "/workspace-settings/audit-logs",
+    "/workspace-settings/logs",
+    "/workspace-settings/storage",
     "/workspace-settings/members",
     "/workspace-settings/api",
     "/workspace-settings/datasources",
@@ -74,6 +76,8 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
     { to: "/workspace-settings/plan", labelKey: "wsPlanBilling", icon: "fa-credit-card" },
     { to: "/workspace-settings/usage", labelKey: "wsCreditUsage", icon: "fa-coins" },
     { to: "/workspace-settings/audit-logs", labelKey: "wsAuditLogs", icon: "fa-clipboard-list" },
+    { to: "/workspace-settings/logs", labelKey: "wsLogs", icon: "fa-file-lines" },
+    { to: "/workspace-settings/storage", labelKey: "wsStorage", icon: "fa-hard-drive" },
     { to: "/workspace-settings/members", labelKey: "wsTeamMembers", icon: "fa-users" },
     { to: "/workspace-settings/api", labelKey: "wsApiKeys", icon: "fa-key" },
     { to: "/workspace-settings/datasources", labelKey: "wsDatasources", icon: "fa-database" },
@@ -89,6 +93,8 @@ const WORKSPACE_LABEL_KEY_MAP: Record<string, string> = {
   wsApiKeys: "apiKeys",
   wsDatasources: "thirdPartyKeys",
   wsAuditLogs: "auditLogs",
+  wsLogs: "logs",
+  wsStorage: "storage",
   wsTrash: "trash",
 };
 

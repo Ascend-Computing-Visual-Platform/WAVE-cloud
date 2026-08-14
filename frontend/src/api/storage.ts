@@ -27,3 +27,28 @@ export async function saveObsStorageConfiguration(payload: {
 export async function deleteObsStorageConfiguration(): Promise<void> {
   await api.delete("/storage/obs");
 }
+
+export type StoredObjectResult = {
+  key: string;
+  backend: string;
+  size_bytes: number;
+  sha256: string;
+};
+
+export async function uploadStorageObject(
+  file: File,
+  key: string,
+): Promise<StoredObjectResult> {
+  const body = new FormData();
+  body.append("file", file);
+  return unwrapApi(
+    api.post<ApiEnvelope<StoredObjectResult>>("/storage/objects", body, {
+      params: { key },
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+  );
+}
+
+export async function deleteStorageObject(key: string): Promise<void> {
+  await api.delete("/storage/objects", { params: { key } });
+}

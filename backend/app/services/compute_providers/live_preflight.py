@@ -61,6 +61,18 @@ def compute_provider_status(
             ],
         ),
     }
+    provider_enabled = {
+        "autodl": bool(
+            s.autodl_enable_real_create and s.autodl_project_training_enabled
+        ),
+        "huawei_cloud": bool(s.modelarts_project_training_enabled),
+        "aliyun_cloud": bool(s.aliyun_project_training_enabled),
+    }
+    for name, status in providers.items():
+        status["execution_enabled"] = provider_enabled[name]
+        status["ready_for_training"] = bool(
+            mode == "live" and status["configured"] and provider_enabled[name]
+        )
     return {
         "mode": mode,
         "live_execution_enabled": mode == "live",
@@ -68,6 +80,11 @@ def compute_provider_status(
         "autodl_project_training_enabled": s.autodl_project_training_enabled,
         "modelarts_project_training_enabled": s.modelarts_project_training_enabled,
         "aliyun_project_training_enabled": s.aliyun_project_training_enabled,
+        "job_sync": {
+            "strategy": "embedded" if s.wave_job_sync_embedded else "external",
+            "embedded_enabled": s.wave_job_sync_embedded,
+            "external_worker_required": mode == "live" and not s.wave_job_sync_embedded,
+        },
         "providers": providers,
     }
 

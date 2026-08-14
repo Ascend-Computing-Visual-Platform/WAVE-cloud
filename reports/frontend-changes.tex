@@ -1,0 +1,303 @@
+\documentclass[11pt]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{titlesec}
+\usepackage{caption}
+
+\captionsetup{font=small,labelfont=bf}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  frame=single,
+  framerule=0pt,
+  backgroundcolor=\color{gray!8},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!50!black},
+  stringstyle=\color{red!50!black},
+  showstringspaces=false,
+  numbers=none,
+  xleftmargin=0.8em,
+  xrightmargin=0.8em,
+  aboveskip=0.8em,
+  belowskip=0.6em,
+}
+
+\titleformat{\section}{\Large\bfseries\color{blue!50!black}}{}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{gray!40!black}}{}{0.8em}{}
+
+% break long \texttt paths
+\newcommand{\tcode}[1]{\texttt{\detokenize{#1}}}
+
+\title{\textbf{前端变更报告}}
+\author{分支 \texttt{feature/frontend-optimize} \quad PR \#124}
+\date{2026 年 8 月 8 日}
+
+\begin{document}
+\maketitle
+
+\begin{quote}
+\small
+\textbf{基准}：\texttt{8bedcde}（dev 最新）
+\quad$\rightarrow$\quad
+\textbf{目标}：\texttt{0ad5fde}（当前分支 HEAD）\\
+\textbf{提交数}：1 \quad
+\textbf{文件变更}：8 个文件，+566 / $-$80 行
+\quad
+\textbf{后端改动}：零
+\end{quote}
+
+\hrule
+\vspace{0.6em}
+
+% ============================================================
+\section{提交概览}
+
+\begin{table}[h]
+\centering
+\caption*{\textbf{变更文件列表}}
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\small}p{4.8cm}>{\raggedright\arraybackslash}Xr>{\raggedright\arraybackslash}p{2cm}}
+\toprule
+\textbf{文件} & \textbf{说明} & \textbf{行数} & \textbf{类型} \\
+\midrule
+\rmfamily frontend/public/wave.png & 替换为 \textasciitilde Pictures/wave.png & 替换 & 资源 \\
+\rmfamily frontend/public/wave\_dark.png & 新增深色主题 Logo（615\,KiB） & 新增 & 资源 \\
+\rmfamily frontend/src/api/auth.ts & 三步删除申请 API 封装 + 类型 & +39 & 代码 \\
+\rmfamily AccountDeletionRequestSection.tsx & 删除申请 UI 组件 & +302 & 新文件 \\
+\rmfamily AccountLoginTab.tsx & 集成组件 + 滚动修复 & +11/$-$4 & 代码 \\
+\rmfamily auth/Login.tsx & 去白容器 + 双图切换 + 放大 & +13/$-$7 & 代码 \\
+\rmfamily zh-CN/workspace.json & 24 个新 i18n 键 & +24 & 配置 \\
+\rmfamily api-alignment-audit.md & 审计报告更新 & +256/$-$80 & 文档 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================
+\section{一、账号删除申请 UI（两步 GDPR 流程）}
+
+\subsection{1.1 背景}
+
+后端在 \texttt{auth.py} 中已实现人工审核删除流程的三条路由，但前端此前仅有即时删除按钮
+（\texttt{DeleteAccountDialog $\to$ DELETE /auth/me}）。本次工作补齐前端缺失部分，
+使前端完整支持「提交申请 $\to$ 人工审核 $\to$ 自动完成」的两步删除流程
+
+\subsection{1.2 新增 API 封装}
+
+文件：\texttt{frontend/src/api/auth.ts}（第 69--106 行）
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\small}p{5cm}>{\ttfamily}p{1.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{函数} & \textbf{HTTP} & \textbf{说明} \\
+\midrule
+\rmfamily createAccountDeletionRequest & POST & 新建删除申请，body 固定发送 \texttt{confirmation} \\
+\rmfamily getLatestAccountDeletionRequest & GET & 拉取最近一次删除申请（若无则返回 \texttt{null}） \\
+\rmfamily cancelAccountDeletionRequest & POST & 撤回待处理状态的申请 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+新增导出类型 \texttt{AccountDeletionRequestItem}：
+
+\begin{lstlisting}[language=TypeScript]
+export type AccountDeletionRequestItem = {
+  id: string;
+  request_number: string;
+  status: "pending" | "processing" | "completed" | "cancelled";
+  created_at: string | null;
+  updated_at: string | null;
+};
+\end{lstlisting}
+
+\subsection{1.3 UI 组件设计}
+
+新增文件：\texttt{AccountDeletionRequestSection.tsx}（302 行），参考 Marketplace 设计语言
+
+\begin{itemize}[noitemsep,leftmargin=1.5em]
+\item \textbf{Danger Zone 卡片} --- \texttt{border-2 border-destructive/20 bg-destructive/5}，
+  红色感知标示高危操作；底部右对齐 \texttt{variant="destructive"} 主按钮。
+\item \textbf{请求卡片} --- 单条申请以 \texttt{<article>} 渲染，含图标 tile、申请单号、
+  状态徽章、提交/更新时间。
+\item \textbf{空状态} --- 虚线边框 + 图标圆盘 + 可选 action 按钮。
+\item \textbf{右侧抽屉 Sheet} --- 输入理由的表单抽屉，含红底警示框和 Textarea。
+\item \textbf{加载骨架} --- \texttt{h-32 animate-pulse} 过渡态。
+\end{itemize}
+
+状态徽章配色映射：
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l>{\ttfamily\small}X>{\raggedright\arraybackslash}p{4cm}}
+\toprule
+\textbf{status} & \textbf{CSS class} & \textbf{徽章文案} \\
+\midrule
+pending    & bg-amber-500/15 text-amber-400       & 审核中 \\
+processing & bg-blue-500/15 text-blue-400         & 处理中 \\
+completed & bg-emerald-500/15 text-emerald-400    & 已完成 \\
+cancelled  & bg-surface-container-high text-muted & 已撤回 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{1.4 i18n 新增}
+
+在 \texttt{zh-CN/workspace.json} 中新增 24 个 \texttt{deleteRequest*} 键，
+涵盖标题、描述、状态文案、操作反馈等。示例：
+
+\begin{lstlisting}[language=json]
+"deleteRequestTitle": "账号删除申请",
+"deleteRequestStatusPending": "审核中",
+"deleteRequestSubmitted": "删除申请已提交，请等待人工审核"
+\end{lstlisting}
+
+% ============================================================
+\section{二、登录页 Logo 重新设计}
+
+\subsection{2.1 图片资源}
+
+\begin{itemize}[noitemsep,leftmargin=1.5em]
+\item \texttt{public/wave.png} $\leftarrow$ \textasciitilde Pictures/wave.png
+  （1024$\times$1024，浅色主题）
+\item \texttt{public/wave\_dark.png}（新增）$\leftarrow$ \textasciitilde Pictures/wave\_dark.png
+  （1024$\times$1024，深色主题）
+\end{itemize}
+
+\subsection{2.2 登录页改动}
+
+文件：\texttt{frontend/src/pages/auth/Login.tsx}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{改动前} & \textbf{改动后} \\
+\midrule
+白色容器包裹 Logo & 去除 \texttt{bg-white p-10 shadow-2xl} \\
+单图 wave.png & 双图：dark:hidden + hidden dark:block \\
+Logo 高 h-44 md:h-52（约 208px） & h-[420px] md:h-[560px]（放大约 2.7$\times$） \\
+容器宽 max-w-[400px] & max-w-[520px] \\
+入场仅 scale 渐变 & 增加 opacity 渐显 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+关键代码：
+
+\begin{lstlisting}[language=HTML]
+<img src="/wave.png"      alt={PRODUCT_NAME}
+  className="h-[420px] w-auto object-contain dark:hidden md:h-[560px]" />
+<img src="/wave_dark.png" alt={PRODUCT_NAME}
+  className="hidden h-[420px] w-auto object-contain dark:block md:h-[560px]" />
+\end{lstlisting}
+
+深色主题由 \texttt{index.html} 中的 \texttt{<html class="dark">} 触发，
+Tailwind \texttt{dark:} 前缀通过 \texttt{@custom-variant} 定义于
+\texttt{index.css}，与项目既有主题切换机制联动。
+
+% ============================================================
+\section{三、账户设置页滚动修复}
+
+\subsection{3.1 根因}
+
+\texttt{/workspace-settings/account} 是 flat route（\texttt{App.tsx:206} 中
+独立于 \texttt{WorkspaceSettingsPage} 布局），因此渲染时未经过
+\texttt{WorkspaceSettingsLayout.tsx} 内的 \texttt{ScrollAreaFill} 容器。
+
+而 \texttt{AppLayout.tsx:32} 把 pathname 匹配为 \texttt{settings} 模式，
+\texttt{mainClassName} 使用 \texttt{overflow-hidden p-0}，
+并且 \texttt{defaultMainScroll=false}，导致直接输出 \texttt{<Outlet/>} 无滚动包裹。
+内容超出视口时被截断，底部留白 \texttt{pb-10} 也无法滚到底。
+
+\subsection{3.2 修复}
+
+\texttt{AccountLoginTab.tsx} 顶层增加 \texttt{ScrollAreaFill} 包裹：
+
+\begin{lstlisting}[language=HTML]
+return (
+  <ScrollAreaFill className="min-h-0 flex-1">
+    <div className={settingsPageClass}>
+      {/* ... 既有内容不变 ... */}
+    </div>
+  </ScrollAreaFill>
+);
+\end{lstlisting}
+
+修复后与 \texttt{WorkspaceSettingsLayout} 内其它 tab 的滚动体验一致，
+其它 settings 子路由不受影响。
+
+% ============================================================
+\section{四、审计报告更新}
+
+\texttt{reports/api-alignment-audit.md} 第 3.1 节「账号删除请求流程」标记为已补齐，
+展开为前后端路由对照表。同时澄清 \texttt{executor.ts} 中的
+\texttt{GET /health} 调用为死代码（后端 \texttt{executor\_api.py}
+在 \texttt{main.py} 中未挂载，executor 交互走 Socket.IO）。
+
+% ============================================================
+\section{五、验证结果}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l>{\ttfamily}p{4.5cm}X}
+\toprule
+\textbf{环节} & \textbf{命令} & \textbf{结果} \\
+\midrule
+TypeScript 编译 & npx tsc -b           & 0 错误 \\
+ESLint          & npx eslint . -{}-cache & 全绿 \\
+Vitest          & npx vitest run      & 233 / 233 pass \\
+Pre-commit      & trailing-ws 等       & Passed \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================
+\section{六、影响范围}
+
+\begin{itemize}[noitemsep,leftmargin=1.5em]
+\item 全部改动仅限前端，\textbf{后端零改动}。
+\item 新的两步删除流程与既有即时删除按钮并存：
+  \texttt{DeleteAccountDialog} $\to$ \texttt{DELETE /auth/me} 仍保留可用。
+\item 登录页 Logo 深色主题 \texttt{wave\_dark.png} 使用 \texttt{hidden dark:block}，
+  浅色主题完全不加载，向下兼容。
+\item 滚动修复仅影响 \texttt{/workspace-settings/account} 独立路由，
+  不改动其它 settings 子路由。
+\end{itemize}
+
+% ============================================================
+\section*{附：文件位置一览}
+\addcontentsline{toc}{section}{附：文件位置一览}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\small}p{6cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{文件} & \textbf{用途} \\
+\midrule
+\rmfamily api/auth.ts                        & 三步删除申请 API + 类型 \\
+\rmfamily AccountDeletionRequestSection.tsx  & 删除申请 UI 组件（新） \\
+\rmfamily AccountLoginTab.tsx               & 集成组件 + 滚动修复 \\
+\rmfamily auth/Login.tsx                    & 登录页 Logo 双图 + 放大 \\
+\rmfamily zh-CN/workspace.json               & 24 个新 i18n 键 \\
+\rmfamily public/wave.png                    & 浅色主题 Logo \\
+\rmfamily public/wave\_dark.png              & 深色主题 Logo（新） \\
+\rmfamily api-alignment-audit.md            & 审计报告更新 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

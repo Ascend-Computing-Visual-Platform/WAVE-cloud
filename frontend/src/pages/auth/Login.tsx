@@ -15,6 +15,7 @@ import {
 } from "@/api/auth";
 import { IS_WAVE_CLIENT, PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { LegalDocumentDialog } from "@/components/privacy/LegalDocumentDialog";
 import type { LegalDocumentKind } from "@/privacy/legalContent";
@@ -313,13 +314,13 @@ function Field({
   return (
     <div className="flex flex-col gap-1.5">
       <label className="text-sm text-foreground" htmlFor={id}>{label}</label>
-      <input
+      <Input
         id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-14 w-full rounded-xl border-2 border-[var(--outline-variant)] bg-transparent px-4 text-base text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground focus:border-primary"
+        className="h-14 text-base"
       />
     </div>
   );

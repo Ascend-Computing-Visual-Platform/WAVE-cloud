@@ -31,6 +31,10 @@ from app.db_models import (
     TrainingJob,
 )
 from app.schemas.task_spec import TaskSpec
+from app.services.imagefolder_dataset import (
+    ImageFolderDatasetError,
+    prepare_imagefolder_archive,
+)
 from app.services import obs as obs_service
 from app.services.compute_market import estimate_cost_cents
 from app.services.compute_providers.autodl import AutoDLClient, AutoDLError
@@ -69,9 +73,13 @@ def prepare_autodl_yolo_dataset(
     enforce_transfer_limits: bool = True,
 ) -> PreparedAutoDLDataset:
     s = settings or get_settings()
-    if task_spec.task_type != "detect" or task_spec.model.family != "yolo":
+    is_segment = task_spec.task_type == "segment"
+    if (
+        task_spec.task_type not in ("detect", "segment")
+        or task_spec.model.family != "yolo"
+    ):
         raise AutoDLProjectTrainingError(
-            "AutoDL project test training currently supports YOLO detection only"
+            "AutoDL project test training currently supports YOLO detection and segmentation only"
         )
 
     dataset = db.get(Dataset, task_spec.dataset.id)
@@ -119,11 +127,14 @@ def prepare_autodl_yolo_dataset(
     box_count = 0
     for image, task in annotated:
         annotation = _annotation_object(task)
-        boxes = _rectangle_boxes(annotation)
-        for box in boxes:
-            class_names.add(str(box["label"]))
-        box_count += len(boxes)
-        parsed.append((image, annotation, boxes))
+        if is_segment:
+            shapes = _polygon_shapes(annotation)
+        else:
+            shapes = _rectangle_boxes(annotation)
+        for shape in shapes:
+            class_names.add(str(shape["label"]))
+        box_count += len(shapes)
+        parsed.append((image, annotation, shapes))
 
     if not class_names or box_count == 0:
         raise AutoDLProjectTrainingError(
@@ -145,7 +156,7 @@ def prepare_autodl_yolo_dataset(
             "w",
             compression=zipfile.ZIP_DEFLATED,
         ) as archive:
-            for index, (image, annotation, boxes) in enumerate(parsed):
+            for index, (image, annotation, shapes) in enumerate(parsed):
                 image_bytes = _read_image_bytes(image.storage_key)
                 total_source_bytes += len(image_bytes)
                 if (
@@ -163,7 +174,11 @@ def prepare_autodl_yolo_dataset(
                     f"dataset/images/{split}/{stem}{suffix}",
                     image_bytes,
                 )
-                labels = _yolo_labels(annotation, boxes, class_ids)
+                labels = (
+                    _yolo_seg_labels(annotation, shapes, class_ids)
+                    if is_segment
+                    else _yolo_labels(annotation, shapes, class_ids)
+                )
                 archive.writestr(
                     f"dataset/labels/{split}/{stem}.txt",
                     labels,
@@ -192,6 +207,47 @@ def prepare_autodl_yolo_dataset(
     except Exception:
         Path(archive_path).unlink(missing_ok=True)
         raise
+
+
+def prepare_autodl_training_dataset(
+    db: Session,
+    owner_id: int,
+    task_spec: TaskSpec,
+    settings: Settings | None = None,
+    *,
+    enforce_transfer_limits: bool = True,
+) -> PreparedAutoDLDataset:
+    if task_spec.task_type in ("detect", "segment"):
+        return prepare_autodl_yolo_dataset(
+            db,
+            owner_id,
+            task_spec,
+            settings,
+            enforce_transfer_limits=enforce_transfer_limits,
+        )
+    if task_spec.task_type != "classify" or task_spec.dataset.format != "imagefolder":
+        raise AutoDLProjectTrainingError(
+            f"Platform training does not support {task_spec.task_type}/{task_spec.dataset.format}"
+        )
+    if not task_spec.dataset.local_path:
+        raise AutoDLProjectTrainingError(
+            "Classification requires a server-accessible ImageFolder local_path"
+        )
+    try:
+        prepared = prepare_imagefolder_archive(
+            task_spec.dataset.local_path,
+            seed=task_spec.train.seed,
+        )
+    except ImageFolderDatasetError as exc:
+        raise AutoDLProjectTrainingError(str(exc)) from exc
+    return PreparedAutoDLDataset(
+        archive_path=prepared.archive_path,
+        dataset_id=task_spec.dataset.id,
+        image_count=prepared.image_count,
+        box_count=0,
+        class_names=prepared.class_names,
+        archive_bytes=prepared.archive_bytes,
+    )
 
 
 def run_autodl_project_training(
@@ -359,6 +415,12 @@ def _train_over_ssh(
         sftp = ssh.open_sftp()
         try:
             sftp.put(archive_path, f"{remote_root}/dataset.zip")
+            repo_root = Path(__file__).resolve().parents[3]
+            for filename in ("wave_train.py", "wave_classify.py"):
+                sftp.put(
+                    str(repo_root / "tools" / filename),
+                    f"{remote_root}/{filename}",
+                )
         finally:
             sftp.close()
 
@@ -366,7 +428,7 @@ def _train_over_ssh(
         _update_session(
             session_id,
             stage="training",
-            message="Dataset uploaded; running the selected YOLO training configuration",
+            message="Dataset uploaded; running the selected platform training configuration",
         )
         script = _remote_training_script(remote_root, task_spec)
         encoded = base64.b64encode(script.encode("utf-8")).decode("ascii")
@@ -449,6 +511,8 @@ def _connect_ssh_with_retry(
 
 
 def _remote_training_script(remote_root: str, task_spec: TaskSpec) -> str:
+    if task_spec.task_type == "classify":
+        return _remote_classification_script(remote_root, task_spec)
     epochs = task_spec.train.epochs
     batch = task_spec.train.batch
     resolved_batch = 4 if batch == "auto" else int(batch)
@@ -540,6 +604,55 @@ print(json.dumps({{
 """
 
 
+def _remote_classification_script(remote_root: str, task_spec: TaskSpec) -> str:
+    batch = task_spec.train.batch
+    resolved_batch = 32 if batch == "auto" else int(batch)
+    model_name = task_spec.model.name or "resnet50"
+    export_value = ",".join(task_spec.export.formats)
+    return f"""
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+root = Path({remote_root!r})
+with zipfile.ZipFile(root / "dataset.zip") as archive:
+    archive.extractall(root)
+try:
+    import torch
+    import torchvision
+except ImportError as exc:
+    raise RuntimeError("AutoDL image must provide torch and torchvision") from exc
+if "onnx" in {export_value!r}.split(","):
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "onnx>=1.16"],
+        check=True,
+        timeout=600,
+    )
+subprocess.run(
+    [
+        sys.executable,
+        str(root / "wave_train.py"),
+        "--task", "classify",
+        "--data", str(root / "dataset"),
+        "--output", str(root / "artifacts"),
+        "--model", {model_name!r},
+        "--epochs", {str(task_spec.train.epochs)!r},
+        "--batch", {str(resolved_batch)!r},
+        "--imgsz", {str(task_spec.train.imgsz)!r},
+        "--workers", {str(task_spec.train.workers)!r},
+        "--device", "0",
+        "--seed", {str(task_spec.train.seed)!r},
+        "--dataset-format", "imagefolder",
+        "--optimizer", {task_spec.train.optimizer!r},
+        "--lr", {str(task_spec.train.lr)!r},
+        "--export", {export_value!r},
+    ],
+    check=True,
+)
+"""
+
+
 def _run_remote_command(
     ssh: Any,
     command: str,
@@ -595,6 +708,15 @@ def _download_artifacts(
     local_root = Path(settings.data_dir) / "artifacts" / "autodl" / session_id
     local_root.mkdir(parents=True, exist_ok=True)
     candidates = [
+        ("artifacts/best.pt", "best.pt"),
+        ("artifacts/last.pt", "last.pt"),
+        ("artifacts/best.onnx", "best.onnx"),
+        ("artifacts/best.torchscript.pt", "best.torchscript.pt"),
+        ("artifacts/results.csv", "results.csv"),
+        ("artifacts/classes.json", "classes.json"),
+        ("artifacts/train_summary.json", "train_summary.json"),
+        ("artifacts/training_metrics.json", "training_metrics.json"),
+        ("artifacts/artifact_manifest.json", "artifact_manifest.json"),
         ("runs/train/weights/best.pt", "best.pt"),
         ("runs/train/weights/last.pt", "last.pt"),
         ("runs/train/weights/best.onnx", "best.onnx"),
@@ -848,6 +970,75 @@ def _rectangle_boxes(annotation: dict[str, Any]) -> list[dict[str, Any]]:
             continue
 
     return boxes
+
+
+def _polygon_shapes(annotation: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract polygons from annotation JSON (label-studio polygonlabels)."""
+    result = annotation.get("result")
+    if not isinstance(result, list):
+        return []
+    polygons: list[dict[str, Any]] = []
+    for item in result:
+        if not isinstance(item, dict) or item.get("type") != "polygonlabels":
+            continue
+        value = item.get("value")
+        if not isinstance(value, dict):
+            continue
+        label = value.get("label")
+        points = value.get("points") or value.get("polygon")
+        if not isinstance(label, str) or not label.strip():
+            continue
+        if not isinstance(points, list) or len(points) < 3:
+            continue
+        # Accept [[x,y],...], [x1,y1,x2,y2,...], or flat [x1,y1,x2,y2,...]
+        flat: list[float] = []
+        valid = True
+        if points and isinstance(points[0], (list, tuple)):
+            for p in points:
+                if isinstance(p, (list, tuple)) and len(p) >= 2:
+                    try:
+                        flat.extend([float(p[0]), float(p[1])])
+                    except (TypeError, ValueError):
+                        valid = False
+                        break
+                else:
+                    valid = False
+                    break
+        else:
+            for p in points:
+                try:
+                    flat.append(float(p))
+                except (TypeError, ValueError):
+                    valid = False
+                    break
+        if valid and len(flat) >= 6:
+            polygons.append({"label": label.strip(), "points": flat})
+    return polygons
+
+
+def _yolo_seg_labels(
+    annotation: dict[str, Any],
+    polygons: list[dict[str, Any]],
+    class_ids: dict[str, int],
+) -> str:
+    """Render polygons as YOLO-seg label lines: class x1 y1 x2 y2 ... (normalized)."""
+    width = float(annotation.get("width") or 1.0)
+    height = float(annotation.get("height") or 1.0)
+    lines: list[str] = []
+    for poly in polygons:
+        cls = class_ids.get(poly["label"])
+        if cls is None:
+            continue
+        flat = poly["points"]
+        norm = []
+        for i in range(0, len(flat), 2):
+            x = min(max(flat[i] / width, 0.0), 1.0)
+            y = min(max(flat[i + 1] / height, 0.0), 1.0)
+            norm.extend([f"{x:.6f}", f"{y:.6f}"])
+        if len(norm) < 6:
+            continue
+        lines.append(f"{cls} " + " ".join(norm))
+    return "\n".join(lines)
 
 
 def _yolo_labels(

@@ -1,7 +1,9 @@
 param(
+  [ValidateSet("detect", "classify")]
+  [string]$Task = "detect",
   [string]$CondaEnv = "yolo26",
   [string]$DatasetPath = "E:\test_drone_data",
-  [string]$Model = "yolo11n.yaml",
+  [string]$Model = "",
   [int]$Epochs = 1,
   [int]$ImgSz = 320,
   [string]$Batch = "4",
@@ -9,7 +11,7 @@ param(
   [string]$Device = "0",
   [double]$Fraction = 0.05,
   [string]$RunName = "",
-  [string]$DatasetFormat = "yolo",
+  [string]$DatasetFormat = "",
   [string]$Optimizer = "adamw",
   [double]$Lr = 0.001,
   [string]$Export = "",
@@ -24,6 +26,14 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$effectiveModel = $Model
+if (-not $effectiveModel) {
+  $effectiveModel = if ($Task -eq "classify") { "resnet50" } else { "yolo11n.yaml" }
+}
+$effectiveDatasetFormat = $DatasetFormat
+if (-not $effectiveDatasetFormat) {
+  $effectiveDatasetFormat = if ($Task -eq "classify") { "imagefolder" } else { "yolo" }
+}
 if (-not $RunName) {
   $RunName = "local-gpu-smoke-" + (Get-Date -Format "yyyyMMdd-HHmmss")
 }
@@ -35,10 +45,10 @@ New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 
 $runnerArgs = @(
   "tools/wave_train.py",
-  "--task", "detect",
+  "--task", $Task,
   "--data", $dataset.Path,
   "--output", $runDir,
-  "--model", $Model,
+  "--model", $effectiveModel,
   "--epochs", "$Epochs",
   "--imgsz", "$ImgSz",
   "--batch", $Batch,
@@ -46,7 +56,7 @@ $runnerArgs = @(
   "--device", $Device,
   "--fraction", "$Fraction",
   "--name", $RunName,
-  "--dataset-format", $DatasetFormat,
+  "--dataset-format", $effectiveDatasetFormat,
   "--optimizer", $Optimizer,
   "--lr", "$Lr"
 )

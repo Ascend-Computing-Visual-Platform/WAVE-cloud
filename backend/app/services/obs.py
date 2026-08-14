@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from urllib.parse import urlparse
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 
 # https://<bucket>.obs.<region>.myhuaweicloud.com
 _BUCKET_VHOST = re.compile(
@@ -313,11 +313,15 @@ def list_objects(prefix: str) -> list[dict] | None:
     return [obj for obj in objects if obj["key"]]
 
 
-def _bucket_client(bucket: str, region: str | None = None):
+def _bucket_client(
+    bucket: str,
+    region: str | None = None,
+    settings: Settings | None = None,
+):
     """Create an OBS client for a bucket without changing global OBS_URL."""
     from obs import ObsClient  # type: ignore[import-untyped]
 
-    s = get_settings()
+    s = settings or get_settings()
     if not (s.hw_ak and s.hw_sk):
         raise RuntimeError("HW_AK/HW_SK are required for bucket-specific OBS access")
     target_region = (region or s.hw_region or "cn-north-4").strip()
@@ -335,9 +339,10 @@ def put_bucket_object_bytes(
     content_type: str | None = None,
     *,
     region: str | None = None,
+    settings: Settings | None = None,
 ) -> None:
     """Upload bytes to a configured Huawei OBS bucket."""
-    client = _bucket_client(bucket, region)
+    client = _bucket_client(bucket, region, settings)
     headers: dict[str, str] = {}
     if content_type:
         headers["Content-Type"] = content_type
@@ -354,10 +359,11 @@ def list_bucket_objects(
     prefix: str = "",
     *,
     region: str | None = None,
+    settings: Settings | None = None,
 ) -> list[dict] | None:
     """List objects from a bucket used by ModelArts artifacts."""
     try:
-        client = _bucket_client(bucket, region)
+        client = _bucket_client(bucket, region, settings)
     except (ImportError, RuntimeError):
         return None
     resp = client.listObjects(bucket, prefix=prefix.rstrip("/") + "/" if prefix else "")
@@ -378,9 +384,10 @@ def presign_bucket_get_url(
     expires_seconds: int = 3600,
     *,
     region: str | None = None,
+    settings: Settings | None = None,
 ) -> str | None:
     try:
-        client = _bucket_client(bucket, region)
+        client = _bucket_client(bucket, region, settings)
     except (ImportError, RuntimeError):
         return None
     resp = client.createSignedUrl("GET", bucket, storage_key, expires=expires_seconds)

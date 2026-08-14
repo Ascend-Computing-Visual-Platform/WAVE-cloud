@@ -7,7 +7,9 @@ import { createFolder } from "@/api/folders";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
+import { SearchInput } from "@/components/ui/input";
 import { getSessionUsername } from "@/lib/sessionUser";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 import type { ProjectSummary } from "@/types/workspace";
 import { hydrateProjectDatasetFromServer } from "../shared/projectDatasetHydration";
 import { AssetLibraryTab } from "./AssetLibraryTab";
@@ -192,15 +194,12 @@ export function ProjectsWorkspaceView({
         onTabChange={(id) => setActiveTab(id as WorkspaceTab)}
         actions={
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative">
-              <i className="far fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none" aria-hidden />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("workspaceList.searchProjects")}
-                className="h-9 w-44 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-[var(--surface-container)] pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t("workspaceList.searchProjects")}
+              containerClassName="w-44"
+            />
             {hasUser && (
               <Button variant="secondary" size="toolbar" asChild>
                 <Link to="/workspace-settings/members">
@@ -228,8 +227,8 @@ export function ProjectsWorkspaceView({
               ) : isRootWorkspaceEmpty ? (
                 <ProjectWorkspaceEmptyPanel onNewProject={() => { graduateFromOnboarding(); onNewProject(); }} />
               ) : showNoSearchResults ? (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+                <div className={emptyStateClass}>
+                  <span className={iconFrameClass("accent", "lg")}>
                     <i className="far fa-search text-xl text-primary/60" aria-hidden />
                   </span>
                   <div>

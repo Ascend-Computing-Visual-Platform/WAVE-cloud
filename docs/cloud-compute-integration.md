@@ -1,5 +1,63 @@
 # 云算力真实接入
 
+## User-managed Huawei credentials
+
+Train Studio lets an authenticated user configure `HW_AK` and `HW_SK` from
+the Huawei provider panel. The browser sends the values only to
+`PUT /api/storage/huawei`; it never stores them in local storage and the API
+never returns either secret. The backend encrypts both values with Fernet and
+returns only a masked access-key hint.
+
+The server must define a stable `CREDENTIAL_ENCRYPTION_KEY`. Platform-owned
+ModelArts settings such as region, project ID, endpoints, OBS buckets, runtime
+and flavor remain server environment variables. User credentials override the
+server-level `HW_AK` and `HW_SK` only for that user's wallet, readiness,
+create/status/stop, OBS upload and artifact requests. Server credentials remain
+the fallback when the user has not configured a key pair.
+
+The authenticated endpoints are:
+
+- `GET /api/storage/huawei`: report configuration source and masked AK hint.
+- `PUT /api/storage/huawei`: encrypt and replace the current user's AK/SK.
+- `DELETE /api/storage/huawei`: remove the current user's stored credentials.
+
+Deleting the Huawei credentials also removes the same user's personal OBS
+credential row. Existing cloud jobs are not deleted; their next status or
+artifact request must use another valid credential source.
+
+## Readiness, recovery, and artifact synchronization
+
+`GET /api/compute/providers/status` separates three facts for every provider:
+configuration completeness, the server-side execution switch, and final
+`ready_for_training`. A configured credential is not enough to create a real
+job when live mode or the provider execution switch is disabled. Missing
+Huawei credentials are a configuration conflict (`409`), not an upstream
+provider failure (`502`).
+
+Compute sessions are persisted and can be recovered with
+`GET /api/compute/sessions`, filtered by `job_id`, `project_id`, or `status`.
+The project training page uses this endpoint when its local session pointer is
+missing or stale. A dedicated or embedded job-sync worker follows the same
+session synchronization path as the browser endpoint, so closing the page does
+not prevent status, logs, OBS/OSS artifacts, or exported ONNX models from being
+written back.
+
+A terminal `succeeded` status proves that training ended successfully; it does
+not by itself prove that the result is deployable. Job results expose
+`deployment_ready` and `deployment_blocker`. The former is true only after an
+ONNX artifact has been found and registered as a `ModelFile`.
+
+## Classification dataset contract
+
+For `classify` jobs, users provide only an ImageFolder dataset. The platform
+supplies `tools/wave_train.py` and `tools/wave_classify.py`; user training
+scripts are not required. Both `dataset/<class>/*` and explicit
+`dataset/train/<class>/*` plus `dataset/val/<class>/*` layouts are accepted.
+The backend validates classes, ignores zero-byte and `Zone.Identifier` files,
+and creates a deterministic validation split when the input has no split.
+The resulting archive is used consistently by local Agent, AutoDL, Huawei
+ModelArts and Alibaba PAI preparation paths.
+
 本文维护 AutoDL、华为 ModelArts 和阿里云 PAI 的**当前真实接入边界**。项目级结论见 [project-progress.md](project-progress.md)，ModelArts 操作见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 
 所有云账号密钥只能保存在后端环境变量或密钥管理系统中，不能进入浏览器、TaskSpec、聊天消息、数据库 payload 或日志。
@@ -51,6 +109,14 @@ backend/app/routers/
 
 Provider 的 live 模式必须在服务端显式启用，并同时满足配置完整、用户有权限和目标 Provider 可用。任何条件不满足时，应返回 readiness/preflight 结果或拒绝操作，不能静默把模拟结果当成真实作业。
 
+华为余额面板调用官方 BSS `GET /v2/accounts/customer-accounts/balances`
+接口，不读取 WAVE 模拟账户。页面以现金账户余额作为主金额，分别展示现金、
+奖励金、信用和保证金，不把保证金等分项自行合并为“可用额度”，并明确最终
+可消费额度以华为云费用中心为准。BSS 成功返回零金额表示该 AK/SK
+所属账号在这些账户分项中的实时值为零；它不代表代金券、资源包、伙伴拨款或
+其他企业账号资金。若费用中心显示非零但 WAVE 返回零，应先核对 AK/SK 所属
+账号，并确认 IAM 用户具备 `billing:balance:view` 权限。
+
 通用规则：
 
 1. 浏览器只提交 Provider、资源规格和项目/任务标识，不提交 AK/SK/token。
@@ -60,6 +126,14 @@ Provider 的 live 模式必须在服务端显式启用，并同时满足配置�
 5. 真实 create 需要幂等键；停止、释放和 artifact 下载必须能安全重试。
 
 ## AutoDL
+
+### Instance list contract
+
+`GET /api/compute/autodl/instances` exposes a WAVE-owned contract: `data` is
+always an array of redacted instance objects. The router extracts AutoDL's raw
+`data.list` payload and returns HTTP 502 when the provider response is malformed.
+Frontend callers retain legacy-envelope compatibility for rolling upgrades,
+but must never pass an unvalidated provider payload to list rendering.
 
 ### 已验收链路
 
@@ -94,6 +168,7 @@ TaskSpec → ModelArts create → status/log 轮询
 - 状态同步：ModelArts `Completed`，关联 WAVE `TrainingJob` 为 `succeeded`，`ComputeSession` 已释放。
 - 产物前缀：`obs://wave-train-artifacts-bj/wave/jobs/wave-detect-3a4e3836b5d4/output/`。
 - 产物：`best.pt`、`last.pt`、`results.csv`、`train_summary.json`、验证图片和 `best.onnx`；下载后的 ONNX 已通过 `onnx.checker.check_model`。
+- 产物列表按文件名去重；当输出根目录与 Ultralytics 运行子目录存在同名文件时，优先展示输出根目录版本，避免前端出现重复的 `best.pt`、`last.pt` 和 `results.csv`。
 
 ModelArts Python 3.7/PyTorch 1.8 运行时固定使用兼容的 NumPy、ONNX 和 protobuf 版本；旧版 Ultralytics 的优化器名称与导出路径返回值也在 runner 中统一转换。验收记录不包含 AK/SK 或临时签名 URL。
 

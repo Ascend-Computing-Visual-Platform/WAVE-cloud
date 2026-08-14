@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from app.config import get_settings
+import pytest
+from pydantic import ValidationError
+
+from app.config import Settings, get_settings
 
 
 def test_get_settings_returns_singleton() -> None:
@@ -49,3 +52,23 @@ def test_settings_data_dir_valid() -> None:
     settings = get_settings()
     assert settings.data_dir
     assert len(settings.data_dir) > 0
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("live", "live"),
+        (" LIVE ", "live"),
+        ('"live"', "live"),
+        ("'simulation'", "simulation"),
+    ],
+)
+def test_compute_provider_mode_is_normalized(raw: str, expected: str) -> None:
+    settings = Settings(wave_compute_provider_mode=raw)
+
+    assert settings.wave_compute_provider_mode == expected
+
+
+def test_compute_provider_mode_rejects_unknown_values() -> None:
+    with pytest.raises(ValidationError, match="WAVE_COMPUTE_PROVIDER_MODE"):
+        Settings(wave_compute_provider_mode="lvie")

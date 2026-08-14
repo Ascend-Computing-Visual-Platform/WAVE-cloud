@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import {
+  M3DialogBody,
+  M3DialogFooter,
+  M3DialogFrame,
+  M3DialogHeader,
+} from "@/components/dialogs/M3DialogShell";
 
 export function RenameEntityDialog({
   open,
@@ -45,71 +49,45 @@ export function RenameEntityDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className={cn(
-          "gap-0 overflow-hidden p-0 sm:max-w-xl",
-          "rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-xl",
-        )}
-      >
-        <div className="flex items-center justify-between gap-3 px-6 py-5">
-          <DialogTitle className="m-0 flex flex-1 items-center gap-3 pr-6 text-lg font-semibold text-foreground">
-            <i className={cn(iconClassName, "text-muted-foreground")} aria-hidden />
-            <span className="flex-1">{t(titleKey)}</span>
-          </DialogTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-6 shrink-0 rounded-full text-muted-foreground shadow-none hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-400/20 dark:hover:text-red-300"
-            aria-label={tc("close")}
-            onClick={() => handleOpenChange(false)}
-          >
-            <i className="fal fa-times" aria-hidden />
-          </Button>
-        </div>
+    <M3DialogFrame
+      open={open}
+      onOpenChange={handleOpenChange}
+      maxWidthClass="sm:max-w-xl"
+    >
+      <M3DialogHeader
+        title={t(titleKey)}
+        icon={cn(iconClassName, "text-muted-foreground")}
+        iconClassName="bg-[var(--surface-container)]"
+        onClose={() => handleOpenChange(false)}
+        closeLabel={tc("close")}
+      />
 
-        <div className="flex flex-col gap-6 p-6 text-base">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={inputId} className="text-sm font-medium text-foreground">
-              {t(fieldLabelKey)}
-            </label>
-            <Input
-              id={inputId}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              className="h-10 shadow-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSubmit();
-              }}
-            />
-          </div>
+      <M3DialogBody>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+            {t(fieldLabelKey)}
+          </label>
+          <Input
+            id={inputId}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="h-10 shadow-none"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSubmit();
+            }}
+          />
         </div>
+      </M3DialogBody>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--outline-variant)] px-6 py-4">
-          {showCancel ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="rounded-[var(--radius-sm)] shadow-none"
-              onClick={() => handleOpenChange(false)}
-            >
-              {tc("cancel")}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="sm"
-            className="rounded-[var(--radius-sm)] px-6 shadow-none"
-            disabled={!draft.trim()}
-            onClick={handleSubmit}
-          >
-            {tc(submitLabelKey)}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <M3DialogFooter
+        cancelLabel={tc("cancel")}
+        confirmLabel={tc(submitLabelKey)}
+        onCancel={() => handleOpenChange(false)}
+        onConfirm={handleSubmit}
+        confirmDisabled={!draft.trim()}
+        confirmVariant="default"
+        singleButton={!showCancel}
+      />
+    </M3DialogFrame>
   );
 }

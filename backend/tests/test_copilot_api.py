@@ -264,7 +264,13 @@ def test_greeting_does_not_trigger_training_approval(
     messages = detail.json()["data"]["messages"]
     assistant_msgs = [m for m in messages if m["role"] == "assistant"]
     assert assistant_msgs
-    assert "create_and_start_job" not in str(assistant_msgs[-1]["content"])
+    content = assistant_msgs[-1]["content"]
+    assert "create_and_start_job" not in str(content)
+    assert "没有找到唯一匹配" not in str(content)
+    assert content["mode"] == "chat"
+    assert content["skill"] is None
+    assert content["tools"] == []
+    assert "WAVE Agent" in content["text"]
 
 
 def test_llm_status_endpoint(client: TestClient, auth_headers: dict) -> None:

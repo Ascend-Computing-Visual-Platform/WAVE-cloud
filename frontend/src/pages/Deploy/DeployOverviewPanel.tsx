@@ -7,7 +7,7 @@ import { createDeployKey } from "@/api/deploy";
 import { listWorkflows, type WorkflowSummary } from "@/api/workflows";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { DataGrid, type GridColDef } from "@/components/ui/datagrid";
+import { DataTable, type DataTableColumn } from "@/components/ui/table";
 import { LineTabs } from "@/components/ui/line-tabs";
 import type { DeployTab } from "./deployConfig";
 
@@ -27,19 +27,23 @@ function formatEditedAt(iso: string | null): string {
   return i18n.t("deploy:editedAt.daysAgo", { count: days });
 }
 
-function buildColumns(navigate: NavigateFunction): GridColDef<WorkflowSummary>[] {
+function buildColumns(navigate: NavigateFunction): DataTableColumn<WorkflowSummary>[] {
   return [
-    { field: "name", headerName: i18n.t("deploy:columns.name"), flex: 1, minWidth: 200,
-      renderCell: ({ row }) => (
+    {
+      key: "name",
+      header: i18n.t("deploy:columns.name"),
+      render: (row) => (
         <Button variant="link" className="h-auto p-0 text-sm" onClick={() => { void navigate(`/workflows/${encodeURIComponent(row.url_slug)}`); }}>
           {row.name}
         </Button>
       ),
     },
-    { field: "step_count", headerName: i18n.t("deploy:columns.steps"), width: 80 },
-    { field: "input_count", headerName: i18n.t("deploy:columns.inputs"), width: 80 },
-    { field: "updated_at", headerName: i18n.t("deploy:columns.edited"), width: 120,
-      renderCell: ({ row }) => <span className="text-muted-foreground">{formatEditedAt(row.updated_at)}</span>,
+    { key: "step_count", header: i18n.t("deploy:columns.steps") },
+    { key: "input_count", header: i18n.t("deploy:columns.inputs") },
+    {
+      key: "updated_at",
+      header: i18n.t("deploy:columns.edited"),
+      render: (row) => <span className="text-muted-foreground">{formatEditedAt(row.updated_at)}</span>,
     },
   ];
 }
@@ -137,9 +141,7 @@ export function DeployOverviewPanel({ onNavigateTab }: { onNavigateTab: (tab: De
               action={<Button size="sm" asChild><Link to="/workflows">{t("overview.createWorkflow")}</Link></Button>}
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none">
-              <DataGrid rows={workflows} columns={columns} getRowId={(r) => r.id} autoHeight hideFooter />
-            </div>
+            <DataTable rows={workflows} columns={columns} getRowId={(r) => r.id} />
           )
         ) : (
           <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
