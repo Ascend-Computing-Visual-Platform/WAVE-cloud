@@ -2,11 +2,11 @@ import { api, unwrapApi } from "@/api/client";
 import type { TeamItem, TeamProjectPerm } from "@/types/workspace";
 
 export async function listTeams(workspaceSlug: string): Promise<TeamItem[]> {
-  return unwrapApi(api.get(`/workspaces/${workspaceSlug}/teams`));
+  return unwrapApi(api.get(`/workspaces/${workspaceSlug}/teams/`));
 }
 
 export async function createTeam(workspaceSlug: string, name: string): Promise<TeamItem> {
-  return unwrapApi(api.post(`/workspaces/${workspaceSlug}/teams`, { name }));
+  return unwrapApi(api.post(`/workspaces/${workspaceSlug}/teams/`, { name }));
 }
 
 export async function getTeam(workspaceSlug: string, teamSlug: string): Promise<TeamItem> {
