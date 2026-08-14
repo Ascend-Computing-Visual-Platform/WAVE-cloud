@@ -10,6 +10,7 @@ import type {
   ComputeProviderStatus,
   ComputeSession,
   ComputeSku,
+  DatasetStructureCheck,
   DryRunCommand,
   PipelineJobCreateResult,
   PipelinePreview,
@@ -37,6 +38,18 @@ export async function validateYoloDataset(localPath: string): Promise<YoloDatase
   return unwrapApi(
     api.post<ApiEnvelope<YoloDatasetCheck>>("/task-specs/validate-yolo", {
       local_path: localPath,
+    }),
+  );
+}
+
+export async function validateTrainingDataset(
+  taskSpec: TaskSpecPayload,
+): Promise<DatasetStructureCheck> {
+  return unwrapApi(
+    api.post<ApiEnvelope<DatasetStructureCheck>>("/task-specs/validate-dataset", {
+      task_type: taskSpec.task_type,
+      format: taskSpec.dataset.format,
+      local_path: taskSpec.dataset.local_path,
     }),
   );
 }
@@ -90,6 +103,33 @@ export async function getHuaweiWalletBalance(): Promise<HuaweiWalletBalance> {
   );
 }
 
+export type HuaweiCredentialConfiguration = {
+  configured: boolean;
+  source: "user" | "env" | "ecs_metadata" | "none";
+  access_key_hint: string | null;
+  updated_at: string | null;
+  encryption_ready: boolean;
+};
+
+export async function getHuaweiCredentialConfiguration(): Promise<HuaweiCredentialConfiguration> {
+  return unwrapApi(
+    api.get<ApiEnvelope<HuaweiCredentialConfiguration>>("/storage/huawei"),
+  );
+}
+
+export async function saveHuaweiCredentialConfiguration(payload: {
+  access_key: string;
+  secret_key: string;
+}): Promise<HuaweiCredentialConfiguration> {
+  return unwrapApi(
+    api.put<ApiEnvelope<HuaweiCredentialConfiguration>>("/storage/huawei", payload),
+  );
+}
+
+export async function deleteHuaweiCredentialConfiguration(): Promise<void> {
+  await api.delete("/storage/huawei");
+}
+
 export async function grantMockBalance(amountCny: number): Promise<BillingAccount> {
   return unwrapApi(
     api.post<ApiEnvelope<BillingAccount>>("/compute/account/dev-grant", {
@@ -136,6 +176,24 @@ export async function getComputeSession(sessionId: string): Promise<ComputeSessi
   );
 }
 
+export async function listComputeSessions(params?: {
+  jobId?: string;
+  projectId?: number;
+  status?: string;
+  limit?: number;
+}): Promise<ComputeSession[]> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ComputeSession[]>>("/compute/sessions", {
+      params: {
+        job_id: params?.jobId,
+        project_id: params?.projectId,
+        status: params?.status,
+        limit: params?.limit,
+      },
+    }),
+  );
+}
+
 export async function getComputeArtifactDownloadUrl(
   sessionId: string,
   artifactUri: string,
@@ -143,6 +201,18 @@ export async function getComputeArtifactDownloadUrl(
   return unwrapApi(
     api.post<ApiEnvelope<{ url: string; expires_at: string }>>(
       `/compute/sessions/${sessionId}/artifacts/download`,
+      { artifact_uri: artifactUri },
+    ),
+  );
+}
+
+export async function verifyComputeArtifact(
+  sessionId: string,
+  artifactUri: string,
+): Promise<{ verified: boolean; checksum?: string; message?: string }> {
+  return unwrapApi(
+    api.post<ApiEnvelope<{ verified: boolean; checksum?: string; message?: string }>>(
+      `/compute/sessions/${sessionId}/artifacts/verify`,
       { artifact_uri: artifactUri },
     ),
   );
@@ -214,7 +284,20 @@ export async function listAutoDLInstances(params?: {
   page_index?: number;
   page_size?: number;
 }): Promise<AutoDLInstance[]> {
-  return unwrapApi(api.get<ApiEnvelope<AutoDLInstance[]>>("/compute/autodl/instances", { params }));
+  const payload = await unwrapApi(
+    api.get<ApiEnvelope<unknown>>("/compute/autodl/instances", { params }),
+  );
+  if (Array.isArray(payload)) return payload as AutoDLInstance[];
+
+  // Older backends forwarded AutoDL's raw { data: { list: [...] } } envelope.
+  if (payload && typeof payload === "object") {
+    const data = (payload as { data?: unknown }).data;
+    if (data && typeof data === "object") {
+      const rows = (data as { list?: unknown }).list;
+      if (Array.isArray(rows)) return rows as AutoDLInstance[];
+    }
+  }
+  throw new Error("AutoDL instance list response is invalid");
 }
 
 export async function listAutoDLPrivateImages(params?: {

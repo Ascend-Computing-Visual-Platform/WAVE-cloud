@@ -18,17 +18,17 @@ const VISUALIZATION_BLOCKS: BlockDefinition[] = [
   { type: "roboflow_core/crop_visualization@v1", key: "cropVisualization", icon: "far fa-crop-alt", category: "visualization" },
   { type: "roboflow_core/dot_visualization@v1", key: "dotVisualization", icon: "fad fa-dot-circle", category: "visualization" },
   { type: "roboflow_core/ellipse_visualization@v1", key: "ellipseVisualization", icon: "fad fa-ring", category: "visualization" },
-  { type: "roboflow_core/halo_visualization@v2", key: "haloVisualization", icon: "far fa-lightbulb-on", category: "visualization" },
+  { type: "roboflow_core/halo_visualization@v2", key: "haloVisualization", icon: "far fa-lightbulb", category: "visualization" },
   { type: "roboflow_core/mask_visualization@v1", key: "maskVisualization", icon: "far fa-mask", category: "visualization" },
-  { type: "roboflow_core/pixelate_visualization@v1", key: "pixelateVisualization", icon: "fad fa-grid", category: "visualization" },
-  { type: "roboflow_core/triangle_visualization@v1", key: "triangleVisualization", icon: "far fa-triangle", category: "visualization" },
+  { type: "roboflow_core/pixelate_visualization@v1", key: "pixelateVisualization", icon: "fad fa-table-cells", category: "visualization" },
+  { type: "roboflow_core/triangle_visualization@v1", key: "triangleVisualization", icon: "far fa-triangle-exclamation", category: "visualization" },
   { type: "roboflow_core/line_counter_visualization@v1", key: "lineCounterVisualization", icon: "far fa-arrow-down-up-across-line", category: "visualization" },
-  { type: "roboflow_core/polygon_zone_visualization@v1", key: "polygonZoneVisualization", icon: "far fa-hexagon", category: "visualization" },
+  { type: "roboflow_core/polygon_zone_visualization@v1", key: "polygonZoneVisualization", icon: "far fa-circle-half-stroke", category: "visualization" },
   { type: "roboflow_core/model_comparison_visualization@v1", key: "modelComparisonVisualization", icon: "far fa-not-equal", category: "visualization" },
-  { type: "roboflow_core/trace_visualization@v1", key: "traceVisualization", icon: "far fa-scribble", category: "visualization" },
+  { type: "roboflow_core/trace_visualization@v1", key: "traceVisualization", icon: "far fa-pen", category: "visualization" },
   { type: "roboflow_core/reference_path_visualization@v1", key: "referencePathVisualization", icon: "fas fa-road", category: "visualization" },
   { type: "roboflow_core/keypoint_visualization@v1", key: "keypointVisualization", icon: "far fa-braille", category: "visualization" },
-  { type: "roboflow_core/grid_visualization@v1", key: "gridVisualization", icon: "far fa-grid", category: "visualization" },
+  { type: "roboflow_core/grid_visualization@v1", key: "gridVisualization", icon: "far fa-table-cells", category: "visualization" },
 ];
 
 export function registerLegacyVisualizationBlocks(): void {

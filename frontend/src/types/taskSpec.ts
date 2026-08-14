@@ -254,6 +254,8 @@ export type ComputeProviderReadiness = {
   missing: string[];
   docs_url: string;
   next_steps: string[];
+  execution_enabled: boolean;
+  ready_for_training: boolean;
 };
 
 export type ComputeProviderStatus = {
@@ -263,6 +265,11 @@ export type ComputeProviderStatus = {
   autodl_project_training_enabled: boolean;
   modelarts_project_training_enabled: boolean;
   aliyun_project_training_enabled: boolean;
+  job_sync: {
+    strategy: "embedded" | "external";
+    embedded_enabled: boolean;
+    external_worker_required: boolean;
+  };
   providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 
@@ -281,6 +288,27 @@ export type YoloDatasetCheck = {
   data_yaml_found: boolean;
   data_yaml_path?: string | null;
   splits: YoloSplitCheck[];
+  errors: string[];
+  warnings: string[];
+};
+
+export type DatasetSplitCheck = {
+  name: string;
+  image_dir?: string | null;
+  image_count: number;
+  class_count: number;
+  classes: string[];
+};
+
+export type DatasetStructureCheck = {
+  valid: boolean;
+  task_type: TaskType;
+  format: DatasetFormat;
+  root: string;
+  image_count: number;
+  class_count: number;
+  classes: string[];
+  splits: DatasetSplitCheck[];
   errors: string[];
   warnings: string[];
 };

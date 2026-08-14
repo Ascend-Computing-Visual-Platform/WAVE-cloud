@@ -29,6 +29,7 @@ class LocalDockerProvider(ComputeProvider):
         )
         script_command = (
             "powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 "
+            f"-Task {_quote(task_spec.task_type)} "
             f"-DatasetPath {_quote(dataset_path)} "
             f"-Model {_quote(_local_model(task_spec))} "
             f"-Epochs {task_spec.train.epochs} "
@@ -70,6 +71,9 @@ class LocalGpuAgentProvider(ComputeProvider):
 
     def dry_run(self, task_spec: TaskSpec) -> DryRunCommand:
         dataset_ref = task_spec.dataset.version_id or task_spec.dataset.id
+        dataset_kind = (
+            "ImageFolder" if task_spec.dataset.format == "imagefolder" else "YOLO"
+        )
         command = "python tools/wave_train.py " + _train_args(
             task_spec,
             dataset_path="<agent-materialized-dataset>",
@@ -80,7 +84,7 @@ class LocalGpuAgentProvider(ComputeProvider):
             command=command,
             commands=[
                 "Training Agent 通过 /api/jobs/agent/claim 领取 queued 本地任务",
-                f"Training Agent 将项目数据集 {dataset_ref} 转换为 YOLO 后执行上述命令",
+                f"Training Agent 将项目数据集 {dataset_ref} 准备为 {dataset_kind} 后执行上述命令",
             ],
             working_directory="仓库根目录",
             safety_notes=[

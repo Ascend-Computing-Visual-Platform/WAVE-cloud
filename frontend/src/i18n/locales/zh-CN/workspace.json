@@ -330,7 +330,13 @@
   "invoiceAmount": "金额",
   "invoiceStatus": "状态",
   "invoiceDate": "日期",
+  "invoiceDetail": "查看发票详情",
+  "invoiceLoadFailed": "加载发票详情失败",
   "packPurchased": "额度包购买成功",
   "packPurchaseFailed": "购买失败",
-  "purchasing": "购买中…"
+  "purchasing": "购买中…",
+  "logs": "系统日志",
+  "logsDesc": "查看系统运行日志与错误统计。",
+  "storage": "存储文件",
+  "storageDesc": "查看账户上传的所有文件（模型、数据集、训练产物）。"
 }

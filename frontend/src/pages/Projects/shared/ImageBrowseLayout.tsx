@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ProjectPageHeader } from "./ProjectPageHeader";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import type { ProjectImage } from "./projectDatasetStore";
 import { DatasetImageCard } from "../dataset/DatasetImageCard";
 import { DatasetAnnotationThumb } from "../dataset/DatasetAnnotationThumb";
@@ -213,11 +214,13 @@ export function ImageBrowseLayout({
       )}
 
       {/* 控制栏 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 md:px-6">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--divider)] px-4 py-3 md:px-6">
         <InputSlot className="h-9 min-w-0 flex-1 sm:max-w-sm">
+          <i className="far fa-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground" aria-hidden />
           <Input
             type="search"
             size="sm"
+            className="pl-9"
             placeholder={t("datasetPage.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => {
@@ -412,7 +415,9 @@ export function ImageBrowseLayout({
             iconClassName="far fa-images"
           />
         ) : showNoResults ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
+          <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("datasetPage.noSearchResults")}</p>
+          </div>
         ) : viewMode === "grid" ? (
           <ul data-test="searchResultsList" className="m3-dataset-results-grid px-4 md:px-6">
             {pageImages.map((img) => {

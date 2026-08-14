@@ -5,6 +5,7 @@ import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 
 function formatRelativeTime(iso: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   try {
@@ -132,10 +133,14 @@ export function AgentChatHistory({
       <ScrollAreaFill className="flex-1">
         <div className="p-3">
           {loading && (
-            <p className="py-6 text-center text-sm text-muted-foreground">{t("loadingHistory")}</p>
+            <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("loadingHistory")}</p>
+          </div>
           )}
           {!loading && sortedSessions.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">{t("noHistory")}</p>
+            <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("noHistory")}</p>
+          </div>
           )}
           {!loading && sortedSessions.length > 0 && (
             <div className="flex flex-col gap-2">

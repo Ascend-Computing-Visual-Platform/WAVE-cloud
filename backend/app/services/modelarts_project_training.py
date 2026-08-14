@@ -13,7 +13,7 @@ from app.config import Settings, get_settings
 from app.schemas.task_spec import TaskSpec
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
-    prepare_autodl_yolo_dataset,
+    prepare_autodl_training_dataset,
 )
 from app.services.obs import put_bucket_object_bytes
 
@@ -48,7 +48,7 @@ class PreparedModelArtsDataset:
         }
 
 
-def prepare_modelarts_yolo_training(
+def prepare_modelarts_training(
     db: Session,
     owner_id: int,
     task_spec: TaskSpec,
@@ -64,7 +64,7 @@ def prepare_modelarts_yolo_training(
         raise ModelArtsProjectTrainingError("HUAWEI_OBS_CODE_URI is required")
 
     try:
-        prepared = prepare_autodl_yolo_dataset(db, owner_id, task_spec, s)
+        prepared = prepare_autodl_training_dataset(db, owner_id, task_spec, s)
     except AutoDLProjectTrainingError as exc:
         raise ModelArtsProjectTrainingError(
             str(exc).replace("AutoDL", "ModelArts")
@@ -88,12 +88,13 @@ def prepare_modelarts_yolo_training(
                     archive.read(info),
                     content_type,
                     region=s.hw_region,
+                    settings=s,
                 )
                 object_count += 1
         _upload_training_code(code_uri, s)
     except Exception as exc:
         raise ModelArtsProjectTrainingError(
-            f"Failed to prepare ModelArts YOLO inputs: {exc}"
+            f"Failed to prepare ModelArts training inputs: {exc}"
         ) from exc
     finally:
         Path(prepared.archive_path).unlink(missing_ok=True)
@@ -114,7 +115,7 @@ def prepare_modelarts_yolo_training(
 def _upload_training_code(code_uri: str, settings: Settings) -> None:
     bucket, prefix = _parse_obs_uri(code_uri)
     repo_root = Path(__file__).resolve().parents[3]
-    for filename in ("modelarts_yolo_train.py", "wave_train.py"):
+    for filename in ("modelarts_yolo_train.py", "wave_train.py", "wave_classify.py"):
         source = repo_root / "tools" / filename
         if not source.is_file():
             raise ModelArtsProjectTrainingError(
@@ -126,6 +127,7 @@ def _upload_training_code(code_uri: str, settings: Settings) -> None:
             source.read_bytes(),
             "text/x-python",
             region=settings.hw_region,
+            settings=settings,
         )
 
 
@@ -136,3 +138,6 @@ def _parse_obs_uri(uri: str) -> tuple[str, str]:
             "HUAWEI_OBS_CODE_URI must use obs://<bucket>/<prefix>"
         )
     return parsed.netloc, parsed.path.strip("/")
+
+
+prepare_modelarts_yolo_training = prepare_modelarts_training

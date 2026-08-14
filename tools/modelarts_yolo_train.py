@@ -79,7 +79,30 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def ensure_ultralytics(export_value: str = "") -> None:
+def ensure_runtime(task: str, export_value: str = "") -> None:
+    if task == "classify":
+        requirements = export_requirements(export_value)
+        if requirements:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pip",
+                    "install",
+                    "--disable-pip-version-check",
+                    *requirements,
+                ],
+                check=True,
+                timeout=600,
+            )
+        try:
+            import torch  # noqa: F401
+            import torchvision  # noqa: F401
+        except ImportError as exc:
+            raise RuntimeError(
+                "ModelArts classification runtime requires torch and torchvision"
+            ) from exc
+        return
     requirements = [
         *runtime_requirements(),
         *export_requirements(export_value),
@@ -116,8 +139,8 @@ def ensure_ultralytics(export_value: str = "") -> None:
 
 def main() -> int:
     args = parse_args()
-    ensure_ultralytics(args.export)
-    model = compatible_model_name(args.model)
+    ensure_runtime(args.task, args.export)
+    model = compatible_model_name(args.model) if args.task == "detect" else args.model
     if model != args.model:
         print(
             f"ModelArts Python {sys.version_info.major}.{sys.version_info.minor} "
@@ -160,7 +183,7 @@ def main() -> int:
         "0",
         "--name",
         "modelarts-yolo",
-        *modelarts_runner_flags(),
+        *(modelarts_runner_flags() if args.task == "detect" else []),
     ]
     subprocess.run(command, check=True)
     return 0

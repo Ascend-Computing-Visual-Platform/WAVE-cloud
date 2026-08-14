@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { emptyStateClass, statusBadgeClass } from "@/lib/m3Classes";
 import type { JobItem } from "@/types/api";
-import { controlJob, patchJob } from "@/api/jobs";
+import { controlJob, listJobCheckpoints, patchJob, readRecentJobLogs } from "@/api/jobs";
 import { connectSocket, subscribeJob, unsubscribeJob } from "@/socket/socketClient";
 import { useConnectionStore } from "@/stores/connectionStore";
 
@@ -228,10 +230,10 @@ function LossChart({
         <div className="text-[10px] font-medium text-muted-foreground mb-1 ml-10">{title}</div>
         <div className="relative min-h-0 flex-1">
           <div className="absolute bottom-[4.5rem] right-5 z-[5] flex items-center gap-2.5">
-            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
+            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
               <i className="far fa-plus" />
             </button>
-            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
+            <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
               <i className="far fa-minus" />
             </button>
           </div>
@@ -406,10 +408,10 @@ function GraphsSection({
                   <div className="flex h-full flex-col">
                     <div className="relative min-h-0 flex-1">
                       <div className="absolute bottom-[4.5rem] right-5 z-[5] flex items-center gap-2.5">
-                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom In">
                           <i className="far fa-plus" />
                         </button>
-                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 shadow-sm transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
+                        <button className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground opacity-80 transition-colors hover:bg-muted hover:text-foreground hover:opacity-100" title="Zoom Out">
                           <i className="far fa-minus" />
                         </button>
                       </div>
@@ -437,7 +439,7 @@ function GraphsSection({
 
 function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
   return (
-    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-yellow-600 bg-card p-6">
+    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-6">
       <div className="flex w-full flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-row items-center gap-3">
           <div className="self-center flex items-center justify-center">
@@ -445,7 +447,7 @@ function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
               <i className="fas fa-lock" />
             </div>
           </div>
-          <h4 className="text-lg font-medium text-yellow-700">
+          <h4 className="text-lg font-medium text-[var(--warning-banner-strong-fg)]">
             {t("versionDetail.training.evaluationTitle")}
           </h4>
         </div>
@@ -456,7 +458,7 @@ function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
           <div className="chip text yellow text-xs">{t("versionDetail.training.moreFeatures")}</div>
         </div>
       </div>
-      <p className="py-1 text-left text-sm text-yellow-900">
+      <p className="py-1 text-left text-sm text-[var(--warning-banner-fg)]">
         {t("versionDetail.training.evaluationDesc")}
       </p>
       <Button type="button" className="relative w-full">
@@ -513,6 +515,16 @@ export function TrainingProgressSection({
 
   const [cancelling, setCancelling] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false);
+  const [checkpointsLoading, setCheckpointsLoading] = useState(false);
+  const [checkpointData, setCheckpointData] = useState<{
+    storage?: string;
+    current_key?: string;
+    checkpoints?: Array<{ filename: string; storage_key?: string; uri?: string }>;
+  } | null>(null);
 
   const modelName = `${projectSlug}-${versionId.slice(0, 6)}-rfdetr-small-t1`;
   const modelType = "Roboflow RF-DETR Object Detection (Small)";
@@ -541,6 +553,34 @@ export function TrainingProgressSection({
       toast.error("操作失败");
     } finally {
       setStopping(false);
+    }
+  }
+
+  async function handleOpenLogs() {
+    setLogsOpen(true);
+    setLogsLoading(true);
+    try {
+      const res = (await readRecentJobLogs(job.id, 100)) as { lines?: string[] };
+      setLogLines(Array.isArray(res.lines) ? res.lines : []);
+    } catch {
+      setLogLines([]);
+      toast.error("加载日志失败");
+    } finally {
+      setLogsLoading(false);
+    }
+  }
+
+  async function handleOpenCheckpoints() {
+    setCheckpointsOpen(true);
+    setCheckpointsLoading(true);
+    try {
+      const res = await listJobCheckpoints(job.id);
+      setCheckpointData(res as { storage?: string; current_key?: string; checkpoints?: Array<{ filename: string; storage_key?: string; uri?: string }> });
+    } catch {
+      setCheckpointData(null);
+      toast.error("加载检查点失败");
+    } finally {
+      setCheckpointsLoading(false);
     }
   }
 
@@ -632,6 +672,14 @@ export function TrainingProgressSection({
                 <i className="fas fa-arrow-right" />
               </Button>
             )}
+            <Button variant="outline" size="toolbar" className="gap-1" onClick={() => void handleOpenLogs()}>
+              <i className="far fa-file-lines" />
+              日志
+            </Button>
+            <Button variant="outline" size="toolbar" className="gap-1" onClick={() => void handleOpenCheckpoints()}>
+              <i className="far fa-box-archive" />
+              检查点
+            </Button>
           </div>
         </div>
 
@@ -658,12 +706,92 @@ export function TrainingProgressSection({
         </div>
 
         {isFailed && (
-          <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
             <i className="fas fa-exclamation-circle mr-1" />
             训练失败。请检查训练配置或日志。
           </div>
         )}
       </div>
+
+      <Dialog open={logsOpen} onOpenChange={setLogsOpen}>
+        <DialogContent className="flex max-h-[75vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="px-6 py-5">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+              <i className="far fa-file-lines text-primary" aria-hidden />
+              训练日志
+            </DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+            {logsLoading ? (
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">加载中…</p>
+          </div>
+            ) : logLines.length === 0 ? (
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无日志</p>
+          </div>
+            ) : (
+              <pre className="whitespace-pre-wrap rounded-lg bg-[var(--surface-container-high)] p-4 font-mono text-xs leading-relaxed text-foreground">
+                {logLines.join("\n")}
+              </pre>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={checkpointsOpen} onOpenChange={setCheckpointsOpen}>
+        <DialogContent className="flex max-h-[75vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="px-6 py-5">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+              <i className="far fa-box-archive text-primary" aria-hidden />
+              训练检查点
+            </DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+            {checkpointsLoading ? (
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">加载中…</p>
+          </div>
+            ) : !checkpointData ? (
+              <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无检查点</p>
+          </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {checkpointData.storage ? (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    存储后端：{checkpointData.storage}
+                  </p>
+                ) : null}
+                {checkpointData.checkpoints && checkpointData.checkpoints.length > 0 ? (
+                  checkpointData.checkpoints.map((cp, i) => (
+                    <div
+                      key={cp.storage_key ?? i}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">{cp.filename}</p>
+                        {cp.storage_key ? (
+                          <p className="truncate font-mono text-xs text-muted-foreground">{cp.storage_key}</p>
+                        ) : null}
+                      </div>
+                      {checkpointData.current_key === cp.storage_key ? (
+                        <span className={statusBadgeClass("primary")}>
+                          当前
+                        </span>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">暂无检查点文件</p>
+          </div>
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

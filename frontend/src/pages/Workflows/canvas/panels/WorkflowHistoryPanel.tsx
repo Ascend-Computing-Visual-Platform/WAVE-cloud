@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import {
   deleteWorkflowVersion,
   formatDraftSavedDetail,
@@ -125,7 +126,9 @@ export function WorkflowHistoryPanel({
           <ScrollAreaFill className="flex min-h-0 flex-1 flex-col" role="tabpanel">
             <div className="flex flex-col p-4">
             {visibleVersions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("noSavedVersions")}</p>
+              <div className={emptyStateClass}>
+                <p className="text-sm text-muted-foreground">{t("noSavedVersions")}</p>
+              </div>
             ) : (
               <div className="space-y-2">
                 {visibleVersions.map((entry) => (

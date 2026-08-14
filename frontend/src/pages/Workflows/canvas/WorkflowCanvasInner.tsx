@@ -29,6 +29,7 @@ import {
   parseWorkflowSnapshot,
 } from "@/lib/workflowSnapshot";
 import { workflowToEditorDocument } from "@/lib/workflowEditorJson";
+import { Button } from "@/components/ui/button";
 import { DiscardUnsavedChangesDialog } from "@/components/dialogs/DiscardUnsavedChangesDialog";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
@@ -534,14 +535,15 @@ export function WorkflowCanvasInner({
                     <i className="far fa-code text-sm" aria-hidden />
                   </button>
                 </div>
-                <button
+                <Button
                   type="button"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-none ring-1 ring-border transition-colors hover:bg-[var(--primary-interactive-hover)]"
+                  variant="default"
+                  size="icon"
                   onClick={() => setShowBlockPicker((v) => !v)}
                   aria-label="添加块"
                 >
                   <i className="far fa-plus" aria-hidden />
-                </button>
+                </Button>
               </div>
             </Panel>
 

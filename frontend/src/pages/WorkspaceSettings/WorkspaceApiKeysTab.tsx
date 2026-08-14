@@ -14,6 +14,7 @@ import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage"
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Chip } from "@/components/ui/chip";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
@@ -272,12 +273,9 @@ export function WorkspaceApiKeysTab() {
               {`当前工作区：${workspaceName || workspaceSlug}。按顺序完成以下三步，外部 Agent 即可安全访问。`}
             </p>
           </div>
-          <Chip
-            color="accent"
-            className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
-          >
+          <span className={statusBadgeClass("emerald")}>
             Streamable HTTP
-          </Chip>
+          </span>
         </div>
 
         <div className="mt-6 flex flex-col gap-4">
@@ -388,7 +386,7 @@ export function WorkspaceApiKeysTab() {
 
       {oneTimeToken && (
         <section
-          className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+          className="mt-5 rounded-xl border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-4 text-[var(--warning-banner-fg)]"
           aria-label="一次性 WAVE Agent Token"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -567,16 +565,9 @@ export function WorkspaceApiKeysTab() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Chip
-                        color={item.active ? "accent" : "muted"}
-                        className={
-                          item.active
-                            ? "rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
-                            : "rounded-md px-2 py-0.5 text-[11px]"
-                        }
-                      >
+                      <span className={statusBadgeClass(item.active ? "emerald" : "neutral")}>
                         {item.active ? "有效" : "已撤销或过期"}
-                      </Chip>
+                      </span>
                       <p className="mt-1 text-xs text-muted-foreground">
                         到期：{formatDate(item.expires_at)}
                       </p>

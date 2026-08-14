@@ -1,3 +1,4 @@
+import { emptyStateClass } from "@/lib/m3Classes";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
@@ -546,7 +547,9 @@ export function ProjectUploadFilesPanel({
         <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
           <div className="min-w-0 p-4">
           {visible.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">此分类下暂无图像</p>
+            <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">此分类下暂无图像</p>
+          </div>
           ) : (
             <>
               <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">

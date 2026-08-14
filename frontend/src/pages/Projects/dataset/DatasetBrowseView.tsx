@@ -10,9 +10,13 @@ import {
   browseDatasetImages,
   bulkMarkEmpty,
   bulkUpdateSplit,
+  exportDatasetAnnotations,
+  findDatasetByProjectId,
   queryDatasetAnnotations,
 } from "@/api/datasets";
 import { resolveMediaUrl } from "@/api/client";
+import { downloadJsonFile } from "@/lib/uiFeedback";
+import { Button } from "@/components/ui/button";
 import type { DatasetBrowseFacets, DatasetImageItem } from "@/types/api";
 import {
   filterDatasetImages,
@@ -41,10 +45,12 @@ export function DatasetBrowseView({
   images,
   uploadHref,
   projectSlug,
+  projectId,
 }: {
   images: ProjectImage[];
   uploadHref: string;
   projectSlug?: string;
+  projectId?: string;
 }) {
   const dataset = useProjectDataset(projectSlug);
   const { state, actions, utils } = useImageBrowse(projectSlug);
@@ -281,6 +287,27 @@ export function DatasetBrowseView({
     actions.handleExport(images);
   }, [actions, images]);
 
+  const handleExportAnnotations = useCallback(
+    async (format: "json" | "coco" = "json") => {
+      if (!projectId) {
+        toast.error("无法确定项目对应的数据集");
+        return;
+      }
+      try {
+        const dataset = await findDatasetByProjectId(projectId);
+        if (!dataset) {
+          toast.error("未找到与此项目关联的数据集");
+          return;
+        }
+        const data = await exportDatasetAnnotations(dataset.id, format);
+        downloadJsonFile(data, `dataset-${dataset.name}-annotations.${format === "coco" ? "json" : "json"}`);
+      } catch {
+        toast.error("导出标注失败");
+      }
+    },
+    [projectId],
+  );
+
   const handleRetry = useCallback(() => {
     setBrowseError(false);
     setBrowseRevision((n: number) => n + 1);
@@ -326,6 +353,19 @@ export function DatasetBrowseView({
       error={browseError}
       onRetry={handleRetry}
       uploadHref={uploadHref}
+      extraFilters={
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="gap-1.5"
+          title="导出标注"
+          onClick={() => void handleExportAnnotations("json")}
+        >
+          <i className="far fa-file-arrow-down text-xs" aria-hidden />
+          导出标注
+        </Button>
+      }
     />
   );
 }

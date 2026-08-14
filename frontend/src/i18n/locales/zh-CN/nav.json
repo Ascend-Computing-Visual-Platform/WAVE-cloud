@@ -31,5 +31,7 @@
   "placeholder": "输入消息…",
   "chatMessage": "聊天消息",
   "sendMessage": "发送消息",
-  "stopGenerating": "停止生成"
+  "stopGenerating": "停止生成",
+  "wsLogs": "系统日志",
+  "wsStorage": "存储文件"
 }

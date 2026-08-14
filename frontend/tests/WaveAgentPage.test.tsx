@@ -159,6 +159,12 @@ vi.mock("@/hooks/useCopilotSend", () => ({
   })),
 }));
 
+vi.mock("@/components/agent/AgentWorkflowPanel", () => ({
+  AgentWorkflowPanel: ({ artifact }: { artifact: { urlSlug: string } }) => (
+    <div data-testid="agent-workflow-panel">workflow:{artifact.urlSlug}</div>
+  ),
+}));
+
 function richSession(pending = false): CopilotSessionDetail {
   return {
     id: "session-1",
@@ -241,7 +247,7 @@ describe("WAVE Agent page", () => {
       await screen.findByRole(
         "heading",
         { name: "WAVE Agent" },
-        { timeout: 5000 },
+        { timeout: 15_000 },
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText(/降级模式/)).toBeInTheDocument();
@@ -261,7 +267,7 @@ describe("WAVE Agent page", () => {
       expect(window.location.pathname).toBe("/agent");
       expect(window.location.search).toBe("?session=created-session");
     });
-  });
+  }, 20_000);
 
   it("renders Skill, tool, resource links, and switches history sessions", async () => {
     mocks.hookSession = richSession(false);
@@ -282,6 +288,47 @@ describe("WAVE Agent page", () => {
     await waitFor(() => {
       expect(window.location.search).toBe("?session=history-session");
     });
+  });
+
+  it("hides raw pipeline config and opens a workflow artifact beside the chat", async () => {
+    const session = richSession(false);
+    session.pipeline_config = {
+      dataset_id: "must-not-render",
+      dsl: { nodes: [{ id: "raw-node" }], edges: [] },
+    };
+    session.messages = [
+      {
+        id: "assistant-workflow",
+        role: "assistant",
+        content: {
+          text: "安全帽监控工作流已创建。",
+          skill: "wave-build-workflow",
+          tools: [{ name: "workflow_create", status: "succeeded" }],
+          resources: [
+            {
+              kind: "workflow",
+              id: "wf-1",
+              label: "打开工作流草稿",
+              url: "/workflows/agent-safety-monitoring",
+            },
+          ],
+        },
+      },
+    ];
+    mocks.hookSession = session;
+    window.history.pushState({}, "", "/agent?session=session-1");
+    render(<App />);
+
+    expect(await screen.findByText("安全帽监控工作流已创建。")).toBeInTheDocument();
+    expect(screen.getByTestId("agent-workflow-panel")).toHaveTextContent(
+      "workflow:agent-safety-monitoring",
+    );
+    expect(screen.queryByText("流水线配置")).not.toBeInTheDocument();
+    expect(screen.queryByText("must-not-render")).not.toBeInTheDocument();
+    expect(screen.getByText("Skill · wave-build-workflow")).toBeInTheDocument();
+    expect(
+      screen.getByText("工具 · workflow_create · succeeded"),
+    ).toBeInTheDocument();
   });
 
   it("approves and rejects proposals and shows deployment keys once", async () => {

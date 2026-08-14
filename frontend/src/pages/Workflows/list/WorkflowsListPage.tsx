@@ -12,6 +12,7 @@ import { WorkflowListCard } from "./WorkflowListCard";
 import { WorkflowListTable, WorkflowListTableSkeleton } from "./WorkflowListTable";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
 import { useWorkflowsList } from "./useWorkflowsList";
+import { PipelineCards } from "@/pages/Workflows/training-canvas/PipelineCards";
 
 type ViewMode = "grid" | "list";
 
@@ -175,6 +176,8 @@ export function WorkflowsListPage() {
           ) : null}
         </div>
       </PageHeader>
+
+      <PipelineCards />
 
       {loading ? (
         view === "list" ? (

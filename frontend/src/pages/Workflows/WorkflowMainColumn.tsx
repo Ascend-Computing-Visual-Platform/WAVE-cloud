@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaX } from "@/components/ui/scroll-area";
 import { copyWorkflowShareUrl } from "@/lib/uiFeedback";
+import { statusBadgeClass } from "@/lib/m3Classes";
 import { useWorkflowDirty } from "@/stores/workflowStore";
 import { WorkflowCanvas } from "./canvas/WorkflowCanvas";
 import { WorkflowPreviewPanel } from "./run/WorkflowPreviewPanel";
@@ -84,7 +85,7 @@ export function WorkflowMainColumn({
               </Button>
             </div>
             {dirty ? (
-              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+              <span className={statusBadgeClass("amber")}>
                 {t("unsaved")}
               </span>
             ) : null}

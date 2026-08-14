@@ -10,6 +10,7 @@ import {
 } from "@/api/storage";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
@@ -249,36 +250,39 @@ export function AccountLoginTab() {
         </div>
         <p className="mb-4 text-sm text-muted-foreground">{t("obsStorageDesc")}</p>
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm md:col-span-2">
+          <label htmlFor="obs-url" className="flex flex-col gap-1.5 text-sm md:col-span-2">
             <span className="font-medium text-foreground">OBS URL</span>
-            <input
+            <Input
+              id="obs-url"
               value={obsUrl}
               onChange={(event) => setObsUrl(event.target.value)}
               placeholder="https://bucket.obs.cn-east-3.myhuaweicloud.com"
               disabled={obsLoading || obsSaving}
-              className="h-10 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 text-foreground outline-none focus:border-primary"
+              className="h-10"
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-sm">
+          <label htmlFor="obs-access-key" className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Access Key</span>
-            <input
+            <Input
+              id="obs-access-key"
               type="password"
               value={obsAccessKey}
               onChange={(event) => setObsAccessKey(event.target.value)}
               autoComplete="off"
               disabled={obsLoading || obsSaving}
-              className="h-10 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 text-foreground outline-none focus:border-primary"
+              className="h-10"
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-sm">
+          <label htmlFor="obs-secret-key" className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Secret Key</span>
-            <input
+            <Input
+              id="obs-secret-key"
               type="password"
               value={obsSecretKey}
               onChange={(event) => setObsSecretKey(event.target.value)}
               autoComplete="new-password"
               disabled={obsLoading || obsSaving}
-              className="h-10 rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-high)] px-3 text-foreground outline-none focus:border-primary"
+              className="h-10"
             />
           </label>
         </div>
