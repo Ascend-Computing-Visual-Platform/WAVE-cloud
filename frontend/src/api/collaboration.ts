@@ -8,11 +8,17 @@ import { api, unwrapApi } from "@/api/client";
 export type AnnotationTaskSummary = {
   id: string;
   dataset_id?: string;
+  image_id?: string;
+  image_filename?: string | null;
   status?: string;
-  assigned_to_user_id?: number | null;
+  assigned_to?: number | null;
+  assigned_by?: number | null;
+  assigned_at?: string | null;
   reviewer_id?: number | null;
-  image_count?: number;
-  created_at?: string | null;
+  review_status?: string | null;
+  review_notes?: string | null;
+  reviewed_at?: string | null;
+  updated_at?: string | null;
 };
 
 export async function assignAnnotationTasks(
@@ -102,21 +108,30 @@ export async function getReviewQueue(
 export type TeamWorkloadRow = {
   user_id: number;
   username?: string;
-  assigned?: number;
-  completed?: number;
-  pending_review?: number;
+  role?: string;
+  tasks_pending: number;
+  tasks_completed: number;
+  reviews_pending: number;
 };
 
-export async function getTeamWorkload(workspaceSlug: string, teamId: number): Promise<TeamWorkloadRow[]> {
+export type TeamWorkloadResult = {
+  team_id: number;
+  members: TeamWorkloadRow[];
+};
+
+export async function getTeamWorkload(workspaceSlug: string, teamId: number): Promise<TeamWorkloadResult> {
   return unwrapApi(api.get(`/workspaces/${workspaceSlug}/teams/${teamId}/collaboration/workload`));
 }
 
 export type TeamActivityItem = {
-  id?: string;
-  kind?: string;
-  actor?: string;
-  description?: string;
-  created_at?: string | null;
+  type?: string;
+  task_id?: string | null;
+  job_id?: string | null;
+  job_name?: string | null;
+  dataset_id?: string | null;
+  user_id?: number | null;
+  status?: string | null;
+  timestamp?: string | null;
 };
 
 export async function getTeamActivity(workspaceSlug: string, teamId: number, limit = 20): Promise<TeamActivityItem[]> {
