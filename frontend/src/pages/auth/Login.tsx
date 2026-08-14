@@ -17,6 +17,8 @@ import { IS_WAVE_CLIENT, PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { LegalDocumentDialog } from "@/components/privacy/LegalDocumentDialog";
+import type { LegalDocumentKind } from "@/privacy/legalContent";
 
 type Tab = "login" | "register";
 
@@ -36,6 +38,7 @@ export function LoginPage() {
   const [oauthBusy, setOauthBusy] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [providers, setProviders] = useState<AuthProviders | null>(null);
+  const [legalDocument, setLegalDocument] = useState<LegalDocumentKind | null>(null);
 
   useState(() => { requestAnimationFrame(() => setMounted(true)); });
 
@@ -293,10 +296,11 @@ export function LoginPage() {
       <div className="relative z-10 flex items-center justify-center gap-4 px-4 py-6 text-xs text-muted-foreground">
         <span>&copy; {PRODUCT_NAME}</span>
         <span aria-hidden>&middot;</span>
-        <button type="button" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("privacy")}</button>
+        <button type="button" onClick={() => setLegalDocument("privacy")} className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("privacy")}</button>
         <span aria-hidden>&middot;</span>
-        <button type="button" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("terms")}</button>
+        <button type="button" onClick={() => setLegalDocument("agreement")} className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("terms")}</button>
       </div>
+      <LegalDocumentDialog document={legalDocument} onClose={() => setLegalDocument(null)} />
     </div>
   );
 }
