@@ -218,6 +218,7 @@ function richSession(pending = false): CopilotSessionDetail {
 describe("WAVE Agent page", () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem("wave.privacy-consent", JSON.stringify({ policyVersion: "2026-08-03-v3", consentedAt: "2026-08-08T00:00:00.000Z" }));
     localStorage.setItem("access_token", "test-jwt");
     mocks.hookSession = null;
     mocks.send.mockClear();

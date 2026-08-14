@@ -12,6 +12,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
 import { AuthCallbackPage } from "@/pages/auth/AuthCallback";
 import { LoginPage } from "@/pages/auth/Login";
+import { PrivacyConsentGate } from "@/components/privacy/PrivacyConsentGate";
 
 const CopilotPage = lazy(async () => {
   const m = await import("@/pages/Copilot/index");
@@ -176,6 +177,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <PrivacyConsentGate>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -235,6 +237,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </Suspense>
+        </PrivacyConsentGate>
       </BrowserRouter>
     </ErrorBoundary>
   );
