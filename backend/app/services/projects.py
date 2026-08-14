@@ -55,7 +55,7 @@ def folder_dict(db: Session, folder: ProjectFolder) -> dict[str, Any]:
         "parent_slug": parent_slug,
         "project_count": project_count,
         "created_at": folder.created_at.isoformat() if folder.created_at else None,
-        "updated_at": folder.created_at.isoformat() if folder.created_at else None,
+        "updated_at": folder.updated_at.isoformat() if folder.updated_at else None,
     }
 
 
