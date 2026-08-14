@@ -340,6 +340,7 @@ export function CopilotPage() {
             <span className="text-xs font-medium text-muted-foreground">工作区</span>
             <M3Select
               aria-label="WAVE Agent 工作区"
+              className="w-full"
               value={displayedWorkspaceSlug}
               disabled={contextLocked || contextLoading}
               onValueChange={changeWorkspace}
@@ -351,6 +352,7 @@ export function CopilotPage() {
             <span className="text-xs font-medium text-muted-foreground">项目</span>
             <M3Select
               aria-label="WAVE Agent 项目"
+              className="w-full"
               value={displayedProjectSlug}
               disabled={contextLocked || !displayedWorkspaceSlug}
               onValueChange={setProjectSlug}
@@ -362,6 +364,7 @@ export function CopilotPage() {
             <span className="text-xs font-medium text-muted-foreground">系统模型</span>
             <M3Select
               aria-label="WAVE Agent 模型厂商"
+              className="w-full"
               value={displayedProvider}
               disabled={contextLocked}
               onValueChange={(v) => changeProvider(v as LlmProvider)}
@@ -382,6 +385,7 @@ export function CopilotPage() {
             <span className="text-xs font-medium text-muted-foreground">模型版本</span>
             <M3Select
               aria-label="WAVE Agent 模型版本"
+              className="w-full"
               value={displayedModel}
               disabled={contextLocked}
               onValueChange={setModel}
