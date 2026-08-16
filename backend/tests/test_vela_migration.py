@@ -59,6 +59,20 @@ def _create_pre_vela_schema(database_url: str) -> None:
         Column("name", String(256)),
     )
     Table(
+        "saved_workflows",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("owner_id", Integer),
+        Column("project_id", Integer),
+        Column("folder_id", Integer),
+        Column("url_slug", String(256)),
+        Column("name", String(256)),
+        Column("definition_json", Text),
+        Column("updated_at", DateTime),
+        Column("created_at", DateTime),
+        Column("deleted_at", DateTime),
+    )
+    Table(
         "model_files",
         metadata,
         Column("id", String(64), primary_key=True),
@@ -216,7 +230,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            == "0a1b2c3d4e5f"
+            == "c0ffee789abc"
         )
         migrated = connection.execute(
             text(
@@ -249,6 +263,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             "agent_audit_events",
             "oauth_login_flows",
             "account_deletion_requests",
+            "workspace_data_sources",
         }.issubset(table_names)
         model_columns = {
             item["name"] for item in inspect(connection).get_columns("model_files")
@@ -259,6 +274,11 @@ def _exercise_vela_migration(database_url: str) -> None:
             for item in inspect(connection).get_columns("oauth_login_flows")
         }
         assert "client_binding_hash" in oauth_columns
+        saved_workflow_columns = {
+            item["name"]
+            for item in inspect(connection).get_columns("saved_workflows")
+        }
+        assert "workspace_id" in saved_workflow_columns
 
     _alembic(database_url, "downgrade", "f1a2b3c4d5e6")
     with engine.connect() as connection:
@@ -267,6 +287,12 @@ def _exercise_vela_migration(database_url: str) -> None:
         assert "agent_turn_traces" not in table_names
         assert "agent_audit_events" not in table_names
         assert "account_deletion_requests" not in table_names
+        assert "workspace_data_sources" not in table_names
+        saved_workflow_columns = {
+            item["name"]
+            for item in inspect(connection).get_columns("saved_workflows")
+        }
+        assert "workspace_id" not in saved_workflow_columns
         columns = {
             item["name"] for item in inspect(connection).get_columns("copilot_sessions")
         }
