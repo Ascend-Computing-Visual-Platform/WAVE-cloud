@@ -102,6 +102,7 @@ _SAVED_WORKFLOW_MISSING_COLUMNS = {
     "folder_id": "INTEGER",
     "url_slug": "VARCHAR(256)",
     "deleted_at": "DATETIME",
+    "workspace_id": "INTEGER",
 }
 
 

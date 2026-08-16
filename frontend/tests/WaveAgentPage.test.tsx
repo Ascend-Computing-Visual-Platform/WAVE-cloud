@@ -251,12 +251,14 @@ describe("WAVE Agent page", () => {
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText(/降级模式/)).toBeInTheDocument();
-    expect(screen.getByLabelText("WAVE Agent 工作区")).toHaveTextContent("Vision Workspace");
     expect(screen.getByRole("link", { name: "MCP 接入" })).toHaveAttribute(
       "href",
       "/workspace-settings/api#mcp-connect",
     );
+    fireEvent.click(screen.getByRole("button", { name: /上下文/ }));
+    expect(await screen.findByLabelText("WAVE Agent 工作区")).toHaveTextContent("Vision Workspace");
     expect(screen.queryByText("must-never-reach-browser")).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
 
     fireEvent.change(screen.getByLabelText("聊天消息"), {
       target: { value: "分析当前项目" },
@@ -370,6 +372,7 @@ describe("WAVE Agent page", () => {
     window.history.pushState({}, "", "/agent");
     render(<App />);
 
+    fireEvent.click(await screen.findByRole("button", { name: /上下文/ }));
     const providerSelect = await screen.findByLabelText("WAVE Agent 模型厂商");
     fireEvent.click(providerSelect);
     expect(

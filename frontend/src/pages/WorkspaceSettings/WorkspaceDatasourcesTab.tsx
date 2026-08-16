@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
+  createWorkspaceDataSource,
   deleteWorkspaceDataSource,
   listWorkspaceDataSources,
   syncWorkspaceDataSource,
@@ -11,6 +12,7 @@ import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage"
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -20,6 +22,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  M3DialogBody,
+  M3DialogFooter,
+  M3DialogFrame,
+  M3DialogHeader,
+} from "@/components/dialogs/M3DialogShell";
 import { settingsPageClass } from "./planBillingConstants";
 
 function formatDate(iso: string): string {
@@ -35,6 +43,10 @@ export function WorkspaceDatasourcesTab() {
 
   const [loading, setLoading] = useState(true);
   const [sources, setSources] = useState<WorkspaceDataSource[]>([]);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addName, setAddName] = useState("");
+  const [addProvider, setAddProvider] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!wsSlug) return;
@@ -79,6 +91,31 @@ export function WorkspaceDatasourcesTab() {
     }
   }
 
+  async function onAddSubmit() {
+    if (!wsSlug) return;
+    const name = addName.trim();
+    if (!name) {
+      toast.error(t("datasourcesNameRequired"));
+      return;
+    }
+    setAddBusy(true);
+    try {
+      const created = await createWorkspaceDataSource(wsSlug, {
+        name,
+        provider: addProvider.trim() || "custom",
+      });
+      setSources((prev) => [created, ...prev]);
+      setAddOpen(false);
+      setAddName("");
+      setAddProvider("");
+      toast.success(t("datasourcesCreated"));
+    } catch {
+      toast.error(t("datasourcesCreateFailed"));
+    } finally {
+      setAddBusy(false);
+    }
+  }
+
   if (!wsSlug) {
     return (
       <div className={settingsPageClass}>
@@ -90,7 +127,7 @@ export function WorkspaceDatasourcesTab() {
   return (
     <div className={settingsPageClass}>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
-        <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0">
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0" onClick={() => setAddOpen(true)}>
           <i className="far fa-plus" aria-hidden />
           {t("datasourcesAdd")}
         </Button>
@@ -161,6 +198,42 @@ export function WorkspaceDatasourcesTab() {
             </Table>
           </div>
         )}
+
+      <M3DialogFrame open={addOpen} onOpenChange={setAddOpen} maxWidthClass="sm:max-w-md">
+        <M3DialogHeader
+          title={t("datasourcesAddTitle")}
+          onClose={() => setAddOpen(false)}
+          closeLabel={t("datasourcesAddCancel")}
+        />
+        <M3DialogBody>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-foreground">{t("datasourcesAddName")}</span>
+              <Input
+                value={addName}
+                onChange={(e) => setAddName(e.target.value)}
+                placeholder={t("datasourcesAddNamePlaceholder")}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-foreground">{t("datasourcesAddProvider")}</span>
+              <Input
+                value={addProvider}
+                onChange={(e) => setAddProvider(e.target.value)}
+                placeholder={t("datasourcesAddProviderPlaceholder")}
+              />
+            </div>
+          </div>
+        </M3DialogBody>
+        <M3DialogFooter
+          cancelLabel={t("datasourcesAddCancel")}
+          confirmLabel={t("datasourcesAddSubmit")}
+          onCancel={() => setAddOpen(false)}
+          onConfirm={() => void onAddSubmit()}
+          confirmDisabled={addBusy}
+          confirmBusy={addBusy}
+        />
+      </M3DialogFrame>
     </div>
   );
 }
