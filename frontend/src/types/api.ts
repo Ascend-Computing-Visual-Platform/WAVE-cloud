@@ -177,7 +177,7 @@ export type JobItem = {
   wave_version_id?: string | null;
   hyperparams?: Record<string, unknown> | null;
   metrics_summary?: Record<string, unknown> | null;
-  updated_at: string;
+  updated_at: string | null;
 };
 
 export type TranslateDslResponse = {

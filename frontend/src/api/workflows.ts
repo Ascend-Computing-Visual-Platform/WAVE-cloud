@@ -9,6 +9,14 @@ export type WorkflowSummary = {
   updated_at: string | null;
   input_count: number;
   step_count: number;
+  spec?: unknown;
+};
+
+export type WorkflowValidationResult = {
+  valid: boolean;
+  errors: string[];
+  step_count: number;
+  registered_handlers: string[];
 };
 
 export async function listWorkflows(workspaceId?: string | null): Promise<WorkflowSummary[]> {
@@ -103,6 +111,6 @@ export async function runWorkflowStep(
   );
 }
 
-export async function validateWorkflow(urlSlug: string): Promise<unknown> {
-  return unwrapApi(api.post<ApiEnvelope<unknown>>(`/workflows/${urlSlug}/validate`));
+export async function validateWorkflow(urlSlug: string): Promise<WorkflowValidationResult> {
+  return unwrapApi(api.post<ApiEnvelope<WorkflowValidationResult>>(`/workflows/${urlSlug}/validate`));
 }

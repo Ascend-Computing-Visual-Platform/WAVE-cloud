@@ -120,7 +120,7 @@ export function ScatterChart({
     return (
       <div
         className={cn(
-          "flex items-center justify-center rounded-lg border border-[var(--outline-variant)] bg-muted text-sm text-muted-foreground",
+          "flex items-center justify-center bg-muted/40 text-sm text-muted-foreground",
           className,
         )}
         style={{ height }}

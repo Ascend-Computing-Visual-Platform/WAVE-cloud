@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -14,6 +14,7 @@ from app.db_models import (
     SystemLog,
     User,
     Workspace,
+    WorkspaceDataSource,
     WorkspaceInvite,
     WorkspaceMember,
 )
@@ -573,3 +574,103 @@ def get_workspace_audit_logs(
             }
         )
     return {"ok": True, "data": logs}
+
+
+# ---------------------------------------------------------------------------
+# 工作区数据源（Workspace Data Sources）
+# ---------------------------------------------------------------------------
+
+
+def _data_source_dict(ds: WorkspaceDataSource) -> dict[str, Any]:
+    return {
+        "id": ds.id,
+        "name": ds.name,
+        "provider": ds.provider,
+        "status": ds.status,
+        "last_sync_at": ds.last_sync_at.isoformat() if ds.last_sync_at else None,
+        "dataset_count": ds.dataset_count,
+    }
+
+
+@router.get("/{workspace_slug}/data-sources")
+def list_workspace_data_sources(
+    workspace_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """列出工作区绑定的外部数据源。"""
+    workspace = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, workspace, user.id)
+    rows = (
+        db.execute(
+            select(WorkspaceDataSource)
+            .where(WorkspaceDataSource.workspace_id == workspace.id)
+            .order_by(WorkspaceDataSource.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return {"ok": True, "data": {"sources": [_data_source_dict(d) for d in rows]}}
+
+
+@router.post("/{workspace_slug}/data-sources")
+def create_workspace_data_source(
+    workspace_slug: str,
+    body: dict,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """创建工作区数据源（provider/name）。"""
+    workspace = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_admin(db, workspace, user.id)
+    import uuid
+
+    ds = WorkspaceDataSource(
+        id=f"ds-{uuid.uuid4().hex[:12]}",
+        workspace_id=workspace.id,
+        name=str(body.get("name") or "未命名数据源").strip(),
+        provider=str(body.get("provider") or "custom").strip(),
+        status="pending",
+    )
+    db.add(ds)
+    db.commit()
+    db.refresh(ds)
+    return {"ok": True, "data": _data_source_dict(ds)}
+
+
+@router.post("/{workspace_slug}/data-sources/{source_id}/sync")
+def sync_workspace_data_source(
+    workspace_slug: str,
+    source_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """触发数据源同步（当前为占位，标记为已同步）。"""
+    workspace = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_member(db, workspace, user.id)
+    ds = db.get(WorkspaceDataSource, source_id)
+    if not ds or ds.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="数据源不存在")
+    ds.status = "connected"
+    ds.last_sync_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(ds)
+    return {"ok": True, "data": _data_source_dict(ds)}
+
+
+@router.delete("/{workspace_slug}/data-sources/{source_id}")
+def delete_workspace_data_source(
+    workspace_slug: str,
+    source_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """删除工作区数据源。"""
+    workspace = get_workspace_by_slug(db, workspace_slug)
+    require_workspace_admin(db, workspace, user.id)
+    ds = db.get(WorkspaceDataSource, source_id)
+    if not ds or ds.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="数据源不存在")
+    db.execute(delete(WorkspaceDataSource).where(WorkspaceDataSource.id == source_id))
+    db.commit()
+    return {"ok": True, "data": {"deleted": True}}

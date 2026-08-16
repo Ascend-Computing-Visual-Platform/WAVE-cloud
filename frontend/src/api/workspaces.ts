@@ -517,6 +517,29 @@ export async function listWorkspaceDataSources(workspaceId: string): Promise<Wor
   }
 }
 
+export async function createWorkspaceDataSource(
+  workspaceId: string,
+  input: { name: string; provider?: string },
+): Promise<WorkspaceDataSource> {
+  if (isMockEnabled()) {
+    const src: WorkspaceDataSource = {
+      id: `ds-${Date.now()}`,
+      name: input.name,
+      provider: input.provider || "custom",
+      status: "pending",
+      last_sync_at: null,
+      dataset_count: 0,
+    };
+    return src;
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceDataSource>>(`/workspaces/${workspaceId}/data-sources`, {
+      name: input.name,
+      provider: input.provider || "custom",
+    }),
+  );
+}
+
 export async function syncWorkspaceDataSource(
   workspaceId: string,
   sourceId: string,

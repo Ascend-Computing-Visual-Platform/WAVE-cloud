@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cleanupLogs, fetchLogs, fetchLogStats, type LogEntry, type LogStatsData } from "@/api/logs";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,7 @@ export function WorkspaceLogsTab() {
 
   useEffect(() => {
     let cancelled = false;
+    startTransition(() => setLoading(true));
     void fetchLogs({
       level: level === "all" ? undefined : level,
       source: source === "all" ? undefined : source,
@@ -87,11 +88,22 @@ export function WorkspaceLogsTab() {
       page,
       page_size: pageSize,
     })
-      .then((list) => { if (!cancelled) { setItems(list.items); setTotal(list.total); } })
-      .catch(() => { if (!cancelled) { setItems([]); setTotal(0); } });
+      .then((list) => {
+        if (!cancelled) {
+          setItems(list.items);
+          setTotal(list.total);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setItems([]);
+          setTotal(0);
+        }
+      });
     void fetchLogStats()
       .then((stat) => { if (!cancelled) setStats(stat); })
-      .catch(() => { if (!cancelled) setStats(null); });
+      .catch(() => { if (!cancelled) setStats(null); })
+      .finally(() => { if (!cancelled) startTransition(() => setLoading(false)); });
     return () => { cancelled = true; };
   }, [level, source, q, page]);
 

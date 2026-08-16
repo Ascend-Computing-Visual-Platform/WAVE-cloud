@@ -282,6 +282,8 @@ def create_dataset(
             "updated_at": (
                 d.updated_at.isoformat() if d.updated_at else d.created_at.isoformat()
             ),
+            "wave_project_id": d.wave_project_id,
+            "label_config": json.loads(lc) if lc else None,
         },
     }
 
