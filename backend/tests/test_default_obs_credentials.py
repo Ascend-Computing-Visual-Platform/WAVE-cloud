@@ -4,6 +4,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.models.cloud_credential import UserCloudCredential
 from app.models.user import User
 from app.services.user_cloud_credentials import (
     get_user_obs_credentials,
@@ -40,6 +41,31 @@ def test_get_credentials_provisions_shared_default_for_new_user(
     assert credentials.access_key == "default-ak"
     assert credentials.secret_key == "default-sk"
     assert credentials.obs_url.startswith("https://default-bucket.")
+    assert (
+        not db.query(UserCloudCredential)
+        .filter(UserCloudCredential.user_id == user.id)
+        .first()
+    )
+
+
+def test_get_credentials_uses_environment_for_users_without_override(
+    db: Session,
+) -> None:
+    user = _user(db, "environment-default-user")
+    key = Fernet.generate_key().decode()
+    settings = _settings(key)
+
+    credentials = get_user_obs_credentials(db, user, settings)
+
+    assert credentials is not None
+    assert credentials.access_key == "default-ak"
+    assert credentials.secret_key == "default-sk"
+    assert (
+        db.query(UserCloudCredential)
+        .filter(UserCloudCredential.user_id == user.id)
+        .first()
+        is None
+    )
 
 
 def test_get_credentials_preserves_existing_user_override(db: Session) -> None:
