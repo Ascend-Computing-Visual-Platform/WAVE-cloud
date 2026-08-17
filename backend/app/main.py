@@ -223,20 +223,14 @@ async def lifespan(_: FastAPI):
     ensure_vela_schema(engine)
 
     from app.services.shared_test_user import ensure_shared_test_user
-    from app.services.user_cloud_credentials import (
-        import_shared_test_user_obs_credentials,
-    )
 
     with SessionLocal() as db:
         shared_test_user = ensure_shared_test_user(db, settings)
         if shared_test_user:
-            credential = import_shared_test_user_obs_credentials(
-                db, shared_test_user, settings
-            )
             logger.info(
                 "shared_test_user_ready",
                 username=shared_test_user.username,
-                obs_credentials_bound=credential is not None,
+                obs_credentials_bound=False,
             )
     # 配置数据库日志持久化
     if settings.log_db_enabled:
