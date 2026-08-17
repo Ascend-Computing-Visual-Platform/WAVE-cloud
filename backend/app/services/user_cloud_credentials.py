@@ -126,21 +126,44 @@ def settings_with_user_huawei_credentials(
     )
 
 
+def _global_obs_credentials(settings: Settings) -> ObsCredentials | None:
+    if settings.wave_local_only or not settings.obs_enabled:
+        return None
+    values = (settings.hw_ak, settings.hw_sk, settings.obs_url)
+    if not any(values):
+        return None
+    if not all(values):
+        return None
+    try:
+        parse_obs_url(settings.obs_url or "")
+    except ValueError:
+        return None
+    return ObsCredentials(
+        access_key=settings.hw_ak or "",
+        secret_key=settings.hw_sk or "",
+        obs_url=(settings.obs_url or "").strip().rstrip("/"),
+    )
+
+
 def get_user_obs_credentials(
     db: Session,
     user: User,
     settings: Settings | None = None,
 ) -> ObsCredentials | None:
     resolved_settings = settings or get_settings()
+    if resolved_settings.wave_local_only:
+        return None
+
     row = db.execute(
         select(UserCloudCredential).where(UserCloudCredential.user_id == user.id)
     ).scalar_one_or_none()
     if row is None:
-        row = import_shared_test_user_obs_credentials(db, user, resolved_settings)
-        if row is None:
-            return None
+        # Environment credentials are shared defaults. Do not persist them per user;
+        # this keeps future key rotation effective for users without an override.
+        return _global_obs_credentials(resolved_settings)
     if not row.obs_url.strip():
-        return None
+        return _global_obs_credentials(resolved_settings)
+
     cipher = _cipher(resolved_settings.credential_encryption_key)
     try:
         access_key = cipher.decrypt(row.access_key_encrypted.encode()).decode()
