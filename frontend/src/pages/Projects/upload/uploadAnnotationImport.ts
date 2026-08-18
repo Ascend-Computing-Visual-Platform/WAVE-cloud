@@ -52,8 +52,38 @@ type CocoAnnotationRecord = {
 
 type CocoRle = { counts?: unknown; size?: unknown };
 
+function decodeCocoRleCounts(value: CocoRle): number[] | null {
+  if (Array.isArray(value.counts)) {
+    const counts = value.counts.map(Number);
+    return counts.every((count) => Number.isInteger(count) && count >= 0) ? counts : null;
+  }
+  if (typeof value.counts !== "string") return null;
+
+  const counts: number[] = [];
+  let position = 0;
+  while (position < value.counts.length) {
+    let count = 0;
+    let shift = 0;
+    let character: number;
+    do {
+      character = value.counts.charCodeAt(position++) - 48;
+      if (character < 0 || character > 63) return null;
+      count |= (character & 0x1f) << shift;
+      shift += 5;
+      if (shift > 30) return null;
+    } while (character & 0x20);
+
+    if (character & 0x10) count |= -1 << shift;
+    if (counts.length >= 2) count += counts[counts.length - 2]!;
+    if (count < 0) return null;
+    counts.push(count);
+  }
+  return counts;
+}
+
 function rleMaskToPolygon(value: CocoRle, bbox?: number[]): [number, number][] | null {
-  if (!Array.isArray(value.counts) || !Array.isArray(value.size) || value.size.length < 2) return null;
+  const counts = decodeCocoRleCounts(value);
+  if (!counts || !Array.isArray(value.size) || value.size.length < 2) return null;
   const height = Number(value.size[0]);
   const width = Number(value.size[1]);
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return null;
@@ -64,7 +94,7 @@ function rleMaskToPolygon(value: CocoRle, bbox?: number[]): [number, number][] |
   const foreground = new Set<number>();
   let cursor = 0;
   let isForeground = false;
-  for (const rawCount of value.counts) {
+  for (const rawCount of counts) {
     const count = Number(rawCount);
     if (!Number.isInteger(count) || count < 0 || cursor + count > width * height) return null;
     if (isForeground && count > 0) {
@@ -198,7 +228,7 @@ export function findCocoPayload(
 
 function isCocoAnnotationFilename(file: File): boolean {
   const name = file.name.toLowerCase();
-  return /^(annotations|_annotations\.coco|instances(?:_[^.]*)?|result|coco_annotations)\.json$/.test(name);
+  return /^(annotations|_annotations\.coco|instances(?:_[^.]*)?|result|coco_annotations|coco)\.json$/.test(name);
 }
 
 export function findCocoAnnotationFile(list: FileList | File[] | null | undefined): File | undefined {
