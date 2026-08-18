@@ -27,8 +27,11 @@ import {
 } from "./uploadDuplicateCheck";
 import {
   buildAnnotationFileIndex,
+  findCocoAnnotationFile,
+  findCocoPayload,
   loadClassNamesFromFiles,
   parseAnnotationFile,
+  parseCocoAnnotationFile,
   readImageNaturalSize,
 } from "./uploadAnnotationImport";
 import { resolveUploadDataset, uploadItemsToDataset } from "./uploadBackend";
@@ -307,6 +310,15 @@ async function enrichUploadItemsWithAnnotations(
 ): Promise<UploadFileItem[]> {
   const annotationIndex = buildAnnotationFileIndex(list);
   const classNames = await loadClassNamesFromFiles(list);
+  const cocoFile = findCocoAnnotationFile(list);
+  let cocoIndex: Map<string, import("./uploadAnnotationImport").ImportedBrowseAnnotationPayload> | undefined;
+  if (cocoFile) {
+    try {
+      cocoIndex = await parseCocoAnnotationFile(cocoFile);
+    } catch {
+      cocoIndex = undefined;
+    }
+  }
   const items: UploadFileItem[] = [];
 
   for (let i = 0; i < files.length; i += UPLOAD_ENRICH_CONCURRENCY) {
@@ -314,15 +326,19 @@ async function enrichUploadItemsWithAnnotations(
     const chunkItems = await Promise.all(
       chunk.map(async (file) => {
         const stem = normalizeStem(file.name);
-        const annotated = annotationIndex.has(stem) || hasMatchingAnnotation(file);
-        const item = createUploadFileItem(file, annotated);
         const annFile = annotationIndex.get(stem);
+        let annotationPayload: import("./uploadAnnotationImport").ImportedBrowseAnnotationPayload | undefined;
         if (annFile) {
           const imageSize = await readImageNaturalSize(file);
-          const payload = await parseAnnotationFile(annFile, classNames, imageSize ?? undefined);
-          if (payload) {
-            item.annotationPayload = payload;
-          }
+          annotationPayload = await parseAnnotationFile(annFile, classNames, imageSize ?? undefined) ?? undefined;
+        }
+        if (!annotationPayload && cocoIndex) {
+          annotationPayload = findCocoPayload(cocoIndex, file.name);
+        }
+        const annotated = Boolean(annotationPayload) || hasMatchingAnnotation(file);
+        const item = createUploadFileItem(file, annotated);
+        if (annotationPayload) {
+          item.annotationPayload = annotationPayload;
         }
         return isInstantUploadSimulation()
           ? { ...item, status: "ready" as const }
