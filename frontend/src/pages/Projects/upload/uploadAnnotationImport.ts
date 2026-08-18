@@ -50,6 +50,52 @@ type CocoAnnotationRecord = {
   segmentation?: unknown;
 };
 
+type CocoRle = { counts?: unknown; size?: unknown };
+
+function rleMaskToPolygon(value: CocoRle, bbox?: number[]): [number, number][] | null {
+  if (!Array.isArray(value.counts) || !Array.isArray(value.size) || value.size.length < 2) return null;
+  const height = Number(value.size[0]);
+  const width = Number(value.size[1]);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return null;
+  const minX = Math.max(0, Math.floor(Number(bbox?.[0] ?? 0)) - 1);
+  const minY = Math.max(0, Math.floor(Number(bbox?.[1] ?? 0)) - 1);
+  const maxX = Math.min(width - 1, Math.ceil(Number(bbox?.[0] ?? width) + Number(bbox?.[2] ?? 0)) + 1);
+  const maxY = Math.min(height - 1, Math.ceil(Number(bbox?.[1] ?? height) + Number(bbox?.[3] ?? 0)) + 1);
+  const foreground = new Set<number>();
+  let cursor = 0;
+  let isForeground = false;
+  for (const rawCount of value.counts) {
+    const count = Number(rawCount);
+    if (!Number.isInteger(count) || count < 0 || cursor + count > width * height) return null;
+    if (isForeground && count > 0) {
+      const end = cursor + count;
+      for (let index = cursor; index < end; index += 1) {
+        const x = Math.floor(index / height);
+        const y = index % height;
+        if (x >= minX && x <= maxX && y >= minY && y <= maxY) foreground.add(index);
+      }
+    }
+    cursor += count;
+    isForeground = !isForeground;
+  }
+  if (cursor !== width * height || foreground.size < 3) return null;
+  const at = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && foreground.has(y + x * height);
+  const boundary: [number, number][] = [];
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      if (!at(x, y)) continue;
+      if (at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1)) continue;
+      boundary.push([x, y]);
+    }
+  }
+  if (boundary.length < 3) return null;
+  const center = boundary.reduce(([x, y], [px, py]) => [x + px, y + py], [0, 0]);
+  center[0] /= boundary.length;
+  center[1] /= boundary.length;
+  boundary.sort((a, b) => Math.atan2(a[1] - center[1], a[0] - center[0]) - Math.atan2(b[1] - center[1], b[0] - center[0]));
+  return boundary;
+}
+
 function annotationPathKeys(name: string): string[] {
   const normalized = name.replaceAll("\\\\", "/").replace(/^\.\//, "").toLowerCase();
   const base = normalized.split("/").pop() ?? normalized;
@@ -116,7 +162,13 @@ export async function parseCocoAnnotationFile(
           });
         }
       }
-      for (const points of cocoPoints(annotation.segmentation)) {
+      const segmentation = annotation.segmentation;
+      const polygons = cocoPoints(segmentation);
+      if (polygons.length === 0 && segmentation && typeof segmentation === "object" && !Array.isArray(segmentation)) {
+        const points = rleMaskToPolygon(segmentation, bbox);
+        if (points) polygons.push(points);
+      }
+      for (const points of polygons) {
         shapes.push({
           type: "polygonlabels",
           id: `coco-poly-${String(image.id)}-${shapes.length}`,
