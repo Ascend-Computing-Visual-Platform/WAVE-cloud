@@ -20,6 +20,20 @@ describe("parseCocoAnnotationFile", () => {
     expect(payload?.result[1]?.type).toBe("polygonlabels");
   });
 
+  it("decodes uncompressed COCO RLE into a polygon", async () => {
+    const file = {
+      name: "instances_default.json",
+      text: () => Promise.resolve(JSON.stringify({
+        images: [{ id: 1, file_name: "final_frames/pipe.jpg", width: 4, height: 3 }],
+        categories: [{ id: 1, name: "corrosion" }],
+        annotations: [{ image_id: 1, category_id: 1, bbox: [1, 1, 2, 2], segmentation: { size: [3, 4], counts: [4, 1, 1, 1, 1, 1, 1, 1, 1] } }],
+      })),
+    } as unknown as File;
+    const index = await parseCocoAnnotationFile(file);
+    const payload = findCocoPayload(index, "images/default/final_frames/pipe.jpg");
+    expect(payload?.result.some((entry) => entry.type === "polygonlabels")).toBe(true);
+  });
+
   it("rejects non-COCO JSON", async () => {
     const file = { name: "annotations.json", text: () => Promise.resolve(JSON.stringify({ images: [] })) } as unknown as File;
     await expect(parseCocoAnnotationFile(file)).rejects.toThrow("Invalid COCO");
