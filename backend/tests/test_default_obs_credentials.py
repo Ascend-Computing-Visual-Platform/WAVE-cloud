@@ -22,6 +22,8 @@ def _user(db: Session, username: str) -> User:
 
 def _settings(key: str) -> Settings:
     return Settings(
+        wave_local_only=False,
+        obs_enabled=True,
         credential_encryption_key=key,
         hw_ak="default-ak",
         hw_sk="default-sk",
