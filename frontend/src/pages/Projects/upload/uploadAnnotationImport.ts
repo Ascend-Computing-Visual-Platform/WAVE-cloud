@@ -69,10 +69,12 @@ function rleMaskToPolygon(value: CocoRle, bbox?: number[]): [number, number][] |
     if (!Number.isInteger(count) || count < 0 || cursor + count > width * height) return null;
     if (isForeground && count > 0) {
       const end = cursor + count;
-      for (let index = cursor; index < end; index += 1) {
-        const x = Math.floor(index / height);
-        const y = index % height;
-        if (x >= minX && x <= maxX && y >= minY && y <= maxY) foreground.add(index);
+      const firstX = Math.max(minX, Math.floor(cursor / height));
+      const lastX = Math.min(maxX, Math.floor((end - 1) / height));
+      for (let x = firstX; x <= lastX; x += 1) {
+        const startY = Math.max(minY, cursor - x * height);
+        const endY = Math.min(maxY + 1, end - x * height);
+        for (let y = startY; y < endY; y += 1) foreground.add(y + x * height);
       }
     }
     cursor += count;
