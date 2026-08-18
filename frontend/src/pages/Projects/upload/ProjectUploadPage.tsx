@@ -274,7 +274,7 @@ export function ProjectUploadPage() {
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept="image/*,.jpg,.jpeg,.png,.bmp,.webp,.avif,.gif"
+                  accept="image/*,.jpg,.jpeg,.png,.bmp,.webp,.avif,.gif,.json"
                   className="hidden"
                   onChange={(e) => {
                     addFiles(e.target.files);
