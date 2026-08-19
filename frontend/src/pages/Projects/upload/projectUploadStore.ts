@@ -62,6 +62,7 @@ type UploadProjectContext = {
 
 type UploadSession = {
   pendingFiles: UploadFileItem[];
+  annotationFiles: File[];
   importingCount: number;
   uploadPhase: UploadPhase;
   batchName: string;
@@ -105,6 +106,7 @@ function getSession(projectSlug: string): UploadSession {
     const batchName = createDefaultBatchName();
     session = {
       pendingFiles: [],
+      annotationFiles: [],
       importingCount: 0,
       uploadPhase: "idle",
       batchName,
@@ -182,6 +184,7 @@ function finishServerUpload(
   const navigate = navigateHandlers.get(projectSlug);
 
   session.pendingFiles = [];
+  session.annotationFiles = [];
   session.uploadPhase = "idle";
   session.batchName = createDefaultBatchName();
   session.uploadHandled = false;
@@ -412,12 +415,18 @@ export async function addUploadFiles(
   projectSlug: string,
   list: FileList | File[] | null | undefined,
 ): Promise<{ ok: true } | { ok: false; reason: "no_images" | "all_duplicates" }> {
-  const picked = processFilesWithAnnotations(list);
+  const selected = Array.from(list ?? []);
+  const session = getSession(projectSlug);
+  session.annotationFiles = [
+    ...session.annotationFiles,
+    ...selected.filter((file) => /\.json$/i.test(file.name)),
+  ];
+  const picked = processFilesWithAnnotations([...session.annotationFiles, ...selected]);
   if (!picked.length) {
     return { ok: false, reason: "no_images" };
   }
 
-  const session = getSession(projectSlug);
+
   const serverBasenames = await fetchExistingDatasetBasenames(projectSlug);
   const existingBasenames = buildUploadExistingBasenames(serverBasenames, session.pendingFiles);
   const pendingIdentities = collectPendingUploadIdentities(session.pendingFiles);
@@ -437,7 +446,7 @@ export async function addUploadFiles(
     );
   }
 
-  const items = await enrichUploadItemsWithAnnotations(list, unique);
+  const items = await enrichUploadItemsWithAnnotations([...session.annotationFiles, ...selected], unique);
   session.uploadPhase = "idle";
   schedulePendingFileBatches(projectSlug, items);
 
