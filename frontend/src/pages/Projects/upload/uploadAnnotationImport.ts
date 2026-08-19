@@ -129,7 +129,7 @@ function rleMaskToPolygon(value: CocoRle, bbox?: number[]): [number, number][] |
 }
 
 function annotationPathKeys(name: string): string[] {
-  const normalized = name.replaceAll("\\\\", "/").replace(/^\.\//, "").toLowerCase();
+  const normalized = name.replaceAll("\\", "/").replace(/^\.\//, "").toLowerCase();
   const base = normalized.split("/").pop() ?? normalized;
   const stem = normalizeStem(base);
   return Array.from(new Set([normalized, base, stem]));
