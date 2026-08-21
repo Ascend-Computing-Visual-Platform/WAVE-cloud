@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { PRODUCT_NAME } from "@/brand";
+import { IS_WAVE_CLIENT, PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
 import { LegalDocumentDialog } from "./LegalDocumentDialog";
 import type { LegalDocumentKind } from "@/privacy/legalContent";
@@ -29,6 +29,16 @@ export function PrivacyConsentGate({ children }: { children: ReactNode }) {
         </div>
         <Button type="button" size="lg" className="mt-6 w-full" onClick={grantPrivacyConsent}>同意并继续</Button>
         <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">如暂不同意，请关闭页面；你将无法使用需要网络和账户的功能。</p>
+        {!IS_WAVE_CLIENT ? (
+          <a
+            href="https://beian.miit.gov.cn"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 block text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            湘ICP备2026034689号
+          </a>
+        ) : null}
       </main>
       <LegalDocumentDialog document={document} onClose={() => setDocument(null)} />
     </div>
