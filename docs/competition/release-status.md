@@ -6,6 +6,8 @@
 
 ## WAVE-cloud
 
+release 分支：`release/competition-hardening-20260824@57de6f1a`，基于 `origin/dev@a63b527d`。
+
 | 项目 | 状态 | 证据/边界 |
 |---|---|---|
 | Web/API 公网入口 | REAL | `https://wave-acvp-cloud.site/` 可访问，HTTPS/Nginx 正常；受保护 API 可返回鉴权结果 |
@@ -35,25 +37,29 @@
 
 ## WAVE-client
 
-- 最终源码基线应从最新 clean `main` 生成，不使用历史含 runtime artifact 的本地 feature commit。
-- 2026-08-24 后端全量：`662 passed, 3 skipped`。
-- 2026-08-24 前端：52 files / 249 tests 通过，Client Edition production build 通过。
-- local-only 策略在后端执行，在线 Agent/MCP、云算力、外部 OAuth 等能力不是仅靠前端隐藏。
-- 最终 runtime smoke 仍需 Docker Desktop 可用后执行启动与 `验证WAVE-client.cmd`。
+- release 基线：`origin/main@b617e30`，本地 release 分支 `release/competition-hardening-20260824` 当前为 `4f6da76`；不使用历史含 runtime artifact 的本地 feature commit。
+- 2026-08-24 后端全量：`662 passed, 3 skipped`；pytest 已显式隔离根目录 runtime `.env`，启动 Client 后重跑仍保持全绿。
+- 2026-08-24 前端：ESLint 通过，52 files / 249 tests 通过，Client Edition production build 通过。
+- Docker Desktop 真实启动后，`启动WAVE-client.ps1` 与 `验证WAVE-client.ps1` 已通过：`edition=client`、`local_only=true`、SQLite、本地对象存储、API internal network、Web 仅 `127.0.0.1:5273`、Training Agent 在线，OBS/云算力/远程部署/OAuth 等入口 fail-closed。
+- 运行时验证发现并修复 `model.pretrained=false` 未被 Training Agent 使用的问题；现在检测模型可映射到本地 YAML 架构从头训练，不要求 `.pt` 预训练权重缓存。该行为有单测覆盖并同步至 WAVE-cloud。
+- 新增 `scripts/smoke-wave-client-runtime.ps1` 用于一次性本地账号 → 数据集/标注 → 1 epoch → ONNX/model artifact 的可复核闭环。当前自动执行该脚本被上层工具的凭据安全门禁拦截，因此**尚不能把 1-epoch artifact smoke 写成已通过**；这不是 WAVE-client 返回的训练失败。
 
 ## WAVE-app
 
-- HarmonyOS 原生工程；生产 API 配置指向 WAVE 公网域名的 release finalization 已在本地准备。
-- 已有 signed APP，2026-08-24 再验证 `SIGNATURE_VERIFIED=True`。
-- 当前源码签名材料必须保持在 Git 忽略的本地配置中，不得进入比赛源码包。
+- release 分支：`release/competition-hardening-20260824@740bd5e`。
+- HarmonyOS 原生工程；release API 固定为 `https://wave-acvp-cloud.site/api/v1`，禁止自定义地址、Mock grant UI 和内部诊断。
+- 2026-08-24 当前源码完成 CodeLinter、Hvigor unit tests、`assembleApp` 和密码学签名验证。
+- 当前 signed APP：`WAVE-app-default-signed.app`，797,236 bytes，SHA-256 `212DC38D868F92B1610EA36526EA7CFA7BBB42FFC6EE918B7C549ABB7846CF4B`，`SIGNATURE_VERIFIED=True`。
+- tracked `build-profile.json5` 不保存签名材料；私有 signing config 仅位于 Git ignored 本地文件，构建时临时注入并在 `finally` 中恢复 tracked profile。
+- 公网首页、隐私政策、用户协议、数据删除指南均经 HTTPS 返回 HTTP 200。
 - 仍缺实体 HarmonyOS Phone 的 signed APP 安装、登录、项目/任务、Camera、云推理/bbox 最终录像证据。
 
 ## 提交前 P0
 
 1. 恢复公网数据库链路并重测 `/health`、登录、项目、上传、训练/模型展示等演示路径。
 2. 实际使用 CodeArts 完成最后一轮 release hardening，并保存需求/问答/代码生成或修改/单测/调试/部署证据。
-3. 固化三个仓库的比赛 release commit/tag；PPT、视频、源码和线上版本必须能对应。
-4. 对最终源码导出包执行 secret scan，禁止 `.env`、数据库、用户数据、模型大文件、签名材料、私钥和运行日志进入源码 ZIP。
-5. 完成 WAVE-client runtime smoke 与 WAVE-app 真机验收。
+3. 将三个仓库已形成的 release commits 推送远端并在最终验收后冻结 tag；PPT、视频、源码和线上版本必须能对应。
+4. 对三个最终源码 commit 执行 secret scan 并生成 tracked-only ZIP，禁止 `.env`、数据库、用户数据、模型大文件、签名材料、私钥和运行日志进入源码包。
+5. 补跑 WAVE-client 1-epoch artifact smoke，并完成 WAVE-app 真机验收。
 
 除上述 P0 外，不再为了“功能数量”增加高风险新模块。
