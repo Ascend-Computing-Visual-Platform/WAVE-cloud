@@ -17,11 +17,21 @@
   "wsCreditUsage": "积分用量",
   "wsAuditLogs": "审计日志",
   "wsTeamMembers": "团队成员",
-  "wsApiKeys": "API 密钥",
+  "wsApiKeys": "Agent 与 MCP",
   "wsDatasources": "数据源",
   "wsTrash": "回收站",
   "openMenu": "打开菜单",
   "closeMenu": "关闭菜单",
   "menu": "菜单",
-  "user": "用户"
+  "user": "用户",
+  "home": {
+    "tryPublicModels": "试用公开模型",
+    "useOwnData": "使用自有数据"
+  },
+  "placeholder": "输入消息…",
+  "chatMessage": "聊天消息",
+  "sendMessage": "发送消息",
+  "stopGenerating": "停止生成",
+  "wsLogs": "系统日志",
+  "wsStorage": "存储文件"
 }

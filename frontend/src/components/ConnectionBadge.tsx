@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { useConnectionStore } from "@/stores/connectionStore";
+import { statusBadgeClass } from "@/lib/m3Classes";
 
 const cls: Record<string, string> = {
-  online: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-  offline: "bg-muted text-muted-foreground ring-1 ring-border",
-  reconnecting: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
+  online: statusBadgeClass("emerald"),
+  offline: statusBadgeClass("neutral"),
+  reconnecting: statusBadgeClass("amber"),
 };
 
 const labelKey: Record<string, string> = {

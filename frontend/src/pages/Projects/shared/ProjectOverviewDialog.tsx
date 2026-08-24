@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getProject } from "@/api/projects";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/workspace";
+import {
+  M3DialogBody,
+  M3DialogFooter,
+  M3DialogFrame,
+  M3DialogHeader,
+} from "@/components/dialogs/M3DialogShell";
 import { PROJECT_TYPES, type ProjectTypeId } from "./projectTypes";
 
 function formatDate(value?: string | null): string {
@@ -92,70 +95,49 @@ export function ProjectOverviewDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className={cn(
-          "gap-0 overflow-hidden p-0 sm:max-w-lg",
-          "rounded-[var(--radius-lg)] bg-[var(--surface-container)] shadow-xl",
+    <M3DialogFrame open={open} onOpenChange={handleOpenChange}>
+      <M3DialogHeader
+        title={t("overviewDialog.title")}
+        icon="far fa-book-open"
+        onClose={() => handleOpenChange(false)}
+        closeLabel={tc("close")}
+      />
+
+      <M3DialogBody>
+        {loading ? (
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-5 w-full" />
+            <Skeleton className="h-5 w-4/5" />
+            <Skeleton className="h-5 w-3/5" />
+          </div>
+        ) : (
+          <>
+            <OverviewRow label={t("overviewDialog.projectName")} value={name} />
+            <OverviewRow label={t("overviewDialog.projectId")} value={projectId} />
+            <OverviewRow label={t("overviewDialog.slug")} value={projectSlug} />
+            <OverviewRow label={t("overviewDialog.type")} value={typeLabel} />
+            <OverviewRow
+              label={t("overviewDialog.visibility")}
+              value={
+                visibility === "public" ? t("visibility.public") : t("visibility.private")
+              }
+            />
+            {description ? (
+              <OverviewRow label={t("overviewDialog.description")} value={description} />
+            ) : null}
+            <OverviewRow label={t("overviewDialog.createdAt")} value={formatDate(createdAt)} />
+            <OverviewRow label={t("overviewDialog.updatedAt")} value={formatDate(updatedAt)} />
+          </>
         )}
-      >
-        <div className="flex items-center justify-between gap-3 px-6 py-5">
-          <DialogTitle className="m-0 flex flex-1 items-center gap-3 pr-6 text-lg font-semibold text-foreground">
-            <i className="far fa-book-open text-muted-foreground" aria-hidden />
-            <span className="flex-1">{t("overviewDialog.title")}</span>
-          </DialogTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="size-6 shrink-0 rounded-full text-muted-foreground shadow-none hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-400/20 dark:hover:text-red-300"
-            aria-label={tc("close")}
-            onClick={() => handleOpenChange(false)}
-          >
-            <i className="fal fa-times" aria-hidden />
-          </Button>
-        </div>
+      </M3DialogBody>
 
-        <div className="flex flex-col gap-4 p-6">
-          {loading ? (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-5 w-full" />
-              <Skeleton className="h-5 w-4/5" />
-              <Skeleton className="h-5 w-3/5" />
-            </div>
-          ) : (
-            <>
-              <OverviewRow label={t("overviewDialog.projectName")} value={name} />
-              <OverviewRow label={t("overviewDialog.projectId")} value={projectId} />
-              <OverviewRow label={t("overviewDialog.slug")} value={projectSlug} />
-              <OverviewRow label={t("overviewDialog.type")} value={typeLabel} />
-              <OverviewRow
-                label={t("overviewDialog.visibility")}
-                value={
-                  visibility === "public" ? t("visibility.public") : t("visibility.private")
-                }
-              />
-              {description ? (
-                <OverviewRow label={t("overviewDialog.description")} value={description} />
-              ) : null}
-              <OverviewRow label={t("overviewDialog.createdAt")} value={formatDate(createdAt)} />
-              <OverviewRow label={t("overviewDialog.updatedAt")} value={formatDate(updatedAt)} />
-            </>
-          )}
-        </div>
-
-        <div className="flex justify-end border-t border-[var(--outline-variant)] px-6 py-4">
-          <Button
-            type="button"
-            size="sm"
-            className="rounded-[var(--radius-sm)] px-6 shadow-none"
-            onClick={() => handleOpenChange(false)}
-          >
-            {tc("close")}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <M3DialogFooter
+        cancelLabel={tc("close")}
+        confirmLabel={tc("close")}
+        onCancel={() => handleOpenChange(false)}
+        onConfirm={() => handleOpenChange(false)}
+        singleButton
+      />
+    </M3DialogFrame>
   );
 }

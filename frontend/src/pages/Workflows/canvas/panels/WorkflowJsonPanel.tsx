@@ -293,7 +293,7 @@ export function WorkflowJsonPanel({
         onPointerDown={(e) => startDrag("move", e)}
       >
         <span className="flex items-center gap-2 text-xs font-medium text-foreground select-none">
-          <i className="far fa-grip-dots-vertical text-[10px] text-muted-foreground" aria-hidden />
+          <i className="far fa-grip-vertical text-[10px] text-muted-foreground" aria-hidden />
           Workflow JSON
         </span>
         <button

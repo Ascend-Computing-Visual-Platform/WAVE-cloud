@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 TaskType = Literal["classify", "detect", "track", "segment"]
-DatasetFormat = Literal["imagefolder", "yolo", "coco", "coco-seg", "mot"]
+DatasetFormat = Literal[
+    "imagefolder",
+    "mask-pairs",
+    "yolo",
+    "coco",
+    "coco-seg",
+    "mot",
+]
 ModelFamily = Literal[
     "alexnet",
     "resnet",
@@ -25,7 +33,10 @@ PruneMethod = Literal["structured", "unstructured", "bn_channel", "magnitude"]
 QuantizeMethod = Literal["fp16", "int8_ptq", "int8_qat"]
 QuantizeBackend = Literal["torch", "onnxruntime", "tensorrt", "ascend"]
 ComputeProviderName = Literal[
-    "local_docker", "ssh_gpu", "huawei_modelarts", "aliyun_pai"
+    "local_docker",
+    "local_gpu_agent",
+    "ssh_gpu",
+    "huawei_modelarts",
 ]
 ExportFormat = Literal["torchscript", "onnx", "tensorrt", "ascend_om"]
 
@@ -53,6 +64,11 @@ MODEL_CATALOG: dict[str, dict[str, object]] = {
     },
     "yolov11": {
         "label": "YOLOv11",
+        "family": "yolo",
+        "tasks": ["detect", "segment"],
+    },
+    "yolo11": {
+        "label": "YOLO11",
         "family": "yolo",
         "tasks": ["detect", "segment"],
     },
@@ -94,7 +110,7 @@ TASK_DATASET_FORMATS: dict[str, set[str]] = {
     "classify": {"imagefolder"},
     "detect": {"yolo", "coco"},
     "track": {"mot", "yolo"},
-    "segment": {"coco-seg", "coco", "yolo"},
+    "segment": {"mask-pairs", "coco-seg", "coco", "yolo"},
 }
 
 
@@ -102,7 +118,7 @@ class DatasetSpec(BaseModel):
     id: str = Field(default="local-drone-dataset", min_length=1)
     version_id: str | None = None
     format: DatasetFormat | None = None
-    local_path: str | None = Field(default=r"E:\test_drone_data")
+    local_path: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -137,6 +153,9 @@ class ModelSpec(BaseModel):
             "yolo26n": "yolo26",
             "yolov26": "yolo26",
             "yolov26n": "yolo26",
+            "yolo11n": "yolo11",
+            "yolov11n": "yolov11",
+            "yolov11": "yolov11",
             "siamfc++": "siamfcpp",
             "unet++": "unetpp",
             "u-net": "unet",
@@ -153,7 +172,19 @@ class ModelSpec(BaseModel):
         if value is None:
             return None
         stripped = value.strip()
-        return stripped or None
+        if not stripped:
+            return None
+        yolo_pattern = (
+            r"(?:yolov5[nslmx]u?|yolov8[nslmx]|yolo11[nslmx]|yolo26[nslm])(?:-seg)?\.pt"
+        )
+        classify_pattern = r"resnet50|resnet18|alexnet|mobilenet"
+        if not re.fullmatch(
+            f"{yolo_pattern}|{classify_pattern}", stripped, flags=re.IGNORECASE
+        ):
+            raise ValueError(
+                "checkpoint must be a supported model-market weight filename"
+            )
+        return stripped
 
 
 class TrainConfig(BaseModel):

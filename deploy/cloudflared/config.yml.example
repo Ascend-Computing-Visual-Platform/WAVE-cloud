@@ -1,0 +1,18 @@
+# Locally-managed Cloudflare Tunnel fallback template.
+# The recommended contest setup uses a remotely-managed Tunnel created in
+# Cloudflare Dashboard, in which case this file is not required.
+
+# Replace both placeholders with the UUID returned by:
+#   cloudflared tunnel create wave-demo-huawei
+
+tunnel: <TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  - hostname: api.wave.mra-t-g-blog.cn
+    service: http://127.0.0.1:5000
+    originRequest:
+      connectTimeout: 10s
+
+  # Every ingress configuration must end with a catch-all rule.
+  - service: http_status:404

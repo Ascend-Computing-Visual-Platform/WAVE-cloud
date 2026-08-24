@@ -108,6 +108,10 @@ export async function uploadDatasetImage(datasetId: string, file: File): Promise
   }
   const fd = new FormData();
   fd.set("file", file);
+  const relativePath = (file as File & { webkitRelativePath?: string }).webkitRelativePath
+    ?.trim()
+    .replaceAll("\\", "/");
+  if (relativePath) fd.set("relative_path", relativePath);
   return unwrapApi(api.post<ApiEnvelope<{ image_id: string; task_id: string }>>(`/datasets/${datasetId}/images`, fd));
 }
 
@@ -346,4 +350,8 @@ export async function ensureDatasetForProject(
   const existing = await findDatasetByProjectId(projectId);
   if (existing) return existing;
   return createDataset(projectName, undefined, Number(projectId));
+}
+
+export async function deleteDataset(datasetId: string): Promise<{ id: string; deleted: boolean; images_deleted: number; files_deleted: number }> {
+  return unwrapApi(api.delete<ApiEnvelope<{ id: string; deleted: boolean; images_deleted: number; files_deleted: number }>>(`/datasets/${datasetId}`));
 }

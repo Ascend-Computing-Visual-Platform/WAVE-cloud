@@ -15,13 +15,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -30,22 +23,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { InputField } from "@/components/ui/input";
 import { ScrollAreaX } from "@/components/ui/scroll-area";
-import { SectionHeader } from "@/components/ui/section-header";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   deleteProjectVersion,
+  exportVersion,
   getVersionImages,
   renameProjectVersion,
 } from "@/api/versions";
 import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
-import type { ProjectVersionItem, VersionImageItem } from "@/types/api";
+import { downloadJsonFile } from "@/lib/uiFeedback";
+import { cardClass, iconFrameClass, sectionTitleClass } from "@/lib/m3Classes";
+import type { ProjectVersionItem, VersionImageItem, JobItem } from "@/types/api";
 import { getAugmentationConfig, augSummaryText } from "./augmentationTypes";
 import type { AugmentationStep } from "./augmentationTypes";
 import { getPreprocessingConfig, preprocessingSummary } from "./preprocessingTypes";
 import type { PreprocessingStep } from "./preprocessingTypes";
 import { SplitStatCards } from "./SplitDisplay";
+import { TrainingProgressSection } from "./TrainingProgressSection";
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -85,6 +80,8 @@ export function VersionDetailView({
   trainHref,
   onRenamed,
   onDeleted,
+  trainingJob,
+  onTrainingJobChanged,
 }: {
   version: ProjectVersionItem;
   projectSlug: string;
@@ -94,6 +91,8 @@ export function VersionDetailView({
   trainHref: string;
   onRenamed: (updated: ProjectVersionItem) => void;
   onDeleted: () => void;
+  trainingJob?: JobItem | null;
+  onTrainingJobChanged?: (job: JobItem) => void;
 }) {
   const { t } = useTranslation("projects");
   const [images, setImages] = useState<VersionImageItem[]>([]);
@@ -164,66 +163,95 @@ export function VersionDetailView({
     }
   }
 
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const data = await exportVersion(workspaceSlug, projectSlug, version.id);
+      downloadJsonFile(data, `version-${version.version_num}-export.json`);
+      toast.success("版本导出已下载");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "导出版本失败"));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const ppSteps = parsePreprocessingSteps(version.preprocessing);
   const augSteps = parseAugmentationSteps(version.augmentation);
 
   return (
     <>
-      <Card padding={false} className="overflow-hidden">
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-4 p-5">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <Badge variant="default" className="font-mono">v{version.version_num}</Badge>
-              <CardTitle className="truncate text-xl">{version.name}</CardTitle>
+      <div className="flex flex-col gap-6">
+        {/* ── 版本标题卡 ── */}
+        <div className={cardClass}>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={iconFrameClass("accent", "md")}>
+                <i className="far fa-code-branch text-base" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Badge variant="default" className="font-mono">v{version.version_num}</Badge>
+                  <h2 className="truncate text-xl font-semibold text-foreground">{version.name}</h2>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {formatDate(version.created_at)}
+                  {version.created_by_name ? (
+                    <span className="ml-2 inline-flex items-center gap-1">
+                      <i className="fas fa-circle-user text-xs" aria-hidden />
+                      {version.created_by_name}
+                    </span>
+                  ) : null}
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {formatDate(version.created_at)}
-              {version.created_by_name ? (
-                <span className="ml-2 inline-flex items-center gap-1">
-                  <i className="fas fa-circle-user text-xs" aria-hidden />
-                  {version.created_by_name}
-                </span>
-              ) : null}
-            </p>
-          </div>
-          <CardFooter className="m-0 flex w-auto flex-wrap gap-2 p-0">
-            <Button variant="secondary" size="toolbar" className="gap-1.5" asChild>
-              <a href={`/api/workspaces/${workspaceSlug}/projects/${projectSlug}/versions/${version.id}/export`}>
-                <i className="far fa-download" aria-hidden />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="toolbar" className="gap-1.5" disabled={exporting} onClick={() => void handleExport()}>
+                <i className={exporting ? "far fa-spinner fa-spin" : "far fa-download"} aria-hidden />
                 <span>
-                  {t("versionDetail.download")}
+                  {exporting ? t("versionDetail.downloading") : t("versionDetail.download")}
                   <span className="hidden lg:inline"> {t("versionDetail.dataset")}</span>
                 </span>
-              </a>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="toolbar" className="justify-center">
-                  {t("versionDetail.edit")}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuItem
-                  onClick={() => {
-                    setNewName(version.name);
-                    setRenameOpen(true);
-                  }}
-                >
-                  <i className="far fa-pen" aria-hidden />
-                  {t("versionDetail.rename")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-                  <i className="far fa-trash" aria-hidden />
-                  {t("versionDetail.deleteVersion")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </CardFooter>
-        </CardHeader>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="toolbar" className="justify-center">
+                    {t("versionDetail.edit")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setNewName(version.name);
+                      setRenameOpen(true);
+                    }}
+                  >
+                    <i className="far fa-pen" aria-hidden />
+                    {t("versionDetail.rename")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+                    <i className="far fa-trash" aria-hidden />
+                    {t("versionDetail.deleteVersion")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </div>
 
-        <CardContent className="flex flex-col gap-0 p-0">
-          <div className="p-8">
+        {/* ── 训练状态 / 空态 ── */}
+        {trainingJob ? (
+          <TrainingProgressSection
+            job={trainingJob}
+            projectSlug={projectSlug}
+            versionId={version.id}
+            onJobChanged={onTrainingJobChanged}
+          />
+        ) : (
+          <div className={cardClass}>
             <EmptyState
               title={t("versionDetail.noModels")}
               description={t("versionDetail.noModelsDesc")}
@@ -241,39 +269,39 @@ export function VersionDetailView({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <i className="far fa-book-open-alt text-muted-foreground" aria-hidden />
+                      <i className="far fa-book-open text-muted-foreground" aria-hidden />
                       {t("versionDetail.howToUploadWeights")}
                     </a>
                   </Button>
                 </div>
               }
             />
+            <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
+              <Link to={imagesHref}>
+                {t("versionDetail.viewAllImages")}
+                <i className="far fa-arrow-right" aria-hidden />
+              </Link>
+            </Button>
           </div>
+        )}
 
-          <Separator />
-
-          <div className="space-y-4 p-6">
-            <div className="flex items-center justify-between gap-3">
-              <SectionHeader
-                title={
-                  <>
-                    <span className="text-xl font-medium">{version.image_count}</span>{" "}
-                    <span className="text-base font-normal">{t("versionDetail.imageCount", { count: version.image_count })}</span>
-                  </>
-                }
-              />
-              <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
-                <Link to={imagesHref}>
-                  {t("versionDetail.viewAllImages")}
-                  <i className="far fa-arrow-right" aria-hidden />
-                </Link>
-              </Button>
-            </div>
+        {/* ── 图片 ── */}
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className={sectionTitleClass}>{t("versionDetail.imageCount", { count: version.image_count })}</h2>
+            <Button variant="ghost" size="xs" className="gap-1.5 text-xs" asChild>
+              <Link to={imagesHref}>
+                {t("versionDetail.viewAllImages")}
+                <i className="far fa-arrow-right" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+          <div className={cardClass}>
             <ScrollAreaX>
-              <div className="flex gap-2 pb-2">
+              <div className="flex gap-3 pb-1">
                 {imagesLoading ? (
                   Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="size-20 shrink-0 rounded-md" />
+                    <Skeleton key={i} className="size-24 shrink-0 rounded-lg" />
                   ))
                 ) : images.length === 0 ? (
                   <p className="py-2 text-sm text-muted-foreground">{t("versionDetail.noImages")}</p>
@@ -282,7 +310,7 @@ export function VersionDetailView({
                     <Link
                       key={img.id}
                       to={`${datasetHref}/${img.id}`}
-                      className="block size-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted"
+                      className="block size-24 shrink-0 overflow-hidden rounded-lg border border-white/[0.06] bg-[var(--surface-container-high)]"
                     >
                       {img.preview_url ? (
                         <img
@@ -302,61 +330,70 @@ export function VersionDetailView({
               </div>
             </ScrollAreaX>
           </div>
+        </section>
 
-          <Separator />
-
-          <div className="space-y-4 p-6">
-            <SectionHeader title={t("versionDetail.splitTitle")} />
+        {/* ── 划分 ── */}
+        <section className="flex flex-col gap-3">
+          <h2 className={sectionTitleClass}>{t("versionDetail.splitTitle")}</h2>
+          <div className={cardClass}>
             <SplitStatCards
               trainCount={version.train_count}
               validCount={version.valid_count}
               testCount={version.test_count}
             />
           </div>
+        </section>
 
-          <Separator />
-
-          <div className="space-y-3 p-6">
-            <SectionHeader title={t("versionDetail.preprocessing")} />
+        {/* ── 预处理 ── */}
+        <section className="flex flex-col gap-3">
+          <h2 className={sectionTitleClass}>{t("versionDetail.preprocessing")}</h2>
+          <div className={cardClass}>
             {ppSteps.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("versionDetail.noPreprocessing")}</p>
             ) : (
-              <dl className="space-y-1 text-sm">
+              <div className="flex flex-col gap-1">
                 {ppSteps.map((step) => {
                   const config = getPreprocessingConfig(step.type);
                   return (
-                    <div key={step.id} className="flex gap-2">
-                      <dt className="font-medium">{config?.label ?? step.type}:</dt>
-                      <dd className="font-mono text-muted-foreground">{preprocessingSummary(step)}</dd>
+                    <div
+                      key={step.id}
+                      className="flex items-center gap-2 rounded-lg bg-[var(--surface-container)] px-3 py-2 text-sm"
+                    >
+                      <span className="font-medium text-foreground">{config?.label ?? step.type}:</span>
+                      <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{preprocessingSummary(step)}</span>
                     </div>
                   );
                 })}
-              </dl>
+              </div>
             )}
           </div>
+        </section>
 
-          <Separator />
-
-          <div className="space-y-3 p-6">
-            <SectionHeader title={t("versionDetail.augmentation")} />
+        {/* ── 数据增强 ── */}
+        <section className="flex flex-col gap-3">
+          <h2 className={sectionTitleClass}>{t("versionDetail.augmentation")}</h2>
+          <div className={cardClass}>
             {augSteps.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("versionDetail.noAugmentation")}</p>
             ) : (
-              <dl className="space-y-1 text-sm">
+              <div className="flex flex-col gap-1">
                 {augSteps.map((step) => {
                   const config = getAugmentationConfig(step.type);
                   return (
-                    <div key={step.id} className="flex gap-2">
-                      <dt className="font-medium">{config?.label ?? step.type}:</dt>
-                      <dd className="font-mono text-muted-foreground">{augSummaryText(step)}</dd>
+                    <div
+                      key={step.id}
+                      className="flex items-center gap-2 rounded-lg bg-[var(--surface-container)] px-3 py-2 text-sm"
+                    >
+                      <span className="font-medium text-foreground">{config?.label ?? step.type}:</span>
+                      <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{augSummaryText(step)}</span>
                     </div>
                   );
                 })}
-              </dl>
+              </div>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </section>
+      </div>
 
       <AlertDialog open={renameOpen} onOpenChange={setRenameOpen}>
         <AlertDialogContent>

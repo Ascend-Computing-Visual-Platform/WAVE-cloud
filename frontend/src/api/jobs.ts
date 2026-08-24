@@ -2,13 +2,16 @@
 import { mockJobs, mockMigrate } from "@/mocks/mockApi";
 import type { ApiEnvelope, JobItem } from "@/types/api";
 
-export async function listJobs(): Promise<JobItem[]> {
+export async function listJobs(params?: {
+  project_id?: number;
+  version_id?: string;
+}): Promise<JobItem[]> {
   if (isMockEnabled()) {
     const res = await mockJobs();
     if (!res.ok) throw new Error(res.error);
     return res.data;
   }
-  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs"));
+  return unwrapApi(api.get<ApiEnvelope<JobItem[]>>("/jobs", { params }));
 }
 
 export async function getJob(jobId: string): Promise<JobItem> {
@@ -20,6 +23,50 @@ export async function getJob(jobId: string): Promise<JobItem> {
     return found;
   }
   return unwrapApi(api.get<ApiEnvelope<JobItem>>(`/jobs/${jobId}`));
+}
+
+export type TrainingAgentStatus = {
+  provider: "local_gpu_agent";
+  configured: boolean;
+  online: boolean;
+  runner_id: string | null;
+  last_seen: string | null;
+  age_seconds: number | null;
+};
+
+export async function getTrainingAgentStatus(): Promise<TrainingAgentStatus> {
+  return unwrapApi(
+    api.get<ApiEnvelope<TrainingAgentStatus>>("/jobs/agent/status"),
+  );
+}
+
+export type TrainingArtifact = {
+  name: string;
+  kind: string;
+  storage_key?: string;
+  size_bytes?: number;
+};
+
+export type TrainingJobResult = {
+  job: JobItem;
+  status: JobItem["status"];
+  test_results: Record<string, unknown>;
+  artifacts: TrainingArtifact[];
+  output_model: {
+    id: string;
+    filename: string;
+    size_bytes: number;
+    wave_project_id?: number | null;
+    created_at?: string | null;
+  } | null;
+  deployment_ready: boolean;
+  deployment_blocker?: string | null;
+};
+
+export async function getJobResult(jobId: string): Promise<TrainingJobResult> {
+  return unwrapApi(
+    api.get<ApiEnvelope<TrainingJobResult>>(`/jobs/${jobId}/result`),
+  );
 }
 
 export async function createJob(body: {
@@ -72,4 +119,76 @@ export async function migrateJob(jobId: string): Promise<void> {
     return;
   }
   await unwrapApi(api.post<ApiEnvelope<{ accepted: true }>>(`/jobs/${jobId}/migrate`, {}));
+}
+
+// ---------------------------------------------------------------------------
+// 任务控制面 / Agent 内部接口（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export type JobControlAction = "pause" | "resume" | "retry" | "cancel";
+
+export async function controlJob(
+  jobId: string,
+  action: JobControlAction,
+): Promise<{ job: JobItem; action: JobControlAction; previous_status: string; control_plane_only: boolean }> {
+  return unwrapApi(api.post(`/jobs/${jobId}/control`, { action }));
+}
+
+export async function stopCloudJob(jobId: string) {
+  return unwrapApi(api.post(`/jobs/${jobId}/stop`));
+}
+
+export async function readRecentJobLogs(jobId: string, limit = 50) {
+  return unwrapApi(api.get(`/jobs/${jobId}/logs`, { params: { limit } }));
+}
+
+export async function listJobCheckpoints(jobId: string) {
+  return unwrapApi(api.get(`/jobs/${jobId}/checkpoints`));
+}
+
+// ---- Agent 内部接口（JOB_AGENT_SECRET 认证，本地执行器调用） ----
+
+export async function agentClaimJob(body: {
+  mode?: string;
+  runner_id?: string | null;
+  provider?: string | null;
+}) {
+  return unwrapApi(api.post("/jobs/agent/claim", body));
+}
+
+export async function agentHeartbeat(body: {
+  runner_id?: string | null;
+  provider?: string | null;
+}) {
+  return unwrapApi(api.post("/jobs/agent/heartbeat", body));
+}
+
+export async function agentDownloadDataset(jobId: string): Promise<Blob> {
+  const res = await api.get<Blob>(`/jobs/${jobId}/agent/dataset`, {
+    responseType: "blob",
+  });
+  return res.data;
+}
+
+export async function agentSyncOutput(jobId: string, finalMetrics?: Record<string, unknown>) {
+  return unwrapApi(api.post(`/jobs/${jobId}/agent/sync-output`, { final_metrics: finalMetrics ?? null }));
+}
+
+export async function agentFinishJob(jobId: string, body: {
+  status: "succeeded" | "failed";
+  runner_id?: string | null;
+  message?: string | null;
+  error?: string | null;
+  metrics?: Record<string, unknown> | null;
+  obs_checkpoint_key?: string | null;
+}) {
+  return unwrapApi(api.post(`/jobs/${jobId}/finish`, body));
+}
+
+export async function agentIngestMetrics(jobId: string, metrics: Record<string, unknown>) {
+  return unwrapApi(api.post(`/jobs/${jobId}/metrics`, metrics));
+}
+
+export async function agentIngestLogs(jobId: string, lines: string[], singleLine?: string) {
+  return unwrapApi(api.post(`/jobs/${jobId}/logs`, { line: singleLine ?? null, lines }));
 }

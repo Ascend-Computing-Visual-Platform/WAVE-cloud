@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { getLabelerName } from "./annotateBoardUtils";
@@ -164,22 +165,11 @@ export function ReassignJobDialog({
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
-        showCloseButton={false}
         aria-describedby={undefined}
         className="m3-reassign-dialog flex w-full flex-col gap-0 p-0 sm:max-w-md"
       >
-        <div className="flex items-center justify-between border-b px-6 py-4">
+        <div className="flex items-center border-b px-6 py-4 pr-12">
           <SheetTitle className="text-lg font-semibold">{t("annotateBoard.reassignDialog.title")}</SheetTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full shadow-none"
-            aria-label={t("annotateBoard.reassignDialog.close")}
-            onClick={() => handleOpenChange(false)}
-          >
-            <i className="fal fa-times" aria-hidden />
-          </Button>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-4">
@@ -211,9 +201,11 @@ export function ReassignJobDialog({
                 />
               ))}
               {filteredLabelers.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">
-                  {t("annotateBoard.reassignDialog.noLabelersFound")}
-                </p>
+                <div className={emptyStateClass}>
+                  <p className="text-sm text-muted-foreground">
+                    {t("annotateBoard.reassignDialog.noLabelersFound")}
+                  </p>
+                </div>
               ) : null}
             </div>
 

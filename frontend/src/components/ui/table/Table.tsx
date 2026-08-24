@@ -3,12 +3,23 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { ScrollAreaX } from "@/components/ui/scroll-area"
 
+/** 标准表格卡片容器 — 对齐 docs/ui.md 卡片配方 */
+function TableContainer({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="table-container"
+      className={cn(
+        "overflow-hidden rounded-xl border border-white/[0.06] bg-[var(--surface-container)] shadow-none",
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <ScrollAreaX
-      data-slot="table-container"
-      className="relative w-full"
-    >
+    <ScrollAreaX data-slot="table-scroll" className="relative w-full">
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
@@ -22,7 +33,10 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b [&_tr]:border-[var(--divider)]", className)}
+      className={cn(
+        "bg-[var(--surface-container-high)] [&_tr]:border-b [&_tr]:border-[var(--divider)]",
+        className,
+      )}
       {...props}
     />
   )
@@ -44,7 +58,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
       data-slot="table-footer"
       className={cn(
         "border-t border-[var(--divider)] bg-muted/50 font-medium [&>tr]:last:border-b-0",
-        className
+        className,
       )}
       {...props}
     />
@@ -57,7 +71,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
       data-slot="table-row"
       className={cn(
         "border-b border-[var(--divider)] transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
-        className
+        className,
       )}
       {...props}
     />
@@ -69,8 +83,8 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
-        className
+        "h-10 px-4 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        className,
       )}
       {...props}
     />
@@ -82,8 +96,8 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
-        className
+        "px-4 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        className,
       )}
       {...props}
     />
@@ -104,6 +118,7 @@ function TableCaption({
 }
 
 export {
+  TableContainer,
   Table,
   TableHeader,
   TableBody,

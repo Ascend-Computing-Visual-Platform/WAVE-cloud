@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="WAVE HarmonyOS 应用隐私政策">
+  <title>WAVE 隐私政策</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f7f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f1edff;
+      --text: #172033;
+      --muted: #5f6675;
+      --primary: #65558f;
+      --border: #d8d5df;
+      --notice: #fff7df;
+      --notice-border: #e8c96a;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 16px/1.75 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-wrap: anywhere;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+    }
+    .header-inner, main, footer {
+      width: min(920px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 64px;
+      gap: 20px;
+    }
+    .brand { color: var(--text); font-weight: 750; text-decoration: none; }
+    .back { color: var(--primary); font-size: 14px; text-decoration: none; }
+    .back:hover, .back:focus-visible { text-decoration: underline; }
+    main {
+      margin-top: 32px;
+      margin-bottom: 32px;
+      padding: clamp(24px, 5vw, 56px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: var(--surface);
+      box-shadow: 0 18px 50px rgb(25 25 40 / 8%);
+    }
+    h1, h2 { color: var(--text); line-height: 1.35; }
+    h1 { margin: 0 0 20px; font-size: clamp(28px, 5vw, 40px); }
+    h2 { margin-top: 36px; font-size: 21px; }
+    p { margin: 12px 0; }
+    .meta, .notice { border-radius: 14px; padding: 16px 18px; }
+    .meta { background: var(--surface-soft); }
+    .notice { margin-top: 18px; border: 1px solid var(--notice-border); background: var(--notice); }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; min-width: 720px; border-collapse: collapse; }
+    th, td { padding: 11px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--surface-soft); }
+    code { color: var(--primary); }
+    footer { padding: 0 0 36px; color: var(--muted); text-align: center; font-size: 13px; }
+    footer a { color: inherit; text-underline-offset: 3px; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111116;
+        --surface: #1b1b22;
+        --surface-soft: #292436;
+        --text: #ece8f2;
+        --muted: #b7b1c0;
+        --primary: #d0bcff;
+        --border: #46424d;
+        --notice: #302a18;
+        --notice-border: #806f35;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="brand" href="/login">WAVE</a>
+      <a class="back" href="/login">返回登录</a>
+    </div>
+  </header>
+
+  <main>
+    <h1>WAVE 隐私政策</h1>
+    <div class="meta">
+      <p>
+        版本：2026-08-14-v4<br>
+        生效日期：2026 年 8 月 14 日<br>
+        个人信息处理者：<strong>陈鹏宇</strong>（个人开发者）<br>
+        协作维护团队：8 名成员组成的非公司制开发团队；团队不是独立法人，个人信息处理责任由个人开发者承担<br>
+        官方网站：<a href="https://wave-acvp-cloud.site">https://wave-acvp-cloud.site</a><br>
+        生产后端：中国大陆华为云<br>
+        对象存储：华为云 OBS，桶名 <code>test-acvp-cloud</code>，区域 <code>cn-east-3</code><br>
+        联系电话：(+86) 18052371699<br>
+        联系/注册地址：江苏省南京市江宁区东南大学九龙湖校区
+      </p>
+    </div>
+    <p class="notice">
+      本政策适用于 <code>com.wavecloud.mobile</code>。当前公开页面用于 WAVE 上线准备；生产服务商清单确认后将同步补充并更新政策版本。
+    </p>
+
+    <h2>一、服务与处理原则</h2>
+    <p>WAVE 是 WAVE-cloud 的移动控制端和摄像头云推理端。我们按照目的明确、最小必要、公开透明和安全保护原则，为登录、项目与任务查看、训练任务控制、图片上传、模型选择、云推理、网络恢复以及账号与数据删除申请处理必要信息。摄像头推理会上传压缩 JPEG 到 WAVE-cloud，不是端侧离线推理。应用当前免费分享使用，不含广告、真实支付或可提现资产。</p>
+
+    <h2>二、个人信息处理清单</h2>
+    <div class="table-wrap" role="region" aria-label="个人信息处理清单" tabindex="0">
+      <table>
+        <thead><tr><th>类别</th><th>内容</th><th>目的与触发</th><th>位置与期限</th></tr></thead>
+        <tbody>
+          <tr><td>账号信息</td><td>用户名、显示名称、可选邮箱和头像地址</td><td>同意后登录、身份展示和权限判断</td><td>服务端在账号存续期间；客户端脱敏摘要在退出、撤回或下次同步覆盖时清除</td></tr>
+          <tr><td>登录凭据</td><td>Access Token</td><td>保持会话</td><td>仅 HarmonyOS Asset Store 和进程内存；退出、鉴权失败或撤回时清除</td></tr>
+          <tr><td>业务数据</td><td>工作区、项目、数据集、模型、任务、指标、有限日志与结果</td><td>主动查看和控制面操作</td><td>服务端在账号或资源存续期间；客户端只存有界脱敏摘要</td></tr>
+          <tr><td>用户图片</td><td>通过系统 Picker 选择的图片和压缩 JPEG</td><td>确认后上传目标数据集</td><td>客户端临时处理；服务端保存至用户删除资源或完成账号删除</td></tr>
+          <tr><td>摄像头画面</td><td>预览和压缩 JPEG 抽帧</td><td>阅读说明、授权并开始云推理</td><td>原始帧不落盘；停止、离页或进入后台时停止上传；推理接口不持久化原始 JPEG</td></tr>
+          <tr><td>模型与结果</td><td>ONNX 元数据、预测框、类别、置信度和耗时</td><td>执行并展示云推理</td><td>客户端仅当前页面；服务端按模型、任务或安全日志规则处理</td></tr>
+          <tr><td>网络信息</td><td>网络状态、请求时间、HTTP 状态和脱敏错误</td><td>连接、超时、离线恢复和故障处理</td><td>客户端不形成长期敏感日志；生产安全日志原则上不超过 180 日</td></tr>
+          <tr><td>隐私选择与删除申请</td><td>政策版本、同意时间、请求编号、状态和必要核验信息</td><td>管理同意、受理删除</td><td>撤回时删除本地同意；删除申请仅按争议和法定期限最小保存</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>密码只用于当前登录请求，不落盘、不写日志。客户端不保存云 Provider 密钥、OBS AK/SK、签名私钥或正式签名密码。</p>
+
+    <h2>三、权限清单</h2>
+    <div class="table-wrap" role="region" aria-label="权限清单" tabindex="0">
+      <table>
+        <thead><tr><th>权限</th><th>用途</th><th>申请与影响</th></tr></thead>
+        <tbody>
+          <tr><td>INTERNET</td><td>访问 WAVE-cloud API</td><td>普通权限；无网络时联网业务不可用</td></tr>
+          <tr><td>GET_NETWORK_INFO</td><td>离线状态和恢复提示</td><td>普通权限；缺少时状态提示可能不准确</td></tr>
+          <tr><td>CAMERA</td><td>后置相机预览和云推理抽帧</td><td>进入功能、阅读用途并主动操作后动态申请；拒绝只影响摄像头云推理</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>应用不申请位置、麦克风、通讯录、通知或广泛相册权限，图片使用系统 Photo Picker。</p>
+
+    <h2>四、同意与撤回</h2>
+    <p>首次启动或政策更新后，用户明确同意前，应用不恢复登录、不同步业务数据、不申请摄像头权限、不上传图片。暂不同意时仍可阅读本政策和用户协议并退出。用户可在“我的 &gt; 网络与隐私”撤回同意；撤回后停止轮询和上传、取消请求并清除 Token、内存会话、本地摘要和同意记录。服务器已有数据需另行提交删除申请。</p>
+
+    <h2>五、本地存储、日志与安全</h2>
+    <p>Token 仅存 HarmonyOS Asset Store 和进程内存。Preferences 仅含同意记录与脱敏有界摘要，不含密码、Token、原始帧、完整任务日志或训练超参数。客户端日志不得记录密码、Token、图片字节、模型文件、完整响应或签名材料。发布版只允许 HTTPS，并采用最小权限、用户范围 API、超时取消、鉴权失败时清理会话、错误脱敏和按需相机授权。</p>
+
+    <h2>六、服务商、共享与跨境</h2>
+    <p>客户端未集成广告、统计、推送、支付或社交 SDK。HarmonyOS Asset Store、Network、Camera、Image 和 Picker Kit 仅用于对应系统能力。WAVE-cloud 的生产对象存储、云计算和身份服务商名称、共享类型、处理地区及隐私政策链接将在生产配置确认后通过本页公开。本版本不得启用未经披露的境外处理或跨境传输；今后如确需跨境，我们将在处理前依法履行义务并更新政策。</p>
+    <p>除用户授权、履行合同所必需或法律允许的情形外，我们不出售个人信息。委托处理时将约定目的、期限、方式、种类和安全措施并监督受托方。</p>
+
+    <h2>七、保存、删除与备份</h2>
+    <p>账号与业务数据按上表保存。删除申请完成后，在线系统中的可删除数据应在承诺期限内删除或匿名化；容灾备份中的数据在最长 90 日轮换期内覆盖，期间隔离并限制访问。法律要求保留的记录按法定期限保存，届满后删除或匿名化。</p>
+
+    <h2>八、用户权利</h2>
+    <p>用户可依法请求查阅、复制、更正、补充、删除，撤回同意、注销账号、限制或拒绝特定处理，并要求解释规则。App 内提供退出、撤回和删除申请。其他请求可拨打 (+86) 18052371699；我们先做最小身份核验，不索要密码或 Token。通常 5 个工作日内确认受理，核验完成后 15 个工作日内完成或说明进度。</p>
+
+    <h2>九、未成年人</h2>
+    <p>应用面向获授权的 AI 开发、科研和教学团队，不专门面向未成年人。未满 14 周岁者不得自行注册或使用。发现未经监护人同意处理相关信息时，我们将停止处理并依法删除。</p>
+
+    <h2>十、更新与联系</h2>
+    <p>处理目的、信息类型、期限、共享、跨境或用户权利发生重大变化时，将在应用内清晰提示并在需要时重新取得同意。旧版本同意不会自动适用新版本。</p>
+    <p>个人信息处理、权利请求、投诉或安全问题，请联系：<strong>陈鹏宇</strong>；电话 (+86) 18052371699；地址 江苏省南京市江宁区东南大学九龙湖校区。请勿提供密码、Token、证书、私钥或云密钥。通常 5 个工作日内确认受理，15 个工作日内答复结果或进度。</p>
+  </main>
+
+  <footer>
+    <div>WAVE · 隐私政策 · 2026-08-14-v4</div>
+    <div><a href="https://beian.miit.gov.cn" target="_blank" rel="noopener noreferrer">湘ICP备2026034689号</a></div>
+  </footer>
+</body>
+</html>

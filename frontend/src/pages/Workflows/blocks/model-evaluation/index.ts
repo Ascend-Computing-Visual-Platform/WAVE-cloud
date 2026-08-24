@@ -96,7 +96,7 @@ const MODEL_EVALUATION_SCHEMAS: Record<string, StepSchema> = {
         ],
       },
     ],
-    outputs: [{ name: "report", label: "report", icon: "far fa-file-chart-column" }],
+    outputs: [{ name: "report", label: "report", icon: "far fa-chart-line" }],
     defaultInputs: { model_id: "", analysis_type: "fp_fn" },
   },
   "wave/model_comparison@v1": {

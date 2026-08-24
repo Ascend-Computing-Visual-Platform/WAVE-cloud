@@ -1,12 +1,18 @@
 import type { JobItem } from "@/types/api";
 
 export type TaskType = "classify" | "detect" | "track" | "segment";
-export type DatasetFormat = "imagefolder" | "yolo" | "coco" | "coco-seg" | "mot";
+export type DatasetFormat =
+  | "imagefolder"
+  | "mask-pairs"
+  | "yolo"
+  | "coco"
+  | "coco-seg"
+  | "mot";
 export type ComputeProviderName =
   | "local_docker"
+  | "local_gpu_agent"
   | "ssh_gpu"
-  | "huawei_modelarts"
-  | "aliyun_pai";
+  | "huawei_modelarts";
 export type ComputeMarketProvider = "autodl" | "huawei_cloud" | "aliyun_cloud";
 export type ComputeChip =
   | "RTX 3080"
@@ -14,7 +20,13 @@ export type ComputeChip =
   | "RTX 4080"
   | "RTX 4090"
   | "RTX 5090"
-  | "RTX 5090D";
+  | "RTX 5090D"
+  | "H800"
+  | "RTX PRO 6000"
+  | "RTX 4090D"
+  | "Ascend 910B"
+  | "Ascend 910B2"
+  | "Ascend 310P";
 export type ExportFormat = "torchscript" | "onnx" | "tensorrt" | "ascend_om";
 
 export type TaskModel = {
@@ -138,6 +150,8 @@ export type PipelineJobCreateResult = {
   pipeline: PipelinePreview;
   dry_run: DryRunCommand;
   warnings: string[];
+  remote_job_id?: string | null;
+  accelerator?: string | null;
 };
 
 export type ComputeSku = {
@@ -190,6 +204,29 @@ export type BillingAccount = {
   mock: boolean;
 };
 
+export type AutoDLWalletBalance = {
+  currency: string;
+  cash_balance_milli_cny: number;
+  voucher_balance_milli_cny: number;
+  available_milli_cny: number;
+  accumulate_milli_cny: number;
+  source: "autodl";
+  recharge_url: string;
+};
+
+export type HuaweiWalletBalance = {
+  currency: string;
+  cash_balance_milli_cny: number;
+  bonus_balance_milli_cny: number;
+  deposit_balance_milli_cny: number;
+  credit_limit_milli_cny: number;
+  debt_milli_cny: number;
+  available_milli_cny: number;
+  source: "huawei_bss";
+  billing_url: string;
+  recharge_url: string;
+};
+
 export type ComputeSession = {
   id: string;
   provider: ComputeMarketProvider;
@@ -217,11 +254,22 @@ export type ComputeProviderReadiness = {
   missing: string[];
   docs_url: string;
   next_steps: string[];
+  execution_enabled: boolean;
+  ready_for_training: boolean;
 };
 
 export type ComputeProviderStatus = {
   mode: "simulation" | "live";
   live_execution_enabled: boolean;
+  autodl_real_create_enabled: boolean;
+  autodl_project_training_enabled: boolean;
+  modelarts_project_training_enabled: boolean;
+  aliyun_project_training_enabled: boolean;
+  job_sync: {
+    strategy: "embedded" | "external";
+    embedded_enabled: boolean;
+    external_worker_required: boolean;
+  };
   providers: Record<ComputeMarketProvider, ComputeProviderReadiness>;
 };
 
@@ -240,6 +288,27 @@ export type YoloDatasetCheck = {
   data_yaml_found: boolean;
   data_yaml_path?: string | null;
   splits: YoloSplitCheck[];
+  errors: string[];
+  warnings: string[];
+};
+
+export type DatasetSplitCheck = {
+  name: string;
+  image_dir?: string | null;
+  image_count: number;
+  class_count: number;
+  classes: string[];
+};
+
+export type DatasetStructureCheck = {
+  valid: boolean;
+  task_type: TaskType;
+  format: DatasetFormat;
+  root: string;
+  image_count: number;
+  class_count: number;
+  classes: string[];
+  splits: DatasetSplitCheck[];
   errors: string[];
   warnings: string[];
 };

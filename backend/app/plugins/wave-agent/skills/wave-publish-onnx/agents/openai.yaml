@@ -1,0 +1,4 @@
+interface:
+  display_name: "WAVE Publish ONNX"
+  short_description: "Publish an ONNX model through an approval proposal"
+  default_prompt: "Use $wave-publish-onnx to prepare a safe ONNX deployment."

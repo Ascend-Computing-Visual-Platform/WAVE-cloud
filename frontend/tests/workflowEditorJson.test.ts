@@ -2,6 +2,7 @@ import type { Edge, Node } from "@xyflow/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   EMPTY_ID,
+  GHOST_NODE_ID,
   INPUT_ID,
   OUTPUT_ID,
   specToFlow,
@@ -81,6 +82,28 @@ describe("workflowEditorJson", () => {
       targetHandle: "in",
     });
     expect(doc.metadata?.ui?.groups).toEqual([]);
+  });
+
+  it("workflowToEditorDocument excludes a temporary connection ghost", () => {
+    const { nodes } = specToFlow(validDoc);
+    const ghost: Node<RFNodeData> = {
+      id: GHOST_NODE_ID,
+      type: "connectionGhost",
+      position: { x: 100, y: 200 },
+      data: { label: "", blockType: "connectionGhost" },
+    };
+    const doc = workflowToEditorDocument(
+      validDoc,
+      [...nodes, ghost],
+      [{
+        id: "ghost-edge",
+        source: INPUT_ID,
+        target: GHOST_NODE_ID,
+      }],
+    );
+
+    expect(doc.metadata?.ui?.nodes?.[GHOST_NODE_ID]).toBeUndefined();
+    expect(doc.metadata?.ui?.edges).toEqual([]);
   });
 
   it("applyWorkflowEditorDocument without metadata uses specToFlow defaults", () => {

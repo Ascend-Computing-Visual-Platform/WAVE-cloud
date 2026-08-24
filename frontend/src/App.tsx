@@ -1,10 +1,18 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
 import { AuthCallbackPage } from "@/pages/auth/AuthCallback";
 import { LoginPage } from "@/pages/auth/Login";
+import { PrivacyConsentGate } from "@/components/privacy/PrivacyConsentGate";
 
 const CopilotPage = lazy(async () => {
   const m = await import("@/pages/Copilot/index");
@@ -50,6 +58,18 @@ const ProjectTrainPage = lazy(async () => {
   const m = await import("@/pages/Projects/train/ProjectTrainPage");
   return { default: m.ProjectTrainPage };
 });
+const ProjectTestPage = lazy(async () => {
+  const m = await import("@/pages/Projects/test/ProjectTestPage");
+  return { default: m.ProjectTestPage };
+});
+const ProjectDeployPage = lazy(async () => {
+  const m = await import("@/pages/Projects/deploy/ProjectDeployPage");
+  return { default: m.ProjectDeployPage };
+});
+const ProjectModelsPage = lazy(async () => {
+  const m = await import("@/pages/Projects/models/ProjectModelsPage");
+  return { default: m.ProjectModelsPage };
+});
 const WorkspaceSettingsPage = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/index");
   return { default: m.WorkspaceSettingsPage };
@@ -94,6 +114,14 @@ const WorkspaceAuditLogsTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/WorkspaceAuditLogsTab");
   return { default: m.WorkspaceAuditLogsTab };
 });
+const WorkspaceLogsTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceLogsTab");
+  return { default: m.WorkspaceLogsTab };
+});
+const WorkspaceStorageTab = lazy(async () => {
+  const m = await import("@/pages/WorkspaceSettings/WorkspaceStorageTab");
+  return { default: m.WorkspaceStorageTab };
+});
 const WorkspaceDatasourcesTab = lazy(async () => {
   const m = await import("@/pages/WorkspaceSettings/WorkspaceDatasourcesTab");
   return { default: m.WorkspaceDatasourcesTab };
@@ -130,23 +158,26 @@ const WorkflowEditorPage = lazy(async () => {
   const m = await import("@/pages/Workflows");
   return { default: m.WorkflowEditorPage };
 });
-const VisionEventsPage = lazy(async () => {
-  const m = await import("@/pages/VisionEvents/index");
-  return { default: m.VisionEventsPage };
-});
 
 function RouteFallback() {
+  const { t } = useTranslation("common");
   return (
     <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
-      加载中…
+      {t("loading")}
     </div>
   );
+}
+
+function CopilotCompatibilityRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/agent${location.search}`} replace />;
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <PrivacyConsentGate>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -172,18 +203,19 @@ export default function App() {
                 <Route path="versions" element={<ProjectVersionsPage />} />
                 <Route path="train" element={<ProjectTrainPage />} />
                 <Route path="analytics" element={<ProjectAnalyticsPage />} />
+                <Route path="test" element={<ProjectTestPage />} />
+                <Route path="deploy" element={<ProjectDeployPage />} />
+                <Route path="models" element={<ProjectModelsPage />} />
               </Route>
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
               <Route path="deploy" element={<DeployPage />} />
-              <Route path="vision-events" element={<VisionEventsPage />} />
-              <Route path="vision-events/:useCaseId" element={<VisionEventsPage />} />
-              <Route path="universe" element={<UniversePage />} />
+             <Route path="universe" element={<UniversePage />} />
               <Route path="universe/:id" element={<UniverseDetailPage />} />
               <Route path="join/:token" element={<JoinWorkspacePage />} />
+              <Route path="workspace-settings/account" element={<AccountLoginTab />} />
               <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
-                <Route index element={<Navigate to="account" replace />} />
-                <Route path="account" element={<AccountLoginTab />} />
+                <Route index element={<Navigate to="members" replace />} />
                 <Route path="members" element={<WorkspaceMembersTab />} />
                 <Route path="teams" element={<WorkspaceTeamsTab />} />
                 <Route path="teams/:teamSlug" element={<TeamDetailPage />} />
@@ -192,16 +224,20 @@ export default function App() {
                 <Route path="plan" element={<WorkspacePlanBillingTab />} />
                 <Route path="usage" element={<WorkspaceUsageTab />} />
                 <Route path="audit-logs" element={<WorkspaceAuditLogsTab />} />
+                <Route path="logs" element={<WorkspaceLogsTab />} />
+                <Route path="storage" element={<WorkspaceStorageTab />} />
                 <Route path="api" element={<WorkspaceApiKeysTab />} />
                 <Route path="datasources" element={<WorkspaceDatasourcesTab />} />
               </Route>
               <Route path="models" element={<ModelsPage />} />
               <Route path="marketplace" element={<MarketplacePage />} />
-              <Route path="copilot" element={<CopilotPage />} />
+              <Route path="agent" element={<CopilotPage />} />
+              <Route path="copilot" element={<CopilotCompatibilityRedirect />} />
             </Route>
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </Suspense>
+        </PrivacyConsentGate>
       </BrowserRouter>
     </ErrorBoundary>
   );

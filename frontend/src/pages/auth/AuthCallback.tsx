@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  githubExchangeCode,
-  huaweiConsumerExchangeCode,
+  exchangeOAuthGrant,
   huaweiExchangeCode,
   persistUserSession,
-  wechatExchangeCode,
+  type LoginResult,
+  verifyAndConsumeOAuthFlow,
 } from "@/api/auth";
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -14,20 +14,6 @@ const PROVIDER_LABELS: Record<string, string> = {
   wechat: "微信",
   "huawei-consumer": "华为账号",
 };
-
-function getExchangeFn(provider: string) {
-  switch (provider) {
-    case "github":
-      return githubExchangeCode;
-    case "wechat":
-      return wechatExchangeCode;
-    case "huawei-consumer":
-      return huaweiConsumerExchangeCode;
-    case "huawei":
-    default:
-      return huaweiExchangeCode;
-  }
-}
 
 export function AuthCallbackPage() {
   const [params] = useSearchParams();
@@ -38,6 +24,8 @@ export function AuthCallbackPage() {
 
   useEffect(() => {
     const code = params.get("code");
+    const grant = params.get("grant");
+    const flow = params.get("flow");
     const err = params.get("error");
     let cancelled = false;
     async function run() {
@@ -45,13 +33,21 @@ export function AuthCallbackPage() {
         setMsg(`登录失败：${err}`);
         return;
       }
-      if (!code) {
-        setMsg("缺少授权 code，请从登录页重新发起。");
-        return;
-      }
       try {
-        const exchangeFn = getExchangeFn(provider);
-        const res = await exchangeFn(code);
+        let res: LoginResult;
+        if (grant && flow) {
+          if (!verifyAndConsumeOAuthFlow(flow, provider)) {
+            setMsg("登录状态不匹配或已经过期，请从登录页重新发起。");
+            return;
+          }
+          res = await exchangeOAuthGrant(grant, flow);
+        } else if (provider === "huawei" && code) {
+          // Enterprise Huawei IAM OIDC remains a separate configured flow.
+          res = await huaweiExchangeCode(code);
+        } else {
+          setMsg("缺少安全登录票据，请从登录页重新发起。");
+          return;
+        }
         if (cancelled) return;
         persistUserSession(res, provider);
         void navigate("/home", { replace: true });
@@ -66,10 +62,10 @@ export function AuthCallbackPage() {
   }, [navigate, params, provider]);
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-center bg-zinc-950 p-6 text-zinc-200">
+    <div className="flex min-h-full flex-col items-center justify-center bg-background p-6 text-foreground">
       <p className="text-sm">{msg}</p>
-      <p className="mt-4 max-w-md text-center text-xs text-zinc-500">
-        开发环境可在后端开启 <code className="text-zinc-300">HUAWEI_IAM_DEMO</code>，或使用登录页的「IAM 演示登录」跳过 OIDC。
+      <p className="mt-4 max-w-md text-center text-xs text-muted-foreground">
+        开发环境可在后端开启 <code className="text-foreground">HUAWEI_IAM_DEMO</code>，或使用登录页的「IAM 演示登录」跳过 OIDC。
       </p>
     </div>
   );

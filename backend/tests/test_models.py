@@ -5,6 +5,10 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db_models import Project, User, Workspace
 
 
 def test_list_models_empty(client: TestClient, auth_headers: dict[str, str]) -> None:
@@ -64,6 +68,60 @@ def test_list_models_after_upload(
     assert len(models) == 1
     assert models[0]["id"] == model_id
     assert models[0]["filename"] == "model.pt"
+
+
+def test_models_can_be_attributed_and_filtered_by_project(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    db: Session,
+) -> None:
+    user = db.execute(select(User).where(User.username == "testuser")).scalar_one()
+    workspace = db.execute(
+        select(Workspace).where(Workspace.owner_id == user.id)
+    ).scalar_one()
+    first = Project(
+        workspace_id=workspace.id,
+        slug="models-first",
+        name="Models First",
+        visibility="private",
+        created_by=user.id,
+    )
+    second = Project(
+        workspace_id=workspace.id,
+        slug="models-second",
+        name="Models Second",
+        visibility="private",
+        created_by=user.id,
+    )
+    db.add_all([first, second])
+    db.commit()
+
+    uploaded = client.post(
+        "/api/models/upload",
+        headers=auth_headers,
+        data={"wave_project_id": str(first.id)},
+        files={
+            "file": (
+                "project-model.onnx",
+                BytesIO(b"project model"),
+                "application/octet-stream",
+            )
+        },
+    )
+    assert uploaded.status_code == 200
+    model = uploaded.json()["data"]
+    assert model["wave_project_id"] == first.id
+
+    first_models = client.get(
+        f"/api/models/?project_id={first.id}",
+        headers=auth_headers,
+    ).json()["data"]
+    second_models = client.get(
+        f"/api/models/?project_id={second.id}",
+        headers=auth_headers,
+    ).json()["data"]
+    assert [item["id"] for item in first_models] == [model["id"]]
+    assert second_models == []
 
 
 def test_presign_model_download(

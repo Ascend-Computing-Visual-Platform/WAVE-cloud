@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 
@@ -75,3 +76,34 @@ def new_storage_key(prefix: str, filename: str) -> str:
     safe = "".join(c for c in filename if c.isalnum() or c in "._-")[:200] or "file"
     uid = uuid.uuid4().hex[:12]
     return f"{prefix}/{uid}_{safe}"
+
+
+def new_folder_storage_key(prefix: str, relative_path: str) -> tuple[str, str]:
+    normalized = relative_path.strip().replace("\\", "/")
+    if (
+        not normalized
+        or normalized.startswith("/")
+        or re.match(r"^[A-Za-z]:/", normalized)
+        or any(ord(char) < 32 for char in normalized)
+    ):
+        raise ValueError("invalid relative path")
+    parts = normalized.split("/")
+    if any(not part or part in {".", ".."} for part in parts):
+        raise ValueError("invalid relative path")
+
+    safe_parts: list[str] = []
+    for part in parts:
+        safe = "".join(c for c in part if c.isalnum() or c in "._-").strip("._-")
+        if not safe:
+            raise ValueError("invalid relative path")
+        safe_parts.append(safe[:200])
+
+    uid = uuid.uuid4().hex[:12]
+    filename = safe_parts[-1]
+    return f"{prefix}/{uid}/{'/'.join(safe_parts)}", filename
+
+
+def storage_path_segment(value: str, fallback: str = "project") -> str:
+    safe = "".join(c for c in value.strip() if c.isalnum() or c in "._-")
+    safe = safe.strip("._-")
+    return safe[:200] or fallback

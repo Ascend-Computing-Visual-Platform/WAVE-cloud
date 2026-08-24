@@ -58,7 +58,8 @@
     "colProject": "项目",
     "colEdited": "最近编辑",
     "colDetails": "详情",
-    "emptyWorkspaceHint": "上传数据、标注标签，并训练视觉模型。也可在资源库中浏览已有图片。"
+    "emptyWorkspaceHint": "上传数据、标注标签，并训练视觉模型。也可在资源库中浏览已有图片。",
+    "subtitle": "浏览所有工作区的项目"
   },
   "assetLibrary": {
     "searchPlaceholder": "搜索图片",
@@ -129,10 +130,10 @@
       "classes": "类别与标签",
       "train": "训练",
       "models": "模型",
-      "nas": "NAS",
       "test": "测试",
       "deploy": "部署"
-    }
+    },
+    "openSidebar": "展开侧边栏"
   },
   "menu": {
     "copyProjectId": "复制项目 ID",
@@ -375,7 +376,14 @@
       "edit": "编辑",
       "save": "保存说明",
       "empty": "分配此任务时未添加具体说明"
-    }
+    },
+    "batch": "{{count}} 个批次",
+    "job": "{{count}} 个任务",
+    "imageCount": "{{count}} 张图片",
+    "annotatedCount": "已标注 {{count}} 张",
+    "unannotatedCount": "未标注 {{count}} 张",
+    "unassignedImages": "{{count}} 张未分配图片",
+    "labelWord": "个标签"
   },
   "teamPanel": {
     "title": "将图像分配给团队成员",
@@ -488,7 +496,8 @@
       "previewOriginal": "{{label}} - 原始",
       "previewProcessed": "{{label}} - 处理后",
       "randomSamplePreview": "随机采样 {{percent}}%"
-    }
+    },
+    "imageCount": "{{count}} 张图片"
   },
   "datasetPage": {
     "title": "数据集",
@@ -526,7 +535,8 @@
     "previousPage": "上一页",
     "nextPage": "下一页",
     "pageOf": "共 {{total}} 张",
-    "previewDialog": "预览 {{name}}"
+    "previewDialog": "预览 {{name}}",
+    "selectedCount": "已选 {{count}} 项"
   },
   "template": {
     "gallery": "模板库",
@@ -590,9 +600,9 @@
   "templateDataPanel": {
     "expand": "展开 Data Input / Output",
     "collapse": "折叠面板",
-    "dataInput": "Data Input",
-    "dataOutput": "Data Output",
-    "panelTitle": "Data Input / Output"
+    "dataInput": "数据输入",
+    "dataOutput": "数据输出",
+    "panelTitle": "数据输入 / 输出"
   },
   "templateCopilot": {
     "dialogAria": "WAVE Copilot 行内对话框",
@@ -656,7 +666,8 @@
     "jumbo": "特大",
     "tall": "竖版",
     "wide": "横版",
-    "square": "方形"
+    "square": "方形",
+    "loadFailed": "加载分析数据失败"
   },
   "versionDetail": {
     "renamed": "版本已重命名",
@@ -689,7 +700,47 @@
     "deleteDialogTitle": "删除版本",
     "deleteDialogDesc": "确定删除此版本？此操作无法撤销。",
     "deleting": "删除中...",
-    "delete": "删除"
+    "delete": "删除",
+    "training": {
+      "modelsOnVersion": "{{count}} 个模型在此版本上",
+      "statusLabel": "状态:",
+      "allModels": "全部 {{count}}",
+      "sortNewest": "最新",
+      "model": "模型",
+      "updated": "更新时间",
+      "metrics": "指标",
+      "trainingTitle": "训练中",
+      "cancelTraining": "取消训练",
+      "earlyStop": "提前停止",
+      "viewTraining": "查看训练",
+      "viewModel": "查看模型",
+      "trainedModel": "已训练模型",
+      "modelUrl": "模型 URL:",
+      "updatedOn": "更新时间:",
+      "checkpoint": "检查点:",
+      "modelType": "模型类型:",
+      "validSet": "验证集",
+      "external": "外部",
+      "trainingProgress": "训练进度",
+      "remaining": "剩余...",
+      "minutes": "分钟",
+      "map50": "mAP@50",
+      "precision": "精确率",
+      "recall": "召回率",
+      "f1": "F1",
+      "boxLoss": "边界框损失",
+      "classLoss": "分类损失",
+      "objectLoss": "目标损失",
+      "trainingGraph": "训练曲线",
+      "evaluationTitle": "模型评估",
+      "evaluationDesc": "升级以解锁全套高级功能，深入理解并提升模型表现。",
+      "evaluationUpgrade": "升级以解锁",
+      "metricsExplorer": "指标浏览器",
+      "improvementRecommendations": "改进建议",
+      "confusionMatrix": "混淆矩阵",
+      "moreFeatures": "+ 更多"
+    },
+    "downloading": "下载中…"
   },
   "assetLibrarySplitLabels": {
     "train": "训练集",
@@ -753,6 +804,68 @@
     "sortAlpha": "按字母",
     "sortCount": "按数量"
   },
+  "models": {
+    "title": "模型",
+    "emptyTitle": "暂无模型",
+    "emptyDescription": "训练完成后，模型将显示在这里。前往训练页面开始训练。",
+    "goToTrain": "前往训练",
+    "unknownSize": "未知大小",
+    "trainCompleted": "训练完成",
+    "downloading": "下载中...",
+    "download": "下载",
+    "test": "测试"
+  },
+  "test": {
+    "title": "测试",
+    "emptyTitle": "暂无已训练模型",
+    "emptyDescription": "训练完成后可在此页面测试和部署模型。请先前往训练页面训练一个模型。",
+    "goToTrain": "前往训练",
+    "selectModel": "选择模型",
+    "loadingModels": "加载中...",
+    "selectTrainedModel": "选择已训练的模型...",
+    "imageCount": "{{count}} 张图片",
+    "model": "模型",
+    "cloudTraining": "云端训练",
+    "localTraining": "本地训练",
+    "type": "类型",
+    "metrics": "指标",
+    "mAP50": "mAP@50",
+    "precision": "精确率",
+    "recall": "召回率",
+    "testSamples": "测试样本",
+    "webcamWIP": "摄像头预览功能开发中",
+    "localDeviceWIP": "本地设备推理功能开发中",
+    "webcam": "摄像头",
+    "localDevice": "本地设备",
+    "viewTestSet": "查看测试集 →",
+    "readyToTest": "准备测试",
+    "readyToTestHint": "上传图片、粘贴 URL 或使用摄像头来测试模型效果",
+    "chooseFile": "选择文件",
+    "pasteImageUrl": "粘贴图片 URL...",
+    "load": "加载",
+    "objectCount": "{{count}} 个对象",
+    "visualizationParams": "可视化参数",
+    "confidenceThreshold": "置信度阈值",
+    "opacity": "不透明度",
+    "labelDisplay": "标签显示",
+    "showConfidence": "显示置信度",
+    "showLabels": "显示标签",
+    "boxesOnly": "仅边框",
+    "hideDetections": "隐藏检测",
+    "showGroundTruth": "显示真值标注",
+    "output": "输出"
+  },
+  "deploy": {
+    "title": "部署",
+    "description": "部署 {{name}} 为 API、边缘设备或批量推理。",
+    "deployApi": "部署 API",
+    "deployEdge": "导出模型",
+    "deployBatch": "启动批量推理",
+    "deployApiDesc": "获取可用于生产环境的推理端点。",
+    "deployEdgeDesc": "导出模型以在边缘设备（Jetson, Raspberry Pi 等）运行。",
+    "deployBatchDesc": "对大量图像进行批量推理。",
+    "comingSoon": "部署功能开发中"
+  },
   "settings": {
     "collaboratorsTitle": "协作者管理",
     "collaboratorsDesc": "项目协作者管理功能即将接入完整 API，届时可在此邀请成员并管理权限。",
@@ -760,5 +873,11 @@
     "dangerZoneDesc": "归档或删除项目「{{project}}」。此操作需要管理员权限，且不可撤销。",
     "archiveProject": "归档项目",
     "deleteProject": "删除项目"
+  },
+  "charts": {
+    "heatmapAria": "标注分布热力图",
+    "noAnnotationData": "暂无标注数据",
+    "noSizeData": "暂无尺寸数据",
+    "scatterAria": "标注分布散点图"
   }
 }

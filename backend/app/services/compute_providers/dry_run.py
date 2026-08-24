@@ -10,9 +10,9 @@ from app.services.compute_providers.base import ComputeProvider
 def build_dry_run_command(task_spec: TaskSpec) -> DryRunCommand:
     providers: dict[str, ComputeProvider] = {
         "local_docker": LocalDockerProvider(),
+        "local_gpu_agent": LocalGpuAgentProvider(),
         "ssh_gpu": SSHGpuProvider(),
         "huawei_modelarts": HuaweiModelArtsProvider(),
-        "aliyun_pai": AliyunPAIProvider(),
     }
     return providers[task_spec.compute.provider].dry_run(task_spec)
 
@@ -29,8 +29,9 @@ class LocalDockerProvider(ComputeProvider):
         )
         script_command = (
             "powershell -ExecutionPolicy Bypass -File scripts/run-local-gpu-train.ps1 "
+            f"-Task {_quote(task_spec.task_type)} "
             f"-DatasetPath {_quote(dataset_path)} "
-            f"-Model {_quote(_normalize_local_model(task_spec.model.name or 'yolo11n.yaml'))} "
+            f"-Model {_quote(_local_model(task_spec))} "
             f"-Epochs {task_spec.train.epochs} "
             f"-ImgSz {task_spec.train.imgsz} "
             f"-Batch {_quote(str(task_spec.train.batch))} "
@@ -61,6 +62,35 @@ class LocalDockerProvider(ComputeProvider):
                 "dry-run 只生成命令，不会启动训练",
                 "scripts/run-local-gpu-train.ps1 会构建训练镜像并在本地 GPU 上运行",
                 "真实运行前需人工确认 GPU、数据集路径和 artifacts 挂载目录",
+            ],
+        )
+
+
+class LocalGpuAgentProvider(ComputeProvider):
+    name = "local_gpu_agent"
+
+    def dry_run(self, task_spec: TaskSpec) -> DryRunCommand:
+        dataset_ref = task_spec.dataset.version_id or task_spec.dataset.id
+        dataset_kind = (
+            "ImageFolder" if task_spec.dataset.format == "imagefolder" else "YOLO"
+        )
+        command = "python tools/wave_train.py " + _train_args(
+            task_spec,
+            dataset_path="<agent-materialized-dataset>",
+            output_path="backend/data/trainings/<job-id>",
+        )
+        return DryRunCommand(
+            provider=self.name,
+            command=command,
+            commands=[
+                "Training Agent 通过 /api/jobs/agent/claim 领取 queued 本地任务",
+                f"Training Agent 将项目数据集 {dataset_ref} 准备为 {dataset_kind} 后执行上述命令",
+            ],
+            working_directory="仓库根目录",
+            safety_notes=[
+                "dry-run 只展示 Training Agent 将执行的真实训练命令",
+                "任务创建后由已认证且在线的本机 GPU Agent 唯一领取",
+                "项目标注会在服务端物化，不使用示例数据或 coco8 回退",
             ],
         )
 
@@ -134,39 +164,6 @@ class HuaweiModelArtsProvider(ComputeProvider):
         )
 
 
-class AliyunPAIProvider(ComputeProvider):
-    name = "aliyun_pai"
-
-    def dry_run(self, task_spec: TaskSpec) -> DryRunCommand:
-        payload = _cloud_payload(task_spec)
-        payload.update(
-            {
-                "provider": "aliyun_pai",
-                "required_credentials": [
-                    "PAI workspace_id",
-                    "OSS dataset/checkpoint paths",
-                    "RAM role or profile reference",
-                ],
-            }
-        )
-        return DryRunCommand(
-            provider=self.name,
-            command="aliyun pai CreateJob --body file://payload.json",
-            commands=["aliyun pai CreateJob --body file://payload.json"],
-            required_profile_fields=[
-                "workspace_id",
-                "region",
-                "oss_bucket",
-                "role_arn",
-            ],
-            safety_notes=[
-                "第一版仅生成提交参数，不调用 PAI DLC API",
-                "AccessKey/Secret 只允许通过 profile 引用，不写入日志",
-            ],
-            submit_payload_preview=payload,
-        )
-
-
 def _train_args(task_spec: TaskSpec, *, dataset_path: str, output_path: str) -> str:
     compression_flags: list[str] = []
     if task_spec.compression.distill.enabled:
@@ -195,7 +192,7 @@ def _train_args(task_spec: TaskSpec, *, dataset_path: str, output_path: str) -> 
         "--task",
         task_spec.task_type,
         "--model",
-        task_spec.model.name or "",
+        task_spec.model.checkpoint or task_spec.model.name or "",
         "--data",
         dataset_path,
         "--output",
@@ -262,14 +259,20 @@ def _cloud_payload(task_spec: TaskSpec) -> dict:
 
 def _normalize_local_model(model: str) -> str:
     aliases = {
-        "yolo26": "yolo11n.yaml",
-        "yolov26": "yolo11n.yaml",
-        "yolov11": "yolo11n.yaml",
-        "yolo11": "yolo11n.yaml",
-        "yolov8": "yolov8n.yaml",
-        "yolo8": "yolov8n.yaml",
+        "yolo26": "yolo26n.pt",
+        "yolov26": "yolo26n.pt",
+        "yolov11": "yolo11n.pt",
+        "yolo11": "yolo11n.pt",
+        "yolov8": "yolov8n.pt",
+        "yolo8": "yolov8n.pt",
     }
     return aliases.get(model.lower(), model)
+
+
+def _local_model(task_spec: TaskSpec) -> str:
+    return task_spec.model.checkpoint or _normalize_local_model(
+        task_spec.model.name or "yolo11n.pt"
+    )
 
 
 def _quote(path: str) -> str:

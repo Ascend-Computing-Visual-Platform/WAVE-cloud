@@ -1,9 +1,13 @@
-export const settingsPageClass = "w-full p-6 pb-10 md:px-8";
-export const sectionClass = "flex flex-col gap-3";
+import { cardClass } from "@/lib/m3Classes";
+
+export const settingsPageClass = "w-full px-6 pt-1 pb-10 md:px-8";
+export const sectionClass = "flex flex-col mb-10";
 export const sectionTitleClass =
-  "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+  "text-base font-semibold text-foreground mb-3";
+/** 内容区块卡片（单层；内容区不要再嵌同类卡片，避免 card-in-card） */
+export const settingsCardClass = cardClass;
 export const settingsRowClass =
-  "flex flex-wrap items-center gap-4 rounded-lg bg-[var(--surface-container)] p-4";
+  "flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none";
 export const settingsRowTitleClass = "text-[0.9375rem] font-semibold text-foreground";
 export const settingsRowDescClass = "mt-1 text-sm leading-normal text-muted-foreground";
 

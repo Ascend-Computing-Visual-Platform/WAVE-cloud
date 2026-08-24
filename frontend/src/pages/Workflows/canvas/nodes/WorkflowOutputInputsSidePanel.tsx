@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 import { setWorkflowOutputRefDragData } from "../workflowInputRefDrag";
 import {
   sidePanelInputChipClass,
@@ -49,9 +50,11 @@ export function WorkflowOutputInputsSidePanel({
               />
             ))}
             {sections.length === 0 ? (
-              <p className="py-4 text-center text-[11px] text-muted-foreground dark:text-muted-foreground">
-                {t("noInputRefs")}
-              </p>
+              <div className={emptyStateClass}>
+                <p className="text-[11px] text-muted-foreground dark:text-muted-foreground">
+                  {t("noInputRefs")}
+                </p>
+              </div>
             ) : null}
           </div>
         </div>

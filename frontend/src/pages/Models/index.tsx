@@ -1,23 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { listModels, presignModelDownload, uploadModelFile } from "@/api/models";
+import { Rocket, Trash2 } from "lucide-react";
+import { deleteModel, listModels, presignModelDownload, uploadModelFile } from "@/api/models";
+import { listDeploymentServices, type DeploymentCredential, type DeploymentService } from "@/api/deploy";
 import type { ModelFileItem } from "@/types/api";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { ScrollAreaFill } from "@/components/ui/scroll-area";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { PageContainer, PageHeader } from "@/components/ui/layout";
+import { type LineTabItem } from "@/components/ui/line-tabs";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 import { OPEN_SOURCE_MODELS } from "./openSourceCatalog";
 import { OpenSourceModelsSection } from "./OpenSourceModelsSection";
 import { MyModelsEmptyState } from "./MyModelsEmptyState";
+import {
+  DeploymentCredentialsDialog,
+  PublishDeploymentDialog,
+} from "./DeploymentDialogs";
+import { DeploymentServicesPanel } from "./DeploymentServicesPanel";
+import { DeployCloudPanel } from "./DeployCloudPanel";
 
 type TabId = "myModels" | "openSource" | "monitoring";
 
@@ -51,6 +63,101 @@ async function copyText(text: string) {
   }
 }
 
+/* ── Model Card ── */
+function ModelCard({
+  item,
+  onDownload,
+  onDeploy,
+  onDelete,
+}: {
+  item: ModelFileItem;
+  onDownload: (id: string) => void;
+  onDeploy: (item: ModelFileItem) => void;
+  onDelete: (item: ModelFileItem) => void;
+}) {
+  const { t } = useTranslation("models");
+  const { t: tc } = useTranslation("common");
+  const { date } = formatDate(item.created_at);
+
+  return (
+    <article
+      className="group flex flex-col rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none transition-colors hover:border-white/[0.12]"
+    >
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <i className="far fa-bolt text-base" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-semibold text-foreground">{item.filename}</h3>
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="flex-none font-mono">ID:</span>
+            <span className="max-w-[180px] overflow-hidden text-ellipsis whitespace-nowrap">
+              {item.id}
+            </span>
+            <button
+              type="button"
+              className="flex size-4 flex-none items-center justify-center rounded text-[9px] transition-colors hover:text-foreground"
+              aria-label={tc("copy")}
+              title={tc("copy")}
+              onClick={(e) => {
+                e.stopPropagation();
+                void copyText(item.id);
+              }}
+            >
+              <i className="fal fa-copy" aria-hidden />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+        <span>{item.size_bytes ? formatBytes(item.size_bytes) : "Custom"}</span>
+        <span>{date}</span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDownload(item.id);
+          }}
+        >
+          <i className="far fa-download mr-1.5 text-xs" aria-hidden />
+          {t("download")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeploy(item);
+          }}
+        >
+          <Rocket className="mr-1.5 size-4" aria-hidden />
+          {t("deploy")}
+        </Button>
+      </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="mt-2 w-full gap-1.5 text-destructive hover:bg-destructive/10"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(item);
+        }}
+      >
+        <Trash2 className="size-3.5" aria-hidden />
+        删除
+      </Button>
+    </article>
+  );
+}
+
 export function ModelsPage() {
   const { t } = useTranslation("models");
   const { t: tc } = useTranslation("common");
@@ -60,10 +167,25 @@ export function ModelsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
+  const [services, setServices] = useState<DeploymentService[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [publishTarget, setPublishTarget] = useState<ModelFileItem | null>(null);
+  const [credential, setCredential] = useState<DeploymentCredential | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ModelFileItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("newest");
+
+  const tabItems: ReadonlyArray<LineTabItem<TabId>> = useMemo(
+    () => [
+      { id: "myModels" as const, label: t("fineTuned"), count: items.length },
+      { id: "openSource" as const, label: t("universe"), count: OPEN_SOURCE_MODELS.length },
+      { id: "monitoring" as const, label: "在线服务", count: services.length },
+    ],
+    [t, items.length, services.length],
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -77,11 +199,23 @@ export function ModelsPage() {
     }
   }, [t]);
 
+  const refreshServices = useCallback(async () => {
+    setServicesLoading(true);
+    try {
+      setServices(await listDeploymentServices());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "加载在线服务失败");
+    } finally {
+      setServicesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     startTransition(() => {
       void refresh();
+      void refreshServices();
     });
-  }, [refresh]);
+  }, [refresh, refreshServices]);
 
   async function handleUpload(file: File) {
     setUploading(true);
@@ -102,6 +236,20 @@ export function ModelsPage() {
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
       setError(e instanceof Error ? e.message : t("downloadLinkFailed"));
+    }
+  }
+
+  async function handleDelete(item: ModelFileItem) {
+    setDeleting(true);
+    try {
+      await deleteModel(item.id);
+      toast.success(`已删除模型「${item.filename}」`);
+      setDeleteTarget(null);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("deleteFailed"));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -132,214 +280,153 @@ export function ModelsPage() {
   }, [items, searchQuery, sortBy]);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-6 md:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("subtitle")}</p>
+    <PageContainer>
+      <PageHeader
+        title={t("title")}
+        description={t("subtitle")}
+        tabs={tabItems}
+        activeTab={tab}
+        onTabChange={(id) => setTab(id as TabId)}
+      />
+
+      {error ? (
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
         </div>
-      </div>
+      ) : null}
 
-      {/* Tabs */}
-      <div className="pt-2">
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: "myModels" as const, label: t("fineTuned"), count: items.length },
-              { id: "openSource" as const, label: t("universe"), count: OPEN_SOURCE_MODELS.length },
-              { id: "monitoring" as const, label: t("monitoring") },
-            ] as { id: TabId; label: string; count?: number }[]
-          ).map((item) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-[var(--surface-container)] text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
-                )}
-              >
-                {item.label}
-                {item.count !== undefined && (
-                  <span className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-                    active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-[var(--surface-container-highest)] text-muted-foreground",
-                  )}>
-                    {item.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {tab === "myModels" ? (
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            disabled={uploading}
+            accept=".pt,.pth,.onnx,.ckpt,.bin,.safetensors"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleUpload(file);
+              e.target.value = "";
+            }}
+          />
 
-      {/* Content */}
-      <ScrollAreaFill className="min-h-0 flex-1">
-        <div className="px-4 pb-8 pt-4 sm:px-6 sm:pb-6 md:px-8 md:pb-8 lg:px-10 lg:pb-10 xl:px-12 xl:pb-12">
-          {error ? (
-            <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-              {error}
-            </div>
-          ) : null}
-
-          {tab === "myModels" ? (
-            <div className="flex flex-col gap-8">
-              {/* Empty state */}
-              {!loading && filtered.length === 0 ? (
-                <MyModelsEmptyState onUpload={triggerUpload} uploading={uploading} />
-              ) : null}
-
-              {/* Hidden file input */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden"
-                disabled={uploading}
-                accept=".pt,.pth,.onnx,.ckpt,.bin,.safetensors"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleUpload(file);
-                  e.target.value = "";
-                }}
-              />
-
-              {/* Filters + Table */}
-              {loading ? (
-                <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
-              ) : filtered.length > 0 ? (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Input
-                      type="search"
-                      placeholder={t("searchModels")}
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      size="sm"
-                      className="w-56"
-                    />
-                    <M3Select
-                      value={sortBy}
-                      onValueChange={setSortBy}
-                      prefix={<span className="text-xs text-muted-foreground">{t("sortBy")}</span>}
-                      triggerClassName="h-8 text-xs"
-                      options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                    />
-                  </div>
-
-                  <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)]">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-0 px-1" />
-                          <TableHead>{t("columns.name")}</TableHead>
-                          <TableHead>{t("columns.updated")}</TableHead>
-                          <TableHead>{t("columns.metrics")}</TableHead>
-                          <TableHead>{t("columns.type")}</TableHead>
-                          <TableHead>{t("columns.version")}</TableHead>
-                          <TableHead className="w-0">{t("columns.license")}</TableHead>
-                          <TableHead className="w-0 whitespace-nowrap" />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filtered.map((item) => {
-                          const { date, time } = formatDate(item.created_at);
-                          return (
-                            <TableRow
-                              key={item.id}
-                              className="group/modelrow cursor-pointer"
-                              onClick={() => void handleDownload(item.id)}
-                            >
-                              <TableCell className="w-8 px-1 py-2">
-                                <div className="flex items-center justify-center">
-                                  <i className="far fa-bolt text-base text-muted-foreground" aria-hidden />
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-3">
-                                <div className="flex items-center gap-1">
-                                  <span className="truncate font-medium text-foreground">{item.filename}</span>
-                                </div>
-                                <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                                  <span className="flex-none font-mono">ID:</span>
-                                  <span className="max-w-[260px] overflow-hidden text-ellipsis whitespace-nowrap">
-                                    {item.id}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="flex size-4 flex-none items-center justify-center rounded text-[9px] transition-colors hover:text-foreground"
-                                    aria-label={tc("copy")}
-                                    title={tc("copy")}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void copyText(item.id);
-                                    }}
-                                  >
-                                    <i className="fal fa-copy" aria-hidden />
-                                  </button>
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-2">
-                                <div className="flex items-center gap-3">
-                                  <div className="flex size-5 flex-none items-center justify-center rounded border border-green-600 text-[10px] text-green-600 dark:border-green-400 dark:text-green-400">
-                                    <i className="fas fa-check fa-fw" aria-hidden />
-                                  </div>
-                                  <div className="flex flex-col">
-                                    <span className="text-xs text-muted-foreground">{date}</span>
-                                    {time ? (
-                                      <span className="text-[11px] text-muted-foreground/70">{time}</span>
-                                    ) : null}
-                                  </div>
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-2">
-                                <span className="text-xs text-muted-foreground">--</span>
-                              </TableCell>
-                              <TableCell className="py-2">
-                                <span className="text-xs text-muted-foreground">
-                                  {item.size_bytes ? formatBytes(item.size_bytes) : "Custom"}
-                                </span>
-                              </TableCell>
-                              <TableCell className="py-2">
-                                <span className="text-xs italic text-muted-foreground">{t("trainedOnDataset")}</span>
-                              </TableCell>
-                              <TableCell className="w-16 py-2" />
-                              <TableCell className="w-0 whitespace-nowrap py-2">
-                                <button
-                                  type="button"
-                                  className="flex size-8 items-center justify-center rounded border border-[var(--outline-variant)] bg-card text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted hover:text-foreground"
-                                  aria-label={t("deploy")}
-                                  title={t("deploy")}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toast.info(tc("comingSoonDescription"));
-                                  }}
-                                >
-                                  <i className="far fa-rocket-launch" aria-hidden />
-                                </button>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          ) : tab === "openSource" ? (
-            <OpenSourceModelsSection showHeading={false} />
+          {loading ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">{tc("loading")}</p>
+          ) : filtered.length === 0 && !searchQuery.trim() ? (
+            <MyModelsEmptyState onUpload={triggerUpload} uploading={uploading} />
           ) : (
-            <div className="flex flex-col items-center gap-4 py-20">
-              <i className="far fa-chart-line text-4xl text-muted-foreground" aria-hidden />
-              <p className="text-sm text-muted-foreground">{tc("comingSoonDescription")}</p>
-            </div>
+            <section>
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-base font-semibold text-foreground">{t("fineTuned")}</h2>
+                <span className="text-xs text-muted-foreground">{filtered.length} models</span>
+              </div>
+
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <Input
+                  type="search"
+                  placeholder={t("searchModels")}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  size="sm"
+                  className="w-56"
+                />
+                <div className="flex items-center gap-2">
+                  <M3Select
+                    value={sortBy}
+                    onValueChange={setSortBy}
+                    prefix={<span className="text-xs text-muted-foreground">{t("sortBy")}</span>}
+                    triggerClassName="h-8 text-xs"
+                    options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploading}
+                    onClick={triggerUpload}
+                  >
+                    <i className="far fa-upload mr-1.5 text-xs" aria-hidden />
+                    {uploading ? t("uploading") : t("uploadWeights")}
+                  </Button>
+                </div>
+              </div>
+
+              {filtered.length === 0 ? (
+                <div className={emptyStateClass}>
+                  <span className={iconFrameClass("accent", "lg")}>
+                    <i className="far fa-search text-xl text-primary/60" aria-hidden />
+                  </span>
+                  <p className="text-sm font-medium text-foreground">{t("openSource.noMatch")}</p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {filtered.map((item) => (
+                    <ModelCard
+                      key={item.id}
+                      item={item}
+                      onDownload={(id) => { void handleDownload(id); }}
+                      onDeploy={setPublishTarget}
+                      onDelete={setDeleteTarget}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
           )}
-        </div>
-      </ScrollAreaFill>
-    </div>
+        </>
+      ) : tab === "openSource" ? (
+        <OpenSourceModelsSection showHeading={false} />
+      ) : (
+        <>
+          <DeploymentServicesPanel
+            services={services}
+            loading={servicesLoading}
+            onRefresh={refreshServices}
+            onCredential={setCredential}
+          />
+          <div className="mt-6">
+            <DeployCloudPanel />
+          </div>
+        </>
+      )}
+      <PublishDeploymentDialog
+        key={publishTarget?.id ?? "closed"}
+        model={publishTarget}
+        onOpenChange={(open) => { if (!open) setPublishTarget(null); }}
+        onCreated={(created) => {
+          setCredential(created);
+          void refreshServices();
+          setTab("monitoring");
+        }}
+      />
+      <DeploymentCredentialsDialog
+        credential={credential}
+        onOpenChange={(open) => { if (!open) setCredential(null); }}
+      />
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除模型</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除模型「{deleteTarget?.filename ?? ""}」吗？此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) void handleDelete(deleteTarget);
+              }}
+            >
+              {deleting ? "正在删除…" : "删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </PageContainer>
   );
 }

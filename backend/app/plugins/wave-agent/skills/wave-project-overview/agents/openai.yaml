@@ -1,0 +1,4 @@
+interface:
+  display_name: "WAVE Project Overview"
+  short_description: "Summarize a WAVE vision project and next steps"
+  default_prompt: "Use $wave-project-overview to summarize my current WAVE project."

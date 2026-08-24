@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
-import { saveAnnotations } from "@/api/datasets";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
@@ -22,7 +21,6 @@ import {
 import {
   getBatchImages,
   getImageAnnotations,
-  labelStudioResultsToAnnotationPayload,
   recordDatasetJobFromSave,
   saveImageAnnotations,
   type ProjectImage,
@@ -40,8 +38,6 @@ const DEFAULT_TEMPLATE = `<View>
     <Label value="Boeing" background="red"/>
   </PolygonLabels>
 </View>`;
-
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 type TopTab = "gallery" | "builder";
 
@@ -145,13 +141,12 @@ function BatchImageNavigator({
 }
 
 export type AnnotationSubmitConfig = {
-  onSubmit: () => Promise<void>;
+  onSubmit: () => void;
   /** 当前图像有未保存修改 */
   hasUnsaved: boolean;
   /** 批次内任意图像有未保存修改（控制保存按钮可点击与离开确认） */
   hasAnyUnsaved: boolean;
   saveDisabled: boolean;
-  saving: boolean;
 };
 
 export function ProjectTemplateTopControls({
@@ -165,9 +160,7 @@ export function ProjectTemplateTopControls({
 }) {
   const { t } = useTranslation("projects");
   const topTabs = useTopTabs();
-  const canSave = Boolean(
-    annotationSubmit?.hasAnyUnsaved && !annotationSubmit.saveDisabled && !annotationSubmit.saving,
-  );
+  const canSave = Boolean(annotationSubmit?.hasAnyUnsaved && !annotationSubmit.saveDisabled);
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -182,7 +175,7 @@ export function ProjectTemplateTopControls({
           size="toolbar"
           className="gap-2"
           disabled={!canSave}
-          onClick={() => { void annotationSubmit.onSubmit(); }}
+          onClick={annotationSubmit.onSubmit}
         >
           <i className="far fa-check text-xs" aria-hidden />
           {t("template.saveAnnotations")}
@@ -198,17 +191,15 @@ export function ProjectTemplateBuilder({
   topTab,
   batchId,
   onSubmitConfigChange,
-  onCurrentImageChange,
 }: {
   workspaceSlug?: string;
   projectSlug?: string;
   topTab: TopTab;
   batchId?: string;
   onSubmitConfigChange?: (config: AnnotationSubmitConfig | null) => void;
-  onCurrentImageChange?: (imageId: string | undefined) => void;
 }) {
   const { t } = useTranslation("projects");
-  const dataset = useProjectDataset(projectSlug);
+  useProjectDataset(projectSlug);
 
   const [templateXml, setTemplateXml] = useState(DEFAULT_TEMPLATE);
   const [taskDataJson, setTaskDataJson] = useState(DEFAULT_TASK_DATA_JSON);
@@ -217,8 +208,6 @@ export function ProjectTemplateBuilder({
   >(() => buildInitialWorkingAnnotations(projectSlug, batchId));
   const [dataPanelCollapsed, setDataPanelCollapsed] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
-  const [imageSizesById, setImageSizesById] = useState<Record<string, { w: number; h: number }>>({});
-  const [saving, setSaving] = useState(false);
 
   const batchImages = useMemo(
     () => (batchId && projectSlug ? getBatchImages(projectSlug, batchId) : []),
@@ -259,13 +248,9 @@ export function ProjectTemplateBuilder({
     setImageIndex(index);
   }, []);
 
-  const handleSubmitAnnotations = useCallback(async () => {
+  const handleSubmitAnnotations = useCallback(() => {
     if (!projectSlug || !useUploadImages) {
       toast.error(t("template.noImageToSave"));
-      return;
-    }
-    if (!dataset.datasetId) {
-      toast.error("数据集尚未加载完成，请稍后重试");
       return;
     }
 
@@ -283,11 +268,9 @@ export function ProjectTemplateBuilder({
       return;
     }
 
-    const dirtyImages: Array<{
-      image: ProjectImage;
-      results: LabelStudioPolygonResult[];
-      imageSize: { w: number; h: number };
-    }> = [];
+    let savedImageCount = 0;
+    let savedPolygonCount = 0;
+    const savedChanges: { imageId: string; polygonCount: number }[] = [];
 
     for (const img of batchImages) {
       const working = mergedWorking[img.id] ?? getImageAnnotations(projectSlug, img.id);
@@ -298,42 +281,15 @@ export function ProjectTemplateBuilder({
         toast.error(`${img.name}: ${imgParseError}`);
         return;
       }
-      const imageSize = imageSizesById[img.id];
-      if (!imageSize || imageSize.w <= 0 || imageSize.h <= 0) {
-        toast.error(`${img.name}: 图片尺寸尚未加载完成`);
-        return;
-      }
-      dirtyImages.push({ image: img, results: working, imageSize });
+
+      saveImageAnnotations(projectSlug, img.id, working);
+      savedImageCount += 1;
+      savedPolygonCount += working.length;
+      savedChanges.push({ imageId: img.id, polygonCount: working.length });
     }
 
-    if (dirtyImages.length === 0) {
+    if (savedImageCount === 0) {
       toast.info(t("template.noChangesToSave"));
-      return;
-    }
-
-    setSaving(true);
-    const outcomes = await Promise.allSettled(
-      dirtyImages.map(async ({ image, results, imageSize }) => {
-        const payload = labelStudioResultsToAnnotationPayload(image.id, results, imageSize);
-        await saveAnnotations(dataset.datasetId!, payload);
-        return { image, results };
-      }),
-    );
-
-    const savedChanges: { imageId: string; polygonCount: number }[] = [];
-    let savedPolygonCount = 0;
-    for (const outcome of outcomes) {
-      if (outcome.status !== "fulfilled") continue;
-      const { image, results } = outcome.value;
-      saveImageAnnotations(projectSlug, image.id, results, { persisted: true });
-      savedChanges.push({ imageId: image.id, polygonCount: results.length });
-      savedPolygonCount += results.length;
-    }
-
-    setSaving(false);
-
-    if (savedChanges.length === 0) {
-      toast.error("标注保存失败，请重试");
       return;
     }
 
@@ -345,29 +301,23 @@ export function ProjectTemplateBuilder({
     toast.success(
       savedPolygonCount > 0
         ? t("template.saveSuccessWithPolygons", {
-            imageCount: savedChanges.length,
+            imageCount: savedImageCount,
             polygonCount: savedPolygonCount,
           })
-        : t("template.saveSuccessNoPolygons", { imageCount: savedChanges.length }),
+        : t("template.saveSuccessNoPolygons", { imageCount: savedImageCount }),
     );
-    const failedCount = outcomes.length - savedChanges.length;
-    if (failedCount > 0) {
-      toast.error(`${failedCount} 张图片保存失败，未成功的修改仍保留在编辑器中`);
-    }
   }, [
     annotationOutputJson,
     batchImages,
     batchId,
     currentBatchImage,
-    dataset.datasetId,
-    imageSizesById,
     projectSlug,
     t,
     useUploadImages,
     workingByImageId,
   ]);
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
     if (!onSubmitConfigChange) return;
     if (!useUploadImages || !currentBatchImage) {
       onSubmitConfigChange(null);
@@ -378,7 +328,6 @@ export function ProjectTemplateBuilder({
       hasUnsaved: isCurrentDirty,
       hasAnyUnsaved,
       saveDisabled: Boolean(getAnnotationResultsParseError(annotationOutputJson)),
-      saving,
     });
     return () => onSubmitConfigChange(null);
   }, [
@@ -388,26 +337,13 @@ export function ProjectTemplateBuilder({
     hasAnyUnsaved,
     isCurrentDirty,
     onSubmitConfigChange,
-    saving,
     useUploadImages,
   ]);
-
-  useIsomorphicLayoutEffect(() => {
-    onCurrentImageChange?.(currentBatchImage?.id);
-  }, [currentBatchImage?.id, onCurrentImageChange]);
 
   const handleAnnotationsChange = useCallback(
     (results: LabelStudioPolygonResult[]) => {
       if (!currentBatchImage) return;
       setWorkingByImageId((prev) => ({ ...prev, [currentBatchImage.id]: results }));
-    },
-    [currentBatchImage],
-  );
-
-  const handleImageSizeChange = useCallback(
-    (size: { w: number; h: number }) => {
-      if (!currentBatchImage || size.w <= 0 || size.h <= 0) return;
-      setImageSizesById((prev) => ({ ...prev, [currentBatchImage.id]: size }));
     },
     [currentBatchImage],
   );
@@ -453,7 +389,7 @@ export function ProjectTemplateBuilder({
           aria-hidden={topTab !== "gallery"}
         >
           <div className={pe.iconFrame}>
-            <i className="far fa-grid-2" aria-hidden />
+            <i className="far fa-table-cells" aria-hidden />
           </div>
           <p className="text-base font-medium text-foreground">{t("template.galleryComingSoon")}</p>
           <p className="max-w-md text-sm text-muted-foreground">
@@ -498,7 +434,6 @@ export function ProjectTemplateBuilder({
                   onAddLabel={handleAddLabel}
                   annotationResults={annotationResults}
                   onAnnotationsChange={handleAnnotationsChange}
-                  onImageSizeChange={handleImageSizeChange}
                 />
               </div>
 
@@ -508,7 +443,6 @@ export function ProjectTemplateBuilder({
                   dataPanelCollapsed ? "h-full" : "xl:min-h-full",
                 )}
               >
-                <p className="px-3 pt-2 text-xs text-muted-foreground">模板 XML 辅助（不处理标注任务）</p>
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
                   <ProjectTemplateCodeEditor
                     value={templateXml}

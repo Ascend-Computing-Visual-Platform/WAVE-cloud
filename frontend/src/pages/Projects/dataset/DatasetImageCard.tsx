@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ProjectImage } from "../shared/projectDatasetStore";
 import { DatasetAnnotationThumb } from "./DatasetAnnotationThumb";
 
@@ -39,49 +39,7 @@ export const DatasetImageCard = memo(function DatasetImageCard({
           if (e.key === "Enter" || e.key === " ") onPreview();
         }}
       >
-        <button
-          type="button"
-          title={t("datasetPage.searchSimilar")}
-          className="m3-dataset-similar-btn absolute left-4 top-4 z-30 flex size-6 cursor-pointer items-center justify-center rounded-md bg-[var(--surface-container)] text-foreground transition hover:bg-[var(--state-hover)]"
-          onClick={(e) => {
-            e.stopPropagation();
-            toast.info(`${t("datasetPage.searchSimilar")} - 正在查找与 "${image.name}" 相似的图片...`);
-          }}
-        >
-          <i className="fas fa-search text-xs" aria-hidden />
-        </button>
-
         <div className="m3-dataset-image-thumb">
-          <div className="m3-dataset-checkbox-btn absolute -right-0.5 -top-0.5 z-30">
-            <label className="flex cursor-pointer items-center" aria-label={t("datasetPage.selectImage", { name: image.name })}>
-              <span
-                className={cn(
-                  "group relative flex size-6 items-center justify-center overflow-hidden rounded-md bg-[var(--surface-container)] shadow-sm transition hover:bg-[var(--state-hover)]",
-                  selected && "border-primary bg-primary/10",
-                )}
-              >
-                <i
-                  className={cn(
-                    "far fa-check pointer-events-none text-xs",
-                    selected ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
-                  )}
-                  aria-hidden
-                />
-                <input
-                  type="checkbox"
-                  className="absolute inset-0 m-0 size-6 cursor-pointer opacity-0"
-                  checked={selected}
-                  aria-checked={selected}
-                  onChange={(e) => {
-                    e.stopPropagation();
-                    onToggleSelect();
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </span>
-            </label>
-          </div>
-
           <DatasetAnnotationThumb
             src={image.previewUrl}
             annotationData={annotationData}
@@ -96,6 +54,15 @@ export const DatasetImageCard = memo(function DatasetImageCard({
               <span className="m3-dataset-train-badge-label">{t("datasetPage.trainBadge")}</span>
             </div>
           ) : null}
+        </div>
+
+        <div className="absolute right-2 top-2 z-10">
+          <Checkbox
+            checked={selected}
+            onClick={(event) => event.stopPropagation()}
+            onCheckedChange={() => onToggleSelect()}
+            aria-label={t("datasetPage.selectImage", { name: image.name })}
+          />
         </div>
 
         <p

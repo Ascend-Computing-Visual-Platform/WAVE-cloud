@@ -1,57 +1,131 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Edge, Node } from "@xyflow/react";
 import { useWorkflowStore } from "@/stores/workflowStore";
 import type { RFNodeData } from "@/types/workflow";
+import type { WorkflowSpec } from "@/types/workspace";
 
-export type FlowSnapshot = { nodes: Node<RFNodeData>[]; edges: Edge[] };
+export type FlowSnapshot = {
+  workflow: WorkflowSpec;
+  nodes: Node<RFNodeData>[];
+  edges: Edge[];
+};
+
+export function cloneFlowSnapshot(
+  workflow: WorkflowSpec,
+  nodes: Node<RFNodeData>[],
+  edges: Edge[],
+): FlowSnapshot {
+  return {
+    workflow: JSON.parse(JSON.stringify(workflow)) as WorkflowSpec,
+    nodes: nodes.map((node) => ({
+      ...node,
+      position: { ...node.position },
+      data: { ...node.data },
+    })),
+    edges: edges.map((edge) => ({ ...edge })),
+  };
+}
+
+function snapshotsMatch(a: FlowSnapshot, b: FlowSnapshot): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 export function useWorkflowCanvasHistory(
-  _nodes: Node<RFNodeData>[],
-  _edges: Edge[],
   syncFromFlow: (nodes: Node<RFNodeData>[], edges: Edge[]) => void,
 ) {
   const [past, setPast] = useState<FlowSnapshot[]>([]);
   const [future, setFuture] = useState<FlowSnapshot[]>([]);
+  const pastRef = useRef<FlowSnapshot[]>([]);
+  const futureRef = useRef<FlowSnapshot[]>([]);
+
+  const updatePast = useCallback((next: FlowSnapshot[]) => {
+    pastRef.current = next;
+    setPast(next);
+  }, []);
+
+  const updateFuture = useCallback((next: FlowSnapshot[]) => {
+    futureRef.current = next;
+    setFuture(next);
+  }, []);
 
   const commitFlow = useCallback(
-    (nextNodes: Node<RFNodeData>[], nextEdges: Edge[]) => {
-      const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
-      setPast((p) => [...p.slice(-49), { nodes: curNodes, edges: curEdges }]);
-      setFuture([]);
+    (
+      nextNodes: Node<RFNodeData>[],
+      nextEdges: Edge[],
+      previous?: FlowSnapshot,
+    ) => {
+      const {
+        workflow,
+        nodes: curNodes,
+        edges: curEdges,
+      } = useWorkflowStore.getState();
+      const before =
+        previous ?? cloneFlowSnapshot(workflow, curNodes, curEdges);
+      const after = cloneFlowSnapshot(workflow, nextNodes, nextEdges);
+      if (snapshotsMatch(before, after)) return false;
+
+      updatePast([...pastRef.current.slice(-49), before]);
+      updateFuture([]);
       syncFromFlow(nextNodes, nextEdges);
+      return true;
     },
-    [syncFromFlow],
+    [syncFromFlow, updateFuture, updatePast],
   );
 
   const restoreFlow = useCallback(
     (snap: FlowSnapshot) => {
-      syncFromFlow(snap.nodes, snap.edges);
+      const restored = cloneFlowSnapshot(
+        snap.workflow,
+        snap.nodes,
+        snap.edges,
+      );
+      useWorkflowStore.setState({
+        workflow: restored.workflow,
+        nodes: restored.nodes,
+        edges: restored.edges,
+      });
     },
-    [syncFromFlow],
+    [],
   );
 
   const undo = useCallback(() => {
-    if (!past.length) return;
-    const prev = past[past.length - 1];
-    const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
-    setPast((p) => p.slice(0, -1));
-    setFuture((f) => [{ nodes: curNodes, edges: curEdges }, ...f]);
-    restoreFlow(prev!);
-  }, [past, restoreFlow]);
+    const currentPast = pastRef.current;
+    if (!currentPast.length) return;
+    const prev = currentPast[currentPast.length - 1]!;
+    const {
+      workflow,
+      nodes: curNodes,
+      edges: curEdges,
+    } = useWorkflowStore.getState();
+    updatePast(currentPast.slice(0, -1));
+    updateFuture([
+      cloneFlowSnapshot(workflow, curNodes, curEdges),
+      ...futureRef.current,
+    ]);
+    restoreFlow(prev);
+  }, [restoreFlow, updateFuture, updatePast]);
 
   const redo = useCallback(() => {
-    if (!future.length) return;
-    const next = future[0];
-    const { nodes: curNodes, edges: curEdges } = useWorkflowStore.getState();
-    setFuture((f) => f.slice(1));
-    setPast((p) => [...p, { nodes: curNodes, edges: curEdges }]);
-    restoreFlow(next!);
-  }, [future, restoreFlow]);
+    const currentFuture = futureRef.current;
+    if (!currentFuture.length) return;
+    const next = currentFuture[0]!;
+    const {
+      workflow,
+      nodes: curNodes,
+      edges: curEdges,
+    } = useWorkflowStore.getState();
+    updateFuture(currentFuture.slice(1));
+    updatePast([
+      ...pastRef.current.slice(-49),
+      cloneFlowSnapshot(workflow, curNodes, curEdges),
+    ]);
+    restoreFlow(next);
+  }, [restoreFlow, updateFuture, updatePast]);
 
   const clearHistory = useCallback(() => {
-    setPast([]);
-    setFuture([]);
-  }, []);
+    updatePast([]);
+    updateFuture([]);
+  }, [updateFuture, updatePast]);
 
   return {
     past,

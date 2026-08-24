@@ -2,42 +2,83 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
-from app.copilot.llm import invoke_llm_prompt, llm_available
-from app.copilot.state import CopilotGraphState
-
-_CHAT_SYSTEM = """你是 WAVE 平台的 AI 助手 Copilot。你可以帮助用户：
-- 配置和管理训练流水线（数据集、模型、训练、压缩、部署）
-- 创建与运行工作流
-- 回答平台使用问题
-
-请用简洁、友好的中文回复。若用户想训练模型，可引导他们说明例如：数据集、epoch 数、是否量化/部署云端。"""
-
-_FALLBACK_REPLY = (
-    "你好！我是 WAVE Copilot，可以帮你配置训练流水线或创建工作流。"
-    "例如：「用最新数据集训 10 epoch 然后迁移云端」，或「创建一个目标检测工作流」。"
+from app.copilot.context import get_run_context
+from app.copilot.llm import (
+    astream_llm_prompt,
+    llm_available,
+    is_balance_error,
+    BALANCE_FALLBACK,
 )
-
-
-def _build_chat_prompt(user_message: str) -> str:
-    return f"{_CHAT_SYSTEM}\n\n用户：{user_message.strip()}\n\n助手："
+from app.copilot.state import CopilotGraphState
 
 
 def chat_agent_node(state: CopilotGraphState) -> dict[str, Any]:
     msg = (state.get("user_message") or "").strip()
-    reply = _FALLBACK_REPLY
 
-    if llm_available() and msg:
-        try:
-            llm_reply = invoke_llm_prompt(_build_chat_prompt(msg))
-            if llm_reply:
-                reply = llm_reply
-        except Exception:
-            pass
+    if not llm_available():
+        return {
+            "status": "failed",
+            "error": "LLM not configured",
+            "events": [{"type": "error", "message": "LLM not configured"}],
+        }
+
+    if not msg:
+        return {
+            "status": "completed",
+            "plan_summary": "",
+            "events": [],
+        }
+
+    ctx = get_run_context()
+    reasoning_parts: list[str] = []
+
+    def _emit(token: str) -> None:
+        if ctx.on_event and callable(ctx.on_event):
+            ctx.on_event({"type": "token", "token": token})
+
+    def _reasoning(token: str) -> None:
+        reasoning_parts.append(token)
+        if ctx.on_event and callable(ctx.on_event):
+            ctx.on_event({"type": "reasoning", "token": token})
+
+    try:
+        reply = asyncio.run(
+            astream_llm_prompt(msg, on_token=_emit, on_reasoning=_reasoning)
+        )
+    except Exception as exc:
+        if is_balance_error(exc):
+            return {
+                "status": "failed",
+                "error": "balance",
+                "plan_summary": BALANCE_FALLBACK,
+                "events": [{"type": "error", "message": BALANCE_FALLBACK}],
+            }
+        return {
+            "status": "failed",
+            "error": str(exc),
+            "events": [{"type": "error", "message": str(exc)}],
+        }
+
+    if not reply:
+        return {
+            "status": "failed",
+            "error": "empty response",
+            "events": [{"type": "error", "message": "empty response"}],
+        }
+
+    reasoning_text = "".join(reasoning_parts).strip() if reasoning_parts else None
 
     return {
         "status": "completed",
         "plan_summary": reply,
-        "events": [{"type": "message", "message": reply}],
+        "events": [
+            {
+                "type": "message",
+                "message": reply,
+                **({"reasoning": reasoning_text} if reasoning_text else {}),
+            }
+        ],
     }

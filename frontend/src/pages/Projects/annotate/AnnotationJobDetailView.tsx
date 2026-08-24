@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import {
   AnnotationJobTimelineSection,
@@ -234,14 +235,16 @@ export function AnnotationJobDetailView({
                 ))}
               </ul>
               {filteredImages.length === 0 ? (
-                <p className={cn(pe.body, "py-12 text-center")}>
-                  {t("annotateBoard.jobDetail.noTabImages", {
+                <EmptyStateHero
+                  icon="far fa-image"
+                  title={t("annotateBoard.jobDetail.noTabImages", {
                     tab:
                       imageTab === "annotated"
                         ? t("annotateBoard.jobDetail.tabAnnotatedShort")
                         : t("annotateBoard.jobDetail.tabUnannotatedShort"),
                   })}
-                </p>
+                  className="py-12"
+                />
               ) : null}
             </ScrollAreaFill>
           </div>

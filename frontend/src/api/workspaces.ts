@@ -1,7 +1,7 @@
 import axios from "axios";
 import { api, apiErrorMessage, isMockEnabled, unwrapApi } from "@/api/client";
 import type { ApiEnvelope } from "@/types/api";
-import type { WorkspaceApiKey, WorkspaceSummary } from "@/types/workspace";
+import type { WorkspaceSummary } from "@/types/workspace";
 
 /** Raw workspace row from `/api/workspaces/` (backend uses `display_name`). */
 type WorkspaceApiRow = {
@@ -11,15 +11,17 @@ type WorkspaceApiRow = {
   name?: string;
   plan?: string;
   member_count?: number;
+  description?: string | null;
 };
 
-function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceSummary {
+function mapWorkspaceSummary(row: WorkspaceApiRow): WorkspaceDetail {
   return {
     id: String(row.id),
     name: row.display_name ?? row.name ?? row.slug,
     slug: row.slug,
     plan: row.plan ?? "Free",
     member_count: row.member_count ?? 0,
+    description: row.description ?? null,
   };
 }
 
@@ -88,10 +90,36 @@ function mockWorkspaces(): Promise<WorkspaceSummary[]> {
   ]);
 }
 
+const WORKSPACE_LIST_CACHE_MS = 5_000;
+let workspaceListCache: { rows: WorkspaceSummary[]; expiresAt: number } | null = null;
+let workspaceListRequest: Promise<WorkspaceSummary[]> | null = null;
+
+export function invalidateWorkspaceListCache(): void {
+  workspaceListCache = null;
+}
+
 export async function listWorkspaces(): Promise<WorkspaceSummary[]> {
   if (isMockEnabled()) return mockWorkspaces();
-  const rows = await unwrapApi(api.get<ApiEnvelope<WorkspaceApiRow[]>>("/workspaces/"));
-  return rows.map(mapWorkspaceSummary);
+  if (workspaceListCache && workspaceListCache.expiresAt > Date.now()) {
+    return workspaceListCache.rows;
+  }
+  if (workspaceListRequest) return workspaceListRequest;
+
+  workspaceListRequest = unwrapApi(
+    api.get<ApiEnvelope<WorkspaceApiRow[]>>("/workspaces/"),
+  )
+    .then((rows) => rows.map(mapWorkspaceSummary))
+    .then((rows) => {
+      workspaceListCache = {
+        rows,
+        expiresAt: Date.now() + WORKSPACE_LIST_CACHE_MS,
+      };
+      return rows;
+    })
+    .finally(() => {
+      workspaceListRequest = null;
+    });
+  return workspaceListRequest;
 }
 
 export async function getWorkspaceUsage(workspaceId: string): Promise<WorkspaceUsage> {
@@ -300,6 +328,26 @@ export async function patchWorkspaceTier(
   );
 }
 
+export type WorkspaceTierConfigUpdate = {
+  copilot_llm_provider?: "external" | "local" | "none";
+  audit_log_enabled?: boolean;
+  audit_log_retention_days?: number;
+  audit_log_immutable?: boolean;
+  obs_sts_enabled?: boolean;
+  obs_sts_token_ttl_seconds?: number;
+  byok_kms_key_id?: string;
+  dedicated_queue_enabled?: boolean;
+};
+
+export async function patchWorkspaceTierConfig(
+  slug: string,
+  config: WorkspaceTierConfigUpdate,
+): Promise<WorkspaceTierSummary> {
+  return unwrapApi(
+    api.patch<ApiEnvelope<WorkspaceTierSummary>>(`/workspaces/${slug}/tier/config`, config),
+  );
+}
+
 export function workspaceInviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
@@ -391,6 +439,7 @@ export async function updateWorkspace(
   const row = await unwrapApi(
     api.put<ApiEnvelope<WorkspaceApiRow & { my_role?: string }>>(`/workspaces/${slug}`, payload),
   );
+  invalidateWorkspaceListCache();
   return {
     id: String(row.id),
     name: row.display_name ?? row.name ?? row.slug,
@@ -414,6 +463,7 @@ export async function createWorkspace(name: string): Promise<WorkspaceSummary> {
   const row = await unwrapApi(
     api.post<ApiEnvelope<WorkspaceApiRow>>("/workspaces/", { display_name: name }),
   );
+  invalidateWorkspaceListCache();
   return mapWorkspaceSummary(row);
 }
 
@@ -428,107 +478,10 @@ export async function deleteWorkspace(slug: string, confirmName: string): Promis
         data: { confirm_name: confirmName },
       }),
     );
+    invalidateWorkspaceListCache();
   } catch (e: unknown) {
     throw new Error(apiErrorMessage(e, "删除工作区失败"), { cause: e });
   }
-}
-
-// ── Workspace API Keys ──
-
-function mockApiKeys(): WorkspaceApiKey[] {
-  return [
-    { id: "k1", name: "Unnamed Key", prefix: "e5kG", access: "full", created_by_name: "Loner459", created_at: "2026-05-15T00:00:00Z" },
-    { id: "k2", name: "Unnamed Key", prefix: "zIfU", access: "full", created_by_name: "Loner459", created_at: "2026-05-20T00:00:00Z" },
-    { id: "k3", name: "Unnamed Key", prefix: "5wpH", access: "full", created_by_name: "Loner459", created_at: "2026-05-22T00:00:00Z" },
-    { id: "k4", name: "Unnamed Key", prefix: "FCOk", access: "full", created_by_name: "Loner459", created_at: "2026-05-24T00:00:00Z" },
-    { id: "k5", name: "Unnamed Key", prefix: "0RxC", access: "full", created_by_name: "Loner459", created_at: "2026-05-25T00:00:00Z" },
-    { id: "k6", name: "Unnamed Key", prefix: "iHNK", access: "full", created_by_name: "Loner459", created_at: "2026-05-25T00:00:00Z" },
-  ];
-}
-
-export async function listWorkspaceApiKeys(workspaceId: string): Promise<WorkspaceApiKey[]> {
-  if (isMockEnabled()) return mockApiKeys();
-  try {
-    const data = await unwrapApi(
-      api.get<ApiEnvelope<{ keys: WorkspaceApiKey[] }>>(`/workspaces/${workspaceId}/api-keys`),
-    );
-    return data.keys ?? [];
-  } catch (e: unknown) {
-    // 404 or endpoint not yet implemented → return empty
-    if (axios.isAxiosError(e) && e.response?.status === 404) return [];
-    throw e;
-  }
-}
-
-export async function createWorkspaceApiKey(
-  workspaceId: string,
-  payload: { name?: string; scope?: string },
-): Promise<WorkspaceApiKey> {
-  if (isMockEnabled()) {
-    const prefix = Math.random().toString(36).slice(2, 6);
-    return {
-      id: `k-${Date.now()}`,
-      name: payload.name ?? "Unnamed Key",
-      prefix,
-      full_key: `${prefix}${"x".repeat(28)}`,
-      access: "full",
-      created_by_name: "Loner459",
-      created_at: new Date().toISOString(),
-    };
-  }
-  return unwrapApi(
-    api.post<ApiEnvelope<WorkspaceApiKey>>(`/workspaces/${workspaceId}/api-keys`, payload),
-  );
-}
-
-export async function deleteWorkspaceApiKey(
-  workspaceId: string,
-  keyId: string,
-): Promise<void> {
-  if (isMockEnabled()) return;
-  await unwrapApi(
-    api.delete<ApiEnvelope<{ deleted: boolean }>>(`/workspaces/${workspaceId}/api-keys/${keyId}`),
-  );
-}
-
-export async function regenerateWorkspaceApiKey(
-  workspaceId: string,
-  keyId: string,
-): Promise<WorkspaceApiKey> {
-  if (isMockEnabled()) {
-    const prefix = Math.random().toString(36).slice(2, 6);
-    return {
-      id: keyId,
-      name: "Unnamed Key",
-      prefix,
-      full_key: `${prefix}${"x".repeat(28)}`,
-      access: "full",
-      created_by_name: "Loner459",
-      created_at: new Date().toISOString(),
-    };
-  }
-  return unwrapApi(
-    api.post<ApiEnvelope<WorkspaceApiKey>>(`/workspaces/${workspaceId}/api-keys/${keyId}/regenerate`),
-  );
-}
-
-export async function renameWorkspaceApiKey(
-  workspaceId: string,
-  keyId: string,
-  name: string,
-): Promise<WorkspaceApiKey> {
-  if (isMockEnabled()) {
-    return {
-      id: keyId,
-      name,
-      prefix: "xxxx",
-      access: "full",
-      created_at: new Date().toISOString(),
-    };
-  }
-  return unwrapApi(
-    api.patch<ApiEnvelope<WorkspaceApiKey>>(`/workspaces/${workspaceId}/api-keys/${keyId}`, { name }),
-  );
 }
 
 // ── Workspace Data Sources ──
@@ -562,6 +515,29 @@ export async function listWorkspaceDataSources(workspaceId: string): Promise<Wor
     if (axios.isAxiosError(e) && e.response?.status === 404) return [];
     throw e;
   }
+}
+
+export async function createWorkspaceDataSource(
+  workspaceId: string,
+  input: { name: string; provider?: string },
+): Promise<WorkspaceDataSource> {
+  if (isMockEnabled()) {
+    const src: WorkspaceDataSource = {
+      id: `ds-${Date.now()}`,
+      name: input.name,
+      provider: input.provider || "custom",
+      status: "pending",
+      last_sync_at: null,
+      dataset_count: 0,
+    };
+    return src;
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<WorkspaceDataSource>>(`/workspaces/${workspaceId}/data-sources`, {
+      name: input.name,
+      provider: input.provider || "custom",
+    }),
+  );
 }
 
 export async function syncWorkspaceDataSource(

@@ -90,12 +90,19 @@ def ensure_workspace_schema(engine: Engine) -> None:
 _TRAINING_JOB_MISSING_COLUMNS = {
     "config_json": "TEXT",
     "metrics_snapshot_json": "TEXT",
+    "remote_job_id": "VARCHAR(256)",
+    "accelerator": "VARCHAR(128)",
+    "wave_project_id": "INTEGER",
+    "wave_version_id": "VARCHAR(64)",
+    "team_id": "INTEGER",
 }
 
 # Columns added to saved_workflows after the initial schema
 _SAVED_WORKFLOW_MISSING_COLUMNS = {
+    "folder_id": "INTEGER",
     "url_slug": "VARCHAR(256)",
     "deleted_at": "DATETIME",
+    "workspace_id": "INTEGER",
 }
 
 
@@ -126,6 +133,62 @@ def ensure_training_jobs_schema(engine: Engine) -> None:
     logger.info("training_jobs_schema_updated", added_columns=list(missing.keys()))
 
 
+def ensure_datasets_schema(engine: Engine) -> None:
+    """Add post-initial-schema linkage columns to datasets."""
+    cols = _table_columns(engine, "datasets")
+    if not cols or "team_id" in cols:
+        return
+    with engine.begin() as conn:
+        logger.warning(
+            "adding_column",
+            table="datasets",
+            column="team_id",
+            action="ALTER TABLE ADD COLUMN",
+        )
+        conn.execute(text("ALTER TABLE datasets ADD COLUMN team_id INTEGER"))
+    logger.info("datasets_schema_updated", added_columns=["team_id"])
+
+
+_ANNOTATION_TASK_MISSING_COLUMNS = {
+    "assigned_to": "INTEGER",
+    "assigned_by": "INTEGER",
+    "assigned_at": "DATETIME",
+    "reviewer_id": "INTEGER",
+    "review_status": "VARCHAR(32)",
+    "review_notes": "TEXT",
+    "reviewed_at": "DATETIME",
+}
+
+
+def ensure_annotation_tasks_schema(engine: Engine) -> None:
+    """Add assignment and review columns to legacy annotation task tables."""
+    cols = _table_columns(engine, "annotation_tasks")
+    if not cols:
+        return
+    missing = {
+        column: data_type
+        for column, data_type in _ANNOTATION_TASK_MISSING_COLUMNS.items()
+        if column not in cols
+    }
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for column, data_type in missing.items():
+            logger.warning(
+                "adding_column",
+                table="annotation_tasks",
+                column=column,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(
+                text(f"ALTER TABLE annotation_tasks ADD COLUMN {column} {data_type}")
+            )
+    logger.info(
+        "annotation_tasks_schema_updated",
+        added_columns=list(missing),
+    )
+
+
 def ensure_saved_workflows_schema(engine: Engine) -> None:
     """Add missing columns to saved_workflows table (SQLite ALTER TABLE ADD COLUMN)."""
     cols = _table_columns(engine, "saved_workflows")
@@ -149,10 +212,15 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
                 action="ALTER TABLE ADD COLUMN",
             )
             conn.execute(text(f"ALTER TABLE saved_workflows ADD COLUMN {col} {dtype}"))
-        # Populate url_slug for existing rows that have NULL
+        # Populate url_slug for existing rows that have NULL.
+        if engine.dialect.name == "postgresql":
+            slug_expression = "md5(random()::text || clock_timestamp()::text)"
+        else:
+            slug_expression = "hex(randomblob(8))"
         conn.execute(
             text(
-                "UPDATE saved_workflows SET url_slug = hex(randomblob(8)) WHERE url_slug IS NULL"
+                "UPDATE saved_workflows "
+                f"SET url_slug = {slug_expression} WHERE url_slug IS NULL"
             )
         )
 
@@ -324,14 +392,14 @@ def ensure_tier_schema(engine: Engine) -> None:
                     CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
                          THEN 'local' ELSE 'external' END,
                     CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
-                         THEN 1 ELSE 0 END,
+                         THEN TRUE ELSE FALSE END,
                     90,
-                    1,
+                    TRUE,
                     CASE WHEN COALESCE(w.plan_tier, 'standard') = 'business'
-                         THEN 1 ELSE 0 END,
+                         THEN TRUE ELSE FALSE END,
                     900,
                     NULL,
-                    0
+                    FALSE
                 FROM workspaces w
                 WHERE NOT EXISTS (
                     SELECT 1 FROM workspace_tier_config c
@@ -428,4 +496,202 @@ def ensure_user_preferences_schema(engine: Engine) -> None:
     from app.db_models import UserPreference
 
     Base.metadata.create_all(bind=engine, tables=[UserPreference.__table__])
-    logger.info("user_preferences_table_created")
+
+
+def ensure_deploy_api_keys_schema(engine: Engine) -> None:
+    """Create deploy_api_keys table when upgrading."""
+    if inspect(engine).has_table("deploy_api_keys"):
+        return
+    from app.db_models import DeployApiKey
+
+    Base.metadata.create_all(bind=engine, tables=[DeployApiKey.__table__])
+    logger.info("deploy_api_keys_table_created")
+
+
+def ensure_user_lockout_schema(engine: Engine) -> None:
+    """Add failed_login_attempts and locked_until to users table."""
+    cols = _table_columns(engine, "users")
+    if not cols:
+        return
+
+    missing = {}
+    if "failed_login_attempts" not in cols:
+        missing["failed_login_attempts"] = "INTEGER DEFAULT 0"
+    if "locked_until" not in cols:
+        missing["locked_until"] = "DATETIME"
+
+    if not missing:
+        return
+
+    with engine.begin() as conn:
+        for col, dtype in missing.items():
+            logger.warning(
+                "adding_column",
+                table="users",
+                column=col,
+                action="ALTER TABLE ADD COLUMN",
+            )
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {dtype}"))
+
+    logger.info("user_lockout_schema_updated", added_columns=list(missing.keys()))
+
+
+def ensure_billing_schema(engine: Engine) -> None:
+    """Create subscriptions, prepaid_packs, invoices tables when upgrading."""
+    tables = {
+        "subscriptions": "Subscription",
+        "prepaid_packs": "PrepaidPack",
+        "invoices": "Invoice",
+    }
+    for table_name, model_name in tables.items():
+        if inspect(engine).has_table(table_name):
+            continue
+        from app import db_models
+
+        model = getattr(db_models, model_name, None)
+        if model is None:
+            continue
+        Base.metadata.create_all(bind=engine, tables=[model.__table__])
+        logger.info("billing_table_created", table=table_name)
+
+
+_VELA_SESSION_MISSING_COLUMNS = {
+    "workspace_id": "INTEGER",
+    "project_id": "INTEGER",
+    "llm_provider": "VARCHAR(64)",
+    "llm_model": "VARCHAR(128)",
+    "selected_skill": "VARCHAR(128)",
+    "degraded_mode": "BOOLEAN DEFAULT 0 NOT NULL",
+}
+
+_VELA_PROPOSAL_MISSING_COLUMNS = {
+    "owner_id": "INTEGER",
+    "workspace_id": "INTEGER",
+    "project_id": "INTEGER",
+    "risk_tier": "INTEGER DEFAULT 2 NOT NULL",
+    "request_source": "VARCHAR(32) DEFAULT 'builtin' NOT NULL",
+    "idempotency_key": "VARCHAR(128)",
+    "execution_result_json": "TEXT",
+    "error_message": "TEXT",
+    "resolved_by": "INTEGER",
+    "resolved_at": "DATETIME",
+    "executed_at": "DATETIME",
+}
+
+
+def ensure_vela_schema(engine: Engine) -> None:
+    """Keep existing SQLite dev volumes usable before Alembic is run.
+
+    Production databases must use the Alembic migration. This helper only adds
+    columns/indexes that ``create_all`` cannot add to an existing local SQLite
+    file; it intentionally does not perform the legacy data migration.
+    """
+
+    if engine.dialect.name != "sqlite":
+        return
+    changes: dict[str, list[str]] = {}
+    for table, definitions in (
+        ("copilot_sessions", _VELA_SESSION_MISSING_COLUMNS),
+        ("copilot_pending_actions", _VELA_PROPOSAL_MISSING_COLUMNS),
+    ):
+        columns = _table_columns(engine, table)
+        if not columns:
+            continue
+        missing = {
+            column: data_type
+            for column, data_type in definitions.items()
+            if column not in columns
+        }
+        if not missing:
+            continue
+        with engine.begin() as connection:
+            for column, data_type in missing.items():
+                connection.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN {column} {data_type}")
+                )
+        changes[table] = list(missing)
+
+    model_columns = _table_columns(engine, "model_files")
+    if model_columns and "wave_project_id" not in model_columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE model_files ADD COLUMN wave_project_id INTEGER")
+            )
+        changes["model_files"] = ["wave_project_id"]
+
+    for table, definitions in (
+        (
+            "agent_sessions",
+            {"title": "VARCHAR(256)", "messages_json": "TEXT"},
+        ),
+        (
+            "agent_action_proposals",
+            {"command_id": "VARCHAR(64)"},
+        ),
+    ):
+        columns = _table_columns(engine, table)
+        if not columns:
+            continue
+        missing = {
+            column: data_type
+            for column, data_type in definitions.items()
+            if column not in columns
+        }
+        if not missing:
+            continue
+        with engine.begin() as connection:
+            for column, data_type in missing.items():
+                connection.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN {column} {data_type}")
+                )
+        changes[table] = list(missing)
+
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_copilot_sessions_workspace_id "
+                "ON copilot_sessions (workspace_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_copilot_sessions_project_id "
+                "ON copilot_sessions (project_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_owner_id "
+                "ON copilot_pending_actions (owner_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_workspace_id "
+                "ON copilot_pending_actions (workspace_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_project_id "
+                "ON copilot_pending_actions (project_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "ix_copilot_pending_actions_idempotency_key "
+                "ON copilot_pending_actions (idempotency_key)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_model_files_wave_project_id "
+                "ON model_files (wave_project_id)"
+            )
+        )
+    if changes:
+        logger.info("vela_dev_schema_updated", changes=changes)

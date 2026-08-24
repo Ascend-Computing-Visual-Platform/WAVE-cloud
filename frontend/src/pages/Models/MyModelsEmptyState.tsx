@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { emptyStateClass, iconFrameClass } from "@/lib/m3Classes";
 
 export function MyModelsEmptyState({
   onUpload,
@@ -12,8 +13,8 @@ export function MyModelsEmptyState({
   const { t } = useTranslation("models");
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[var(--surface-container)]/40 px-6 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+    <div className={emptyStateClass}>
+      <span className={iconFrameClass("accent", "lg")}>
         <i className="far fa-cubes text-xl text-primary/60" aria-hidden />
       </span>
       <div>

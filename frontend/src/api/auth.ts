@@ -4,6 +4,40 @@ import type { ApiEnvelope, HuaweiAuthorizeResponse, UserProfile } from "@/types/
 
 export type LoginResult = { access_token: string; user: UserProfile };
 
+const OAUTH_FLOW_KEY = "wave.oauth.flow";
+
+type OAuthFlowMarker = {
+  flow_nonce: string;
+  provider: string;
+  expires_at: number;
+};
+
+function rememberOAuthFlow(info: HuaweiAuthorizeResponse): HuaweiAuthorizeResponse {
+  if (info.flow_nonce && info.provider) {
+    const marker: OAuthFlowMarker = {
+      flow_nonce: info.flow_nonce,
+      provider: info.provider,
+      expires_at: Date.now() + (info.expires_in ?? 600) * 1000,
+    };
+    sessionStorage.setItem(OAUTH_FLOW_KEY, JSON.stringify(marker));
+  }
+  return info;
+}
+
+export function verifyAndConsumeOAuthFlow(flowNonce: string, provider: string): boolean {
+  const raw = sessionStorage.getItem(OAUTH_FLOW_KEY);
+  sessionStorage.removeItem(OAUTH_FLOW_KEY);
+  if (!raw) return false;
+  try {
+    const marker = JSON.parse(raw) as OAuthFlowMarker;
+    return marker.flow_nonce === flowNonce
+      && marker.provider === provider
+      && marker.expires_at > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export function persistUserSession(res: LoginResult, authProvider?: string) {
   localStorage.setItem("access_token", res.access_token);
   localStorage.setItem("username", res.user.username);
@@ -30,6 +64,45 @@ export async function getMe(): Promise<UserProfile> {
 export async function deleteMe(): Promise<{ deleted: boolean }> {
   const response = api.delete<ApiEnvelope<{ deleted: boolean }>>("/auth/me");
   return unwrapApi(response);
+}
+
+// ---------------------------------------------------------------------------
+// 账号删除申请（两步流程：申请 → 审核 → 确认）
+// ---------------------------------------------------------------------------
+
+export type AccountDeletionRequestItem = {
+  id: string;
+  request_number: string;
+  status: "pending" | "processing" | "completed" | "cancelled";
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export async function createAccountDeletionRequest(
+  reason?: string,
+): Promise<AccountDeletionRequestItem> {
+  return unwrapApi(
+    api.post<ApiEnvelope<AccountDeletionRequestItem>>("/auth/me/deletion-requests", {
+      confirmation: "REQUEST ACCOUNT DELETION",
+      reason: reason ?? null,
+    }),
+  );
+}
+
+export async function getLatestAccountDeletionRequest(): Promise<AccountDeletionRequestItem | null> {
+  return unwrapApi(
+    api.get<ApiEnvelope<AccountDeletionRequestItem | null>>("/auth/me/deletion-requests/latest"),
+  );
+}
+
+export async function cancelAccountDeletionRequest(
+  requestId: string,
+): Promise<AccountDeletionRequestItem> {
+  return unwrapApi(
+    api.post<ApiEnvelope<AccountDeletionRequestItem>>(
+      `/auth/me/deletion-requests/${requestId}/cancel`,
+    ),
+  );
 }
 
 export async function login(username: string, password: string): Promise<LoginResult> {
@@ -91,11 +164,10 @@ export async function huaweiDemoLogin(): Promise<LoginResult> {
 // ---------------------------------------------------------------------------
 
 export async function githubAuthorize(): Promise<HuaweiAuthorizeResponse> {
-  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/github/authorize"));
-}
-
-export async function githubExchangeCode(code: string): Promise<LoginResult> {
-  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/github/token", { code }));
+  const info = await unwrapApi(
+    api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/github/authorize?client=web"),
+  );
+  return rememberOAuthFlow(info);
 }
 
 // ---------------------------------------------------------------------------
@@ -103,11 +175,10 @@ export async function githubExchangeCode(code: string): Promise<LoginResult> {
 // ---------------------------------------------------------------------------
 
 export async function wechatAuthorize(): Promise<HuaweiAuthorizeResponse> {
-  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/wechat/authorize"));
-}
-
-export async function wechatExchangeCode(code: string): Promise<LoginResult> {
-  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/wechat/token", { code }));
+  const info = await unwrapApi(
+    api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/wechat/authorize?client=web"),
+  );
+  return rememberOAuthFlow(info);
 }
 
 // ---------------------------------------------------------------------------
@@ -115,9 +186,66 @@ export async function wechatExchangeCode(code: string): Promise<LoginResult> {
 // ---------------------------------------------------------------------------
 
 export async function huaweiConsumerAuthorize(): Promise<HuaweiAuthorizeResponse> {
-  return unwrapApi(api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/huawei-consumer/authorize"));
+  const info = await unwrapApi(
+    api.get<ApiEnvelope<HuaweiAuthorizeResponse>>("/auth/huawei-consumer/authorize?client=web"),
+  );
+  return rememberOAuthFlow(info);
 }
 
-export async function huaweiConsumerExchangeCode(code: string): Promise<LoginResult> {
-  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/huawei-consumer/token", { code }));
+export async function exchangeOAuthGrant(
+  grant: string,
+  flowNonce: string,
+): Promise<LoginResult> {
+  return unwrapApi(
+    api.post<ApiEnvelope<LoginResult>>("/auth/oauth/grant", {
+      grant,
+      flow_nonce: flowNonce,
+      client: "web",
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 认证补充：providers / test-login / wechat native（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export type AuthProviders = {
+  password: boolean;
+  test_account: boolean;
+  github: boolean;
+  wechat: boolean;
+  wechat_native: boolean;
+  huawei_consumer: boolean;
+};
+
+export async function getAuthProviders(): Promise<AuthProviders> {
+  return unwrapApi(api.get<ApiEnvelope<AuthProviders>>("/auth/providers"));
+}
+
+export async function testLogin(): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/test-login"));
+}
+
+export type WechatNativeAuthorizeResponse = {
+  mode: "native";
+  provider: string;
+  client: string;
+  app_id: string;
+  state: string;
+  flow_nonce: string;
+  expires_in: number;
+};
+
+export async function wechatNativeAuthorize(): Promise<WechatNativeAuthorizeResponse> {
+  return unwrapApi(
+    api.get<ApiEnvelope<WechatNativeAuthorizeResponse>>("/auth/wechat/native/authorize"),
+  );
+}
+
+export async function wechatNativeCallback(body: {
+  flow_nonce: string;
+  state: string;
+  code: string;
+}): Promise<LoginResult> {
+  return unwrapApi(api.post<ApiEnvelope<LoginResult>>("/auth/wechat/native/callback", body));
 }

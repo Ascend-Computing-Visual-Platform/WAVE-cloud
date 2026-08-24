@@ -47,6 +47,8 @@
   "versionHistory": "版本历史",
   "runPreview": "运行预览",
   "publish": "发布",
+  "saving": "保存中…",
+  "publishing": "发布中…",
   "discard": "放弃更改",
   "connectInputsImage": "连接 inputs.image",
   "selectModel": "选择模型",
@@ -322,6 +324,11 @@
       "inpaintDescription": "描述修复区域的提示。",
       "textPromptGeneration": "图像生成的文本提示。",
       "optionalReferenceImage": "可选的参考图像。"
+    },
+    "tags": {
+      "popular": "热门",
+      "gpu": "GPU",
+      "inDevelopment": "开发中"
     }
   },
   "tips": {
@@ -375,15 +382,15 @@
     "remove": "删除",
     "outputsHelp": "下游步骤可通过这些引用使用工作流输入。",
     "types": {
-      "image": "Image",
-      "videoMetadata": "Video Metadata",
-      "parameter": "Parameter"
+      "image": "图像",
+      "videoMetadata": "视频元数据",
+      "parameter": "参数"
     },
     "paramTypes": {
       "string": "string",
       "number": "number",
       "boolean": "boolean",
-      "json": "JSON object"
+      "json": "JSON 对象"
     }
   },
   "listPage": {
@@ -397,10 +404,12 @@
     "noSearchResultsDesc": "尝试使用其他关键词搜索，或调整筛选条件。"
   },
   "toast": {
-    "canvasLocked": "画布已锁定",
-    "canvasUnlocked": "画布已解锁",
+    "canvasLocked": "画布编辑已锁定；仍可按住空白处拖动查看",
+    "canvasUnlocked": "画布编辑已解锁；可拖动节点或空白处",
     "addBlockFirst": "请先添加至少一个处理块",
     "autoConnected": "已按顺序自动连接各步骤",
+    "autoLayoutApplied": "已按流程层级整理节点布局",
+    "layoutAlreadyTidy": "当前布局已经整齐",
     "quickModeHint": "Quick 模式：显示建议，需手动切换到 Auto 应用连线",
     "restoredToVersion": "已恢复到此版本",
     "restoreFailed": "无法恢复该版本",
@@ -410,6 +419,7 @@
     "saved": "已保存",
     "saveFailed": "保存失败",
     "publishedAndCopied": "已保存并复制分享链接",
+    "publishedToMarketplace": "已发布到资源市场",
     "publishFailed": "发布失败",
     "blockDeleted": "已删除块",
     "blockInserted": "已插入块；可在 Builder Assist 中选择 Auto 以应用自动连线",
@@ -429,14 +439,16 @@
   "canvas": {
     "undo": "撤销",
     "redo": "重做",
-    "autoLayout": "自动布局连线",
+    "autoLayout": "自动整理布局",
     "zoomOut": "缩小",
     "zoomIn": "放大",
+    "resetZoom": "重置为 100% 缩放",
     "lockCanvas": "锁定画布",
     "unlockCanvas": "解锁画布",
     "fitView": "适应视图",
     "showMinimap": "显示小地图",
     "hideMinimap": "隐藏小地图",
+    "minimapAria": "工作流缩略图，可拖动导航并滚动缩放",
     "configureWorkflow": "配置工作流",
     "addBlock": "添加块",
     "showJsonPanel": "显示 JSON 面板",
@@ -445,10 +457,26 @@
     "resizePanel": "调整面板大小",
     "close": "关闭"
   },
+  "listCard": {
+    "starred": "已收藏 \"{{name}}\"",
+    "unstarred": "已取消收藏",
+    "openWorkflowAria": "打开工作流 {{name}}",
+    "selectWorkflowAria": "选择工作流",
+    "deselectWorkflowAria": "取消选择工作流",
+    "starAria": "收藏",
+    "unstarAria": "取消收藏",
+    "deleteConfirm": "确定删除工作流「{{name}}」？",
+    "deleted": "工作流已删除",
+    "deleteFailed": "删除失败",
+    "validateSuccess": "工作流「{{name}}」校验通过",
+    "validateFailed": "工作流校验失败"
+  },
   "discardChanges": {
     "title": "放弃未保存的更改？",
     "body": "确定要放弃未保存的更改吗？此操作无法撤销，自上次保存以来的所有修改将永久丢失。",
     "keepEditing": "继续编辑",
     "discard": "放弃更改"
-  }
+  },
+  "loadFailed": "加载失败",
+  "stepTestServerFailed": "服务端单步执行失败"
 }

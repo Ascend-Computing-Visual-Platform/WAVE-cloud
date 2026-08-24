@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { listActivity, type ActivityItem } from "@/api/activity";
 import { ShellNavTooltip } from "./ShellNavRailUi";
 import { shellNavItemIconClass, shellNavItemLabelClass, shellNavLinkClass } from "./shellNavLinkClass";
@@ -48,14 +49,14 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
             type="button"
             variant="ghost"
             size="icon"
-            className="text-muted-foreground"
+            className="text-muted-foreground hover:bg-[var(--state-hover)]"
             aria-label={t("tips.activity")}
           >
             <i className="far fa-bell text-sm" aria-hidden />
           </Button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="end" className={panelClass}>
-            <ActivityList items={items} loading={loading} />
+            <ActivityList items={items} loading={loading} t={t} />
         </PopoverContent>
       </Popover>
     );
@@ -68,7 +69,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           <PopoverTrigger asChild>
             <button
               type="button"
-              className={shellNavLinkClass(false)}
+              className={shellNavLinkClass(false, "hover:bg-[var(--state-hover)]")}
               aria-label={t("tips.activity")}
             >
               <i className={shellNavItemIconClass("fa-bell")} aria-hidden />
@@ -77,7 +78,7 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
           </PopoverTrigger>
         </ShellNavTooltip>
         <PopoverContent side="right" align="start" className={cn(panelClass, "ml-2")}>
-            <ActivityList items={items} loading={loading} />
+            <ActivityList items={items} loading={loading} t={t} />
         </PopoverContent>
       </Popover>
     </div>
@@ -87,24 +88,27 @@ export function ActivityPanel({ compact }: { compact?: boolean }) {
 function ActivityList({
   items,
   loading,
+  t,
 }: {
   items: ActivityItem[];
   loading: boolean;
+  t: (key: string, options?: Record<string, unknown>) => string;
 }) {
   return (
     <>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        最近动态
+        {t("activity.title")}
       </p>
-      {loading && <p className="text-xs text-muted-foreground">加载中…</p>}
+      {loading && <p className="text-xs text-muted-foreground">{t("activity.loading")}</p>}
       {!loading && items.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-6 text-center">
-          <i className="far fa-bell text-2xl text-muted-foreground/30" aria-hidden />
-          <p className="text-xs text-muted-foreground">暂无任务或 Copilot 会话</p>
-          <p className="max-w-[16rem] text-[11px] leading-relaxed text-muted-foreground/60">
-            运行训练任务或与 Copilot 对话后，活动将显示在这里。
-          </p>
-        </div>
+        <EmptyStateHero
+          icon="far fa-bell"
+          title={t("activity.noItems")}
+          description={t("activity.noItemsHint")}
+          className="py-4"
+          titleClassName="text-xs font-medium text-foreground"
+          descriptionClassName="text-[11px] leading-relaxed text-muted-foreground/60"
+        />
       )}
       <ul className="flex flex-col gap-1">
         {items.map((item) => (
@@ -117,7 +121,7 @@ function ActivityList({
               <i
                 className={cn(
                   "far fa-fw size-4 shrink-0 text-muted-foreground",
-                  item.type === "copilot" ? "fa-sparkles" : "fa-list-check",
+                  item.type === "copilot" ? "fa-wand-magic" : "fa-list-check",
                 )}
                 aria-hidden
               />
@@ -132,7 +136,7 @@ function ActivityList({
         ))}
       </ul>
       <Button variant="link" size="xs" className="mt-2 h-auto w-full p-0" asChild>
-        <Link to="/projects">查看全部 →</Link>
+        <Link to="/projects">{t("activity.viewAll")}</Link>
       </Button>
     </>
   );

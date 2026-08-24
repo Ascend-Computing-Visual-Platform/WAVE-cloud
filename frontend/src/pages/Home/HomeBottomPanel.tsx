@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { IS_WAVE_CLIENT } from "@/brand";
 import { listCopilotSessions } from "@/api/copilot";
 import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { ConversationCard } from "@/components/home/ConversationCard";
 import { EXAMPLE_SOLUTIONS } from "./exampleSolutions";
@@ -58,13 +60,16 @@ export function HomeBottomPanel({
   onExampleSelect: (prompt: string) => void;
 }) {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("conversations");
+  const [tab, setTab] = useState<Tab>(
+    IS_WAVE_CLIENT ? "examples" : "conversations",
+  );
   const [sessions, setSessions] = useState<CopilotSessionSummary[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [animKey, setAnimKey] = useState(0);
   const [animDir, setAnimDir] = useState<1 | -1>(1);
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     if (tab !== "conversations") return;
     let cancelled = false;
     void listCopilotSessions()
@@ -90,7 +95,7 @@ export function HomeBottomPanel({
     tab === "conversations" && sessions === null && sessionsError === null;
 
   function openSession(id: string) {
-    void navigate(`/copilot?session=${encodeURIComponent(id)}`);
+    void navigate(`/agent?session=${encodeURIComponent(id)}`);
   }
 
   function switchTab(next: Tab) {
@@ -106,6 +111,7 @@ export function HomeBottomPanel({
     <div className="flex w-full flex-col gap-4 rounded-t-xl border border-white/[0.08] bg-[var(--surface-container)]/90 p-4 shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.5)] backdrop-blur-xl max-h-[50vh]">
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex gap-1 rounded-full bg-muted/50 p-0.5">
+          {!IS_WAVE_CLIENT ? (
           <Button
             type="button"
             size="xs"
@@ -115,6 +121,7 @@ export function HomeBottomPanel({
           >
             对话记录
           </Button>
+          ) : null}
           <Button
             type="button"
             size="xs"
@@ -132,7 +139,7 @@ export function HomeBottomPanel({
             variant="ghost"
             className="text-muted-foreground"
             aria-label="查看全部对话"
-            onClick={() => { void navigate("/copilot"); }}
+            onClick={() => { void navigate("/agent"); }}
           >
             查看全部
           </Button>
@@ -169,8 +176,8 @@ export function HomeBottomPanel({
                 <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   {sessionsError.includes("503") || sessionsError.includes("未启用") ? (
                     <>
-                      Copilot 未启用。请在服务端配置 <code>COPILOT_ENABLED=true</code> 与{" "}
-                      <code>OPENAI_API_KEY</code>（见项目文档 copilot.md）。
+                      WAVE Agent 未启用。请在服务端配置 <code>VELA_ENABLED=true</code>；
+                      系统 LLM 配置见 <code>docs/configuration.md</code>。
                     </>
                   ) : (
                     sessionsError
@@ -178,15 +185,14 @@ export function HomeBottomPanel({
                 </div>
               )}
               {!loadingSessions && !sessionsError && sessions?.length === 0 && (
-                <div className="flex flex-col items-center gap-2 py-8 text-center">
-                  <i className="far fa-comments text-2xl text-muted-foreground/30" aria-hidden />
-                  <p className="text-sm text-muted-foreground">
-                    暂无历史对话
-                  </p>
-                  <p className="text-xs text-muted-foreground/60">
-                    在上方输入框描述你想构建的视觉 AI 应用。
-                  </p>
-                </div>
+                <EmptyStateHero
+                  icon="far fa-comments"
+                  title="暂无历史对话"
+                  description="在上方输入框描述你想构建的视觉 AI 应用。"
+                  className="py-8"
+                  titleClassName="text-sm text-foreground"
+                  descriptionClassName="text-xs text-muted-foreground/60"
+                />
               )}
               {!loadingSessions && !sessionsError && sessions && sessions.length > 0 && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -10,6 +10,7 @@ import {
   DialogIconCloseButton,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollAreaDialogBody } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { M3Select } from "@/components/ui/select";
@@ -175,7 +176,7 @@ export function AugmentationDialog({
               </div>
             </ScrollAreaDialogBody>
 
-            <DialogFooter className="mx-0 mb-0 shrink-0 border-t-0">
+            <DialogFooter className="shrink-0">
               <Button variant="ghost" size="sm" onClick={handleCancel}>
                 {tc("cancel")}
               </Button>
@@ -429,11 +430,9 @@ function AugmentationParamField({
       )}
       {param.type === "boolean" && (
         <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={(value as boolean) ?? (param.default as boolean)}
-            onChange={(e) => onChange(e.target.checked)}
-            className="size-3.5"
+            onCheckedChange={(c) => onChange(c === true)}
           />
           {param.label}
         </label>

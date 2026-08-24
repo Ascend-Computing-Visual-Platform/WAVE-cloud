@@ -1,3 +1,4 @@
+import { emptyStateClass } from "@/lib/m3Classes";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
@@ -188,7 +189,7 @@ function UploadThumbnail({
   onSelect: () => void;
   onRemove: () => void;
 }) {
-  const showUploadBar = item.status === "uploading";
+  const showUploadBar = item.status === "uploading" || item.status === "throttled";
   const showProcessing = item.status === "processing";
   const showComplete = item.status === "complete";
 
@@ -267,6 +268,7 @@ function UploadProgressBanner({
   overallProgress,
   completedCount,
   uploadingCount,
+  throttledCount,
   waitingCount,
   remainingMs,
 }: {
@@ -274,6 +276,7 @@ function UploadProgressBanner({
   overallProgress: number;
   completedCount: number;
   uploadingCount: number;
+  throttledCount: number;
   waitingCount: number;
   remainingMs: number;
 }) {
@@ -290,7 +293,7 @@ function UploadProgressBanner({
       <p className="mt-1 text-xs text-muted-foreground">
         {completedCount >= fileCount
           ? `已完成 ${fileCount} 个文件的上传`
-          : `已完成 ${completedCount} / ${fileCount}，当前批次 ${uploadingCount} 个，队列等待 ${waitingCount} 个`}
+          : `已完成 ${completedCount} / ${fileCount}，当前批次 ${uploadingCount} 个${throttledCount > 0 ? `，等待限流 ${throttledCount} 个` : ""}，队列等待 ${waitingCount} 个`}
       </p>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
         <div
@@ -473,7 +476,10 @@ export function ProjectUploadFilesPanel({
   const uploading = uploadPhase === "uploading";
   const overallProgress = useMemo(() => uploadOverallProgress(files), [files]);
   const completedCount = files.filter((f) => f.status === "complete").length;
-  const uploadingCount = files.filter((f) => f.status === "uploading").length;
+  const uploadingCount = files.filter(
+    (f) => f.status === "uploading" || f.status === "throttled",
+  ).length;
+  const throttledCount = files.filter((f) => f.status === "throttled").length;
   const waitingCount = files.filter((f) => f.status === "ready").length;
   const canSave =
     uploadPhase === "idle" &&
@@ -525,6 +531,7 @@ export function ProjectUploadFilesPanel({
             overallProgress={overallProgress}
             completedCount={completedCount}
             uploadingCount={uploadingCount}
+            throttledCount={throttledCount}
             waitingCount={waitingCount}
             remainingMs={uploadRemainingMs}
           />
@@ -540,7 +547,9 @@ export function ProjectUploadFilesPanel({
         <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
           <div className="min-w-0 p-4">
           {visible.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">此分类下暂无图像</p>
+            <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">此分类下暂无图像</p>
+          </div>
           ) : (
             <>
               <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
@@ -694,7 +703,7 @@ export function EmptyUploadDropzone({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {[
             { icon: "fa-images", title: "图像", ext: ".jpg, .png, .bmp, .webp, .avif" },
-            { icon: "fa-draw-square", title: "标注", ext: "26 种格式" },
+            { icon: "fa-vector-square", title: "标注", ext: "26 种格式" },
             { icon: "fa-video", title: "视频", ext: ".mov, .mp4" },
             { icon: "fa-file-pdf", title: "PDF", ext: ".pdf" },
           ].map((f) => (

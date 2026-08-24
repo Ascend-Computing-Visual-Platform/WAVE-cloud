@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -20,12 +21,53 @@ from app.services.resource_access import (
 from app.services.resource_files import delete_resource_files, record_resource_file
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 from app.services import obs as obs_service
+from app.services.user_storage import UserStorage
 from app.services.annotation_detection import detect_annotations_batch
 from app.services.dataset_browse import browse_dataset_images
 from app.services.dataset_bulk import fetch_images_by_ids
-from app.storage_local import new_storage_key, write_local_file
+from app.storage_local import (
+    new_folder_storage_key,
+    new_storage_key,
+    storage_path_segment,
+)
 
 router = APIRouter()
+
+
+def _mask_to_polygon_annotations(
+    mask_raw: bytes, label: str = "object", min_area_ratio: float = 0.001
+) -> dict[str, Any] | None:
+    """Convert a binary mask image to polygon annotation payload.
+
+    Uses OpenCV contour detection (available in the backend image stack).
+    Returns {"width", "height", "polygons": [{"label", "points"}]} or None.
+    """
+    try:
+        import numpy as np
+        import cv2
+
+        arr = np.frombuffer(mask_raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            return None
+        h, w = img.shape
+        binary = (img > 0).astype(np.uint8)
+        contours, _ = cv2.findContours(
+            binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        polygons: list[dict[str, Any]] = []
+        for cnt in contours:
+            if len(cnt) < 3 or cv2.contourArea(cnt) < min_area_ratio * h * w:
+                continue
+            pts = cnt.reshape(-1, 2).astype(float)
+            polygons.append(
+                {"label": label, "points": [[float(x), float(y)] for x, y in pts]}
+            )
+        if not polygons:
+            return None
+        return {"width": w, "height": h, "polygons": polygons}
+    except Exception:
+        return None
 
 
 def _dataset_for_project(db: Session, project_id: int) -> Dataset | None:
@@ -244,6 +286,8 @@ def create_dataset(
             "updated_at": (
                 d.updated_at.isoformat() if d.updated_at else d.created_at.isoformat()
             ),
+            "wave_project_id": d.wave_project_id,
+            "label_config": json.loads(lc) if lc else None,
         },
     }
 
@@ -276,9 +320,11 @@ def browse_dataset(
         user=user,
     )
     require_dataset_read(db, user, d)
+    storage = UserStorage(db, user)
     data = browse_dataset_images(
         db,
         d,
+        obs_client=storage.obs_client,
         search_query=q,
         filename_filter=filename,
         split_filter=split,
@@ -342,6 +388,9 @@ async def upload_image(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     file: UploadFile = File(...),
+    mask: UploadFile | None = File(default=None),
+    label: str | None = Form(default=None),
+    relative_path: str | None = Form(default=None),
 ) -> dict:
     d = _resolve_dataset(db, dataset_id=dataset_id)
     require_dataset_write(db, user, d)
@@ -349,34 +398,82 @@ async def upload_image(
     if not raw:
         return {"ok": False, "error": "空文件"}
     fname = file.filename or "image.bin"
-    key = new_storage_key(f"datasets/{dataset_id}", fname)
-    content_type = file.content_type
-    if obs_service.obs_configured():
-        obs_service.put_object_bytes(key, raw, content_type)
+    project_name = None
+    if d.wave_project_id is not None:
+        project_name = db.scalar(
+            select(Project.name).where(Project.id == d.wave_project_id)
+        )
+    project_segment = storage_path_segment(project_name or d.name)
+    if relative_path:
+        try:
+            key, fname = new_folder_storage_key(
+                f"datasets/{project_segment}", relative_path
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     else:
-        write_local_file(key, raw, content_type)
+        key = new_storage_key(f"datasets/{project_segment}", fname)
+    content_type = file.content_type
+    storage = UserStorage(db, user)
+    stored = None
+    try:
+        stored = storage.put_bytes(key, raw, content_type)
+        key = stored.key
+        backend = stored.backend
 
-    img = DatasetImage(
-        dataset_id=dataset_id,
-        filename=fname,
-        storage_key=key,
-        content_type=content_type,
-    )
-    db.add(img)
-    db.flush()
-    record_resource_file(
-        db,
-        owner=user,
-        resource_type="dataset_image",
-        resource_id=img.id,
-        storage_key=key,
-        filename=fname,
-        content_type=content_type,
-        size_bytes=len(raw),
-    )
-    task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
-    db.add(task)
-    db.commit()
+        img = DatasetImage(
+            dataset_id=dataset_id,
+            filename=fname,
+            storage_key=key,
+            content_type=content_type,
+        )
+        db.add(img)
+        db.flush()
+        record_resource_file(
+            db,
+            owner=user,
+            resource_type="dataset_image",
+            resource_id=img.id,
+            storage_key=key,
+            filename=fname,
+            content_type=content_type,
+            size_bytes=len(raw),
+            storage_backend_override=backend,
+        )
+        task = AnnotationTask(dataset_id=dataset_id, image_id=img.id, status="pending")
+        db.add(task)
+        db.flush()
+
+        # Optional mask file: convert binary mask to polygon annotations immediately
+        if mask is not None:
+            try:
+                mask_raw = await mask.read()
+                polygons = _mask_to_polygon_annotations(
+                    mask_raw, label=label or "object"
+                )
+                if polygons:
+                    ls_like = {
+                        "version": 1,
+                        "image_id": img.id,
+                        "width": polygons["width"],
+                        "height": polygons["height"],
+                        "result": [
+                            {"type": "polygonlabels", "value": p}
+                            for p in polygons["polygons"]
+                        ],
+                    }
+                    task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
+                    task.status = "completed"
+            except Exception:
+                logging.getLogger("app.routers.datasets").warning(
+                    "mask_to_polygon_failed dataset_id=%s", dataset_id
+                )
+        db.commit()
+    except Exception:
+        db.rollback()
+        if stored is not None:
+            storage.delete(stored.key, stored.backend)
+        raise
     return {"ok": True, "data": {"image_id": img.id, "task_id": task.id}}
 
 
@@ -426,7 +523,7 @@ def presign_image(
     img = db.get(DatasetImage, image_id)
     if not img or img.dataset_id != d.id:
         raise HTTPException(status_code=404, detail="图片不存在")
-    url = obs_service.presign_get_url(img.storage_key, 3600)
+    url = UserStorage(db, user).presign_get_url(img.storage_key, 3600)
     exp = obs_service.expires_at_iso(3600)
     if url:
         return {"ok": True, "data": {"url": url, "expires_at": exp}}
@@ -470,16 +567,174 @@ def export_annotations(
             }
         )
     if export_format == "coco":
-        return {
-            "ok": True,
-            "data": {
-                "format": "coco",
-                "info": {"description": "stub"},
-                "stub": True,
-                "tasks": items,
-            },
-        }
+        # 生成真实 COCO JSON
+        coco = _build_coco_export(items, dataset_id)
+        return {"ok": True, "data": coco}
     return {"ok": True, "data": {"format": "json", "tasks": items}}
+
+
+# ---------------------------------------------------------------------------
+# COCO 导出辅助函数
+# ---------------------------------------------------------------------------
+
+
+def _build_coco_export(
+    items: list[dict[str, Any]],
+    dataset_id: str,
+) -> dict[str, Any]:
+    """将标注任务列表转换为 COCO JSON 格式。
+
+    支持的标注类型:
+      - bbox: [x, y, width, height] → COCO bbox
+      - polygon: [[x1,y1], [x2,y2], ...] → COCO segmentation
+      - keypoint: [x1,y1,v1, x2,y2,v2, ...] → COCO keypoints
+    """
+    from datetime import datetime, timezone
+
+    # 收集类别
+    categories: dict[str, int] = {}
+    category_list: list[dict] = []
+    cat_id_counter = 1
+
+    images: list[dict] = []
+    annotations: list[dict] = []
+    ann_id_counter = 1
+
+    for item_idx, item in enumerate(items):
+        img_id = item_idx + 1
+        images.append(
+            {
+                "id": img_id,
+                "file_name": item.get("filename") or f"image_{img_id}.jpg",
+                "width": 0,  # 需预加载图片或从 annotations 推断
+                "height": 0,
+            }
+        )
+
+        anns = item.get("annotations")
+        if not anns:
+            continue
+
+        # 兼容多种标注结构
+        shapes = (
+            anns
+            if isinstance(anns, list)
+            else anns.get("shapes") or anns.get("objects") or []
+        )
+
+        for shape in shapes:
+            if not isinstance(shape, dict):
+                continue
+
+            label = shape.get("label") or shape.get("class") or "object"
+            if label not in categories:
+                categories[label] = cat_id_counter
+                category_list.append(
+                    {
+                        "id": cat_id_counter,
+                        "name": label,
+                        "supercategory": "object",
+                    }
+                )
+                cat_id_counter += 1
+
+            category_id = categories[label]
+            ann: dict[str, Any] = {
+                "id": ann_id_counter,
+                "image_id": img_id,
+                "category_id": category_id,
+            }
+
+            # bbox 格式
+            bbox = shape.get("bbox") or shape.get("box")
+            if bbox and isinstance(bbox, list) and len(bbox) == 4:
+                # [x, y, width, height]
+                x, y, w, h = bbox
+                ann["bbox"] = [x, y, w, h]
+                ann["area"] = w * h
+                ann["iscrowd"] = 0
+            elif (
+                "x" in shape and "y" in shape and "width" in shape and "height" in shape
+            ):
+                x, y, w, h = shape["x"], shape["y"], shape["width"], shape["height"]
+                ann["bbox"] = [x, y, w, h]
+                ann["area"] = w * h
+                ann["iscrowd"] = 0
+
+            # polygon / segmentation
+            seg = (
+                shape.get("segmentation") or shape.get("polygon") or shape.get("points")
+            )
+            if seg and isinstance(seg, list) and len(seg) > 0:
+                if isinstance(seg[0], list):
+                    ann["segmentation"] = seg
+                elif isinstance(seg[0], (int, float)):
+                    ann["segmentation"] = [seg]
+
+            # keypoints
+            kp = shape.get("keypoints")
+            if kp and isinstance(kp, list):
+                ann["keypoints"] = kp
+                ann["num_keypoints"] = sum(1 for i in range(2, len(kp), 3) if kp[i] > 0)
+
+            # 如果没有 bbox 但有 segmentation，从 seg 推断 bbox
+            if "bbox" not in ann and "segmentation" in ann:
+                seg_flat = ann["segmentation"][0]
+                xs = seg_flat[0::2]
+                ys = seg_flat[1::2]
+                x_min, x_max = min(xs), max(xs)
+                y_min, y_max = min(ys), max(ys)
+                ann["bbox"] = [x_min, y_min, x_max - x_min, y_max - y_min]
+                ann["area"] = (x_max - x_min) * (y_max - y_min)
+                ann["iscrowd"] = 0
+
+            # 如果完全没有空间信息，跳过
+            if "bbox" not in ann:
+                continue
+
+            annotations.append(ann)
+            ann_id_counter += 1
+
+    # 从 annotations 回填 image width/height
+    for ann in annotations:
+        img_id = ann["image_id"]
+        if img_id <= len(images):
+            bbox = ann.get("bbox", [])
+            if len(bbox) >= 4:
+                x_max = bbox[0] + bbox[2]
+                y_max = bbox[1] + bbox[3]
+                if x_max > images[img_id - 1]["width"]:
+                    images[img_id - 1]["width"] = int(x_max + 10)
+                if y_max > images[img_id - 1]["height"]:
+                    images[img_id - 1]["height"] = int(y_max + 10)
+
+    for img in images:
+        if img["width"] == 0:
+            img["width"] = 640
+        if img["height"] == 0:
+            img["height"] = 640
+
+    return {
+        "images": images,
+        "annotations": annotations,
+        "categories": category_list,
+        "info": {
+            "description": f"WAVE dataset export (dataset_id={dataset_id})",
+            "version": "1.0",
+            "year": datetime.now(timezone.utc).year,
+            "contributor": "WAVE-cloud",
+            "date_created": datetime.now(timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%S+00:00"
+            ),
+        },
+        "licenses": [
+            {
+                "id": 1,
+                "name": "WAVE Dataset License",
+                "url": "",
+            }
+        ],
+    }
 
 
 # ============================================================

@@ -7,16 +7,9 @@
     "edge": "边缘设备"
   },
   "columns": {
-    "name": "名称",
-    "status": "状态",
-    "editedAt": "编辑时间",
-    "type": "类型",
-    "container": "容器",
-    "version": "版本",
-    "updatedAt": "更新时间",
-    "notify": "通知",
-    "workflow": "工作流",
-    "actions": "操作"
+    "edited": "最近编辑",
+    "inputs": "输入项",
+    "steps": "步骤数"
   },
   "status": {
     "running": "运行中",
@@ -34,7 +27,7 @@
     "noData": "暂无数据",
     "helpBanner": "不确定该选哪种部署方式？",
     "askAgent": "询问 WAVE Agent",
-    "serverlessTitle": "Serverless API",
+    "serverlessTitle": "无服务器 API",
     "serverlessDesc": "GPU 推理，一次 API 调用即可运行所有模型与工作流。",
     "dedicatedTitle": "专属部署",
     "dedicatedDesc": "为你的工作负载提供私有云服务器。",
@@ -53,7 +46,9 @@
     "noDeployedDesc": "选择上方工作流并完成部署配置后，已部署项目将显示在这里。",
     "loadFailed": "加载部署数据失败",
     "keyCreated": "API Key 已创建并复制到剪贴板",
-    "keyCreateFailed": "创建 Key 失败"
+    "keyCreateFailed": "创建 Key 失败",
+    "generateKey": "生成 API Key",
+    "deployKeys": "部署密钥"
   },
   "dedicated": {
     "description": "在专用云基础设施上运行你的模型：",

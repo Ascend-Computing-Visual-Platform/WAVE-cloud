@@ -18,9 +18,10 @@ export type ProjectTabId =
   | "dataset"
   | "versions"
   | "analytics"
-  | "classes"
   | "train"
-  | "models";
+  | "models"
+  | "test"
+  | "deploy";
 
 export function ProjectLayout() {
   const { projectSlug } = useParams<{ projectSlug: string }>();
@@ -63,12 +64,13 @@ export function ProjectLayout() {
   const segments: Record<string, ProjectTabId> = {
     models: "models",
     train: "train",
+    test: "test",
+    deploy: "deploy",
     upload: "upload",
     annotate: "annotate",
     dataset: "dataset",
     versions: "versions",
     analytics: "analytics",
-    classes: "classes",
   };
   const active: ProjectTabId = segments[segment] ?? "upload";
 

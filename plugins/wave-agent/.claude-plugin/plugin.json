@@ -1,0 +1,20 @@
+{
+  "name": "wave-agent",
+  "version": "0.1.1",
+  "description": "Shared WAVE vision-project Skills and authenticated MCP tools.",
+  "author": {
+    "name": "WAVE contributors"
+  },
+  "homepage": "https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/tree/dev/plugins/wave-agent",
+  "repository": "https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud",
+  "license": "Apache-2.0",
+  "keywords": [
+    "wave",
+    "computer-vision",
+    "yolo",
+    "onnx",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.claude-plugin/mcp.json"
+}

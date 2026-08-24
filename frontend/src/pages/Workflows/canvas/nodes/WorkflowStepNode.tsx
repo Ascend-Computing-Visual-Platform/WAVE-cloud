@@ -8,6 +8,7 @@ import { buildFullStepJsonString } from "@/lib/workflowStepJson";
 import { getWorkflowBlockSourceMeta } from "../workflowBlockSource";
 import { WorkflowPortChip } from "@/components/ui/workflow-port-chip";
 import { useWorkflowStore, getWorkflowSnapshot } from "@/stores/workflowStore";
+import { runWorkflowStep } from "@/api/workflows";
 import type { RFNodeData } from "@/types/workflow";
 import { workflowRegistry } from "../../registry";
 import { useWorkflowStepTest } from "../../run/useWorkflowStepTest";
@@ -134,11 +135,40 @@ function WorkflowStepNodeInner(props: NodeProps<Node<RFNodeData>>) {
   }, [data.blockType, t]);
 
   const handleTest = useCallback(async () => {
+    // 若当前是已保存的工作流（有 url_slug），优先走服务端真实单步执行；
+    // 否则回退到本地子图测试。
+    const urlSlug = useWorkflowStore.getState().urlSlug;
+    const inputData = data.inputs ?? {};
+    if (urlSlug) {
+      try {
+        const result = await runWorkflowStep(urlSlug, stepKey, inputData);
+        openJsonInspector(
+          JSON.stringify(
+            {
+              step: stepKey,
+              status: result.status,
+              inputs: result.inputs,
+              outputs: result.outputs,
+              error: result.error ?? null,
+            },
+            null,
+            2,
+          ),
+          t("testResult"),
+        );
+        return;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t("stepTestServerFailed"));
+        return;
+      }
+    }
     const resultJson = await runStepTest();
     if (resultJson) {
       openJsonInspector(resultJson, t("testResult"));
     }
-  }, [runStepTest, openJsonInspector, t]);
+    // 故意不依赖 data.inputs：它由画布外部控制，测试时从 store 实时读取。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runStepTest, openJsonInspector, t, stepKey]);
 
   const visibleFields = showAdvanced
     ? [...def.fields, ...(def.advancedFields ?? [])]
