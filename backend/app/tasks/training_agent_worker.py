@@ -36,6 +36,30 @@ DEFAULT_HEARTBEAT_INTERVAL = 10.0
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _WAVE_TRAIN_SCRIPT = _REPO_ROOT / "tools" / "wave_train.py"
 
+_SCRATCH_MODEL_CONFIGS = {
+    "yolo26": "yolo26n.yaml",
+    "yolo26n": "yolo26n.yaml",
+    "yolov26": "yolo26n.yaml",
+    "yolov26n": "yolo26n.yaml",
+    "yolo11": "yolo11n.yaml",
+    "yolo11n": "yolo11n.yaml",
+    "yolov11": "yolo11n.yaml",
+    "yolov11n": "yolo11n.yaml",
+    "yolov8": "yolov8n.yaml",
+    "yolov8n": "yolov8n.yaml",
+}
+
+
+def _training_model_reference(model_spec: dict, task_type: str) -> str:
+    checkpoint = model_spec.get("checkpoint")
+    if checkpoint:
+        return str(checkpoint)
+
+    model_name = str(model_spec.get("name") or model_spec.get("model") or "yolo26")
+    if model_spec.get("pretrained") is False and task_type == "detect":
+        return _SCRATCH_MODEL_CONFIGS.get(model_name.strip().lower(), model_name)
+    return model_name
+
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -444,16 +468,11 @@ class TrainingAgentWorker:
         epochs = train.get("epochs", 10)
         batch = train.get("batch", 4)
         imgsz = train.get("imgsz", 320)
-        model = (
-            model_spec.get("checkpoint")
-            or model_spec.get("name")
-            or model_spec.get("model")
-            or "yolo26"
-        )
+        task_type = task_spec.get("task_type") or task_spec.get("task") or "detect"
+        model = _training_model_reference(model_spec, str(task_type))
         optimizer = train.get("optimizer", "adamw")
         lr = train.get("lr", 0.001)
         workers = train.get("workers", 2)
-        task_type = task_spec.get("task_type") or task_spec.get("task") or "detect"
         dataset_format = (
             dataset.get("format") or dataset.get("dataset_format") or "yolo"
         )

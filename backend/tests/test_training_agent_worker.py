@@ -121,7 +121,7 @@ def test_worker_maps_nested_task_spec_to_real_training_command(
                 "task_spec": {
                     "task_type": "detect",
                     "dataset": {"id": "dataset-1", "format": "yolo"},
-                    "model": {"name": "yolo26"},
+                    "model": {"name": "yolo26", "pretrained": False},
                     "train": {
                         "epochs": 7,
                         "batch": "auto",
@@ -141,7 +141,7 @@ def test_worker_maps_nested_task_spec_to_real_training_command(
     args = captured["args"]
     assert isinstance(args, list)
     assert args[args.index("--epochs") + 1] == "7"
-    assert args[args.index("--model") + 1] == "yolo26"
+    assert args[args.index("--model") + 1] == "yolo26n.yaml"
     assert args[args.index("--data") + 1] == str(dataset_root)
     assert args[args.index("--export") + 1] == "onnx,torchscript"
     assert "coco8.yaml" not in args

@@ -10,6 +10,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 _test_root = Path(tempfile.mkdtemp(prefix="wave-test-"))
+# Test defaults must be independent from repository-local runtime .env files.
+# Explicitly keep the shared suite in cloud mode; Client Edition behaviour is
+# covered by tests that opt into wave_edition=client directly.
+os.environ["WAVE_EDITION"] = "cloud"
+os.environ["WAVE_LOCAL_ONLY"] = "false"
 os.environ["JWT_SECRET"] = "test-secret"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["HUAWEI_IAM_DEMO"] = "true"

@@ -54,7 +54,8 @@ artifacts/demo-readiness/*.log
 
 k8s/secret.yaml
 
-# WAVE-client offline image bundles are generated locally.
+# Release artifacts are generated locally and must not enter source commits.
+release/competition/
 release/*.tar
 release/*.tar.sha256
 
