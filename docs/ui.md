@@ -1,5 +1,7 @@
 # WAVE-cloud 前端 UI 规范
 
+> **设计规范，不是功能完成度清单**：本文描述前端视觉、布局和交互约定。页面是否存在以 `frontend/src/App.tsx` 为准，功能是否真实闭环以 [project-progress.md](project-progress.md) 和对应测试/执行实现为准。
+
 WAVE-cloud 前端采用 Material Design 3 语义、shadcn/ui（Radix）和 Tailwind CSS 4。实现以以下文件为最终依据：
 
 - `frontend/src/styles/tokens.css`

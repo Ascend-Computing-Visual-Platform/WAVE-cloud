@@ -1,5 +1,7 @@
 # WAVE 平台 — Demo 训练改进总结
 
+> **训练证据与修复记录**：本文保留五个已真实训练案例的指标、运行记录和对应平台修复，用于追溯工程证据；它不是项目级状态清单。最新总体完成度见 [project-progress.md](project-progress.md)，六场景当前交付口径见 [cross-disciplinary-6-demo-plan.md](cross-disciplinary-6-demo-plan.md)。
+
 ## 五案平台训练总览
 
 | Demo | 任务 | 模型 | 核心指标 | 训练时长 | 状态 |

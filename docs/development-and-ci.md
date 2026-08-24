@@ -1,88 +1,74 @@
-# 开发与 CI
+# 开发、测试与 CI
 
-本文说明本地/Docker 启动、测试命令和 `.github/workflows/ci.yml` 的**当前实际行为**。环境变量见 [configuration.md](configuration.md)，生产门槛见 [production-readiness.md](production-readiness.md)。
+> 本文只描述当前仓库实际可执行的开发/验证方式。生产状态见 [production-readiness.md](production-readiness.md)。
 
-## 运行环境
+## 1. 运行时版本
 
-| 组件 | 约定 |
+| 组件 | 当前约定 |
 |---|---|
-| Python | `.python-version`（3.12）；`pyproject.toml` 要求 `>=3.11,<3.14` |
-| Node.js | `.nvmrc` / GitHub Actions 使用 22.x |
-| Python 依赖 | `requirements.txt`, `requirements-dev.txt` |
-| 前端依赖 | `frontend/package.json`, `frontend/package-lock.json` |
+| Python | `.python-version`；`pyproject.toml` 约束 `>=3.11,<3.14` |
+| Node.js | `.nvmrc` / GitHub Actions 使用 Node 22 |
+| Python 依赖 | `requirements.txt`、`requirements-dev.txt` |
+| 前端 CI 锁文件 | `frontend/package-lock.json` |
+| 前端严格依赖检查 | 同时保留 `frontend/pnpm-lock.yaml` / `pnpm-workspace.yaml` |
 
-## Docker 开发
+仓库目前同时保留 npm 与 pnpm 锁文件：
+
+- **GitHub Actions 的事实源是 npm**：`npm ci --ignore-scripts`。
+- pnpm 用于本地严格依赖安装/验证，可发现 npm hoist 掩盖的“直接 import 但未声明直接依赖”问题。
+- 修改 `package.json` 时，两份 lockfile 都必须同步；不能只更新其中一个。
+
+## 2. Docker 开发启动
 
 ```bash
 cp .env.example .env
-# 编辑 .env；至少替换 JWT_SECRET
-
+# 至少替换 JWT_SECRET；不要提交 .env
 docker compose up --build
-# 后台：docker compose up --build -d
-# 停止：docker compose down
 ```
 
-| 服务 | URL |
-|---|---|
-| 前端 | `http://127.0.0.1:5173` |
-| 后端健康检查 | `http://127.0.0.1:5000/health` |
+默认：
 
-远程访问与防火墙见 [deploy-network.md](deploy-network.md)。
+- Web：`http://127.0.0.1:5173`
+- API：`http://127.0.0.1:5000`
+- Health：`http://127.0.0.1:5000/health`
 
-## 本地开发
-
-### 后端
+停止：
 
 ```bash
-python -m venv backend/.venv
-# Windows: backend\.venv\Scripts\activate
-source backend/.venv/bin/activate
-pip install -r requirements.txt
+docker compose down
+```
+
+Windows/Linux 辅助脚本：
+
+- `scripts/docker-dev.ps1`
+- `scripts/docker-dev.sh`
+
+## 3. 本地后端
+
+```bash
+python -m venv .venv
+# 激活虚拟环境后
+pip install -r requirements-dev.txt
 cd backend
 python -m alembic upgrade head
 uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 ```
 
-必须使用 `app.main:asgi_app` 才会包含 Socket.IO；`app.main:app` 只有 REST。
+必须使用 `app.main:asgi_app` 才包含 Socket.IO；`app.main:app` 只代表 FastAPI 应用本体。
 
-### 前端
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Vite 从仓库根读取 `.env*`，开发代理默认指向 `http://127.0.0.1:5000`。
-
-## Training Agent 联调
-
-仓库当前同时保留两种方式：
-
-| 方式 | 用途 | 是否运行真实 runner |
-|---|---|---|
-| `backend/scripts/agent_ingest_demo.py` | 仅验证 claim、日志、指标和 finish 协议 | 否，推送演示指标 |
-| `backend/app/tasks/training_agent_worker.py` | 后端 lifespan 中可选启动的本地 worker | 是，拉起 `tools/wave_train.py` |
-
-真实 worker 需要同时配置：
-
-```dotenv
-JOB_AGENT_SECRET=replace-me
-WAVE_TRAINING_AGENT_ENABLED=true
-```
-
-它适合单进程受控开发环境。生产 Gunicorn 使用多个 Web worker 时，每个进程都会运行 lifespan；在引入独立队列/分布式锁前，不要据此部署多个 Training Agent。
-
-协议演示：
+### 后端提交前检查
 
 ```bash
-python backend/scripts/agent_ingest_demo.py --steps 5
-python backend/scripts/agent_ingest_demo.py --steps 5 --fail-at 3
+flake8 backend/ --config backend/.flake8
+cd backend
+pytest tests/ -n auto --dist worksteal -q --tb=short
 ```
 
-## 测试与检查
+2026-08-24 release-prep 基线：**663 passed, 3 skipped**。
 
-### 前端
+## 4. 本地前端
+
+### 与 CI 完全一致
 
 ```bash
 cd frontend
@@ -92,73 +78,96 @@ npm run test:ci
 npm run build
 ```
 
-### 后端
+2026-08-24 release-prep 基线：
+
+- ESLint：通过。
+- Vitest：**52 files / 249 tests passed**。
+- Production build：通过。
+
+如果本地 `.eslintcache` 来自不同的依赖布局（例如先 pnpm 后 npm），type-aware ESLint 可能读取陈旧缓存并产生大量假阳性。先清理本地 `.eslintcache` 后再判断源码是否有问题；CI 的缓存 key/内容策略仍应以 `.github/workflows/ci.yml` 为准。
+
+### pnpm 严格依赖验证
 
 ```bash
-pip install -r requirements-dev.txt
-flake8 backend/ --config backend/.flake8
-cd backend
-pytest tests/ -n auto --dist worksteal -q --tb=short
+cd frontend
+corepack pnpm install --frozen-lockfile
+corepack pnpm test
+corepack pnpm build
 ```
 
-本地需要 `pytest-xdist`；它由 `requirements-dev.txt` 提供。
+该路径会严格限制未声明的直接依赖。当前已显式声明 `@codemirror/language`、`@lezer/highlight`，并允许当前 esbuild 版本执行必要的 postinstall。
 
-### 本地集成脚本
+## 5. GitHub Actions
 
-| 脚本 | 作用 |
+当前 `.github/workflows/ci.yml` 在：
+
+- PR → `dev` / `main`
+- Push → `dev` / `main`
+
+触发两个 job：
+
+| Job | 步骤 |
 |---|---|
-| `scripts/ci-local.ps1` | Windows 本地完整检查 |
-| `scripts/ci-local.sh` | Unix 本地完整检查 |
-| `scripts/ci-integration.sh` | 前端 test/build + 后端 pytest 的集成检查 |
+| Frontend | Node 22 → npm clean install → ESLint → Vitest → Vite build |
+| Backend | Python version file → uv/dev requirements → Flake8 → parallel pytest |
 
-这些脚本用于提交前自检，但**不是当前 GitHub Actions job 的逐行镜像**；CI 的准确命令以 `.github/workflows/ci.yml` 为准。
+目前没有 docs-only 路径跳过，因此文档 PR 也会触发完整 CI。
 
-## GitHub Actions 的实际行为
+## 6. 本地 CI 辅助脚本
 
-触发条件：`pull_request` 或 `push` 到 `dev`、`main`。同一 ref 的新运行会取消旧运行。
+| 脚本 | 用途 |
+|---|---|
+| `scripts/ci-local.ps1` | Windows 全量本地检查 |
+| `scripts/ci-local.sh` | Unix 全量本地检查 |
+| `scripts/ci-integration.sh` | 前后端集成检查 |
 
-当前只有两个 job，而且**没有路径过滤**：
+脚本是便利入口，**GitHub Actions 的最终事实源仍是 `.github/workflows/ci.yml`**。
 
-| Job | 每次是否运行 | 实际步骤 |
+## 7. Training Agent 开发联调
+
+存在两类东西，不要混用：
+
+| 入口 | 用途 | 是否真实训练 |
 |---|---|---|
-| `frontend` | 是 | Node 22 → `npm ci --ignore-scripts` → `lint:ci` → `test:ci` → `build` |
-| `backend` | 是 | Python 版本文件 → 安装 `uv`/dev 依赖 → Flake8 → `pytest -n auto --dist worksteal` |
+| `backend/scripts/agent_ingest_demo.py` | 协议演示：claim/log/metric/finish | 否 |
+| `backend/app/tasks/training_agent_worker.py` | 领取 Job 并拉起 `tools/wave_train.py` | 是 |
 
-因此仅修改 `docs/**` 时，前后端 job 也会运行。仓库当前**不存在**文档旧版本所写的 `changes`、`pre-commit`、`backend-test` job，也不存在 docs-only 自动 skip。
+真实本地 worker 至少需要：
 
-## pre-commit
-
-`.pre-commit-config.yaml` 是本地钩子配置，不是当前 Actions job：
-
-```bash
-pip install pre-commit
-pre-commit install
-pre-commit install --hook-type pre-push
-pre-commit run --all-files
+```dotenv
+JOB_AGENT_SECRET=...
+WAVE_TRAINING_AGENT_ENABLED=true
 ```
 
-主要钩子包括：文件格式检查、Black、Flake8、前端 ESLint，以及 pre-push 阶段的 `ci-integration.sh`。修改 CI 时应同时决定是否同步本地钩子，不能在文档中假设两者自动一致。
+它适合开发/比赛受控环境。多 Gunicorn Web worker 会重复执行 lifespan；在独立 worker/分布式锁完成前，不把“嵌入式 worker”作为生产级队列方案。
 
-## 生产镜像
+## 8. 生产镜像
 
 ```bash
 docker build -f deploy/Dockerfile -t wave-cloud:latest .
 docker compose -f deploy/docker-compose.prod.yml up -d
 ```
 
-当前生产镜像使用 Gunicorn + 4 个 Uvicorn worker。部署前必须：
+生产至少要求：
 
-- 设置 `WAVE_PRODUCTION=true`；
-- 使用非默认 JWT secret、非通配 CORS 和非 SQLite 数据库；
-- 配置真实 Nginx 域名/证书；
-- 解决进程内限流和每个 Web worker 启动后台任务的问题。
+- `WAVE_PRODUCTION=true`
+- 强 JWT secret
+- HTTPS CORS allowlist
+- 外部 MySQL/PostgreSQL/GaussDB 类数据库
+- 真实 TLS 反向代理
+- 数据库连接/迁移可用
+- Secret 不进入镜像/仓库
 
-完整检查见 [production-readiness.md](production-readiness.md)。
+详细门禁见 [production-readiness.md](production-readiness.md)。
 
-## Copilot 专项测试
+## 9. 发布前最小门禁
 
-```bash
-python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_intent.py backend/tests/test_copilot_llm.py backend/tests/test_copilot_tools.py -v
-```
+在打比赛/发布 tag 前至少确认：
 
-功能与配置见 [copilot.md](copilot.md)。
+1. `git diff --check` 通过。
+2. 后端全量 pytest 通过。
+3. 前端 npm CI 路径通过。
+4. pnpm strict install/build 通过（用于依赖完整性补充验证）。
+5. Secret scan 无真实凭据。
+6. 生产或演示目标环境的 `/health` 与登录实际通过。
+7. 只从当前 release commit 导出源码，不打包 `.git`、`.env`、本地数据、模型大文件和签名私钥。

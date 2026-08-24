@@ -1,5 +1,7 @@
 # WAVE 前端训练操作手册（用户视角）
 
+> **操作参考，不是完成度事实源**：本文记录一条典型前端点击路径。TrainStudio 的当前能力、Provider 状态和已知限制以 [train-studio.md](train-studio.md)、[cloud-compute-integration.md](cloud-compute-integration.md) 和 [project-progress.md](project-progress.md) 为准；页面文字/步骤数如与当前代码冲突，以当前 UI 为准。
+
 > 环境：`http://localhost:5173`（前端）+ `http://localhost:5000`（后端）+ 本地 Training Agent。
 > 本手册回答："用户在前端点哪些按钮，能完成一次像 Demo 这样的训练？"
 > 核对日期：2026-08-12（更新：新增分割任务前端导入支持）

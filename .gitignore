@@ -4,6 +4,7 @@
 deploy/huawei-cloud/.env.runtime
 __pycache__/
 *.pyc
+/NUL
 node_modules/
 dist/
 # Vite 误写到仓库根目录的版本号缓存目录（本地/CI 偶发）

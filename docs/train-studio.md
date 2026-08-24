@@ -1,195 +1,158 @@
 # Train Studio
 
-## Configure a Huawei account in the training page
+> 当前状态：Detect / Segment / Classify 已有真实平台训练证据；Tracking 通过独立 runner 组合。本文描述真实训练链和边界，不把 UI 选项数量等同于执行能力。
 
-Select Huawei Cloud in the compute provider section and choose **Configure
-Huawei key**. Enter the IAM user's AK and SK, then save. The form fields are
-password inputs and are cleared after the request. A successful save refreshes
-provider readiness and the Huawei wallet query immediately.
+## 1. 统一训练链
 
-This UI configures only the current user's cloud identity. Administrators must
-still configure `CREDENTIAL_ENCRYPTION_KEY`, ModelArts project/endpoint,
-runtime/flavor and OBS bucket settings on the backend. The create button stays
-disabled and the readiness panel lists missing platform settings until that
-server configuration is complete.
-
-Replacing the key pair requires entering both values again. The stored SK is
-never displayed. Removing the key pair from the same dialog also removes any
-personal OBS credentials stored in the shared credential record.
-
-## Session recovery and deployable results
-
-The page stores the current compute-session ID for fast reloads, but that
-browser value is only a cache. If it is absent or stale, the page asks
-`GET /api/compute/sessions?project_id=<id>&limit=1` for the latest owned session
-and restores its linked job. This keeps training history available after local
-storage is cleared.
-
-Live jobs must have either one dedicated `job_sync_worker` process or embedded
-sync enabled for single-process development. The worker continues status, log,
-artifact, and ONNX registration after the page is closed. A successful job
-without an ONNX export is displayed as training success but not deployment
-ready; the job result includes a concrete `deployment_blocker`.
-
-## Platform-owned classification training
-
-Classification is now a first-class platform task. The user only supplies an
-ImageFolder directory and selects `classify`; the platform owns the training
-entrypoint and does not ask the user to write or upload a Python training
-script.
-
-Accepted input layouts are either `dataset/<class>/*` or the explicit layout
-`dataset/train/<class>/*` and `dataset/val/<class>/*`. For an unsplit dataset,
-the backend creates a deterministic per-class validation split before it
-uploads or runs the job. Empty files and Windows `Zone.Identifier` sidecar
-files are ignored. At least two classes and two images per class are required
-when the split must be generated.
-
-The platform runner is `tools/wave_train.py --task classify`; its implementation
-is in `tools/wave_classify.py`. It uses the selected platform model (AlexNet or
-ResNet50), writes checkpoints, metrics, class names, a summary and optional
-ONNX/TorchScript exports. ModelArts, AutoDL and Alibaba PAI upload this runner
-as part of the job preparation. The frontend validation endpoint is
-`POST /api/task-specs/validate-dataset`.
-
-The Training Agent preserves classification metrics (`accuracy`,
-`val_accuracy`, `loss`, and `val_loss`) and imports `train_summary.json` when
-it registers the generated checkpoints and deployable ONNX model. This keeps
-classification results available through the same job result APIs as
-detection training.
-
-本文说明项目训练页的当前控制面、实际执行路径和验收边界。项目级状态见 [project-progress.md](project-progress.md)，云供应商细节见 [cloud-compute-integration.md](cloud-compute-integration.md)。
-
-## 当前能力
-
-Train Studio 可以：
-
-- 选择任务、模型、数据集、epoch、batch、图像尺寸和优化参数。
-- 创建 `TrainingJob`，查看状态、日志和指标。
-- 使用 Agent API 领取任务并回写执行结果。
-- 在满足开关和配置时，由本地 Training Agent 自动启动 `tools/wave_train.py`。
-- 为 AutoDL、ModelArts 等创建算力会话，并在支持的供应商上查询远端状态。
-
-页面能创建任务不代表所选后端一定真实执行。每条执行路径必须单独确认。
-
-## 任务规格
-
-前端把训练选择写入任务配置和 `TaskSpec`。供应商和 runner 应从同一规格生成：
-
-- 任务类型和模型。
-- 数据集 ID、格式和路径。
-- epoch、batch、imgsz、优化器、学习率。
-- 芯片、镜像、时长和产物目录。
-
-当前本地 worker 直接读取 `TrainingJob.config_json` 顶层字段，而部分 Train Studio 数据仍可能嵌套在 `task_spec` 中。字段没有对齐时会回退到 `coco8.yaml` 和默认参数，因此在补齐映射测试前，不能把“任务创建成功”当作“按页面配置训练成功”。
-
-## 本地训练
-
-### 手工 Agent 回写
-
-```bash
-export JOB_AGENT_SECRET=<secret>
-python backend/scripts/agent_ingest_demo.py --steps 5
+```text
+项目
+→ 数据集/标注
+→ 固定版本或训练数据物化
+→ Train Studio 参数
+→ TaskSpec
+→ TrainingJob
+→ 本地 Training Agent 或云 Provider
+→ 日志/指标/终态
+→ 权重/ONNX 等 artifact
+→ 项目模型库
 ```
 
-该脚本演示 claim、日志、指标和 finish，不执行真实模型训练。
+关键要求：页面参数、TaskSpec、runner 命令、训练日志和 artifact metadata 必须保持一致，不能静默回退到示例数据或默认模型。
 
-### 自动 Training Agent
+## 2. 当前平台自有任务类型
+
+`tools/wave_train.py` 当前明确支持：
+
+| Task | 典型输入 | 当前验证 |
+|---|---|---|
+| `detect` | YOLO boxes | RF、MOT17 等已训练 |
+| `segment` | polygon / mask 转 YOLO-seg | Kvasir-SEG、管道腐蚀已训练 |
+| `classify` | ImageFolder | WM811K 已训练 |
+
+Tracking 不属于 `wave_train.py` 的第四种训练 task；当前通过检测模型 + `tools/wave_track.py`/关联逻辑组成运行链。
+
+## 3. 五个真实平台训练记录
+
+详细指标见 [demo1-platform-fixes.md](demo1-platform-fixes.md)。当前可用作比赛证据的最小汇总：
+
+| 场景 | Task | 结果 |
+|---|---|---:|
+| 2.4 GHz RF 频谱 | detect / YOLO11n | mAP50 0.934 |
+| Kvasir-SEG | segment / YOLO11n-seg | mask mAP50 0.995 |
+| MOT17 | detect + tracking runner | detector mAP50 0.561 |
+| 管道腐蚀 | segment / YOLO11n-seg | mask mAP50 0.747 |
+| WM811K | classify / ResNet50 | val accuracy 0.754 |
+
+这些记录证明平台可承接多任务训练，不代表所有模型和所有数据格式都自动兼容。
+
+## 4. 数据输入契约
+
+### Detect
+
+平台会把可识别的矩形标注物化为 YOLO 数据；已支持常见 `x1/y1/x2/y2` 与 `x/y/w/h` 语义转换。
+
+### Segment
+
+平台已增加 polygon 处理和 YOLO-seg 标签物化；前端也可导入 YOLO-seg 多边形。COCO RLE/Mask 需要先形成可用轮廓/多边形；具体转换质量仍应检查。
+
+### Classify
+
+分类训练使用 ImageFolder 语义。数据集必须能在执行训练的位置被 server/runner 访问；不要把浏览器本地文件路径误当作云端可见路径。
+
+## 5. 本地 Training Agent
+
+真实 worker：
+
+`backend/app/tasks/training_agent_worker.py`
+
+职责：
+
+1. 领取 queued Job。
+2. 物化/确认训练数据。
+3. 选择训练 Python。
+4. 拉起 `tools/wave_train.py`。
+5. 回传日志、指标、状态。
+6. 记录 artifact/模型结果。
+7. 处理子进程退出和进程组清理。
+
+配置：
 
 ```dotenv
-JOB_AGENT_SECRET=<secret>
+JOB_AGENT_SECRET=...
 WAVE_TRAINING_AGENT_ENABLED=true
-WAVE_TRAINING_PYTHON=D:\path\to\cuda-env\python.exe
+WAVE_TRAINING_PYTHON=...
+WAVE_TRAINING_AGENT_RUNNER_ID=...
 ```
 
-后端生命周期会启动 `training_agent_worker.py`。worker 领取 `mode=local` 的任务，启动 `tools/wave_train.py`，解析 stdout 中的指标并回写任务。
+边界：当前 worker 可完成真实训练，但还不是带持久租约、重试/恢复、跨 Worker 协调、资源隔离的生产级任务队列。
 
-推荐生产和 Docker 开发环境让 API 保持
-`WAVE_TRAINING_AGENT_ENABLED=false`，在 GPU 宿主机单独运行：
+## 6. AutoDL
 
-```powershell
-.venv\Scripts\python.exe backend\scripts\run_training_agent.py
-```
+AutoDL 已有真实最小闭环：
 
-已知限制：
+- 查询资源/余额相关信息。
+- 创建实例。
+- 训练。
+- 读取状态/日志。
+- 同步 artifact。
+- 关机/释放。
 
-- 进程内线程和子进程无法在后端重启后恢复。
-- 取消、重试、租约、去重和资源隔离未完整实现。
-- 没有统一 GPU 调度与并发配额。
-- 把 Agent 放进 Web lifespan 时，多 Gunicorn worker 会各启动一份；独立进程模式可避免这一问题。
+仍需生产加固：幂等、失败补偿、资源泄漏防护、真实账单对账、长期稳定性。
 
-## AutoDL
+详见 [cloud-compute-integration.md](cloud-compute-integration.md)。
 
-The WAVE endpoint `GET /api/compute/autodl/instances` returns a normalized
-array of redacted instance objects. Provider-specific response envelopes must
-not leak into React state. The frontend API adapter also accepts the previous
-AutoDL `{data: {list: [...]}}` response during rolling upgrades and rejects
-malformed payloads before the training page renders them. This prevents the
-instance panel from replacing the whole page with the global error boundary.
+## 7. 华为 ModelArts
 
-真实项目训练需同时满足：
+已验证的最小链：
 
-```dotenv
-WAVE_COMPUTE_PROVIDER_MODE=live
-AUTODL_ENABLE_REAL_CREATE=true
-AUTODL_PROJECT_TRAINING_ENABLED=true
-AUTODL_TOKEN=<token>
-AUTODL_IMAGE_UUID=<image-id>
-```
+- 作业创建。
+- status/log。
+- stop。
+- OBS 输入/产物。
+- BSS 余额相关能力。
 
-后端会导出项目 YOLO 数据、创建实例、等待 SSH、上传数据、启动训练、回写日志和下载产物。训练后默认关机，释放实例必须由用户确认。
+平台允许用户配置自己的华为账号凭据；凭据必须服务端加密持久化，不能写入 TaskSpec 或前端状态。
 
-这条链路已有一次真实 RTX 4090 + YOLO11n 一轮训练验收记录，但后台训练仍是 FastAPI 进程内任务。真实库存、单价和最终费用以 AutoDL 返回值与账单为准。
+详见 [modelarts-live-operations.md](modelarts-live-operations.md)。
 
-## ModelArts
+## 8. 阿里云 PAI
 
-ModelArts adapter 已实现 create/status/log/stop，并能从 OBS 回写/列出产物。2026-07-27 已从 Train Studio 链路使用项目现有 8 张标注图片，在 Tesla V100 上完成 1 epoch YOLO 训练；关联任务最终为 `succeeded`，会话已释放，OBS 中存在权重、指标、摘要和通过校验的 ONNX。该验收不等于完成了所有地域、规格、失败恢复和生产容灾。
+当前只有 Adapter/配置/控制面准备，没有和 AutoDL/ModelArts 同等级的真实账号端到端验收。
 
-产物面板按文件名去重；如果训练器同时在输出根目录和内部运行目录写入同名权重或指标，页面优先显示输出根目录中的规范文件。云端原始对象不会因页面去重而被删除。
+因此 PAI 的正确状态是：**未闭环**。
 
-实际操作与脱敏验收要求见 [modelarts-live-operations.md](modelarts-live-operations.md)。
+关闭标准至少包括：create → status/log → stop → OSS artifact → 资源释放 → 失败场景。
 
-## Alibaba PAI
+## 9. 停止与状态
 
-PAI adapter 已使用独立 `ALIYUN_*` 配置和官方 SDK，并具备 create/status/log/stop 与项目数据导出代码；当前仍缺真实账号验收，因此不能把 readiness 或 payload 预览写成真实作业成功。完成 PAI-DLC 与 OSS artifact 端到端验收后才能升级状态。
+训练状态必须以 WAVE Job 和 Provider/runner 真实状态为准，不能只依赖前端动画或单个缓存字段。
 
-Train Studio 创建真实托管训练时，先持久化 `TrainingJob`，再由唯一的 `ComputeSession` 提交远端作业，避免一次点击产生两个付费任务。页面按项目保存当前会话 ID，刷新后从后端恢复状态、日志和产物；运行中可停止，终态可释放，OBS 下载通过后端生成短期签名地址，前端不接触云密钥。
+对云任务：
 
-## 状态与停止
+- WAVE 状态与 Provider 状态可能短暂不一致。
+- stop 应具有明确的 Provider 响应和最终同步。
+- artifact 只有在实际存在且校验通过后才能标为可用。
 
-本地任务和算力会话是不同对象：
+## 10. 导出与模型产物
 
-- `TrainingJob`：描述训练任务及日志、指标和结果。
-- `ComputeSession`：描述云实例或托管训练作业及供应商 ID、状态和费用信息。
+当前 Demo 训练已验证多次 ONNX 导出。模型导出成功只表示产生了对应文件；是否能部署还需要目标 runtime 实际加载。
 
-对托管供应商查询会话时，后端可能刷新远端状态、日志和产物。不同操作也必须区分：
+当前最完整的在线部署链是 CPU ONNX Runtime，见 [model-serving.md](model-serving.md)。
 
-- `stop`：停止训练作业。
-- `power_off`：关闭实例并停止主要 GPU 计费。
-- `release`：删除/释放实例，通常不可恢复。
+## 11. 用户操作入口
 
-页面不得把 WAVE 本地状态更新等同于供应商资源已经回收。
+用户视角可参考 [training-frontend-walkthrough.md](training-frontend-walkthrough.md)，但页面步骤和按钮以当前前端代码为准。
 
-## 压缩与导出边界
+最小真实验收建议：
 
-`tools/wave_train.py` 主要覆盖 YOLO detect。ONNX/TorchScript 是训练后 best-effort 导出；TensorRT/Ascend OM 需要目标工具链。蒸馏、剪枝和量化配置可能只进入 summary 并标记 skipped，不得仅凭表单选项写成真实压缩已执行。
+1. 导入带标注的数据。
+2. 创建固定训练版本。
+3. 在 Train Studio 选择 task/model/参数。
+4. 提交真实 Job。
+5. 观察真实日志增长。
+6. 等待终态。
+7. 核对指标。
+8. 确认 best weight / ONNX 等 artifact 可下载或进入模型库。
+9. 用该 artifact 做一次固定输入推理。
 
-## 最小验收
-
-### 本地 worker
-
-1. 创建带固定参数和数据集的本地任务。
-2. 确认 worker 领取的是目标任务。
-3. 确认 runner 实际参数与页面一致，而不是默认 `coco8`。
-4. 确认日志、指标和最终状态进入网页。
-5. 验证失败、取消、重复 worker 和后端重启后的行为。
-
-### 云供应商
-
-1. readiness 不返回任何密钥。
-2. 创建前显示供应商、SKU、时长和费用风险。
-3. 记录真实远端 job/instance ID。
-4. 能查询远端状态和日志。
-5. 产物能回写或枚举并校验。
-6. stop/power_off/release 后在供应商控制台确认资源已停止计费。
-7. 留存脱敏验收记录，并明确单次测试不代表模型精度或生产可靠性。
+只有做到第 9 步，才接近“训练→模型→推理”的完整演示闭环。

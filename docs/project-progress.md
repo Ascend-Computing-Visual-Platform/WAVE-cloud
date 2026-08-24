@@ -1,89 +1,141 @@
 # WAVE-cloud 当前进度
 
-| 属性 | 当前值 |
+> 状态日期：2026-08-24
+> 代码主线：`dev`。本页只记录当前可证明状态，不记录开发愿望。
+
+## 1. 一句话结论
+
+WAVE-cloud 已经具备较完整的计算机视觉平台控制面，并已真实跑通**数据导入/标注 → 平台训练 → 模型产物**的多类任务；AutoDL、华为 ModelArts、本地 Training Agent、CPU ONNX Serving 和 WAVE Agent 也有真实或自动化证据。当前仍不能称为“生产级多云 MLOps 平台”：可靠任务队列、分布式限流/后台任务、阿里云 PAI 实机验收、统一部署生命周期、成本对账和线上数据库稳定性仍未闭环。
+
+## 2. 2026-08-24 Release 验证
+
+本轮在干净 `dev` worktree 上重新执行：
+
+| 检查 | 结果 |
 |---|---|
-| 对齐日期 | 2026-07-31 |
-| 代码基线 | `dev` @ `e5248b34f872af0060e55a5f73f8e80caa9461ba` |
-| 总体结论 | 已形成完整度较高的控制面和若干真实执行闭环；**尚未生产就绪，也不能表述为三云、端云、计费和全量工作流均已打通** |
+| 后端全量 pytest | **663 passed, 3 skipped** |
+| 前端 ESLint（CI 范围） | **通过** |
+| 前端 Vitest | **52 files / 249 tests passed** |
+| 前端 production build | **通过** |
+| npm `package-lock.json` clean install | **通过** |
+| pnpm strict install/build | **通过**；已补齐 CodeMirror 直接依赖并修正 esbuild build allowlist |
+| 数据库 fail-fast | 新增 MySQL/PostgreSQL driver-level `DATABASE_CONNECT_TIMEOUT_SECONDS`，默认 5 秒，并有单测 |
 
-本文是项目级状态和生产风险的唯一事实源。架构见 [architecture-overview.md](architecture-overview.md)，Agent 见 [agent.md](agent.md)。
+这些结果证明当前源码可以通过现有自动化门禁；不等价于云资源、数据库、网络和真机均处于健康状态。
 
-## 能力矩阵
+## 3. 能力矩阵
 
-| 领域 | 状态 | 当前事实与边界 |
-|---|---|---|
-| 登录、工作区、成员、团队、角色、回收站 | 已实现 | 前后端入口、权限和持久化已接入 |
-| 项目、数据集、矩形框标注、版本、分析、COCO 导出 | 已实现 | 主要数据闭环可用；大规模数据血缘和分布式存储不在当前闭环内 |
-| 项目训练页与训练架构画布 | 已实现控制面 | 可创建任务和配置架构；不同执行器仍需保证 TaskSpec 参数完整映射 |
-| Workflows 编辑、校验、单步与运行 | 部分实现 | COCO、训练、模型导出等有真实 handler；其余仍含明确模拟 handler；DSL 只支持线性 `nn.Sequential` 子集 |
-| 场景化工作流助手 | 已实现草稿生成 | 可询问影响 DAG 的关键变量并生成经校验的可编辑草稿；不等于工作流内所有块均可真实执行 |
-| 模型库、Marketplace | 已实现 MVP | 基础浏览、上传和社区流程存在；不等于完整商业市场 |
-| WAVE Agent | 部分实现 | `/agent`、6 个 Skills、16 个固定工具、PAT、MCP、Tier 2 proposal、人工审批与幂等执行已接入；真实 DeepSeek/盘古可用性仍须以 `/llm/test` 和目标环境验收为准 |
-| 本地 Training Agent | 部分实现 | 可认领 queued Job、运行 `tools/wave_train.py`、回传日志/指标/终态；可靠队列、取消恢复、隔离和多 Worker 协调未闭环 |
-| AutoDL | 已实现真实闭环 | 已验证余额、创建、训练、状态、artifact、关机/释放；生产级重试、补偿和账单对账仍待加固 |
-| 华为 ModelArts | 已实现真实闭环 | 已验证 create、status/log、stop、OBS artifact 和 BSS 余额；跨地域、容灾和精确计费未闭环 |
-| 阿里云 PAI | 未闭环 | Adapter 与独立 `ALIYUN_*` 配置存在，但尚无真实账号端到端验收；不能标为可用 |
-| 算力市场与价格 | 部分实现 | Provider 生命周期和部分真实钱包可用；SKU、库存和参考价格仍含本地目录，最终费用以 Provider 账单为准 |
-| ONNX 在线服务 | 已实现单机闭环 | 持久化服务、一次性 API Key、CPU ONNX Runtime 和真实图片推理可用；不是高可用、多实例、GPU 或 Ascend Serving |
-| 通用部署推理 | 未闭环 | 仍有占位/固定结果路径，不能与真实 ONNX Serving 混写 |
-| Ascend 310 | 部分实现 | 八类模型/算法已有设备 POC；未进入统一任务、发布、回滚和监控生命周期 |
-| Executor | 未闭环 | 历史客户端可执行 shell/python/docker，但产品 router 未挂载，设备凭据、命令队列、白名单和 sandbox 不完整；仅限隔离审计 |
-| 支付、订阅与平台对账 | 未闭环 | Schema/Stub 存在，无真实支付、退款和对账闭环 |
-| Vision Events、项目 NAS/类别等残留页面 | 未闭环或已移除 | 以 `App.tsx` 实际路由为准，不根据残留文件宣称已交付 |
+| 领域 | 当前状态 | 可证明事实 | 不能据此宣称 |
+|---|---|---|---|
+| 登录、工作区、成员、团队、角色 | **已实现** | 前后端入口、权限和持久化存在并覆盖测试 | 企业级 IAM/SSO 已完全生产化 |
+| 项目与数据集 | **已实现** | 项目、数据集、文件夹路径保留、版本与数据关联可用 | 分布式数据湖/完整血缘系统 |
+| 标注与导入 | **已实现** | 矩形框、YOLO/COCO 导入；多边形/分割链已经用于 Demo；压缩 COCO RLE 已修复 | 所有外部标注格式均支持 |
+| Train Studio | **已验证多任务** | Detect / Segment / Classify 可进入真实 runner；五个跨学科案例已有平台训练记录 | 任意模型/任意任务都可无适配训练 |
+| 本地 Training Agent | **已验证最小闭环** | claim → runner → 日志/指标 → 终态/产物回写 | 生产级可靠队列、多 Worker 协调、自动恢复已经完成 |
+| 工作流 | **部分实现** | 编辑、保存、校验、单步/运行框架和部分真实 handler 存在 | 所有 block 都是真实执行；任意 DAG 都能编译 |
+| 模型库 | **已实现 MVP** | 训练产物可回写模型库；模型浏览/下载/测试入口存在 | 完整 Model Registry 治理、审批、血缘、HA |
+| CPU ONNX 在线服务 | **已验证单机闭环** | 持久化服务、API Key、ONNX Runtime、真实图片推理可用 | GPU/Ascend Serving、多副本、高可用、自动扩缩容 |
+| WAVE Agent | **已实现控制面** | `/agent`、6 Skills、16 固定工具、PAT、MCP、proposal/审批、DeepSeek/盘古/OpenAI-compatible 选择均有测试 | 任意自然语言可直接执行 shell；所有外部 LLM 当前线上均已配置 |
+| AutoDL | **已验证真实训练闭环** | 余额/实例、训练、状态、artifact、关机/释放有实测记录 | 生产级重试、补偿、账单对账完成 |
+| 华为 ModelArts | **已验证真实训练闭环** | create/status/log/stop、OBS artifact、BSS 余额有实测记录 | 跨区域容灾、统一成本结算完成 |
+| 阿里云 PAI | **未闭环** | Adapter、配置和控制面代码存在 | 已通过真实账号端到端训练验收 |
+| Ascend 310 | **POC 已验证** | 检测、分类、分割、跟踪等八类设备验证记录存在 | 已进入统一模型发布/回滚/监控生命周期 |
+| Marketplace/社区 | **MVP** | 浏览、发布/社区相关控制面存在 | 完整商业交易市场 |
+| 计费/支付 | **未闭环** | 有 tier、配额、部分 Provider 钱包/费用信息 | 真实支付、退款、发票、平台账单对账完成 |
+| 历史 Executor | **关闭/非产品能力** | 仓库存在通用执行器 POC | WAVE Agent 可任意执行 shell/python/docker |
 
-## 已有真实证据
+## 4. 五个已完成平台训练案例
 
-- AutoDL：4090 + YOLO11n 一轮训练，覆盖实例创建、日志/状态、产物和释放。
-- ModelArts：真实训练作业、状态/日志、停止、OBS 产物和 BSS 余额查询。
-- 本地训练：Training Agent 可拉起真实 YOLO runner 并回写任务状态。
-- 模型发布：单机 CPU ONNX Runtime 可加载模型并执行真实推理。
-- Ascend 310：检测、分类、分割、跟踪等八类工程 POC。
+当前保留的训练记录表明，以下五类任务均经过 WAVE 平台任务链执行，并回写训练产物。详细证据见 [demo1-platform-fixes.md](demo1-platform-fixes.md)。
 
-一次验收证明对应最小链路可运行，不证明生产调度、容灾、所有地域/规格或成本结算已完成。
+| 场景 | 任务/模型 | 主要结果 | 当前证据级别 |
+|---|---|---:|---|
+| 通信：2.4 GHz RF 频谱 | Detect / YOLO11n | mAP50 **0.934** | 完整平台训练 + ONNX |
+| 医学：Kvasir-SEG | Segment / YOLO11n-seg | mask mAP50 **0.995** | 完整平台训练 + ONNX |
+| 交通：MOT17 | Detect + 跟踪 runner | detector mAP50 **0.561** | 检测器平台训练；跟踪是后续运行链 |
+| 化工：管道腐蚀 | Segment / YOLO11n-seg | mask mAP50 **0.747** | 完整平台训练 + ONNX |
+| 集成电路：WM811K | Classify / ResNet50 | val accuracy **0.754** | 完整平台训练 |
 
-## 关键边界
+第六个“反无人机/Ascend”方向有独立数据和设备 POC 材料，但**当前仓库没有与上述五案同等级的统一平台训练证据汇总**，因此不把它写成“6/6 已完成”。
 
-### Agent 与执行器
+## 5. 真实链路与边界
 
-- WAVE Agent 只调用固定 schema 工具；训练和部署先生成 proposal，再由登录网页的人批准。
-- MCP 没有批准、Shell、Python、Docker 或 Executor 工具。
-- Training Agent 只执行已创建训练任务，不接收自然语言。
-- Executor 是未挂载的高风险历史 POC，不属于当前产品 Agent。
+### 5.1 训练
 
-### 云与费用
+当前真实链路可以概括为：
 
-- AutoDL、ModelArts 可表述为“完成最小真实训练闭环”，不可表述为“生产级多云调度平台”。
-- PAI 只能表述为“Adapter 待真实验收”。
-- 参考 SKU/价格、模拟余额和 payload 预览必须显式标识来源。
-- 浏览器、TaskSpec、聊天、数据库 payload 和日志不得保存云密钥。
+`项目/数据集 → TaskSpec → TrainingJob → 本地 Training Agent 或云 Provider → 日志/指标 → artifact → 模型库`
 
-### 训练与工作流
+已知边界：
 
-- 页面参数、TaskSpec、runner 命令和 artifact metadata 必须一致；不得静默回退 `coco8.yaml` 或默认参数。
-- 工作流返回值必须标记真实、模拟、POC 或占位来源。
-- 场景助手生成的是可编辑草稿，不代表对应模型、数据源、ROI 或处理器已经配置。
+- runner 当前平台自有主链聚焦 Detect / Segment / Classify；跟踪由独立 runner 组合。
+- 页面输入、TaskSpec、runner 参数和 artifact metadata 仍需持续做端到端一致性回归。
+- lifespan 中嵌入 Training Agent/同步 worker 适合开发和受控部署，不应直接等同于独立可靠任务系统。
 
-## 生产阻塞项
+### 5.2 Agent
 
-| 优先级 | 阻塞项 | 关闭标准 |
-|---|---|---|
-| P0 | 速率限制为进程内状态 | 迁移到 Redis 等共享存储，并通过跨 worker 并发测试 |
-| P0 | lifespan 后台 worker 会随 Gunicorn worker 重复启动 | 拆为独立服务或使用分布式锁，证明同一任务只执行一次 |
-| P0 | 云训练/本地训练缺少统一可靠队列 | 完成持久队列、幂等、取消、超时、重试、恢复、失败补偿和 artifact 校验 |
-| P0 | TaskSpec 到 runner 参数存在多层映射 | 端到端断言页面输入、执行命令和产物 metadata 一致 |
-| P0 | Executor 任意命令风险 | 保持关闭，直至设备短期身份、签名/白名单、sandbox、配额和审计完成 |
-| P0 | PAI 无真实验收 | 完成 create/status/log/stop/OSS artifact/释放和失败场景验收 |
-| P0 | 生产配置仍依赖人工正确设置 | 强制 `WAVE_PRODUCTION=true`、真实 TLS、非 SQLite、Secret 注入和迁移/回滚验收 |
-| P1 | 可观测性与恢复不足 | 完成指标、追踪、告警、值班、备份加密、恢复和故障演练 |
-| P1 | 支付与成本闭环缺失 | 完成支付、退款、配额、预算告警、Provider 账单和平台对账 |
-| P1 | 模拟/真实边界易混淆 | API/UI 显式标识来源，生产环境禁止无意使用模拟路径 |
+- 内置 `/agent` 和外部 MCP 共用固定工具网关，不暴露通用 shell。
+- 训练、部署等高风险动作通过 proposal + 网页人工批准。
+- DeepSeek、盘古 MaaS、OpenAI-compatible 配置相互隔离；“配置字段齐全”不等于目标模型真实可用。
+- 线上 `/api/v1/agent/status` 在 2026-08-24 可返回 200，显示 6 Skills / 16 Tools；当时线上 LLM 状态仍为未配置。
 
-已实现但不充分的保护包括：生产模式拒绝默认 JWT、通配 CORS 和 SQLite；上传限制、登录锁定、请求限流、Gunicorn 镜像、Nginx TLS 模板和备份脚本均已存在。
+### 5.3 云 Provider
 
-## 下一步
+- AutoDL、ModelArts：可以表述为“完成最小真实训练闭环”。
+- PAI：只能表述为“已有 Adapter，等待真实账号验收”。
+- SKU/价格目录和 Provider 最终账单必须区分；平台展示价格不是最终结算证明。
 
-1. 先完成共享限流、独立任务 worker、可靠队列和 TaskSpec 单一映射。
-2. 修复并真实验收 PAI；补 AutoDL/ModelArts 的幂等、补偿、成本和故障场景。
-3. 逐个替换工作流模拟 handler，并统一模型、artifact、ONNX 与 Ascend 发布生命周期。
-4. 完成生产 TLS、数据库、监控、备份恢复和容量/故障演练。
-5. 在真实 DeepSeek/盘古和计费 Provider 环境完成 Agent 与费用人工验收。
+### 5.4 模型部署
+
+- 当前最可信的在线推理链是单机 CPU ONNX Runtime。
+- Ascend 310 已有设备 POC，但尚未并入统一部署/版本/回滚/监控生命周期。
+- 不应把通用部署页面的所有选项都描述为“生产可用”。
+
+## 6. 当前线上观察快照
+
+这是 **2026-08-24 的一次运维快照**，不是永久状态：
+
+| 检查 | 当时结果 |
+|---|---|
+| `https://wave-acvp-cloud.site/` | 可访问 |
+| `/api/v1/agent/status` | 200 |
+| `/api/v1/auth/providers` | 200 |
+| `/api/v1/auth/me`（匿名） | 正确返回 401 |
+| `/health` | 超时 |
+| `POST /api/v1/auth/login` | 超时 |
+
+从“无需数据库的接口可用、需要数据库 Session 的登录/health 阻塞”这一组合现象看，当前最优先排查对象是**生产数据库连接/连接池/网络路径**，而不是前端静态站点或 Agent 路由本身。
+
+为避免数据库目标不可达时请求长时间挂起，源码已加入 MySQL/PostgreSQL driver-level 连接超时；这只是 fail-fast 保护，**不能替代修复生产数据库本身**。
+
+## 7. 生产/比赛前剩余事项
+
+### P0：必须处理
+
+1. **恢复并验证线上数据库链路**：登录、`/health`、真实账号基本 CRUD 都要通过。
+2. **保留可复核 CodeArts 证据**：需求、代码、单测、部署/流水线等必须来自真实 CodeArts 操作，不生成替代截图。
+3. **冻结比赛 release commit**：测试通过后再打 tag，避免把中间状态标成最终版。
+4. **提交材料 secret scan**：只打包当前 tracked source，不携带 `.git` 历史、`.env`、云凭据、签名材料和本地数据。
+
+### P1：比赛展示后仍值得继续完善
+
+- 将 Web worker 中的后台任务拆成独立 worker/队列。
+- 将进程内限流迁移到 Redis 等共享状态。
+- 完成 PAI 真实验收。
+- 完成统一任务重试/取消/超时/恢复/补偿。
+- 将 ONNX/Ascend 发布纳入统一模型生命周期。
+- 补齐监控、告警、备份恢复与故障演练。
+- 完成真实平台计费/退款/对账，而不是只展示 Provider 信息。
+
+## 8. 不再使用的误导性表述
+
+以下说法不应出现在 README、答辩或宣传材料中：
+
+- “WAVE 已经完整支持三大云并生产可用。”
+- “六个行业案例全部完成同等级端到端部署。”
+- “所有 Workflow block 都是真实执行。”
+- “WAVE Agent 能直接执行任意系统命令。”
+- “Ascend 310 已经作为平台统一生产 Serving 后端。”
+- “当前线上系统完全健康。”
+
+建议使用更精确的表述：**WAVE 已完成多任务平台训练、两类真实云训练 Provider、单机 ONNX Serving、Agent/MCP 控制面和 Ascend 设备 POC；生产可靠性与部分 Provider/部署闭环仍在收口。**

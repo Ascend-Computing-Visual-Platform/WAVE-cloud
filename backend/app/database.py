@@ -24,6 +24,12 @@ def _engine():
         engine_kwargs["pool_size"] = settings.database_pool_size
         engine_kwargs["max_overflow"] = settings.database_max_overflow
         engine_kwargs["pool_timeout"] = settings.database_pool_timeout_seconds
+        connect_timeout = settings.database_connect_timeout_seconds
+        if connect_timeout and connect_timeout > 0:
+            if "mysql" in url or "mariadb" in url:
+                connect_args["connect_timeout"] = connect_timeout
+            elif "postgresql" in url or "+psycopg" in url:
+                connect_args["connect_timeout"] = connect_timeout
         ca = settings.database_ssl_ca
         if ca:
             if "mysql" in url or "mariadb" in url:

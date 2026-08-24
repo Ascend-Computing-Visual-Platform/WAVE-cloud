@@ -1,5 +1,7 @@
 # Cloudflare Tunnel 竞赛演示接入说明
 
+> **历史参考（非当前生产拓扑）**：本文件记录早期竞赛演示 Tunnel 方案。2026-08-24 当前公开入口为 `https://wave-acvp-cloud.site`；生产/比赛部署事实以 [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md) 和 [production-readiness.md](production-readiness.md) 为准。不要根据本文件中的旧 IP、Tunnel 或临时域名判断当前线上结构。
+
 本文档用于 WAVE 在数月竞赛演示期内，将华为云上的 API 临时发布为稳定的 HTTPS 域名。它不是长期生产部署方案，也不应被表述为 ICP 备案替代或规避方案。
 
 ## 1. 发给团队成员的说明

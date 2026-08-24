@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     database_pool_size: int = 10
     database_max_overflow: int = 20
     database_pool_timeout_seconds: int = 30
+    # Driver-level TCP/login timeout. Keeps health/login endpoints fail-fast when a
+    # cloud database endpoint is unreachable. Set to 0 to use the driver default.
+    database_connect_timeout_seconds: int = 5
 
     # 日志级别：DEBUG / INFO / WARNING / ERROR
     log_level: str = "INFO"

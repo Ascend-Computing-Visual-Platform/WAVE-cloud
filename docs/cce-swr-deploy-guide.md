@@ -1,5 +1,7 @@
 ﻿# CCE / SWR / OBS 云端测试接手指南
 
+> **历史/专项测试环境参考**：本文用于早期 CCE/SWR 测试环境接手，不代表 2026-08-24 的公开 WAVE-cloud 生产拓扑或当前 release 流程。当前部署状态先看 [huawei-cloud-web-deployment.md](huawei-cloud-web-deployment.md)；项目完成度看 [project-progress.md](project-progress.md)。文中的旧公网 IP、NodePort、镜像标签和资源状态只作排障参考。
+
 这份文档给**已经能本地开发、但不负责测试部署**的同学使用。它不是从零购买 CCE、OBS、SWR 的教程，而是说明：在项目已有云端测试环境的前提下，如何把自己的代码更新到云端、如何验证系统、如何临时开放外部访问，以及不用时如何收尾省钱。
 
 当前项目的云端测试链路是：本地构建镜像 -> 推送到华为云 SWR -> CCE 拉取新镜像并运行 -> 数据集文件保存到 OBS -> 需要外部访问时临时绑定 EIP。

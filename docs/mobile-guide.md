@@ -1,5 +1,7 @@
 # WAVE-cloud 移动端与响应式指南
 
+> **Web 响应式设计规范，不是 WAVE-app 产品状态说明**：本文只描述 WAVE-cloud Web 在窄屏下的 UI 约定。HarmonyOS 原生客户端的功能、签名和真机状态以 WAVE-app 仓库为准；项目级完成度以 [project-progress.md](project-progress.md) 为准。
+
 本文维护 WAVE-cloud 的响应式断点、移动端导航、触摸交互和验收方法。组件与样式以当前前端代码为准。
 
 ## 1. 关键路径
