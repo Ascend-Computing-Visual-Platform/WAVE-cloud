@@ -37,12 +37,12 @@ release 分支：`release/competition-hardening-20260824`，代码 hardening 基
 
 ## WAVE-client
 
-- release 基线：`origin/main@b617e30`，本地 release 分支 `release/competition-hardening-20260824@9c58fd3`；不使用历史含 runtime artifact 的本地 feature commit。
+- release 基线：`origin/main@b617e30`，release 分支 `release/competition-hardening-20260824@12647fd7`；不使用历史含 runtime artifact 的本地 feature commit。该分支已推送至远端并与本地 HEAD 一致。
 - 2026-08-24 后端全量：`662 passed, 3 skipped`；pytest 已显式隔离根目录 runtime `.env`，启动 Client 后重跑仍保持全绿。
 - 2026-08-24 前端：ESLint 通过，52 files / 249 tests 通过，Client Edition production build 通过。
 - Docker Desktop 真实启动后，`启动WAVE-client.ps1` 与 `验证WAVE-client.ps1` 已通过：`edition=client`、`local_only=true`、SQLite、本地对象存储、API internal network、Web 仅 `127.0.0.1:5273`、Training Agent 在线，OBS/云算力/远程部署/OAuth 等入口 fail-closed。
 - 运行时验证发现并修复 `model.pretrained=false` 未被 Training Agent 使用的问题；现在检测模型可映射到本地 YAML 架构从头训练，不要求 `.pt` 预训练权重缓存。该行为有单测覆盖并同步至 WAVE-cloud。
-- 新增 `scripts/smoke-wave-client-runtime.ps1` 用于一次性本地账号 → 数据集/标注 → 1 epoch → ONNX/model artifact 的可复核闭环。当前自动执行该脚本被上层工具的凭据安全门禁拦截，因此**尚不能把 1-epoch artifact smoke 写成已通过**；这不是 WAVE-client 返回的训练失败。
+- `scripts/smoke-wave-client-runtime.ps1` 已实际通过一次完整本地闭环：一次性本地账号 → 数据集/2 张图片 → 标注 → `local_gpu_agent` → 1 epoch → `succeeded` → 12 个 artifacts，其中 1 个 ONNX，并成功回写 `output_model_id`。该 smoke 使用 NVIDIA GeForce RTX 4050 Laptop GPU，凭据仅存在内存且未输出。
 
 ## WAVE-app
 
@@ -60,7 +60,7 @@ release 分支：`release/competition-hardening-20260824`，代码 hardening 基
 
 | 仓库 | commit | source ZIP SHA-256 |
 |---|---|---|
-| WAVE-client | `9c58fd36f19a135a5aab045bc824473bd5084dca` | `AAF50CB9BEE3618F468635E4008F9FCBF3C88580BA551422D6E8E30E8434A235` |
+| WAVE-client | `12647fd7031d2e410c3d7ca1adcd980a4a1e76fe` | `64DAE3626FCB9464FDE65CF89D4BCE0936E8903C5B42DB5FE3F6366FEB623F10` |
 | WAVE-app | `a6e9bd11dee8d9d2a1157feb48686ced8b00f6a9` | `CC567BF8C2C8B978113BC617CBA0DF5618614A9B9D6504D1B3B32C7569B2AF20` |
 
 WAVE-cloud 的最终 tracked-only ZIP 应在本页最后一次提交后重新生成，以避免文档 commit 改变源码包 commit/SHA。
@@ -71,6 +71,6 @@ WAVE-cloud 的最终 tracked-only ZIP 应在本页最后一次提交后重新生
 2. 实际使用 CodeArts 完成最后一轮 release hardening，并保存需求/问答/代码生成或修改/单测/调试/部署证据。
 3. 将三个仓库已形成的 release commits 推送远端并在最终验收后冻结 tag；PPT、视频、源码和线上版本必须能对应。
 4. 对三个最终源码 commit 执行 secret scan 并生成 tracked-only ZIP，禁止 `.env`、数据库、用户数据、模型大文件、签名材料、私钥和运行日志进入源码包。
-5. 补跑 WAVE-client 1-epoch artifact smoke，并完成 WAVE-app 真机验收。
+5. WAVE-client 1-epoch artifact smoke 已完成；仍需完成 WAVE-app 真机验收。
 
 除上述 P0 外，不再为了“功能数量”增加高风险新模块。

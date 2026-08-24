@@ -4,15 +4,15 @@
 
 ## 1. Release 基线
 
-- [ ] WAVE-cloud、WAVE-client、WAVE-app 各自固定 release commit。
-- [ ] 所有自动化测试和 production build 在该 commit 上重新执行。
+- [x] WAVE-cloud、WAVE-client、WAVE-app 各自固定 release commit。
+- [x] 所有自动化测试和 production build 已在对应 release 代码状态上重新执行；之后仅有证据文档/导出门禁类变更。
 - [ ] WAVE-cloud 线上部署能追溯到同一 release commit/镜像。
 - [ ] PPT、视频和文档中的版本号/日期与 release commit 一致。
 - [ ] 最终 tag 只在验收完成后创建，不用临时 dirty worktree 打 tag。
 
 ## 2. 公网演示
 
-- [ ] 首页、隐私政策、用户协议、备案链接正常。
+- [x] 首页、隐私政策、用户协议、数据删除指南和备案链接正常。
 - [ ] `/health` 快速返回，不超时。
 - [ ] 登录成功，错误登录也在有界时间内返回。
 - [ ] 演示账号权限和 workspace/project 数据准备完毕。
@@ -23,17 +23,17 @@
 
 ## 3. WAVE-client
 
-- [ ] 使用 clean main/release commit，不使用历史 runtime feature commit。
-- [ ] Docker Desktop/运行环境启动后 `验证WAVE-client.cmd` 全绿。
-- [ ] 证明 API 只监听 loopback、云能力被后端策略拒绝。
-- [ ] 至少完成一次本机训练或本地模型推理 smoke。
-- [ ] 源码包不含 `.wave-client`、SQLite、dataset、log、训练产物和离线镜像 tar。
+- [x] 使用 clean main/release commit，不使用历史 runtime feature commit。
+- [x] Docker Desktop/运行环境启动后 `验证WAVE-client.cmd` 全绿。
+- [x] 证明 API 只监听 loopback、云能力被后端策略拒绝。
+- [x] 已完成一次本机 1-epoch 训练 smoke，并产出 ONNX 与 Model artifact。
+- [x] 源码包不含 `.wave-client`、SQLite、dataset、log、训练产物和离线镜像 tar。
 
 ## 4. WAVE-app
 
-- [ ] tracked source 不含 storePassword/keyPassword/私钥/签名材料路径。
-- [ ] signed APP 重新生成或确认对应最终 release commit。
-- [ ] package signature verify 通过并记录 SHA-256。
+- [x] tracked source 不含 storePassword/keyPassword/私钥/签名材料路径。
+- [x] signed APP 已从最终应用代码状态重新生成；后续仅有文档/`.gitignore` 收口变更。
+- [x] package signature verify 通过并记录 SHA-256。
 - [ ] 在真实 HarmonyOS Phone 安装并录制：首次隐私同意→登录→项目/任务→Camera→真实云推理/bbox。
 - [ ] 录像中不暴露账号密码、API Key、证书或本机路径。
 
@@ -49,18 +49,18 @@
 
 ## 6. Source export 与 Secret Gate
 
-- [ ] 只从 release commit 的 tracked files 导出源码。
-- [ ] 不打包 `.git`。
-- [ ] 不打包任何私有/runtime `.env*`；只允许已审计、无 Secret 的 tracked 示例/开发默认文件（如 `.env.example`、`.env.development`）。数据库、log、用户数据、模型/权重、cache、coverage、node_modules、venv 均不进入源码包。
-- [ ] 不打包 `.p12/.p7b/.cer/.key/.pem/.jks/.keystore/.profile` 等签名/证书材料。
-- [ ] 扫描源码树和最终 ZIP 两次。
+- [x] 只从 release commit 的 tracked files 导出源码。
+- [x] 不打包 `.git`。
+- [x] 不打包任何私有/runtime `.env*`；只允许已审计、无 Secret 的 tracked 示例/开发默认文件（如 `.env.example`、`.env.development`）。数据库、log、用户数据、模型/权重、cache、coverage、node_modules、venv 均不进入源码包。
+- [x] 不打包 `.p12/.p7b/.cer/.key/.pem/.jks/.keystore/.profile` 等签名/证书材料。
+- [x] 扫描源码 commit 和最终 ZIP 两次。
 - [ ] 检查历史归档文件没有被误放进 ZIP。
 - [ ] 解压 ZIP 到空目录，按 README 重新安装/构建一次。
 
 ## 7. 文档与合规
 
-- [ ] `docs/project-progress.md` 与实际版本一致。
-- [ ] `docs/competition/release-status.md` 更新为最终状态。
+- [x] `docs/project-progress.md` 与当前实现/边界一致。
+- [x] `docs/competition/release-status.md` 已更新至当前 release 状态；数据库/CodeArts/真机完成后需再做最终一次状态更新。
 - [ ] 第三方 package/version/license 清单由最终 lockfile 自动重新生成。
 - [ ] 数据集来源、许可、引用和使用边界逐案核实。
 - [ ] 预训练权重/第三方模型来源单独记录。
