@@ -67,6 +67,16 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) {
   Fail "git archive failed"
 }
 
+$archiveVerifier = Join-Path $PSScriptRoot "verify-competition-archive.ps1"
+if (-not (Test-Path $archiveVerifier)) {
+  Fail "Archive verifier not found: $archiveVerifier"
+}
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $archiveVerifier -ArchivePath $output
+if ($LASTEXITCODE -ne 0) {
+  Remove-Item -Force $output -ErrorAction SilentlyContinue
+  Fail "Competition archive verification failed; unsafe ZIP was removed."
+}
+
 $hash = (Get-FileHash -Algorithm SHA256 -Path $output).Hash
 $size = (Get-Item $output).Length
 
