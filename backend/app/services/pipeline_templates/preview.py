@@ -222,6 +222,8 @@ def _target_training_format(task_spec: TaskSpec) -> str:
     if task_spec.task_type == "track":
         return "mot"
     if task_spec.task_type == "segment":
+        if task_spec.dataset.format == "mask-pairs":
+            return "mask-pairs"
         return "coco-seg"
     return "yolo"
 

@@ -19,7 +19,7 @@ export function ChatPanel({
   const { t: tc } = useTranslation("common");
   const { messages, addMessage } = useChatStore();
   const workflow = useWorkflowStore((s) => s.workflow);
-  const setWorkflow = useWorkflowStore((s) => s.setWorkflow);
+  const applyWorkflowDraft = useWorkflowStore((s) => s.applyWorkflowDraft);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollEndRef = useRef<HTMLDivElement>(null);
@@ -49,15 +49,21 @@ export function ChatPanel({
       abortRef.current = controller;
 
       try {
-        const res = await sendWorkflowChat(trimmed, workflow);
+        const history = messages.slice(-12).map((message) => ({
+          role: message.sender === "ai" ? ("assistant" as const) : ("user" as const),
+          content: message.content,
+          interaction: message.interaction,
+        }));
+        const res = await sendWorkflowChat(trimmed, workflow, history);
         if (controller.signal.aborted) return;
         addMessage({
           id: `a-${Date.now()}`,
           sender: "ai",
           timestamp: Date.now(),
           content: res.reply,
+          interaction: res.interaction,
         });
-        if (res.updatedWorkflow) setWorkflow(res.updatedWorkflow);
+        if (res.updatedWorkflow) applyWorkflowDraft(res.updatedWorkflow);
       } catch (e) {
         if (controller.signal.aborted) return;
         toast.error(e instanceof Error ? e.message : tc("sendFailed"));
@@ -68,7 +74,7 @@ export function ChatPanel({
         }
       }
     },
-    [addMessage, busy, setWorkflow, tc, workflow],
+    [addMessage, applyWorkflowDraft, busy, messages, tc, workflow],
   );
 
   useEffect(() => {
@@ -89,8 +95,8 @@ export function ChatPanel({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-[var(--surface-container)] dark:bg-[var(--surface-container)]">
-      <div className="hidden h-12 shrink-0 items-center gap-2 bg-white px-4 md:flex dark:bg-background">
-        <p className="flex-1 truncate text-sm font-normal text-gray-900 dark:text-foreground">
+      <div className="hidden h-12 shrink-0 items-center gap-2 bg-background px-4 md:flex">
+        <p className="flex-1 truncate text-sm font-normal text-foreground">
           {workflowTitle}
         </p>
         <Button
@@ -101,7 +107,7 @@ export function ChatPanel({
           aria-label={tc("feedback")}
           onClick={openProductFeedback}
         >
-          <i className="far fa-comment-smile" aria-hidden />
+          <i className="far fa-face-smile" aria-hidden />
           <span>{tc("feedback")}</span>
         </Button>
       </div>
@@ -115,6 +121,7 @@ export function ChatPanel({
               setInput(label);
               void send(label);
             }}
+            onInteractionSelect={(label) => void send(label)}
           />
           <div ref={scrollEndRef} className="h-0" />
         </ScrollAreaFill>

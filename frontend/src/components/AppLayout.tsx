@@ -1,15 +1,11 @@
 import { useEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Outlet, useLocation } from "react-router-dom";
+import { IS_WAVE_CLIENT } from "@/brand";
 import { PageTransition } from "@/components/ui/motion";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ShellNav } from "@/components/shell/ShellNav";
 import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
-import { connectSocket, disconnectSocket } from "@/socket/socketClient";
-import {
-  pathnameHasSecondarySidebar,
-  useShellNavStore,
-} from "@/stores/shellNavStore";
 
 function layoutMode(
   pathname: string,
@@ -22,7 +18,6 @@ function layoutMode(
   | "agent"
   | "modelsList"
   | "deployList"
-  | "visionEvents"
   | "marketplaceList"
   | "settings"
   | "default" {
@@ -32,7 +27,6 @@ function layoutMode(
   if (pathname === "/projects" || pathname.startsWith("/projects/")) return "projects";
   if (pathname.startsWith("/models")) return "modelsList";
   if (pathname.startsWith("/deploy")) return "deployList";
-  if (pathname.startsWith("/vision-events")) return "visionEvents";
   if (pathname.startsWith("/marketplace")) return "marketplaceList";
   if (pathname === "/copilot" || pathname.startsWith("/copilot")) return "copilot";
   if (pathname === "/agent" || pathname.startsWith("/agent")) return "agent";
@@ -44,7 +38,7 @@ export function AppLayout() {
   const location = useLocation();
   const mode = layoutMode(location.pathname);
   const fullscreen =
-    mode === "home" || mode === "workflowEditor" || mode === "copilot" || mode === "visionEvents" || mode === "agent";
+    mode === "home" || mode === "workflowEditor" || mode === "copilot" || mode === "agent";
   const workflowsList = mode === "workflowsList";
   const projectsPage = mode === "projects";
   const modelsList = mode === "modelsList";
@@ -60,23 +54,6 @@ export function AppLayout() {
   const transitionKey = mode === "projects" ? "projects" : location.pathname;
 
   const settingsPage = mode === "settings";
-  const setAutoCollapsed = useShellNavStore((s) => s.setAutoCollapsed);
-  const showShellNav = mode !== "workflowEditor" && !copilotPage && !agentPage;
-
-  useEffect(() => {
-    const s = connectSocket();
-    return () => {
-      if (s) disconnectSocket();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!showShellNav) {
-      setAutoCollapsed(false);
-      return;
-    }
-    setAutoCollapsed(pathnameHasSecondarySidebar(location.pathname));
-  }, [location.pathname, showShellNav, setAutoCollapsed]);
 
   useEffect(() => {
     document.documentElement.classList.add("motion-route-enter");
@@ -101,31 +78,45 @@ export function AppLayout() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
       {mode !== "workflowEditor" && !copilotPage && !agentPage && <ShellNav />}
-      <main className={mainClassName}>
-        {defaultMainScroll ? (
-          <ScrollAreaFill className="min-h-0 flex-1">
-            <div className="p-4 md:p-6">
-              <AnimatePresence mode="wait">
-                <PageTransition
-                  routeKey={transitionKey}
-                  enabled={pageTransitionEnabled}
-                >
-                  <Outlet />
-                </PageTransition>
-              </AnimatePresence>
-            </div>
-          </ScrollAreaFill>
-        ) : (
-          <AnimatePresence mode="wait">
-            <PageTransition
-              routeKey={transitionKey}
-              enabled={pageTransitionEnabled}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className={mainClassName}>
+          {defaultMainScroll ? (
+            <ScrollAreaFill className="min-h-0 flex-1">
+              <div className="p-4 md:p-6">
+                <AnimatePresence mode="wait">
+                  <PageTransition
+                    routeKey={transitionKey}
+                    enabled={pageTransitionEnabled}
+                  >
+                    <Outlet />
+                  </PageTransition>
+                </AnimatePresence>
+              </div>
+            </ScrollAreaFill>
+          ) : (
+            <AnimatePresence mode="wait">
+              <PageTransition
+                routeKey={transitionKey}
+                enabled={pageTransitionEnabled}
+              >
+                <Outlet />
+              </PageTransition>
+            </AnimatePresence>
+          )}
+        </main>
+        {!IS_WAVE_CLIENT ? (
+          <footer className="shrink-0 border-t border-border/60 bg-background px-4 py-1 text-center text-[11px] leading-5 text-muted-foreground">
+            <a
+              href="https://beian.miit.gov.cn"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-4 transition-colors hover:text-foreground hover:underline"
             >
-              <Outlet />
-            </PageTransition>
-          </AnimatePresence>
-        )}
-      </main>
+              湘ICP备2026034689号
+            </a>
+          </footer>
+        ) : null}
+      </div>
       <UpgradePromptDialog />
     </div>
   );

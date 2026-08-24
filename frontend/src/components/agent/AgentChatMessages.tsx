@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ApprovalCard } from "@/components/copilot/ApprovalCard";
-import { AnnotationActionCard } from "@/components/copilot/AnnotationActionCard";
-import { AnnotationMissionCard } from "@/components/copilot/AnnotationMissionCard";
-import { AnnotationScopeBadge } from "@/components/copilot/AnnotationScopeBadge";
-import { ClarificationCard } from "@/components/copilot/ClarificationCard";
-import { PlanCard } from "@/components/copilot/PlanCard";
-import { ReadinessChecklistCard } from "@/components/copilot/ReadinessChecklistCard";
-import { VerificationEvidenceCard } from "@/components/copilot/VerificationEvidenceCard";
-import type { CopilotAnnotationState, CopilotMessageItem, CopilotSessionDetail, CopilotSseEvent } from "@/types/api";
+import {
+  AskHumanCard,
+  type HumanChoiceOption,
+} from "@/components/copilot/AskHumanCard";
+import type { CopilotMessageItem, CopilotSessionDetail } from "@/types/api";
+import type { AgentStreamEvent } from "@/hooks/useCopilotSend";
 import { isAgentUserRole } from "./agentChatUtils";
 import { AgentAssistantMessage } from "./AgentAssistantMessage";
+import { AgentActivityTimeline } from "./AgentActivityTimeline";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { AgentUserBubble } from "./AgentUserBubble";
 
 function messageText(content: CopilotMessageItem["content"]): string {
@@ -24,35 +24,86 @@ function messageReasoning(content: CopilotMessageItem["content"]): string | null
   return typeof r === "string" && r.trim() ? r : null;
 }
 
+function messageInteraction(
+  content: CopilotMessageItem["content"],
+): {
+  question: string;
+  options: Array<string | HumanChoiceOption>;
+} | null {
+  const interaction = content.interaction;
+  if (
+    !interaction ||
+    typeof interaction !== "object" ||
+    (interaction as { type?: unknown }).type !== "choice"
+  ) {
+    return null;
+  }
+  const question = (interaction as { question?: unknown }).question;
+  const options = (interaction as { options?: unknown }).options;
+  if (typeof question !== "string" || !Array.isArray(options)) return null;
+  return {
+    question,
+    options: options.filter(
+      (option): option is string | HumanChoiceOption =>
+        typeof option === "string" ||
+        (Boolean(option) &&
+          typeof option === "object" &&
+          typeof (option as HumanChoiceOption).label === "string"),
+    ),
+  };
+}
+
+function AgentTurnMeta({ content }: { content: CopilotMessageItem["content"] }) {
+  const skill =
+    typeof content.skill === "string" && content.skill ? content.skill : null;
+  const tools = Array.isArray(content.tools) ? content.tools : [];
+  const resources = Array.isArray(content.resources) ? content.resources : [];
+  const degradedReason =
+    content.degraded_mode && typeof content.degraded_reason === "string"
+      ? content.degraded_reason
+      : null;
+  return (
+    <AgentActivityTimeline
+      skill={skill}
+      tools={tools}
+      resources={resources}
+      degradedReason={degradedReason}
+    />
+  );
+}
+
 export function AgentChatMessages({
   session,
   streamLog,
+  streamEvents = [],
+  streamText,
   busy,
   error,
   onApprove,
   onReject,
-  onRespond,
+  onAnswer,
   approveBusy,
   emptyHint,
-  annotationState,
-  liveEvents,
+  oneTimeSecret,
+  onDismissSecret,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
+  streamEvents?: AgentStreamEvent[];
+  streamText: string;
   busy: boolean;
   error?: string;
-  onApprove: (input: { editedArguments?: Record<string, unknown>; comment?: string }) => void;
-  onReject: (comment?: string) => void;
-  onRespond?: (response: string) => void;
+  onApprove: () => void;
+  onReject: () => void;
+  onAnswer?: (answer: string) => void;
   approveBusy?: boolean;
   emptyHint?: string;
-  annotationState?: CopilotAnnotationState | null;
-  liveEvents?: CopilotSseEvent[];
+  oneTimeSecret?: string | null;
+  onDismissSecret?: () => void;
 }) {
   const { t } = useTranslation("agent");
   const bottomRef = useRef<HTMLDivElement>(null);
   const pending = session?.pending_action;
-  const structured = annotationState ?? session?.annotation_state ?? null;
   const messages = useMemo(() => session?.messages ?? [], [session?.messages]);
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -61,20 +112,33 @@ export function AgentChatMessages({
     return null;
   }, [messages]);
 
-  const liveReasoning = streamLog.length > 0 ? streamLog.join("\n") : null;
+  const liveReasoning = streamLog.length > 0
+    ? streamLog.filter((entry) => !entry.startsWith("已选择 Skill：") && !entry.startsWith("正在调用工具：") && !entry.startsWith("工具完成：") && !entry.startsWith("已生成审批提案：")).join("")
+    : null;
+  const liveText = streamText || null;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [session?.messages, streamLog, busy, pending, liveEvents]);
+    bottomRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [session?.messages, pending]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      bottomRef.current?.scrollIntoView?.({ block: "end" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [streamEvents, streamText, busy]);
 
   return (
     <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
-      <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-28">
-        <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
+      <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-32">
+        <div className="flex min-w-0 max-w-full flex-col gap-8 overflow-x-hidden px-4 py-8 md:px-7 md:py-10">
           {!messages.length && !busy && (
-            <p className="text-center text-sm text-muted-foreground">
-              {emptyHint ?? t("emptyHint")}
-            </p>
+            <EmptyStateHero
+              icon="far fa-comment-dots"
+              title={emptyHint ?? t("emptyHint")}
+              className="min-h-full"
+              titleClassName="text-sm text-foreground"
+            />
           )}
 
           {messages.map((m) => {
@@ -90,68 +154,111 @@ export function AgentChatMessages({
             const reasoning =
               messageReasoning(m.content) ??
               (m.id === lastAssistantId && liveReasoning ? liveReasoning : null);
+            const interaction =
+              m.id === lastAssistantId && !pending
+                ? messageInteraction(m.content)
+                : null;
 
             return (
-              <AgentAssistantMessage
-                key={m.id}
-                text={text}
-                reasoning={reasoning}
-                defaultReasoningOpen={m.id === lastAssistantId && Boolean(liveReasoning)}
-              />
+              <div key={m.id}>
+                <AgentAssistantMessage
+                  text={text}
+                  reasoning={reasoning}
+                  defaultReasoningOpen={m.id === lastAssistantId && Boolean(liveReasoning)}
+                />
+                <AgentTurnMeta content={m.content} />
+                {interaction ? (
+                  <div className="mt-3">
+                    <AskHumanCard
+                      question={interaction.question}
+                      options={interaction.options}
+                      busy={busy || approveBusy}
+                      onAnswer={(answer) => onAnswer?.(answer)}
+                    />
+                  </div>
+                ) : null}
+              </div>
             );
           })}
 
-          {busy && liveReasoning && messages.at(-1)?.role === "user" && (
-            <AgentAssistantMessage text="" reasoning={liveReasoning} defaultReasoningOpen />
-          )}
-
-          {busy && (
-            <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground">
-              <img
-                src="/images/lenny-talking.png"
-                alt=""
-                className="h-6 w-6 animate-bounce"
-                style={{ imageRendering: "pixelated", animationDuration: "1.5s" }}
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                  const fallback = e.currentTarget.nextElementSibling;
-                  if (fallback instanceof HTMLElement) fallback.style.display = "flex";
-                }}
-              />
-              <span
-                className="hidden h-6 w-6 items-center justify-center rounded-full bg-muted text-primary animate-bounce"
-                style={{ animationDuration: "1.5s" }}
-              >
-                <i className="far fa-sparkles text-xs" aria-hidden />
-              </span>
-              <span>{t("sniffingBoundingBoxes")}</span>
+          {busy && liveText && messages.at(-1)?.role === "user" && (
+            <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+              <AgentActivityTimeline streamEvents={streamEvents} busy />
+              <div className="mt-4">
+                <AgentAssistantMessage text={liveText} reasoning={liveReasoning} />
+              </div>
             </div>
           )}
 
-          {structured?.scope && <AnnotationScopeBadge scope={structured.scope} />}
-          {structured?.mission && <AnnotationMissionCard mission={structured.mission} />}
-          {structured?.readiness && <ReadinessChecklistCard checks={structured.readiness} />}
-          {structured?.latest_action && <AnnotationActionCard action={structured.latest_action} />}
-          {pending && (
-            pending.review_kind === "clarification"
-              ? <ClarificationCard action={pending} busy={approveBusy} onRespond={onRespond ?? (() => undefined)} />
-              : <ApprovalCard action={pending} busy={approveBusy} onApprove={onApprove} onReject={onReject} />
+          {busy && !liveText && (
+            <AgentActivityTimeline streamEvents={streamEvents} busy />
           )}
-          {structured?.verification && <VerificationEvidenceCard verification={structured.verification} />}
 
-          {session?.pipeline_config && Object.keys(session.pipeline_config).length > 0 && (
-            <PlanCard pipelineConfig={session.pipeline_config} />
+          {pending && pending.tool_name === "ask_human" && (
+            <AskHumanCard
+              question={(pending.arguments?.question as string) || pending.summary || ""}
+              options={
+                (pending.arguments?.options as Array<string | HumanChoiceOption>) || []
+              }
+              busy={approveBusy}
+              onAnswer={(answer) => onAnswer?.(answer)}
+            />
+          )}
+
+          {pending && pending.tool_name !== "ask_human" && (
+            <ApprovalCard
+              action={pending}
+              busy={approveBusy}
+              onApprove={onApprove}
+              onReject={onReject}
+            />
+          )}
+
+          {oneTimeSecret && (
+            <div className="rounded-[var(--radius-md)] border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-4 text-sm text-[var(--warning-banner-fg)]">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">一次性部署 API Key</p>
+                  <p className="mt-1 text-xs">
+                    关闭后无法再次查看。请立即复制到安全的密钥管理工具。
+                  </p>
+                </div>
+                {onDismissSecret && (
+                  <button
+                    type="button"
+                    className="text-xs underline"
+                    onClick={onDismissSecret}
+                  >
+                    我已保存
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <code className="min-w-0 flex-1 break-all rounded bg-background px-2 py-1.5 text-xs text-foreground">
+                  {oneTimeSecret}
+                </code>
+                <button
+                  type="button"
+                  className="rounded bg-amber-900 px-3 py-1.5 text-xs text-white"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(oneTimeSecret);
+                  }}
+                >
+                  复制
+                </button>
+              </div>
+            </div>
           )}
 
           {session?.job_id && (
             <div className="rounded-lg bg-background p-4 text-sm shadow-none">
-              <div className="font-medium text-foreground">关联训练任务</div>
+              <div className="font-medium text-foreground">{t("associatedTrainingJob")}</div>
               <code className="mt-1 block break-all text-xs text-muted-foreground">{session.job_id}</code>
             </div>
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           )}
@@ -180,12 +287,15 @@ export function AgentSimpleChatMessages({
 
   return (
     <ScrollAreaFill className="absolute inset-0 [scrollbar-gutter:stable]">
-      <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-28">
-        <div className="flex min-w-0 max-w-full flex-col gap-5 overflow-x-hidden px-4 py-8 md:px-6">
+      <div className="mx-auto flex min-h-full min-w-0 max-w-3xl flex-col pb-32">
+        <div className="flex min-w-0 max-w-full flex-col gap-8 overflow-x-hidden px-4 py-8 md:px-7 md:py-10">
           {!messages.length && !busy && (
-            <p className="text-center text-sm text-muted-foreground">
-              {t("templateEmptyHint")}
-            </p>
+            <EmptyStateHero
+              icon="far fa-layer-group"
+              title={t("templateEmptyHint")}
+              className="min-h-full"
+              titleClassName="text-sm text-foreground"
+            />
           )}
           {messages.map((m) =>
             m.role === "user" ? (
@@ -196,7 +306,7 @@ export function AgentSimpleChatMessages({
           )}
           {busy && (
             <div className="flex items-center gap-2 py-1.5 text-sm text-muted-foreground">
-              <i className="far fa-sparkles animate-pulse text-primary" aria-hidden />
+              <i className="fas fa-wand-magic animate-pulse text-primary" aria-hidden />
               <span>{t("generatingTemplate")}</span>
             </div>
           )}

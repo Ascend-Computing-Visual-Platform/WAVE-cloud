@@ -1,6 +1,6 @@
 import { api, unwrapApi } from "@/api/client";
 
-export type MarketplaceKind = "model" | "dataset" | "compute" | "config";
+export type MarketplaceKind = "model" | "dataset" | "compute" | "config" | "workflow";
 
 export type MarketplaceAsset = {
   id: string;
@@ -56,6 +56,14 @@ export type CommunityReply = {
   created_at?: string | null;
 };
 
+export type ImportedMarketplaceWorkflow = {
+  asset_id: string;
+  workflow_id: string;
+  url_slug: string;
+  name: string;
+  imported: true;
+};
+
 export async function listMarketplaceAssets(params: {
   kind?: MarketplaceKind;
   q?: string;
@@ -84,6 +92,10 @@ export async function unsaveMarketplaceAsset(id: string): Promise<{ asset_id: st
   return unwrapApi(api.delete(`/marketplace/assets/${encodeURIComponent(id)}/save`));
 }
 
+export async function importMarketplaceWorkflow(id: string): Promise<ImportedMarketplaceWorkflow> {
+  return unwrapApi(api.post(`/marketplace/assets/${encodeURIComponent(id)}/import`));
+}
+
 export async function listCommunityThreads(assetId?: string): Promise<CommunityThread[]> {
   return unwrapApi(api.get("/marketplace/community/threads", { params: { asset_id: assetId } }));
 }
@@ -101,4 +113,51 @@ export async function createCommunityReply(threadId: string, body: string): Prom
   return unwrapApi(
     api.post(`/marketplace/community/threads/${encodeURIComponent(threadId)}/replies`, { body }),
   );
+}
+
+// ---------------------------------------------------------------------------
+// 资产管理（编辑/删除）+ 社区（详情/编辑/删除）（接口层对齐）
+// ---------------------------------------------------------------------------
+
+export type MarketplaceAssetPatch = {
+  title?: string;
+  summary?: string | null;
+  description?: string | null;
+  license?: string | null;
+  tags?: string[];
+  config?: Record<string, unknown> | null;
+};
+
+export async function updateMarketplaceAsset(id: string, patch: MarketplaceAssetPatch): Promise<MarketplaceAsset> {
+  return unwrapApi(api.patch(`/marketplace/assets/${encodeURIComponent(id)}`, patch));
+}
+
+export async function deleteMarketplaceAsset(id: string): Promise<{ id: string; deleted: true }> {
+  return unwrapApi(api.delete(`/marketplace/assets/${encodeURIComponent(id)}`));
+}
+
+export type CommunityThreadPatch = {
+  title?: string;
+  body?: string | null;
+  category?: string | null;
+};
+
+export async function getCommunityThread(threadId: string): Promise<CommunityThread> {
+  return unwrapApi(api.get(`/marketplace/community/threads/${encodeURIComponent(threadId)}`));
+}
+
+export async function updateCommunityThread(threadId: string, patch: CommunityThreadPatch): Promise<CommunityThread> {
+  return unwrapApi(api.patch(`/marketplace/community/threads/${encodeURIComponent(threadId)}`, patch));
+}
+
+export async function deleteCommunityThread(threadId: string) {
+  return unwrapApi(api.delete(`/marketplace/community/threads/${encodeURIComponent(threadId)}`));
+}
+
+export async function updateCommunityReply(replyId: string, body: string): Promise<CommunityReply> {
+  return unwrapApi(api.patch(`/marketplace/community/replies/${encodeURIComponent(replyId)}`, { body }));
+}
+
+export async function deleteCommunityReply(replyId: string) {
+  return unwrapApi(api.delete(`/marketplace/community/replies/${encodeURIComponent(replyId)}`));
 }

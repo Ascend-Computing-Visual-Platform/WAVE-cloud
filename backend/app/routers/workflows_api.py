@@ -16,27 +16,35 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_models import SavedWorkflow, User
+from app.db_models import (
+    Dataset,
+    MarketplaceAsset,
+    ModelFile,
+    SavedWorkflow,
+    User,
+    Workspace,
+)
 from app.dependencies import get_current_user
+from app.routers._workspace_utils import get_workspace_by_slug
+from app.services.workflow_assistant import (
+    EMPTY_SPEC,
+    build_workflow_assistant_reply,
+)
 
 router = APIRouter()
 
-DEFAULT_SPEC: dict[str, Any] = {
-    "version": "1.0",
-    "inputs": [{"type": "WorkflowImage", "name": "image"}],
-    "steps": [],
-    "outputs": [],
-}
+DEFAULT_SPEC: dict[str, Any] = EMPTY_SPEC
 
 
 class ChatRequest(BaseModel):
     message: str
     workflow: dict[str, Any] | None = None
+    history: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class WorkflowSave(BaseModel):
@@ -46,6 +54,7 @@ class WorkflowSave(BaseModel):
 
 class CreateWorkflowRequest(BaseModel):
     name: str | None = None
+    workspace_id: str | None = None
 
 
 class UpdateWorkflowMetaRequest(BaseModel):
@@ -90,6 +99,14 @@ def list_workflows(
         SavedWorkflow.owner_id == user.id,
         SavedWorkflow.deleted_at.is_(None),
     )
+    if workspace_id:
+        workspace = db.execute(
+            select(Workspace).where(Workspace.slug == workspace_id)
+        ).scalar_one_or_none()
+        if workspace:
+            stmt = stmt.where(SavedWorkflow.workspace_id == workspace.id)
+        else:
+            return {"ok": True, "data": []}
     rows = db.scalars(stmt.order_by(SavedWorkflow.updated_at.desc())).all()
     return {"ok": True, "data": [_row_summary(r) for r in rows]}
 
@@ -102,9 +119,14 @@ def create_workflow(
 ) -> dict:
     slug = secrets.token_urlsafe(9).replace("/", "-").replace("+", "-")
     name = (body.name or "Custom Workflow").strip() or "Custom Workflow"
+    workspace_id: int | None = None
+    if body.workspace_id:
+        workspace = get_workspace_by_slug(db, body.workspace_id)
+        workspace_id = workspace.id
     row = SavedWorkflow(
         url_slug=slug,
         owner_id=user.id,
+        workspace_id=workspace_id,
         definition_json=json.dumps(DEFAULT_SPEC),
         name=name,
     )
@@ -115,24 +137,29 @@ def create_workflow(
 
 
 @router.post("/chat")
-async def workflow_chat(
+def workflow_chat(
     body: ChatRequest,
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> dict:
-    """智能工作流对话 — 使用 LLM 或规则引擎构建工作流。"""
+    """场景化工作流对话：澄清关键变量或生成经过校验的 DAG 草稿。"""
     wf = body.workflow or DEFAULT_SPEC
     msg = body.message.strip()
-
-    # 尝试使用 LLM 构建
-    try:
-        result = await _build_workflow_with_llm(msg, wf)
-        if result is not None:
-            return {"ok": True, "data": result}
-    except Exception:
-        pass  # LLM 不可用时降级到规则引擎
-
-    # 降级：规则引擎
-    result = _build_workflow_with_rules(msg, wf)
+    model_count = len(
+        db.scalars(select(ModelFile.id).where(ModelFile.owner_id == user.id)).all()
+    )
+    dataset_count = len(
+        db.scalars(select(Dataset.id).where(Dataset.owner_id == user.id)).all()
+    )
+    result = build_workflow_assistant_reply(
+        msg,
+        wf,
+        history=body.history[-12:],
+        capabilities={
+            "registered_models": model_count,
+            "available_datasets": dataset_count,
+        },
+    )
     return {"ok": True, "data": result}
 
 
@@ -541,6 +568,78 @@ def save_workflow(
         db.add(row)
     db.commit()
     return {"ok": True, "data": {"saved": True}}
+
+
+@router.post("/{url_slug}/publish")
+def publish_workflow(
+    url_slug: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    row = db.scalar(
+        select(SavedWorkflow).where(
+            SavedWorkflow.url_slug == url_slug,
+            SavedWorkflow.owner_id == user.id,
+            SavedWorkflow.deleted_at.is_(None),
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="工作流不存在，请先保存")
+
+    try:
+        spec = json.loads(row.definition_json)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=422, detail="工作流内容无效，无法发布") from exc
+
+    asset = db.scalar(
+        select(MarketplaceAsset)
+        .where(
+            MarketplaceAsset.owner_id == user.id,
+            MarketplaceAsset.source_type == "workflow",
+            MarketplaceAsset.source_id == row.url_slug,
+        )
+        .order_by(MarketplaceAsset.updated_at.desc())
+        .limit(1)
+    )
+    step_count = len(spec.get("steps") or [])
+    config = {
+        "workflow_url": row.url_slug,
+        "spec": spec,
+    }
+    if asset:
+        asset.kind = "workflow"
+        asset.title = row.name
+        asset.summary = f"WAVE 低代码视觉工作流，共 {step_count} 个步骤。"
+        asset.description = "由 WAVE 工作流编辑器发布，可在资源市场查看和复用。"
+        asset.tags_json = json.dumps(["workflow", "low-code", "visual-ai"])
+        asset.config_json = json.dumps(config)
+    else:
+        asset = MarketplaceAsset(
+            owner_id=user.id,
+            kind="workflow",
+            title=row.name,
+            summary=f"WAVE 低代码视觉工作流，共 {step_count} 个步骤。",
+            description="由 WAVE 工作流编辑器发布，可在资源市场查看和复用。",
+            tags_json=json.dumps(["workflow", "low-code", "visual-ai"]),
+            source_type="workflow",
+            source_id=row.url_slug,
+            config_json=json.dumps(config),
+        )
+        db.add(asset)
+
+    asset.status = "published"
+    asset.visibility = "public"
+    db.commit()
+    db.refresh(asset)
+    return {
+        "ok": True,
+        "data": {
+            "asset_id": asset.id,
+            "url_slug": row.url_slug,
+            "status": "published",
+            "visibility": "public",
+        },
+    }
 
 
 @router.delete("/{url_slug}")

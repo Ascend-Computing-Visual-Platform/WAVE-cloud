@@ -61,5 +61,29 @@
   },
   "connectionOnline": "实时通道：在线",
   "connectionOffline": "实时通道：离线",
-  "connectionReconnecting": "实时通道：重连中"
+  "connectionReconnecting": "实时通道：重连中",
+  "activity": {
+    "title": "最近动态",
+    "loading": "加载中…",
+    "noItems": "暂无任务或 Copilot 会话",
+    "noItemsHint": "运行训练任务或与 Copilot 对话后，活动将显示在这里。",
+    "viewAll": "查看全部 →"
+  },
+  "calendar": {
+    "prevMonth": "上个月",
+    "nextMonth": "下个月",
+    "yearMonth": "{{year}} 年 {{month}} 月",
+    "weekdays": [
+      "日",
+      "一",
+      "二",
+      "三",
+      "四",
+      "五",
+      "六"
+    ]
+  },
+  "pageLoadError": "页面加载失败",
+  "retry": "重试",
+  "done": "完成"
 }

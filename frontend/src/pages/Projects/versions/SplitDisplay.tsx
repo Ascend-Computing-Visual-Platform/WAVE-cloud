@@ -84,7 +84,7 @@ export function SplitDisplay({
     {
       key: "valid",
       label: "Valid",
-      icon: "fa fa-shield-check",
+      icon: "fa fa-shield-halved",
       count: validCount,
       pct: validPct,
       badgeClass: "bg-sky-500/20 text-sky-300",

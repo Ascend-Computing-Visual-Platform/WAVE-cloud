@@ -22,18 +22,21 @@ def dataset_agent_node(
     dataset_id = cfg.get("dataset_id")
     if not dataset_id and datasets:
         dataset_id = datasets[0]["id"]
-        name = datasets[0]["name"]
-        msg = f"已选择数据集「{name}」（{dataset_id}）"
     elif not datasets:
-        msg = "未找到数据集，请先在「数据集」页上传数据"
-    else:
-        name = next((d["name"] for d in datasets if d["id"] == dataset_id), dataset_id)
-        msg = f"使用数据集「{name}」"
+        dataset_id = None
 
     cfg["dataset_id"] = dataset_id
     idx = int(state.get("step_index") or 0) + 1
+    msg = f"dataset: {dataset_id or 'none'}"
     return {
         "pipeline_config": cfg,
         "step_index": idx,
-        "events": [{"type": "tool", "tool": "list_datasets", "message": msg}],
+        "events": [
+            {
+                "type": "tool",
+                "tool": "list_datasets",
+                "dataset_id": dataset_id,
+                "message": msg,
+            }
+        ],
     }

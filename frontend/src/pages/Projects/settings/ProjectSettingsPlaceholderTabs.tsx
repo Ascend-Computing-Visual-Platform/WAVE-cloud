@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { dangerZoneCardClass } from "@/lib/m3Classes";
 
 export function CollaboratorsTab() {
   const { t } = useTranslation("projects");
@@ -17,9 +18,9 @@ export function DangerZoneTab() {
   const { t } = useTranslation("projects");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   return (
-    <div className="rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 dark:border-red-800/40 dark:bg-red-950/30">
-      <h2 className="text-lg font-medium text-red-800 dark:text-red-300">{t("settings.dangerZoneTitle")}</h2>
-      <p className="mt-2 text-sm text-red-700 dark:text-red-400">
+    <div className={dangerZoneCardClass}>
+      <h2 className="text-base font-semibold text-destructive">{t("settings.dangerZoneTitle")}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
         {t("settings.dangerZoneDesc", { project: projectSlug ?? "" })}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">

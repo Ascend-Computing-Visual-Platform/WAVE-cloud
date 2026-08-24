@@ -1,14 +1,31 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { CopilotAnnotationState, CopilotSessionDetail, CopilotSseEvent } from "@/types/api";
+import { useTranslation } from "react-i18next";
+import type { CopilotSessionDetail } from "@/types/api";
 import { AgentChatComposer } from "./AgentChatComposer";
 import { AgentChatHistory } from "./AgentChatHistory";
 import { Button } from "@/components/ui/button";
 import { AgentChatMessages } from "./AgentChatMessages";
+import { AgentWorkflowPanel } from "./AgentWorkflowPanel";
+import { findLatestWorkflowArtifact } from "./agentChatUtils";
+import type { AgentStreamEvent } from "@/hooks/useCopilotSend";
+
+function WaveAgentIcon() {
+  return (
+    <img
+      src="/wave-app-icon.png"
+      alt=""
+      aria-hidden
+      className="h-7 w-7 rounded-md object-cover"
+    />
+  );
+}
 
 export function AgentChatLayout({
   session,
   streamLog,
+  streamEvents = [],
+  streamText,
   busy,
   error,
   loading,
@@ -20,13 +37,16 @@ export function AgentChatLayout({
   onSelectSession,
   onApprove,
   onReject,
-  onRespond,
+  onAnswer,
   approveBusy,
-  annotationState,
-  liveEvents,
+  header,
+  oneTimeSecret,
+  onDismissSecret,
 }: {
   session: CopilotSessionDetail | null;
   streamLog: string[];
+  streamEvents?: AgentStreamEvent[];
+  streamText: string;
   busy: boolean;
   error?: string;
   loading?: boolean;
@@ -36,27 +56,29 @@ export function AgentChatLayout({
   onStop?: () => void;
   onNewChat: () => void;
   onSelectSession: (id: string) => void;
-  onApprove: (input: { editedArguments?: Record<string, unknown>; comment?: string }) => void;
-  onReject: (comment?: string) => void;
-  onRespond: (response: string) => void;
+  onApprove: () => void;
+  onReject: () => void;
+  onAnswer?: (answer: string) => void;
   approveBusy?: boolean;
-  annotationState?: CopilotAnnotationState | null;
-  liveEvents?: CopilotSseEvent[];
+  header?: ReactNode;
+  oneTimeSecret?: string | null;
+  onDismissSecret?: () => void;
 }) {
   const navigate = useNavigate();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const { t } = useTranslation("agent");
+  const workflowArtifact = useMemo(
+    () => findLatestWorkflowArtifact(session),
+    [session],
+  );
 
-  const title =
-    session?.goal_text?.trim() ||
-    session?.messages.find((m) => m.role === "user")?.content?.text?.toString().slice(0, 48) ||
-    "未命名对话";
+  const waitingApproval = !!session?.pending_action;
 
-  const waitingApproval = session?.status === "waiting_approval";
 
   if (loading) {
     return (
       <div className="flex h-[100dvh] w-full items-center justify-center bg-background text-sm text-muted-foreground md:h-full">
-        加载会话…
+        {t("loadingSession")}
       </div>
     );
   }
@@ -71,14 +93,14 @@ export function AgentChatLayout({
             variant="ghost"
             size="icon-sm"
             className="!rounded-[var(--radius-sm)]"
-            aria-label="返回首页"
+            aria-label={t("backHome")}
             onClick={() => { void navigate("/home"); }}
           >
             <i className="far fa-arrow-left" aria-hidden />
           </Button>
-          <Button type="button" size="xs" aria-label="新对话" onClick={onNewChat}>
+          <Button type="button" size="xs" aria-label={t("newConversation.ariaLabel")} onClick={onNewChat}>
             <i className="fas fa-plus" aria-hidden />
-            新对话
+            {t("newConversation.title")}
           </Button>
         </div>
         <Button
@@ -86,22 +108,22 @@ export function AgentChatLayout({
             variant="ghost"
             size="icon-sm"
             className="!rounded-[var(--radius-sm)]"
-            aria-label="对话历史"
+            aria-label={t("chatHistory.ariaLabel")}
             onClick={() => setHistoryOpen(true)}
           >
             <i className="far fa-clock-rotate-left" aria-hidden />
           </Button>
       </header>
 
-      <div className="flex min-h-0 flex-1 w-full flex-col md:flex-row">
+      <div className="flex min-h-0 w-full flex-1 flex-col md:flex-row">
         {/* 桌面窄侧栏 */}
         <div className="hidden w-[60px] shrink-0 flex-col items-center border-r border-border py-4 md:flex">
-          <Link to="/home" aria-label="首页" className="mb-4 shrink-0">
-            <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
+          <Link to="/home" aria-label={t("home.ariaLabel")} className="mb-4 shrink-0">
+            <WaveAgentIcon />
           </Link>
           <div className="flex flex-1 flex-col items-center justify-between gap-4 py-2">
             <div className="flex flex-col items-center gap-4">
-              <Button type="button" size="icon-xs" aria-label="新对话" onClick={onNewChat}>
+              <Button type="button" size="icon-xs" aria-label={t("newConversation.ariaLabel")} onClick={onNewChat}>
                 <i className="fas fa-plus" aria-hidden />
               </Button>
               <Button
@@ -109,7 +131,7 @@ export function AgentChatLayout({
                 variant="ghost"
                 size="icon-sm"
                 className="!rounded-[var(--radius-sm)]"
-                aria-label="对话历史"
+                aria-label={t("chatHistory.ariaLabel")}
                 onClick={() => setHistoryOpen(true)}
               >
                 <i className="far fa-clock-rotate-left" aria-hidden />
@@ -120,7 +142,7 @@ export function AgentChatLayout({
               variant="ghost"
               size="icon-sm"
               className="!rounded-[var(--radius-sm)]"
-              aria-label="返回首页"
+              aria-label={t("backHome")}
               onClick={() => { void navigate("/home"); }}
             >
               <i className="far fa-arrow-left" aria-hidden />
@@ -128,61 +150,67 @@ export function AgentChatLayout({
           </div>
         </div>
 
-        <section className="relative flex min-h-0 flex-1 flex-col border-border bg-background">
-          <header className="hidden shrink-0 items-center gap-4 bg-background px-4 py-3 md:flex">
-            <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold leading-relaxed tracking-tight text-foreground">{title}</h1>
-            <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
-              <a href="mailto:support@wave.local" aria-label="Feedback">
-                <i className="far fa-comment-smile" aria-hidden />
-                <span>Feedback</span>
-              </a>
-            </Button>
-          </header>
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <AgentChatMessages
-              session={session}
-              streamLog={streamLog}
-              busy={busy}
-              error={error}
-              onApprove={onApprove}
-              onReject={onReject}
-              onRespond={onRespond}
-              approveBusy={approveBusy}
-              annotationState={annotationState}
-              liveEvents={liveEvents}
-            />
-            <AgentChatComposer
-              value={input}
-              onChange={onInputChange}
-              onSend={onSend}
-              onStop={busy ? onStop : undefined}
-              busy={busy}
-              disabled={waitingApproval}
-              messageCount={session?.messages.length ?? 0}
-              totalChars={
-                session?.messages.reduce(
-                  (n, m) => n + (m.content?.text?.toString().length ?? 0),
-                  0,
-                ) ?? 0
-              }
-            />
-          </div>
-        </section>
+        <main className="flex min-h-0 min-w-0 flex-1">
+          <section
+            className={workflowArtifact
+              ? "relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:w-[520px] md:flex-none xl:w-[640px] 2xl:w-[680px]"
+              : "relative flex min-h-0 min-w-0 flex-1 flex-col bg-background"}
+          >
+            {header}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <AgentChatMessages
+                session={session}
+                streamLog={streamLog}
+                streamEvents={streamEvents}
+                streamText={streamText}
+                busy={busy}
+                error={error}
+                onApprove={onApprove}
+                onReject={onReject}
+                onAnswer={onAnswer}
+                approveBusy={approveBusy}
+                oneTimeSecret={oneTimeSecret}
+                onDismissSecret={onDismissSecret}
+              />
+              <AgentChatComposer
+                value={input}
+                onChange={onInputChange}
+                onSend={onSend}
+                onStop={busy ? onStop : undefined}
+                busy={busy}
+                disabled={waitingApproval}
+                messageCount={session?.messages.length ?? 0}
+                totalChars={
+                  session?.messages.reduce(
+                    (n, m) => n + (m.content?.text?.toString().length ?? 0),
+                    0,
+                  ) ?? 0
+                }
+              />
+            </div>
+          </section>
+
+          {workflowArtifact ? (
+            <div className="hidden min-h-0 min-w-0 flex-1 border-l border-border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-3 motion-safe:duration-500 md:flex">
+              <AgentWorkflowPanel artifact={workflowArtifact} />
+            </div>
+          ) : null}
+        </main>
       </div>
 
       {/* 移动端底栏 */}
       <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-2 py-3 md:hidden">
         <Link
           to="/home"
-          aria-label="首页"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-muted"
+          aria-label={t("home.ariaLabel")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
         >
-          <svg className="h-6 w-6 text-primary" aria-hidden><use href="#logomark" /></svg>
+          <WaveAgentIcon />
         </Link>
         <button
           type="button"
-          aria-label="新对话"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label={t("newConversation.ariaLabel")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={onNewChat}
         >
           <i className="far fa-plus text-base" aria-hidden />
@@ -190,21 +218,21 @@ export function AgentChatLayout({
         <div className="flex min-w-0 flex-1 items-center rounded-[var(--radius-lg)] bg-muted p-1">
           <span className="workflow-segment-active flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 px-3 text-sm font-medium">
             <i className="far fa-message text-xs" aria-hidden />
-            对话
+            {t("conversation")}
           </span>
         </div>
         <button
           type="button"
-          aria-label="对话历史"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label={t("chatHistory.ariaLabel")}
+          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={() => setHistoryOpen(true)}
         >
           <i className="far fa-clock-rotate-left text-base" aria-hidden />
         </button>
         <Button variant="ghost" size="sm" className="relative shrink-0" asChild>
-          <a href="mailto:support@wave.local" aria-label="Feedback">
-            <i className="far fa-comment-smile" aria-hidden />
-            <span>Feedback</span>
+          <a href="mailto:support@wave.local" aria-label={t("feedback")}>
+            <i className="far fa-face-smile" aria-hidden />
+            <span>{t("feedback")}</span>
           </a>
         </Button>
       </div>

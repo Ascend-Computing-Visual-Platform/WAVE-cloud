@@ -62,3 +62,24 @@ class YoloDatasetCheck(BaseModel):
     splits: list[YoloSplitCheck] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class DatasetSplitCheck(BaseModel):
+    name: str
+    image_dir: str | None = None
+    image_count: int = 0
+    class_count: int = 0
+    classes: list[str] = Field(default_factory=list)
+
+
+class DatasetStructureCheck(BaseModel):
+    valid: bool
+    task_type: str
+    format: str
+    root: str
+    image_count: int = 0
+    class_count: int = 0
+    classes: list[str] = Field(default_factory=list)
+    splits: list[DatasetSplitCheck] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

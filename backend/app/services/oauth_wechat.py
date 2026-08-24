@@ -44,7 +44,14 @@ async def exchange_code(
         "grant_type": "authorization_code",
     }
     resp = await client.get(WECHAT_TOKEN_URL, params=params)
-    data = resp.json()
+    if resp.status_code >= 400:
+        return {"error": f"WeChat token exchange failed: HTTP {resp.status_code}"}
+    try:
+        data = resp.json()
+    except ValueError:
+        return {"error": "WeChat token exchange returned invalid JSON"}
+    if not isinstance(data, dict):
+        return {"error": "WeChat token exchange returned an invalid payload"}
     if "errcode" in data and data["errcode"] != 0:
         return {
             "error": f"WeChat error {data['errcode']}: {data.get('errmsg', 'unknown')}"
@@ -64,7 +71,14 @@ async def fetch_user_info(
         "lang": "zh_CN",
     }
     resp = await client.get(WECHAT_USERINFO_URL, params=params)
-    data = resp.json()
+    if resp.status_code >= 400:
+        return None
+    try:
+        data = resp.json()
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
     if "errcode" in data and data["errcode"] != 0:
         return None
     return data

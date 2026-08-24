@@ -15,6 +15,16 @@ DEFAULT_STEPS = [
 ]
 
 
+def _build_plan_event(steps: list[str]) -> dict[str, Any] | None:
+    if not steps:
+        return None
+    return {
+        "type": "plan",
+        "message": " → ".join(steps),
+        "steps": steps,
+    }
+
+
 def planner_node(state: CopilotGraphState) -> dict[str, Any]:
     intent_type = state.get("intent_type") or "chat"
 
@@ -33,21 +43,7 @@ def planner_node(state: CopilotGraphState) -> dict[str, Any]:
             "steps": steps,
             "step_index": 0,
             "plan_summary": summary,
-            "events": [
-                {
-                    "type": "plan",
-                    "message": f"执行计划：{summary}",
-                    "steps": steps,
-                }
-            ],
-        }
-
-    if intent_type == "annotation":
-        return {
-            "steps": ["annotation"],
-            "step_index": 0,
-            "plan_summary": "",
-            "events": [],
+            "events": [_build_plan_event(steps)] if _build_plan_event(steps) else [],
         }
 
     steps = list(DEFAULT_STEPS)
@@ -61,11 +57,5 @@ def planner_node(state: CopilotGraphState) -> dict[str, Any]:
         "steps": steps,
         "step_index": 0,
         "plan_summary": summary,
-        "events": [
-            {
-                "type": "plan",
-                "message": f"执行计划：{summary}",
-                "steps": steps,
-            }
-        ],
+        "events": [_build_plan_event(steps)] if _build_plan_event(steps) else [],
     }

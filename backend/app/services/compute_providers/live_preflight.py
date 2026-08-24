@@ -7,71 +7,84 @@ from app.config import Settings, get_settings
 from app.schemas.task_spec import TaskSpec
 from app.services.compute_market import ComputeSku
 
-
 ComputeMarketProvider = str
 
 
-def compute_provider_status(settings: Settings | None = None) -> dict[str, Any]:
+def compute_provider_status(
+    settings: Settings | None = None,
+    *,
+    autodl_chip: str = "RTX 4090",
+) -> dict[str, Any]:
     s = settings or get_settings()
     mode = _mode(s)
     providers = {
-        "autodl": _provider_status(
-            label="AutoDL",
-            required=_autodl_required(),
-            values={
-                "AUTODL_TOKEN": s.autodl_token,
-                "AUTODL_IMAGE_UUID": s.autodl_image_uuid,
-                "AUTODL_GPU_SPEC_UUID_RTX_4090": s.autodl_gpu_spec_uuid_rtx_4090,
-            },
-            docs_url="https://www.autodl.com/docs/instance_pro_api/",
-            next_steps=[
-                "完成 AutoDL 实名认证",
-                "在控制台生成开发者 Token",
-                "确定镜像 UUID 和 GPU 规格 UUID",
-                "无需预租服务器；SSH 信息由实例创建后的详情接口返回",
-            ],
-        ),
+        "autodl": _autodl_status(s, autodl_chip),
         "huawei_cloud": _provider_status(
-            label="华为云 ModelArts",
+            label="Huawei Cloud ModelArts",
             required=_huawei_required(),
             values={
                 "HW_AK": s.hw_ak,
                 "HW_SK": s.hw_sk,
-                "OBS_URL": s.obs_url,
+                "HUAWEI_OBS_DATA_BUCKET": s.huawei_obs_data_bucket,
+                "HUAWEI_OBS_ARTIFACT_BUCKET": s.huawei_obs_artifact_bucket,
                 "MODELARTS_PROJECT_ID": s.modelarts_project_id,
                 "MODELARTS_ENDPOINT": s.modelarts_endpoint,
-                "HUAWEI_SWR_IMAGE": s.huawei_swr_image,
+                "MODELARTS_RUNTIME": s.huawei_swr_image
+                or (s.modelarts_engine_id if s.huawei_obs_code_uri else None),
+                "MODELARTS_FLAVOR_ID_OR_MAP": s.modelarts_flavor_id
+                or s.modelarts_flavor_map,
             },
-            docs_url="https://support.huaweicloud.com/sdkreference-modelarts/modelarts_04_0001.html",
+            docs_url="https://support.huaweicloud.com/intl/en-us/api-modelarts/CreateTrainingJob.html",
             next_steps=[
-                "创建 IAM 子用户或委托",
-                "创建 OBS 桶并配置访问域名",
-                "推送训练镜像到 SWR",
-                "确认 ModelArts 工作空间和资源池",
+                "Configure IAM credentials",
+                "Prepare OBS data and artifact buckets",
+                "Configure an SWR image, or a preset engine with an OBS code directory",
             ],
         ),
         "aliyun_cloud": _provider_status(
-            label="阿里云 PAI-DLC",
+            label="Alibaba Cloud PAI-DLC",
             required=_aliyun_required(),
             values={
                 "ALIYUN_ACCESS_KEY_ID": s.aliyun_access_key_id,
                 "ALIYUN_ACCESS_KEY_SECRET": s.aliyun_access_key_secret,
+                "ALIYUN_REGION": s.aliyun_region,
                 "ALIYUN_PAI_WORKSPACE_ID": s.aliyun_pai_workspace_id,
+                "ALIYUN_PAI_ECS_SPEC": s.aliyun_pai_ecs_spec,
                 "ALIYUN_OSS_DATA_URI": s.aliyun_oss_data_uri,
                 "ALIYUN_ACR_IMAGE": s.aliyun_acr_image,
             },
-            docs_url="https://help.aliyun.com/zh/pai/developer-reference/api-pai-dlc-2020-12-03-createjob",
+            docs_url="https://help.aliyun.com/en/pai/developer-reference/api-pai-dlc-2020-12-03-createjob",
             next_steps=[
-                "创建 RAM 用户或角色",
-                "准备 OSS 数据路径",
-                "推送训练镜像到 ACR",
-                "确认 PAI 工作空间和资源配额",
+                "Create a PAI workspace and resource quota",
+                "Configure an OSS dataset URI",
+                "Configure an ACR image and RAM policy",
             ],
         ),
     }
+    provider_enabled = {
+        "autodl": bool(
+            s.autodl_enable_real_create and s.autodl_project_training_enabled
+        ),
+        "huawei_cloud": bool(s.modelarts_project_training_enabled),
+        "aliyun_cloud": bool(s.aliyun_project_training_enabled),
+    }
+    for name, status in providers.items():
+        status["execution_enabled"] = provider_enabled[name]
+        status["ready_for_training"] = bool(
+            mode == "live" and status["configured"] and provider_enabled[name]
+        )
     return {
         "mode": mode,
         "live_execution_enabled": mode == "live",
+        "autodl_real_create_enabled": s.autodl_enable_real_create,
+        "autodl_project_training_enabled": s.autodl_project_training_enabled,
+        "modelarts_project_training_enabled": s.modelarts_project_training_enabled,
+        "aliyun_project_training_enabled": s.aliyun_project_training_enabled,
+        "job_sync": {
+            "strategy": "embedded" if s.wave_job_sync_embedded else "external",
+            "embedded_enabled": s.wave_job_sync_embedded,
+            "external_worker_required": mode == "live" and not s.wave_job_sync_embedded,
+        },
         "providers": providers,
     }
 
@@ -86,7 +99,7 @@ def build_live_provider_payload(
 ) -> dict[str, Any]:
     s = settings or get_settings()
     mode = _mode(s)
-    readiness = _task_provider_readiness(provider, task_spec, s)
+    readiness = _task_provider_readiness(provider, task_spec, s, sku)
     base = {
         "mode": "simulation" if mode != "live" else "live_preflight",
         "provider": provider,
@@ -122,8 +135,13 @@ def build_live_provider_payload(
 
 
 def missing_for_provider(
-    provider: ComputeMarketProvider, settings: Settings | None = None
+    provider: ComputeMarketProvider,
+    settings: Settings | None = None,
+    sku: ComputeSku | None = None,
 ) -> list[str]:
+    if provider == "autodl" and sku is not None:
+        status = _autodl_status(settings or get_settings(), sku.chip)
+        return list(status["missing"])
     status = compute_provider_status(settings)
     return list(status["providers"].get(provider, {}).get("missing", []))
 
@@ -158,21 +176,14 @@ def _provider_status(
 
 
 def _autodl_required() -> list[str]:
+    return _autodl_required_for_chip("RTX 4090")
+
+
+def _autodl_required_for_chip(chip: str) -> list[str]:
     return [
         "AUTODL_TOKEN",
         "AUTODL_IMAGE_UUID",
-        "AUTODL_GPU_SPEC_UUID_RTX_4090",
-    ]
-
-
-def _huawei_required() -> list[str]:
-    return [
-        "HW_AK",
-        "HW_SK",
-        "OBS_URL",
-        "MODELARTS_PROJECT_ID",
-        "MODELARTS_ENDPOINT",
-        "HUAWEI_SWR_IMAGE",
+        _autodl_gpu_spec_env(chip),
     ]
 
 
@@ -180,9 +191,25 @@ def _aliyun_required() -> list[str]:
     return [
         "ALIYUN_ACCESS_KEY_ID",
         "ALIYUN_ACCESS_KEY_SECRET",
+        "ALIYUN_REGION",
         "ALIYUN_PAI_WORKSPACE_ID",
+        "ALIYUN_PAI_ECS_SPEC",
         "ALIYUN_OSS_DATA_URI",
+        "ALIYUN_OSS_ARTIFACT_URI",
         "ALIYUN_ACR_IMAGE",
+    ]
+
+
+def _huawei_required() -> list[str]:
+    return [
+        "HW_AK",
+        "HW_SK",
+        "HUAWEI_OBS_DATA_BUCKET",
+        "HUAWEI_OBS_ARTIFACT_BUCKET",
+        "MODELARTS_PROJECT_ID",
+        "MODELARTS_ENDPOINT",
+        "MODELARTS_RUNTIME",
+        "MODELARTS_FLAVOR_ID_OR_MAP",
     ]
 
 
@@ -206,19 +233,26 @@ def autodl_create_payload(
     sku: ComputeSku, task_spec: TaskSpec, settings: Settings | None = None
 ) -> dict[str, Any]:
     s = settings or get_settings()
-    return {
-        "data_center_list": _csv(s.autodl_default_data_centers),
+    payload = {
         "req_gpu_amount": 1,
         "expand_system_disk_by_gb": max(0, sku.system_disk_gb - 30),
         "gpu_spec_uuid": _autodl_gpu_spec_uuid(sku.chip, s) or "<missing>",
         "image_uuid": _autodl_image_uuid(task_spec, s) or "<missing>",
         "cuda_v_from": 118,
         "instance_name": _job_display_name(task_spec),
-        "start_command": _linux_train_command(
-            task_spec,
-            smoke_training=s.autodl_smoke_training,
+        "start_command": (
+            "mkdir -p /root/wave-runs"
+            if s.autodl_project_training_enabled
+            else _linux_train_command(
+                task_spec,
+                smoke_training=s.autodl_smoke_training,
+            )
         ),
     }
+    data_centers = _csv(s.autodl_default_data_centers)
+    if data_centers:
+        payload["data_center_list"] = data_centers
+    return payload
 
 
 def _autodl_preview(
@@ -252,7 +286,12 @@ def _huawei_preview(
             "name": _job_display_name(task_spec),
             "workspace_id": settings.huawei_modelarts_workspace_id or "<optional>",
             "pool_id": settings.huawei_modelarts_pool_id or "<optional>",
-            "image": settings.huawei_swr_image or "<missing>",
+            "flavor_id": _redacted_presence(
+                settings.modelarts_flavor_id or settings.modelarts_flavor_map
+            ),
+            "runtime": settings.huawei_swr_image
+            or settings.modelarts_engine_id
+            or "<missing>",
             "flavor": {
                 "chip": sku.chip,
                 "gpu_memory_gb": sku.gpu_memory_gb,
@@ -277,34 +316,21 @@ def _aliyun_preview(
     settings: Settings,
 ) -> dict[str, Any]:
     return {
-        "method": "POST",
-        "url": f"https://pai-dlc.{settings.aliyun_region}.aliyuncs.com/api/v1/jobs",
+        "action": "pai-dlc.job.create",
+        "endpoint": settings.aliyun_pai_endpoint
+        or f"pai-dlc.{settings.aliyun_region}.aliyuncs.com",
+        "workspace_id": _redacted_presence(settings.aliyun_pai_workspace_id),
+        "resource_id": _redacted_presence(settings.aliyun_pai_resource_id),
         "body": {
-            "DisplayName": _job_display_name(task_spec),
-            "JobType": "PyTorchJob",
-            "JobSpecs": [
-                {
-                    "Type": "Worker",
-                    "Image": settings.aliyun_acr_image or "<missing>",
-                    "PodCount": 1,
-                    "UserCommand": _linux_train_command(task_spec),
-                    "ResourceConfig": {
-                        "CPU": runtime_plan.get("cpu_cores"),
-                        "Memory": f"{runtime_plan.get('memory_gb')}Gi",
-                        "GPU": 1,
-                        "GPUType": sku.chip,
-                    },
-                }
-            ],
-            "DataSources": [
-                {
-                    "Uri": settings.aliyun_oss_data_uri or "<missing>",
-                    "MountPath": "/workspace/dataset",
-                }
-            ],
-            "WorkspaceId": settings.aliyun_pai_workspace_id or "<missing>",
-            "ResourceId": settings.aliyun_pai_resource_id or "<optional>",
-            "JobMaxRunningTimeMinutes": int((task_spec.compute.max_hours or 1) * 60),
+            "chip": sku.chip,
+            "gpu_memory_gb": sku.gpu_memory_gb,
+            "cpu_cores": runtime_plan.get("cpu_cores"),
+            "memory_gb": runtime_plan.get("memory_gb"),
+            "ecs_spec": _redacted_presence(settings.aliyun_pai_ecs_spec),
+            "image": _redacted_presence(settings.aliyun_acr_image),
+            "dataset": _redacted_presence(settings.aliyun_oss_data_uri),
+            "artifacts": _redacted_presence(settings.aliyun_oss_artifact_uri),
+            "command": "python /opt/wave/tools/wave_train.py ...",
         },
     }
 
@@ -314,14 +340,26 @@ def _autodl_gpu_spec_uuid(chip: str, settings: Settings) -> str | None:
     return getattr(settings, f"autodl_gpu_spec_uuid_{key}", None)
 
 
+def _autodl_gpu_spec_env(chip: str) -> str:
+    key = chip.upper().replace(" ", "_").replace("-", "_")
+    return f"AUTODL_GPU_SPEC_UUID_{key}"
+
+
 def _autodl_image_uuid(task_spec: TaskSpec, settings: Settings) -> str | None:
     return task_spec.compute.image_id or settings.autodl_image_uuid
 
 
 def _task_provider_readiness(
-    provider: ComputeMarketProvider, task_spec: TaskSpec, settings: Settings
+    provider: ComputeMarketProvider,
+    task_spec: TaskSpec,
+    settings: Settings,
+    sku: ComputeSku | None = None,
 ) -> dict[str, Any]:
-    status = compute_provider_status(settings)["providers"][provider]
+    status = (
+        _autodl_status(settings, sku.chip)
+        if provider == "autodl" and sku is not None
+        else compute_provider_status(settings)["providers"][provider]
+    )
     if provider != "autodl" or task_spec.compute.image_id is None:
         return status
     missing = [item for item in status["missing"] if item != "AUTODL_IMAGE_UUID"]
@@ -334,6 +372,25 @@ def _task_provider_readiness(
         "configured_keys": configured_keys,
         "missing": missing,
     }
+
+
+def _autodl_status(settings: Settings, chip: str) -> dict[str, Any]:
+    return _provider_status(
+        label="AutoDL",
+        required=_autodl_required_for_chip(chip),
+        values={
+            "AUTODL_TOKEN": settings.autodl_token,
+            "AUTODL_IMAGE_UUID": settings.autodl_image_uuid,
+            _autodl_gpu_spec_env(chip): _autodl_gpu_spec_uuid(chip, settings),
+        },
+        docs_url="https://www.autodl.com/docs/instance_pro_api/",
+        next_steps=[
+            "完成 AutoDL 实名认证",
+            "在控制台生成开发者 Token",
+            "确定镜像 UUID 和 GPU 规格 UUID",
+            "无需预租服务器；SSH 信息由实例创建后的详情接口返回",
+        ],
+    )
 
 
 def _linux_train_command(

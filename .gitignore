@@ -1,6 +1,7 @@
 .env
 .env.local
 .env.*.local
+deploy/huawei-cloud/.env.runtime
 __pycache__/
 *.pyc
 node_modules/
@@ -14,10 +15,17 @@ coverage/
 htmlcov/
 .coverage
 .coverage.*
-.pytest-tmp-codex/
+**/.pytest-tmp-*/
 .tmp/
 .DS_Store
 *.key
+*.p12
+*.p7b
+*.cer
+*.pem
+*.jks
+*.keystore
+*.profile
 .vscode/
 backend/.venv/
 backend/data/
@@ -25,6 +33,8 @@ backend/data/
 # Large local model/runtime artifacts generated during Ascend validation.
 Ultralytics/
 artifacts/train-runs/
+artifacts/demo-readiness/generated/
+artifacts/demo-readiness/*.log
 *.onnx
 *.om
 *.pt
@@ -33,5 +43,25 @@ artifacts/train-runs/
 *.whl
 *.deb
 .eslintcache
-.worktrees/
-.superpowers/
+
+# IDE / agent tooling local config (dev-only, do not commit)
+.codewhale/
+.codeartsdoer/
+.agents/
+.arts/
+.zcode/
+
+k8s/secret.yaml
+
+# WAVE-client offline image bundles are generated locally.
+release/*.tar
+release/*.tar.sha256
+
+# LaTeX report build intermediates; keep source and intentional PDF only.
+docs/reports/*.aux
+docs/reports/*.log
+docs/reports/*.out
+
+# Playwright test artifacts
+.playwright-cli/
+deploy/appgallery/.env.runtime

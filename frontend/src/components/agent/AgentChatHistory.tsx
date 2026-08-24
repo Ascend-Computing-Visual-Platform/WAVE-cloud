@@ -5,19 +5,20 @@ import type { CopilotSessionSummary } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { emptyStateClass } from "@/lib/m3Classes";
 
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(iso: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   try {
     const d = new Date(iso);
     const now = new Date();
     const diff = now.getTime() - d.getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "刚刚";
-    if (mins < 60) return `${mins} 分钟前`;
+    if (mins < 1) return t("justNow");
+    if (mins < 60) return t("minutesAgo", { count: mins });
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours} 小时前`;
+    if (hours < 24) return t("hoursAgo", { count: hours });
     const days = Math.floor(hours / 24);
-    if (days < 30) return `${days} 天前`;
+    if (days < 30) return t("daysAgo", { count: days });
     return d.toLocaleDateString("zh-CN");
   } catch {
     return "—";
@@ -50,6 +51,8 @@ export function AgentChatHistory({
       try {
         const list = await listCopilotSessions();
         if (!cancelled) setSessions(list);
+      } catch {
+        if (!cancelled) setSessions([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -85,7 +88,7 @@ export function AgentChatHistory({
         !docked &&
           "data-[state=open]:animate-[panelSlideIn_0.3s_cubic-bezier(0.16,1,0.3,1)_both] data-[state=closed]:animate-[panelSlideOut_0.3s_cubic-bezier(0.16,1,0.3,1)_both]",
       )}
-      aria-label="对话历史"
+      aria-label={t("chatHistoryPanelAria")}
     >
       <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3">
         <h2 className="text-base font-semibold text-foreground md:text-sm md:font-medium">
@@ -120,7 +123,7 @@ export function AgentChatHistory({
             variant="ghost"
             size="icon-sm"
             className="size-8 rounded-lg text-muted-foreground"
-            aria-label="关闭"
+            aria-label={t("closePanel")}
             onClick={onClose}
           >
             <i className="far fa-xmark" aria-hidden />
@@ -130,10 +133,14 @@ export function AgentChatHistory({
       <ScrollAreaFill className="flex-1">
         <div className="p-3">
           {loading && (
-            <p className="py-6 text-center text-sm text-muted-foreground">加载中…</p>
+            <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("loadingHistory")}</p>
+          </div>
           )}
           {!loading && sortedSessions.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">暂无历史对话</p>
+            <div className={emptyStateClass}>
+            <p className="text-sm text-muted-foreground">{t("noHistory")}</p>
+          </div>
           )}
           {!loading && sortedSessions.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -161,10 +168,10 @@ export function AgentChatHistory({
                   </div>
                   <div className="ml-2 mt-0.5 flex min-w-0 flex-1 flex-col items-start gap-1">
                     <span className="line-clamp-1 w-full break-all text-sm font-medium leading-tight text-foreground">
-                      {s.goal_text ?? "新对话"}
+                      {s.goal_text || t("defaultConversationTitle")}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {s.updated_at ? formatRelativeTime(s.updated_at) : "—"}
+                      {s.updated_at ? formatRelativeTime(s.updated_at, t) : "—"}
                     </span>
                   </div>
                 </div>
@@ -185,7 +192,7 @@ export function AgentChatHistory({
       <button
         type="button"
         className="fixed inset-0 z-40 animate-[overlayFadeIn_0.3s_ease-out_both] bg-foreground/20"
-        aria-label="关闭历史"
+        aria-label={t("closeHistory")}
         onClick={onClose}
       />
       {panel}

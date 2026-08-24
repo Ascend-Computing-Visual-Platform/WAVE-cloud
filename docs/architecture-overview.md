@@ -1,193 +1,101 @@
-# 系统架构总览
+# WAVE-cloud 架构
 
-## 文档范围
-
-本文只说明 WAVE-cloud 的系统组成、组件职责和关键数据流。项目级完成状态统一见 [project-progress.md](project-progress.md)；前后端实现细节见 [frontend.md](frontend.md) 与 [backend.md](backend.md)。
+本文只描述组件职责和数据流；当前完成度与风险统一见 [project-progress.md](project-progress.md)。
 
 ## 关键入口
 
-| 路径 | 用途 |
+| 路径 | 职责 |
 |---|---|
-| `frontend/src/App.tsx` | 浏览器路由和页面入口 |
-| `frontend/src/api/` | REST/SSE 客户端 |
-| `backend/app/main.py` | FastAPI、路由挂载、异常和 Socket.IO ASGI 合并 |
-| `backend/app/realtime.py` | 用户房间、训练事件和实验性 Executor 事件 |
-| `backend/app/routers/` | REST 路由 |
-| `backend/app/services/` | 存储、云 Provider、工作流、任务和领域服务 |
-| `backend/app/copilot/` | 已接前端的 LangGraph Copilot |
-| `backend/app/agent/` | 实验性 WAVE Agent / Executor 服务端 |
-| `tools/wave_train.py` | 可人工运行的本地 YOLO 训练入口 |
-| `docker-compose.yml` | 本地开发编排 |
+| `frontend/src/App.tsx` | 浏览器路由和用户入口事实源 |
+| `frontend/src/api/` | REST、SSE 与 Socket.IO 客户端 |
+| `backend/app/main.py` | FastAPI、middleware、路由、lifespan 和 Socket.IO ASGI |
+| `backend/app/routers/` | `/api` 与 `/api/v1` 兼容路由 |
+| `backend/app/services/` | 项目、存储、云 Provider、训练、工作流、Agent 和部署服务 |
+| `backend/app/tasks/` | Training Agent 与云任务同步 worker |
+| `backend/app/vela/` | WAVE Agent Skill 选择、LLM、策略和 MCP 协议 |
+| `backend/app/services/agent_gateway.py` | 内置 Agent 与外部 MCP 共用的固定工具网关 |
+| `plugins/wave-agent/` | Codex/Claude/MCP 插件与 Skills 发布源；后端保留经校验的运行时镜像 |
+| `tools/wave_train.py` | 本地 YOLO runner |
+| `tools/wave_executor.py` | 未挂载的历史通用命令 POC |
 
-MiMo 不再由独立代理脚本接入；当前只作为 Copilot 的 OpenAI 兼容 LLM Provider 预设，配置见 [configuration.md](configuration.md)。
-
-## 系统上下文
-
-```mermaid
-flowchart LR
-  Browser[React SPA]
-  API[FastAPI + Socket.IO]
-  DB[(SQLite / MySQL / PostgreSQL)]
-  FS[Local Files]
-  OBS[Huawei OBS optional]
-  OAuth[OAuth / OIDC providers]
-  CodeArts[CodeArts optional]
-  Cloud[AutoDL / ModelArts / PAI]
-  Runner[Local Training Runner]
-  Device[Ascend / Executor future]
-
-  Browser -->|REST / SSE / Socket.IO| API
-  API --> DB
-  API --> FS
-  API --> OBS
-  API --> OAuth
-  API --> CodeArts
-  API -->|simulation / preflight / guarded create| Cloud
-  Runner -->|claim, metrics, logs, finish| API
-  API -. future dispatch .-> Device
-```
-
-## 分层结构
-
-| 层 | 当前职责 | 主要目录 |
-|---|---|---|
-| 表现层 | 页面、画布、项目训练配置、市场、Copilot、响应式 UI | `frontend/src/pages/`, `frontend/src/components/` |
-| 控制层 | REST API、鉴权、审批、任务状态、模拟计费、Provider 预检 | `backend/app/routers/`, `backend/app/copilot/` |
-| 领域与持久化层 | SQLAlchemy 模型、文件存储、工作区/项目/任务服务 | `backend/app/models/`, `backend/app/services/` |
-| 执行层 | 人工本地 runner、Training Agent 协议、工作流模拟 handler、实验性 Executor | `tools/`, `backend/scripts/`, `backend/app/agent/` |
-| 外部基础设施 | OBS、OAuth/OIDC、CodeArts、AutoDL、ModelArts、PAI、Ascend 设备 | Provider 与集成模块 |
-
-控制层与执行层必须区分：创建任务、改变状态或生成 payload，不等于已经启动真实训练或部署。
-
-## 目录职责
-
-| 目录 | 职责 |
-|---|---|
-| `frontend/` | React 19 + TypeScript + Vite 控制台 |
-| `backend/` | FastAPI + SQLAlchemy 控制面和集成层 |
-| `tools/` | 本地训练、Ascend POC 和运维辅助脚本 |
-| `artifacts/` | 可复核的训练/设备验证产物；不是在线 artifact 服务 |
-| `scripts/` | 本地 CI、Docker、训练启动和开发自动化脚本 |
-| `docs/` | 当前文档体系 |
-| `.github/workflows/` | CI |
-
-## 主要请求流
-
-### 浏览器控制面
-
-```mermaid
-sequenceDiagram
-  participant UI as React SPA
-  participant Vite as Vite / reverse proxy
-  participant API as FastAPI
-  participant DB as Database
-
-  UI->>Vite: /api/*
-  Vite->>API: forward
-  API->>API: Bearer JWT / workspace authorization
-  API->>DB: read or write domain state
-  DB-->>API: result
-  API-->>UI: { ok, data } or error
-```
-
-开发环境由 Vite 将 `/api` 和 `/socket.io` 代理到后端；生产部署方式见 [development-and-ci.md](development-and-ci.md)。
-
-### 文件存储
+## 系统分层
 
 ```mermaid
 flowchart TD
-  Upload[Dataset / model upload] --> Config{OBS configured?}
-  Config -->|yes| OBS[Write OBS]
-  Config -->|no| Local[Write backend/data/files]
-  OBS --> Presign[HTTPS presigned URL]
-  Local --> Media[Media JWT URL]
+  UI[React SPA]
+  API[FastAPI + Socket.IO]
+  DB[(SQL database)]
+  Store[Local files / OBS]
+  Exec[Workflow / Training Agent / ONNX]
+  Cloud[AutoDL / ModelArts / PAI]
+  Device[Ascend POC]
+
+  UI -->|REST / SSE / Socket.IO| API
+  API --> DB
+  API --> Store
+  API --> Exec
+  API --> Cloud
+  API --> Device
 ```
 
-OBS 仅在 `HW_AK`、`HW_SK`、`OBS_URL` 可用时启用；否则自动回退本地文件。详见 [integrations.md](integrations.md)。
+- 表现层：项目、数据、标注、工作流、训练、模型、部署、Marketplace、Agent 和设置。
+- 控制层：鉴权、workspace/project 权限、任务状态、Provider、proposal 与审计。
+- 持久化层：SQLAlchemy、SQLite/MySQL/PostgreSQL、本地文件或 OBS。
+- 执行层：工作流 handler、Training Agent、云任务同步、ONNX Runtime。
+- 外部系统：OAuth/OIDC、OBS、CodeArts、AutoDL、ModelArts、PAI 和设备环境。
 
-### TrainStudio 与 TrainingJob
+新客户端使用 `/api/v1/*`；`/api/*` 作为兼容路径。生产模式拒绝 SQLite，但多实例共享存储、任务队列和分布式限流仍需部署层解决。
+
+## 数据与训练
 
 ```mermaid
 flowchart LR
-  TrainUI[ProjectTrainPage / TrainStudio]
-  Spec[TaskSpec]
-  Preview[Pipeline preview / dry-run]
-  Job[TrainingJob queued]
-  Agent[Training Agent]
-  Runner[wave_train.py]
-  Socket[Socket.IO]
-
-  TrainUI --> Spec --> Preview --> Job
-  Agent -->|claim| Job
-  Agent -->|metrics / logs / finish| Job
-  Job --> Socket --> TrainUI
-  Agent -. not yet integrated .-> Runner
+  Data[上传/标注/版本] --> Export[不可变快照/COCO]
+  Export --> Job[TrainingJob]
+  Job --> Local[Training Agent]
+  Job --> Provider[Cloud Provider]
+  Local --> Artifact[日志/指标/模型]
+  Provider --> Artifact
 ```
 
-当前 `POST /api/jobs/{id}/start` 只更新控制面状态；真实训练自动拉起仍是缺口。
+- OBS 配置完整时使用对象存储和预签名访问；否则回退本地文件。
+- 本地 Training Agent 认领任务并运行 `wave_train.py`。
+- 云 Provider 通过 registry 统一 submit/status/stop；同步 worker 回写 Job 和 artifact。
+- 页面、TaskSpec、执行命令和 artifact metadata 必须使用同一参数语义。
 
-### 云算力
+## 工作流与模型
 
 ```mermaid
 flowchart LR
-  UI[TrainStudio]
-  Quote[Mock catalog / quote]
-  Session[ComputeSession]
-  Preflight[Provider readiness and payload]
-  AutoDL[AutoDL create optional]
-  Worker[Lifecycle sync worker missing]
-
-  UI --> Quote --> Session --> Preflight
-  Preflight -->|guarded live create| AutoDL
-  AutoDL -. status/log/artifact .-> Worker
+  Canvas[Workflow canvas] --> Saved[SavedWorkflow]
+  Saved --> Validate[validate/run-step/run]
+  Validate --> Real[真实 handlers]
+  Validate --> Sim[显式模拟 handlers]
 ```
 
-默认 SKU、库存、价格、余额和计费均为模拟。Provider 真实边界见 [cloud-compute-integration.md](cloud-compute-integration.md)。
+工作流编辑器与执行引擎分离。模型代码生成只覆盖可映射为 `nn.Sequential` 的线性块；未知块不得被解释为任意 DAG 编译成功。
 
-### 工作流
+## Agent
 
 ```mermaid
 flowchart LR
-  Canvas[Workflow Canvas]
-  Saved[SavedWorkflow]
-  RunAPI[run / run-step / validate]
-  Engine[workflow_engine]
-  Handlers[Step handlers]
-
-  Canvas --> Saved --> RunAPI --> Engine --> Handlers
+  Builtin[/agent] --> Router[Conversation Router]
+  Router --> Chat[Contextual LLM Chat]
+  Router --> Runtime[Skill Runtime]
+  External[Codex/Claude/MCP] --> MCP[/api/v1/mcp]
+  Runtime --> Gateway[AgentToolGateway]
+  MCP --> Gateway
+  Gateway --> Policy[scope / tenant / tier]
+  Policy --> Services[Application Services]
 ```
 
-运行 API 已存在，但当前大部分 handler 返回可预测的模拟数据，不能作为真实训练、推理或部署执行证明。
+内置与外部 Agent 共用 Skills、工具网关、权限、proposal 和审计。训练/部署执行必须经过网页人工批准。详见 [agent.md](agent.md)。
 
-## 三类 Agent
+## 部署与版本分工
 
-| 名称 | 入口 | 职责 |
-|---|---|---|
-| Copilot | `/api/copilot`, `/copilot` | 对话、规划、审批和控制面工具调用 |
-| Training Agent | `/api/jobs/agent/claim` 等 | 训练进程领取任务并回传指标、日志和终态 |
-| WAVE Agent / Executor | `/api/agent`, Socket Executor 事件 | 实验性平台工具、提案和远程执行框架 |
+- WAVE-cloud：多用户控制面、云 Provider、公共 Agent/MCP 和服务器部署。
+- WAVE-client：独立仓库中的本机私有运行版；固定本地存储、本地算力和回环访问。
+- ONNX Serving：当前真实链路是单机 CPU Runtime。
+- Ascend 310：当前是设备 POC，尚未并入统一发布生命周期。
 
-三者不是同一套机制。详细边界见 [copilot.md](copilot.md) 和 [agent-executor-protocol.md](agent-executor-protocol.md)。
-
-## 关键实现边界
-
-- `editor.py` 的 DSL -> PyTorch 仍返回 stub。
-- `workflow_engine.py` 可编排步骤，但多数 handler 是模拟实现。
-- COCO 导出仍为 stub。
-- Training Agent 上报链路存在，但真实 runner 未自动接入。
-- AutoDL 只接通受控 create；生命周期同步未接。
-- ModelArts/PAI 没有真实 create adapter。
-- 实验性 WAVE Agent 的 LLM 配置契约和 Executor 鉴权未闭环。
-- Ascend 310 结果是 POC 证据，不是在线部署系统。
-
-最新状态和优先级只在 [project-progress.md](project-progress.md) 维护。
-
-## 相关文档
-
-- [project-progress.md](project-progress.md) — 当前实现状态
-- [frontend.md](frontend.md) — 页面与路由
-- [backend.md](backend.md) — 后端模块与路由前缀
-- [train-studio.md](train-studio.md) — 训练配置控制面
-- [cloud-compute-integration.md](cloud-compute-integration.md) — 云 Provider
-- [integrations.md](integrations.md) — 认证、存储和外部系统
-- [development-and-ci.md](development-and-ci.md) — 启动、测试和部署
+共享代码不代表两种 Edition 具有相同运行权限或网络边界。

@@ -111,7 +111,7 @@ export function ProjectTileMenu({
                 <button
                   type="button"
                   disabled={busy}
-                  className="project-tile-menu-trigger btn2 ghost circle trigger !shadow-none"
+                  className="project-tile-menu-trigger !shadow-none"
                   aria-label={t("sidebar.openMenu")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
@@ -128,7 +128,7 @@ export function ProjectTileMenu({
               variant="ghost"
               size="icon-sm"
               disabled={busy}
-              className="size-8 rounded-full border border-transparent text-muted-foreground shadow-none hover:border-[var(--outline-variant)] hover:bg-[var(--state-hover)] hover:shadow-sm data-[state=open]:border-[var(--outline-variant)] data-[state=open]:bg-[var(--state-hover)]"
+              className="size-8 rounded-full border border-transparent text-muted-foreground shadow-none hover:border-[var(--outline-variant)] hover:bg-[var(--state-hover)] data-[state=open]:border-[var(--outline-variant)] data-[state=open]:bg-[var(--state-hover)]"
               aria-label={t("sidebar.openMenu")}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}

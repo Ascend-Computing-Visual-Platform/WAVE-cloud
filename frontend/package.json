@@ -23,7 +23,6 @@
     "@fontsource/roboto": "^5.2.10",
     "@fortawesome/fontawesome-free": "6.7.2",
     "@radix-ui/react-slot": "^1.2.4",
-    "@uiw/codemirror-theme-vscode": "^4.25.10",
     "@uiw/react-codemirror": "^4.25.10",
     "@uiw/react-md-editor": "^4.1.1",
     "@xyflow/react": "^12.8.6",
@@ -81,5 +80,8 @@
     "vite": "^8.0.12",
     "vitest": "^3.2.4"
   },
-  "packageManager": "pnpm@11.10.0+sha512.0b7f8b98060031904c017e3a41eb187a16d40eeb829b95c4f8cb03681761fc4ab53dd219115b9b447f4dce1a05a214764461e7d3703392a9f32f9511ce8c86c8"
+  "packageManager": "pnpm@11.10.0+sha512.0b7f8b98060031904c017e3a41eb187a16d40eeb829b95c4f8cb03681761fc4ab53dd219115b9b447f4dce1a05a214764461e7d3703392a9f32f9511ce8c86c8",
+  "allowScripts": {
+    "esbuild@0.27.7": true
+  }
 }

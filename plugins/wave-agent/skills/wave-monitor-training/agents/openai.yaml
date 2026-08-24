@@ -1,0 +1,4 @@
+interface:
+  display_name: "WAVE Monitor Training"
+  short_description: "Monitor WAVE jobs, providers, logs, and artifacts"
+  default_prompt: "Use $wave-monitor-training to check my current training run."

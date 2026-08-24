@@ -3,13 +3,13 @@ import type { BlockDefinition, StepSchema } from "../../registry/types";
 import { PREDICTIONS_FILTER_FIELDS, PREDICTIONS_OUTPUT } from "../shared/schemas";
 
 const FLOW_CONTROL_BLOCKS: BlockDefinition[] = [
-  { type: "roboflow_core/continue_if@v1", key: "continueIf", icon: "fak fa-branching", category: "flow_control", tags: ["popular"] },
+  { type: "roboflow_core/continue_if@v1", key: "continueIf", icon: "fak fa-code-branch", category: "flow_control", tags: ["popular"] },
   { type: "roboflow_core/detections_filter@v1", key: "detectionsFilter", icon: "far fa-filter", category: "flow_control", tags: ["popular"] },
   { type: "roboflow_core/filter@v1", key: "filter", icon: "far fa-filter", category: "flow_control" },
-  { type: "roboflow_core/overlap@v1", key: "overlapFilter", icon: "far fa-square-o", category: "flow_control" },
+  { type: "roboflow_core/overlap@v1", key: "overlapFilter", icon: "far fa-square", category: "flow_control" },
   { type: "roboflow_core/rate_limiter@v1", key: "rateLimiter", icon: "far fa-clock", category: "flow_control", tags: ["popular"] },
-  { type: "roboflow_core/delta_filter@v1", key: "deltaFilter", icon: "far fa-arrow-progress", category: "flow_control" },
-  { type: "roboflow_core/detections_consensus@v1", key: "detectionsConsensus", icon: "fak fa-circles-overlap", category: "flow_control" },
+  { type: "roboflow_core/delta_filter@v1", key: "deltaFilter", icon: "far fa-arrow-trend-up", category: "flow_control" },
+  { type: "roboflow_core/detections_consensus@v1", key: "detectionsConsensus", icon: "fak fa-circle", category: "flow_control" },
   { type: "wave/conditional_branch@v1", key: "conditionalBranch", icon: "far fa-code-branch", category: "flow_control", tags: ["popular"] },
   { type: "wave/loop@v1", key: "loop", icon: "far fa-repeat", category: "flow_control" },
   { type: "wave/parallel@v1", key: "parallel", icon: "far fa-diagram-project", category: "flow_control" },
@@ -36,7 +36,7 @@ const FLOW_CONTROL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/continue_if@v1": {
     stepName: "continue_if",
     category: "Continue If",
-    icon: "fak fa-branching",
+    icon: "fak fa-code-branch",
     fields: [
       {
         kind: "text",
@@ -53,7 +53,7 @@ const FLOW_CONTROL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/overlap@v1": {
     stepName: "overlap_filter",
     category: "Overlap Filter",
-    icon: "far fa-square-o",
+    icon: "far fa-square",
     fields: PREDICTIONS_FILTER_FIELDS,
     outputs: PREDICTIONS_OUTPUT,
     defaultInputs: { predictions: "" },
@@ -80,7 +80,7 @@ const FLOW_CONTROL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/delta_filter@v1": {
     stepName: "delta_filter",
     category: "Delta Filter",
-    icon: "far fa-arrow-progress",
+    icon: "far fa-arrow-trend-up",
     fields: [
       {
         kind: "image_ref",
@@ -97,21 +97,21 @@ const FLOW_CONTROL_SCHEMAS: Record<string, StepSchema> = {
   "roboflow_core/detections_consensus@v1": {
     stepName: "detections_consensus",
     category: "Detections Consensus",
-    icon: "fak fa-circles-overlap",
+    icon: "fak fa-circle",
     fields: [
       {
         kind: "image_ref",
         name: "predictions_a",
         label: "Predictions A",
         required: true,
-        icon: "far fa-object-intersect",
+        icon: "far fa-object-group",
       },
       {
         kind: "image_ref",
         name: "predictions_b",
         label: "Predictions B",
         required: true,
-        icon: "far fa-object-intersect",
+        icon: "far fa-object-group",
       },
     ],
     outputs: PREDICTIONS_OUTPUT,
@@ -189,7 +189,7 @@ const FLOW_CONTROL_SCHEMAS: Record<string, StepSchema> = {
         ],
       },
     ],
-    outputs: [{ name: "handled", label: "handled", icon: "far fa-shield-check" }],
+    outputs: [{ name: "handled", label: "handled", icon: "far fa-shield-halved" }],
     defaultInputs: { on_error: "retry" },
   },
 };

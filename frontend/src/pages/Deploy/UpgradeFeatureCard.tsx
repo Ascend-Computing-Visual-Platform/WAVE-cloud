@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 type UpgradeFeatureCardProps = {
   icon: string;
@@ -25,14 +24,14 @@ export function UpgradeFeatureCard({
 }: UpgradeFeatureCardProps) {
   return (
     <div className="flex items-center justify-center py-6">
-      <Card className="max-w-lg text-center">
+      <div className="rounded-[var(--radius-lg)] bg-[var(--surface-container)] border border-white/[0.06] max-w-lg text-center shadow-none p-5">
         <div className="flex flex-col items-center gap-4">
           <div className="flex size-14 items-center justify-center rounded-full border border-border bg-secondary text-primary">
             <i className={`far ${icon} text-xl`} aria-hidden />
           </div>
           <h2 className="text-lg font-semibold text-foreground">{title}</h2>
           <p className="text-sm text-muted-foreground">{description}</p>
-          <div className="w-full rounded-lg bg-[var(--surface-container)] /30 p-4 text-left">
+          <div className="w-full rounded-lg bg-[var(--surface-container-high)] p-4 text-left">
             <ul className="space-y-2">
               {features.map((f) => (
                 <li key={f} className="flex items-start gap-2 text-sm text-foreground">
@@ -43,7 +42,7 @@ export function UpgradeFeatureCard({
             </ul>
           </div>
           {notice ? (
-            <div className="w-full rounded-lg border border-primary/20 bg-secondary/50 px-4 py-3 text-sm text-foreground">
+            <div className="w-full rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground">
               {notice}
             </div>
           ) : null}
@@ -72,7 +71,7 @@ export function UpgradeFeatureCard({
             ) : null}
           </div>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

@@ -4,13 +4,18 @@ import {
   saveAnnotations,
   uploadDatasetImage,
 } from "@/api/datasets";
+import axios from "axios";
 import type { AnnotationPayload } from "@/types/api";
 import type {
   ImageNaturalSize,
   ImportedBrowseAnnotationPayload,
 } from "./uploadAnnotationImport";
 import { readImageNaturalSize } from "./uploadAnnotationImport";
-import { UPLOAD_TRANSFER_BATCH_SIZE, type UploadFileItem } from "./uploadPageUtils";
+import {
+  UPLOAD_BACKEND_BATCH_MS,
+  UPLOAD_TRANSFER_BATCH_SIZE,
+  type UploadFileItem,
+} from "./uploadPageUtils";
 
 export type ServerUploadedItem = {
   imageId: string;
@@ -43,7 +48,8 @@ export function importedPayloadToAnnotationPayload(
           ? payload.height
           : 1;
 
-  const boxes = payload.result.map((entry) => {
+  const boxes = payload.result.flatMap((entry) => {
+    if (entry.type !== "rectanglelabels") return [];
     const value = entry.value;
     if (
       value.x1 != null &&
@@ -51,14 +57,14 @@ export function importedPayloadToAnnotationPayload(
       value.x2 != null &&
       value.y2 != null
     ) {
-      return {
+      return [{
         id: entry.id,
         label: value.label,
         x1: value.x1,
         y1: value.y1,
         x2: value.x2,
         y2: value.y2,
-      };
+      }];
     }
 
     const x = value.x ?? 0;
@@ -68,24 +74,33 @@ export function importedPayloadToAnnotationPayload(
     const usesPercent = x <= 100 && y <= 100 && boxW <= 100 && boxH <= 100;
 
     if (usesPercent) {
-      return {
+      return [{
         id: entry.id,
         label: value.label,
         x1: (x / 100) * width,
         y1: (y / 100) * height,
         x2: ((x + boxW) / 100) * width,
         y2: ((y + boxH) / 100) * height,
-      };
+      }];
     }
 
-    return {
+    return [{
       id: entry.id,
       label: value.label,
       x1: x,
       y1: y,
       x2: x + boxW,
       y2: y + boxH,
-    };
+    }];
+  });
+
+  const polygons = payload.result.flatMap((entry) => {
+    if (entry.type !== "polygonlabels") return [];
+    return [{
+      id: entry.id,
+      label: entry.value.label,
+      points: entry.value.points.flat(),
+    }];
   });
 
   return {
@@ -93,7 +108,7 @@ export function importedPayloadToAnnotationPayload(
     width,
     height,
     boxes,
-    polygons: [],
+    polygons,
   };
 }
 
@@ -107,57 +122,117 @@ export async function uploadItemsToDataset(
   for (let i = 0; i < items.length; i += UPLOAD_TRANSFER_BATCH_SIZE) {
     const chunk = items.slice(i, i + UPLOAD_TRANSFER_BATCH_SIZE);
     const chunkResults = await Promise.all(
-      chunk.map(async (item) => {
-        onProgress(item.id, { status: "uploading", progress: 10 });
-        try {
-          const { image_id, task_id } = await uploadDatasetImage(datasetId, item.file);
-          onProgress(item.id, { progress: 70 });
-
-          if (item.annotationPayload) {
-            const imageSize = await readImageNaturalSize(item.file);
-            const payload = importedPayloadToAnnotationPayload(
-              image_id,
-              item.annotationPayload,
-              imageSize ?? undefined,
-            );
-            await saveAnnotations(datasetId, payload);
-          }
-
-          const presign = await presignDatasetImage(datasetId, image_id);
-          onProgress(item.id, {
-            status: "complete",
-            progress: 100,
-            previewUrl: presign.url,
-          });
-
-          const uploadedItem: ServerUploadedItem = {
-            imageId: image_id,
-            taskId: task_id,
-            name: item.file.name,
-            previewUrl: presign.url,
-            annotated: item.annotated,
-            ...(item.annotationPayload ? { annotationPayload: item.annotationPayload } : {}),
-          };
-          return uploadedItem;
-        } catch {
-          onProgress(item.id, { status: "failed", progress: 0 });
-          return null;
-        }
-      }),
+      chunk.map((item) => uploadSingleItem(datasetId, item, onProgress)),
     );
 
     for (const entry of chunkResults) {
       if (entry) uploaded.push(entry);
     }
 
+    // 批间隔：避免整批请求在 1 秒内打满后端 API 限流配额（429）
     if (i + UPLOAD_TRANSFER_BATCH_SIZE < items.length) {
-      await new Promise<void>((resolve) => {
-        window.setTimeout(resolve, 0);
-      });
+      await sleep(UPLOAD_BACKEND_BATCH_MS);
     }
   }
 
   return uploaded;
+}
+
+/** 单张图片完整上传流程：上传 → 标注 → 预签名。撞上 429 时按 Retry-After 退避重试，直到成功或超限。 */
+async function uploadSingleItem(
+  datasetId: string,
+  item: UploadFileItem,
+  onProgress: (id: string, patch: Partial<UploadFileItem>) => void,
+): Promise<ServerUploadedItem | null> {
+  try {
+    onProgress(item.id, { status: "uploading", progress: 10 });
+
+    const { image_id, task_id } = await withRateLimitRetry(
+      () => uploadDatasetImage(datasetId, item.file),
+      () => onProgress(item.id, { status: "throttled", progress: 5 }),
+    );
+    onProgress(item.id, { status: "uploading", progress: 70 });
+
+    if (item.annotationPayload) {
+      const imageSize = await readImageNaturalSize(item.file);
+      const payload = importedPayloadToAnnotationPayload(
+        image_id,
+        item.annotationPayload,
+        imageSize ?? undefined,
+      );
+      await withRateLimitRetry(
+        () => saveAnnotations(datasetId, payload),
+        () => onProgress(item.id, { status: "throttled", progress: 5 }),
+      );
+    }
+
+    const presign = await withRateLimitRetry(
+      () => presignDatasetImage(datasetId, image_id),
+      () => onProgress(item.id, { status: "throttled", progress: 5 }),
+    );
+    onProgress(item.id, {
+      status: "complete",
+      progress: 100,
+      previewUrl: presign.url,
+    });
+
+    const uploadedItem: ServerUploadedItem = {
+      imageId: image_id,
+      taskId: task_id,
+      name: item.file.name,
+      previewUrl: presign.url,
+      annotated: item.annotated,
+      ...(item.annotationPayload ? { annotationPayload: item.annotationPayload } : {}),
+    };
+    return uploadedItem;
+  } catch {
+    onProgress(item.id, { status: "failed", progress: 0 });
+    return null;
+  }
+}
+
+/** 每张图片 429 退避的最大重试次数（每次等待 ≥1s，约 2 小时上限，实际窗口恢复后即成功） */
+export const UPLOAD_MAX_RETRY_ON_429 = 120;
+
+/** 退避等待的随机抖动上限（毫秒），避免整批请求同时醒来同时撞墙 */
+const UPLOAD_RETRY_JITTER_MS = 800;
+
+/**
+ * 429 感知重试包装：执行 run()，若抛出的错误是后端限流（HTTP 429），
+ * 等待 Retry-After（响应头，后端已返回）后再试，最多 UPLOAD_MAX_RETRY_ON_429 次；
+ * 非 429 错误立即抛出。
+ */
+export async function withRateLimitRetry<T>(
+  run: () => Promise<T>,
+  onThrottle?: () => void,
+): Promise<T> {
+  let attempt = 0;
+  for (;;) {
+    try {
+      return await run();
+    } catch (err) {
+      const retry = retryAfterSeconds(err);
+      if (retry == null || attempt >= UPLOAD_MAX_RETRY_ON_429) throw err;
+      attempt += 1;
+      onThrottle?.();
+      await sleep(retry * 1000 + Math.random() * UPLOAD_RETRY_JITTER_MS);
+    }
+  }
+}
+
+/** 从 axios 错误中读取 429 的 Retry-After 秒数；非 429 返回 null */
+export function retryAfterSeconds(err: unknown): number | null {
+  if (!axios.isAxiosError(err)) return null;
+  if (err.response?.status !== 429) return null;
+  const raw = err.response.headers?.["retry-after"] as string | undefined;
+  const secs = Number(raw);
+  return Number.isFinite(secs) && secs > 0 ? secs : 1;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
 }
 
 export async function resolveUploadDataset(

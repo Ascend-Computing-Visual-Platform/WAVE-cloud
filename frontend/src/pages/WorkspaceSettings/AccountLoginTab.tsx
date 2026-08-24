@@ -1,13 +1,26 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { getMe } from "@/api/auth";
+import {
+  deleteObsStorageConfiguration,
+  getObsStorageConfiguration,
+  saveObsStorageConfiguration,
+} from "@/api/storage";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
 import { ChangeEmailDialog } from "@/components/dialogs/ChangeEmailDialog";
 import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
+import { AccountDeletionRequestSection } from "./AccountDeletionRequestSection";
+import { settingsPageClass } from "./planBillingConstants";
+import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { LegalDocumentDialog } from "@/components/privacy/LegalDocumentDialog";
+import type { LegalDocumentKind } from "@/privacy/legalContent";
+import { withdrawPrivacyConsent } from "@/privacy/privacyConsent";
 
 const PRIVACY_OPT_OUT_KEY = "privacy_opt_out_rfuid_linking";
 
@@ -37,6 +50,13 @@ export function AccountLoginTab() {
   const provider = authProviderLabel();
   const [changeEmailOpen, setChangeEmailOpen] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [obsLoading, setObsLoading] = useState(true);
+  const [obsConfigured, setObsConfigured] = useState(false);
+  const [obsUrl, setObsUrl] = useState("");
+  const [obsAccessKey, setObsAccessKey] = useState("");
+  const [obsSecretKey, setObsSecretKey] = useState("");
+  const [obsSaving, setObsSaving] = useState(false);
+  const [legalDocument, setLegalDocument] = useState<LegalDocumentKind | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +82,67 @@ export function AccountLoginTab() {
     };
   }, []);
 
+
+  useEffect(() => {
+    let cancelled = false;
+    void getObsStorageConfiguration()
+      .then((configuration) => {
+        if (cancelled) return;
+        setObsConfigured(configuration.configured);
+        setObsUrl(configuration.obs_url ?? "");
+      })
+      .catch(() => {
+        if (!cancelled) toast.error(t("obsStorageLoadFailed"));
+      })
+      .finally(() => {
+        if (!cancelled) setObsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  async function saveObsStorage() {
+    if (!obsUrl.trim() || !obsAccessKey.trim() || !obsSecretKey.trim()) {
+      toast.error(t("obsStorageFieldsRequired"));
+      return;
+    }
+    setObsSaving(true);
+    try {
+      const configuration = await saveObsStorageConfiguration({
+        obs_url: obsUrl.trim(),
+        access_key: obsAccessKey.trim(),
+        secret_key: obsSecretKey,
+      });
+      setObsConfigured(configuration.configured);
+      setObsUrl(configuration.obs_url ?? "");
+      setObsAccessKey("");
+      setObsSecretKey("");
+      toast.success(t("obsStorageSaved"));
+    } catch {
+      toast.error(t("obsStorageSaveFailed"));
+    } finally {
+      setObsSaving(false);
+    }
+  }
+
+  async function removeObsStorage() {
+    if (!confirm(t("obsStorageDeleteConfirm"))) return;
+    setObsSaving(true);
+    try {
+      await deleteObsStorageConfiguration();
+      setObsConfigured(false);
+      setObsUrl("");
+      setObsAccessKey("");
+      setObsSecretKey("");
+      toast.success(t("obsStorageDeleted"));
+    } catch {
+      toast.error(t("obsStorageDeleteFailed"));
+    } finally {
+      setObsSaving(false);
+    }
+  }
+
   const [privacyOptOut, setPrivacyOptOut] = useState(() => {
     try {
       return localStorage.getItem(PRIVACY_OPT_OUT_KEY) === "true";
@@ -84,90 +165,165 @@ export function AccountLoginTab() {
     }
   }
 
+  function withdrawConsent() {
+    if (!confirm("撤回后将退出当前账号并清除本地会话，但不会删除服务器已有数据。确定撤回吗？")) return;
+    clearAuthSession();
+    withdrawPrivacyConsent();
+    void navigate("/login", { replace: true });
+  }
+
   return (
-    <div className="w-full p-6 pb-10 md:px-8">
-      <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold text-foreground">{t("yourProfile")}</h2>
-          <p className="text-sm text-muted-foreground">{t("signedInWith", { provider })}</p>
-        </CardHeader>
+    <ScrollAreaFill className="min-h-0 flex-1">
+      <div className={settingsPageClass}>
+      <p className="text-sm text-muted-foreground mb-4">{t("signedInWith", { provider })}</p>
 
-        <CardContent className="flex flex-col gap-6">
-          <div className="mb-1 flex flex-wrap items-center gap-4 rounded-[var(--radius-md)] bg-[var(--surface-container)]  p-4 md:px-5">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt=""
-                  className="size-12 shrink-0 rounded-full object-cover"
-                />
-              ) : (
-                <div
-                  className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"
-                  aria-hidden
-                >
-                  {username.slice(0, 1).toUpperCase()}
-                </div>
-              )}
-              <div className="flex min-w-0 flex-col break-all">
-                <div className="font-medium">{username}</div>
-                {email ? <div className="text-sm text-muted-foreground">{email}</div> : null}
+      {/* Profile */}
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container-high)] p-5 shadow-none mb-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                className="size-12 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div
+                className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"
+                aria-hidden
+              >
+                {username.slice(0, 1).toUpperCase()}
               </div>
+            )}
+            <div className="flex min-w-0 flex-col break-all">
+              <div className="font-medium">{username}</div>
+              {email ? <div className="text-sm text-muted-foreground">{email}</div> : null}
             </div>
-
-            <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
-              <i className="far fa-right-from-bracket" aria-hidden />
-              {t("signOut")}
-            </Button>
           </div>
 
-          <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("modifyAccount")}</h3>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => setChangeEmailOpen(true)}
-              >
-                <i className="far fa-envelope" aria-hidden />
-                {t("changeEmail")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => setDeleteAccountOpen(true)}
-              >
-                <i className="far fa-user-slash" aria-hidden />
-                {t("deleteAccount")}
-              </Button>
-            </div>
-          </section>
+          <Button type="button" variant="outline" size="sm" className="gap-2" onClick={signOut}>
+            <i className="far fa-right-from-bracket" aria-hidden />
+            {t("signOut")}
+          </Button>
+        </div>
+      </div>
 
-          <section className="flex flex-col gap-3 border-t border-[var(--divider)] pt-4">
-            <h3 className="text-[0.9375rem] font-semibold text-foreground">{t("privacy")}</h3>
-            <div className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                id={privacyId}
-                checked={privacyOptOut}
-                onChange={(e) => onPrivacyChange(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
-              />
-              <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
-                <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>
-                <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
-              </label>
-            </div>
-          </section>
-        </CardContent>
-      </Card>
+      {/* Modify Account */}
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("modifyAccount")}</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => setChangeEmailOpen(true)}
+          >
+            <i className="far fa-envelope" aria-hidden />
+            {t("changeEmail")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-2 border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setDeleteAccountOpen(true)}
+          >
+            <i className="far fa-user-slash" aria-hidden />
+            {t("deleteAccount")}
+          </Button>
+        </div>
+      </div>
+
+      {/* 账号删除申请（两步流程：申请 → 人工审核 → 执行） */}
+      <AccountDeletionRequestSection />
+
+
+      {/* Account object storage */}
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("obsStorageTitle")}</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none mb-6">
+        <div className="mb-4 flex items-center gap-2 text-sm">
+          <span className={"inline-block size-2 rounded-full " + (obsConfigured ? "bg-emerald-500" : "bg-amber-400")} />
+          <span className="font-medium text-foreground">
+            {obsConfigured ? t("obsStorageConfigured") : t("obsStorageNotConfigured")}
+          </span>
+        </div>
+        <p className="mb-4 text-sm text-muted-foreground">{t("obsStorageDesc")}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label htmlFor="obs-url" className="flex flex-col gap-1.5 text-sm md:col-span-2">
+            <span className="font-medium text-foreground">OBS URL</span>
+            <Input
+              id="obs-url"
+              value={obsUrl}
+              onChange={(event) => setObsUrl(event.target.value)}
+              placeholder="https://bucket.obs.cn-east-3.myhuaweicloud.com"
+              disabled={obsLoading || obsSaving}
+              className="h-10"
+            />
+          </label>
+          <label htmlFor="obs-access-key" className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">Access Key</span>
+            <Input
+              id="obs-access-key"
+              type="password"
+              value={obsAccessKey}
+              onChange={(event) => setObsAccessKey(event.target.value)}
+              autoComplete="off"
+              disabled={obsLoading || obsSaving}
+              className="h-10"
+            />
+          </label>
+          <label htmlFor="obs-secret-key" className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">Secret Key</span>
+            <Input
+              id="obs-secret-key"
+              type="password"
+              value={obsSecretKey}
+              onChange={(event) => setObsSecretKey(event.target.value)}
+              autoComplete="new-password"
+              disabled={obsLoading || obsSaving}
+              className="h-10"
+            />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={obsLoading || obsSaving} onClick={() => void saveObsStorage()}>
+            {obsSaving ? t("obsStorageSaving") : t("obsStorageSave")}
+          </Button>
+          {obsConfigured ? (
+            <Button type="button" variant="outline" size="sm" disabled={obsSaving} onClick={() => void removeObsStorage()}>
+              {t("obsStorageDelete")}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Privacy */}
+      <h2 className="text-base font-semibold text-foreground mb-4">{t("privacy")}</h2>
+      <div className="rounded-xl border border-white/[0.06] bg-[var(--surface-container)] p-5 shadow-none">
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id={privacyId}
+            checked={privacyOptOut}
+            onCheckedChange={(c) => onPrivacyChange(c === true)}
+            className="mt-0.5"
+          />
+          <label htmlFor={privacyId} className="flex cursor-pointer flex-col gap-1 text-sm">
+            <span className="font-semibold text-foreground">{t("privacyOptOutTitle")}</span>
+            <span className="font-normal text-muted-foreground">{t("privacyOptOutDesc")}</span>
+          </label>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--divider)] pt-5">
+          <Button type="button" variant="outline" size="sm" onClick={() => setLegalDocument("privacy")}>查看隐私政策</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setLegalDocument("agreement")}>查看用户协议</Button>
+          <Button type="button" variant="outline" size="sm" className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={withdrawConsent}>撤回隐私同意</Button>
+        </div>
+      </div>
 
       <ChangeEmailDialog open={changeEmailOpen} onOpenChange={setChangeEmailOpen} />
       <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
-    </div>
+      <LegalDocumentDialog document={legalDocument} onClose={() => setLegalDocument(null)} />
+      </div>
+    </ScrollAreaFill>
   );
 }

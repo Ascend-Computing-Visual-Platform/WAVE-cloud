@@ -270,10 +270,10 @@ export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOpt
   const bulkActions = useMemo(
     () => [
       { icon: "fa-tag", label: t("datasetPage.bulkAddTags"), action: "addTags" },
-      { icon: "fa-send-back", label: t("datasetPage.bulkReassign"), action: "reassign" },
-      { icon: "fa-empty-set", label: t("datasetPage.bulkMarkNull"), action: "markNull" },
+      { icon: "fa-right-left", label: t("datasetPage.bulkReassign"), action: "reassign" },
+      { icon: "fa-ban", label: t("datasetPage.bulkMarkNull"), action: "markNull" },
       { icon: "fa-columns", label: t("datasetPage.bulkChangeSplit"), action: "changeSplit" },
-      { icon: "fa-file-times", label: t("datasetPage.bulkDelete"), action: "delete" },
+      { icon: "fa-trash", label: t("datasetPage.bulkDelete"), action: "delete" },
     ],
     [t],
   );

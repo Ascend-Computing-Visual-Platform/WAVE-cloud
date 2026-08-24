@@ -1,6 +1,7 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { TrainCanvasInner } from "@/pages/Projects/train/canvas/TrainCanvasInner";
+import { Button } from "@/components/ui/button";
+import { TrainCanvasInner } from "@/pages/Workflows/training-canvas/TrainCanvasInner";
 
 /**
  * Full-screen overlay shown when editing a training architecture from a workflow block.
@@ -28,21 +29,13 @@ export function TrainPipelineEditorOverlay({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="rounded-full px-4 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            onClick={onCancel}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-interactive-hover)] transition-colors"
-            onClick={onSave}
-          >
+          </Button>
+          <Button type="button" variant="default" size="sm" onClick={onSave}>
             <i className="far fa-floppy-disk text-xs" aria-hidden />
             Save &amp; Close
-          </button>
+          </Button>
         </div>
       </div>
 

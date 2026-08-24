@@ -85,8 +85,8 @@ _TEMPLATES: dict[str, dict] = {
     "segment": {
         "task_type": "segment",
         "label": "图像分割",
-        "description": "COCO-seg/YOLO-seg/UNET 分割任务，覆盖 UNET 与 UNET++。",
-        "dataset_formats": ["coco-seg", "coco", "yolo"],
+        "description": "掩膜对/COCO-seg/YOLO-seg/UNET 分割任务，覆盖 UNET 与 UNET++。",
+        "dataset_formats": ["mask-pairs", "coco-seg", "coco", "yolo"],
         "recommended_models": [
             _model("yolov8"),
             _model("yolov11"),

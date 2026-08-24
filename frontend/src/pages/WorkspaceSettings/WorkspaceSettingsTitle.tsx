@@ -16,7 +16,6 @@ export function WorkspaceSettingsTitle({
       title={t("settingsTitle", { name: workspaceName })}
       backTo="/home"
       backLabel={t("backToHome")}
-      titleSize="xl"
       actions={actions}
     />
   );

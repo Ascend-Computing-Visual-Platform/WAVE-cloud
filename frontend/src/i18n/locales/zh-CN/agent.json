@@ -22,6 +22,37 @@
     "title": "开始新对话？",
     "description": "这将开启与 Agent 的全新对话。当前工作流不会发生改变。",
     "keep": "保留当前对话",
-    "confirm": "开始新对话"
+    "confirm": "开始新对话",
+    "ariaLabel": "新对话"
+  },
+  "chatHistoryPanelAria": "对话历史",
+  "closeHistory": "关闭历史",
+  "closePanel": "关闭",
+  "loadingHistory": "加载中…",
+  "noHistory": "暂无历史对话",
+  "defaultConversationTitle": "新对话",
+  "associatedTrainingJob": "关联训练任务",
+  "justNow": "刚刚",
+  "minutesAgo": "{{count}} 分钟前",
+  "hoursAgo": "{{count}} 小时前",
+  "daysAgo": "{{count}} 天前",
+  "backHome": "返回首页",
+  "loadingSession": "加载会话…",
+  "home": {
+    "ariaLabel": "首页"
+  },
+  "conversation": "对话",
+  "feedback": "反馈",
+  "chatHistory": {
+    "ariaLabel": "对话历史"
+  },
+  "approval": {
+    "title": "需要您的批准",
+    "tool": "工具",
+    "risk": "风险",
+    "source": "来源",
+    "builtInAgent": "内置 Agent",
+    "approve": "批准执行",
+    "reject": "拒绝"
   }
 }

@@ -68,7 +68,7 @@ export function UploadQrCode({ url, size = 90 }: UploadQrCodeProps) {
         className="flex items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-card"
         style={{ width: size, height: size }}
       >
-        <i className="far fa-spinner-third fa-spin text-2xl text-muted-foreground" aria-hidden />
+        <i className="far fa-spinner fa-spin text-2xl text-muted-foreground" aria-hidden />
       </div>
     );
   }
@@ -79,7 +79,7 @@ export function UploadQrCode({ url, size = 90 }: UploadQrCodeProps) {
         className="flex items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--outline-variant)] bg-card"
         style={{ width: size, height: size }}
       >
-        <i className="far fa-spinner-third fa-spin text-2xl text-muted-foreground" aria-hidden />
+        <i className="far fa-spinner fa-spin text-2xl text-muted-foreground" aria-hidden />
       </div>
     );
   }

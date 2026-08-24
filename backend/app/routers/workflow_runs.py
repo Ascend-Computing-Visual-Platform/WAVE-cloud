@@ -114,12 +114,13 @@ async def run_workflow(
     elif body and body.input_data:
         input_data = body.input_data
 
+    input_data["_user_id"] = user.id
     result = execute_workflow(spec, input_data, workflow_name=row.name, db=db)
     return {"ok": True, "data": _result_to_dict(result)}
 
 
 @router.post("/{url_slug}/run/step")
-async def run_workflow_step(
+def run_workflow_step(
     url_slug: str,
     body: RunStepBody,
     db: Annotated[Session, Depends(get_db)],
@@ -149,7 +150,7 @@ async def run_workflow_step(
     )
 
     context: dict[str, Any] = {
-        "inputs": body.input_data or {},
+        "inputs": {**(body.input_data or {}), "_user_id": user.id},
         "step_outputs": {},
     }
 
@@ -202,7 +203,7 @@ async def run_workflow_step(
 
 
 @router.post("/{url_slug}/validate")
-async def validate_workflow(
+def validate_workflow(
     url_slug: str,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],

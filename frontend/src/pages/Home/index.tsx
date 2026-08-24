@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { IS_WAVE_CLIENT } from "@/brand";
 import { isCopilotAvailable } from "@/api/copilotHealth";
 import { useCopilotSend } from "@/hooks/useCopilotSend";
 import { getSessionUsername } from "@/lib/sessionUser";
@@ -11,30 +12,50 @@ export function HomePage() {
   const navigate = useNavigate();
   const username = getSessionUsername();
   const [input, setInput] = useState("");
-  const [copilotOk, setCopilotOk] = useState<boolean | null>(null);
+  const [copilotOk, setCopilotOk] = useState<boolean | null>(
+    IS_WAVE_CLIENT ? false : null,
+  );
   const { busy, error, startConversation } = useCopilotSend();
 
   useEffect(() => {
+    if (IS_WAVE_CLIENT) return;
     let cancelled = false;
-    void (async () => {
-      const ok = await isCopilotAvailable();
-      if (!cancelled) setCopilotOk(ok);
-    })();
-    return () => { cancelled = true; };
+    // 延迟到浏览器空闲期再探测，避免与首屏关键请求抢占带宽
+    const run = () => {
+      void isCopilotAvailable()
+        .then((ok) => { if (!cancelled) setCopilotOk(ok); })
+        .catch(() => {});
+    };
+    let id: number;
+    if (typeof window.requestIdleCallback === "function") {
+      id = window.requestIdleCallback(run, { timeout: 3000 });
+    } else {
+      id = window.setTimeout(run, 1000);
+    }
+    return () => {
+      cancelled = true;
+      if (typeof window.requestIdleCallback === "function") {
+        window.cancelIdleCallback(id);
+      } else {
+        window.clearTimeout(id);
+      }
+    };
   }, []);
 
   async function handleSend(text?: string) {
     const trimmed = (text ?? input).trim();
     if (!trimmed) return;
-    if (copilotOk === false) { toast.error("Copilot 未启用，请检查服务端配置"); return; }
+    if (copilotOk === false) { toast.error("WAVE Agent 未启用，请检查服务端配置"); return; }
     const sessionId = await startConversation(trimmed);
-    if (sessionId) { void navigate(`/copilot?session=${encodeURIComponent(sessionId)}`); }
+    if (sessionId) { void navigate(`/agent?session=${encodeURIComponent(sessionId)}`); }
     else if (error) { toast.error(error); }
   }
 
   const copilotDisabled = copilotOk === false;
   const copilotError = copilotOk === false
-    ? "Copilot 未启用。请在 .env 中设置 COPILOT_ENABLED=true 并配置 OPENAI_API_KEY。"
+    ? IS_WAVE_CLIENT
+      ? "WAVE Client 离线隐私模式已禁用在线 Agent，请从项目页使用本机训练、测试和部署功能。"
+      : "WAVE Agent 未启用。请设置 VELA_ENABLED=true；系统 LLM 未配置时仍可使用受控降级能力。"
     : null;
 
   return (

@@ -14,6 +14,12 @@ ComputeChip = Literal[
     "RTX 4090",
     "RTX 5090",
     "RTX 5090D",
+    "H800",
+    "RTX PRO 6000",
+    "RTX 4090D",
+    "Ascend 910B",
+    "Ascend 910B2",
+    "Ascend 310P",
 ]
 
 
@@ -73,6 +79,14 @@ class ComputeSessionCreate(BaseModel):
     job_id: str | None = None
 
 
+class ComputeArtifactDownloadRequest(BaseModel):
+    artifact_uri: str = Field(min_length=1, max_length=2048)
+
+
+class ComputeArtifactVerifyRequest(BaseModel):
+    artifact_uri: str = Field(min_length=1, max_length=2048)
+
+
 class BillingAccountOut(BaseModel):
     currency: str = "CNY"
     balance_cents: int
@@ -83,6 +97,38 @@ class BillingAccountOut(BaseModel):
 
 class BillingGrantRequest(BaseModel):
     amount_cny: float = Field(gt=0, le=100000)
+
+
+class BillingMockGrantRequest(BaseModel):
+    amount_cents: int = Field(gt=0, le=10_000_000)
+    idempotency_key: str = Field(
+        min_length=8,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$",
+    )
+
+
+class AutoDLWalletBalanceOut(BaseModel):
+    currency: str = "CNY"
+    cash_balance_milli_cny: int
+    voucher_balance_milli_cny: int
+    available_milli_cny: int
+    accumulate_milli_cny: int
+    source: Literal["autodl"] = "autodl"
+    recharge_url: str = "https://www.autodl.com/console/homepage/personal"
+
+
+class HuaweiWalletBalanceOut(BaseModel):
+    currency: str = "CNY"
+    cash_balance_milli_cny: int
+    bonus_balance_milli_cny: int
+    deposit_balance_milli_cny: int
+    credit_limit_milli_cny: int
+    debt_milli_cny: int
+    available_milli_cny: int
+    source: Literal["huawei_bss"] = "huawei_bss"
+    billing_url: str
+    recharge_url: str
 
 
 class ComputeSessionOut(BaseModel):

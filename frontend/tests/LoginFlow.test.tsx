@@ -87,11 +87,26 @@ vi.mock("@/api/auth", () => ({
   huaweiExchangeCode: vi.fn(),
   huaweiDemoLogin: vi.fn(),
   githubAuthorize: vi.fn(),
-  githubExchangeCode: vi.fn(),
   wechatAuthorize: vi.fn(),
-  wechatExchangeCode: vi.fn(),
   huaweiConsumerAuthorize: vi.fn(),
-  huaweiConsumerExchangeCode: vi.fn(),
+  getAuthProviders: vi.fn(() =>
+    Promise.resolve({
+      password: true,
+      test_account: false,
+      github: true,
+      wechat: true,
+      wechat_native: false,
+      huawei_consumer: true,
+    }),
+  ),
+  testLogin: vi.fn(() =>
+    Promise.resolve({
+      access_token: "test-token",
+      user: { username: "tester" },
+    }),
+  ),
+  exchangeOAuthGrant: vi.fn(),
+  verifyAndConsumeOAuthFlow: vi.fn(),
 }));
 
 vi.mock("@/socket/socketClient", () => ({
@@ -102,6 +117,7 @@ vi.mock("@/socket/socketClient", () => ({
 describe("home login flow", () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem("wave.privacy-consent", JSON.stringify({ policyVersion: "2026-08-03-v3", consentedAt: "2026-08-08T00:00:00.000Z" }));
     window.history.pushState({}, "", "/");
   });
 
@@ -133,6 +149,12 @@ describe("home login flow", () => {
       expect(localStorage.getItem("username")).toBe("homeuser");
       expect(window.location.pathname).toBe("/home");
     });
+    expect(
+      await screen.findByRole("link", { name: /配置 MCP/ }),
+    ).toHaveAttribute(
+      "href",
+      "/workspace-settings/api#mcp-connect",
+    );
 
     unmount();
     await act(async () => {

@@ -17,6 +17,7 @@ import { displayMemberRole, type InviteRole } from "./membersConstants";
 export function useWorkspaceMembers() {
   const wsSlug = getActiveWorkspaceId();
   const [workspaceName, setWorkspaceName] = useState("Workspace");
+  const [workspaceDescription, setWorkspaceDescription] = useState<string | null>(null);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [seatsAvailable, setSeatsAvailable] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -42,6 +43,7 @@ export function useWorkspaceMembers() {
         getWorkspaceInviteLink(wsSlug).catch(() => null),
       ]);
       setWorkspaceName(ws.name);
+      setWorkspaceDescription(ws.description ?? null);
       setMembers(payload.members);
       setSeatsAvailable(payload.seats_available);
       setInviteToken(link?.token ?? null);
@@ -133,6 +135,7 @@ export function useWorkspaceMembers() {
   return {
     wsSlug,
     workspaceName,
+    workspaceDescription,
     seatsAvailable,
     loading,
     inviteEmails,

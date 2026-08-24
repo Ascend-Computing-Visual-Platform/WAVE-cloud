@@ -1,0 +1,54 @@
+name: wave-client
+
+services:
+  api:
+    image: wave-client-api:latest
+    pull_policy: never
+    init: true
+    stop_grace_period: 8s
+    env_file:
+      - .env
+    volumes:
+      - ../../backend/data:/app/backend/data
+    networks:
+      - local_only
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:5000/health',timeout=3)); assert d['ok'] and d['edition']=='client' and d['local_only']",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  web:
+    image: wave-client-web:latest
+    pull_policy: never
+    init: true
+    stop_grace_period: 8s
+    ports:
+      - "127.0.0.1:5273:5173"
+    environment:
+      VITE_API_BASE: /api
+      VITE_DEV_PROXY_TARGET: http://api:5000
+      VITE_USE_MOCK: "false"
+      VITE_WAVE_EDITION: client
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - local_only
+      - loopback_gateway
+
+networks:
+  local_only:
+    name: wave-client-local
+    internal: true
+  loopback_gateway:
+    name: wave-client-loopback
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"

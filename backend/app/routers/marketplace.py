@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,13 +15,14 @@ from app.db_models import (
     CommunityThread,
     MarketplaceAsset,
     MarketplaceSave,
+    SavedWorkflow,
     User,
 )
 from app.dependencies import get_current_user
 
 router = APIRouter()
 
-ASSET_KINDS = {"model", "dataset", "compute", "config"}
+ASSET_KINDS = {"model", "dataset", "compute", "config", "workflow"}
 
 BUILTIN_ASSETS: list[dict[str, Any]] = [
     {
@@ -92,7 +94,7 @@ BUILTIN_ASSETS: list[dict[str, Any]] = [
 
 
 class AssetIn(BaseModel):
-    kind: str = Field(pattern="^(model|dataset|compute|config)$")
+    kind: str = Field(pattern="^(model|dataset|compute|config|workflow)$")
     title: str
     summary: str | None = None
     description: str | None = None
@@ -215,6 +217,31 @@ def _asset_visible_to_user(db: Session, user: User, asset_id: str) -> bool:
             or (asset.status == "published" and asset.visibility == "public")
         )
     )
+
+
+def _get_visible_asset(db: Session, user: User, asset_id: str) -> MarketplaceAsset:
+    asset = db.get(MarketplaceAsset, asset_id)
+    if not asset or not (
+        asset.owner_id == user.id
+        or (asset.status == "published" and asset.visibility == "public")
+    ):
+        raise HTTPException(status_code=404, detail="asset not found")
+    return asset
+
+
+def _new_workflow_slug(db: Session, user: User) -> str:
+    for _ in range(10):
+        slug = secrets.token_urlsafe(9).replace("/", "-").replace("+", "-")
+        exists = db.scalar(
+            select(SavedWorkflow.id).where(
+                SavedWorkflow.owner_id == user.id,
+                SavedWorkflow.url_slug == slug,
+                SavedWorkflow.deleted_at.is_(None),
+            )
+        )
+        if not exists:
+            return slug
+    raise HTTPException(status_code=503, detail="failed to allocate workflow URL")
 
 
 def _require_thread_manager(db: Session, user: User, thread_id: str) -> CommunityThread:
@@ -372,6 +399,43 @@ def save_asset(
         db.add(MarketplaceSave(user_id=user.id, asset_id=asset_id))
         db.commit()
     return {"ok": True, "data": {"asset_id": asset_id, "saved": True}}
+
+
+@router.post("/assets/{asset_id}/import")
+def import_workflow_asset(
+    asset_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    asset = _get_visible_asset(db, user, asset_id)
+    if asset.kind != "workflow" or asset.source_type != "workflow":
+        raise HTTPException(status_code=422, detail="该资源不是可导入的工作流")
+
+    config = _json_obj(asset.config_json)
+    spec = config.get("spec") if config else None
+    if not isinstance(spec, dict):
+        raise HTTPException(status_code=422, detail="工作流资源内容无效")
+
+    row = SavedWorkflow(
+        owner_id=user.id,
+        url_slug=_new_workflow_slug(db, user),
+        name=asset.title,
+        definition_json=json.dumps(spec),
+    )
+    asset.downloads = (asset.downloads or 0) + 1
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "ok": True,
+        "data": {
+            "asset_id": asset.id,
+            "workflow_id": row.id,
+            "url_slug": row.url_slug,
+            "name": row.name,
+            "imported": True,
+        },
+    }
 
 
 @router.delete("/assets/{asset_id}")

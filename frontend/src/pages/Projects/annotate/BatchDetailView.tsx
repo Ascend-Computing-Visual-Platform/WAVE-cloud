@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { EmptyStateHero } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { BatchImagePreviewLightbox } from "./BatchImagePreviewLightbox";
 import { BatchTeamAssignmentPanel } from "./BatchTeamAssignmentPanel";
@@ -187,7 +188,11 @@ export function BatchDetailView({
             ))}
           </div>
           {images.length === 0 ? (
-            <p className={cn(pe.body, "py-12 text-center")}>{t("annotateBoard.noImagesInBatch")}</p>
+            <EmptyStateHero
+              icon="far fa-image"
+              title={t("annotateBoard.noImagesInBatch")}
+              className="py-12"
+            />
           ) : null}
         </section>
 
@@ -232,7 +237,7 @@ export function BatchDetailView({
                   }
                   badge={
                     <span className="m3-assist-chip">
-                      <i className="far fa-sparkles text-xs" aria-hidden />
+                      <i className="fas fa-wand-magic text-xs" aria-hidden />
                       <span>{t("annotateBoard.trySam3")}</span>
                     </span>
                   }
