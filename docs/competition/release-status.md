@@ -6,7 +6,7 @@
 
 ## WAVE-cloud
 
-release 分支：`release/competition-hardening-20260824@57de6f1a`，基于 `origin/dev@a63b527d`。
+release 分支：`release/competition-hardening-20260824`，代码 hardening 基线 `57de6f1a`，基于 `origin/dev@a63b527d`；本页证据记录提交位于该分支后续 commit。
 
 | 项目 | 状态 | 证据/边界 |
 |---|---|---|
@@ -37,7 +37,7 @@ release 分支：`release/competition-hardening-20260824@57de6f1a`，基于 `ori
 
 ## WAVE-client
 
-- release 基线：`origin/main@b617e30`，本地 release 分支 `release/competition-hardening-20260824` 当前为 `4f6da76`；不使用历史含 runtime artifact 的本地 feature commit。
+- release 基线：`origin/main@b617e30`，本地 release 分支 `release/competition-hardening-20260824@9c58fd3`；不使用历史含 runtime artifact 的本地 feature commit。
 - 2026-08-24 后端全量：`662 passed, 3 skipped`；pytest 已显式隔离根目录 runtime `.env`，启动 Client 后重跑仍保持全绿。
 - 2026-08-24 前端：ESLint 通过，52 files / 249 tests 通过，Client Edition production build 通过。
 - Docker Desktop 真实启动后，`启动WAVE-client.ps1` 与 `验证WAVE-client.ps1` 已通过：`edition=client`、`local_only=true`、SQLite、本地对象存储、API internal network、Web 仅 `127.0.0.1:5273`、Training Agent 在线，OBS/云算力/远程部署/OAuth 等入口 fail-closed。
@@ -46,13 +46,24 @@ release 分支：`release/competition-hardening-20260824@57de6f1a`，基于 `ori
 
 ## WAVE-app
 
-- release 分支：`release/competition-hardening-20260824@740bd5e`。
+- release 分支：`release/competition-hardening-20260824@a6e9bd1`。
 - HarmonyOS 原生工程；release API 固定为 `https://wave-acvp-cloud.site/api/v1`，禁止自定义地址、Mock grant UI 和内部诊断。
 - 2026-08-24 当前源码完成 CodeLinter、Hvigor unit tests、`assembleApp` 和密码学签名验证。
 - 当前 signed APP：`WAVE-app-default-signed.app`，797,236 bytes，SHA-256 `212DC38D868F92B1610EA36526EA7CFA7BBB42FFC6EE918B7C549ABB7846CF4B`，`SIGNATURE_VERIFIED=True`。
 - tracked `build-profile.json5` 不保存签名材料；私有 signing config 仅位于 Git ignored 本地文件，构建时临时注入并在 `finally` 中恢复 tracked profile。
 - 公网首页、隐私政策、用户协议、数据删除指南均经 HTTPS 返回 HTTP 200。
 - 仍缺实体 HarmonyOS Phone 的 signed APP 安装、登录、项目/任务、Camera、云推理/bbox 最终录像证据。
+
+## Tracked-only 源码导出
+
+三个源码包均先对目标 Git commit 执行 release secret scan，再使用 `git archive` 导出；不包含 `.git`、ignored `.env`、Docker runtime 数据或本地 signing config。
+
+| 仓库 | commit | source ZIP SHA-256 |
+|---|---|---|
+| WAVE-client | `9c58fd36f19a135a5aab045bc824473bd5084dca` | `AAF50CB9BEE3618F468635E4008F9FCBF3C88580BA551422D6E8E30E8434A235` |
+| WAVE-app | `a6e9bd11dee8d9d2a1157feb48686ced8b00f6a9` | `CC567BF8C2C8B978113BC617CBA0DF5618614A9B9D6504D1B3B32C7569B2AF20` |
+
+WAVE-cloud 的最终 tracked-only ZIP 应在本页最后一次提交后重新生成，以避免文档 commit 改变源码包 commit/SHA。
 
 ## 提交前 P0
 
