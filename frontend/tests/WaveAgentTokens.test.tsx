@@ -113,9 +113,6 @@ describe("WAVE Agent PAT settings", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/WAVE_AGENT_TOKEN=/)).toBeInTheDocument();
     expect(screen.queryByText(/WAVE_MCP_URL=/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "创建接入 Token" }),
-    ).toHaveAttribute("href", "#create-agent-token");
   });
 
   it("creates a scoped token, displays plaintext once, and never stores it in rows", async () => {

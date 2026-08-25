@@ -49,6 +49,7 @@ artifacts/demo-readiness/*.log
 .codeartsdoer/
 .agents/
 .arts/
+.zcode/
 
 k8s/secret.yaml
 

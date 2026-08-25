@@ -10,7 +10,7 @@ export type WorkspaceSubscription = {
   cancel_at_period_end?: boolean;
   payment_provider?: string | null;
   created_at?: string | null;
-  provider_status?: string | null;
+  provider_status?: Record<string, unknown> | null;
 };
 
 export type BillingInvoiceItem = {
@@ -44,7 +44,12 @@ export type PurchasedPack = {
   id: string;
   pack_type: string;
   credits: number;
-  purchased_at?: string | null;
+  price_cents?: number;
+  currency?: string;
+  status?: string;
+  consumed_credits?: number;
+  remaining_credits?: number;
+  created_at?: string | null;
   expires_at?: string | null;
 };
 

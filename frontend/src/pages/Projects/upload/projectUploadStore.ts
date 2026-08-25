@@ -27,8 +27,11 @@ import {
 } from "./uploadDuplicateCheck";
 import {
   buildAnnotationFileIndex,
+  findCocoAnnotationFile,
+  findCocoPayload,
   loadClassNamesFromFiles,
   parseAnnotationFile,
+  parseCocoAnnotationFile,
   readImageNaturalSize,
 } from "./uploadAnnotationImport";
 import { resolveUploadDataset, uploadItemsToDataset } from "./uploadBackend";
@@ -59,6 +62,7 @@ type UploadProjectContext = {
 
 type UploadSession = {
   pendingFiles: UploadFileItem[];
+  annotationFiles: File[];
   importingCount: number;
   uploadPhase: UploadPhase;
   batchName: string;
@@ -102,6 +106,7 @@ function getSession(projectSlug: string): UploadSession {
     const batchName = createDefaultBatchName();
     session = {
       pendingFiles: [],
+      annotationFiles: [],
       importingCount: 0,
       uploadPhase: "idle",
       batchName,
@@ -179,6 +184,7 @@ function finishServerUpload(
   const navigate = navigateHandlers.get(projectSlug);
 
   session.pendingFiles = [];
+  session.annotationFiles = [];
   session.uploadPhase = "idle";
   session.batchName = createDefaultBatchName();
   session.uploadHandled = false;
@@ -307,6 +313,15 @@ async function enrichUploadItemsWithAnnotations(
 ): Promise<UploadFileItem[]> {
   const annotationIndex = buildAnnotationFileIndex(list);
   const classNames = await loadClassNamesFromFiles(list);
+  const cocoFile = findCocoAnnotationFile(list);
+  let cocoIndex: Map<string, import("./uploadAnnotationImport").ImportedBrowseAnnotationPayload> | undefined;
+  if (cocoFile) {
+    try {
+      cocoIndex = await parseCocoAnnotationFile(cocoFile);
+    } catch {
+      cocoIndex = undefined;
+    }
+  }
   const items: UploadFileItem[] = [];
 
   for (let i = 0; i < files.length; i += UPLOAD_ENRICH_CONCURRENCY) {
@@ -314,15 +329,19 @@ async function enrichUploadItemsWithAnnotations(
     const chunkItems = await Promise.all(
       chunk.map(async (file) => {
         const stem = normalizeStem(file.name);
-        const annotated = annotationIndex.has(stem) || hasMatchingAnnotation(file);
-        const item = createUploadFileItem(file, annotated);
         const annFile = annotationIndex.get(stem);
+        let annotationPayload: import("./uploadAnnotationImport").ImportedBrowseAnnotationPayload | undefined;
         if (annFile) {
           const imageSize = await readImageNaturalSize(file);
-          const payload = await parseAnnotationFile(annFile, classNames, imageSize ?? undefined);
-          if (payload) {
-            item.annotationPayload = payload;
-          }
+          annotationPayload = await parseAnnotationFile(annFile, classNames, imageSize ?? undefined) ?? undefined;
+        }
+        if (!annotationPayload && cocoIndex) {
+          annotationPayload = findCocoPayload(cocoIndex, file.name);
+        }
+        const annotated = Boolean(annotationPayload) || hasMatchingAnnotation(file);
+        const item = createUploadFileItem(file, annotated);
+        if (annotationPayload) {
+          item.annotationPayload = annotationPayload;
         }
         return isInstantUploadSimulation()
           ? { ...item, status: "ready" as const }
@@ -396,12 +415,18 @@ export async function addUploadFiles(
   projectSlug: string,
   list: FileList | File[] | null | undefined,
 ): Promise<{ ok: true } | { ok: false; reason: "no_images" | "all_duplicates" }> {
-  const picked = processFilesWithAnnotations(list);
+  const selected = Array.from(list ?? []);
+  const session = getSession(projectSlug);
+  session.annotationFiles = [
+    ...session.annotationFiles,
+    ...selected.filter((file) => /\.json$/i.test(file.name)),
+  ];
+  const picked = processFilesWithAnnotations([...session.annotationFiles, ...selected]);
   if (!picked.length) {
     return { ok: false, reason: "no_images" };
   }
 
-  const session = getSession(projectSlug);
+
   const serverBasenames = await fetchExistingDatasetBasenames(projectSlug);
   const existingBasenames = buildUploadExistingBasenames(serverBasenames, session.pendingFiles);
   const pendingIdentities = collectPendingUploadIdentities(session.pendingFiles);
@@ -421,7 +446,7 @@ export async function addUploadFiles(
     );
   }
 
-  const items = await enrichUploadItemsWithAnnotations(list, unique);
+  const items = await enrichUploadItemsWithAnnotations([...session.annotationFiles, ...selected], unique);
   session.uploadPhase = "idle";
   schedulePendingFileBatches(projectSlug, items);
 

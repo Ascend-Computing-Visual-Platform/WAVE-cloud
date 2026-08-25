@@ -12,6 +12,12 @@ import { listWorkspaces } from "@/api/workspaces";
 import { AgentChatLayout } from "@/components/agent/AgentChatLayout";
 import { M3Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { statusBadgeClass } from "@/lib/m3Classes";
 import {
   getActiveWorkspaceId,
@@ -55,6 +61,7 @@ export function CopilotPage() {
   const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null);
   const [llmTestMessage, setLlmTestMessage] = useState<string | null>(null);
   const [llmTestBusy, setLlmTestBusy] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
 
   const sessionOptions = useMemo<WaveAgentSessionCreate>(
     () => ({
@@ -298,86 +305,124 @@ export function CopilotPage() {
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">工作区</span>
-          <M3Select
-            aria-label="WAVE Agent 工作区"
-            value={displayedWorkspaceSlug}
-            disabled={contextLocked || contextLoading}
-            onValueChange={changeWorkspace}
-            placeholder={workspaces.length ? undefined : "暂无工作区"}
-            options={workspaces.map((w) => ({ value: w.slug, label: w.name }))}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">项目</span>
-          <M3Select
-            aria-label="WAVE Agent 项目"
-            value={displayedProjectSlug}
-            disabled={contextLocked || !displayedWorkspaceSlug}
-            onValueChange={setProjectSlug}
-            placeholder={projects.length ? undefined : "请先创建项目"}
-            options={projects.map((p) => ({ value: p.slug, label: p.name }))}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">系统模型</span>
-          <M3Select
-            aria-label="WAVE Agent 模型厂商"
-            value={displayedProvider}
-            disabled={contextLocked}
-            onValueChange={(v) => changeProvider(v as LlmProvider)}
-            options={(llmStatus?.providers ?? Object.entries(PROVIDER_LABELS).map(
-              ([id, label]) => ({
-                id,
-                label,
-                models: [],
-                configured: false,
-                configuration_state: "incomplete" as const,
-                connectivity: "not_tested" as const,
-                reason: "系统 LLM 未配置",
-              }),
-            )).map((item) => ({ value: item.id, label: item.label }))}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">模型版本</span>
-          <M3Select
-            aria-label="WAVE Agent 模型版本"
-            value={displayedModel}
-            disabled={contextLocked}
-            onValueChange={setModel}
-            placeholder={modelOptions.length ? undefined : (displayedModel || "未配置模型或部署 ID")}
-            options={modelOptions.map((option) => ({ value: option.id, label: option.label }))}
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => setContextOpen(true)}
+        >
+          <i className="far fa-sliders text-xs" aria-hidden />
+          上下文
+          {contextLocked ? (
+            <span className="text-xs text-muted-foreground">已锁定</span>
+          ) : (
+            displayedWorkspaceSlug ? (
+              <span className="text-muted-foreground">
+                {workspaces.find((w) => w.slug === displayedWorkspaceSlug)?.name ?? displayedWorkspaceSlug}
+              </span>
+            ) : null
+          )}
+        </Button>
       </div>
     </div>
   );
 
+  const contextSheet = (
+    <Sheet open={contextOpen} onOpenChange={setContextOpen}>
+      <SheetContent side="right" className="w-full max-w-sm">
+        <SheetHeader>
+          <SheetTitle>Agent 上下文</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">工作区</span>
+            <M3Select
+              aria-label="WAVE Agent 工作区"
+              className="w-full"
+              value={displayedWorkspaceSlug}
+              disabled={contextLocked || contextLoading}
+              onValueChange={changeWorkspace}
+              placeholder={workspaces.length ? undefined : "暂无工作区"}
+              options={workspaces.map((w) => ({ value: w.slug, label: w.name }))}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">项目</span>
+            <M3Select
+              aria-label="WAVE Agent 项目"
+              className="w-full"
+              value={displayedProjectSlug}
+              disabled={contextLocked || !displayedWorkspaceSlug}
+              onValueChange={setProjectSlug}
+              placeholder={projects.length ? undefined : "请先创建项目"}
+              options={projects.map((p) => ({ value: p.slug, label: p.name }))}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">系统模型</span>
+            <M3Select
+              aria-label="WAVE Agent 模型厂商"
+              className="w-full"
+              value={displayedProvider}
+              disabled={contextLocked}
+              onValueChange={(v) => changeProvider(v as LlmProvider)}
+              options={(llmStatus?.providers ?? Object.entries(PROVIDER_LABELS).map(
+                ([id, label]) => ({
+                  id,
+                  label,
+                  models: [],
+                  configured: false,
+                  configuration_state: "incomplete" as const,
+                  connectivity: "not_tested" as const,
+                  reason: "系统 LLM 未配置",
+                }),
+              )).map((item) => ({ value: item.id, label: item.label }))}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">模型版本</span>
+            <M3Select
+              aria-label="WAVE Agent 模型版本"
+              className="w-full"
+              value={displayedModel}
+              disabled={contextLocked}
+              onValueChange={setModel}
+              placeholder={modelOptions.length ? undefined : (displayedModel || "未配置模型或部署 ID")}
+              options={modelOptions.map((option) => ({ value: option.id, label: option.label }))}
+            />
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+
   return (
-    <AgentChatLayout
-      session={session}
-      streamLog={streamLog}
-      streamEvents={streamEvents}
-      streamText={streamText}
-      busy={busy}
-      error={error}
-      loading={loadingSession}
-      input={input}
-      onInputChange={setInput}
-      onSend={() => void submitMessage()}
-      onStop={cancel}
-      onNewChat={onNewChat}
-      onSelectSession={onSelectSession}
-      onApprove={() => void resolveApproval(true)}
-      onReject={() => void resolveApproval(false)}
-      onAnswer={onAnswer}
-      approveBusy={approveBusy}
-      header={header}
-      oneTimeSecret={oneTimeSecret}
-      onDismissSecret={() => setOneTimeSecret(null)}
-    />
+    <>
+      <AgentChatLayout
+        session={session}
+        streamLog={streamLog}
+        streamEvents={streamEvents}
+        streamText={streamText}
+        busy={busy}
+        error={error}
+        loading={loadingSession}
+        input={input}
+        onInputChange={setInput}
+        onSend={() => void submitMessage()}
+        onStop={cancel}
+        onNewChat={onNewChat}
+        onSelectSession={onSelectSession}
+        onApprove={() => void resolveApproval(true)}
+        onReject={() => void resolveApproval(false)}
+        onAnswer={onAnswer}
+        approveBusy={approveBusy}
+        header={header}
+        oneTimeSecret={oneTimeSecret}
+        onDismissSecret={() => setOneTimeSecret(null)}
+      />
+      {contextSheet}
+    </>
   );
 }

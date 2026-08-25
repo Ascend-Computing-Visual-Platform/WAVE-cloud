@@ -23,7 +23,7 @@ from app.db_models import User, UserCloudCredential
 from app.dependencies import get_current_user
 from app.services.user_cloud_credentials import (
     get_user_huawei_credentials,
-    import_shared_test_user_obs_credentials,
+    get_user_obs_credentials,
     upsert_user_huawei_credentials,
     upsert_user_obs_credentials,
 )
@@ -56,17 +56,17 @@ def get_obs_configuration(
 ) -> dict:
     settings = get_settings()
     row = _credential(db, user)
-    if row is None:
-        try:
-            row = import_shared_test_user_obs_credentials(db, user, settings)
-        except (RuntimeError, ValueError) as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+    try:
+        credentials = get_user_obs_credentials(db, user, settings)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
         "ok": True,
         "data": {
-            "configured": bool(row and row.obs_url.strip()),
+            "configured": credentials is not None,
             "provider": row.provider if row else "huawei_obs",
-            "obs_url": row.obs_url if row and row.obs_url.strip() else None,
+            "obs_url": credentials.obs_url if credentials else None,
+            "source": "user" if row and row.obs_url.strip() else "env",
             "updated_at": (
                 row.updated_at.isoformat() if row and row.updated_at else None
             ),

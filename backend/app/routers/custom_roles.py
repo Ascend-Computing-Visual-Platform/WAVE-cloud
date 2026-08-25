@@ -71,6 +71,7 @@ def create_custom_role(
         "data": {
             "id": role.id,
             "name": role.name,
+            "description": role.description,
             "permissions": role.permissions,
         },
     }

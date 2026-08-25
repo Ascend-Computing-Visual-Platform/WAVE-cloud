@@ -15,6 +15,10 @@ logger.installGlobalHandlers();
 logger.installBeforeUnload();
 document.title = PRODUCT_NAME;
 
+// Keep the ICP filing number in the raw HTML for备案 crawlers and no-JS fallback.
+// Once React boots, remove that fallback because Login/AppLayout render the same filing link.
+document.getElementById("icp-static-footer")?.remove();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>

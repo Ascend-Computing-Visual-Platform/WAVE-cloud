@@ -7,6 +7,7 @@ import pytest
 from app.storage_local import (
     ensure_data_dirs,
     local_path_for_key,
+    new_folder_storage_key,
     new_storage_key,
     storage_path_segment,
     write_local_file,
@@ -58,6 +59,31 @@ def test_new_storage_key_includes_prefix() -> None:
     """Test that storage key includes the prefix."""
     key = new_storage_key("datasets", "test.jpg")
     assert key.startswith("datasets/")
+
+
+def test_new_folder_storage_key_preserves_relative_directories() -> None:
+    key, filename = new_folder_storage_key(
+        "datasets/demo4", "04_Corrosion-Pipelines/images/image_0001.jpg"
+    )
+    assert filename == "image_0001.jpg"
+    assert "/04_Corrosion-Pipelines/images/image_0001.jpg" in key
+    assert key.startswith("datasets/demo4/")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../image.jpg",
+        "/image.jpg",
+        "C:/image.jpg",
+        "a//image.jpg",
+        "a/../image.jpg",
+        "a/./image.jpg",
+    ],
+)
+def test_new_folder_storage_key_rejects_unsafe_paths(path: str) -> None:
+    with pytest.raises(ValueError, match="invalid relative path"):
+        new_folder_storage_key("datasets/demo4", path)
 
 
 def test_storage_path_segment_keeps_safe_project_name() -> None:

@@ -715,7 +715,11 @@ def refresh_job_status(
             "data": {
                 "job": jobs_service.job_to_dict(job),
                 "synced": False,
+                "remote_status": None,
+                "provider": None,
+                "mode": None,
                 "warnings": ["任务尚未获得 remote_job_id，无法同步云状态。"],
+                "errors": [],
             },
         }
 
