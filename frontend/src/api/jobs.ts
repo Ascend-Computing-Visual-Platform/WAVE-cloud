@@ -60,6 +60,7 @@ export type TrainingJobResult = {
     created_at?: string | null;
   } | null;
   deployment_ready: boolean;
+  deployment_blocker?: string | null;
 };
 
 export async function getJobResult(jobId: string): Promise<TrainingJobResult> {
@@ -162,8 +163,11 @@ export async function agentHeartbeat(body: {
   return unwrapApi(api.post("/jobs/agent/heartbeat", body));
 }
 
-export async function agentDownloadDataset(jobId: string) {
-  return unwrapApi(api.get(`/jobs/${jobId}/agent/dataset`));
+export async function agentDownloadDataset(jobId: string): Promise<Blob> {
+  const res = await api.get<Blob>(`/jobs/${jobId}/agent/dataset`, {
+    responseType: "blob",
+  });
+  return res.data;
 }
 
 export async function agentSyncOutput(jobId: string, finalMetrics?: Record<string, unknown>) {

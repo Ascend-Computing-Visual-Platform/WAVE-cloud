@@ -17,6 +17,8 @@ import { IS_WAVE_CLIENT, PRODUCT_NAME } from "@/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { LegalDocumentDialog } from "@/components/privacy/LegalDocumentDialog";
+import type { LegalDocumentKind } from "@/privacy/legalContent";
 
 type Tab = "login" | "register";
 
@@ -36,6 +38,7 @@ export function LoginPage() {
   const [oauthBusy, setOauthBusy] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [providers, setProviders] = useState<AuthProviders | null>(null);
+  const [legalDocument, setLegalDocument] = useState<LegalDocumentKind | null>(null);
 
   useState(() => { requestAnimationFrame(() => setMounted(true)); });
 
@@ -290,13 +293,26 @@ export function LoginPage() {
       </div>
 
       {/* ── Footer ── */}
-      <div className="relative z-10 flex items-center justify-center gap-4 px-4 py-6 text-xs text-muted-foreground">
-        <span>&copy; {PRODUCT_NAME}</span>
-        <span aria-hidden>&middot;</span>
-        <button type="button" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("privacy")}</button>
-        <span aria-hidden>&middot;</span>
-        <button type="button" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("terms")}</button>
-      </div>
+      <footer className="relative z-10 flex flex-col items-center justify-center gap-2 px-4 py-6 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <span>&copy; {PRODUCT_NAME}</span>
+          <span aria-hidden>&middot;</span>
+          <button type="button" onClick={() => setLegalDocument("privacy")} className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("privacy")}</button>
+          <span aria-hidden>&middot;</span>
+          <button type="button" onClick={() => setLegalDocument("agreement")} className="underline-offset-4 hover:text-foreground hover:underline transition-colors">{t("terms")}</button>
+        </div>
+        {!IS_WAVE_CLIENT ? (
+          <a
+            href="https://beian.miit.gov.cn"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          >
+            湘ICP备2026034689号
+          </a>
+        ) : null}
+      </footer>
+      <LegalDocumentDialog document={legalDocument} onClose={() => setLegalDocument(null)} />
     </div>
   );
 }

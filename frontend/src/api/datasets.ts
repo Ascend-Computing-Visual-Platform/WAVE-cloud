@@ -108,6 +108,10 @@ export async function uploadDatasetImage(datasetId: string, file: File): Promise
   }
   const fd = new FormData();
   fd.set("file", file);
+  const relativePath = (file as File & { webkitRelativePath?: string }).webkitRelativePath
+    ?.trim()
+    .replaceAll("\\", "/");
+  if (relativePath) fd.set("relative_path", relativePath);
   return unwrapApi(api.post<ApiEnvelope<{ image_id: string; task_id: string }>>(`/datasets/${datasetId}/images`, fd));
 }
 

@@ -345,9 +345,15 @@ def _create_email_invite(
     db.refresh(inv)
     return {
         "type": "invited",
+        "id": f"inv-{inv.id}",
+        "workspace_id": workspace_id,
+        "user_id": None,
+        "username": email.strip().lower(),
+        "display_name": email.strip().lower(),
         "email": email.strip().lower(),
-        "token": token,
+        "avatar_url": None,
         "role": role,
+        "token": token,
         "expires_at": inv.expires_at.isoformat() if inv.expires_at else None,
         "message": f"邀请已发送至 {email}，用户注册后可通过链接加入",
     }
@@ -443,10 +449,15 @@ def update_member_role(
     member.role = new_role
     db.commit()
     db.refresh(member)
+    user = db.get(User, user_id)
     return {
         "id": member.id,
         "workspace_id": workspace_id,
         "user_id": user_id,
+        "username": user.username if user else str(user_id),
+        "display_name": (user.display_name or user.username) if user else str(user_id),
+        "email": user.email if user else None,
+        "avatar_url": user.avatar_url if user else None,
         "role": member.role,
     }
 
