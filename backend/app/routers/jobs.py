@@ -25,6 +25,7 @@ router = APIRouter()
 
 _agent_last_seen: datetime | None = None
 _agent_runner_id: str | None = None
+_agent_capabilities: dict[str, Any] | None = None
 _AGENT_ONLINE_SECONDS = 30
 
 
@@ -68,6 +69,7 @@ class JobClaimRequest(BaseModel):
 class JobHeartbeatRequest(BaseModel):
     runner_id: str | None = None
     provider: str | None = None
+    capabilities: dict[str, Any] | None = None
 
 
 class JobFinishRequest(BaseModel):
@@ -112,11 +114,19 @@ def _job_compute_provider(job: TrainingJob) -> str | None:
     return provider if isinstance(provider, str) else None
 
 
-def _record_agent_heartbeat(runner_id: str | None) -> None:
-    global _agent_last_seen, _agent_runner_id
+def _record_agent_heartbeat(
+    runner_id: str | None,
+    capabilities: dict[str, Any] | None = None,
+) -> None:
+    global _agent_last_seen, _agent_runner_id, _agent_capabilities
     _agent_last_seen = datetime.now(timezone.utc)
     if runner_id:
-        _agent_runner_id = runner_id.strip() or _agent_runner_id
+        normalized_runner_id = runner_id.strip()
+        if normalized_runner_id and normalized_runner_id != _agent_runner_id:
+            _agent_capabilities = None
+        _agent_runner_id = normalized_runner_id or _agent_runner_id
+    if capabilities is not None:
+        _agent_capabilities = capabilities
 
 
 @router.get("")
@@ -185,6 +195,11 @@ async def claim_next_job(
     mode = body.mode.strip().lower()
     if mode not in jobs_service.JOB_MODES:
         raise HTTPException(status_code=400, detail=f"无效 mode: {body.mode}")
+    if mode != "local":
+        raise HTTPException(
+            status_code=400,
+            detail="本机 Training Agent 只能领取 mode=local 的任务",
+        )
 
     candidates = (
         db.execute(
@@ -236,7 +251,7 @@ def training_agent_heartbeat(
 ) -> dict:
     if body.provider and body.provider.strip() != "local_gpu_agent":
         raise HTTPException(status_code=400, detail="无效 Training Agent provider")
-    _record_agent_heartbeat(body.runner_id)
+    _record_agent_heartbeat(body.runner_id, body.capabilities)
     return {"ok": True, "data": {"accepted": True}}
 
 
@@ -262,6 +277,7 @@ def get_training_agent_status(
                 _agent_last_seen.isoformat() if _agent_last_seen is not None else None
             ),
             "age_seconds": round(age_seconds, 1) if age_seconds is not None else None,
+            "capabilities": _agent_capabilities,
         },
     }
 

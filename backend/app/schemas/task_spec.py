@@ -38,6 +38,9 @@ ComputeProviderName = Literal[
     "ssh_gpu",
     "huawei_modelarts",
 ]
+ExecutionMode = Literal["local", "cloud"]
+LOCAL_EXECUTION_PROVIDERS = frozenset({"local_docker", "local_gpu_agent", "ssh_gpu"})
+CLOUD_EXECUTION_PROVIDERS = frozenset({"huawei_modelarts"})
 ExportFormat = Literal["torchscript", "onnx", "tensorrt", "ascend_om"]
 
 
@@ -262,6 +265,7 @@ class ExportConfig(BaseModel):
 
 class TaskSpec(BaseModel):
     task_type: TaskType = "detect"
+    execution_mode: ExecutionMode | None = None
     dataset: DatasetSpec = Field(default_factory=DatasetSpec)
     model: ModelSpec = Field(default_factory=ModelSpec)
     train: TrainConfig = Field(default_factory=TrainConfig)
@@ -271,6 +275,22 @@ class TaskSpec(BaseModel):
 
     @model_validator(mode="after")
     def _apply_task_defaults_and_validate(self) -> "TaskSpec":
+        if self.execution_mode is None:
+            self.execution_mode = (
+                "cloud"
+                if self.compute.provider in CLOUD_EXECUTION_PROVIDERS
+                else "local"
+            )
+        allowed_providers = (
+            LOCAL_EXECUTION_PROVIDERS
+            if self.execution_mode == "local"
+            else CLOUD_EXECUTION_PROVIDERS
+        )
+        if self.compute.provider not in allowed_providers:
+            raise ValueError(
+                f"compute.provider {self.compute.provider} is incompatible with "
+                f"execution_mode {self.execution_mode}"
+            )
         defaults = TASK_DEFAULTS[self.task_type]
         if self.dataset.format is None:
             self.dataset.format = defaults["format"]  # type: ignore[assignment]

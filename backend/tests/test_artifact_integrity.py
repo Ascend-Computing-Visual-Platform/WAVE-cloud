@@ -65,7 +65,7 @@ def _compute_session(
     session = ComputeSession(
         owner_id=owner_id,
         provider="huawei_cloud",
-        sku_id="huawei-rtx-3080",
+        sku_id="huawei-modelarts-v100",
         chip="RTX 3080",
         status="succeeded",
         instance_id="modelarts-test-job",

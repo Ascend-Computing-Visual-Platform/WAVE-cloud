@@ -179,6 +179,7 @@ def test_pipeline_job_creation_persists_train_studio_config(
     job = data["job"]
     assert job["status"] == "queued"
     assert job["mode"] == "local"
+    assert job["hyperparams"]["task_spec"]["execution_mode"] == "local"
     assert job["name"].startswith("yolo26 detect training")
     assert data["pipeline"]["provider"] == "local_docker"
     assert data["dry_run"]["provider"] == "local_docker"
@@ -286,6 +287,7 @@ def test_cloud_pipeline_job_does_not_submit_remote_job(
     from app.routers import pipelines
 
     spec = _detect_spec()
+    spec["execution_mode"] = "cloud"
     spec["compute"]["provider"] = "huawei_modelarts"
 
     def fail_if_submitted(*args, **kwargs):
@@ -301,6 +303,54 @@ def test_cloud_pipeline_job_does_not_submit_remote_job(
     assert data["remote_job_id"] is None
     assert data["job"]["remote_job_id"] is None
     assert any("ComputeSession" in warning for warning in data["warnings"])
+
+
+def test_task_spec_infers_execution_mode_for_legacy_requests(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    local = client.post(
+        "/api/task-specs/validate",
+        headers=auth_headers,
+        json=_detect_spec(),
+    )
+    cloud_spec = _detect_spec()
+    cloud_spec["compute"]["provider"] = "huawei_modelarts"
+    cloud = client.post(
+        "/api/task-specs/validate",
+        headers=auth_headers,
+        json=cloud_spec,
+    )
+
+    assert local.status_code == 200
+    assert local.json()["data"]["task_spec"]["execution_mode"] == "local"
+    assert cloud.status_code == 200
+    assert cloud.json()["data"]["task_spec"]["execution_mode"] == "cloud"
+
+
+def test_task_spec_rejects_execution_mode_provider_mismatch(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    local_with_cloud_provider = _detect_spec()
+    local_with_cloud_provider["execution_mode"] = "local"
+    local_with_cloud_provider["compute"]["provider"] = "huawei_modelarts"
+    cloud_with_local_provider = _detect_spec()
+    cloud_with_local_provider["execution_mode"] = "cloud"
+
+    local_response = client.post(
+        "/api/task-specs/validate",
+        headers=auth_headers,
+        json=local_with_cloud_provider,
+    )
+    cloud_response = client.post(
+        "/api/task-specs/validate",
+        headers=auth_headers,
+        json=cloud_with_local_provider,
+    )
+
+    assert local_response.status_code == 422
+    assert cloud_response.status_code == 422
+    assert "incompatible" in local_response.text
+    assert "incompatible" in cloud_response.text
 
 
 def test_client_policy_rejects_cloud_compute_provider(
