@@ -2,6 +2,7 @@ import type {
   ComputeChip,
   ComputeMarketProvider,
   ComputeProviderName,
+  TrainingExecutionMode,
   DatasetFormat,
   ExportFormat,
   TaskSpecPayload,
@@ -49,10 +50,11 @@ export const COMPUTE_MARKET_PROVIDER_LABELS: Record<ComputeMarketProvider, strin
 export const COMPUTE_MARKET_PROVIDERS: ComputeMarketProvider[] = [
   "autodl",
   "huawei_cloud",
-  "aliyun_cloud",
 ];
 
 export const COMPUTE_CHIPS: ComputeChip[] = [
+  "V100",
+  "A100",
   "RTX 3080",
   "RTX 3090",
   "RTX 4080",
@@ -122,6 +124,7 @@ export type TrainStudioFormState = {
   quantizeEnabled: boolean;
   quantizeMethod: "fp16" | "int8_ptq" | "int8_qat";
   quantizeBackend: "torch" | "onnxruntime" | "tensorrt" | "ascend";
+  executionMode: TrainingExecutionMode;
   provider: ComputeProviderName;
   marketProvider: ComputeMarketProvider;
   computeChip: ComputeChip;
@@ -171,7 +174,8 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
     quantizeEnabled: false,
     quantizeMethod: "int8_ptq",
     quantizeBackend: "ascend",
-    provider: IS_WAVE_CLIENT ? "local_gpu_agent" : "local_docker",
+    executionMode: "local",
+    provider: "local_gpu_agent",
     marketProvider: "autodl",
     computeChip: "RTX 4090",
     profileId: "",
@@ -188,8 +192,10 @@ export function defaultTrainStudioForm(): TrainStudioFormState {
 
 export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
   form = enforceClientLocalCompute(form);
+  const isCloud = form.executionMode === "cloud";
   return {
     task_type: form.taskType,
+    execution_mode: form.executionMode,
     dataset: {
       id: form.datasetId.trim() || "local-drone-dataset",
       version_id: form.datasetVersionId.trim() || null,
@@ -229,13 +235,15 @@ export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
       },
     },
     compute: {
-      provider: form.provider,
-      profile_id: form.profileId.trim() || null,
-      max_budget: form.maxBudget === "" ? null : Number(form.maxBudget),
-      max_hours: form.maxHours === "" ? null : Number(form.maxHours),
+      provider: isCloud ? "huawei_modelarts" : "local_gpu_agent",
+      profile_id: null,
+      max_budget:
+        isCloud && form.maxBudget !== "" ? Number(form.maxBudget) : null,
+      max_hours:
+        isCloud && form.maxHours !== "" ? Number(form.maxHours) : null,
       gpu_type: form.computeChip || form.gpuType.trim() || null,
-      image_id: resolveRuntimeImageId(form),
-      image_label: resolveRuntimeImageLabel(form),
+      image_id: isCloud ? resolveRuntimeImageId(form) : null,
+      image_label: isCloud ? resolveRuntimeImageLabel(form) : null,
     },
     export: {
       formats: form.exportFormats.length ? form.exportFormats : ["onnx"],
@@ -251,12 +259,32 @@ export function enforceClientLocalCompute(
   if (!localOnly) return form;
   return {
     ...form,
+    executionMode: "local",
     provider: "local_gpu_agent",
     profileId: "",
     maxBudget: "",
     maxHours: "",
     customRuntimeImageId: "",
   };
+}
+
+export function normalizeTrainStudioForm(
+  form: Partial<TrainStudioFormState>,
+): TrainStudioFormState {
+  const merged = { ...defaultTrainStudioForm(), ...form };
+  const marketProvider = COMPUTE_MARKET_PROVIDERS.includes(merged.marketProvider)
+    ? merged.marketProvider
+    : "autodl";
+  const inferredMode: TrainingExecutionMode =
+    form.executionMode ??
+    (form.provider === "huawei_modelarts" ? "cloud" : "local");
+  return enforceClientLocalCompute({
+    ...merged,
+    marketProvider,
+    executionMode: inferredMode,
+    provider: inferredMode === "local" ? "local_gpu_agent" : "huawei_modelarts",
+    profileId: inferredMode === "local" ? "" : merged.profileId,
+  });
 }
 
 export function resolveRuntimeImageId(form: TrainStudioFormState): string | null {
@@ -298,7 +326,7 @@ export function loadStoredTrainStudioForm(storageKey = TRAIN_STUDIO_STORAGE_KEY)
   if (!raw) return defaultTrainStudioForm();
   try {
     const parsed = JSON.parse(raw) as Partial<TrainStudioFormState>;
-    return enforceClientLocalCompute({ ...defaultTrainStudioForm(), ...parsed });
+    return normalizeTrainStudioForm(parsed);
   } catch {
     return defaultTrainStudioForm();
   }
@@ -328,7 +356,7 @@ export function loadSavedTrainStudioConfigs(
       .filter((item) => item && typeof item.id === "string" && typeof item.name === "string")
       .map((item) => ({
         ...item,
-        form: enforceClientLocalCompute({ ...defaultTrainStudioForm(), ...item.form }),
+        form: normalizeTrainStudioForm(item.form),
       }));
   } catch {
     return [];

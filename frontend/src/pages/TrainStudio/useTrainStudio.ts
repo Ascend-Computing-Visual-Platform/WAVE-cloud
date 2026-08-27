@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   createComputeSession,
@@ -9,7 +9,6 @@ import {
   getComputeProviderStatus,
   getComputeArtifactDownloadUrl,
   getComputeSession,
-  listComputeSessions,
   getHuaweiWalletBalance,
   listComputeSkus,
   listTaskTemplates,
@@ -22,12 +21,12 @@ import {
   deleteHuaweiCredentialConfiguration,
   validateTaskSpec,
   validateTrainingDataset,
-  checkSshConnectivity,
   type HuaweiCredentialConfiguration,
 } from "@/api/trainStudio";
 import {
   getJob,
   getTrainingAgentStatus,
+  patchJob,
   type TrainingAgentStatus,
 } from "@/api/jobs";
 import { apiErrorMessage } from "@/api/client";
@@ -46,6 +45,7 @@ import type {
   TaskSpecPayload,
   TaskTemplate,
   TaskType,
+  TrainingExecutionMode,
 } from "@/types/taskSpec";
 import { IS_WAVE_CLIENT } from "@/brand";
 import {
@@ -83,6 +83,9 @@ export function useTrainStudio({
   const computeSessionStorageKey = storageKey
     ? `${storageKey}.computeSessionId`
     : "wave.trainStudio.computeSessionId";
+  const createdJobStorageKey = storageKey
+    ? `${storageKey}.createdJobId`
+    : "wave.trainStudio.createdJobId";
   const savedConfigsStorageKey = storageKey ? `${storageKey}.savedConfigs` : undefined;
   const [form, setForm] = useState<TrainStudioFormState>(() => loadStoredTrainStudioForm(storageKey));
   const [savedConfigsUi, setSavedConfigsUi] = useState({
@@ -112,7 +115,6 @@ export function useTrainStudio({
     useState<TrainingAgentStatus | null>(null);
   const [computeQuote, setComputeQuote] = useState<ComputeQuote | null>(null);
   const [computeSession, setComputeSession] = useState<ComputeSession | null>(null);
-  const [sshStatus, setSshStatus] = useState<{ ssh?: { connected?: boolean }; docker?: { available?: boolean } } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -211,8 +213,11 @@ export function useTrainStudio({
   }, []);
 
   useEffect(() => {
-    if (IS_WAVE_CLIENT) return;
-    if (form.marketProvider !== "autodl" && form.marketProvider !== "huawei_cloud") return;
+    if (
+      IS_WAVE_CLIENT ||
+      form.executionMode !== "cloud" ||
+      (form.marketProvider !== "autodl" && form.marketProvider !== "huawei_cloud")
+    ) return;
     void (async () => {
       try {
         if (form.marketProvider === "autodl") {
@@ -232,21 +237,46 @@ export function useTrainStudio({
         }
       }
     })();
-  }, [form.marketProvider]);
+  }, [form.executionMode, form.marketProvider]);
 
   useEffect(() => {
-    if (IS_WAVE_CLIENT || form.marketProvider !== "huawei_cloud") return;
+    if (
+      IS_WAVE_CLIENT ||
+      form.executionMode !== "cloud" ||
+      form.marketProvider !== "huawei_cloud"
+    ) return;
     void getHuaweiCredentialConfiguration()
       .then(setHuaweiCredential)
       .catch((err) => setHuaweiWalletError(apiErrorMessage(err)));
-  }, [form.marketProvider]);
+  }, [form.executionMode, form.marketProvider]);
 
   useEffect(() => {
     saveTrainStudioForm(form, storageKey);
   }, [form, storageKey]);
 
   useEffect(() => {
-    if (IS_WAVE_CLIENT) {
+    if (createdJob?.id) {
+      window.localStorage.setItem(createdJobStorageKey, createdJob.id);
+    }
+  }, [createdJob?.id, createdJobStorageKey]);
+
+  useEffect(() => {
+    if (form.executionMode !== "local") return;
+    const jobId = window.localStorage.getItem(createdJobStorageKey);
+    if (!jobId) return;
+    let cancelled = false;
+    void getJob(jobId)
+      .then((job) => {
+        if (!cancelled && job.mode === "local") setCreatedJob(job);
+      })
+      .catch(() => window.localStorage.removeItem(createdJobStorageKey));
+    return () => {
+      cancelled = true;
+    };
+  }, [createdJobStorageKey, form.executionMode]);
+
+  useEffect(() => {
+    if (IS_WAVE_CLIENT || form.executionMode !== "cloud") {
       window.localStorage.removeItem(computeSessionStorageKey);
       return;
     }
@@ -260,11 +290,7 @@ export function useTrainStudio({
           window.localStorage.removeItem(computeSessionStorageKey);
         }
       }
-      const sessions = await listComputeSessions({
-        projectId: project?.projectId,
-        limit: 1,
-      });
-      return sessions[0] ?? null;
+      return null;
     };
     void recoverSession()
       .then(async (session) => {
@@ -283,7 +309,7 @@ export function useTrainStudio({
     return () => {
       cancelled = true;
     };
-  }, [computeSessionStorageKey, project?.projectId]);
+  }, [computeSessionStorageKey, form.executionMode]);
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
@@ -294,6 +320,7 @@ export function useTrainStudio({
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
+    if (form.executionMode !== "cloud") return;
     void (async () => {
       try {
         setComputeSkus(await listComputeSkus());
@@ -301,10 +328,11 @@ export function useTrainStudio({
         setError(apiErrorMessage(err));
       }
     })();
-  }, []);
+  }, [form.executionMode]);
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
+    if (form.executionMode !== "cloud") return;
     void (async () => {
       try {
         setComputeProviderStatus(await getComputeProviderStatus(form.computeChip));
@@ -312,10 +340,15 @@ export function useTrainStudio({
         setError(apiErrorMessage(err));
       }
     })();
-  }, [form.computeChip]);
+  }, [form.computeChip, form.executionMode]);
 
   useEffect(() => {
     let cancelled = false;
+    if (form.executionMode !== "local") {
+      return () => {
+        cancelled = true;
+      };
+    }
     const refresh = async () => {
       try {
         const status = await getTrainingAgentStatus();
@@ -330,20 +363,7 @@ export function useTrainStudio({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, []);
-
-  // SSH / Docker 连通性检查（本地 GPU 场景）
-  useEffect(() => {
-    if (form.provider !== "local_gpu_agent") {
-      startTransition(() => setSshStatus(null));
-      return;
-    }
-    let cancelled = false;
-    void checkSshConnectivity()
-      .then((res) => { if (!cancelled) setSshStatus(res); })
-      .catch(() => { if (!cancelled) setSshStatus(null); });
-    return () => { cancelled = true; };
-  }, [form.provider]);
+  }, [form.executionMode]);
 
   useEffect(() => {
     if (IS_WAVE_CLIENT) return;
@@ -436,8 +456,7 @@ export function useTrainStudio({
     computeProviderStatus?.mode === 'live' &&
     computeProviderStatus.autodl_real_create_enabled &&
     computeProviderStatus.autodl_project_training_enabled &&
-    computeProviderStatus.providers.autodl?.configured === true &&
-    (autodlWallet?.available_milli_cny ?? 0) > 0;
+    computeProviderStatus.providers.autodl?.configured === true;
   const selectedCloudProviderReady =
     computeProviderStatus?.mode === 'live' &&
     (computeProviderStatus.providers[form.marketProvider]?.configured === true &&
@@ -446,14 +465,21 @@ export function useTrainStudio({
       (form.marketProvider !== "aliyun_cloud" ||
         computeProviderStatus.aliyun_project_training_enabled));
   const selectedProviderReady =
-    form.provider === "local_gpu_agent"
+    form.executionMode === "local"
       ? trainingAgentStatus?.configured === true &&
-        trainingAgentStatus.online === true
+        trainingAgentStatus.online === true &&
+        trainingAgentStatus.capabilities?.ready !== false
       : selectedCloudProviderReady;
   const providerUnreadyReason = (() => {
     if (selectedProviderReady) return "";
     if (busy === "create-job") return "";
-    if (form.provider === "local_gpu_agent") {
+    if (form.executionMode === "local") {
+      if (
+        trainingAgentStatus?.configured === true &&
+        trainingAgentStatus.online === true &&
+        trainingAgentStatus.capabilities?.ready === false
+      )
+        return trainingAgentStatus.capabilities.issues[0] ?? "本机 GPU 训练环境未就绪";
       if (!trainingAgentStatus) return "正在检测本机训练 Agent 状态…";
       if (trainingAgentStatus.configured !== true)
         return "本机训练 Agent 尚未配置，请先安装并配置训练 Agent";
@@ -495,6 +521,31 @@ export function useTrainStudio({
     setComputeQuote(null);
     setComputeSession(null);
     setError(null);
+    autoPreviewRef.current = false;
+  }
+
+  function setTrainingExecutionMode(mode: TrainingExecutionMode) {
+    setForm((prev) => ({
+      ...prev,
+      executionMode: mode,
+      provider: mode === "local" ? "local_gpu_agent" : "huawei_modelarts",
+      profileId: "",
+      maxBudget: mode === "local" ? "" : prev.maxBudget === "" ? 30 : prev.maxBudget,
+      maxHours: mode === "local" ? "" : prev.maxHours === "" ? 2 : prev.maxHours,
+    }));
+    setCreatedJob(null);
+    setComputeQuote(null);
+    setComputeSession(null);
+    if (mode === "local") {
+      setComputeSkus([]);
+      setComputeProviderStatus(null);
+    } else {
+      setTrainingAgentStatus(null);
+    }
+    setError(null);
+    setWarnings([]);
+    window.localStorage.removeItem(createdJobStorageKey);
+    window.localStorage.removeItem(computeSessionStorageKey);
     autoPreviewRef.current = false;
   }
 
@@ -620,7 +671,7 @@ export function useTrainStudio({
       autoPreviewRef.current = true;
       void runPreview();
       void runDryRun();
-      if (form.provider !== "local_gpu_agent") {
+      if (form.executionMode === "cloud") {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         void generateQuote();
       }
@@ -642,13 +693,32 @@ export function useTrainStudio({
     try {
       const spec = buildTaskSpec(form);
       const validated = await validateTaskSpec(spec);
+      const cloudQuote =
+        form.executionMode === "cloud"
+          ? await prepareCloudQuote(spec)
+          : null;
+      if (form.executionMode === "cloud" && !cloudQuote) return;
+
       const result = await createPipelineJob(spec);
-      setWarnings([...validated.warnings, ...result.warnings]);
+      setWarnings([
+        ...validated.warnings,
+        ...(cloudQuote?.warnings ?? []),
+        ...result.warnings,
+      ]);
       setPipeline(result.pipeline);
       setDryRun(result.dry_run);
       setCreatedJob(result.job);
-      if (form.provider !== "local_gpu_agent") {
-        await createComputeSessionForSpec(spec, result.job.id);
+      if (form.executionMode === "cloud" && cloudQuote) {
+        try {
+          await createComputeSessionForSpec(spec, result.job.id, cloudQuote);
+        } catch (err) {
+          try {
+            setCreatedJob(await patchJob(result.job.id, { status: "failed" }));
+          } catch {
+            // The compute endpoint also persists cloud submission failures.
+          }
+          throw err;
+        }
       }
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -657,7 +727,9 @@ export function useTrainStudio({
     }
   }
 
-  async function createComputeSessionForSpec(spec: TaskSpecPayload, jobId: string) {
+  async function prepareCloudQuote(
+    spec: TaskSpecPayload,
+  ): Promise<ComputeQuote | null> {
     if (form.marketProvider === "autodl" && !autodlRealTrainingReady) {
       throw new Error(t("autodlNotReady"));
     }
@@ -669,31 +741,38 @@ export function useTrainStudio({
     );
     setComputeQuote(quote);
     setWarnings(quote.warnings);
-    if (!quote.selected_sku) return;
+    if (!quote.selected_sku) throw new Error(t("noAvailableSku"));
     if (form.marketProvider === "autodl" && quote.enough_balance === false) {
       throw new Error(t("autodlBalanceInsufficient"));
     }
-    if (
-      form.marketProvider === "autodl" &&
-      !window.confirm(
-        t("confirmAutodlCreate", {
-          chip: computeChipLabel(form.marketProvider, form.computeChip),
-          cost: formatCny(quote.estimated_cost_cents),
-          hours: String(quote.max_hours),
-        }),
-      )
-    ) return;
-    if (
-      form.marketProvider === "huawei_cloud" &&
-      !window.confirm(
-        t("confirmHuaweiCreate", {
-          chip: computeChipLabel(form.marketProvider, form.computeChip),
-          cost: formatCny(quote.estimated_cost_cents),
-          hours: String(quote.max_hours),
-        }),
-      )
-    ) return;
+    const confirmation =
+      form.marketProvider === "autodl"
+        ? t("confirmAutodlCreate", {
+            chip: computeChipLabel(form.marketProvider, form.computeChip),
+            cost: formatCny(quote.estimated_cost_cents),
+            hours: String(quote.max_hours),
+          })
+        : form.marketProvider === "huawei_cloud"
+          ? t("confirmHuaweiCreate", {
+              chip: computeChipLabel(form.marketProvider, form.computeChip),
+              cost: formatCny(quote.estimated_cost_cents),
+              hours: String(quote.max_hours),
+            })
+          : t("confirmCloudCreate", {
+              provider: COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider],
+              chip: computeChipLabel(form.marketProvider, form.computeChip),
+              cost: formatCny(quote.estimated_cost_cents),
+              hours: String(quote.max_hours),
+            });
+    return window.confirm(confirmation) ? quote : null;
+  }
 
+  async function createComputeSessionForSpec(
+    spec: TaskSpecPayload,
+    jobId: string,
+    quote: ComputeQuote,
+  ) {
+    if (!quote.selected_sku) throw new Error(t("noAvailableSku"));
     const session = await createComputeSession({
       taskSpec: spec,
       skuId: quote.selected_sku.id,
@@ -784,6 +863,19 @@ export function useTrainStudio({
       setBusy(null);
     }
   }
+  async function refreshTrainingAgentStatus() {
+    setBusy("refresh-training-agent");
+    try {
+      setTrainingAgentStatus(await getTrainingAgentStatus());
+      setError(null);
+    } catch (err) {
+      setTrainingAgentStatus(null);
+      setError(apiErrorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function refreshAutoDLWallet() {
     setBusy('refresh-autodl-wallet');
     setAutoDLWalletError(null);
@@ -895,8 +987,7 @@ export function useTrainStudio({
           return "蒸馏已开启，请填写教师模型";
         return "";
       case 6:
-        if (form.provider !== "local_gpu_agent") {
-          if (form.profileId.trim() === "") return "请填写配置 ID（云平台账号凭证）";
+        if (form.executionMode === "cloud") {
           if (form.computeChip.trim() === "") return "请选择算力芯片";
           const chipSku = computeSkus.find(
             (item) => item.provider === form.marketProvider && item.chip === form.computeChip,
@@ -905,11 +996,23 @@ export function useTrainStudio({
             computeSkus.length > 0 && (!chipSku || chipSku.available_count <= 0);
           if (chipUnavailable) return "所选芯片当前无可用库存，请更换芯片或平台";
         }
-        if (form.runtimeImageId === "custom" && form.customRuntimeImageId.trim() === "")
+        if (
+          form.executionMode === "cloud" &&
+          form.runtimeImageId === "custom" &&
+          form.customRuntimeImageId.trim() === ""
+        )
           return "已选择自定义镜像，请填写镜像 ID";
-        if (form.maxBudget !== "" && Number(form.maxBudget) < 0)
+        if (
+          form.executionMode === "cloud" &&
+          form.maxBudget !== "" &&
+          Number(form.maxBudget) < 0
+        )
           return "预算不能为负数";
-        if (form.maxHours !== "" && Number(form.maxHours) <= 0)
+        if (
+          form.executionMode === "cloud" &&
+          form.maxHours !== "" &&
+          Number(form.maxHours) <= 0
+        )
           return "时长需大于 0";
         return "";
       case 7:
@@ -937,6 +1040,7 @@ export function useTrainStudio({
     isStepComplete,
     stepUnreadyReason,
     update,
+    setTrainingExecutionMode,
     updateTrain,
     selectTask,
     savedConfigsUi,
@@ -965,6 +1069,7 @@ export function useTrainStudio({
     computeSkus,
     computeProviderStatus,
     trainingAgentStatus,
+    refreshTrainingAgentStatus,
     computeQuote,
     computeSession,
     powerOffRealComputeSession,
@@ -994,7 +1099,6 @@ export function useTrainStudio({
     setHuaweiSecretKey,
     saveHuaweiCredentials,
     deleteHuaweiCredentials,
-    sshStatus,
     warnings,
     busy,
     error,

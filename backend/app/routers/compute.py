@@ -71,7 +71,13 @@ from app.services.aliyun_project_training import (
 )
 
 from app.services.compute_providers.aliyun_pai import build_aliyun_pai_payload
-from app.services.compute_providers.huawei_modelarts import build_modelarts_payload
+from app.services.compute_providers.huawei_modelarts import (
+    HuaweiModelArtsClient,
+    ModelArtsError,
+    build_modelarts_payload,
+    configured_modelarts_flavor_map,
+    modelarts_flavor_map_from_response,
+)
 from app.services.compute_providers.huawei_billing import (
     HuaweiBillingClient,
     HuaweiBillingError,
@@ -103,18 +109,118 @@ from app.services.user_cloud_credentials import (
 router = APIRouter()
 
 
+_HUAWEI_SKU_BY_CHIP = {
+    "V100": "huawei-modelarts-v100",
+    "A100": "huawei-modelarts-a100",
+    "Ascend 910B": "huawei-modelarts-ascend910b",
+}
+
+
+def _current_modelarts_flavor_map(settings) -> dict[str, str]:
+    """Return flavors visible to this principal plus explicit private-pool mappings."""
+    explicit = configured_modelarts_flavor_map(settings)
+    try:
+        discovered = modelarts_flavor_map_from_response(
+            HuaweiModelArtsClient(settings).list_training_job_flavors()
+        )
+    except ModelArtsError as exc:
+        if explicit:
+            return explicit
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to query ModelArts flavors for the current IAM principal: {exc}",
+        ) from exc
+    return {**discovered, **explicit}
+
+
+def _huawei_available_sku_ids(flavor_map: dict[str, str]) -> set[str]:
+    return {
+        sku_id for chip, sku_id in _HUAWEI_SKU_BY_CHIP.items() if chip in flavor_map
+    }
+
+
+def _settings_for_huawei_flavor(settings, chip: str):
+    flavor_map = _current_modelarts_flavor_map(settings)
+    flavor_id = flavor_map.get(chip)
+    if not flavor_id:
+        visible = ", ".join(sorted(flavor_map)) or "none"
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"{chip} is not available to the current Huawei Cloud IAM principal "
+                f"in {settings.hw_region}. Visible accelerators: {visible}. Ask the "
+                "Huawei Cloud administrator to add this IAM user group to an A100 "
+                "resource pool, or select an available accelerator."
+            ),
+        )
+    merged = configured_modelarts_flavor_map(settings)
+    merged[chip] = flavor_id
+    return settings.model_copy(
+        update={"modelarts_flavor_map": json.dumps(merged, ensure_ascii=True)}
+    )
+
+
+def _mark_cloud_submission_failed(
+    db: Session,
+    job: TrainingJob | None,
+    detail: str,
+) -> None:
+    """Persist a terminal WAVE state when no remote compute session was created."""
+    if job is None:
+        return
+    message = detail.strip() or "Cloud provider submission failed"
+    try:
+        metrics = json.loads(job.metrics_snapshot_json or "{}")
+    except (TypeError, json.JSONDecodeError):
+        metrics = {}
+    if not isinstance(metrics, dict):
+        metrics = {}
+    metrics.update(
+        {
+            "status": "failed",
+            "cloud_submission": {
+                "status": "failed",
+                "error": message,
+            },
+        }
+    )
+    job.status = "failed"
+    job.metrics_snapshot_json = json.dumps(metrics, ensure_ascii=False)
+    db.add(job)
+    db.commit()
+
+
 class AutoDLPowerOnRequest(BaseModel):
     start_command: str | None = None
 
 
 @router.get("/skus")
 def get_compute_skus(
+    db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     provider: str | None = Query(default=None),
     chip: str | None = Query(default=None),
 ) -> dict:
-    _ = user
-    return {"ok": True, "data": list_skus(provider=provider, chip=chip)}
+    data = list_skus(provider=provider, chip=chip)
+    settings = settings_with_user_huawei_credentials(db, user)
+    if settings.wave_compute_provider_mode.lower() == "live" and provider in {
+        None,
+        "huawei_cloud",
+    }:
+        flavor_map = _current_modelarts_flavor_map(settings)
+        for sku in data:
+            if sku.provider != "huawei_cloud":
+                continue
+            flavor_id = flavor_map.get(sku.chip)
+            sku.available_count = max(1, sku.available_count) if flavor_id else 0
+            sku.enabled = bool(flavor_id)
+            if flavor_id:
+                sku.notes.append(f"Current-account ModelArts flavor: {flavor_id}")
+            else:
+                sku.notes.append(
+                    "Unavailable to the current Huawei Cloud IAM principal in this region."
+                )
+    return {"ok": True, "data": data}
 
 
 @router.get("/account")
@@ -377,6 +483,14 @@ def quote_compute_session(
         # BSS cash balance does not include every postpaid, enterprise-credit,
         # or resource-package arrangement. ModelArts remains authoritative.
         available_balance_cents = None
+    available_sku_ids = None
+    if (
+        body.provider == "huawei_cloud"
+        and settings.wave_compute_provider_mode.lower() == "live"
+    ):
+        available_sku_ids = _huawei_available_sku_ids(
+            _current_modelarts_flavor_map(settings)
+        )
     quote = quote_compute(
         body.task_spec,
         provider=body.provider,
@@ -385,6 +499,7 @@ def quote_compute_session(
         available_balance_cents=available_balance_cents,
         real_autodl_balance=uses_real_autodl_balance,
         real_balance_provider="华为云" if uses_real_huawei_balance else None,
+        available_sku_ids=available_sku_ids,
     )
     db.commit()
     return {"ok": True, "data": quote.model_dump()}
@@ -446,6 +561,18 @@ def create_compute_session(
             replay["idempotent_replay"] = True
             return {"ok": True, "data": replay}
 
+    huawei_available_sku_ids = None
+    if (
+        sku.provider == "huawei_cloud"
+        and settings.wave_compute_provider_mode.lower() == "live"
+    ):
+        try:
+            settings = _settings_for_huawei_flavor(settings, sku.chip)
+            huawei_available_sku_ids = {sku.id}
+        except HTTPException as exc:
+            _mark_cloud_submission_failed(db, job, str(exc.detail))
+            raise
+
     account = _get_or_create_account(db, user.id)
     uses_real_autodl_billing = _uses_real_autodl_billing(sku.provider)
     uses_real_huawei_billing = _uses_real_huawei_billing(sku.provider, settings)
@@ -467,6 +594,7 @@ def create_compute_session(
         available_balance_cents=available_balance_cents,
         real_autodl_balance=uses_real_autodl_billing,
         real_balance_provider="华为云" if uses_real_huawei_billing else None,
+        available_sku_ids=huawei_available_sku_ids,
     )
     if not quote.selected_sku or quote.selected_sku.id != sku.id:
         raise HTTPException(
@@ -502,6 +630,7 @@ def create_compute_session(
                 settings,
             )
         except AutoDLProjectTrainingError as exc:
+            _mark_cloud_submission_failed(db, job, str(exc))
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     modelarts_project_training_enabled = (
@@ -519,6 +648,7 @@ def create_compute_session(
                 settings,
             )
         except ModelArtsProjectTrainingError as exc:
+            _mark_cloud_submission_failed(db, job, str(exc))
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     aliyun_project_training_enabled = (
@@ -536,6 +666,7 @@ def create_compute_session(
                 settings,
             )
         except AliyunProjectTrainingError as exc:
+            _mark_cloud_submission_failed(db, job, str(exc))
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     provider_payload = build_live_provider_payload(
@@ -578,6 +709,7 @@ def create_compute_session(
                     ),
                 )
             except (ValueError, RuntimeError) as exc:
+                _mark_cloud_submission_failed(db, job, str(exc))
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             cloud_payload = build_aliyun_pai_payload(
@@ -604,6 +736,7 @@ def create_compute_session(
             detail = (
                 "; ".join(cloud_result.errors) or "cloud provider submission failed"
             )
+            _mark_cloud_submission_failed(db, job, detail)
             status_code = 409 if cloud_result.mode == "live_preflight" else 502
             raise HTTPException(status_code=status_code, detail=detail)
         output_uri = ""
@@ -626,9 +759,11 @@ def create_compute_session(
     if sku.provider == "autodl":
         try:
             live_result = _maybe_create_autodl_instance(sku, body.task_spec)
-        except Exception:
+        except Exception as exc:
             if prepared_dataset:
                 Path(prepared_dataset.archive_path).unlink(missing_ok=True)
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            _mark_cloud_submission_failed(db, job, str(detail))
             raise
         if live_result is not None:
             instance_id = live_result["instance_id"]

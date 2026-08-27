@@ -28,6 +28,7 @@ htmlcov/
 *.profile
 .vscode/
 backend/.venv/
+backend/.venv-training/
 backend/data/
 
 # Large local model/runtime artifacts generated during Ascend validation.

@@ -32,6 +32,21 @@ export type TrainingAgentStatus = {
   runner_id: string | null;
   last_seen: string | null;
   age_seconds: number | null;
+  capabilities: {
+    ready: boolean;
+    platform: string;
+    python_version: string;
+    python_executable: string;
+    training_python_ready: boolean;
+    gpu_available: boolean;
+    gpu_name: string | null;
+    gpu_memory_mb: number | null;
+    driver_version: string | null;
+    cuda_available: boolean;
+    cuda_version: string | null;
+    packages: Record<string, boolean>;
+    issues: string[];
+  } | null;
 };
 
 export async function getTrainingAgentStatus(): Promise<TrainingAgentStatus> {

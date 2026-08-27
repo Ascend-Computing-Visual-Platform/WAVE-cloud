@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -39,6 +41,121 @@ _WAVE_TRAIN_SCRIPT = _REPO_ROOT / "tools" / "wave_train.py"
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def resolve_training_python() -> Path:
+    """Resolve the interpreter used by the platform-owned training runner."""
+    from app.config import get_settings
+
+    configured = (
+        os.environ.get("WAVE_TRAINING_PYTHON", "").strip()
+        or str(getattr(get_settings(), "wave_training_python", "")).strip()
+    )
+    if configured:
+        return Path(configured).expanduser().resolve()
+
+    candidates = (
+        _REPO_ROOT / "backend" / ".venv" / "Scripts" / "python.exe",
+        _REPO_ROOT / "backend" / ".venv" / "bin" / "python",
+        _REPO_ROOT / ".venv" / "Scripts" / "python.exe",
+        _REPO_ROOT / ".venv" / "bin" / "python",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return Path(sys.executable).resolve()
+
+
+def collect_local_training_capabilities() -> dict[str, object]:
+    """Inspect the local runner without exposing secrets or environment values."""
+    training_python = resolve_training_python()
+    issues: list[str] = []
+    details: dict[str, object] = {
+        "platform": platform.system().lower(),
+        "python_version": platform.python_version(),
+        "python_executable": training_python.name,
+        "training_python_ready": training_python.is_file(),
+        "gpu_available": False,
+        "gpu_name": None,
+        "gpu_memory_mb": None,
+        "driver_version": None,
+        "cuda_available": False,
+        "cuda_version": None,
+        "packages": {},
+    }
+
+    if not training_python.is_file():
+        issues.append("训练 Python 不存在，请配置 WAVE_TRAINING_PYTHON")
+
+    nvidia_smi = shutil.which("nvidia-smi")
+    if not nvidia_smi:
+        issues.append("未找到 nvidia-smi，请安装 NVIDIA 驱动")
+    else:
+        try:
+            output = subprocess.check_output(
+                [
+                    nvidia_smi,
+                    "--query-gpu=name,memory.total,driver_version",
+                    "--format=csv,noheader,nounits",
+                ],
+                stderr=subprocess.STDOUT,
+                timeout=8,
+                text=True,
+            ).strip()
+            first_gpu = output.splitlines()[0] if output else ""
+            parts = [part.strip() for part in first_gpu.split(",")]
+            if len(parts) >= 3:
+                details.update(
+                    gpu_available=True,
+                    gpu_name=parts[0],
+                    gpu_memory_mb=int(float(parts[1])),
+                    driver_version=parts[2],
+                )
+            else:
+                issues.append("nvidia-smi 未返回可识别的 GPU 信息")
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            issues.append(f"GPU 检测失败: {exc}")
+
+    if training_python.is_file():
+        probe = (
+            "import importlib.util,json,platform\n"
+            "mods={n:importlib.util.find_spec(n) is not None "
+            "for n in ('torch','torchvision','ultralytics','PIL')}\n"
+            "cuda_available=False\n"
+            "cuda_version=None\n"
+            "if mods['torch']:\n"
+            " import torch\n"
+            " cuda_available=torch.cuda.is_available()\n"
+            " cuda_version=torch.version.cuda\n"
+            "print(json.dumps({'packages':mods,'cuda_available':cuda_available,"
+            "'cuda_version':cuda_version,'python_version':platform.python_version()}))\n"
+        )
+        try:
+            output = subprocess.check_output(
+                [str(training_python), "-c", probe],
+                stderr=subprocess.STDOUT,
+                timeout=20,
+                text=True,
+            )
+            runtime = json.loads(output.strip().splitlines()[-1])
+            details.update(runtime)
+            packages = runtime.get("packages", {})
+            if isinstance(packages, dict):
+                missing = [
+                    name for name, installed in packages.items() if not installed
+                ]
+                if missing:
+                    issues.append(f"训练环境缺少依赖: {', '.join(missing)}")
+            if packages.get("torch") and not runtime.get("cuda_available"):
+                issues.append("PyTorch 无法使用 CUDA，请检查 CUDA 与 PyTorch 版本")
+        except subprocess.TimeoutExpired:
+            issues.append("训练 Python 环境检测超时")
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+            issues.append(f"训练 Python 环境检测失败: {exc}")
+
+    details["issues"] = issues
+    details["ready"] = not issues
+    return details
 
 
 class TrainingAgentWorker:
@@ -70,12 +187,15 @@ class TrainingAgentWorker:
             self._api_base
         ):
             raise ValueError("WAVE-client Training Agent 仅允许连接本机 API")
+        settings = get_settings()
         self._runner_id = (
             runner_id
             or os.environ.get("WAVE_TRAINING_AGENT_RUNNER_ID")
+            or getattr(settings, "wave_training_agent_runner_id", "")
             or "local-gpu-training-agent"
         )
         self._agent_token: str | None = None
+        self._capabilities: dict[str, object] | None = None
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._running_jobs: dict[str, subprocess.Popen] = {}
@@ -108,6 +228,7 @@ class TrainingAgentWorker:
             logger.info("training_agent_already_running")
             return
 
+        self._capabilities = collect_local_training_capabilities()
         self._stop_event.clear()
         self._thread = threading.Thread(
             target=self._run_loop, daemon=True, name="training-agent-worker"
@@ -156,6 +277,7 @@ class TrainingAgentWorker:
             self._stop_event.wait(self._poll)
 
     def _tick(self) -> None:
+        self._send_heartbeat()
         with self._lock:
             active_count = len(self._running_jobs)
         if active_count >= self._max_concurrent:
@@ -309,9 +431,15 @@ class TrainingAgentWorker:
             db.close()
 
     def _send_heartbeat(self) -> None:
+        body: dict[str, object] = {
+            "runner_id": self._runner_id,
+            "provider": "local_gpu_agent",
+        }
+        if self._capabilities is not None:
+            body["capabilities"] = self._capabilities
         self._api_post(
             "/api/jobs/agent/heartbeat",
-            {"runner_id": self._runner_id, "provider": "local_gpu_agent"},
+            body,
         )
 
     def _send_metrics(self, job_id: str, metrics: dict) -> None:
@@ -367,7 +495,6 @@ class TrainingAgentWorker:
         error: str = "",
         metrics: dict | None = None,
     ) -> None:
-        # Always update DB directly (HTTP is unreliable in local dev)
         snapshot = {"agent_state": "completed"}
         if metrics:
             snapshot.update(metrics)
@@ -375,8 +502,6 @@ class TrainingAgentWorker:
             snapshot["error"] = error
         if message:
             snapshot["message"] = message
-        self._update_job_db(job_id, status=status, metrics_snapshot=snapshot)
-        # Also try HTTP for Socket.IO notifications (best-effort)
         body: dict = {"status": status, "runner_id": self._runner_id}
         if message:
             body["message"] = message
@@ -384,7 +509,9 @@ class TrainingAgentWorker:
             body["error"] = error
         if metrics:
             body["metrics"] = metrics
-        self._api_post(f"/api/jobs/{job_id}/finish", body)
+        response = self._api_post(f"/api/jobs/{job_id}/finish", body)
+        if not response or response.get("ok") is not True:
+            self._update_job_db(job_id, status=status, metrics_snapshot=snapshot)
         with self._lock:
             self._running_jobs.pop(job_id, None)
             self._job_output_dirs.pop(job_id, None)
@@ -462,15 +589,7 @@ class TrainingAgentWorker:
         )
         seed = train.get("seed", 42)
 
-        # Determine training Python: prefer WAVE_TRAINING_PYTHON, then project .venv, then sys.executable
-        _repo_root = Path(__file__).resolve().parent.parent.parent.parent
-        _venv_python = _repo_root / ".venv" / "bin" / "python"
-        if os.environ.get("WAVE_TRAINING_PYTHON"):
-            training_python = Path(os.environ["WAVE_TRAINING_PYTHON"]).resolve()
-        elif _venv_python.is_file():
-            training_python = _venv_python  # Do NOT resolve — venv is a symlink
-        else:
-            training_python = Path(sys.executable).resolve()
+        training_python = resolve_training_python()
         if not training_python.is_file():
             raise ValueError(
                 f"WAVE_TRAINING_PYTHON 不存在或不是文件: {training_python}"
@@ -551,9 +670,6 @@ class TrainingAgentWorker:
 
         self._send_log(job_id, f"[agent] 启动训练: {' '.join(args[:6])} ...")
 
-        process_env = os.environ.copy()
-        process_env.setdefault("PYTHONUTF8", "1")
-
         with self._lock:
             self._running_jobs[job_id] = None  # placeholder
             self._job_output_dirs[job_id] = output_dir
@@ -582,6 +698,9 @@ class TrainingAgentWorker:
         }
         process_env.setdefault("PYTHONUTF8", "1")
         process_env["PYTHONNOUSERSITE"] = "1"  # isolate from parent venvs
+        ultralytics_config = _REPO_ROOT / "backend" / "data" / "ultralytics"
+        ultralytics_config.mkdir(parents=True, exist_ok=True)
+        process_env.setdefault("YOLO_CONFIG_DIR", str(ultralytics_config))
 
         log_path = output_dir / "training_output.log"
         logger.info(
@@ -590,13 +709,19 @@ class TrainingAgentWorker:
 
         try:
             with open(log_path, "w") as log_file:
+                popen_kwargs: dict[str, object] = {
+                    "stdout": log_file,
+                    "stderr": subprocess.STDOUT,
+                    "cwd": str(_REPO_ROOT),
+                    "env": process_env,
+                }
+                if os.name == "nt":
+                    popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+                else:
+                    popen_kwargs["start_new_session"] = True
                 proc = subprocess.Popen(
                     args,
-                    stdout=log_file,
-                    stderr=subprocess.STDOUT,
-                    start_new_session=True,
-                    cwd=str(_REPO_ROOT),
-                    env=process_env,
+                    **popen_kwargs,
                 )
 
             # Wait for completion with a generous timeout
@@ -604,13 +729,20 @@ class TrainingAgentWorker:
                 exit_code = proc.wait(timeout=7200)  # 2 hours max
             except subprocess.TimeoutExpired:
                 logger.warning("training_agent_timeout", job_id=job_id)
-                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                if os.name == "nt":
+                    proc.kill()
+                else:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
                 exit_code = proc.wait(timeout=10)
 
             # Clean up any remaining child processes
             try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-            except (ProcessLookupError, OSError):
+                if proc.poll() is None:
+                    if os.name == "nt":
+                        proc.terminate()
+                    else:
+                        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            except (AttributeError, ProcessLookupError, OSError):
                 pass
 
         except Exception:
