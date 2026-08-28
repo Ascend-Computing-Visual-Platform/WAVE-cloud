@@ -17,9 +17,10 @@ def _settings(**changes) -> Settings:
         "vela_enabled": True,
         "vela_llm_provider": "openai_compatible",
         "vela_deepseek_api_key": None,
+        "vela_pangu_base_url": "https://api.modelarts-maas.com/v2",
         "vela_pangu_endpoint": None,
         "vela_pangu_api_key": None,
-        "vela_pangu_model": None,
+        "vela_pangu_model": "openpangu-2.0-flash",
         "vela_openai_compatible_base_url": None,
         "vela_openai_compatible_api_key": None,
         "vela_openai_compatible_model": None,
@@ -52,17 +53,13 @@ def test_pangu_never_inherits_openai_or_generic_key() -> None:
     config = resolve_llm_config(
         provider="pangu",
         settings=_settings(
-            vela_pangu_endpoint=(
-                "https://example.maas/v1/project/deployments/deployment/"
-                "chat/completions"
-            ),
-            vela_pangu_model="deployment-2026-07-29",
             vela_llm_api_key="generic-secret",
             openai_api_key="openai-secret",
         ),
     )
     assert config.api_key is None
-    assert config.model == "deployment-2026-07-29"
+    assert config.endpoint == "https://api.modelarts-maas.com/v2/chat/completions"
+    assert config.model == "openpangu-2.0-flash"
     assert config.configured is False
 
 
@@ -81,35 +78,34 @@ def test_openai_compatible_can_use_legacy_openai_compatibility_settings() -> Non
     assert config.configured is True
 
 
-def test_pangu_accepts_configured_real_endpoint_and_deployment_id() -> None:
-    endpoint = (
-        "https://pangu.example/v1/project-id/deployments/"
-        "deployment-id/chat/completions"
-    )
+def test_pangu_accepts_maas_v2_and_legacy_endpoint_override() -> None:
     config = resolve_llm_config(
         provider="pangu",
-        model="deployment-id",
+        model="openpangu-2.0-pro",
+        settings=_settings(
+            vela_pangu_api_key="pangu-secret",
+            vela_pangu_model="openpangu-2.0-flash",
+        ),
+    )
+    assert config.endpoint == "https://api.modelarts-maas.com/v2/chat/completions"
+    assert config.authorization_value == "Bearer pangu-secret"
+    assert config.configured is True
+
+    endpoint = "https://legacy-pangu.example/custom/chat/completions"
+    legacy = resolve_llm_config(
+        provider="pangu",
         settings=_settings(
             vela_pangu_endpoint=endpoint,
             vela_pangu_api_key="pangu-secret",
-            vela_pangu_model="deployment-id",
-            vela_pangu_auth_header="X-Auth-Token",
-            vela_pangu_auth_scheme="",
         ),
     )
-    assert config.endpoint == endpoint
-    assert config.authorization_value == "pangu-secret"
-    assert config.configured is True
+    assert legacy.endpoint == endpoint
 
-    with pytest.raises(VelaLlmError, match="服务端配置"):
+    with pytest.raises(VelaLlmError, match="openPangu"):
         resolve_llm_config(
             provider="pangu",
             model="unconfigured-short-name",
-            settings=_settings(
-                vela_pangu_endpoint=endpoint,
-                vela_pangu_api_key="pangu-secret",
-                vela_pangu_model="deployment-id",
-            ),
+            settings=_settings(vela_pangu_api_key="pangu-secret"),
         )
 
 

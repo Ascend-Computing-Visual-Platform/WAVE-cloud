@@ -428,7 +428,7 @@ def test_builtin_onnx_key_is_returned_once_and_never_persisted_plaintext(
         auth_headers,
         data,
         provider="pangu",
-        model="pangu-nlp-n1-32k",
+        model="openpangu-2.0-flash",
     )
     response = client.post(
         f"/api/v1/agent/sessions/{session_id}/messages",
@@ -490,7 +490,7 @@ def test_llm_model_selection_is_validated_without_exposing_system_key(
         auth_headers,
         data,
         provider="pangu",
-        model="pangu-nlp-n2-reasoner-32k",
+        model="openpangu-2.0-pro",
     )
     assert deepseek_id != pangu_id
 
@@ -501,7 +501,7 @@ def test_llm_model_selection_is_validated_without_exposing_system_key(
             "workspace": data["workspace"].slug,
             "project": data["project"].slug,
             "provider": "deepseek",
-            "model": "pangu-nlp-n1-32k",
+            "model": "openpangu-2.0-flash",
         },
     )
     assert invalid.status_code == 422

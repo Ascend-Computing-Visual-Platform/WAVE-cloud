@@ -26,9 +26,21 @@ DEEPSEEK_MODELS: tuple[dict[str, str], ...] = (
         "provider": "deepseek",
     },
 )
+PANGU_MODELS: tuple[dict[str, str], ...] = (
+    {
+        "id": "openpangu-2.0-pro",
+        "label": "openPangu 2.0 Pro",
+        "provider": "pangu",
+    },
+    {
+        "id": "openpangu-2.0-flash",
+        "label": "openPangu 2.0 Flash",
+        "provider": "pangu",
+    },
+)
 MODEL_OPTIONS: dict[str, list[dict[str, str]]] = {
     "deepseek": [dict(item) for item in DEEPSEEK_MODELS],
-    "pangu": [],
+    "pangu": [dict(item) for item in PANGU_MODELS],
     "openai_compatible": [],
 }
 _HEADER_NAME = re.compile(r"^[A-Za-z0-9-]+$")
@@ -122,15 +134,20 @@ def resolve_llm_config(
         )
 
     if selected_provider == "pangu":
-        selected_model = _require_configured_model(
-            requested=model,
-            configured=settings.vela_pangu_model,
-            provider="盘古",
-        )
+        selected_model = (
+            model or settings.vela_pangu_model or "openpangu-2.0-flash"
+        ).strip()
+        allowed = {item["id"] for item in PANGU_MODELS}
+        if selected_model not in allowed:
+            raise VelaLlmError("盘古仅允许 MaaS V2 的 openPangu 2.0 Pro/Flash 模型 ID")
         header = settings.vela_pangu_auth_header.strip()
         if not _HEADER_NAME.fullmatch(header):
             raise VelaLlmError("VELA_PANGU_AUTH_HEADER 不是安全的 HTTP Header 名")
-        endpoint = (settings.vela_pangu_endpoint or "").strip() or None
+        endpoint = (
+            settings.vela_pangu_endpoint or ""
+        ).strip() or _chat_completions_endpoint(
+            settings.vela_pangu_base_url or "https://api.modelarts-maas.com/v2"
+        )
         return VelaLlmConfig(
             enabled=bool(settings.vela_enabled),
             provider=selected_provider,
@@ -178,12 +195,9 @@ def llm_model_options(
     settings = settings or get_settings()
     options = {
         "deepseek": [dict(item) for item in DEEPSEEK_MODELS],
-        "pangu": [],
+        "pangu": [dict(item) for item in PANGU_MODELS],
         "openai_compatible": [],
     }
-    if settings.vela_pangu_model and settings.vela_pangu_model.strip():
-        model = settings.vela_pangu_model.strip()
-        options["pangu"] = [{"id": model, "label": model, "provider": "pangu"}]
     openai_model = (
         settings.vela_openai_compatible_model
         or settings.vela_llm_model
