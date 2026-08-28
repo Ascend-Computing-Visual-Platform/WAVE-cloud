@@ -17,6 +17,7 @@ htmlcov/
 .coverage.*
 **/.pytest-tmp-*/
 .tmp/
+.wave-dev-tmp/
 .DS_Store
 *.key
 *.p12

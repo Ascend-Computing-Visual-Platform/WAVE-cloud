@@ -1,14 +1,14 @@
 # WAVE-cloud AppGallery 外部审核后端准备
 
-审计基线：`origin/dev`@`c1db36a`，2026-08-03。当前是生产准备代码，不代表已部署公网服务。
+原审计基线：`origin/dev`@`c1db36a`，2026-08-03。2026-08-14 在本地 `feature/cpy-20260810-103749` 分支补做正式域名、依赖安全、前端构建与关键后端回归验收。当前结果仍是生产准备证据，不等同于公网 HTTPS 已验收。
 
 ## 当前结论
 
 WAVE-cloud 已有 `/health`、JWT 用户鉴权、owner/workspace/project/dataset 权限检查、上传限制、生产配置保护、ONNX Runtime owner-scoped 单图推理、默认关闭 Mock grant、OAuth PKCE/一次性 grant 和 Huawei Cloud 部署模板。此次新增认证、二次确认、请求编号、状态和时间字段的数据删除申请，危险的即时删除默认关闭。
 
-当前仍为 `BLOCKED_BY_BACKEND`：没有可确认的正式域名、公网 HTTPS/证书链、生产数据库/对象存储、审核账号、持续服务时段、真实可用推理模型、生产日志/备份删除验收和外网 Phone 测试。
+当前仍为 `BLOCKED_BY_BACKEND`，但备案接入同步已经完成：`wave-acvp-cloud.site` 的 HTTP 首页与 `GET /health` 已实际进入生产 Nginx，健康检查确认数据库与 OBS 正常。只读公网探测显示 ECS 的 22/80/443 TCP 均可连接，但 443 TLS 握手持续超时，因此当前 P0 已收敛为服务器侧 HTTPS listener/证书/Nginx 配置。v4 隐私政策、用户协议和数据删除页已经进入前端 production build，但生产服务器尚未重新部署，线上三个法律路径仍回退到旧 SPA 首页。审核账号、持续服务时段、生产日志/备份删除验收和外网 Phone 测试也仍待完成。
 
-2026-08-03 在锁定依赖上运行 `npm audit --omit=dev --json`，结果为 10 项 production 依赖公告：8 high、2 moderate、0 critical。直接依赖涉及 `@antv/g2plot`（high）、`axios`（high）和 `react-router-dom`（moderate），其余为传递依赖。`@antv/g2plot` 的 npm 自动建议包含可能破坏兼容性的降级，未自动执行 `audit fix --force`。在正式部署前必须逐项核对公告可达性、升级/替换并重新运行前端测试与构建，或由安全负责人形成有期限的风险接受；当前不得称为生产安全验收通过。
+2026-08-14 重新执行 production 依赖审计。将 `react-router-dom` 更新到 `7.18.2`，并通过 pnpm overrides 将 `socket.io-parser` 固定到 `4.2.7`、`brace-expansion@1` 固定到 `1.1.18`、`fmin>rollup` 固定到 `2.80.0`。`@antv/g2plot` 仍保留且实际用于图表组件；`fmin` 的 Rollup 只用于其包构建脚本，运行时使用已发布的 `build/fmin.js`。修复后 `pnpm audit --prod` 为 `No known vulnerabilities found`，前端 53 个测试文件、245 个测试全部通过，production build 通过。
 
 ## 外部审核门禁
 
@@ -16,7 +16,7 @@ WAVE-cloud 已有 `/health`、JWT 用户鉴权、owner/workspace/project/dataset
 
 | 项目 | 代码现状 | 发布前证据 |
 |---|---|---|
-| 公网 HTTPS/正式域名 | 模板与 production guard 存在 | 非 VPN/校园网/局域网的外部网络访问、可信证书链、TLS 配置与到期监控 |
+| 公网 HTTPS/正式域名 | HTTP 已实际可达；22/80/443 TCP 开放；Nginx/CORS/OAuth 模板已对齐；当前 443 TLS 握手超时 | 在 ECS 上启用真实 443 TLS listener、部署证书链并重载 Nginx，随后验收 HTTPS、HTTP→HTTPS 重定向、证书到期监控 |
 | 健康检查 | `/health`；容器使用 Python urllib | 网关和公网连续监控，不含秘密 |
 | 数据库 | production guard 禁止 SQLite | RDS/GaussDB 备份、恢复、最小权限、迁移和容量验收 |
 | CORS | production guard 禁止 wildcard/非 HTTPS origin | 仅正式站点；Phone 原生客户端不依赖放宽 CORS |
@@ -29,7 +29,7 @@ WAVE-cloud 已有 `/health`、JWT 用户鉴权、owner/workspace/project/dataset
 | 数据删除 | 新申请 API；即时删除默认关闭 | 人工受理角色、SLA、资源权属、对象存储、备份、法定保留与通知流程 |
 | 日志 | 客户端不发送敏感日志；后端路径多 | 生产集中日志扫描 Token/密码/帧/完整响应，访问控制与保留期确认 |
 | 可用性 | 单 worker 模板 | 审核期间值守、告警、维护窗口、超时和上传并发验收 |
-| 依赖安全 | production audit 为 8 high、2 moderate | 修复/替换或书面风险接受；复跑 audit、235 个前端测试与 production build |
+| 依赖安全 | 2026-08-14 `pnpm audit --prod` 为 0 known vulnerabilities；245/245 测试和 production build 通过 | 发版提交后在 CI/干净安装环境再次复跑审计、测试与 production build |
 
 ## 真实性边界
 
@@ -52,7 +52,7 @@ WAVE-cloud 已有 `/health`、JWT 用户鉴权、owner/workspace/project/dataset
 ## 验证命令
 
 ```powershell
-$env:WAVE_PRODUCTION_BASE_URL='https://真实域名'
+$env:WAVE_PRODUCTION_BASE_URL='https://wave-acvp-cloud.site'
 ./scripts/release/check-production-backend.ps1
 ```
 
