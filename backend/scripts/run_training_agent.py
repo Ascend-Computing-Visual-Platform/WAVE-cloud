@@ -9,7 +9,10 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.tasks.training_agent_worker import TrainingAgentWorker  # noqa: E402
+from app.tasks.training_agent_worker import (  # noqa: E402
+    TrainingAgentWorker,
+    collect_local_training_capabilities,
+)
 
 
 def main() -> int:
@@ -17,7 +20,19 @@ def main() -> int:
     parser.add_argument("--api-base", default="http://127.0.0.1:5000")
     parser.add_argument("--poll-seconds", type=float, default=2.0)
     parser.add_argument("--runner-id", default="local-rtx4050")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="check the local GPU training environment without starting the agent",
+    )
     args = parser.parse_args()
+
+    if args.check:
+        import json
+
+        capabilities = collect_local_training_capabilities()
+        print(json.dumps(capabilities, ensure_ascii=False, indent=2))
+        return 0 if capabilities.get("ready") else 1
 
     stopped = threading.Event()
 

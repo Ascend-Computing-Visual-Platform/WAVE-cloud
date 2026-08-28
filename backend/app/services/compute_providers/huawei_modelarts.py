@@ -36,6 +36,26 @@ class ResolvedCredentials(NamedTuple):
     source: str  # "env" | "ecs_metadata"
 
 
+def normalize_modelarts_config_value(value: str | None) -> str:
+    cleaned = (value or "").strip()
+    while len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {"'", '"'}:
+        cleaned = cleaned[1:-1].strip()
+    return cleaned
+
+
+def normalize_modelarts_endpoint(value: str | None) -> str:
+    endpoint = normalize_modelarts_config_value(value)
+    endpoint = endpoint.rstrip("/")
+    if not endpoint:
+        return ""
+    if "://" not in endpoint:
+        endpoint = f"https://{endpoint}"
+    parsed = urlparse(endpoint)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return ""
+    return endpoint
+
+
 @lru_cache(maxsize=1)
 def _cached_metadata_json(url: str, timeout: float = 1.0) -> dict | None:
     try:
@@ -74,7 +94,7 @@ def resolve_credentials(settings: Settings | None = None) -> ResolvedCredentials
 def resolve_project_id(settings: Settings | None = None) -> str | None:
     """解析 project_id，优先级: env > ECS metadata。"""
     s = settings or get_settings()
-    pid = (s.modelarts_project_id or "").strip()
+    pid = normalize_modelarts_config_value(s.modelarts_project_id)
     if pid:
         return pid
     try:
@@ -190,7 +210,7 @@ class HuaweiModelArtsClient:
         """返回 True 当且仅当所有必需配置都存在（含 ECS metadata 回退）。"""
         creds = resolve_credentials(self.settings)
         pid = resolve_project_id(self.settings)
-        ep = (self.settings.modelarts_endpoint or "").strip()
+        ep = self.endpoint
         return bool(creds and pid and ep)
 
     @property
@@ -199,7 +219,7 @@ class HuaweiModelArtsClient:
 
     @property
     def endpoint(self) -> str:
-        return (self.settings.modelarts_endpoint or "").strip().rstrip("/")
+        return normalize_modelarts_endpoint(self.settings.modelarts_endpoint)
 
     # ------------------------------------------------------------------
     # 核心 API
@@ -217,6 +237,13 @@ class HuaweiModelArtsClient:
             )
         url = f"{self.endpoint}/v2/{self.project_id}/training-jobs"
         return self._request("POST", url, json=payload)
+
+    def list_training_job_flavors(self) -> dict[str, Any]:
+        """List training flavors available to the current IAM principal."""
+        if not self.configured:
+            raise ModelArtsError("ModelArts not configured.")
+        url = f"{self.endpoint}/v2/{self.project_id}/training-job-flavors"
+        return self._request("GET", url, json={})
 
     def get_training_job(
         self, job_id: str, *, version_id: str | None = None
@@ -286,7 +313,7 @@ class HuaweiModelArtsClient:
             )
 
         pid = resolve_project_id(self.settings) or self.project_id
-        endpoint = f"{self.settings.modelarts_endpoint or ''}".strip().rstrip("/")
+        endpoint = self.endpoint
         if not pid or not endpoint:
             raise ModelArtsError(
                 "MODELARTS_PROJECT_ID and MODELARTS_ENDPOINT are required"
@@ -333,30 +360,99 @@ def _normalize_flavor_key(value: str) -> str:
     return "".join(ch for ch in value.lower() if ch.isalnum())
 
 
+def configured_modelarts_flavor_map(
+    settings: Settings | None = None,
+) -> dict[str, str]:
+    """Return the explicitly configured chip-to-flavor mapping."""
+    s = settings or get_settings()
+    raw_map = normalize_modelarts_config_value(s.modelarts_flavor_map)
+    if not raw_map:
+        return {}
+    try:
+        value = json.loads(raw_map)
+    except json.JSONDecodeError as exc:
+        raise ModelArtsError("MODELARTS_FLAVOR_MAP must be valid JSON") from exc
+    if not isinstance(value, dict):
+        raise ModelArtsError("MODELARTS_FLAVOR_MAP must be a JSON object")
+    return {
+        str(key).strip(): normalize_modelarts_config_value(str(flavor_id))
+        for key, flavor_id in value.items()
+        if str(key).strip() and str(flavor_id).strip()
+    }
+
+
+def modelarts_chip_for_flavor(flavor: dict[str, Any]) -> str | None:
+    """Infer the WAVE chip label from a ModelArts flavor response row."""
+    text = " ".join(
+        str(value)
+        for value in (
+            flavor.get("flavor_id"),
+            flavor.get("flavor_name"),
+            flavor.get("billing"),
+        )
+        if value is not None
+    ).lower()
+    normalized = _normalize_flavor_key(text)
+    for token, chip in (
+        ("a100", "A100"),
+        ("v100", "V100"),
+        ("ascend910b2", "Ascend 910B2"),
+        ("ascend910b", "Ascend 910B"),
+        ("ascend310p", "Ascend 310P"),
+    ):
+        if token in normalized:
+            return chip
+    if "modelarts.p3." in text:
+        return "V100"
+    return None
+
+
+def modelarts_flavor_map_from_response(response: dict[str, Any]) -> dict[str, str]:
+    """Build a chip-to-flavor map from the current principal's flavor list."""
+    rows = response.get("flavors") or response.get("items") or []
+    if not isinstance(rows, list):
+        return {}
+    result: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        chip = modelarts_chip_for_flavor(row)
+        flavor_id = normalize_modelarts_config_value(str(row.get("flavor_id") or ""))
+        if chip and flavor_id:
+            result.setdefault(chip, flavor_id)
+    return result
+
+
 def resolve_modelarts_flavor_id(
     gpu_type: str | None, settings: Settings | None = None
 ) -> str:
     """Resolve an account-specific ModelArts flavor_id without guessing a GPU equivalent."""
     s = settings or get_settings()
     requested = (gpu_type or "").strip()
-    raw_map = (s.modelarts_flavor_map or "").strip()
-    if raw_map:
-        try:
-            flavor_map = json.loads(raw_map)
-        except json.JSONDecodeError as exc:
-            raise ModelArtsError("MODELARTS_FLAVOR_MAP must be valid JSON") from exc
-        if not isinstance(flavor_map, dict):
-            raise ModelArtsError("MODELARTS_FLAVOR_MAP must be a JSON object")
+    flavor_map = configured_modelarts_flavor_map(s)
+    if flavor_map:
         normalized_requested = _normalize_flavor_key(requested)
         for key, value in flavor_map.items():
             if (
                 _normalize_flavor_key(str(key)) == normalized_requested
                 and str(value).strip()
             ):
-                return str(value).strip()
+                return normalize_modelarts_config_value(str(value))
 
-    configured = (s.modelarts_flavor_id or "").strip()
+    configured = normalize_modelarts_config_value(s.modelarts_flavor_id)
     if configured:
+        inferred = modelarts_chip_for_flavor({"flavor_id": configured})
+        if (
+            s.wave_compute_provider_mode.lower() == "live"
+            and requested
+            and inferred
+            and inferred != requested
+        ):
+            raise ModelArtsError(
+                f"Configured ModelArts flavor {configured} is for {inferred}, "
+                f"not the requested {requested}. Configure MODELARTS_FLAVOR_MAP "
+                "with a flavor available to the current IAM principal."
+            )
         return configured
 
     raise ModelArtsError(
@@ -386,9 +482,12 @@ def build_modelarts_payload(
             raise
         flavor_id = "<missing:MODELARTS_FLAVOR_ID_OR_MAP>"
 
-    data_bucket = (s.huawei_obs_data_bucket or "").strip()
-    artifact_bucket = (s.huawei_obs_artifact_bucket or data_bucket).strip()
-    swr_image = (s.huawei_swr_image or "").strip()
+    data_bucket = normalize_modelarts_config_value(s.huawei_obs_data_bucket)
+    artifact_bucket = normalize_modelarts_config_value(
+        s.huawei_obs_artifact_bucket or data_bucket
+    )
+    swr_image = normalize_modelarts_config_value(s.huawei_swr_image)
+    code_uri = normalize_modelarts_config_value(s.huawei_obs_code_uri).rstrip("/")
     version = task_spec.dataset.version_id or "latest"
     default_obs_data_url = (
         f"obs://{data_bucket}/wave/{task_spec.dataset.id}/{version}/"
@@ -458,28 +557,29 @@ def build_modelarts_payload(
     }
     if swr_image:
         algorithm["engine"] = {"image_url": swr_image}
-    elif s.modelarts_engine_id:
-        algorithm["engine"] = {"engine_id": s.modelarts_engine_id.strip()}
-    if s.huawei_obs_code_uri and (boot_file_override or not swr_image):
-        code_uri = s.huawei_obs_code_uri.strip().rstrip("/")
+    elif engine_id := normalize_modelarts_config_value(s.modelarts_engine_id):
+        algorithm["engine"] = {"engine_id": engine_id}
+    if code_uri and (boot_file_override or not swr_image):
         algorithm["code_dir"] = f"{code_uri}/"
         algorithm["local_code_dir"] = "/home/ma-user/modelarts/user-job-dir"
-        boot_file = (
+        boot_file = normalize_modelarts_config_value(
             boot_file_override or s.modelarts_boot_file or "modelarts_smoke_train.py"
-        ).strip()
+        )
         algorithm["boot_file"] = f"{code_uri}/{boot_file}"
         code_folder = code_uri.rsplit("/", 1)[-1]
         algorithm["command"] = f"python ${{MA_JOB_DIR}}/{code_folder}/{boot_file}"
 
     resource: dict[str, Any] = {"flavor_id": flavor_id, "node_count": 1}
-    if s.huawei_modelarts_pool_id:
-        resource["pool_id"] = s.huawei_modelarts_pool_id.strip()
+    if pool_id := normalize_modelarts_config_value(s.huawei_modelarts_pool_id):
+        resource["pool_id"] = pool_id
     metadata: dict[str, Any] = {
         "name": job_name.replace(" ", "-")[:64],
         "description": f"WAVE {task_spec.task_type} training - {task_spec.model.name or 'model'}",
     }
-    if s.huawei_modelarts_workspace_id:
-        metadata["workspace_id"] = s.huawei_modelarts_workspace_id.strip()
+    if workspace_id := normalize_modelarts_config_value(
+        s.huawei_modelarts_workspace_id
+    ):
+        metadata["workspace_id"] = workspace_id
 
     payload: dict[str, Any] = {
         "kind": "job",
