@@ -275,8 +275,7 @@ def _exercise_vela_migration(database_url: str) -> None:
         }
         assert "client_binding_hash" in oauth_columns
         saved_workflow_columns = {
-            item["name"]
-            for item in inspect(connection).get_columns("saved_workflows")
+            item["name"] for item in inspect(connection).get_columns("saved_workflows")
         }
         assert "workspace_id" in saved_workflow_columns
 
@@ -289,8 +288,7 @@ def _exercise_vela_migration(database_url: str) -> None:
         assert "account_deletion_requests" not in table_names
         assert "workspace_data_sources" not in table_names
         saved_workflow_columns = {
-            item["name"]
-            for item in inspect(connection).get_columns("saved_workflows")
+            item["name"] for item in inspect(connection).get_columns("saved_workflows")
         }
         assert "workspace_id" not in saved_workflow_columns
         columns = {

@@ -108,6 +108,8 @@ flowchart LR
 
 ```text
 POST /api/jobs/agent/claim
+POST /api/jobs/agent/heartbeat
+GET  /api/jobs/agent/status
 POST /api/jobs/{job_id}/metrics
 POST /api/jobs/{job_id}/logs
 POST /api/jobs/{job_id}/finish
@@ -120,6 +122,9 @@ X-Agent-Token: <JOB_AGENT_SECRET>
 ```
 
 日志和指标写入后通过 Socket.IO 广播到用户/任务房间。
+独立 worker 的 heartbeat 会携带脱敏的 Python、NVIDIA GPU、驱动、CUDA 和依赖检查结果；
+`GET /api/jobs/agent/status` 将这些结果提供给训练页。不得在 capabilities 中加入环境变量值、
+访问令牌或完整密钥。
 
 ### 两种运行方式
 

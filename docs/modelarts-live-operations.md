@@ -29,6 +29,9 @@ MODELARTS_FLAVOR_ID=
 HUAWEI_OBS_ARTIFACT_BUCKET=
 ```
 
+建议保留完整的 `https://`。为兼容已有部署，后端也接受
+`modelarts.cn-north-4.myhuaweicloud.com` 形式的主机名，并会在签名请求前自动补全 HTTPS；其他协议会被判为无效配置。
+
 运行环境二选一：
 
 ```env
@@ -101,3 +104,32 @@ MODELARTS_BOOT_FILE=modelarts_smoke_train.py
 - [ShowTrainingJobLogsPreview](https://support.huaweicloud.com/intl/en-us/api-modelarts/ShowTrainingJobLogsPreview.html)
 - [StopTrainingJob](https://support.huaweicloud.com/intl/en-us/api-modelarts/StopTrainingJob.html)
 - [Huawei Cloud API 签名](https://support.huaweicloud.com/devg-apisign/api-sign-algorithm-002.html)
+
+## Verify the flavor before a paid submission
+
+ModelArts exposes the flavors available to the current IAM principal through
+`GET /v2/{project_id}/training-job-flavors`. WAVE's signed client provides
+`HuaweiModelArtsClient.list_training_job_flavors()` for this check. Treat the
+returned list as account- and region-specific; a flavor present in static
+configuration may still be rejected by its resource pool or user-group policy.
+
+On 2026-08-26, `modelarts.p3.large.public.free` was rejected with
+`ModelArts.2901` for the configured IAM user group, while the list endpoint
+returned `modelarts.p3.large.public`. Do not silently replace a free flavor
+with this paid flavor. After explicit one-job cost approval, the paid flavor
+completed a real one-epoch YOLO run with the existing eight annotated images.
+The sanitized acceptance IDs were WAVE job
+`8a886f7b-f765-4644-8681-ab3dc4bb04be`, WAVE session
+`164c003f-f91f-41de-a425-6cd04da03409`, and ModelArts job
+`1a80be7b-fba6-46b0-8b6f-ce6df41e53bc`. The remote terminal phase was
+`Completed` with a normal termination reason, fourteen OBS artifacts were
+enumerated, and no active Huawei session remained. This one-job approval does
+not authorize future paid submissions; restore the server's normal flavor
+configuration after acceptance.
+
+WAVE now performs this flavor-list check from Train Studio and again during
+session creation. A selected A100 must resolve to an A100 flavor returned for
+the current IAM principal, or to an explicit A100 entry in
+`MODELARTS_FLAVOR_MAP` for an authorized private pool. A global V100 flavor is
+never reused for A100. If the page marks A100 unavailable, grant the user's IAM
+group access to the relevant A100 pool and refresh before submitting.

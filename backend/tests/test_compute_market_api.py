@@ -119,6 +119,45 @@ def test_compute_market_includes_aliyun_cloud_skus(
     assert quote_data["selected_sku"]["provider_label"] == "阿里云"
 
 
+def test_huawei_skus_and_create_follow_current_principal_flavors(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("WAVE_COMPUTE_PROVIDER_MODE", "live")
+    monkeypatch.setattr(
+        "app.routers.compute._current_modelarts_flavor_map",
+        lambda settings: {"V100": "modelarts.p3.large.public"},
+    )
+    get_settings.cache_clear()
+    try:
+        response = client.get(
+            "/api/compute/skus?provider=huawei_cloud",
+            headers=auth_headers,
+        )
+        assert response.status_code == 200
+        rows = {row["chip"]: row for row in response.json()["data"]}
+        assert rows["V100"]["available_count"] > 0
+        assert rows["V100"]["enabled"] is True
+        assert rows["A100"]["available_count"] == 0
+        assert rows["A100"]["enabled"] is False
+
+        rejected = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "huawei-modelarts-a100",
+                "max_hours": 1,
+            },
+        )
+        assert rejected.status_code == 409
+        assert "A100 is not available" in rejected.json()["detail"]
+        assert "Visible accelerators: V100" in rejected.json()["detail"]
+    finally:
+        get_settings.cache_clear()
+
+
 def test_compute_market_dev_grant_adds_mock_balance(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
@@ -359,6 +398,7 @@ def test_huawei_provider_status_accepts_preset_engine_runtime(
         "MODELARTS_ENGINE_ID": "pytorch-engine",
         "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/",
         "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_FLAVOR_MAP": '{"V100":"modelarts.test.flavor"}',
         "MODELARTS_PROJECT_TRAINING_ENABLED": "true",
     }
     for name, value in values.items():
@@ -429,6 +469,7 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
         "MODELARTS_PROJECT_ID": "project-id",
         "MODELARTS_ENDPOINT": "https://modelarts.example.com",
         "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_FLAVOR_MAP": '{"V100":"modelarts.test.flavor"}',
         "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
         "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
         "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/yolo/",
@@ -488,7 +529,7 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
             headers=auth_headers,
             json={
                 "task_spec": _detect_spec(imgsz=640),
-                "sku_id": "huawei-rtx-3080",
+                "sku_id": "huawei-modelarts-v100",
                 "max_hours": 1,
                 "job_id": linked_job_id,
             },
@@ -541,6 +582,76 @@ def test_modelarts_session_refresh_exposes_logs_and_artifacts_to_frontend(
             json={"artifact_uri": "obs://artifact-bucket/not-listed.pt"},
         )
         assert rejected.status_code == 404
+    finally:
+        get_settings.cache_clear()
+
+
+def test_failed_cloud_submission_marks_linked_training_job_failed(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from app.services.compute_providers.provider_registry import ProviderResult
+
+    values = {
+        "WAVE_COMPUTE_PROVIDER_MODE": "live",
+        "HW_AK": "test-ak",
+        "HW_SK": "test-sk",
+        "MODELARTS_PROJECT_ID": "project-id",
+        "MODELARTS_ENDPOINT": "https://modelarts.example.com",
+        "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_FLAVOR_MAP": '{"V100":"modelarts.test.flavor"}',
+        "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
+        "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
+        "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/yolo/",
+        "MODELARTS_PROJECT_TRAINING_ENABLED": "false",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        "app.routers.compute.submit_job",
+        lambda provider, payload, settings=None: ProviderResult(
+            ok=False,
+            provider=provider,
+            mode="live",
+            status="failed",
+            errors=["ModelArts rejected the selected flavor"],
+        ),
+    )
+    get_settings.cache_clear()
+    try:
+        linked_job = client.post(
+            "/api/jobs",
+            headers=auth_headers,
+            json={"name": "failed-modelarts-submission"},
+        )
+        assert linked_job.status_code == 200
+        linked_job_id = linked_job.json()["data"]["id"]
+
+        created = client.post(
+            "/api/compute/sessions",
+            headers=auth_headers,
+            json={
+                "task_spec": _detect_spec(imgsz=640),
+                "sku_id": "huawei-modelarts-v100",
+                "max_hours": 1,
+                "job_id": linked_job_id,
+            },
+        )
+
+        assert created.status_code == 502
+        refreshed = client.get(f"/api/jobs/{linked_job_id}", headers=auth_headers)
+        assert refreshed.status_code == 200
+        data = refreshed.json()["data"]
+        assert data["status"] == "failed"
+        assert data["metrics_summary"]["cloud_submission"] == {
+            "status": "failed",
+            "error": "ModelArts rejected the selected flavor",
+        }
+        sessions = client.get(
+            f"/api/compute/sessions?job_id={linked_job_id}",
+            headers=auth_headers,
+        )
+        assert sessions.status_code == 200
+        assert sessions.json()["data"] == []
     finally:
         get_settings.cache_clear()
 
@@ -987,6 +1098,7 @@ def test_huawei_zero_bss_balance_does_not_block_modelarts_submission(
         "MODELARTS_PROJECT_ID": "project-id",
         "MODELARTS_ENDPOINT": "https://modelarts.example.com",
         "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_FLAVOR_MAP": '{"V100":"modelarts.test.flavor"}',
         "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
         "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
         "HUAWEI_OBS_CODE_URI": "obs://data-bucket/wave/code/yolo",
@@ -1038,7 +1150,7 @@ def test_huawei_zero_bss_balance_does_not_block_modelarts_submission(
             json={
                 "task_spec": _detect_spec(imgsz=640),
                 "provider": "huawei_cloud",
-                "chip": "RTX 3090",
+                "chip": "V100",
                 "max_hours": 1,
             },
         )
@@ -1050,7 +1162,7 @@ def test_huawei_zero_bss_balance_does_not_block_modelarts_submission(
             headers=auth_headers,
             json={
                 "task_spec": _detect_spec(imgsz=640),
-                "sku_id": "huawei-rtx-3090",
+                "sku_id": "huawei-modelarts-v100",
                 "max_hours": 1,
             },
         )
@@ -1097,6 +1209,7 @@ def test_huawei_session_uses_current_users_encrypted_credentials(
         "MODELARTS_PROJECT_ID": "project-id",
         "MODELARTS_ENDPOINT": "https://modelarts.example.com",
         "MODELARTS_FLAVOR_ID": "modelarts.test.flavor",
+        "MODELARTS_FLAVOR_MAP": '{"V100":"modelarts.test.flavor"}',
         "MODELARTS_ENGINE_ID": "engine-id",
         "HUAWEI_OBS_DATA_BUCKET": "data-bucket",
         "HUAWEI_OBS_ARTIFACT_BUCKET": "artifact-bucket",
@@ -1160,7 +1273,7 @@ def test_huawei_session_uses_current_users_encrypted_credentials(
             headers=auth_headers,
             json={
                 "task_spec": _detect_spec(imgsz=640),
-                "sku_id": "huawei-rtx-3090",
+                "sku_id": "huawei-modelarts-v100",
                 "max_hours": 1,
             },
         )
@@ -1286,7 +1399,7 @@ def test_linked_compute_session_creation_is_idempotent(
     assert job.status_code == 200
     payload = {
         "task_spec": _detect_spec(imgsz=640),
-        "sku_id": "huawei-rtx-3080",
+        "sku_id": "huawei-modelarts-v100",
         "max_hours": 1,
         "job_id": job.json()["data"]["id"],
     }
@@ -1319,7 +1432,7 @@ def test_compute_sessions_can_be_recovered_by_linked_job(
         headers=auth_headers,
         json={
             "task_spec": _detect_spec(imgsz=640),
-            "sku_id": "huawei-rtx-3080",
+            "sku_id": "huawei-modelarts-v100",
             "max_hours": 1,
             "job_id": first_job["id"],
         },
@@ -1329,7 +1442,7 @@ def test_compute_sessions_can_be_recovered_by_linked_job(
         headers=auth_headers,
         json={
             "task_spec": _detect_spec(imgsz=320),
-            "sku_id": "huawei-rtx-3080",
+            "sku_id": "huawei-modelarts-v100",
             "max_hours": 1,
             "job_id": second_job["id"],
         },
@@ -1363,7 +1476,7 @@ def test_job_sync_worker_updates_linked_session_without_browser_polling(
         headers=auth_headers,
         json={
             "task_spec": _detect_spec(imgsz=640),
-            "sku_id": "huawei-rtx-3080",
+            "sku_id": "huawei-modelarts-v100",
             "max_hours": 1,
             "job_id": job_data["id"],
         },

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buildUploadDuplicateCheckSet,
   chunkUploadItems,
+  DATASET_UPLOAD_ACCEPT,
   estimateImportRemainingMs,
   estimateUploadRemainingMs,
   formatRemainingDuration,
@@ -15,6 +16,15 @@ import {
   type UploadFileItem,
   uploadOverallProgress,
 } from "@/pages/Projects/upload/uploadPageUtils";
+
+describe("dataset upload file picker", () => {
+  it("accepts images and common detection annotation files", () => {
+    expect(DATASET_UPLOAD_ACCEPT).toContain("image/*");
+    expect(DATASET_UPLOAD_ACCEPT).toContain(".txt");
+    expect(DATASET_UPLOAD_ACCEPT).toContain(".xml");
+    expect(DATASET_UPLOAD_ACCEPT).toContain(".json");
+  });
+});
 
 function mockUploadItem(status: UploadFileItem["status"], progress = 0): UploadFileItem {
   return {

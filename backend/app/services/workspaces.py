@@ -181,7 +181,7 @@ def workspace_usage(db: Session, ws: Workspace, owner_id: int) -> dict[str, Any]
     # ── Totals ──
     used = inference_credits + training_credits + deployment_credits + storage_credits
     reset_at = _next_month_start_utc()
-    reset_label = f"每月 {reset_at.month} 月 {reset_at.day} 日重置"
+    reset_label = "每月 1 日重置"
 
     return {
         "workspace_id": ws.id,
