@@ -183,9 +183,11 @@ VELA_LLM_PROVIDER=deepseek
 VELA_DEEPSEEK_BASE_URL=https://api.deepseek.com
 VELA_DEEPSEEK_API_KEY=
 VELA_DEEPSEEK_MODEL=deepseek-v4-flash
-VELA_PANGU_ENDPOINT=
+VELA_PANGU_BASE_URL=https://api.modelarts-maas.com/v2
 VELA_PANGU_API_KEY=
-VELA_PANGU_MODEL=
+VELA_PANGU_MODEL=openpangu-2.0-flash
+# 旧版完整 Endpoint 覆盖项，仅迁移兼容时使用
+VELA_PANGU_ENDPOINT=
 VELA_OPENAI_COMPATIBLE_BASE_URL=
 VELA_OPENAI_COMPATIBLE_API_KEY=
 VELA_OPENAI_COMPATIBLE_MODEL=
@@ -196,9 +198,15 @@ VELA_MCP_ALLOWED_ORIGINS=["http://127.0.0.1:*","http://localhost:*"]
 ```
 
 - `VELA_ENABLED=false` 同时关闭 Agent 会话 API、PAT API 和 MCP。
+- WAVE Agent 产品 UI 仅提供 `deepseek` 与 `pangu` 二选一；后端仍保留
+  `openai_compatible` 作为兼容能力。
 - `deepseek` 固定调用官方 Chat Completions 路径，使用独立
-  `VELA_DEEPSEEK_*`；`pangu` 使用部署方填写的完整 MaaS Endpoint 和实际
-  模型/部署 ID；`openai_compatible` 使用独立的 Base URL、Key 和模型。
+  `VELA_DEEPSEEK_*`。`pangu` 默认使用华为云 ModelArts MaaS 标准 API V2：
+  `https://api.modelarts-maas.com/v2/chat/completions`，由
+  `VELA_PANGU_BASE_URL` 自动拼接 `/chat/completions`，API Key 填写在
+  `VELA_PANGU_API_KEY`；可选模型为 `openpangu-2.0-pro` 与
+  `openpangu-2.0-flash`。`VELA_PANGU_ENDPOINT` 仅用于旧部署的完整 Endpoint
+  覆盖。`openai_compatible` 使用独立的 Base URL、Key 和模型。
 - Provider 凭据不交叉回退。旧 `VELA_LLM_*`、`AGENT_LLM_API_KEY`、
   `OPENAI_API_KEY` 和 `OPENAI_BASE_URL` 只作为
   `openai_compatible` 的迁移兼容输入。

@@ -19,22 +19,17 @@ import {
 import { useCopilotSend } from "@/hooks/useCopilotSend";
 import type { ProjectSummary, WorkspaceSummary } from "@/types/workspace";
 
-type LlmProvider = "deepseek" | "pangu" | "openai_compatible";
+type LlmProvider = "deepseek" | "pangu";
 
 const PROVIDER_LABELS: Record<LlmProvider, string> = {
   deepseek: "DeepSeek",
   pangu: "华为盘古 MaaS",
-  openai_compatible: "OpenAI-compatible",
 };
 
 function isLlmProvider(
   value: string | null | undefined,
 ): value is LlmProvider {
-  return (
-    value === "deepseek" ||
-    value === "pangu" ||
-    value === "openai_compatible"
-  );
+  return value === "deepseek" || value === "pangu";
 }
 
 export function CopilotPage() {
@@ -332,8 +327,8 @@ export function CopilotPage() {
             value={displayedProvider}
             disabled={contextLocked}
             onValueChange={(v) => changeProvider(v as LlmProvider)}
-            options={(llmStatus?.providers ?? Object.entries(PROVIDER_LABELS).map(
-              ([id, label]) => ({
+            options={(llmStatus?.providers.filter((item) => isLlmProvider(item.id)) ??
+              Object.entries(PROVIDER_LABELS).map(([id, label]) => ({
                 id,
                 label,
                 models: [],
@@ -341,8 +336,7 @@ export function CopilotPage() {
                 configuration_state: "incomplete" as const,
                 connectivity: "not_tested" as const,
                 reason: "系统 LLM 未配置",
-              }),
-            )).map((item) => ({ value: item.id, label: item.label }))}
+              }))).map((item) => ({ value: item.id, label: item.label }))}
           />
         </div>
         <div className="flex flex-col gap-1">

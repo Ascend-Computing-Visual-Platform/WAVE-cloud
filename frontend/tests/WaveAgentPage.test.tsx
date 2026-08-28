@@ -66,8 +66,13 @@ vi.mock("@/api/copilot", () => ({
         ],
         pangu: [
           {
-            id: "deployment-pangu-prod-v2",
-            label: "deployment-pangu-prod-v2",
+            id: "openpangu-2.0-pro",
+            label: "openPangu 2.0 Pro",
+            provider: "pangu",
+          },
+          {
+            id: "openpangu-2.0-flash",
+            label: "openPangu 2.0 Flash",
             provider: "pangu",
           },
         ],
@@ -104,8 +109,13 @@ vi.mock("@/api/copilot", () => ({
           reason: "盘古凭据未配置",
           models: [
             {
-              id: "deployment-pangu-prod-v2",
-              label: "deployment-pangu-prod-v2",
+              id: "openpangu-2.0-pro",
+              label: "openPangu 2.0 Pro",
+              provider: "pangu",
+            },
+            {
+              id: "openpangu-2.0-flash",
+              label: "openPangu 2.0 Flash",
               provider: "pangu",
             },
           ],
@@ -365,7 +375,7 @@ describe("WAVE Agent page", () => {
     });
   });
 
-  it("shows Pangu deployment IDs and OpenAI-compatible models from status", async () => {
+  it("shows only DeepSeek and Pangu providers with openPangu MaaS models", async () => {
     window.history.pushState({}, "", "/agent");
     render(<App />);
 
@@ -375,18 +385,12 @@ describe("WAVE Agent page", () => {
       screen.getByRole("option", { name: "华为盘古 MaaS" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("option", { name: "OpenAI-compatible" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("option", { name: "OpenAI-compatible" }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("option", { name: "华为盘古 MaaS" }));
     expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveTextContent(
-      "deployment-pangu-prod-v2",
-    );
-
-    fireEvent.click(providerSelect);
-    fireEvent.click(screen.getByRole("option", { name: "OpenAI-compatible" }));
-    expect(screen.getByLabelText("WAVE Agent 模型版本")).toHaveTextContent(
-      "qwen-production",
+      "openPangu 2.0 Pro",
     );
   });
 });
