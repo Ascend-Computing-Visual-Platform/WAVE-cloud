@@ -212,10 +212,15 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
                 action="ALTER TABLE ADD COLUMN",
             )
             conn.execute(text(f"ALTER TABLE saved_workflows ADD COLUMN {col} {dtype}"))
-        # Populate url_slug for existing rows that have NULL
+        # Populate url_slug for existing rows that have NULL.
+        if engine.dialect.name == "postgresql":
+            slug_expression = "md5(random()::text || clock_timestamp()::text)"
+        else:
+            slug_expression = "hex(randomblob(8))"
         conn.execute(
             text(
-                "UPDATE saved_workflows SET url_slug = hex(randomblob(8)) WHERE url_slug IS NULL"
+                "UPDATE saved_workflows "
+                f"SET url_slug = {slug_expression} WHERE url_slug IS NULL"
             )
         )
 

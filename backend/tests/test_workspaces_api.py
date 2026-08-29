@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi.testclient import TestClient
 
 
@@ -20,7 +22,8 @@ def test_workspace_usage_and_members(
     body = usage.json()["data"]
     assert body["limit"] >= 15
     assert "used" in body
-    assert "reset_label" in body
+    assert body["reset_label"] == "每月 1 日重置"
+    assert datetime.fromisoformat(body["reset_at"]).day == 1
 
     members = client.get(f"/api/workspaces/{ws_slug}/members", headers=auth_headers)
     assert members.status_code == 200

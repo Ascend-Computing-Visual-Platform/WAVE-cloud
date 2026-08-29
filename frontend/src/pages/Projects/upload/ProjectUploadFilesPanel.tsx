@@ -17,6 +17,7 @@ import {
   uploadOverallProgress,
   recreateUploadPreviewUrl,
   isBlobPreviewUrl,
+  DATASET_UPLOAD_ACCEPT,
   UPLOAD_THUMB_PAGE_SIZE,
 } from "./uploadPageUtils";
 
@@ -650,7 +651,7 @@ export function EmptyUploadDropzone({
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*,.jpg,.jpeg,.png,.bmp,.webp,.avif,.gif"
+        accept={DATASET_UPLOAD_ACCEPT}
         className="hidden"
         onChange={(e) => {
           onFilesChange(e.target.files);

@@ -15,6 +15,12 @@ server-level `HW_AK` and `HW_SK` only for that user's wallet, readiness,
 create/status/stop, OBS upload and artifact requests. Server credentials remain
 the fallback when the user has not configured a key pair.
 
+`MODELARTS_ENDPOINT` may be configured as either a full `https://` URL or a
+bare Huawei Cloud hostname. The adapter normalizes a bare hostname to HTTPS
+before signing requests and rejects empty or unsupported URL schemes. This
+prevents readiness from succeeding while real job submission later fails with
+an invalid request URL.
+
 The authenticated endpoints are:
 
 - `GET /api/storage/huawei`: report configuration source and masked AK hint.
@@ -46,6 +52,36 @@ A terminal `succeeded` status proves that training ended successfully; it does
 not by itself prove that the result is deployable. Job results expose
 `deployment_ready` and `deployment_blocker`. The former is true only after an
 ONNX artifact has been found and registered as a `ModelFile`.
+
+If dataset preparation or provider submission fails before a remote session is
+created, the linked `TrainingJob` is persisted as `failed`. Its
+`metrics_summary.cloud_submission` field contains the sanitized provider
+reason, and no `ComputeSession` is created. This prevents a rejected cloud
+request from remaining indefinitely as a misleading `queued` job.
+
+## 2026-08-26 live acceptance record
+
+AutoDL completed a real one-epoch YOLO detection run from the Train Studio API
+path with the existing eight annotated project images. The run used an RTX
+3090-48G instance, reported CUDA and the RTX 3090 in the training log, produced
+`best.pt`, `last.pt`, `best.onnx`, `results.csv` and metrics, then powered off
+and released the WAVE compute session. The local artifact root is scoped by the
+compute-session ID under `backend/data/files/artifacts/autodl/`.
+
+The same dataset was prepared and uploaded for Huawei ModelArts. The configured
+free V100 flavor was rejected before remote job creation with
+`ModelArts.2901`, because that flavor does not support the current IAM user
+group. The account-visible flavor endpoint
+`GET /v2/{project_id}/training-job-flavors` listed the paid V100 flavor
+`modelarts.p3.large.public`. After separate cost authorization, WAVE submitted
+one paid V100 job through the same Train Studio API path. The job moved through
+`Pending -> Running -> Completed`, used a Tesla V100-PCIE-32GB, loaded seven
+training images and one validation image, and completed one epoch with AdamW.
+OBS contains `best.pt`, `last.pt`, `best.onnx`, `results.csv`,
+`train_summary.json`, validation images and the artifact manifest. WAVE
+persisted both the linked job and compute session as `succeeded`, marked the
+result deployment-ready, generated an artifact download URL, and reported no
+active Huawei compute sessions after completion.
 
 ## Classification dataset contract
 
@@ -225,3 +261,29 @@ ModelArts Python 3.7/PyTorch 1.8 运行时固定使用兼容的 NumPy、ONNX 和
 | 失败 | 超时、权限、额度、地域、存储错误测试 |
 
 只有配置预览、模拟响应、adapter 类或一次未经记录的手工调用，不满足上述标准。
+
+## 训练执行模式契约
+
+Train Studio 的 `execution_mode` 与算力市场供应商分开处理：
+
+- `local` 只允许本地 provider，主流程固定为 `local_gpu_agent`，不创建 `ComputeSession`。
+- `cloud` 只允许云端 provider，具体供应商由 `marketProvider` 选择 AutoDL、华为云或阿里云。
+- 云端顺序必须是“配置检查 -> 报价 -> 用户确认 -> 创建 TrainingJob -> 创建 ComputeSession”。取消确认不得写入任务。
+- ComputeSession 提交失败后，关联 TrainingJob 必须标记 `failed`，并在 `cloud_submission.error` 保存脱敏错误。
+- 本机 Training Agent 的 claim 接口拒绝 `mode=cloud`，防止云端任务被本机误领。
+
+## 2026-08-26 account-aware ModelArts flavor validation
+
+The Train Studio compute SKU endpoint now queries
+`GET /v2/{project_id}/training-job-flavors` with the current user's encrypted
+Huawei credentials in live mode. Huawei GPU choices that are not visible to
+that IAM principal are disabled. Quote and session APIs repeat the validation,
+so callers cannot bypass it by invoking the backend directly.
+
+The legacy global `MODELARTS_FLAVOR_ID` cannot satisfy a different identifiable
+accelerator. For example, a V100 `modelarts.p3.*` flavor cannot be submitted as
+A100. Use `MODELARTS_FLAVOR_MAP` for explicit authorized private-pool mappings.
+On the configured `cn-north-4` account, ModelArts exposed V100
+(`modelarts.p3.large.public`) and no A100 flavor. A100 therefore remains
+unavailable until the Huawei Cloud administrator grants the IAM user group
+access to an A100 resource pool.

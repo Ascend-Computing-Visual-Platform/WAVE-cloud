@@ -33,6 +33,8 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 
 ## API 前缀
 
+工作区用量接口的 `reset_label` 表示固定计费周期，返回“每月 1 日重置”；下一次实际重置时间由 `reset_at` ISO 时间字段提供。
+
 `main.py` 把同一组业务路由同时挂载到：
 
 ```text

@@ -4,7 +4,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db_models import ResourceFile, User
-from app.services import obs as obs_service
 from app.services.obs import UserObsClient
 from app.services.user_cloud_credentials import get_user_obs_credentials
 from app.storage_local import delete_local_file
@@ -70,9 +69,9 @@ def delete_storage_key(
 ) -> bool:
     if backend == "obs":
         client = _user_obs_client(db, owner)
-        if client.configured():
-            return client.delete_object(storage_key)
-        return obs_service.delete_object(storage_key)
+        if not client.configured():
+            return False
+        return client.delete_object(storage_key)
     try:
         return delete_local_file(storage_key)
     except (ValueError, OSError):

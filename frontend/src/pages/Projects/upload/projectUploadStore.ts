@@ -27,11 +27,18 @@ import {
 } from "./uploadDuplicateCheck";
 import {
   buildAnnotationFileIndex,
+  findCocoAnnotationFile,
+  findCocoPayload,
   loadClassNamesFromFiles,
   parseAnnotationFile,
+  parseCocoAnnotationFile,
   readImageNaturalSize,
 } from "./uploadAnnotationImport";
-import { resolveUploadDataset, uploadItemsToDataset } from "./uploadBackend";
+import {
+  importAnnotationsForExistingImages,
+  resolveUploadDataset,
+  uploadItemsToDataset,
+} from "./uploadBackend";
 
 export function createDefaultBatchName(date = new Date()): string {
   const time = date.toLocaleString("zh-CN", {
@@ -59,6 +66,7 @@ type UploadProjectContext = {
 
 type UploadSession = {
   pendingFiles: UploadFileItem[];
+  annotationFiles: File[];
   importingCount: number;
   uploadPhase: UploadPhase;
   batchName: string;
@@ -102,6 +110,7 @@ function getSession(projectSlug: string): UploadSession {
     const batchName = createDefaultBatchName();
     session = {
       pendingFiles: [],
+      annotationFiles: [],
       importingCount: 0,
       uploadPhase: "idle",
       batchName,
@@ -179,6 +188,7 @@ function finishServerUpload(
   const navigate = navigateHandlers.get(projectSlug);
 
   session.pendingFiles = [];
+  session.annotationFiles = [];
   session.uploadPhase = "idle";
   session.batchName = createDefaultBatchName();
   session.uploadHandled = false;
@@ -307,6 +317,15 @@ async function enrichUploadItemsWithAnnotations(
 ): Promise<UploadFileItem[]> {
   const annotationIndex = buildAnnotationFileIndex(list);
   const classNames = await loadClassNamesFromFiles(list);
+  const cocoFile = findCocoAnnotationFile(list);
+  let cocoIndex: Map<string, import("./uploadAnnotationImport").ImportedBrowseAnnotationPayload> | undefined;
+  if (cocoFile) {
+    try {
+      cocoIndex = await parseCocoAnnotationFile(cocoFile);
+    } catch {
+      cocoIndex = undefined;
+    }
+  }
   const items: UploadFileItem[] = [];
 
   for (let i = 0; i < files.length; i += UPLOAD_ENRICH_CONCURRENCY) {
@@ -314,15 +333,19 @@ async function enrichUploadItemsWithAnnotations(
     const chunkItems = await Promise.all(
       chunk.map(async (file) => {
         const stem = normalizeStem(file.name);
-        const annotated = annotationIndex.has(stem) || hasMatchingAnnotation(file);
-        const item = createUploadFileItem(file, annotated);
         const annFile = annotationIndex.get(stem);
+        let annotationPayload: import("./uploadAnnotationImport").ImportedBrowseAnnotationPayload | undefined;
         if (annFile) {
           const imageSize = await readImageNaturalSize(file);
-          const payload = await parseAnnotationFile(annFile, classNames, imageSize ?? undefined);
-          if (payload) {
-            item.annotationPayload = payload;
-          }
+          annotationPayload = await parseAnnotationFile(annFile, classNames, imageSize ?? undefined) ?? undefined;
+        }
+        if (!annotationPayload && cocoIndex) {
+          annotationPayload = findCocoPayload(cocoIndex, file.name);
+        }
+        const annotated = Boolean(annotationPayload) || hasMatchingAnnotation(file);
+        const item = createUploadFileItem(file, annotated);
+        if (annotationPayload) {
+          item.annotationPayload = annotationPayload;
         }
         return isInstantUploadSimulation()
           ? { ...item, status: "ready" as const }
@@ -396,12 +419,32 @@ export async function addUploadFiles(
   projectSlug: string,
   list: FileList | File[] | null | undefined,
 ): Promise<{ ok: true } | { ok: false; reason: "no_images" | "all_duplicates" }> {
-  const picked = processFilesWithAnnotations(list);
-  if (!picked.length) {
-    return { ok: false, reason: "no_images" };
+  const selected = Array.from(list ?? []);
+  const session = getSession(projectSlug);
+  session.annotationFiles = [
+    ...session.annotationFiles,
+    ...selected.filter((file) => /\.json$/i.test(file.name)),
+  ];
+  const context = projectContexts.get(projectSlug);
+  const existingAnnotationImport = context
+    ? await importAnnotationsForExistingImages(context.projectId, context.projectName, selected)
+    : { matched: 0, saved: 0, failed: 0 };
+  if (existingAnnotationImport.saved > 0) {
+    requestDatasetBrowseRefresh(projectSlug);
+    toast.success(`已为 ${existingAnnotationImport.saved} 张现有图片导入标注`);
+  }
+  if (existingAnnotationImport.failed > 0) {
+    toast.error(`${existingAnnotationImport.failed} 个标注文件无法解析，请检查格式`);
   }
 
-  const session = getSession(projectSlug);
+  const picked = processFilesWithAnnotations([...session.annotationFiles, ...selected]);
+  if (!picked.length) {
+    return existingAnnotationImport.saved > 0
+      ? { ok: true }
+      : { ok: false, reason: "no_images" };
+  }
+
+
   const serverBasenames = await fetchExistingDatasetBasenames(projectSlug);
   const existingBasenames = buildUploadExistingBasenames(serverBasenames, session.pendingFiles);
   const pendingIdentities = collectPendingUploadIdentities(session.pendingFiles);
@@ -412,7 +455,9 @@ export async function addUploadFiles(
   );
 
   if (unique.length === 0) {
-    return { ok: false, reason: "all_duplicates" };
+    return existingAnnotationImport.saved > 0
+      ? { ok: true }
+      : { ok: false, reason: "all_duplicates" };
   }
 
   if (skippedExistingCount > 0) {
@@ -421,7 +466,7 @@ export async function addUploadFiles(
     );
   }
 
-  const items = await enrichUploadItemsWithAnnotations(list, unique);
+  const items = await enrichUploadItemsWithAnnotations([...session.annotationFiles, ...selected], unique);
   session.uploadPhase = "idle";
   schedulePendingFileBatches(projectSlug, items);
 
