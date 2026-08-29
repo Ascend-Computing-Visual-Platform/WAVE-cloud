@@ -302,10 +302,23 @@ def test_agent_claims_reports_and_finishes_job(
     heartbeat = client.post(
         "/api/jobs/agent/heartbeat",
         headers=agent_headers,
-        json={"runner_id": "runner-a", "provider": "local_gpu_agent"},
+        json={
+            "runner_id": "runner-a",
+            "provider": "local_gpu_agent",
+            "capabilities": {
+                "ready": True,
+                "gpu_name": "RTX 4090",
+                "cuda_available": True,
+            },
+        },
     )
     assert heartbeat.status_code == 200
     assert heartbeat.json()["data"]["accepted"] is True
+    status_after_heartbeat = client.get("/api/jobs/agent/status", headers=auth_headers)
+    assert status_after_heartbeat.json()["data"]["capabilities"]["ready"] is True
+    assert (
+        status_after_heartbeat.json()["data"]["capabilities"]["gpu_name"] == "RTX 4090"
+    )
 
     metrics = client.post(
         f"/api/jobs/{job_id}/metrics",
@@ -349,6 +362,28 @@ def test_agent_claims_reports_and_finishes_job(
         json={"status": "succeeded"},
     )
     assert again.status_code == 409
+
+
+def test_local_training_agent_cannot_claim_cloud_jobs(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/api/jobs",
+        headers=auth_headers,
+        json={"name": "cloud queue", "mode": "cloud"},
+    )
+    job_id = created.json()["data"]["id"]
+
+    claimed = client.post(
+        "/api/jobs/agent/claim",
+        headers={"X-Agent-Token": "test-agent-secret"},
+        json={"mode": "cloud", "runner_id": "local-runner"},
+    )
+
+    assert claimed.status_code == 400
+    assert "mode=local" in claimed.json()["detail"]
+    queued = client.get(f"/api/jobs/{job_id}", headers=auth_headers).json()["data"]
+    assert queued["status"] == "queued"
 
 
 def test_agent_accepts_evaluation_metrics_without_loss(

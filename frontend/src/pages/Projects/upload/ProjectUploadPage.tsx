@@ -31,7 +31,7 @@ import {
   startProjectUpload,
 } from "./projectUploadStore";
 import { useProjectUpload } from "./useProjectUpload";
-import { canStartUpload } from "./uploadPageUtils";
+import { canStartUpload, DATASET_UPLOAD_ACCEPT } from "./uploadPageUtils";
 import { UploadQrCode } from "@/components/upload/UploadQrCode";
 import { BatchUploadDocsDialog } from "@/components/upload/BatchUploadDocsDialog";
 
@@ -274,7 +274,7 @@ export function ProjectUploadPage() {
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept="image/*,.jpg,.jpeg,.png,.bmp,.webp,.avif,.gif"
+                  accept={DATASET_UPLOAD_ACCEPT}
                   className="hidden"
                   onChange={(e) => {
                     addFiles(e.target.files);

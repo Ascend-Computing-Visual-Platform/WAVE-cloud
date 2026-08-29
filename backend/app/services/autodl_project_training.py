@@ -114,7 +114,11 @@ def prepare_autodl_yolo_dataset(
     ]
     if len(annotated) < 2:
         raise AutoDLProjectTrainingError(
-            "At least 2 annotated images are required for train/validation splitting"
+            f"Dataset contains {len(images)} images but only {len(annotated)} "
+            "completed annotations. At least 2 annotated images are required "
+            "for train/validation splitting. Upload each image together with "
+            "its same-name YOLO .txt label, or draw and save boxes in the "
+            "annotation page."
         )
     if enforce_transfer_limits and len(annotated) > s.autodl_max_dataset_images:
         raise AutoDLProjectTrainingError(

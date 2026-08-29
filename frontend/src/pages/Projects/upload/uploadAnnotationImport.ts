@@ -36,6 +36,205 @@ export type ImportedBrowseAnnotationPayload = {
 
 export type ImageNaturalSize = { width: number; height: number };
 
+type CocoImageRecord = {
+  id: string | number;
+  file_name?: string;
+  width?: number;
+  height?: number;
+};
+
+type CocoAnnotationRecord = {
+  image_id: string | number;
+  category_id: string | number;
+  bbox?: unknown;
+  segmentation?: unknown;
+};
+
+type CocoRle = { counts?: unknown; size?: unknown };
+
+function decodeCocoRleCounts(value: CocoRle): number[] | null {
+  if (Array.isArray(value.counts)) {
+    const counts = value.counts.map(Number);
+    return counts.every((count) => Number.isInteger(count) && count >= 0) ? counts : null;
+  }
+  if (typeof value.counts !== "string") return null;
+
+  const counts: number[] = [];
+  let position = 0;
+  while (position < value.counts.length) {
+    let count = 0;
+    let shift = 0;
+    let character: number;
+    do {
+      character = value.counts.charCodeAt(position++) - 48;
+      if (character < 0 || character > 63) return null;
+      count |= (character & 0x1f) << shift;
+      shift += 5;
+      if (shift > 30) return null;
+    } while (character & 0x20);
+
+    if (character & 0x10) count |= -1 << shift;
+    if (counts.length >= 2) count += counts[counts.length - 2]!;
+    if (count < 0) return null;
+    counts.push(count);
+  }
+  return counts;
+}
+
+function rleMaskToPolygon(value: CocoRle, bbox?: number[]): [number, number][] | null {
+  const counts = decodeCocoRleCounts(value);
+  if (!counts || !Array.isArray(value.size) || value.size.length < 2) return null;
+  const height = Number(value.size[0]);
+  const width = Number(value.size[1]);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return null;
+  const minX = Math.max(0, Math.floor(Number(bbox?.[0] ?? 0)) - 1);
+  const minY = Math.max(0, Math.floor(Number(bbox?.[1] ?? 0)) - 1);
+  const maxX = Math.min(width - 1, Math.ceil(Number(bbox?.[0] ?? width) + Number(bbox?.[2] ?? 0)) + 1);
+  const maxY = Math.min(height - 1, Math.ceil(Number(bbox?.[1] ?? height) + Number(bbox?.[3] ?? 0)) + 1);
+  const foreground = new Set<number>();
+  let cursor = 0;
+  let isForeground = false;
+  for (const rawCount of counts) {
+    const count = Number(rawCount);
+    if (!Number.isInteger(count) || count < 0 || cursor + count > width * height) return null;
+    if (isForeground && count > 0) {
+      const end = cursor + count;
+      const firstX = Math.max(minX, Math.floor(cursor / height));
+      const lastX = Math.min(maxX, Math.floor((end - 1) / height));
+      for (let x = firstX; x <= lastX; x += 1) {
+        const startY = Math.max(minY, cursor - x * height);
+        const endY = Math.min(maxY + 1, end - x * height);
+        for (let y = startY; y < endY; y += 1) foreground.add(y + x * height);
+      }
+    }
+    cursor += count;
+    isForeground = !isForeground;
+  }
+  if (cursor !== width * height || foreground.size < 3) return null;
+  const at = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && foreground.has(y + x * height);
+  const boundary: [number, number][] = [];
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      if (!at(x, y)) continue;
+      if (at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1)) continue;
+      boundary.push([x, y]);
+    }
+  }
+  if (boundary.length < 3) return null;
+  const center = boundary.reduce(([x, y], [px, py]) => [x + px, y + py], [0, 0]);
+  center[0] /= boundary.length;
+  center[1] /= boundary.length;
+  boundary.sort((a, b) => Math.atan2(a[1] - center[1], a[0] - center[0]) - Math.atan2(b[1] - center[1], b[0] - center[0]));
+  return boundary;
+}
+
+function annotationPathKeys(name: string): string[] {
+  const normalized = name.replaceAll("\\", "/").replace(/^\.\//, "").toLowerCase();
+  const base = normalized.split("/").pop() ?? normalized;
+  const stem = normalizeStem(base);
+  return Array.from(new Set([normalized, base, stem]));
+}
+
+function cocoPoints(value: unknown): [number, number][][] {
+  if (!Array.isArray(value)) return [];
+  const polygons = Array.isArray(value[0]) ? value : [value];
+  return polygons.flatMap((polygon) => {
+    if (!Array.isArray(polygon) || polygon.length < 6) return [];
+    const numbers = polygon.map(Number);
+    if (numbers.some((number) => !Number.isFinite(number))) return [];
+    const points: [number, number][] = [];
+    for (let index = 0; index + 1 < numbers.length; index += 2) {
+      points.push([numbers[index]!, numbers[index + 1]!]);
+    }
+    return points.length >= 3 ? [points] : [];
+  });
+}
+
+/** Parse a COCO instances file into image-name keyed WAVE annotation payloads. */
+export async function parseCocoAnnotationFile(
+  file: File,
+): Promise<Map<string, ImportedBrowseAnnotationPayload>> {
+  const root = JSON.parse(await file.text()) as {
+    images?: CocoImageRecord[];
+    annotations?: CocoAnnotationRecord[];
+    categories?: Array<{ id: string | number; name?: string }>;
+  };
+  if (!Array.isArray(root.images) || !Array.isArray(root.annotations)) {
+    throw new Error("Invalid COCO annotation file");
+  }
+
+  const categories = new Map(
+    (root.categories ?? []).map((category) => [String(category.id), category.name?.trim() || `class_${category.id}`]),
+  );
+  const grouped = new Map<string, CocoAnnotationRecord[]>();
+  for (const annotation of root.annotations) {
+    const key = String(annotation.image_id);
+    const entries = grouped.get(key) ?? [];
+    entries.push(annotation);
+    grouped.set(key, entries);
+  }
+
+  const result = new Map<string, ImportedBrowseAnnotationPayload>();
+  for (const image of root.images) {
+    if (image.file_name == null) continue;
+    const width = Number(image.width);
+    const height = Number(image.height);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) continue;
+    const shapes: ImportedBrowseAnnotationPayload["result"] = [];
+    for (const annotation of grouped.get(String(image.id)) ?? []) {
+      const label = categories.get(String(annotation.category_id)) ?? `class_${annotation.category_id}`;
+      const bbox = Array.isArray(annotation.bbox) ? annotation.bbox.map(Number) : [];
+      if (bbox.length >= 4 && bbox.slice(0, 4).every(Number.isFinite)) {
+        const [x, y, boxWidth, boxHeight] = bbox;
+        if (boxWidth! > 0 && boxHeight! > 0) {
+          shapes.push({
+            type: "rectanglelabels",
+            id: `coco-box-${String(image.id)}-${shapes.length}`,
+            value: { label, x1: x!, y1: y!, x2: x! + boxWidth!, y2: y! + boxHeight! },
+          });
+        }
+      }
+      const segmentation = annotation.segmentation;
+      const polygons = cocoPoints(segmentation);
+      if (polygons.length === 0 && segmentation && typeof segmentation === "object" && !Array.isArray(segmentation)) {
+        const points = rleMaskToPolygon(segmentation, bbox);
+        if (points) polygons.push(points);
+      }
+      for (const points of polygons) {
+        shapes.push({
+          type: "polygonlabels",
+          id: `coco-poly-${String(image.id)}-${shapes.length}`,
+          value: { label, points },
+        });
+      }
+    }
+    if (shapes.length === 0) continue;
+    const payload = { width, height, result: shapes };
+    for (const key of annotationPathKeys(image.file_name)) result.set(key, payload);
+  }
+  return result;
+}
+
+export function findCocoPayload(
+  index: Map<string, ImportedBrowseAnnotationPayload>,
+  filename: string,
+): ImportedBrowseAnnotationPayload | undefined {
+  for (const key of annotationPathKeys(filename)) {
+    const payload = index.get(key);
+    if (payload) return payload;
+  }
+  return undefined;
+}
+
+function isCocoAnnotationFilename(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return /^(annotations|_annotations\.coco|instances(?:_[^.]*)?|result|coco_annotations|coco)\.json$/.test(name);
+}
+
+export function findCocoAnnotationFile(list: FileList | File[] | null | undefined): File | undefined {
+  return Array.from(list ?? []).find(isCocoAnnotationFilename);
+}
+
 /** 读取图片原始像素尺寸（用于 YOLO 坐标换算） */
 export async function readImageNaturalSize(file: File): Promise<ImageNaturalSize | null> {
   if (typeof createImageBitmap === "function") {

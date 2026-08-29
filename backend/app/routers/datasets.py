@@ -25,7 +25,11 @@ from app.services.user_storage import UserStorage
 from app.services.annotation_detection import detect_annotations_batch
 from app.services.dataset_browse import browse_dataset_images
 from app.services.dataset_bulk import fetch_images_by_ids
-from app.storage_local import new_storage_key, storage_path_segment
+from app.storage_local import (
+    new_folder_storage_key,
+    new_storage_key,
+    storage_path_segment,
+)
 
 router = APIRouter()
 
@@ -386,6 +390,7 @@ async def upload_image(
     file: UploadFile = File(...),
     mask: UploadFile | None = File(default=None),
     label: str | None = Form(default=None),
+    relative_path: str | None = Form(default=None),
 ) -> dict:
     d = _resolve_dataset(db, dataset_id=dataset_id)
     require_dataset_write(db, user, d)
@@ -399,7 +404,15 @@ async def upload_image(
             select(Project.name).where(Project.id == d.wave_project_id)
         )
     project_segment = storage_path_segment(project_name or d.name)
-    key = new_storage_key(f"datasets/{project_segment}", fname)
+    if relative_path:
+        try:
+            key, fname = new_folder_storage_key(
+                f"datasets/{project_segment}", relative_path
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    else:
+        key = new_storage_key(f"datasets/{project_segment}", fname)
     content_type = file.content_type
     storage = UserStorage(db, user)
     stored = None

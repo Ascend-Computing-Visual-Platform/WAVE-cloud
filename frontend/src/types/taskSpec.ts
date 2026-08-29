@@ -13,8 +13,11 @@ export type ComputeProviderName =
   | "local_gpu_agent"
   | "ssh_gpu"
   | "huawei_modelarts";
+export type TrainingExecutionMode = "local" | "cloud";
 export type ComputeMarketProvider = "autodl" | "huawei_cloud" | "aliyun_cloud";
 export type ComputeChip =
+  | "V100"
+  | "A100"
   | "RTX 3080"
   | "RTX 3090"
   | "RTX 4080"
@@ -62,6 +65,7 @@ export type TrainConfig = {
 
 export type TaskSpecPayload = {
   task_type: TaskType;
+  execution_mode: TrainingExecutionMode;
   dataset: {
     id: string;
     version_id: string | null;
