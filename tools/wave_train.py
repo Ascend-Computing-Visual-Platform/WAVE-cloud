@@ -427,8 +427,10 @@ def main() -> int:
             export_formats=export_formats,
             write_artifact_manifest=write_artifact_manifest,
         )
-    if args.dataset_format.lower() != "yolo":
-        raise ValueError("tools/wave_train.py currently supports YOLO datasets only")
+    if args.dataset_format.lower() not in {"yolo", "coco-seg"}:
+        raise ValueError(
+            "tools/wave_train.py supports YOLO datasets and platform-materialized coco-seg datasets only"
+        )
 
     output_dir = Path(args.output).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
