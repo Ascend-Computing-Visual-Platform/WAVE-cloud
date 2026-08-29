@@ -66,3 +66,5 @@ docs/reports/*.out
 # Playwright test artifacts
 .playwright-cli/
 deploy/appgallery/.env.runtime
+
+.commandcode/
