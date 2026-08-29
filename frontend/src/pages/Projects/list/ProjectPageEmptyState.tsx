@@ -64,7 +64,7 @@ export function ProjectPageEmptyState({
                 asChild
               >
                 <a
-                  href="https://docs.roboflow.com"
+                  href="/docs"
                   target="_blank"
                   rel="noopener noreferrer"
                 >

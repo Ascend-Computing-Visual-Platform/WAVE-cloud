@@ -25,7 +25,7 @@ DEFAULT_TEMPLATE_XML = """\
 
 
 def generate_folder_slug(db: Session) -> str:
-    """生成类似 Roboflow 的随机文件夹 ID，如 FEFOciGcmClrSVtv2YOu"""
+    """生成 WAVE 平台风格的随机文件夹 ID，如 FEFOciGcmClrSVtv2YOu"""
     return unique_folder_slug(db, ProjectFolder)
 
 
