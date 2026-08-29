@@ -265,7 +265,7 @@ export function VersionDetailView({
                   </Button>
                   <Button variant="secondary" size="toolbar" className="gap-2" asChild>
                     <a
-                      href="https://docs.roboflow.com/deploy/upload-custom-weights"
+                      href="/docs/guides/upload-custom-weights"
                       target="_blank"
                       rel="noreferrer"
                     >

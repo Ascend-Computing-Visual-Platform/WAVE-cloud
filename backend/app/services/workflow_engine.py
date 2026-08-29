@@ -1490,7 +1490,7 @@ def _handle_error_handler(step_def: dict, inputs: dict, *, _db=None) -> dict:
     }
 
 
-# Roboflow-compatible steps — 当前为模拟实现，保留用于 DSL 兼容
+# 兼容的 DSL 步骤（保留命名空间以加载已保存的工作流；当前为模拟实现）
 @register_step_handler("roboflow_core/object_detection@v1")
 def _handle_object_detection(step_def: dict, inputs: dict, *, _db=None) -> dict:
     """目标检测步骤 — 模拟模式。"""

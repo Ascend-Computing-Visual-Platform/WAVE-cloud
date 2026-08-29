@@ -12,7 +12,7 @@ type TemplateChatMessage = {
 };
 
 /**
- * 标注模板「AI 生成」：嵌入式 Roboflow Agent 对话布局（消息区 + 底部 Composer）。
+ * 标注模板「AI 生成」：嵌入式 WAVE Agent 对话布局（消息区 + 底部 Composer）。
  */
 export function ProjectTemplateAskAI({
   className,

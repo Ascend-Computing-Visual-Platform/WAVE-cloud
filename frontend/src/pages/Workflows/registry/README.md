@@ -18,7 +18,7 @@ Workflows/
 │   ├── deployment/
 │   ├── flow-control/
 │   ├── transformation/
-│   ├── legacy/         # 原 Roboflow 推理/可视化块
+│   ├── legacy/         # 兼容的推理/可视化块（保留 DSL 命名空间）
 │   └── index.ts        # initializeWorkflowBlocks()
 └── canvas/             # 画布 UI（通过 registry 读取定义）
 ```

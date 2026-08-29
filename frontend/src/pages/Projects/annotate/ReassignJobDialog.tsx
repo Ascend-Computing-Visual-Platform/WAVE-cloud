@@ -25,7 +25,7 @@ type LabelerOption = {
   type: "member" | "service";
 };
 
-function getAvailableLabelers(youLabel: string, roboflowLabel: string): LabelerOption[] {
+function getAvailableLabelers(youLabel: string, externalLabel: string): LabelerOption[] {
   const username = getStoredUsername() || youLabel;
   const email =
     typeof localStorage !== "undefined" ? localStorage.getItem("user_email") ?? undefined : undefined;
@@ -41,8 +41,8 @@ function getAvailableLabelers(youLabel: string, roboflowLabel: string): LabelerO
       type: "member",
     },
     {
-      id: "roboflow-labeling",
-      displayName: roboflowLabel,
+      id: "wave-labeling",
+      displayName: externalLabel,
       type: "service",
     },
   ];
@@ -121,7 +121,7 @@ export function ReassignJobDialog({
     () =>
       getAvailableLabelers(
         t("annotateBoard.you"),
-        t("annotateBoard.reassignDialog.roboflowLabeling"),
+        t("annotateBoard.reassignDialog.waveLabeling"),
       ),
     [t],
   );

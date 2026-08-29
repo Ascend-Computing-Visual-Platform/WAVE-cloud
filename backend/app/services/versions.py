@@ -1,4 +1,4 @@
-"""Project version CRUD service — mirrors Roboflow Generate version concept."""
+"""Project version CRUD service."""
 
 from __future__ import annotations
 
