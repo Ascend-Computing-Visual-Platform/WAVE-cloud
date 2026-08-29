@@ -85,13 +85,13 @@ def _normalize_stem(filename: str) -> str:
     """将文件名转为小写 stem（不含扩展名），用于匹配。
 
     处理特殊情况:
-    - 去除 Roboflow 风格的前缀（如 "rf_" + hash）
+    - 去除外部数据集导出风格的前缀（如 "rf_" + hash）
     - 去除 UUID 前缀（如 "a1b2c3d4e5f6_"）
     - 统一小写
     """
     stem = Path(filename).stem.lower()
 
-    # 去除 Roboflow 前缀: rf_{hash}_
+    # 去除外部数据集前缀: rf_{hash}_
     if stem.startswith("rf_") and len(stem) > 3:
         parts = stem[3:].split("_", 1)
         if len(parts) == 2 and len(parts[0]) >= 6:

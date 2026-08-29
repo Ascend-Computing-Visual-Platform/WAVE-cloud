@@ -175,7 +175,7 @@ export function PlanTierSection({
             <p className={settingsRowDescClass}>{t("cloudMarketplaceDesc")}</p>
           </div>
           <Button variant="outline" size="sm" className="shrink-0" asChild>
-            <a href="https://roboflow.com/sales" target="_blank" rel="noopener noreferrer">
+            <a href="/contact-sales" target="_blank" rel="noopener noreferrer">
               {t("contactSales")}
             </a>
           </Button>

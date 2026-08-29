@@ -24,6 +24,8 @@
 | AppGallery 审核后端 | [release/production-backend-readiness.md](release/production-backend-readiness.md)、[release/account-deletion-operations.md](release/account-deletion-operations.md) |
 | CCE / SWR 测试环境接手 | [cce-swr-deploy-guide.md](cce-swr-deploy-guide.md) |
 | 其他产品能力 | [marketplace-community.md](marketplace-community.md)、[tenant-tiers.md](tenant-tiers.md) |
+| 工程档案 | [project-description.md](project-description.md)（项目完整描述）、[built-from-scratch.md](built-from-scratch.md)（从零构建全记录与重建手册） |
+| 重建套件 | [`repo-rebuild-prompts/`](../repo-rebuild-prompts/README.md)（按核心部件拆分的从零重建 Prompt，含验收标准） |
 | 工程证据 | [ascend-310-vision-8-models.md](ascend-310-vision-8-models.md)、[workflows-block-source-index.md](workflows-block-source-index.md)、[members.md](members.md) |
 
 ## 状态口径

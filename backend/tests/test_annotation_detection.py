@@ -26,7 +26,7 @@ def test_normalize_stem_basic() -> None:
     assert _normalize_stem("image.txt") == "image"
 
 
-def test_normalize_stem_strips_roboflow_prefix() -> None:
+def test_normalize_stem_strips_external_prefix() -> None:
     assert _normalize_stem("rf_abc123_cat.jpg") == "cat"
     assert _normalize_stem("rf_short_x.jpg") == "rf_short_x"
 

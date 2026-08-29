@@ -293,7 +293,7 @@
     },
     "fieldHints": {
       "imageToInfer": "用于推理的输入图像。",
-      "roboflowModelId": "Roboflow 模型标识符。",
+      "waveModelId": "WAVE 模型标识符（兼容外部模型 ID 字段）。",
       "confidenceMode": "置信度阈值的确定方式。",
       "predictionsToFilter": "待过滤的预测结果。",
       "baseImageRender": "作为绘制底图的图像。",
