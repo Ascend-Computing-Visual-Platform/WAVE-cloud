@@ -109,7 +109,10 @@ def test_prepare_autodl_yolo_dataset_rejects_empty(db: Session) -> None:
         model={"name": "yolov11"},
     )
 
-    with pytest.raises(AutoDLProjectTrainingError, match="At least 2"):
+    with pytest.raises(
+        AutoDLProjectTrainingError,
+        match=r"Dataset contains 0 images but only 0 completed annotations.*At least 2",
+    ):
         prepare_autodl_yolo_dataset(db, 7, task_spec)
 
 

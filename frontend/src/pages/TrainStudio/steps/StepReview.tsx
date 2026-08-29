@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { computeChipLabel } from "../trainStudioState";
+import {
+  COMPUTE_MARKET_PROVIDER_LABELS,
+  computeChipLabel,
+} from "../trainStudioState";
 import { formatCny } from "../utils";
 import { artifactClass, EmptyLine, StepHeader } from "../ui";
 import { SavedConfigsPanel } from "../panels/SavedConfigsPanel";
@@ -32,6 +35,7 @@ function ReviewSection({
 export function StepReview({ store }: { store: TrainStudioStore }) {
   const {
     t,
+    form,
     busy,
     computeQuote,
     computeSession,
@@ -56,6 +60,33 @@ export function StepReview({ store }: { store: TrainStudioStore }) {
 
       <SavedConfigsPanel store={store} mode="save" />
 
+      <div className="rounded-md border border-[var(--outline-variant)] p-3 text-sm">
+        <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+          <span>{t("trainingMode")}</span>
+          <span className="text-foreground">
+            {form.executionMode === "local" ? t("localTraining") : t("cloudTraining")}
+          </span>
+          {form.executionMode === "local" ? (
+            <>
+              <span>{t("executionTarget")}</span>
+              <span className="text-foreground">{t("localGpuAgent")}</span>
+            </>
+          ) : (
+            <>
+              <span>{t("marketProvider")}</span>
+              <span className="text-foreground">
+                {COMPUTE_MARKET_PROVIDER_LABELS[form.marketProvider]}
+              </span>
+              <span>{t("computeChip")}</span>
+              <span className="text-foreground">
+                {computeChipLabel(form.marketProvider, form.computeChip)}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {form.executionMode === "cloud" ? (
       <ReviewSection title={t("computeQuotePanel")}>
         {computeQuote ? (
           <div className="flex flex-col gap-3 text-sm">
@@ -122,6 +153,7 @@ export function StepReview({ store }: { store: TrainStudioStore }) {
           <EmptyLine text={t("noComputeQuote")} />
         )}
       </ReviewSection>
+      ) : null}
 
       {computeSession ? (
         <ReviewSection title={t("computeSessionPanel")}>

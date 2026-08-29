@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.schemas.task_spec import TaskSpec
+from app.services.compute_providers.huawei_modelarts import (
+    normalize_modelarts_config_value,
+)
 from app.services.autodl_project_training import (
     AutoDLProjectTrainingError,
     prepare_autodl_training_dataset,
@@ -56,10 +59,10 @@ def prepare_modelarts_training(
     settings: Settings | None = None,
 ) -> PreparedModelArtsDataset:
     s = settings or get_settings()
-    data_bucket = (s.huawei_obs_data_bucket or "").strip()
+    data_bucket = normalize_modelarts_config_value(s.huawei_obs_data_bucket)
     if not data_bucket:
         raise ModelArtsProjectTrainingError("HUAWEI_OBS_DATA_BUCKET is required")
-    code_uri = (s.huawei_obs_code_uri or "").strip().rstrip("/")
+    code_uri = normalize_modelarts_config_value(s.huawei_obs_code_uri).rstrip("/")
     if not code_uri:
         raise ModelArtsProjectTrainingError("HUAWEI_OBS_CODE_URI is required")
 

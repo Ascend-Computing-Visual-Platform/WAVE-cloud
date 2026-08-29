@@ -6,6 +6,9 @@ const IMAGE_EXT = /\.(jpe?g|png|bmp|webp|avif|gif|tiff?|webp)$/i;
 /** 标注文件扩展名 */
 const ANNOTATION_EXT = /\.(txt|xml|json|jsonl|csv)$/i;
 
+export const DATASET_UPLOAD_ACCEPT =
+  "image/*,.jpg,.jpeg,.png,.bmp,.webp,.avif,.gif,.tif,.tiff,.txt,.xml,.json,.jsonl,.csv";
+
 /** 应排除的非标注文件名 */
 const EXCLUDE_FILE_NAMES = new Set([
   "package.json",

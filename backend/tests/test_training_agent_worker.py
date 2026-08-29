@@ -1,8 +1,96 @@
 from __future__ import annotations
 
+import json
+import sys
 from types import SimpleNamespace
 
-from app.tasks.training_agent_worker import TrainingAgentWorker
+from app.tasks.training_agent_worker import (
+    TrainingAgentWorker,
+    collect_local_training_capabilities,
+)
+
+
+def test_local_capability_probe_reports_gpu_cuda_and_packages(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.tasks.training_agent_worker.resolve_training_python",
+        lambda: __import__("pathlib").Path(sys.executable),
+    )
+    monkeypatch.setattr(
+        "app.tasks.training_agent_worker.shutil.which",
+        lambda name: "nvidia-smi" if name == "nvidia-smi" else None,
+    )
+
+    def fake_check_output(args, **_kwargs):
+        if "--query-gpu=name,memory.total,driver_version" in args:
+            return "NVIDIA RTX 4090, 24564, 560.01\n"
+        return json.dumps(
+            {
+                "packages": {
+                    "torch": True,
+                    "torchvision": True,
+                    "ultralytics": True,
+                    "PIL": True,
+                },
+                "cuda_available": True,
+                "cuda_version": "12.1",
+                "python_version": "3.11.9",
+            }
+        )
+
+    monkeypatch.setattr(
+        "app.tasks.training_agent_worker.subprocess.check_output",
+        fake_check_output,
+    )
+
+    capabilities = collect_local_training_capabilities()
+
+    assert capabilities["ready"] is True
+    assert capabilities["gpu_name"] == "NVIDIA RTX 4090"
+    assert capabilities["gpu_memory_mb"] == 24564
+    assert capabilities["cuda_available"] is True
+    assert capabilities["issues"] == []
+
+
+def test_local_capability_probe_reports_missing_packages_without_probe_failure(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.tasks.training_agent_worker.resolve_training_python",
+        lambda: __import__("pathlib").Path(sys.executable),
+    )
+    monkeypatch.setattr(
+        "app.tasks.training_agent_worker.shutil.which",
+        lambda name: "nvidia-smi" if name == "nvidia-smi" else None,
+    )
+
+    def fake_check_output(args, **_kwargs):
+        if "--query-gpu=name,memory.total,driver_version" in args:
+            return "NVIDIA RTX 4050, 6141, 610.62\n"
+        return json.dumps(
+            {
+                "packages": {
+                    "torch": False,
+                    "torchvision": False,
+                    "ultralytics": False,
+                    "PIL": True,
+                },
+                "cuda_available": False,
+                "cuda_version": None,
+                "python_version": "3.12.6",
+            }
+        )
+
+    monkeypatch.setattr(
+        "app.tasks.training_agent_worker.subprocess.check_output",
+        fake_check_output,
+    )
+
+    capabilities = collect_local_training_capabilities()
+
+    assert capabilities["ready"] is False
+    assert capabilities["issues"] == [
+        "训练环境缺少依赖: torch, torchvision, ultralytics"
+    ]
 
 
 def test_worker_uses_registered_agent_callback_routes() -> None:
@@ -58,6 +146,24 @@ def test_worker_sends_dedicated_heartbeat_while_busy() -> None:
             "runner_id": "gpu-b",
             "provider": "local_gpu_agent",
         },
+    }
+
+
+def test_worker_includes_capabilities_in_heartbeat_when_available() -> None:
+    worker = TrainingAgentWorker(runner_id="gpu-c")
+    worker._capabilities = {"ready": True, "gpu_name": "RTX 4090"}
+    captured: dict[str, object] = {}
+    worker._api_post = lambda path, body=None: captured.update(  # type: ignore[method-assign]
+        path=path,
+        body=body,
+    )
+
+    worker._send_heartbeat()
+
+    assert captured["body"] == {
+        "runner_id": "gpu-c",
+        "provider": "local_gpu_agent",
+        "capabilities": {"ready": True, "gpu_name": "RTX 4090"},
     }
 
 
