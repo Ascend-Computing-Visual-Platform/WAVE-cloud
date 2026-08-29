@@ -88,7 +88,7 @@ class Project(Base):
 
 
 class ProjectVersion(Base):
-    """项目数据集版本 — 对 Roboflow Generate 的版本快照。"""
+    """项目数据集版本快照。"""
 
     __tablename__ = "project_versions"
     __table_args__ = (

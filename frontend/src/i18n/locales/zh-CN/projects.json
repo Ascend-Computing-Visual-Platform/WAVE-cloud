@@ -310,7 +310,7 @@
     "labelWithTeamTitle": "与团队协作标注",
     "labelWithTeamDesc": "将标注工作分配给团队成员。",
     "outsourceTitle": "外包标注",
-    "outsourceDesc": "与 Roboflow 认证的专业标注员合作。",
+    "outsourceDesc": "与 WAVE 平台认证的专业标注员合作。",
     "trySam3": "试用 SAM3",
     "upgrade": "升级",
     "columnUnassigned": "未分配",
@@ -368,7 +368,7 @@
       "noLabelersFound": "未找到标注员",
       "inviteLabeler": "邀请标注员",
       "confirm": "重新分配任务",
-      "roboflowLabeling": "Roboflow 标注服务",
+      "waveLabeling": "WAVE 平台标注服务",
       "inviteComingSoon": "邀请标注员"
     },
     "instructionsSection": {

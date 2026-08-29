@@ -527,7 +527,7 @@ export function TrainingProgressSection({
   } | null>(null);
 
   const modelName = `${projectSlug}-${versionId.slice(0, 6)}-rfdetr-small-t1`;
-  const modelType = "Roboflow RF-DETR Object Detection (Small)";
+  const modelType = "WAVE RF-DETR Object Detection (Small)";
 
   async function handleCancel() {
     setCancelling(true);

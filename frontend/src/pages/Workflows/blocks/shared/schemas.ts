@@ -14,7 +14,7 @@ export const MODEL_INPUT_FIELDS: StepField[] = [
     name: "model_id",
     label: "Model",
     required: true,
-    hintKey: "blocks.fieldHints.roboflowModelId",
+    hintKey: "blocks.fieldHints.waveModelId",
   },
   {
     kind: "select",
