@@ -68,3 +68,5 @@ docs/reports/*.out
 deploy/appgallery/.env.runtime
 
 .commandcode/
+.venv/
+.venv.*/
