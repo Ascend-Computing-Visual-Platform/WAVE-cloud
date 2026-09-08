@@ -55,7 +55,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
 
 export const SHELL_NAV_BOTTOM_ITEMS: NavLinkConfig[] = [];
 
-/** 工作区设置（Roboflow Settings 下拉） */
+/** 工作区设置下拉 */
 export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
   labelKey: "workspaceSettings",
   icon: "fa-gear",

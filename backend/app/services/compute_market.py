@@ -200,7 +200,7 @@ _SKUS: tuple[ComputeSku, ...] = (
         "cn-north-4",
         "wave-modelarts-yolo-cuda",
         150,
-        1,
+        0,
         ("模拟华为云统一账号 SKU，真实规格需映射 ECS/ModelArts 资源池。",),
     ),
     ComputeSku(
@@ -216,7 +216,7 @@ _SKUS: tuple[ComputeSku, ...] = (
         "cn-north-4",
         "wave-modelarts-yolo-cuda",
         210,
-        1,
+        0,
         ("模拟华为云统一账号 SKU，真实规格需映射 ECS/ModelArts 资源池。",),
     ),
     ComputeSku(
@@ -258,7 +258,7 @@ _SKUS: tuple[ComputeSku, ...] = (
         "huawei-modelarts-v100",
         "huawei_cloud",
         "华为云",
-        "RTX 3090",
+        "V100",
         32,
         8,
         64,
@@ -274,7 +274,7 @@ _SKUS: tuple[ComputeSku, ...] = (
         "huawei-modelarts-a100",
         "huawei_cloud",
         "华为云",
-        "RTX 5090",
+        "A100",
         40,
         12,
         96,
@@ -373,15 +373,17 @@ _SKUS: tuple[ComputeSku, ...] = (
 
 _PROVIDER_PRIORITY = {"autodl": 0, "huawei_cloud": 1, "aliyun_cloud": 2}
 _CHIP_PRIORITY = {
-    "RTX 3080": 0,
-    "RTX 4080": 1,
-    "RTX 3090": 2,
-    "RTX 4090": 3,
-    "RTX 4090D": 4,
-    "RTX 5090": 5,
-    "H800": 6,
-    "RTX PRO 6000": 7,
-    "RTX 5090D": 8,
+    "V100": 0,
+    "A100": 1,
+    "RTX 3080": 2,
+    "RTX 4080": 3,
+    "RTX 3090": 4,
+    "RTX 4090": 5,
+    "RTX 4090D": 6,
+    "RTX 5090": 7,
+    "H800": 8,
+    "RTX PRO 6000": 9,
+    "RTX 5090D": 10,
 }
 
 
@@ -405,6 +407,7 @@ def quote_compute(
     available_balance_cents: int | None = None,
     real_autodl_balance: bool = False,
     real_balance_provider: str | None = None,
+    available_sku_ids: set[str] | None = None,
 ) -> ComputeQuoteOut:
     runtime_plan = estimate_runtime_plan(task_spec)
     hours = float(max_hours or task_spec.compute.max_hours or 1.0)
@@ -424,7 +427,9 @@ def quote_compute(
     eligible = [
         sku
         for sku in matching
-        if sku.available_count > 0 and sku.gpu_memory_gb >= runtime_plan.min_vram_gb
+        if sku.available_count > 0
+        and (available_sku_ids is None or sku.id in available_sku_ids)
+        and sku.gpu_memory_gb >= runtime_plan.min_vram_gb
     ]
     selected = _sort_skus(eligible)[0] if eligible else None
 
@@ -432,6 +437,7 @@ def quote_compute(
         sku
         for sku in _sort_skus(_SKUS)
         if sku.available_count > 0
+        and (available_sku_ids is None or sku.id in available_sku_ids)
         and sku.gpu_memory_gb >= runtime_plan.min_vram_gb
         and (selected is None or sku.id != selected.id)
     ][:5]

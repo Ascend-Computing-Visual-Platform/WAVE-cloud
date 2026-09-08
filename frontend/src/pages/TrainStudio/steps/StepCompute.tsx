@@ -1,4 +1,14 @@
-import { ExternalLink, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  CircleHelp,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  RefreshCw,
+  Terminal,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -8,12 +18,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { IS_WAVE_CLIENT } from "@/brand";
 import { cn } from "@/lib/utils";
 import type {
   ComputeChip,
   ComputeMarketProvider,
-  ComputeProviderName,
 } from "@/types/taskSpec";
 import {
   AUTODL_IMAGE_ENVIRONMENTS,
@@ -21,21 +31,51 @@ import {
   COMPUTE_MARKET_PROVIDER_LABELS,
   COMPUTE_MARKET_PROVIDERS,
   computeChipLabel,
-  PROVIDERS,
-  PROVIDER_LABELS,
 } from "../trainStudioState";
 import { StepField, StepHeader } from "../ui";
 import { formatMilliCny } from "../utils";
 import type { TrainStudioStore } from "../useTrainStudio";
+
+function LocalCheckRow({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: boolean | null;
+  detail?: string;
+}) {
+  const Icon = value === true ? CheckCircle2 : value === false ? CircleAlert : CircleHelp;
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <Icon
+        className={cn(
+          "mt-0.5 size-4 shrink-0",
+          value === true
+            ? "text-green-600 dark:text-green-400"
+            : value === false
+              ? "text-destructive"
+              : "text-muted-foreground",
+        )}
+        aria-hidden
+      />
+      <div className="min-w-0">
+        <div className="text-sm text-foreground">{label}</div>
+        {detail ? <div className="break-words text-xs text-muted-foreground">{detail}</div> : null}
+      </div>
+    </div>
+  );
+}
 
 export function StepCompute({ store }: { store: TrainStudioStore }) {
   const {
     t,
     form,
     update,
+    setTrainingExecutionMode,
     computeSkus,
     trainingAgentStatus,
-    sshStatus,
+    refreshTrainingAgentStatus,
     busy,
     huaweiWallet,
     huaweiWalletError,
@@ -50,35 +90,165 @@ export function StepCompute({ store }: { store: TrainStudioStore }) {
     saveHuaweiCredentials,
     deleteHuaweiCredentials,
   } = store;
+  const selectedComputeSku = computeSkus.find(
+    (item) =>
+      item.provider === form.marketProvider && item.chip === form.computeChip,
+  );
+  const localCapabilities = trainingAgentStatus?.capabilities ?? null;
+  const isWindows =
+    typeof navigator !== "undefined" && navigator.userAgent.toLowerCase().includes("windows");
+  const localCheckCommand = isWindows
+    ? ".\\backend\\.venv\\Scripts\\python.exe backend\\scripts\\run_training_agent.py --check"
+    : "backend/.venv/bin/python backend/scripts/run_training_agent.py --check";
+  const localStartCommand = isWindows
+    ? ".\\backend\\.venv\\Scripts\\python.exe backend\\scripts\\run_training_agent.py"
+    : "backend/.venv/bin/python backend/scripts/run_training_agent.py";
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <StepHeader title={t("computeAndExport")} />
 
-      {IS_WAVE_CLIENT ? (
-        <div className="rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
-          <div className="font-semibold text-foreground">
-            <i className="fa-solid fa-shield-halved mr-2 text-primary" aria-hidden />
-            WAVE Client 本机算力
+      <StepField label={t("trainingMode")}>
+        <SegmentedControl
+          value={form.executionMode}
+          onChange={setTrainingExecutionMode}
+          items={[
+            {
+              value: "local",
+              label: t("localTraining"),
+              ariaLabel: t("localTraining"),
+            },
+            {
+              value: "cloud",
+              label: t("cloudTraining"),
+              ariaLabel: t("cloudTraining"),
+              disabled: IS_WAVE_CLIENT,
+            },
+          ]}
+        />
+      </StepField>
+
+      {IS_WAVE_CLIENT || form.executionMode === "local" ? (
+        <div className="rounded-md border border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="font-semibold text-foreground">
+                <i className="fa-solid fa-microchip mr-2 text-primary" aria-hidden />
+                {t("localTraining")}
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("localTrainingDescription")}
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              type="button"
+              onClick={() => void refreshTrainingAgentStatus()}
+              disabled={busy === "refresh-training-agent"}
+            >
+              <RefreshCw
+                className={cn("size-4", busy === "refresh-training-agent" && "animate-spin")}
+              />
+              {t("refreshLocalAgent")}
+            </Button>
           </div>
-          <p className="mt-2 text-muted-foreground">
-            训练、推理和测试仅在本机执行，不提供云算力入口，数据与模型保存在本地目录。
-          </p>
-          <div
-            className={cn(
-              "mt-3 text-xs",
-              trainingAgentStatus?.online
-                ? "text-green-600 dark:text-green-400"
-                : "text-destructive",
-            )}
-          >
-            {trainingAgentStatus?.online
-              ? `${t("localAgentReady")}${trainingAgentStatus.runner_id ? ` · ${trainingAgentStatus.runner_id}` : ""}`
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <LocalCheckRow
+              label={t("localAgentAuthCheck")}
+              value={trainingAgentStatus ? trainingAgentStatus.configured : null}
+            />
+            <LocalCheckRow
+              label={t("localAgentConnectionCheck")}
+              value={trainingAgentStatus ? trainingAgentStatus.online : null}
+              detail={
+                trainingAgentStatus?.runner_id
+                  ? `${trainingAgentStatus.runner_id} · ${t("lastHeartbeat", { seconds: trainingAgentStatus.age_seconds ?? 0 })}`
+                  : undefined
+              }
+            />
+            <LocalCheckRow
+              label={t("localPythonCheck")}
+              value={localCapabilities ? localCapabilities.training_python_ready : null}
+              detail={
+                localCapabilities
+                  ? `${localCapabilities.python_executable} · Python ${localCapabilities.python_version}`
+                  : t("waitingForAgentReport")
+              }
+            />
+            <LocalCheckRow
+              label={t("localGpuCheck")}
+              value={localCapabilities ? localCapabilities.gpu_available : null}
+              detail={
+                localCapabilities?.gpu_name
+                  ? `${localCapabilities.gpu_name} · ${Math.round((localCapabilities.gpu_memory_mb ?? 0) / 1024)} GB · Driver ${localCapabilities.driver_version ?? "--"}`
+                  : t("waitingForAgentReport")
+              }
+            />
+            <LocalCheckRow
+              label={t("localCudaCheck")}
+              value={localCapabilities ? localCapabilities.cuda_available : null}
+              detail={localCapabilities?.cuda_version ? `CUDA ${localCapabilities.cuda_version}` : undefined}
+            />
+          </div>
+
+          {localCapabilities?.issues.length ? (
+            <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2">
+              <div className="text-sm font-medium text-destructive">{t("localAgentIssues")}</div>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-destructive">
+                {localCapabilities.issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <details className="mt-4 border-t border-[var(--outline-variant)] pt-3">
+            <summary className="cursor-pointer text-sm font-medium text-primary">
+              {t("localAgentSetup")}
+            </summary>
+            <div className="mt-3 space-y-3 text-sm text-muted-foreground">
+              <p>{t("localAgentSetupEnvironment")}</p>
+              {[
+                { label: t("localAgentSelfCheck"), command: localCheckCommand },
+                { label: t("localAgentStart"), command: localStartCommand },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="mb-1 flex items-center gap-2 text-xs font-medium text-foreground">
+                    <Terminal className="size-4" />
+                    {item.label}
+                  </div>
+                  <div className="flex min-w-0 items-center gap-2 rounded-md bg-[var(--surface-container-high)] p-2">
+                    <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-xs">
+                      {item.command}
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      type="button"
+                      title={t("copyCommand")}
+                      onClick={() => void navigator.clipboard.writeText(item.command)}
+                    >
+                      <Copy className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+
+          <div className="mt-3 text-xs text-muted-foreground">
+            {trainingAgentStatus?.online && localCapabilities?.ready !== false
+              ? t("localAgentReady")
               : t("localAgentOffline")}
           </div>
         </div>
       ) : (
         <>
+          <div className="rounded-md border border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">
+            {t("cloudTrainingDescription")}
+          </div>
           <StepField label={t("marketProvider")}>
             <M3Select
               className="w-full"
@@ -89,6 +259,11 @@ export function StepCompute({ store }: { store: TrainStudioStore }) {
                 label: COMPUTE_MARKET_PROVIDER_LABELS[provider],
               }))}
             />
+            {selectedComputeSku?.available_count === 0 ? (
+              <div className="mt-1 text-xs text-destructive">
+                {selectedComputeSku.notes.at(-1)}
+              </div>
+            ) : null}
           </StepField>
 
           {form.marketProvider === "huawei_cloud" ? (
@@ -195,45 +370,6 @@ export function StepCompute({ store }: { store: TrainStudioStore }) {
               placeholder="image-xxxxxxxxxx"
               value={form.customRuntimeImageId}
               onChange={(event) => update({ customRuntimeImageId: event.target.value })}
-            />
-          </StepField>
-
-          <StepField label={t("provider")}>
-            <M3Select
-              className="w-full"
-              value={form.provider}
-              onValueChange={(v) => update({ provider: v as ComputeProviderName })}
-              options={PROVIDERS.map((provider) => ({
-                value: provider,
-                label: PROVIDER_LABELS[provider],
-              }))}
-            />
-            {form.provider === "local_gpu_agent" ? (
-              <div
-                className={cn(
-                  "mt-1 text-xs",
-                  trainingAgentStatus?.online
-                    ? "text-green-600 dark:text-green-400"
-                    : "text-destructive",
-                )}
-              >
-                {trainingAgentStatus?.online
-                  ? `${t("localAgentReady")}${trainingAgentStatus.runner_id ? ` · ${trainingAgentStatus.runner_id}` : ""}`
-                  : t("localAgentOffline")}
-                {sshStatus ? (
-                  <span className="ml-2 text-muted-foreground">
-                    {sshStatus.ssh?.connected ? "SSH 已连接" : "SSH 未连接"}
-                    {sshStatus.docker?.available ? " · Docker 可用" : " · Docker 不可用"}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-          </StepField>
-
-          <StepField label={t("profileId")}>
-            <Input
-              value={form.profileId}
-              onChange={(event) => update({ profileId: event.target.value })}
             />
           </StepField>
 

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-/** Roboflow Agent 对话上下文用量环（视觉占位，后续可接真实 token 统计） */
+/** WAVE Agent 对话上下文用量环（视觉占位，后续可接真实 token 统计） */
 export function ConversationContextRing({
   percent,
   className,

@@ -10,7 +10,7 @@ from app.models._base import _uuid
 
 
 class SavedWorkflow(Base):
-    """Roboflow 式工作流持久化（按 slug/id 加载）。"""
+    """工作流持久化（按 slug/id 加载）。"""
 
     __tablename__ = "saved_workflows"
 

@@ -40,7 +40,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-/** Agent 助手/推理区 Markdown（无气泡，与 Roboflow Solutions 一致） */
+/** Agent 助手/推理区 Markdown（无气泡布局） */
 export function AgentMarkdown({
   children,
   tone = "body",
