@@ -4,10 +4,10 @@
 
 ## 重新生成
 
-使用带后端依赖的 Python：
+使用已安装后端依赖的 Python 环境：
 
 ```powershell
-& 'C:\Users\ASUS\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' tools/prepare_demo_cases.py --report demo_cases/readiness-report.md
+python tools/prepare_demo_cases.py --report demo_cases/readiness-report.md
 ```
 
 单案扫描和无扫描汇总：

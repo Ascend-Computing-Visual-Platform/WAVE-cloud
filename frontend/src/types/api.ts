@@ -89,8 +89,10 @@ export type AnnotationPayload = {
   }>;
   polygons?: Array<{
     id: string;
-    label: string;
-    points: number[];
+    label?: string;
+    polygonlabels?: string[];
+    closed?: boolean;
+    points: number[] | Array<[number, number]>;
   }>;
 };
 

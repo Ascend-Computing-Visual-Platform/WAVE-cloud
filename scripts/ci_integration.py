@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTEST_BASE_TEMP = ROOT / "backend" / ".pytest-tmp-codex" / "ci-integration"
+PYTEST_BASE_TEMP = ROOT / "backend" / ".pytest-tmp-wave" / "ci-integration"
 
 
 def _backend_python() -> str:

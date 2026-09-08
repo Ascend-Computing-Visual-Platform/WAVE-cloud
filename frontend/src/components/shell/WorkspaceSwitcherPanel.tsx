@@ -49,10 +49,6 @@ export function WorkspaceSwitcherPanel({
             <span className={workspaceSwitcherTitleClass(selected)}>{w.name}</span>
             <span className={workspaceSwitcherMetaClass}>
               <span className="inline-flex items-center gap-1">
-                <i className="far fa-globe text-[0.7rem] opacity-80" aria-hidden />
-                {w.plan}
-              </span>
-              <span className="inline-flex items-center gap-1">
                 <i className="far fa-users text-[0.7rem] opacity-80" aria-hidden />
                 {workspaceMemberLabel(w.member_count)}
               </span>

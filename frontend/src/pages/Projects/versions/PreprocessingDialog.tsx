@@ -59,7 +59,6 @@ export function PreprocessingDialog({
   const usedTypes = new Set(localSteps.map((s) => s.type));
 
   function handleCardClick(config: PreprocessingStepConfig) {
-    if (config.locked) return;
     setPreviewType(config.type);
   }
 
@@ -144,7 +143,7 @@ export function PreprocessingDialog({
                     key={config.type}
                     label={config.label}
                     icon={config.icon}
-                    locked={config.locked}
+                    locked={false}
                     isUsed={usedTypes.has(config.type)}
                     onClick={() => handleCardClick(config)}
                   />
@@ -304,7 +303,7 @@ function PreprocessingPreviewView({
           {/* 右侧：描述 + 设置 */}
           <div className="flex flex-1 flex-col gap-3">
             <p className="text-sm leading-relaxed text-muted-foreground">
-              {config.description}
+              {config.description.replace("需升级至专业版后可用。", "当前版本可直接使用。")}
             </p>
 
             {config.params && config.params.length > 0 && (

@@ -25,12 +25,12 @@ docker compose -f deploy/huawei-cloud/docker-compose.yml up -d --build
 
 ## GitHub 生产登录
 
-假设正式域名为 `https://wave.example.com`：
+正式域名为 `https://wave-acvp-cloud.site`：
 
-- OAuth App Homepage URL：`https://wave.example.com`
-- Authorization callback URL：`https://wave.example.com/api/v1/auth/oauth/github/callback`
-- `OAUTH_WEB_CALLBACK_URI=https://wave.example.com/auth/callback`
-- `CORS_ORIGINS=["https://wave.example.com"]`
+- OAuth App Homepage URL：`https://wave-acvp-cloud.site`
+- Authorization callback URL：`https://wave-acvp-cloud.site/api/v1/auth/oauth/github/callback`
+- `OAUTH_WEB_CALLBACK_URI=https://wave-acvp-cloud.site/auth/callback`
+- `CORS_ORIGINS=["https://wave-acvp-cloud.site","https://www.wave-acvp-cloud.site"]`
 
 生产 OAuth App 建议归属 `Ascend-Computing-Visual-Platform` 组织。Client Secret 只写入 `.env.runtime` 或华为云秘密管理服务，不进入 Git、镜像、日志或前端变量。
 

@@ -35,7 +35,7 @@ def test_upgrade_workspace_to_business(
     assert body["config"]["copilot_llm_provider"] == "local"
 
 
-def test_business_config_requires_tier(
+def test_standard_workspace_can_update_tier_config(
     client: TestClient, auth_headers: dict[str, str]
 ) -> None:
     listed = client.get("/api/workspaces/", headers=auth_headers)
@@ -52,8 +52,8 @@ def test_business_config_requires_tier(
         headers=auth_headers,
         json={"audit_log_enabled": True},
     )
-    assert res.status_code == 402
-    assert res.json()["code"] == "TIER_REQUIRED"
+    assert res.status_code == 200
+    assert res.json()["data"]["config"]["audit_log_enabled"] is True
 
 
 def test_downgrade_blocked_by_byok(

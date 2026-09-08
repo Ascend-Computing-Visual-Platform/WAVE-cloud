@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { autoAnnotateImages } from "@/api/datasets";
 import { Button } from "@/components/ui/button";
 import { EmptyStateHero } from "@/components/ui/empty-state";
+import type { LabelStudioPolygonResult } from "@/lib/previewAnnotations";
 import { cn } from "@/lib/utils";
 import { BatchImagePreviewLightbox } from "./BatchImagePreviewLightbox";
 import { BatchTeamAssignmentPanel } from "./BatchTeamAssignmentPanel";
@@ -13,6 +15,7 @@ import {
   getProjectBatch,
   removeImageFromBatch,
   renameBatchDisplayName,
+  saveDraftImageAnnotations,
 } from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
 import { pe } from "../shared/projectM3Classes";
@@ -76,6 +79,7 @@ export function BatchDetailView({
   const [labelMode, setLabelMode] = useState<"auto" | "self" | "team" | "outsource">("auto");
   const [previewImageId, setPreviewImageId] = useState<string | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [autoLabeling, setAutoLabeling] = useState(false);
 
   const previewImage = previewImageId ? images.find((img) => img.id === previewImageId) : null;
 
@@ -83,6 +87,53 @@ export function BatchDetailView({
     if (removeImageFromBatch(projectSlug, batchId, imageId)) {
       toast.success(t("annotateBoard.imageRemoved"));
       setPreviewImageId((current) => (current === imageId ? null : current));
+    }
+  }
+
+  async function handleAutoLabel() {
+    if (autoLabeling || images.length === 0) return;
+    setAutoLabeling(true);
+    setLabelMode("auto");
+    try {
+      const result = await autoAnnotateImages(
+        projectSlug,
+        images.map((image) => image.id),
+        { confidence: 0.2, iou: 0.45 },
+      );
+      let detectionCount = 0;
+      for (const image of result.images) {
+        const polygons: LabelStudioPolygonResult[] = image.detections.map((detection, index) => ({
+          original_width: image.width,
+          original_height: image.height,
+          image_rotation: 0,
+          value: {
+            points: [
+              [(detection.x1 / image.width) * 100, (detection.y1 / image.height) * 100],
+              [(detection.x2 / image.width) * 100, (detection.y1 / image.height) * 100],
+              [(detection.x2 / image.width) * 100, (detection.y2 / image.height) * 100],
+              [(detection.x1 / image.width) * 100, (detection.y2 / image.height) * 100],
+            ],
+            closed: true,
+            polygonlabels: [detection.label || "drone"],
+          },
+          id: `ai-${image.image_id}-${index}`,
+          from_name: "label",
+          to_name: "image",
+          type: "polygonlabels",
+          origin: "manual",
+        }));
+        detectionCount += polygons.length;
+        saveDraftImageAnnotations(projectSlug, image.image_id, polygons);
+      }
+      toast.success(
+        `AI 预标注完成：${result.images.length} 张图片检测到 ${detectionCount} 个目标，已进入人工复核。`,
+      );
+      setLabelMode("self");
+      onLabelMyself(batchId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "AI 预标注失败");
+    } finally {
+      setAutoLabeling(false);
     }
   }
 
@@ -226,19 +277,18 @@ export function BatchDetailView({
                   title={t("annotateBoard.autoLabelTitle")}
                   description={t("annotateBoard.autoLabelDesc")}
                   selected={labelMode === "auto"}
-                  onClick={() => {
-                    setLabelMode("auto");
-                    toast.info(`${t("annotateBoard.autoLabelTitle")} - 功能开发中`);
-                  }}
+                  onClick={() => { void handleAutoLabel(); }}
                   trailing={
-                    <span className="m3-label-option-trailing-icon" aria-hidden>
-                      <i className="far fa-coins text-xs" />
-                    </span>
+                    autoLabeling ? (
+                      <span className="m3-label-option-trailing-icon" aria-hidden>
+                        <i className="far fa-spinner-third animate-spin text-xs" />
+                      </span>
+                    ) : null
                   }
                   badge={
                     <span className="m3-assist-chip">
-                      <i className="fas fa-wand-magic text-xs" aria-hidden />
-                      <span>{t("annotateBoard.trySam3")}</span>
+                      <i className="fas fa-wand-magic-sparkles text-xs" aria-hidden />
+                      <span>{autoLabeling ? "SDD-YOLO 正在预标注…" : "SDD-YOLO · 人工复核"}</span>
                     </span>
                   }
                 />
@@ -271,12 +321,6 @@ export function BatchDetailView({
                     setLabelMode("outsource");
                     toast.info(`${t("annotateBoard.outsourceTitle")} - 功能开发中`);
                   }}
-                  trailing={
-                    <span className="m3-label-option-trailing-icon m3-label-option-trailing-icon--muted" aria-hidden>
-                      <i className="fas fa-lock text-[9px]" />
-                      <span className="text-[10px] font-medium">{t("annotateBoard.upgrade")}</span>
-                    </span>
-                  }
                 />
               </div>
             </>

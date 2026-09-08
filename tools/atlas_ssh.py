@@ -8,7 +8,7 @@ import paramiko
 def connect(timeout: int = 60) -> paramiko.SSHClient:
     host = os.environ.get("ATLAS_HOST", "192.168.0.2")
     password = os.environ.get("ATLAS_PWD")
-    default_key = os.path.join(tempfile.gettempdir(), "wave-atlas-codex", "id_ed25519")
+    default_key = os.path.join(tempfile.gettempdir(), "wave-atlas-runtime", "id_ed25519")
     key_path = os.environ.get("ATLAS_KEY") or (default_key if os.path.exists(default_key) else None)
     user = os.environ.get("ATLAS_USER") or ("HwHiAiUser" if key_path else "root")
 

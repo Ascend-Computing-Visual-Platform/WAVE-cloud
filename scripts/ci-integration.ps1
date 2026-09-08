@@ -6,7 +6,7 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $CiTmpRoot = if ($env:WAVE_CI_TMP_ROOT) {
     $env:WAVE_CI_TMP_ROOT
 } else {
-    Join-Path $RepoRoot ".pytest-tmp-codex\ci-temp"
+    Join-Path $RepoRoot ".pytest-tmp-wave\ci-temp"
 }
 New-Item -ItemType Directory -Force -Path $CiTmpRoot | Out-Null
 $env:TMPDIR = $CiTmpRoot

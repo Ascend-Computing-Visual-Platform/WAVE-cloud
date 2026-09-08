@@ -5,7 +5,6 @@ import { IS_WAVE_CLIENT } from "@/brand";
 import { PageTransition } from "@/components/ui/motion";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { ShellNav } from "@/components/shell/ShellNav";
-import { UpgradePromptDialog } from "@/components/shell/UpgradePromptDialog";
 
 function layoutMode(
   pathname: string,
@@ -117,7 +116,6 @@ export function AppLayout() {
           </footer>
         ) : null}
       </div>
-      <UpgradePromptDialog />
     </div>
   );
 }
