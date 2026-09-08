@@ -74,7 +74,7 @@ README.md
 *.swp
 .DS_Store
 .codewhale
-.codex
+.wave-dev-tmp
 .agents
 
 # ---- 其他 ----

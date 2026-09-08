@@ -1,6 +1,6 @@
 # WAVE Agent 界面 Design QA
 
-- source visual truth: `C:\Users\ASUS\AppData\Local\Temp\codex-clipboard-870d82c1-d55b-49fd-b7de-d2bce634c84c.png`
+- source visual truth: 外部设计参考图（未纳入仓库；比较参数记录如下）
 - implementation screenshot: `D:\GitHub\WAVE-cloud\output\playwright\wave-agent-workflow-split-2048x1228-v2.png`
 - viewport: Microsoft Edge, 2048 × 1228 CSS px, device scale factor 1
 - source pixels: 2048 × 1228；包含约 122 px 浏览器外壳

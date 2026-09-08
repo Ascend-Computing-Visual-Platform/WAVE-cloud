@@ -19,17 +19,17 @@ from app.services.workspace_tier import STANDARD_TIER, BUSINESS_TIER
 
 # Per-tier credit limits
 TIER_LIMITS: dict[str, int] = {
-    STANDARD_TIER: 15,
+    STANDARD_TIER: 100,
     BUSINESS_TIER: 100,
 }
 
 # Per-tier sub-limits
 TIER_SUB_LIMITS: dict[str, dict[str, int]] = {
     STANDARD_TIER: {
-        "inference_sessions": 10,
-        "training_jobs": 5,
-        "deploy_sessions": 3,
-        "storage_datasets": 10,
+        "inference_sessions": 50,
+        "training_jobs": 30,
+        "deploy_sessions": 20,
+        "storage_datasets": 50,
     },
     BUSINESS_TIER: {
         "inference_sessions": 50,
@@ -46,9 +46,7 @@ class QuotaExceededError(Exception):
         self.used = used
         self.limit = limit
         self.upgrade_url = upgrade_url
-        super().__init__(
-            f"{resource} quota exceeded: {used}/{limit}. Upgrade: {upgrade_url}"
-        )
+        super().__init__(f"{resource} quota exceeded: {used}/{limit}")
 
 
 @dataclass
@@ -130,7 +128,7 @@ class QuotaEnforcer:
                 resource="total_credits",
                 used=used,
                 limit=limit,
-                upgrade_url=f"/workspace-settings/plan?upgrade=business&workspace={workspace.slug}",
+                upgrade_url="",
             )
         return result
 
@@ -227,7 +225,7 @@ class QuotaEnforcer:
                 resource=resource,
                 used=used,
                 limit=limit,
-                upgrade_url=f"/workspace-settings/plan?upgrade=business&workspace={workspace.slug}",
+                upgrade_url="",
             )
         return result
 

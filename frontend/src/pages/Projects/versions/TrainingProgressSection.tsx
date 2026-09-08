@@ -434,41 +434,6 @@ function GraphsSection({
 }
 
 /* ------------------------------------------------------------------ */
-/*  Evaluation upgrade banner (succeeded state)                        */
-/* ------------------------------------------------------------------ */
-
-function EvaluationUpgradeBanner({ t }: { t: (key: string) => string }) {
-  return (
-    <div className="rounded-b-lg flex flex-col items-start justify-center gap-4 border border-[var(--warning-banner-border)] bg-[var(--warning-banner-bg)] p-6">
-      <div className="flex w-full flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-row items-center gap-3">
-          <div className="self-center flex items-center justify-center">
-            <div className="chip square yellow cursor-pointer interactive">
-              <i className="fas fa-lock" />
-            </div>
-          </div>
-          <h4 className="text-lg font-medium text-[var(--warning-banner-strong-fg)]">
-            {t("versionDetail.training.evaluationTitle")}
-          </h4>
-        </div>
-        <div className="flex flex-row flex-wrap items-center gap-2 lg:flex-nowrap">
-          <div className="chip text yellow text-xs">{t("versionDetail.training.metricsExplorer")}</div>
-          <div className="chip text yellow text-xs">{t("versionDetail.training.improvementRecommendations")}</div>
-          <div className="chip text yellow text-xs">{t("versionDetail.training.confusionMatrix")}</div>
-          <div className="chip text yellow text-xs">{t("versionDetail.training.moreFeatures")}</div>
-        </div>
-      </div>
-      <p className="py-1 text-left text-sm text-[var(--warning-banner-fg)]">
-        {t("versionDetail.training.evaluationDesc")}
-      </p>
-      <Button type="button" className="relative w-full">
-        {t("versionDetail.training.evaluationUpgrade")}
-      </Button>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -701,8 +666,6 @@ export function TrainingProgressSection({
             <GraphsSection metrics={metrics} liveLossHistory={liveLossHistory} isRunning={isRunning} t={t} />
           </div>
 
-          {/* Evaluation upgrade banner (succeeded only) */}
-          {isSucceeded && <EvaluationUpgradeBanner t={t} />}
         </div>
 
         {isFailed && (

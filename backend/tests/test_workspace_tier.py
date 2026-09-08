@@ -9,7 +9,6 @@ from app.db_models import WorkspaceTierConfig
 from app.services.tier_errors import (
     FeatureNotEnabledError,
     TierDowngradeBlockedError,
-    TierRequiredError,
 )
 from app.services.workspace_tier import (
     TierGateway,
@@ -39,8 +38,7 @@ def test_tier_gateway_require_tier(db: Session) -> None:
     db.flush()
     ensure_tier_config(db, ws)
     gw = TierGateway()
-    with pytest.raises(TierRequiredError):
-        gw.require_tier(ws, "business")
+    gw.require_tier(ws, "business")
 
 
 def test_tier_gateway_llm_confidential(db: Session) -> None:
@@ -55,8 +53,9 @@ def test_tier_gateway_llm_confidential(db: Session) -> None:
     db.flush()
     ensure_tier_config(db, ws)
     gw = TierGateway()
-    with pytest.raises(TierRequiredError):
-        gw.get_llm_policy(ws, "confidential")
+    policy = gw.get_llm_policy(ws, "confidential")
+    assert policy.provider == "local"
+    assert policy.allow_external is False
 
 
 def test_tier_gateway_feature(db: Session) -> None:

@@ -269,15 +269,17 @@ class Settings(BaseSettings):
     # externally reachable HTTPS origin and exact allowed host patterns.
     vela_enabled: bool = True
     vela_public_base_url: str = "http://localhost:5000"
-    vela_llm_provider: str = "openai_compatible"
+    vela_llm_provider: str = "deepseek"
     # Provider-specific credentials. DeepSeek/Pangu must never inherit an
     # OpenAI-compatible key.
     vela_deepseek_base_url: str = "https://api.deepseek.com"
     vela_deepseek_api_key: str | None = None
     vela_deepseek_model: str = "deepseek-v4-flash"
+    vela_pangu_base_url: str = "https://api.modelarts-maas.com/v2"
+    # Legacy full endpoint override. Prefer VELA_PANGU_BASE_URL for MaaS V2.
     vela_pangu_endpoint: str | None = None
     vela_pangu_api_key: str | None = None
-    vela_pangu_model: str | None = None
+    vela_pangu_model: str = "openpangu-2.0-flash"
     vela_pangu_auth_header: str = "Authorization"
     vela_pangu_auth_scheme: str = "Bearer"
     vela_openai_compatible_base_url: str | None = None

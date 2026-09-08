@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getWorkspaceUsage } from "@/api/workspaces";
 import type { WorkspaceUsage } from "@/api/workspaces";
 import { getActiveWorkspaceId } from "@/components/shell/workspaceActiveStorage";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
@@ -124,13 +122,6 @@ export function WorkspaceUsageTab() {
               </TableBody>
             </Table>
           </TableContainer>
-
-          <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5" asChild>
-            <Link to="/workspace-settings/plan">
-              <i className="far fa-credit-card" aria-hidden />
-              {t("usageManagePlan")}
-            </Link>
-          </Button>
         </div>
       </div>
     </div>

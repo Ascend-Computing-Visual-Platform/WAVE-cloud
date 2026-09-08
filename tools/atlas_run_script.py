@@ -12,7 +12,7 @@ def main() -> int:
         return 2
 
     local_script = sys.argv[1]
-    remote_script = posixpath.join("/tmp", f"atlas_codex_{int(time.time())}.sh")
+    remote_script = posixpath.join("/tmp", f"atlas_wave_{int(time.time())}.sh")
 
     client = connect(timeout=60)
     try:

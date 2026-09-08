@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import io
 import json
 import logging
+import zipfile
+from pathlib import Path
 from typing import Annotated, Any
+import xml.etree.ElementTree as ET
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -23,6 +28,7 @@ from app.services.permission_resolver import perm_at_least, resolve_project_perm
 from app.services import obs as obs_service
 from app.services.user_storage import UserStorage
 from app.services.annotation_detection import detect_annotations_batch
+from app.services.auto_annotation import AutoAnnotationError, predict_image
 from app.services.dataset_browse import browse_dataset_images
 from app.services.dataset_bulk import fetch_images_by_ids
 from app.storage_local import (
@@ -144,6 +150,12 @@ class AnnotationPayload(BaseModel):
 
 class AnnotationStatusPayload(BaseModel):
     image_ids: list[str]
+
+
+class AutoAnnotationPayload(BaseModel):
+    image_ids: list[str]
+    confidence: float = 0.25
+    iou: float = 0.45
 
 
 class ImageAnnotationsQuery(BaseModel):
@@ -545,7 +557,7 @@ def export_annotations(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
     export_format: str = Query("json", alias="format"),
-) -> dict:
+) -> Any:
     d = _resolve_dataset(db, dataset_id=dataset_id)
     require_dataset_read(db, user, d)
     tasks = (
@@ -566,11 +578,184 @@ def export_annotations(
                 "annotations": ann,
             }
         )
-    if export_format == "coco":
-        # 生成真实 COCO JSON
+    normalized_format = export_format.strip().lower()
+    if normalized_format == "coco":
         coco = _build_coco_export(items, dataset_id)
         return {"ok": True, "data": coco}
+    if normalized_format in {"xml", "voc", "pascal_voc"}:
+        archive = _build_pascal_voc_zip(items)
+        safe_name = (
+            "".join(
+                ch if ch.isalnum() or ch in {"-", "_"} else "_" for ch in d.name
+            ).strip("_")
+            or "dataset"
+        )
+        return Response(
+            content=archive,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_name}-pascal-voc-xml.zip"'
+            },
+        )
+    if normalized_format != "json":
+        raise HTTPException(status_code=400, detail="不支持的导出格式")
     return {"ok": True, "data": {"format": "json", "tasks": items}}
+
+
+# ---------------------------------------------------------------------------
+# Pascal VOC XML 导出辅助函数
+# ---------------------------------------------------------------------------
+
+
+def _annotation_shapes(annotations: Any) -> list[dict[str, Any]]:
+    if isinstance(annotations, list):
+        return [item for item in annotations if isinstance(item, dict)]
+    if isinstance(annotations, dict):
+        for key in ("result", "shapes", "objects"):
+            value = annotations.get(key)
+            if isinstance(value, list):
+                return [item for item in value if isinstance(item, dict)]
+    return []
+
+
+def _shape_label(shape: dict[str, Any]) -> str:
+    value = shape.get("value") if isinstance(shape.get("value"), dict) else shape
+    for key in ("rectanglelabels", "polygonlabels", "labels"):
+        labels = value.get(key)
+        if isinstance(labels, list) and labels:
+            return str(labels[0])
+    return str(
+        value.get("label") or shape.get("label") or shape.get("class") or "object"
+    )
+
+
+def _shape_bbox(
+    shape: dict[str, Any],
+    *,
+    width: int,
+    height: int,
+) -> tuple[int, int, int, int] | None:
+    value = shape.get("value") if isinstance(shape.get("value"), dict) else shape
+    shape_type = str(shape.get("type") or "")
+
+    if all(key in value for key in ("x1", "y1", "x2", "y2")):
+        coords = tuple(float(value[key]) for key in ("x1", "y1", "x2", "y2"))
+    elif isinstance(value.get("bbox"), list) and len(value["bbox"]) == 4:
+        x, y, w, h = (float(v) for v in value["bbox"])
+        coords = (x, y, x + w, y + h)
+    elif all(key in value for key in ("x", "y", "width", "height")):
+        x = float(value["x"])
+        y = float(value["y"])
+        w = float(value["width"])
+        h = float(value["height"])
+        if shape_type == "rectanglelabels" and value.get("rectanglelabels"):
+            coords = (
+                x * width / 100.0,
+                y * height / 100.0,
+                (x + w) * width / 100.0,
+                (y + h) * height / 100.0,
+            )
+        else:
+            coords = (x, y, x + w, y + h)
+    else:
+        points = (
+            value.get("points") or value.get("polygon") or value.get("segmentation")
+        )
+        if not isinstance(points, list) or not points:
+            return None
+        if isinstance(points[0], (int, float)):
+            flat = [float(v) for v in points]
+            if len(flat) < 4:
+                return None
+            pairs = list(zip(flat[0::2], flat[1::2]))
+        elif isinstance(points[0], list):
+            pairs = [(float(p[0]), float(p[1])) for p in points if len(p) >= 2]
+        else:
+            return None
+        if not pairs:
+            return None
+        if shape_type == "polygonlabels":
+            pairs = [(x * width / 100.0, y * height / 100.0) for x, y in pairs]
+        xs = [p[0] for p in pairs]
+        ys = [p[1] for p in pairs]
+        coords = (min(xs), min(ys), max(xs), max(ys))
+
+    x1, y1, x2, y2 = coords
+    if width > 0:
+        x1 = max(0.0, min(x1, float(width - 1)))
+        x2 = max(0.0, min(x2, float(width - 1)))
+    if height > 0:
+        y1 = max(0.0, min(y1, float(height - 1)))
+        y2 = max(0.0, min(y2, float(height - 1)))
+    xmin, xmax = sorted((int(round(x1)), int(round(x2))))
+    ymin, ymax = sorted((int(round(y1)), int(round(y2))))
+    return xmin, ymin, xmax, ymax
+
+
+def _build_pascal_voc_xml(item: dict[str, Any]) -> bytes:
+    annotations = (
+        item.get("annotations") if isinstance(item.get("annotations"), dict) else {}
+    )
+    width = int(annotations.get("width") or 0)
+    height = int(annotations.get("height") or 0)
+    filename = str(item.get("filename") or f"{item.get('image_id') or 'image'}.jpg")
+
+    root = ET.Element("annotation")
+    ET.SubElement(root, "folder").text = "images"
+    ET.SubElement(root, "filename").text = filename
+    source = ET.SubElement(root, "source")
+    ET.SubElement(source, "database").text = "WAVE"
+    size = ET.SubElement(root, "size")
+    ET.SubElement(size, "width").text = str(width)
+    ET.SubElement(size, "height").text = str(height)
+    ET.SubElement(size, "depth").text = "3"
+    ET.SubElement(root, "segmented").text = "0"
+
+    for shape in _annotation_shapes(annotations):
+        bbox = _shape_bbox(shape, width=width, height=height)
+        if bbox is None:
+            continue
+        obj = ET.SubElement(root, "object")
+        ET.SubElement(obj, "name").text = _shape_label(shape)
+        ET.SubElement(obj, "pose").text = "Unspecified"
+        ET.SubElement(obj, "truncated").text = "0"
+        ET.SubElement(obj, "difficult").text = "0"
+        box = ET.SubElement(obj, "bndbox")
+        for key, coordinate in zip(("xmin", "ymin", "xmax", "ymax"), bbox):
+            ET.SubElement(box, key).text = str(coordinate)
+
+    tree = ET.ElementTree(root)
+    ET.indent(tree, space="  ")
+    output = io.BytesIO()
+    tree.write(output, encoding="utf-8", xml_declaration=True)
+    return output.getvalue()
+
+
+def _build_pascal_voc_zip(items: list[dict[str, Any]]) -> bytes:
+    output = io.BytesIO()
+    used_names: set[str] = set()
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for index, item in enumerate(items, start=1):
+            if item.get("status") != "completed" or not item.get("annotations"):
+                continue
+            filename = str(item.get("filename") or f"image_{index}.jpg")
+            stem = (
+                "".join(
+                    ch if ch.isalnum() or ch in {"-", "_", "."} else "_"
+                    for ch in Path(filename).stem
+                ).strip("._")
+                or f"image_{index}"
+            )
+            candidate = stem
+            suffix = 2
+            while candidate in used_names:
+                candidate = f"{stem}_{suffix}"
+                suffix += 1
+            used_names.add(candidate)
+            archive.writestr(
+                f"Annotations/{candidate}.xml", _build_pascal_voc_xml(item)
+            )
+    return output.getvalue()
 
 
 # ---------------------------------------------------------------------------
@@ -786,6 +971,115 @@ def patch_task(
         t.status = body.status
     db.commit()
     return {"ok": True, "data": {"id": t.id, "status": t.status}}
+
+
+@router.post("/{dataset_id}/auto-annotate")
+def auto_annotate_images(
+    dataset_id: str,
+    payload: AutoAnnotationPayload,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict:
+    """Run the configured detector and store reviewable draft annotations."""
+    d = _resolve_dataset(db, dataset_id=dataset_id, user=user)
+    require_dataset_write(db, user, d)
+
+    image_ids = list(dict.fromkeys(payload.image_ids))
+    if not image_ids:
+        return {"ok": True, "data": {"images": [], "model": None}}
+    if len(image_ids) > 200:
+        raise HTTPException(status_code=400, detail="单次 AI 预标注最多支持 200 张图片")
+
+    images = (
+        db.execute(
+            select(DatasetImage).where(
+                DatasetImage.dataset_id == d.id,
+                DatasetImage.id.in_(image_ids),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    image_by_id = {image.id: image for image in images}
+    missing = [image_id for image_id in image_ids if image_id not in image_by_id]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"图片不存在：{missing[0]}")
+
+    storage = UserStorage(db, user)
+    rows: list[dict[str, Any]] = []
+    model_name: str | None = None
+    for image_id in image_ids:
+        image = image_by_id[image_id]
+        try:
+            prediction = predict_image(
+                storage,
+                image.storage_key,
+                confidence=payload.confidence,
+                iou=payload.iou,
+            )
+        except AutoAnnotationError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+        model_name = prediction["model"]
+        task = db.execute(
+            select(AnnotationTask).where(AnnotationTask.image_id == image.id)
+        ).scalar_one_or_none()
+        if not task:
+            task = AnnotationTask(
+                dataset_id=d.id, image_id=image.id, status="in_progress"
+            )
+            db.add(task)
+            db.flush()
+
+        draft_result = [
+            {
+                "type": "rectanglelabels",
+                "value": {
+                    "label": detection["label"],
+                    "confidence": detection["confidence"],
+                    "x1": detection["x1"],
+                    "y1": detection["y1"],
+                    "x2": detection["x2"],
+                    "y2": detection["y2"],
+                },
+            }
+            for detection in prediction["detections"]
+        ]
+        task.annotation_json = json.dumps(
+            {
+                "version": 1,
+                "draft": True,
+                "source": "ai_preannotation",
+                "model": prediction["model"],
+                "image_id": image.id,
+                "width": prediction["width"],
+                "height": prediction["height"],
+                "result": draft_result,
+            },
+            ensure_ascii=False,
+        )
+        task.status = "in_progress"
+        rows.append(
+            {
+                "image_id": image.id,
+                "filename": image.filename,
+                "width": prediction["width"],
+                "height": prediction["height"],
+                "detections": prediction["detections"],
+            }
+        )
+
+    db.commit()
+    return {
+        "ok": True,
+        "data": {
+            "images": rows,
+            "model": model_name,
+            "confidence": max(0.01, min(float(payload.confidence), 0.99)),
+            "iou": max(0.01, min(float(payload.iou), 0.99)),
+            "review_required": True,
+        },
+    }
 
 
 @router.post("/{dataset_id}/annotations")
