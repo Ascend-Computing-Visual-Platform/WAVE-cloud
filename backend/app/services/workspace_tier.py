@@ -17,7 +17,6 @@ from app.db_models import (
 from app.services.tier_errors import (
     FeatureNotEnabledError,
     TierDowngradeBlockedError,
-    TierRequiredError,
 )
 
 STANDARD_TIER = WorkspaceTier.standard.value
@@ -103,7 +102,7 @@ def tier_summary(db: Session, workspace: Workspace) -> dict[str, Any]:
         "workspace_id": workspace.id,
         "plan_tier": workspace.plan_tier or STANDARD_TIER,
         "config": tier_config_to_dict(cfg),
-        "upgrade_url": upgrade_url_for(workspace),
+        "upgrade_url": None,
     }
 
 
@@ -143,13 +142,9 @@ class AuditConfig:
 
 class TierGateway:
     def require_tier(self, workspace: Workspace, tier: str) -> None:
-        current = workspace.plan_tier or STANDARD_TIER
-        if current != tier:
-            raise TierRequiredError(
-                required=tier,
-                current=current,
-                upgrade_url=upgrade_url_for(workspace),
-            )
+        # WAVE no longer gates product capabilities behind subscription tiers.
+        # Keep this compatibility hook for callers while allowing every workspace.
+        return None
 
     def require_feature(self, workspace: Workspace, feature: str) -> None:
         config = workspace.tier_config
@@ -169,31 +164,22 @@ class TierGateway:
         self, workspace: Workspace, resource_sensitivity: str = "internal"
     ) -> LLMPolicy:
         sensitivity = (resource_sensitivity or "internal").lower()
-        current = workspace.plan_tier or STANDARD_TIER
         if sensitivity == "confidential":
-            if current != BUSINESS_TIER:
-                raise TierRequiredError(
-                    required=BUSINESS_TIER,
-                    current=current,
-                    upgrade_url=upgrade_url_for(workspace),
-                )
             return LLMPolicy(provider=LLMProvider.local.value, allow_external=False)
         config = workspace.tier_config
-        if current == BUSINESS_TIER and config is not None:
-            provider = config.copilot_llm_provider or LLMProvider.local.value
-            return LLMPolicy(
-                provider=provider,
-                allow_external=(provider == LLMProvider.external.value),
-            )
+        provider = (
+            config.copilot_llm_provider
+            if config is not None and config.copilot_llm_provider
+            else LLMProvider.external.value
+        )
         return LLMPolicy(
-            provider=LLMProvider.external.value,
-            allow_external=True,
-            require_tos_consent=True,
+            provider=provider,
+            allow_external=(provider == LLMProvider.external.value),
+            require_tos_consent=(provider == LLMProvider.external.value),
         )
 
     def get_audit_config(self, workspace: Workspace) -> AuditConfig:
         config = workspace.tier_config
-        current = workspace.plan_tier or STANDARD_TIER
         if config is None:
             return AuditConfig(
                 enabled=False,
@@ -205,7 +191,7 @@ class TierGateway:
             enabled=bool(config.audit_log_enabled),
             retention_days=int(config.audit_log_retention_days),
             immutable=bool(config.audit_log_immutable),
-            exportable=(current == BUSINESS_TIER),
+            exportable=bool(config.audit_log_enabled),
         )
 
 
@@ -235,12 +221,6 @@ def update_tier_config(
     db: Session, workspace: Workspace, updates: dict[str, Any]
 ) -> WorkspaceTierConfig:
     cfg = ensure_tier_config(db, workspace)
-    if workspace.plan_tier != BUSINESS_TIER:
-        raise TierRequiredError(
-            required=BUSINESS_TIER,
-            current=workspace.plan_tier or STANDARD_TIER,
-            upgrade_url=upgrade_url_for(workspace),
-        )
     allowed = {
         "copilot_llm_provider",
         "audit_log_enabled",

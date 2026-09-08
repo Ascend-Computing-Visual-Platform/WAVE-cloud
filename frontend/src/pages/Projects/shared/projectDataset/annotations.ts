@@ -45,6 +45,22 @@ export function getImageAnnotations(
   return listPolygonAnnotations(entry);
 }
 
+export function saveDraftImageAnnotations(
+  projectSlug: string,
+  imageId: string,
+  results: LabelStudioPolygonResult[],
+): void {
+  const current = getProjectDataset(projectSlug);
+  store.set(projectSlug, {
+    ...current,
+    annotationsByImageId: {
+      ...(current.annotationsByImageId ?? {}),
+      [imageId]: results,
+    },
+  });
+  emit(projectSlug);
+}
+
 export function saveImageAnnotations(
   projectSlug: string,
   imageId: string,

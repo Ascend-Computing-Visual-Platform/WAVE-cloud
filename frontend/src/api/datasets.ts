@@ -145,6 +145,55 @@ export async function batchPresignImages(
   return urls;
 }
 
+export type AutoAnnotationDetection = {
+  id: string;
+  label: string;
+  confidence: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+};
+
+export type AutoAnnotationImage = {
+  image_id: string;
+  filename: string;
+  width: number;
+  height: number;
+  detections: AutoAnnotationDetection[];
+};
+
+export type AutoAnnotationResult = {
+  images: AutoAnnotationImage[];
+  model: string | null;
+  confidence: number;
+  iou: number;
+  review_required: boolean;
+};
+
+export async function autoAnnotateImages(
+  datasetId: string,
+  imageIds: string[],
+  options: { confidence?: number; iou?: number } = {},
+): Promise<AutoAnnotationResult> {
+  if (isMockEnabled()) {
+    return {
+      images: [],
+      model: "mock",
+      confidence: options.confidence ?? 0.25,
+      iou: options.iou ?? 0.45,
+      review_required: true,
+    };
+  }
+  return unwrapApi(
+    api.post<ApiEnvelope<AutoAnnotationResult>>(`/datasets/${datasetId}/auto-annotate`, {
+      image_ids: imageIds,
+      confidence: options.confidence ?? 0.25,
+      iou: options.iou ?? 0.45,
+    }),
+  );
+}
+
 export async function saveAnnotations(datasetId: string, payload: AnnotationPayload): Promise<void> {
   if (isMockEnabled()) {
     const res = await mockSaveAnnotations(datasetId, payload);
@@ -178,11 +227,26 @@ export async function patchAnnotationTask(
   await unwrapApi(api.patch<ApiEnvelope<{ id: string; status: string }>>(`/datasets/${datasetId}/tasks/${taskId}`, body));
 }
 
-export async function exportDatasetAnnotations(datasetId: string, format: "json" | "coco" = "json"): Promise<unknown> {
+export type DatasetExportFormat = "json" | "coco" | "xml";
+
+export async function exportDatasetAnnotations(
+  datasetId: string,
+  format: DatasetExportFormat = "json",
+): Promise<unknown> {
   if (isMockEnabled()) {
+    if (format === "xml") {
+      return new Blob([], { type: "application/zip" });
+    }
     const res = await mockExportAnnotations(datasetId, format);
     if (!res.ok) throw new Error(res.error);
     return res.data;
+  }
+  if (format === "xml") {
+    const response = await api.get<Blob>(`/datasets/${datasetId}/export`, {
+      params: { format },
+      responseType: "blob",
+    });
+    return response.data;
   }
   return unwrapApi(api.get<ApiEnvelope<unknown>>(`/datasets/${datasetId}/export`, { params: { format } }));
 }
