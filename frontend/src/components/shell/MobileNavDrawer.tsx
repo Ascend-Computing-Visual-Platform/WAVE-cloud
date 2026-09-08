@@ -8,7 +8,6 @@ import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ShellNavLinks } from "./ShellNavLinks";
 import { WorkspaceSettingsMobileSection } from "./WorkspaceSettingsMobileSection";
 import { ActivityPanel } from "./ActivityPanel";
-import { CreditsBar } from "./CreditsBar";
 import { ThemeToggle } from "./ThemeToggle";
 import { getSessionUsername } from "@/lib/sessionUser";
 import { clearAuthSession } from "@/lib/authSession";
@@ -75,7 +74,6 @@ export function MobileNavDrawer({
                 {ta("logout")}
               </Button>
             </div>
-            <CreditsBar />
           </div>
         </div>
       </SheetContent>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { saveAnnotations as saveDatasetAnnotations } from "@/api/datasets";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -141,7 +142,7 @@ function BatchImageNavigator({
 }
 
 export type AnnotationSubmitConfig = {
-  onSubmit: () => void;
+  onSubmit: () => void | Promise<void>;
   /** 当前图像有未保存修改 */
   hasUnsaved: boolean;
   /** 批次内任意图像有未保存修改（控制保存按钮可点击与离开确认） */
@@ -175,7 +176,7 @@ export function ProjectTemplateTopControls({
           size="toolbar"
           className="gap-2"
           disabled={!canSave}
-          onClick={annotationSubmit.onSubmit}
+          onClick={() => void annotationSubmit.onSubmit()}
         >
           <i className="far fa-check text-xs" aria-hidden />
           {t("template.saveAnnotations")}
@@ -248,7 +249,7 @@ export function ProjectTemplateBuilder({
     setImageIndex(index);
   }, []);
 
-  const handleSubmitAnnotations = useCallback(() => {
+  const handleSubmitAnnotations = useCallback(async () => {
     if (!projectSlug || !useUploadImages) {
       toast.error(t("template.noImageToSave"));
       return;
@@ -268,10 +269,7 @@ export function ProjectTemplateBuilder({
       return;
     }
 
-    let savedImageCount = 0;
-    let savedPolygonCount = 0;
-    const savedChanges: { imageId: string; polygonCount: number }[] = [];
-
+    const changes: Array<{ imageId: string; name: string; working: LabelStudioPolygonResult[] }> = [];
     for (const img of batchImages) {
       const working = mergedWorking[img.id] ?? getImageAnnotations(projectSlug, img.id);
       if (!isCurrentImageDirty(projectSlug, img.id, working)) continue;
@@ -281,16 +279,42 @@ export function ProjectTemplateBuilder({
         toast.error(`${img.name}: ${imgParseError}`);
         return;
       }
-
-      saveImageAnnotations(projectSlug, img.id, working);
-      savedImageCount += 1;
-      savedPolygonCount += working.length;
-      savedChanges.push({ imageId: img.id, polygonCount: working.length });
+      changes.push({ imageId: img.id, name: img.name, working });
     }
 
-    if (savedImageCount === 0) {
+    if (changes.length === 0) {
       toast.info(t("template.noChangesToSave"));
       return;
+    }
+
+    try {
+      for (const change of changes) {
+        const first = change.working[0];
+        await saveDatasetAnnotations(projectSlug, {
+          image_id: change.imageId,
+          width: first?.original_width ?? 0,
+          height: first?.original_height ?? 0,
+          boxes: [],
+          polygons: change.working.map((result) => ({
+            id: result.id,
+            polygonlabels: result.value.polygonlabels,
+            label: result.value.polygonlabels?.[0],
+            closed: result.value.closed,
+            points: result.value.points,
+          })),
+        });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "标注保存到服务器失败");
+      return;
+    }
+
+    let savedPolygonCount = 0;
+    const savedChanges: { imageId: string; polygonCount: number }[] = [];
+    for (const change of changes) {
+      saveImageAnnotations(projectSlug, change.imageId, change.working);
+      savedPolygonCount += change.working.length;
+      savedChanges.push({ imageId: change.imageId, polygonCount: change.working.length });
     }
 
     if (batchId) {
@@ -301,10 +325,10 @@ export function ProjectTemplateBuilder({
     toast.success(
       savedPolygonCount > 0
         ? t("template.saveSuccessWithPolygons", {
-            imageCount: savedImageCount,
+            imageCount: changes.length,
             polygonCount: savedPolygonCount,
           })
-        : t("template.saveSuccessNoPolygons", { imageCount: savedImageCount }),
+        : t("template.saveSuccessNoPolygons", { imageCount: changes.length }),
     );
   }, [
     annotationOutputJson,

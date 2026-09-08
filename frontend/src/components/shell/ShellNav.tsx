@@ -8,7 +8,6 @@ import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ShellNavLinks } from "./ShellNavLinks";
 import { ActivityPanel } from "./ActivityPanel";
 import { AccountMenu } from "./AccountMenu";
-import { CreditsBar } from "./CreditsBar";
 import { MobileNavDrawer } from "./MobileNavDrawer";
 import { ShellNavCollapseToggle, ShellNavCollapsedProvider, ShellNavTooltipProvider } from "./ShellNavRailUi";
 
@@ -63,7 +62,6 @@ export function ShellNav() {
           <div className="shell-nav-bottom flex shrink-0 flex-col md:gap-2 md:pb-2">
             <ActivityPanel />
             <AccountMenu />
-            <CreditsBar />
           </div>
         </aside>
 

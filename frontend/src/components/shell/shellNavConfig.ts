@@ -60,7 +60,6 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
   labelKey: "workspaceSettings",
   icon: "fa-gear",
   matchPaths: [
-    "/workspace-settings/plan",
     "/workspace-settings/usage",
     "/workspace-settings/audit-logs",
     "/workspace-settings/logs",
@@ -73,8 +72,7 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
     "/workspace-settings/roles",
   ],
   items: [
-    { to: "/workspace-settings/plan", labelKey: "wsPlanBilling", icon: "fa-credit-card" },
-    { to: "/workspace-settings/usage", labelKey: "wsCreditUsage", icon: "fa-coins" },
+    { to: "/workspace-settings/usage", labelKey: "wsCreditUsage", icon: "fa-chart-line" },
     { to: "/workspace-settings/audit-logs", labelKey: "wsAuditLogs", icon: "fa-clipboard-list" },
     { to: "/workspace-settings/logs", labelKey: "wsLogs", icon: "fa-file-lines" },
     { to: "/workspace-settings/storage", labelKey: "wsStorage", icon: "fa-hard-drive" },
@@ -87,7 +85,6 @@ export const WORKSPACE_SETTINGS_NAV: NavMenuConfig = {
 
 /** nav labelKey → workspace namespace labelKey */
 const WORKSPACE_LABEL_KEY_MAP: Record<string, string> = {
-  wsPlanBilling: "planBilling",
   wsCreditUsage: "usage",
   wsTeamMembers: "teamMembers",
   wsApiKeys: "apiKeys",

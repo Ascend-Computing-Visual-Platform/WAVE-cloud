@@ -13,10 +13,17 @@ import {
   exportDatasetAnnotations,
   findDatasetByProjectId,
   queryDatasetAnnotations,
+  type DatasetExportFormat,
 } from "@/api/datasets";
 import { resolveMediaUrl } from "@/api/client";
-import { downloadJsonFile } from "@/lib/uiFeedback";
+import { downloadBlobFile, downloadJsonFile } from "@/lib/uiFeedback";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { DatasetBrowseFacets, DatasetImageItem } from "@/types/api";
 import {
   filterDatasetImages,
@@ -288,7 +295,7 @@ export function DatasetBrowseView({
   }, [actions, images]);
 
   const handleExportAnnotations = useCallback(
-    async (format: "json" | "coco" = "json") => {
+    async (format: DatasetExportFormat = "json") => {
       if (!projectId) {
         toast.error("无法确定项目对应的数据集");
         return;
@@ -300,7 +307,12 @@ export function DatasetBrowseView({
           return;
         }
         const data = await exportDatasetAnnotations(dataset.id, format);
-        downloadJsonFile(data, `dataset-${dataset.name}-annotations.${format === "coco" ? "json" : "json"}`);
+        if (format === "xml") {
+          if (!(data instanceof Blob)) throw new Error("XML 导出响应格式异常");
+          downloadBlobFile(data, `dataset-${dataset.name}-pascal-voc-xml.zip`);
+        } else {
+          downloadJsonFile(data, `dataset-${dataset.name}-annotations-${format}.json`);
+        }
       } catch {
         toast.error("导出标注失败");
       }
@@ -354,17 +366,32 @@ export function DatasetBrowseView({
       onRetry={handleRetry}
       uploadHref={uploadHref}
       extraFilters={
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="gap-1.5"
-          title="导出标注"
-          onClick={() => void handleExportAnnotations("json")}
-        >
-          <i className="far fa-file-arrow-down text-xs" aria-hidden />
-          导出标注
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+              title="导出标注"
+            >
+              <i className="far fa-file-arrow-down text-xs" aria-hidden />
+              导出标注
+              <i className="far fa-chevron-down text-[10px]" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onClick={() => void handleExportAnnotations("json")}>
+              WAVE JSON
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void handleExportAnnotations("coco")}>
+              COCO JSON
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void handleExportAnnotations("xml")}>
+              Pascal VOC XML（ZIP）
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       }
     />
   );

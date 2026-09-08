@@ -87,7 +87,7 @@ const WorkspaceSwitcherTriggerButton = forwardRef<HTMLButtonElement, WorkspaceSw
             {active?.name ?? t("defaultWorkspaceName")}
           </span>
           <span className="text-xs text-muted-foreground">
-            {active?.plan ?? "Free"} · {workspaceMemberLabel(active?.member_count ?? 1)}
+            {workspaceMemberLabel(active?.member_count ?? 1)}
           </span>
         </span>
         {rippleEnabled ? (
