@@ -1,5 +1,6 @@
 import {
   ensureDatasetForProject,
+  listDatasetImages,
   presignDatasetImage,
   saveAnnotations,
   uploadDatasetImage,
@@ -12,10 +13,62 @@ import type {
 } from "./uploadAnnotationImport";
 import { readImageNaturalSize } from "./uploadAnnotationImport";
 import {
+  buildAnnotationFileIndex,
+  loadClassNamesFromFiles,
+  parseAnnotationFile,
+} from "./uploadAnnotationImport";
+import {
+  normalizeStem,
   UPLOAD_BACKEND_BATCH_MS,
   UPLOAD_TRANSFER_BATCH_SIZE,
   type UploadFileItem,
 } from "./uploadPageUtils";
+
+export type ExistingAnnotationImportResult = {
+  matched: number;
+  saved: number;
+  failed: number;
+};
+
+export async function importAnnotationsForExistingImages(
+  projectId: string,
+  projectName: string,
+  files: FileList | File[] | null | undefined,
+): Promise<ExistingAnnotationImportResult> {
+  const annotationIndex = buildAnnotationFileIndex(files);
+  if (annotationIndex.size === 0) return { matched: 0, saved: 0, failed: 0 };
+
+  const { datasetId } = await resolveUploadDataset(projectId, projectName);
+  const images = await listDatasetImages(datasetId);
+  const classNames = await loadClassNamesFromFiles(files);
+  let matched = 0;
+  let saved = 0;
+  let failed = 0;
+
+  for (const image of images) {
+    const annotationFile = annotationIndex.get(normalizeStem(image.filename));
+    if (!annotationFile) continue;
+    matched += 1;
+    try {
+      const imported = await parseAnnotationFile(annotationFile, classNames);
+      if (!imported) {
+        failed += 1;
+        continue;
+      }
+      await withRateLimitRetry(() =>
+        saveAnnotations(
+          datasetId,
+          importedPayloadToAnnotationPayload(image.id, imported),
+        ),
+      );
+      saved += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+
+  return { matched, saved, failed };
+}
 
 export type ServerUploadedItem = {
   imageId: string;

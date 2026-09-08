@@ -309,7 +309,7 @@ function ModelListItem({ model }: { model: ModelItem }) {
           </span>
         </span>
         <span className="block text-xs text-muted-foreground">
-          {model.version} - Roboflow {model.type}
+          {model.version} - WAVE {model.type}
         </span>
         <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
           <span>{model.type}</span>

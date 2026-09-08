@@ -1,6 +1,6 @@
 """WAVE Agent LangGraph 编排。
 
-实现 Roboflow 式闭环：gate → agent → tools → reflect → interrupt(审批)。
+实现 WAVE Agent 闭环：gate → agent → tools → reflect → interrupt(审批)。
 
 gate 节点：廉价探测，判断是否需要 LLM 推理。
 agent 节点：LLM 决策。

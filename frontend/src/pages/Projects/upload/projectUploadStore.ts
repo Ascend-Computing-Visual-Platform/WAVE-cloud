@@ -34,7 +34,11 @@ import {
   parseCocoAnnotationFile,
   readImageNaturalSize,
 } from "./uploadAnnotationImport";
-import { resolveUploadDataset, uploadItemsToDataset } from "./uploadBackend";
+import {
+  importAnnotationsForExistingImages,
+  resolveUploadDataset,
+  uploadItemsToDataset,
+} from "./uploadBackend";
 
 export function createDefaultBatchName(date = new Date()): string {
   const time = date.toLocaleString("zh-CN", {
@@ -421,9 +425,23 @@ export async function addUploadFiles(
     ...session.annotationFiles,
     ...selected.filter((file) => /\.json$/i.test(file.name)),
   ];
+  const context = projectContexts.get(projectSlug);
+  const existingAnnotationImport = context
+    ? await importAnnotationsForExistingImages(context.projectId, context.projectName, selected)
+    : { matched: 0, saved: 0, failed: 0 };
+  if (existingAnnotationImport.saved > 0) {
+    requestDatasetBrowseRefresh(projectSlug);
+    toast.success(`已为 ${existingAnnotationImport.saved} 张现有图片导入标注`);
+  }
+  if (existingAnnotationImport.failed > 0) {
+    toast.error(`${existingAnnotationImport.failed} 个标注文件无法解析，请检查格式`);
+  }
+
   const picked = processFilesWithAnnotations([...session.annotationFiles, ...selected]);
   if (!picked.length) {
-    return { ok: false, reason: "no_images" };
+    return existingAnnotationImport.saved > 0
+      ? { ok: true }
+      : { ok: false, reason: "no_images" };
   }
 
 
@@ -437,7 +455,9 @@ export async function addUploadFiles(
   );
 
   if (unique.length === 0) {
-    return { ok: false, reason: "all_duplicates" };
+    return existingAnnotationImport.saved > 0
+      ? { ok: true }
+      : { ok: false, reason: "all_duplicates" };
   }
 
   if (skippedExistingCount > 0) {

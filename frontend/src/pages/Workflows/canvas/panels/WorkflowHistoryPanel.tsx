@@ -160,7 +160,7 @@ export function WorkflowHistoryPanel({
                   <p className="text-sm text-muted-foreground">
                     {t("upgradeFeaturesHint")}{" "}
                     <a
-                      href="https://docs.roboflow.com/workflows/manage-workflow-versions"
+                      href="/docs/guides/manage-workflow-versions"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline-offset-2 hover:underline"

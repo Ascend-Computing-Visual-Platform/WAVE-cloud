@@ -98,6 +98,111 @@ class TestHuaweiSignature:
             assert "test_sk_value" not in value, f"SK value leaked in header {key}"
 
 
+class TestModelArtsEndpoint:
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (
+                "modelarts.cn-north-4.myhuaweicloud.com/",
+                "https://modelarts.cn-north-4.myhuaweicloud.com",
+            ),
+            (
+                "https://modelarts.cn-north-4.myhuaweicloud.com/",
+                "https://modelarts.cn-north-4.myhuaweicloud.com",
+            ),
+            (
+                '"https://modelarts.cn-north-4.myhuaweicloud.com"',
+                "https://modelarts.cn-north-4.myhuaweicloud.com",
+            ),
+            ("ftp://modelarts.example.com", ""),
+            ("", ""),
+        ],
+    )
+    def test_normalizes_endpoint(self, raw: str, expected: str) -> None:
+        from app.services.compute_providers.huawei_modelarts import (
+            normalize_modelarts_endpoint,
+        )
+
+        assert normalize_modelarts_endpoint(raw) == expected
+
+    def test_strips_literal_quotes_from_project_id(self) -> None:
+        from app.config import Settings
+        from app.services.compute_providers.huawei_modelarts import resolve_project_id
+
+        settings = Settings(modelarts_project_id='"0123456789abcdef0123456789abcdef"')
+
+        assert resolve_project_id(settings) == "0123456789abcdef0123456789abcdef"
+
+    def test_payload_strips_literal_quotes_from_modelarts_values(self) -> None:
+        from app.config import Settings
+        from app.schemas.task_spec import TaskSpec
+        from app.services.compute_providers.huawei_modelarts import (
+            build_modelarts_payload,
+        )
+
+        payload = build_modelarts_payload(
+            TaskSpec(
+                task_type="detect",
+                model={"name": "yolo26"},
+                dataset={"id": "quoted-config", "format": "yolo"},
+            ),
+            job_name="quoted-config",
+            settings=Settings(
+                modelarts_flavor_id='"modelarts.p3.large"',
+                modelarts_engine_id='"pytorch-engine"',
+                huawei_obs_code_uri='"obs://code-bucket/wave/code/yolo/"',
+                huawei_obs_data_bucket='"data-bucket"',
+                huawei_obs_artifact_bucket='"artifact-bucket"',
+            ),
+        )
+
+        assert payload["spec"]["resource"]["flavor_id"] == "modelarts.p3.large"
+        assert payload["algorithm"]["engine"] == {"engine_id": "pytorch-engine"}
+        assert payload["algorithm"]["code_dir"] == "obs://code-bucket/wave/code/yolo/"
+        output = payload["algorithm"]["outputs"][0]["remote"]["obs"]["obs_url"]
+        assert output.startswith("obs://artifact-bucket/")
+
+    def test_lists_training_flavors_for_current_principal(self, monkeypatch) -> None:
+        from app.config import Settings
+        from app.services.compute_providers.huawei_modelarts import (
+            HuaweiModelArtsClient,
+        )
+
+        client = HuaweiModelArtsClient(
+            Settings(
+                hw_ak="test-ak",
+                hw_sk="test-sk",
+                modelarts_project_id="project-id",
+                modelarts_endpoint="https://modelarts.example.com",
+            )
+        )
+        observed: dict[str, object] = {}
+
+        def fake_request(method: str, url: str, *, json: dict) -> dict:
+            observed.update(method=method, url=url, json=json)
+            return {
+                "flavors": [
+                    {
+                        "flavor_id": "modelarts.p3.large.public",
+                        "flavor_name": "Computing GPU(V100) instance",
+                    }
+                ]
+            }
+
+        monkeypatch.setattr(client, "_request", fake_request)
+
+        result = client.list_training_job_flavors()
+
+        assert observed == {
+            "method": "GET",
+            "url": (
+                "https://modelarts.example.com/v2/project-id/" "training-job-flavors"
+            ),
+            "json": {},
+        }
+        assert result["flavors"][0]["flavor_id"] == "modelarts.p3.large.public"
+
+
 # ---------------------------------------------------------------------------
 # 2. Status mapping tables
 # ---------------------------------------------------------------------------
@@ -376,6 +481,53 @@ class TestBuildPayload:
         )
         assert payload["spec"]["resource"]["flavor_id"] == "account-specific-flavor"
 
+    def test_modelarts_flavor_response_maps_accelerators(self):
+        from app.services.compute_providers.huawei_modelarts import (
+            modelarts_flavor_map_from_response,
+        )
+
+        result = modelarts_flavor_map_from_response(
+            {
+                "flavors": [
+                    {
+                        "flavor_id": "modelarts.p3.large.public",
+                        "flavor_name": "Computing GPU(V100) instance",
+                    },
+                    {
+                        "flavor_id": "modelarts.custom.a100",
+                        "flavor_name": "Computing GPU(A100) instance",
+                    },
+                    {
+                        "flavor_id": "modelarts.vm.cpu.8u",
+                        "flavor_name": "Computing CPU(8U) instance",
+                    },
+                ]
+            }
+        )
+
+        assert result == {
+            "V100": "modelarts.p3.large.public",
+            "A100": "modelarts.custom.a100",
+        }
+
+    def test_modelarts_global_v100_flavor_cannot_satisfy_a100(self):
+        import pytest
+
+        from app.config import Settings
+        from app.services.compute_providers.huawei_modelarts import (
+            ModelArtsError,
+            resolve_modelarts_flavor_id,
+        )
+
+        with pytest.raises(ModelArtsError, match="not the requested A100"):
+            resolve_modelarts_flavor_id(
+                "A100",
+                Settings(
+                    wave_compute_provider_mode="live",
+                    modelarts_flavor_id="modelarts.p3.large.public.free",
+                ),
+            )
+
     def test_modelarts_ascend_flavor_is_account_specific(self):
         from app.config import Settings
         from app.services.compute_providers.huawei_modelarts import (
@@ -614,14 +766,29 @@ class TestRealFlavors:
             task_type="detect",
             model={"name": "yolov11"},
             dataset={"id": "x"},
-            compute={"gpu_type": "RTX 5090"},
+            compute={"gpu_type": "A100"},
         )
-        # With provider=huawei_cloud and chip=RTX 5090, should pick modelarts-a100
-        # over the old huawei-rtx-5090d (avail=0) and over huawei-rtx-4090 (chip mismatch)
-        quote = quote_compute(ts, provider="huawei_cloud", chip="RTX 5090")
+        quote = quote_compute(ts, provider="huawei_cloud", chip="A100")
         assert quote.selected_sku is not None
         assert "modelarts" in quote.selected_sku.id
         assert quote.selected_sku.id == "huawei-modelarts-a100"
+
+    def test_v100_quote_uses_real_modelarts_sku(self):
+        from app.schemas.task_spec import TaskSpec
+        from app.services.compute_market import quote_compute
+
+        ts = TaskSpec(
+            task_type="detect",
+            model={"name": "yolov11"},
+            dataset={"id": "x"},
+            compute={"gpu_type": "V100"},
+        )
+
+        quote = quote_compute(ts, provider="huawei_cloud", chip="V100")
+
+        assert quote.selected_sku is not None
+        assert quote.selected_sku.id == "huawei-modelarts-v100"
+        assert quote.selected_sku.chip == "V100"
 
 
 # ---------------------------------------------------------------------------

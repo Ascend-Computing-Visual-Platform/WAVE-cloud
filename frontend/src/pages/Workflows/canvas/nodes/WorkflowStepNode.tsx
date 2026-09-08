@@ -300,7 +300,7 @@ function WorkflowStepNodeInner(props: NodeProps<Node<RFNodeData>>) {
             <p className="text-center text-[10px] text-muted-foreground">
               Powered by{" "}
               <a
-                href="https://github.com/roboflow/inference"
+                href="https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary hover:underline"

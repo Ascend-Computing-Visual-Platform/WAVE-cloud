@@ -8,6 +8,8 @@ from app.schemas.task_spec import TaskSpec
 
 ComputeMarketProvider = Literal["autodl", "huawei_cloud", "aliyun_cloud"]
 ComputeChip = Literal[
+    "V100",
+    "A100",
     "RTX 3080",
     "RTX 3090",
     "RTX 4080",

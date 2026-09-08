@@ -29,6 +29,7 @@ htmlcov/
 *.profile
 .vscode/
 backend/.venv/
+backend/.venv-training/
 backend/data/
 
 # Large local model/runtime artifacts generated during Ascend validation.
@@ -66,3 +67,7 @@ docs/reports/*.out
 # Playwright test artifacts
 .playwright-cli/
 deploy/appgallery/.env.runtime
+
+.commandcode/
+.venv/
+.venv.*/

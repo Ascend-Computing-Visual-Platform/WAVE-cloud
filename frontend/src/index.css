@@ -557,7 +557,7 @@ i.fa-solid,
   display: block;
 }
 
-/* Models empty-state gradient — matches Roboflow purple/blue radial */
+/* Models empty-state gradient — purple/blue radial */
 .models-empty-gradient {
   background:
     radial-gradient(circle at center top, color-mix(in srgb, var(--primary) 22%, transparent), transparent 38%),

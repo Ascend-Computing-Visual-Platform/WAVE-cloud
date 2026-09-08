@@ -29,7 +29,7 @@ export function sortBatches(batches: ProjectBatch[], sortBy: SortOption): Projec
   return list.sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
-export function formatRoboflowBatchTitle(createdAt: string): string {
+export function formatUploadedBatchTitleCompat(createdAt: string): string {
   return formatUploadedBatchTitle(createdAt);
 }
 
@@ -38,7 +38,7 @@ export { formatDatasetJobTitle } from "../shared/projectI18nUtils";
 export function getBatchDisplayTitle(batch: ProjectBatch): string {
   const custom = batch.displayName?.trim();
   if (custom) return custom;
-  return formatRoboflowBatchTitle(batch.createdAt);
+  return formatUploadedBatchTitleCompat(batch.createdAt);
 }
 
 export function getDatasetJobDisplayTitle(job: DatasetJob, projectSlug: string): string {

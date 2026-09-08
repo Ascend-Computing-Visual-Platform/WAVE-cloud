@@ -20,7 +20,7 @@ from app.services.pipeline_templates import build_pipeline_preview
 
 router = APIRouter()
 
-CLOUD_PROVIDERS = {"huawei_modelarts", "aliyun_pai"}
+CLOUD_PROVIDERS = {"huawei_modelarts"}
 
 
 @router.post("/pipelines/preview")
@@ -66,7 +66,7 @@ def create_pipeline_job(
     preview = build_pipeline_preview(body)
     command = build_dry_run_command(body)
     provider = body.compute.provider
-    mode = "cloud" if provider in CLOUD_PROVIDERS else "local"
+    mode = body.execution_mode or ("cloud" if provider in CLOUD_PROVIDERS else "local")
 
     warnings = _pipeline_job_warnings(body)
     job_name = _job_name(body)
@@ -212,7 +212,7 @@ def _job_name(task_spec: TaskSpec) -> str:
 
 
 def _pipeline_job_warnings(task_spec: TaskSpec) -> list[str]:
-    if task_spec.compute.provider == "local_gpu_agent":
+    if task_spec.execution_mode == "local":
         warnings = [
             "训练任务已入库为 queued；真实执行由已认证的本机 GPU Training Agent 唯一领取。",
         ]
@@ -220,7 +220,7 @@ def _pipeline_job_warnings(task_spec: TaskSpec) -> list[str]:
         warnings = [
             "训练任务已入库为 queued；真实执行由关联的 ComputeSession 唯一提交。",
         ]
-    if task_spec.compute.provider in CLOUD_PROVIDERS:
+    if task_spec.execution_mode == "cloud":
         warnings.append(
             "TrainingJob 阶段仅保存任务快照；云 API 由 ComputeSession 阶段调用，避免重复创建远程作业。"
         )
