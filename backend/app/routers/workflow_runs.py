@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
 from app.db_models import SavedWorkflow, User
@@ -115,7 +116,12 @@ async def run_workflow(
         input_data = body.input_data
 
     input_data["_user_id"] = user.id
-    result = execute_workflow(spec, input_data, workflow_name=row.name, db=db)
+    # 工作流引擎是同步阻塞的。直接在事件循环里跑会冻结整个进程，导致步骤
+    # 中回调本服务的请求（如 GPU 标注服务回取 /api/media/*）无法被处理而死锁。
+    # 放到线程池执行，让事件循环继续服务这些回调。
+    result = await run_in_threadpool(
+        lambda: execute_workflow(spec, input_data, workflow_name=row.name, db=db)
+    )
     return {"ok": True, "data": _result_to_dict(result)}
 
 
