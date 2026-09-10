@@ -10,10 +10,16 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
+import { apiErrorMessage } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { emptyStateClass } from "@/lib/m3Classes";
-import { getProjectBatch, reassignBatchLabeler } from "../shared/projectDatasetStore";
+import {
+  assignBatchToAnnotating,
+  getProjectBatch,
+  reassignBatchLabeler,
+} from "../shared/projectDatasetStore";
 import { useProjectDataset } from "../shared/useProjectDataset";
+import { autoAnnotateBatch } from "./autoAnnotateBatch";
 import { getLabelerName } from "./annotateBoardUtils";
 import { getStoredUsername } from "@/lib/sessionUser";
 
@@ -22,10 +28,16 @@ type LabelerOption = {
   displayName: string;
   email?: string;
   avatarUrl?: string;
-  type: "member" | "service";
+  type: "member" | "service" | "auto";
 };
 
-function getAvailableLabelers(youLabel: string, externalLabel: string): LabelerOption[] {
+const AUTO_ANNOTATION_ID = "auto-annotation";
+
+function getAvailableLabelers(
+  youLabel: string,
+  externalLabel: string,
+  autoLabel: string,
+): LabelerOption[] {
   const username = getStoredUsername() || youLabel;
   const email =
     typeof localStorage !== "undefined" ? localStorage.getItem("user_email") ?? undefined : undefined;
@@ -45,6 +57,11 @@ function getAvailableLabelers(youLabel: string, externalLabel: string): LabelerO
       displayName: externalLabel,
       type: "service",
     },
+    {
+      id: AUTO_ANNOTATION_ID,
+      displayName: autoLabel,
+      type: "auto",
+    },
   ];
 }
 
@@ -62,23 +79,31 @@ function resolveLabelerOptionId(labelers: LabelerOption[], labelerName: string):
 function LabelerOptionRow({
   option,
   selected,
+  disabled,
   onSelect,
 }: {
   option: LabelerOption;
   selected: boolean;
+  disabled?: boolean;
   onSelect: () => void;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       className={cn(
         "m3-labeler-option w-full cursor-pointer rounded-[var(--radius-sm)] border border-transparent p-2 text-left transition-colors",
         selected && "m3-labeler-option--selected",
+        disabled && "cursor-not-allowed opacity-60",
       )}
       onClick={onSelect}
     >
       <div className="flex min-w-0 items-center gap-3">
-        {option.type === "service" ? (
+        {option.type === "auto" ? (
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--tertiary-container,var(--primary))] text-[var(--on-tertiary-container,var(--primary-foreground))] shadow-sm">
+            <i className="fas fa-wand-magic pt-px text-xs" aria-hidden />
+          </div>
+        ) : option.type === "service" ? (
           <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
             <i className="fas fa-bolt pt-px text-xs" aria-hidden />
           </div>
@@ -117,13 +142,15 @@ export function ReassignJobDialog({
   const { t } = useTranslation("projects");
   useProjectDataset(projectSlug);
   const batch = getProjectBatch(projectSlug, batchId);
+  const autoLabel = t("annotateBoard.reassignDialog.autoAnnotation");
   const labelers = useMemo(
     () =>
       getAvailableLabelers(
         t("annotateBoard.you"),
         t("annotateBoard.reassignDialog.waveLabeling"),
+        autoLabel,
       ),
-    [t],
+    [t, autoLabel],
   );
   const currentLabeler = batch?.labeler ?? getLabelerName();
 
@@ -131,6 +158,7 @@ export function ReassignJobDialog({
   const [selectedId, setSelectedId] = useState(() =>
     resolveLabelerOptionId(labelers, currentLabeler),
   );
+  const [autoRunning, setAutoRunning] = useState(false);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
@@ -152,9 +180,42 @@ export function ReassignJobDialog({
 
   const selectedOption = labelers.find((l) => l.id === selectedId);
   const hasChange = selectedOption != null && selectedOption.displayName !== currentLabeler;
+  // 自动标注是可重复执行的动作（失败可重试），不受“标注员是否变化”限制。
+  const canConfirm = selectedOption != null && (hasChange || selectedOption.type === "auto");
+
+  async function runAutoAnnotation() {
+    if (autoRunning) return;
+    setAutoRunning(true);
+    const toastId = toast.loading(t("annotateBoard.autoLabelRunning"));
+    try {
+      assignBatchToAnnotating(projectSlug, batchId, autoLabel);
+      const result = await autoAnnotateBatch(projectSlug, batchId);
+      if (result.totalShapes > 0) {
+        toast.success(
+          t("annotateBoard.autoLabelNeedsReview", {
+            images: result.labeledImages,
+            shapes: result.totalShapes,
+            unannotated: result.unannotatedImages,
+          }),
+          { id: toastId },
+        );
+      } else {
+        toast.info(t("annotateBoard.autoLabelEmpty"), { id: toastId });
+      }
+      handleOpenChange(false);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t("annotateBoard.autoLabelFailed")), { id: toastId });
+    } finally {
+      setAutoRunning(false);
+    }
+  }
 
   const handleReassign = () => {
-    if (!selectedOption || !hasChange) return;
+    if (!selectedOption || !canConfirm || autoRunning) return;
+    if (selectedOption.type === "auto") {
+      void runAutoAnnotation();
+      return;
+    }
     reassignBatchLabeler(projectSlug, batchId, selectedOption.displayName);
     handleOpenChange(false);
   };
@@ -197,6 +258,7 @@ export function ReassignJobDialog({
                   key={option.id}
                   option={option}
                   selected={selectedId === option.id}
+                  disabled={autoRunning}
                   onSelect={() => setSelectedId(option.id)}
                 />
               ))}
@@ -228,11 +290,16 @@ export function ReassignJobDialog({
           <Button
             type="button"
             size="toolbar"
-            className="w-full"
-            disabled={!hasChange}
+            className="w-full gap-2"
+            disabled={!canConfirm || autoRunning}
             onClick={handleReassign}
           >
-            {t("annotateBoard.reassignDialog.confirm")}
+            {autoRunning ? (
+              <i className="fas fa-circle-notch fa-spin text-xs" aria-hidden />
+            ) : null}
+            {selectedOption?.type === "auto"
+              ? t("annotateBoard.reassignDialog.runAutoAnnotation")
+              : t("annotateBoard.reassignDialog.confirm")}
           </Button>
         </div>
       </SheetContent>
