@@ -356,7 +356,6 @@
     "batchUpload": "批量上传",
     "sortNewestFirst": "最新优先",
     "sortOldestFirst": "最早优先",
-    "templateCopilotShortcut": "Ctrl+K · 拖动标题栏",
     "visionApiReference": "Vision Events API 参考",
     "queryEventsDocs": "查询事件文档",
     "listHelpToast": "工作流：用自然语言生成步骤，在 Preview 试运行，在 Editor 编辑并保存。",
