@@ -197,6 +197,7 @@
     "creating": "创建中…",
     "cancel": "取消",
     "unnamed": "未命名",
+    "defaultName": "我的第一个项目",
     "fields": {
       "name": "项目名称",
       "namePlaceholder": "例如：犬种识别、车型检测",
@@ -226,6 +227,29 @@
     "segmentation": "实例分割",
     "keypoint-detection": "关键点检测",
     "multimodal": "多模态"
+  },
+  "typeDescriptions": {
+    "object-detection": "使用边界框识别目标及其位置。",
+    "classification": "为整张图片分配标签。",
+    "segmentation": "检测多个目标并勾勒其实际形状。",
+    "keypoint-detection": "识别主体上的关键点（“骨架”）。",
+    "multimodal": "使用文本对描述图像。"
+  },
+  "typeChips": {
+    "Bounding Boxes": "边界框",
+    "Counts": "计数",
+    "Tracking": "跟踪",
+    "Image Labels": "图像标签",
+    "Filtering": "筛选",
+    "Content Moderation": "内容审核",
+    "Polygons": "多边形",
+    "Measuring": "测量",
+    "Odd Shapes": "不规则形状",
+    "Skeleton Structure": "骨架结构",
+    "Pose Estimation": "姿态估计",
+    "Prompts": "提示词",
+    "Visual Q&A": "视觉问答",
+    "Captions": "图像描述"
   },
   "uploadPage": {
     "title": "上传",
@@ -312,9 +336,17 @@
     "outsourceTitle": "外包标注",
     "outsourceDesc": "与 WAVE 平台认证的专业标注员合作。",
     "trySam3": "试用 SAM3",
+    "autoLabelRunning": "正在自动标注…",
+    "autoLabelEmpty": "未检测到任何目标",
+    "autoLabelNeedsReview": "已自动标注 {{images}} 张图像（{{shapes}} 个目标），{{unannotated}} 张未检测到目标，待人工审核",
+    "autoLabelFailed": "自动标注失败",
+    "reviewAction": "审核标注",
+    "reviewPendingBadge": "待审核",
+    "reviewApproved": "已通过审核，批次已加入数据集",
     "upgrade": "升级",
     "columnUnassigned": "未分配",
     "columnAnnotating": "标注中",
+    "columnReview": "待审核",
     "columnDataset": "数据集",
     "uploadMoreImages": "上传更多图像",
     "viewUnassignedImages": "查看未分配图像",
@@ -369,6 +401,8 @@
       "inviteLabeler": "邀请标注员",
       "confirm": "重新分配任务",
       "waveLabeling": "WAVE 平台标注服务",
+      "autoAnnotation": "自动标注（AI）",
+      "runAutoAnnotation": "运行自动标注",
       "inviteComingSoon": "邀请标注员"
     },
     "instructionsSection": {
@@ -550,6 +584,7 @@
     "generating": "生成中…",
     "generate": "生成",
     "saveAnnotations": "保存标注",
+    "approveAndSave": "通过审核并加入数据集",
     "galleryComingSoon": "模板库即将上线",
     "galleryComingSoonDesc": "可从常用计算机视觉任务模板快速开始；当前请使用「模板构建」自定义配置。",
     "saveSuccessWithPolygons": "已保存 {{imageCount}} 张图像，共 {{polygonCount}} 处标注",
