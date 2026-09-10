@@ -163,24 +163,6 @@ i.fa-solid,
   color: var(--color-brand);
 }
 
-@keyframes conveyor-up {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-50%);
-  }
-}
-.animate-conveyor-up-45 {
-  animation: conveyor-up 45s linear infinite;
-}
-.animate-conveyor-up-50 {
-  animation: conveyor-up 50s linear infinite;
-}
-.animate-conveyor-up-60 {
-  animation: conveyor-up 60s linear infinite;
-}
-
 /* M3 全局浮层入场：淡入 + 位移（与 lib/motionClasses.ts 配套）*/
 @layer utilities {
   .motion-enter-from-bottom {
