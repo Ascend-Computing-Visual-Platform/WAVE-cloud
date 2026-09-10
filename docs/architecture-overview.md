@@ -14,6 +14,7 @@
 | `backend/app/tasks/` | Training Agent 与云任务同步 worker |
 | `backend/app/vela/` | WAVE Agent Skill 选择、LLM、策略和 MCP 协议 |
 | `backend/app/services/agent_gateway.py` | 内置 Agent 与外部 MCP 共用的固定工具网关 |
+| `services/auto-annotator/` | 独立 GPU 自动标注微服务（Ultralytics YOLO），经 HTTP 供工作流调用 |
 | `plugins/wave-agent/` | Codex/Claude/MCP 插件与 Skills 发布源；后端保留经校验的运行时镜像 |
 | `tools/wave_train.py` | 本地 YOLO runner |
 | `tools/wave_executor.py` | 未挂载的历史通用命令 POC |
@@ -29,6 +30,7 @@ flowchart TD
   Exec[Workflow / Training Agent / ONNX]
   Cloud[AutoDL / ModelArts / PAI]
   Device[Ascend POC]
+  Annot[Auto-Annotator GPU]
 
   UI -->|REST / SSE / Socket.IO| API
   API --> DB
@@ -36,12 +38,13 @@ flowchart TD
   API --> Exec
   API --> Cloud
   API --> Device
+  Exec --> Annot
 ```
 
 - 表现层：项目、数据、标注、工作流、训练、模型、部署、Marketplace、Agent 和设置。
 - 控制层：鉴权、workspace/project 权限、任务状态、Provider、proposal 与审计。
 - 持久化层：SQLAlchemy、SQLite/MySQL/PostgreSQL、本地文件或 OBS。
-- 执行层：工作流 handler、Training Agent、云任务同步、ONNX Runtime。
+- 执行层：工作流 handler、Training Agent、云任务同步、ONNX Runtime、GPU 自动标注服务。
 - 外部系统：OAuth/OIDC、OBS、CodeArts、AutoDL、ModelArts、PAI 和设备环境。
 
 新客户端使用 `/api/v1/*`；`/api/*` 作为兼容路径。生产模式拒绝 SQLite，但多实例共享存储、任务队列和分布式限流仍需部署层解决。

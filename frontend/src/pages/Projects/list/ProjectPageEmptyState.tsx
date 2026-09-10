@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export function ProjectOnboardingSkeleton() {
   return (
     <div className="m3-projects-onboarding grid w-full flex-1 grid-cols-1 gap-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-4 lg:justify-center">
+      <div className="flex flex-col items-center gap-4">
         <div className="h-4 w-16 animate-pulse rounded bg-[var(--surface-container-high)]" />
         <div className="h-10 max-w-md animate-pulse rounded-[var(--radius-md)] bg-[var(--surface-container-high)]" />
         <div className="h-20 max-w-lg animate-pulse rounded-[var(--radius-md)] bg-[var(--surface-container-high)]" />
@@ -30,8 +30,8 @@ export function ProjectPageEmptyState({
   return (
     <div className="m3-projects-onboarding flex w-full flex-1 flex-col">
       <div className="grid w-full flex-1 grid-cols-1 gap-y-6">
-        <div className="flex flex-col items-center justify-center px-4 pt-6 sm:px-6 lg:items-start lg:justify-center lg:px-8 lg:py-8">
-          <div className="mx-auto w-full max-w-xl lg:mx-0">
+        <div className="flex flex-col items-center justify-center px-4 pt-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-xl">
             <p className="text-sm font-medium tracking-wide text-primary uppercase">{t("listEyebrow")}</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight leading-tight text-foreground sm:text-3xl">
               {t("empty.title")}

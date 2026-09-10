@@ -19,6 +19,7 @@ import { useProjectDataset } from "../shared/useProjectDataset";
 export function AnnotateBoard({
   projectSlug,
   onOpenUnassignedBatch,
+  onOpenReviewBatch,
   onOpenJobDetail,
   onStartAnnotating,
   onUploadMore,
@@ -27,6 +28,7 @@ export function AnnotateBoard({
 }: {
   projectSlug: string;
   onOpenUnassignedBatch: (batchId: string) => void;
+  onOpenReviewBatch: (batchId: string) => void;
   onOpenJobDetail: (batchId: string) => void;
   onStartAnnotating: (batchId: string) => void;
   onUploadMore: () => void;
@@ -47,6 +49,10 @@ export function AnnotateBoard({
   );
   const annotatingBatches = sortBatches(
     dataset.batches.filter((b) => getBatchStatus(b, projectSlug) === "annotating"),
+    sortBy,
+  );
+  const reviewBatches = sortBatches(
+    dataset.batches.filter((b) => getBatchStatus(b, projectSlug) === "review"),
     sortBy,
   );
   const datasetJobs = sortDatasetJobs(getDatasetJobs(projectSlug));
@@ -130,6 +136,32 @@ export function AnnotateBoard({
                   projectSlug={projectSlug}
                   onStartAnnotating={() => onStartAnnotating(batch.id)}
                   onViewBatch={() => onOpenJobDetail(batch.id)}
+                />
+              ))}
+            </div>
+          </ScrollAreaFill>
+        </section>
+
+        <section className="m3-annotate-column">
+          <div className="flex w-full min-w-0 items-start justify-between gap-2 py-1">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+              <h2 className="text-base font-semibold text-foreground">{t("annotateBoard.columnReview")}</h2>
+              <span className="font-mono text-xs text-muted-foreground">
+                {t("annotateBoard.job", { count: reviewBatches.length })}
+              </span>
+            </div>
+            <ColumnHelpButton label={t("annotateBoard.columnReview")} />
+          </div>
+          <ScrollAreaFill className="min-h-0 min-w-0 flex-1">
+            <div className="flex min-w-0 w-full max-w-full flex-col gap-3">
+              {reviewBatches.map((batch) => (
+                <AnnotationJobCard
+                  key={batch.id}
+                  batch={batch}
+                  projectSlug={projectSlug}
+                  reviewMode
+                  onStartAnnotating={() => onStartAnnotating(batch.id)}
+                  onViewBatch={() => onOpenReviewBatch(batch.id)}
                 />
               ))}
             </div>
