@@ -430,23 +430,61 @@ def _handle_keypoint_annotation(step_def: dict, inputs: dict) -> dict:
 
 
 @register_step_handler("wave/auto_annotation@v1")
-def _handle_auto_annotation(step_def: dict, inputs: dict) -> dict:
-    """自动标注步骤。"""
+def _handle_auto_annotation(
+    step_def: dict, inputs: dict, *, _db: "Session | None" = None
+) -> dict:
+    """自动标注步骤 — calls the GPU annotation service if configured."""
+    settings = get_settings()
+
+    # Graceful fallback: if no annotator service configured, return stub
+    if not settings.wave_annotator_url:
+        threshold = float(inputs.get("confidence_threshold", 0.5))
+        return {
+            "annotations": [
+                {
+                    "type": "auto_bbox",
+                    "class": "object",
+                    "confidence": max(threshold, 0.87),
+                    "x": 20,
+                    "y": 30,
+                    "w": 80,
+                    "h": 60,
+                }
+            ],
+            "dataset": {"annotated_count": 1},
+            "review_queue": [{"id": "review_1", "status": "pending"}],
+        }
+
+    from app.services.auto_annotation_client import run_auto_annotation
+
+    images = inputs.get("images") or []
+    model_id = inputs.get("model_id") or inputs.get("model") or ""
+    if not model_id:
+        model_id = settings.wave_annotator_default_model
     threshold = float(inputs.get("confidence_threshold", 0.5))
+
+    try:
+        result = run_auto_annotation(
+            images=images,
+            model_id=str(model_id),
+            confidence_threshold=threshold,
+            task="detect",
+            db=_db,
+        )
+    except Exception as exc:
+        import logging
+
+        logging.getLogger("wave.workflow").error(
+            "Auto-annotation service failed: %s", exc
+        )
+        # Never fabricate annotations when a configured service is unreachable —
+        # silently returning mock boxes would poison the dataset downstream.
+        raise RuntimeError(f"Auto-annotation service failed: {exc}") from exc
+
     return {
-        "annotations": [
-            {
-                "type": "auto_bbox",
-                "class": "object",
-                "confidence": max(threshold, 0.87),
-                "x": 20,
-                "y": 30,
-                "w": 80,
-                "h": 60,
-            }
-        ],
-        "dataset": {"annotated_count": 1},
-        "review_queue": [{"id": "review_1", "status": "pending"}],
+        "annotations": result["annotations"],
+        "dataset": {"annotated_count": result["annotated_count"]},
+        "review_queue": result.get("review_queue", []),
     }
 
 
