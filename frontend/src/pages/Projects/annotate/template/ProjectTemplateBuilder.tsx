@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { getPreviewTemplate, updatePreviewTemplate } from "@/api/projectPreview";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -19,8 +20,11 @@ import {
   isCurrentImageDirty,
 } from "../annotationSessionUtils";
 import {
+  approveBatchReview,
   getBatchImages,
+  getBatchStatus,
   getImageAnnotations,
+  getProjectBatch,
   recordDatasetJobFromSave,
   saveImageAnnotations,
   type ProjectImage,
@@ -34,8 +38,8 @@ import { ProjectTemplatePreview } from "./ProjectTemplatePreview";
 const DEFAULT_TEMPLATE = `<View>
   <Image name="image" value="$image"/>
   <PolygonLabels name="label" toName="image">
-    <Label value="Airbus" background="blue"/>
-    <Label value="Boeing" background="red"/>
+    <Label value="0" background="blue"/>
+    <Label value="1" background="red"/>
   </PolygonLabels>
 </View>`;
 
@@ -147,6 +151,8 @@ export type AnnotationSubmitConfig = {
   /** 批次内任意图像有未保存修改（控制保存按钮可点击与离开确认） */
   hasAnyUnsaved: boolean;
   saveDisabled: boolean;
+  /** 待审核批次：保存按钮始终可用，点击即通过审核并入数据集 */
+  isReview: boolean;
 };
 
 export function ProjectTemplateTopControls({
@@ -160,7 +166,10 @@ export function ProjectTemplateTopControls({
 }) {
   const { t } = useTranslation("projects");
   const topTabs = useTopTabs();
-  const canSave = Boolean(annotationSubmit?.hasAnyUnsaved && !annotationSubmit.saveDisabled);
+  const canSave = Boolean(
+    (annotationSubmit?.hasAnyUnsaved || annotationSubmit?.isReview) &&
+      !annotationSubmit.saveDisabled,
+  );
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -177,8 +186,13 @@ export function ProjectTemplateTopControls({
           disabled={!canSave}
           onClick={annotationSubmit.onSubmit}
         >
-          <i className="far fa-check text-xs" aria-hidden />
-          {t("template.saveAnnotations")}
+          <i
+            className={cn("text-xs", annotationSubmit.isReview ? "far fa-clipboard-check" : "far fa-check")}
+            aria-hidden
+          />
+          {annotationSubmit.isReview
+            ? t("template.approveAndSave")
+            : t("template.saveAnnotations")}
         </Button>
       ) : null}
     </div>
@@ -201,6 +215,10 @@ export function ProjectTemplateBuilder({
   const { t } = useTranslation("projects");
   useProjectDataset(projectSlug);
 
+  // 审核模式：批次处于「待审核」时，保存即通过审核并把全部图像纳入数据集。
+  const reviewBatch = projectSlug && batchId ? getProjectBatch(projectSlug, batchId) : null;
+  const isReview = reviewBatch != null && getBatchStatus(reviewBatch, projectSlug) === "review";
+
   const [templateXml, setTemplateXml] = useState(DEFAULT_TEMPLATE);
   const [taskDataJson, setTaskDataJson] = useState(DEFAULT_TASK_DATA_JSON);
   const [workingByImageId, setWorkingByImageId] = useState<
@@ -208,6 +226,46 @@ export function ProjectTemplateBuilder({
   >(() => buildInitialWorkingAnnotations(projectSlug, batchId));
   const [dataPanelCollapsed, setDataPanelCollapsed] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+
+  // 模板来源：项目已保存的 label_config_xml（未保存时后端返回默认模板）。
+  // 仅在成功加载后记录基准，避免加载失败时用默认模板覆盖服务端配置。
+  const savedTemplateXmlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!workspaceSlug || !projectSlug) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await getPreviewTemplate(workspaceSlug, projectSlug);
+        if (cancelled) return;
+        const xml = res.label_config_xml?.trim() || DEFAULT_TEMPLATE;
+        savedTemplateXmlRef.current = xml;
+        setTemplateXml(xml);
+      } catch {
+        // 加载失败：保持 null，禁用自动保存，避免覆盖服务端模板
+        if (!cancelled) savedTemplateXmlRef.current = null;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceSlug, projectSlug]);
+
+  // 编辑模板后防抖保存到项目，使标签配置在下次进入标注器时保留。
+  useEffect(() => {
+    if (!workspaceSlug || !projectSlug) return;
+    const base = savedTemplateXmlRef.current;
+    if (base === null) return;
+    const xml = templateXml.trim();
+    if (!xml || xml === base) return;
+    const handle = window.setTimeout(() => {
+      savedTemplateXmlRef.current = xml;
+      void updatePreviewTemplate(workspaceSlug, projectSlug, templateXml).catch(() => {
+        // 忽略保存失败，编辑器内容仍保留在本地
+      });
+    }, 800);
+    return () => window.clearTimeout(handle);
+  }, [templateXml, workspaceSlug, projectSlug]);
 
   const batchImages = useMemo(
     () => (batchId && projectSlug ? getBatchImages(projectSlug, batchId) : []),
@@ -254,6 +312,9 @@ export function ProjectTemplateBuilder({
       return;
     }
 
+    // 审核批次：保存即视为通过审核，批次内全部图像一并纳入数据集。
+    const isReviewing = isReview;
+
     const mergedWorking: Record<string, LabelStudioPolygonResult[]> = {
       ...workingByImageId,
     };
@@ -274,7 +335,8 @@ export function ProjectTemplateBuilder({
 
     for (const img of batchImages) {
       const working = mergedWorking[img.id] ?? getImageAnnotations(projectSlug, img.id);
-      if (!isCurrentImageDirty(projectSlug, img.id, working)) continue;
+      // 审核保存不做 dirty 过滤：即使审核员未改动，也要把批次内所有图像纳入数据集。
+      if (!isReviewing && !isCurrentImageDirty(projectSlug, img.id, working)) continue;
 
       const imgParseError = getAnnotationResultsParseError(JSON.stringify(working));
       if (imgParseError) {
@@ -288,16 +350,24 @@ export function ProjectTemplateBuilder({
       savedChanges.push({ imageId: img.id, polygonCount: working.length });
     }
 
-    if (savedImageCount === 0) {
+    if (savedImageCount === 0 && !isReviewing) {
       toast.info(t("template.noChangesToSave"));
       return;
     }
 
     if (batchId) {
       recordDatasetJobFromSave(projectSlug, batchId, savedChanges);
+      if (isReviewing) {
+        // 通过审核：批次进入「数据集」，数据集列出现对应任务。
+        approveBatchReview(projectSlug, batchId);
+      }
     }
 
     setWorkingByImageId(mergedWorking);
+    if (isReviewing) {
+      toast.success(t("annotateBoard.reviewApproved"));
+      return;
+    }
     toast.success(
       savedPolygonCount > 0
         ? t("template.saveSuccessWithPolygons", {
@@ -311,6 +381,7 @@ export function ProjectTemplateBuilder({
     batchImages,
     batchId,
     currentBatchImage,
+    isReview,
     projectSlug,
     t,
     useUploadImages,
@@ -328,6 +399,7 @@ export function ProjectTemplateBuilder({
       hasUnsaved: isCurrentDirty,
       hasAnyUnsaved,
       saveDisabled: Boolean(getAnnotationResultsParseError(annotationOutputJson)),
+      isReview,
     });
     return () => onSubmitConfigChange(null);
   }, [
@@ -336,6 +408,7 @@ export function ProjectTemplateBuilder({
     handleSubmitAnnotations,
     hasAnyUnsaved,
     isCurrentDirty,
+    isReview,
     onSubmitConfigChange,
     useUploadImages,
   ]);
