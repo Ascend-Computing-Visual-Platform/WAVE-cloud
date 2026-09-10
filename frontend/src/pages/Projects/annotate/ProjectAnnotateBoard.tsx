@@ -81,6 +81,11 @@ export function ProjectAnnotateBoard({
             setActiveBatchId(batchId);
             setView("batch");
           }}
+          onOpenReviewBatch={(batchId) => {
+            // 待审核批次：直接进入标注页让审核员核对，保存时才通过审核并入数据集。
+            // 这里刻意不调用 assignBatchToAnnotating，以免批次被移出「待审核」。
+            onLabelMyself(batchId);
+          }}
           onOpenJobDetail={setJobDetailBatchId}
           onStartAnnotating={handleLabelMyself}
           onUploadMore={goUpload}
