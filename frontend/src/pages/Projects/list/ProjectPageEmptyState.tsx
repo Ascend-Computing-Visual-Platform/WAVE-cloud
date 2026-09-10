@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
-import type { ProjectTypeOption } from "./ProjectTypeCard";
-
 export function ProjectOnboardingSkeleton() {
   return (
     <div className="m3-projects-onboarding grid w-full flex-1 grid-cols-1 gap-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -23,10 +21,8 @@ export function ProjectOnboardingSkeleton() {
 
 export function ProjectPageEmptyState({
   onNewProject,
-  onQuickCreate,
 }: {
   onNewProject: () => void;
-  onQuickCreate: (option: ProjectTypeOption) => void;
 }) {
   const navigate = useNavigate();
   const { t } = useTranslation("projects");
