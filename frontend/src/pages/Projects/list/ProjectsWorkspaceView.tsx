@@ -29,7 +29,6 @@ import { WorkspaceFolderBreadcrumb } from "./WorkspaceFolderBreadcrumb";
 import { buildProjectsListHref } from "../shared/projectRouteQuery";
 import { WorkspaceFolderToolbar } from "./WorkspaceFolderToolbar";
 import { useWorkspaceFolderNav } from "./useWorkspaceFolderNav";
-import type { ProjectTypeOption } from "./ProjectTypeCard";
 import "./project-workspace.css";
 
 type WorkspaceTab = "projects" | "asset-library";
@@ -68,7 +67,6 @@ export function ProjectsWorkspaceView({
   projects,
   loading,
   onNewProject,
-  onQuickCreate,
   onProjectUpdated,
   onProjectRemoved,
   onFolderDeleted,
@@ -77,7 +75,6 @@ export function ProjectsWorkspaceView({
   projects: ProjectSummary[];
   loading: boolean;
   onNewProject: () => void;
-  onQuickCreate: (option: ProjectTypeOption) => void;
   onProjectUpdated?: (projectId: string, patch: Partial<ProjectSummary>) => void;
   onProjectRemoved?: (projectId: string) => void;
   onFolderDeleted?: () => void;
@@ -167,7 +164,7 @@ export function ProjectsWorkspaceView({
         <ScrollAreaFill className="min-h-0 flex-1" viewportClassName="[&>div]:!h-full">
           <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col justify-center px-4 py-6 md:px-8">
             {loading ? <ProjectOnboardingSkeleton /> : (
-              <ProjectPageEmptyState onNewProject={() => { graduateFromOnboarding(); onNewProject(); }} onQuickCreate={(o) => { graduateFromOnboarding(); onQuickCreate(o); }} />
+              <ProjectPageEmptyState onNewProject={() => { graduateFromOnboarding(); onNewProject(); }} />
             )}
           </div>
         </ScrollAreaFill>

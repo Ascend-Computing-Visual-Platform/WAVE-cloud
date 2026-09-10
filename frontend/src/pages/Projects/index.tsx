@@ -6,7 +6,6 @@ import { listProjects } from "@/api/projects";
 import { useActiveWorkspaceId } from "@/components/shell/useActiveWorkspaceId";
 import type { ProjectSummary } from "@/types/workspace";
 import { ProjectsWorkspaceView } from "./list/ProjectsWorkspaceView";
-import type { ProjectTypeOption } from "./list/ProjectTypeCard";
 
 export function ProjectsHomePage() {
   const navigate = useNavigate();
@@ -28,11 +27,10 @@ export function ProjectsHomePage() {
     setRefreshKey((k) => k + 1);
   }, []);
 
-  function openCreate(type?: ProjectTypeOption) {
+  function openCreate() {
     const params = new URLSearchParams();
     if (workspaceId) params.set("workspace", workspaceId);
     if (currentGroup) params.set("group", currentGroup);
-    if (type) params.set("type", type.projectType);
     const qs = params.toString();
     void navigate(qs ? `/projects/create?${qs}` : "/projects/create");
   }
@@ -43,7 +41,6 @@ export function ProjectsHomePage() {
       workspaceId={workspaceId}
       currentGroup={currentGroup}
       onNewProject={() => openCreate()}
-      onQuickCreate={(opt) => openCreate(opt)}
       onFolderDeleted={refreshProjects}
     />
   );
@@ -53,13 +50,11 @@ function ProjectsWorkspaceLoader({
   workspaceId,
   currentGroup,
   onNewProject,
-  onQuickCreate,
   onFolderDeleted,
 }: {
   workspaceId?: string;
   currentGroup?: string;
   onNewProject: () => void;
-  onQuickCreate: (option: ProjectTypeOption) => void;
   onFolderDeleted: () => void;
 }) {
   const { t: tc } = useTranslation("common");
@@ -103,7 +98,6 @@ function ProjectsWorkspaceLoader({
       projects={projects}
       loading={loading}
       onNewProject={onNewProject}
-      onQuickCreate={onQuickCreate}
       onProjectUpdated={handleProjectUpdated}
       onProjectRemoved={handleProjectRemoved}
       onFolderDeleted={onFolderDeleted}
