@@ -3,12 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
-import { ProjectConveyor } from "./ProjectConveyor";
 import type { ProjectTypeOption } from "./ProjectTypeCard";
 
 export function ProjectOnboardingSkeleton() {
   return (
-    <div className="m3-projects-onboarding grid w-full flex-1 grid-cols-1 gap-y-6 px-4 py-8 sm:px-6 lg:grid-cols-2 lg:gap-x-4 lg:px-8">
+    <div className="m3-projects-onboarding grid w-full flex-1 grid-cols-1 gap-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-4 lg:justify-center">
         <div className="h-4 w-16 animate-pulse rounded bg-[var(--surface-container-high)]" />
         <div className="h-10 max-w-md animate-pulse rounded-[var(--radius-md)] bg-[var(--surface-container-high)]" />
@@ -18,7 +17,6 @@ export function ProjectOnboardingSkeleton() {
           <div className="h-12 w-full max-w-xl animate-pulse rounded-[var(--radius-full)] bg-[var(--surface-container-high)]" />
         </div>
       </div>
-      <div className="min-h-[360px] animate-pulse rounded-[var(--radius-lg)] bg-[var(--surface-container-high)] lg:min-h-0" />
     </div>
   );
 }
@@ -35,7 +33,7 @@ export function ProjectPageEmptyState({
 
   return (
     <div className="m3-projects-onboarding flex w-full flex-1 flex-col">
-      <div className="grid w-full flex-1 grid-cols-1 gap-y-6 lg:grid-cols-2 lg:gap-x-4">
+      <div className="grid w-full flex-1 grid-cols-1 gap-y-6">
         <div className="flex flex-col items-center justify-center px-4 pt-6 sm:px-6 lg:items-start lg:justify-center lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-xl lg:mx-0">
             <p className="text-sm font-medium tracking-wide text-primary uppercase">{t("listEyebrow")}</p>
@@ -91,10 +89,7 @@ export function ProjectPageEmptyState({
             </div>
           </div>
         </div>
-        <div className="min-h-0 lg:h-full">
-          <ProjectConveyor onSelectType={onQuickCreate} />
         </div>
-      </div>
     </div>
   );
 }
