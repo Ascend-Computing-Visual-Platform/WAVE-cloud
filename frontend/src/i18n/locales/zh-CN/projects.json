@@ -542,6 +542,8 @@
     "search": "搜索",
     "export": "导出",
     "exportTitle": "下载搜索结果",
+    "exportJsonAnnotations": "JSON 标注",
+    "exportXmlVoc": "XML 标注 (VOC)",
     "filterFilename": "按文件名筛选",
     "filterSplit": "划分",
     "filterClasses": "类别",
