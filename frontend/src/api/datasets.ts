@@ -178,7 +178,26 @@ export async function patchAnnotationTask(
   await unwrapApi(api.patch<ApiEnvelope<{ id: string; status: string }>>(`/datasets/${datasetId}/tasks/${taskId}`, body));
 }
 
-export async function exportDatasetAnnotations(datasetId: string, format: "json" | "coco" = "json"): Promise<unknown> {
+export type AnnotationExportFormat = "json" | "coco" | "xml" | "voc";
+
+/** VOC XML 导出返回的是 base64 压缩包，不是 JSON 标注体 */
+export interface AnnotationXmlExport {
+  format: "xml";
+  file_count: number;
+  filename: string;
+  content_base64: string;
+}
+
+export function isAnnotationXmlExport(data: unknown): data is AnnotationXmlExport {
+  if (typeof data !== "object" || data === null) return false;
+  const record = data as Record<string, unknown>;
+  return record.format === "xml" && typeof record.content_base64 === "string";
+}
+
+export async function exportDatasetAnnotations(
+  datasetId: string,
+  format: AnnotationExportFormat = "json",
+): Promise<unknown> {
   if (isMockEnabled()) {
     const res = await mockExportAnnotations(datasetId, format);
     if (!res.ok) throw new Error(res.error);
