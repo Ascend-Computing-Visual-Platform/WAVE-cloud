@@ -570,7 +570,26 @@ def export_annotations(
         # 生成真实 COCO JSON
         coco = _build_coco_export(items, dataset_id)
         return {"ok": True, "data": coco}
-    return {"ok": True, "data": {"format": "json", "tasks": items}}
+    if export_format in ("xml", "voc"):
+        # 生成 Pascal VOC XML（每张图一个文件，打包为 zip）
+        import base64 as _base64
+
+        zip_bytes, zip_name, file_count = _build_voc_xml_export(items, d.name)
+        if file_count == 0:
+            raise HTTPException(status_code=400, detail="没有可导出的标注数据")
+        return {
+            "ok": True,
+            "data": {
+                "format": "xml",
+                "file_count": file_count,
+                "filename": zip_name,
+                "content_base64": _base64.b64encode(zip_bytes).decode("ascii"),
+            },
+        }
+    payload, file_count = _build_annotation_json_export(items, dataset_id, d.name)
+    if file_count == 0:
+        raise HTTPException(status_code=400, detail="没有可导出的标注数据")
+    return {"ok": True, "data": payload}
 
 
 # ---------------------------------------------------------------------------
@@ -602,29 +621,41 @@ def _build_coco_export(
 
     for item_idx, item in enumerate(items):
         img_id = item_idx + 1
+
+        # 兼容多种标注结构：列表 / shapes / objects / Label Studio 的 result
+        anns = item.get("annotations")
+        if isinstance(anns, list):
+            shapes = anns
+            ann_width, ann_height = 0.0, 0.0
+        elif isinstance(anns, dict):
+            shapes = (
+                anns.get("shapes") or anns.get("objects") or anns.get("result") or []
+            )
+            ann_width = float(anns.get("width") or 0)
+            ann_height = float(anns.get("height") or 0)
+        else:
+            shapes = []
+            ann_width, ann_height = 0.0, 0.0
+
         images.append(
             {
                 "id": img_id,
                 "file_name": item.get("filename") or f"image_{img_id}.jpg",
-                "width": 0,  # 需预加载图片或从 annotations 推断
-                "height": 0,
+                "width": int(round(ann_width)),
+                "height": int(round(ann_height)),
             }
         )
 
-        anns = item.get("annotations")
-        if not anns:
+        if not shapes:
             continue
-
-        # 兼容多种标注结构
-        shapes = (
-            anns
-            if isinstance(anns, list)
-            else anns.get("shapes") or anns.get("objects") or []
-        )
 
         for shape in shapes:
             if not isinstance(shape, dict):
                 continue
+
+            converted = _normalize_coco_shape(shape, ann_width, ann_height)
+            if converted is not None:
+                shape = converted
 
             label = shape.get("label") or shape.get("class") or "object"
             if label not in categories:
@@ -667,7 +698,16 @@ def _build_coco_export(
             )
             if seg and isinstance(seg, list) and len(seg) > 0:
                 if isinstance(seg[0], list):
-                    ann["segmentation"] = seg
+                    # [[x, y], [x, y], ...] -> COCO 需要扁平环 [[x, y, x, y, ...]]
+                    if all(
+                        isinstance(pt, (list, tuple))
+                        and len(pt) == 2
+                        and all(isinstance(c, (int, float)) for c in pt)
+                        for pt in seg
+                    ):
+                        ann["segmentation"] = [[c for pt in seg for c in pt]]
+                    else:
+                        ann["segmentation"] = seg
                 elif isinstance(seg[0], (int, float)):
                     ann["segmentation"] = [seg]
 
@@ -736,6 +776,403 @@ def _build_coco_export(
         ],
     }
 
+
+
+def _build_annotation_json_export(
+    items: list[dict[str, Any]],
+    dataset_id: str,
+    dataset_name: str,
+) -> tuple[dict[str, Any], int]:
+    """将标注任务列表转换为纯标注 JSON（坐标与 VOC XML 导出保持一致）。
+
+    只输出真正含有标注形状的图片；返回 (payload, image_count)。
+    """
+    from datetime import datetime, timezone
+
+    images: list[dict[str, Any]] = []
+
+    for item in items:
+        ann = item.get("annotations")
+        if not isinstance(ann, dict):
+            continue
+
+        result = ann.get("result")
+        if not isinstance(result, list) or not result:
+            shapes_raw = ann.get("shapes") or ann.get("objects")
+            result = shapes_raw if isinstance(shapes_raw, list) else []
+        if not result:
+            continue
+
+        width = float(ann.get("width") or 0)
+        height = float(ann.get("height") or 0)
+        shapes: list[dict[str, Any]] = []
+        max_x = 0.0
+        max_y = 0.0
+
+        for shape in result:
+            if not isinstance(shape, dict):
+                continue
+            value = shape.get("value")
+            if not isinstance(value, dict):
+                continue
+            stype = str(shape.get("type") or "")
+            label = _read_shape_label(value)
+
+            if stype in ("rectanglelabels", "rectangle", "box") or (
+                not stype and ("x1" in value or "x" in value)
+            ):
+                box = _shape_to_pixels(value, width, height)
+                if box is None:
+                    continue
+                left, right = sorted((box[0], box[2]))
+                top, bottom = sorted((box[1], box[3]))
+                shapes.append(
+                    {
+                        "type": "rectangle",
+                        "label": label,
+                        "x": int(round(left)),
+                        "y": int(round(top)),
+                        "width": int(round(right - left)),
+                        "height": int(round(bottom - top)),
+                    }
+                )
+                max_x = max(max_x, right)
+                max_y = max(max_y, bottom)
+                continue
+
+            if stype in ("polygonlabels", "polygon") or (
+                not stype and "points" in value
+            ):
+                pts = _points_to_pixels(value.get("points"), width, height)
+                if len(pts) < 3:
+                    continue
+                shapes.append(
+                    {
+                        "type": "polygon",
+                        "label": label,
+                        "points": [
+                            [int(round(px)), int(round(py))] for px, py in pts
+                        ],
+                    }
+                )
+                max_x = max(max_x, max(p[0] for p in pts))
+                max_y = max(max_y, max(p[1] for p in pts))
+
+        if not shapes:
+            continue
+
+        img_w = width if width > 1 else max_x
+        img_h = height if height > 1 else max_y
+        images.append(
+            {
+                "image_id": item.get("image_id"),
+                "filename": item.get("filename")
+                or f"{item.get('image_id') or 'image'}.jpg",
+                "width": int(round(max(img_w, max_x, 1.0))),
+                "height": int(round(max(img_h, max_y, 1.0))),
+                "annotations": shapes,
+            }
+        )
+
+    payload = {
+        "format": "json",
+        "dataset": {"id": dataset_id, "name": dataset_name},
+        "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"),
+        "file_count": len(images),
+        "images": images,
+    }
+    return payload, len(images)
+
+
+def _build_voc_xml_export(
+    items: list[dict[str, Any]],
+    dataset_name: str,
+) -> tuple[bytes, str, int]:
+    """将标注任务列表转换为 Pascal VOC XML（每张图一个文件，打包为 zip）。
+
+    与前端 datasetAnnotationShapes.ts 的坐标规则保持一致：
+      - rectanglelabels: {x1,y1,x2,y2} 全在 [0,1.001] 视为归一化，否则为像素；
+      - rectanglelabels: {x,y,width,height} 归一化 / 百分比(<=100) / 像素;
+      - polygonlabels: points 支持 [[x,y],...] 与 [x,y,x,y,...] 两种结构。
+
+    返回 (zip_bytes, zip_filename, xml_file_count)。
+    """
+    import io
+    import zipfile
+
+    xml_files: list[tuple[str, str]] = []
+    used_names: set[str] = set()
+
+    for item in items:
+        ann = item.get("annotations")
+        if not isinstance(ann, dict):
+            continue
+
+        result = ann.get("result")
+        if not isinstance(result, list) or not result:
+            shapes = ann.get("shapes") or ann.get("objects")
+            result = shapes if isinstance(shapes, list) else []
+        if not result:
+            continue
+
+        width = float(ann.get("width") or 0)
+        height = float(ann.get("height") or 0)
+
+        boxes: list[
+            tuple[str, float, float, float, float, list[tuple[float, float]] | None]
+        ] = []
+
+        for shape in result:
+            if not isinstance(shape, dict):
+                continue
+            value = shape.get("value")
+            if not isinstance(value, dict):
+                continue
+            stype = shape.get("type")
+            label = _read_shape_label(value)
+
+            if stype in ("rectanglelabels", "rectangle", "box") or (
+                stype is None and ("x1" in value or "x" in value)
+            ):
+                box = _shape_to_pixels(value, width, height)
+                if box is None:
+                    continue
+                boxes.append((label, box[0], box[1], box[2], box[3], None))
+                continue
+
+            if stype in ("polygonlabels", "polygon") or (
+                stype is None and "points" in value
+            ):
+                pts = _points_to_pixels(value.get("points"), width, height)
+                if len(pts) < 3:
+                    continue
+                xs = [p[0] for p in pts]
+                ys = [p[1] for p in pts]
+                boxes.append((label, min(xs), min(ys), max(xs), max(ys), pts))
+
+        if not boxes:
+            continue
+
+        max_x = max(b[3] for b in boxes)
+        max_y = max(b[4] for b in boxes)
+        if width <= 1:
+            width = max_x
+        if height <= 1:
+            height = max_y
+        width = max(width, max_x, 1.0)
+        height = max(height, max_y, 1.0)
+
+        raw_name = item.get("filename") or f"{item.get('image_id') or 'image'}.jpg"
+        base = _safe_xml_base(raw_name)
+        name = f"{base}.xml"
+        if name in used_names:
+            idx = 2
+            while f"{base}_{idx}.xml" in used_names:
+                idx += 1
+            name = f"{base}_{idx}.xml"
+        used_names.add(name)
+        xml_files.append((name, _render_voc_xml(raw_name, width, height, boxes)))
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in xml_files:
+            archive.writestr(name, content)
+
+    zip_name = f"dataset-{_safe_xml_base(dataset_name or 'dataset')}-annotations-voc.zip"
+    return buffer.getvalue(), zip_name, len(xml_files)
+
+
+def _read_shape_label(value: dict[str, Any]) -> str:
+    label = value.get("label")
+    if isinstance(label, str) and label:
+        return label
+    for key in ("rectanglelabels", "polygonlabels"):
+        arr = value.get(key)
+        if isinstance(arr, list) and arr and isinstance(arr[0], str):
+            return arr[0]
+    return "object"
+
+
+def _looks_normalized(value: float) -> bool:
+    return 0.0 <= value <= 1.001
+
+
+def _numbers(*values: Any) -> bool:
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+
+
+def _shape_to_pixels(
+    value: dict[str, Any], width: float, height: float
+) -> tuple[float, float, float, float] | None:
+    x1, y1, x2, y2 = value.get("x1"), value.get("y1"), value.get("x2"), value.get("y2")
+    if _numbers(x1, y1, x2, y2):
+        x1, y1, x2, y2 = float(x1), float(y1), float(x2), float(y2)
+        if _looks_normalized(x1) and _looks_normalized(y1) and _looks_normalized(
+            x2
+        ) and _looks_normalized(y2):
+            return (x1 * width, y1 * height, x2 * width, y2 * height)
+        return (x1, y1, x2, y2)
+
+    x, y, w, h = value.get("x"), value.get("y"), value.get("width"), value.get("height")
+    if not _numbers(x, y, w, h):
+        return None
+    x, y, w, h = float(x), float(y), float(w), float(h)
+    if _looks_normalized(x) and _looks_normalized(y) and _looks_normalized(
+        w
+    ) and _looks_normalized(h):
+        return (x * width, y * height, (x + w) * width, (y + h) * height)
+    if x <= 100 and y <= 100 and w <= 100 and h <= 100:
+        return (
+            (x / 100) * width,
+            (y / 100) * height,
+            ((x + w) / 100) * width,
+            ((y + h) / 100) * height,
+        )
+    return (x, y, x + w, y + h)
+
+
+def _points_to_pixels(
+    raw: Any, width: float, height: float
+) -> list[tuple[float, float]]:
+    if not isinstance(raw, list) or not raw:
+        return []
+    if _numbers(*raw):
+        # 扁平结构 [x, y, x, y, ...]
+        raw = [[raw[i], raw[i + 1]] for i in range(0, len(raw) - 1, 2)]
+
+    points: list[tuple[float, float]] = []
+    for pt in raw:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+            continue
+        px, py = pt[0], pt[1]
+        if not _numbers(px, py):
+            continue
+        px, py = float(px), float(py)
+        if _looks_normalized(px) and _looks_normalized(py):
+            points.append((px * width, py * height))
+        elif px <= 100 and py <= 100:
+            points.append(((px / 100) * width, (py / 100) * height))
+        else:
+            points.append((px, py))
+    return points
+
+
+def _normalize_coco_shape(
+    shape: dict[str, Any],
+    width: float,
+    height: float,
+) -> dict[str, Any] | None:
+    """把 Label Studio 形状（{type, value:{...}}）转成 COCO 构建器认识的扁平结构。
+
+    非 Label Studio 结构返回 None，由调用方按原样处理。
+    """
+    value = shape.get("value")
+    if not isinstance(value, dict):
+        return None
+
+    stype = str(shape.get("type") or "")
+    label = _read_shape_label(value)
+
+    if stype in ("rectanglelabels", "rectangle", "box") or (
+        not stype and ("x1" in value or "x" in value)
+    ):
+        box = _shape_to_pixels(value, width, height)
+        if box is None:
+            return None
+        left, right = sorted((box[0], box[2]))
+        top, bottom = sorted((box[1], box[3]))
+        return {
+            "label": label,
+            "x": left,
+            "y": top,
+            "width": right - left,
+            "height": bottom - top,
+        }
+
+    if stype in ("polygonlabels", "polygon") or (not stype and "points" in value):
+        pts = _points_to_pixels(value.get("points"), width, height)
+        if len(pts) < 3:
+            return None
+        return {"label": label, "points": [[px, py] for px, py in pts]}
+
+    return None
+
+
+def _safe_xml_base(name: Any) -> str:
+    import os as _os
+
+    base = _os.path.basename(str(name or "").strip())
+    base, _ext = _os.path.splitext(base)
+    base = "".join(ch if (ch.isalnum() or ch in "-_.") else "_" for ch in base)
+    return base or "image"
+
+
+def _render_voc_xml(
+    filename: Any,
+    width: float,
+    height: float,
+    boxes: list[
+        tuple[str, float, float, float, float, list[tuple[float, float]] | None]
+    ],
+) -> str:
+    from xml.sax.saxutils import escape as _esc
+
+    safe_name = _esc(str(filename))
+    lines = [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        "<annotation>",
+        "  <folder>dataset</folder>",
+        f"  <filename>{safe_name}</filename>",
+        f"  <path>{safe_name}</path>",
+        "  <source>",
+        "    <database>WAVE-cloud</database>",
+        "  </source>",
+        "  <size>",
+        f"    <width>{int(round(width))}</width>",
+        f"    <height>{int(round(height))}</height>",
+        "    <depth>3</depth>",
+        "  </size>",
+        "  <segmented>0</segmented>",
+    ]
+    for label, xmin, ymin, xmax, ymax, points in boxes:
+        left, right = sorted((xmin, xmax))
+        top, bottom = sorted((ymin, ymax))
+        left = max(0.0, min(left, width))
+        right = max(0.0, min(right, width))
+        top = max(0.0, min(top, height))
+        bottom = max(0.0, min(bottom, height))
+        lines.extend(
+            [
+                "  <object>",
+                f"    <name>{_esc(str(label))}</name>",
+                "    <pose>Unspecified</pose>",
+                "    <truncated>0</truncated>",
+                "    <difficult>0</difficult>",
+                "    <bndbox>",
+                f"      <xmin>{int(round(left))}</xmin>",
+                f"      <ymin>{int(round(top))}</ymin>",
+                f"      <xmax>{int(round(right))}</xmax>",
+                f"      <ymax>{int(round(bottom))}</ymax>",
+                "    </bndbox>",
+            ]
+        )
+        if points:
+            lines.append("    <polygon>")
+            for px, py in points:
+                cx = max(0.0, min(px, width))
+                cy = max(0.0, min(py, height))
+                lines.extend(
+                    [
+                        "      <pt>",
+                        f"        <x>{int(round(cx))}</x>",
+                        f"        <y>{int(round(cy))}</y>",
+                        "      </pt>",
+                    ]
+                )
+            lines.append("    </polygon>")
+        lines.append("  </object>")
+    lines.append("</annotation>")
+    return "\n".join(lines) + "\n"
 
 # ============================================================
 # 标注任务端点
