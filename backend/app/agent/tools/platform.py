@@ -320,8 +320,12 @@ def export_annotations_tool(user_id: int, dataset_id: str, format: str = "json")
                 {"ok": True, "data": coco},
                 ensure_ascii=False,
             )
+        # 与 /datasets/{id}/export 保持一致：只导出有标注的图片，并带上 file_count
+        from app.routers.datasets import _build_annotation_json_export
+
+        payload, _ = _build_annotation_json_export(items, dataset_id, d.name)
         return json.dumps(
-            {"ok": True, "data": {"format": "json", "tasks": items}},
+            {"ok": True, "data": payload},
             ensure_ascii=False,
         )
     finally:
