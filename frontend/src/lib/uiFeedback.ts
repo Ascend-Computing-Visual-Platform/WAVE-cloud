@@ -29,6 +29,24 @@ export function openProductFeedback(): void {
 /** 触发 JSON 文件下载 */
 export function downloadJsonFile(data: unknown, filename: string): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  triggerDownload(blob, filename);
+}
+
+/** 触发 base64 内容（如 VOC XML 压缩包）的下载 */
+export function downloadBase64File(
+  contentBase64: string,
+  filename: string,
+  mimeType = "application/octet-stream",
+): void {
+  const binary = atob(contentBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  triggerDownload(new Blob([bytes], { type: mimeType }), filename);
+}
+
+function triggerDownload(blob: Blob, filename: string): void {
   const href = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = href;

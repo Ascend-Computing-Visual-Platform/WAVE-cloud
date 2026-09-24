@@ -12,10 +12,11 @@ import {
   bulkUpdateSplit,
   exportDatasetAnnotations,
   findDatasetByProjectId,
+  isAnnotationXmlExport,
   queryDatasetAnnotations,
 } from "@/api/datasets";
-import { resolveMediaUrl } from "@/api/client";
-import { downloadJsonFile } from "@/lib/uiFeedback";
+import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
+import { downloadBase64File, downloadJsonFile } from "@/lib/uiFeedback";
 import { Button } from "@/components/ui/button";
 import type { DatasetBrowseFacets, DatasetImageItem } from "@/types/api";
 import {
@@ -288,7 +289,7 @@ export function DatasetBrowseView({
   }, [actions, images]);
 
   const handleExportAnnotations = useCallback(
-    async (format: "json" | "coco" = "json") => {
+    async (format: "json" | "xml" = "json") => {
       if (!projectId) {
         toast.error("无法确定项目对应的数据集");
         return;
@@ -300,9 +301,15 @@ export function DatasetBrowseView({
           return;
         }
         const data = await exportDatasetAnnotations(dataset.id, format);
-        downloadJsonFile(data, `dataset-${dataset.name}-annotations.${format === "coco" ? "json" : "json"}`);
-      } catch {
-        toast.error("导出标注失败");
+        // XML (VOC) 返回 base64 压缩包，JSON 返回标注体
+        if (isAnnotationXmlExport(data)) {
+          downloadBase64File(data.content_base64, data.filename, "application/zip");
+          return;
+        }
+        downloadJsonFile(data, `dataset-${dataset.name}-annotations.json`);
+      } catch (err) {
+        // 无可导出标注时后端返回 400「没有可导出的标注数据」
+        toast.error(apiErrorMessage(err, "导出标注失败"));
       }
     },
     [projectId],
@@ -345,6 +352,7 @@ export function DatasetBrowseView({
       tagOptions={tagOptions}
       bulkActions={utils.bulkActions}
       onExport={handleExport}
+      onExportAnnotations={handleExportAnnotations}
       onBulkAction={handleBulkAction}
       onTagConfirm={handleTagConfirm}
       onSplitConfirm={handleSplitConfirm}

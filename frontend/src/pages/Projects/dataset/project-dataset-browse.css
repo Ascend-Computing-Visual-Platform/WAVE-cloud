@@ -284,3 +284,9 @@
   padding-bottom: 0.5rem;
   padding-right: 6rem;
 }
+
+/* 导出按钮：仅在有选中图片时呈现「激活」态 */
+.wave-export-trigger--active {
+  background: var(--state-pressed) !important;
+  color: var(--primary);
+}
