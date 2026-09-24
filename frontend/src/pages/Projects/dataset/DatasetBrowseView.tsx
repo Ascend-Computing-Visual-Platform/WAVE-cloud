@@ -18,7 +18,6 @@ import {
 } from "@/api/datasets";
 import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
 import { downloadBase64File, downloadJsonFile } from "@/lib/uiFeedback";
-import { Button } from "@/components/ui/button";
 import type { DatasetBrowseFacets, DatasetImageItem } from "@/types/api";
 import {
   filterDatasetImages,
@@ -366,19 +365,6 @@ export function DatasetBrowseView({
       error={browseError}
       onRetry={handleRetry}
       uploadHref={uploadHref}
-      extraFilters={
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="gap-1.5"
-          title="导出标注"
-          onClick={() => void handleExportAnnotations("json")}
-        >
-          <i className="far fa-file-arrow-down text-xs" aria-hidden />
-          导出标注
-        </Button>
-      }
     />
   );
 }
