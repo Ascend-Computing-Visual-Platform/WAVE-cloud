@@ -7,6 +7,7 @@ import { useProjectDataset } from "../shared/useProjectDataset";
 import { useImageBrowse } from "../shared/useImageBrowse";
 import { ImageBrowseLayout } from "../shared/ImageBrowseLayout";
 import {
+  annotationExportFileCount,
   browseDatasetImages,
   bulkMarkEmpty,
   bulkUpdateSplit,
@@ -301,6 +302,11 @@ export function DatasetBrowseView({
           return;
         }
         const data = await exportDatasetAnnotations(dataset.id, format);
+        // 没有标注的图片会被忽略；file_count 为 0 表示整个数据集都没有可导出的标注
+        if (annotationExportFileCount(data) === 0) {
+          toast.info("数据集中没有已标注的图片，暂无可导出的标注");
+          return;
+        }
         // XML (VOC) 返回 base64 压缩包，JSON 返回标注体
         if (isAnnotationXmlExport(data)) {
           downloadBase64File(data.content_base64, data.filename, "application/zip");
@@ -308,7 +314,6 @@ export function DatasetBrowseView({
         }
         downloadJsonFile(data, `dataset-${dataset.name}-annotations.json`);
       } catch (err) {
-        // 无可导出标注时后端返回 400「没有可导出的标注数据」
         toast.error(apiErrorMessage(err, "导出标注失败"));
       }
     },

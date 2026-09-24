@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -572,23 +573,24 @@ def export_annotations(
         return {"ok": True, "data": coco}
     if export_format in ("xml", "voc"):
         # 生成 Pascal VOC XML（每张图一个文件，打包为 zip）
+        # 没有标注的图片会被忽略；file_count=0 表示整个数据集都没有可导出的
+        # 标注，由前端提示用户，而不是当成错误。
         import base64 as _base64
 
         zip_bytes, zip_name, file_count = _build_voc_xml_export(items, d.name)
-        if file_count == 0:
-            raise HTTPException(status_code=400, detail="没有可导出的标注数据")
         return {
             "ok": True,
             "data": {
                 "format": "xml",
                 "file_count": file_count,
                 "filename": zip_name,
-                "content_base64": _base64.b64encode(zip_bytes).decode("ascii"),
+                "content_base64": (
+                    _base64.b64encode(zip_bytes).decode("ascii") if file_count else ""
+                ),
             },
         }
-    payload, file_count = _build_annotation_json_export(items, dataset_id, d.name)
-    if file_count == 0:
-        raise HTTPException(status_code=400, detail="没有可导出的标注数据")
+    # 没有标注的图片会被忽略；payload 里的 file_count=0 表示没有可导出的标注。
+    payload, _ = _build_annotation_json_export(items, dataset_id, d.name)
     return {"ok": True, "data": payload}
 
 
@@ -616,6 +618,7 @@ def _build_coco_export(
     cat_id_counter = 1
 
     images: list[dict] = []
+    image_by_id: dict[int, dict] = {}
     annotations: list[dict] = []
     ann_id_counter = 1
 
@@ -631,23 +634,24 @@ def _build_coco_export(
             shapes = (
                 anns.get("shapes") or anns.get("objects") or anns.get("result") or []
             )
-            ann_width = float(anns.get("width") or 0)
-            ann_height = float(anns.get("height") or 0)
+            ann_width = _to_float(anns.get("width"))
+            ann_height = _to_float(anns.get("height"))
         else:
             shapes = []
             ann_width, ann_height = 0.0, 0.0
 
-        images.append(
-            {
-                "id": img_id,
-                "file_name": item.get("filename") or f"image_{img_id}.jpg",
-                "width": int(round(ann_width)),
-                "height": int(round(ann_height)),
-            }
-        )
+        image_entry = {
+            "id": img_id,
+            "file_name": item.get("filename") or f"image_{img_id}.jpg",
+            "width": int(round(ann_width)),
+            "height": int(round(ann_height)),
+        }
 
+        # 没有标注的图片不进入导出结果
         if not shapes:
             continue
+
+        ann_start = len(annotations)
 
         for shape in shapes:
             if not isinstance(shape, dict):
@@ -678,16 +682,22 @@ def _build_coco_export(
 
             # bbox 格式
             bbox = shape.get("bbox") or shape.get("box")
-            if bbox and isinstance(bbox, list) and len(bbox) == 4:
+            if bbox and isinstance(bbox, list) and len(bbox) == 4 and _numbers(*bbox):
                 # [x, y, width, height]
-                x, y, w, h = bbox
+                x, y, w, h = (float(v) for v in bbox)
                 ann["bbox"] = [x, y, w, h]
                 ann["area"] = w * h
                 ann["iscrowd"] = 0
-            elif (
-                "x" in shape and "y" in shape and "width" in shape and "height" in shape
+            elif _numbers(
+                shape.get("x"),
+                shape.get("y"),
+                shape.get("width"),
+                shape.get("height"),
             ):
-                x, y, w, h = shape["x"], shape["y"], shape["width"], shape["height"]
+                x = float(shape["x"])
+                y = float(shape["y"])
+                w = float(shape["width"])
+                h = float(shape["height"])
                 ann["bbox"] = [x, y, w, h]
                 ann["area"] = w * h
                 ann["iscrowd"] = 0
@@ -697,36 +707,41 @@ def _build_coco_export(
                 shape.get("segmentation") or shape.get("polygon") or shape.get("points")
             )
             if seg and isinstance(seg, list) and len(seg) > 0:
-                if isinstance(seg[0], list):
+                if all(_is_point(pt) for pt in seg):
                     # [[x, y], [x, y], ...] -> COCO 需要扁平环 [[x, y, x, y, ...]]
-                    if all(
-                        isinstance(pt, (list, tuple))
-                        and len(pt) == 2
-                        and all(isinstance(c, (int, float)) for c in pt)
-                        for pt in seg
-                    ):
-                        ann["segmentation"] = [[c for pt in seg for c in pt]]
-                    else:
-                        ann["segmentation"] = seg
-                elif isinstance(seg[0], (int, float)):
+                    ann["segmentation"] = [[c for pt in seg for c in pt]]
+                elif all(_is_ring(ring) for ring in seg):
+                    # 多环的 [[[x, y], ...], ...] -> 每个环分别拍平
+                    ann["segmentation"] = [
+                        [c for pt in ring for c in pt] for ring in seg
+                    ]
+                elif _numbers(seg[0]):
+                    # 已经是一维环 [x, y, x, y, ...]
                     ann["segmentation"] = [seg]
+                else:
+                    ann["segmentation"] = seg
 
             # keypoints
             kp = shape.get("keypoints")
             if kp and isinstance(kp, list):
                 ann["keypoints"] = kp
-                ann["num_keypoints"] = sum(1 for i in range(2, len(kp), 3) if kp[i] > 0)
+                ann["num_keypoints"] = sum(
+                    1 for i in range(2, len(kp), 3) if _numbers(kp[i]) and kp[i] > 0
+                )
 
-            # 如果没有 bbox 但有 segmentation，从 seg 推断 bbox
+            # 如果没有 bbox 但有 segmentation，从所有环推断 bbox
             if "bbox" not in ann and "segmentation" in ann:
-                seg_flat = ann["segmentation"][0]
-                xs = seg_flat[0::2]
-                ys = seg_flat[1::2]
-                x_min, x_max = min(xs), max(xs)
-                y_min, y_max = min(ys), max(ys)
-                ann["bbox"] = [x_min, y_min, x_max - x_min, y_max - y_min]
-                ann["area"] = (x_max - x_min) * (y_max - y_min)
-                ann["iscrowd"] = 0
+                coords: list[float] = []
+                for ring in ann["segmentation"]:
+                    coords.extend(_ring_coords(ring))
+                if coords:
+                    xs = coords[0::2]
+                    ys = coords[1::2]
+                    x_min, x_max = min(xs), max(xs)
+                    y_min, y_max = min(ys), max(ys)
+                    ann["bbox"] = [x_min, y_min, x_max - x_min, y_max - y_min]
+                    ann["area"] = (x_max - x_min) * (y_max - y_min)
+                    ann["iscrowd"] = 0
 
             # 如果完全没有空间信息，跳过
             if "bbox" not in ann:
@@ -735,18 +750,25 @@ def _build_coco_export(
             annotations.append(ann)
             ann_id_counter += 1
 
+        # 该图片的形状都没有可用的空间信息，同样不进入导出结果
+        if len(annotations) == ann_start:
+            continue
+        images.append(image_entry)
+        image_by_id[img_id] = image_entry
+
     # 从 annotations 回填 image width/height
     for ann in annotations:
-        img_id = ann["image_id"]
-        if img_id <= len(images):
-            bbox = ann.get("bbox", [])
-            if len(bbox) >= 4:
-                x_max = bbox[0] + bbox[2]
-                y_max = bbox[1] + bbox[3]
-                if x_max > images[img_id - 1]["width"]:
-                    images[img_id - 1]["width"] = int(x_max + 10)
-                if y_max > images[img_id - 1]["height"]:
-                    images[img_id - 1]["height"] = int(y_max + 10)
+        img = image_by_id.get(ann["image_id"])
+        if img is None:
+            continue
+        bbox = ann.get("bbox", [])
+        if len(bbox) >= 4:
+            x_max = bbox[0] + bbox[2]
+            y_max = bbox[1] + bbox[3]
+            if x_max > img["width"]:
+                img["width"] = int(x_max + 10)
+            if y_max > img["height"]:
+                img["height"] = int(y_max + 10)
 
     for img in images:
         if img["width"] == 0:
@@ -803,8 +825,8 @@ def _build_annotation_json_export(
         if not result:
             continue
 
-        width = float(ann.get("width") or 0)
-        height = float(ann.get("height") or 0)
+        width = _to_float(ann.get("width"))
+        height = _to_float(ann.get("height"))
         shapes: list[dict[str, Any]] = []
         max_x = 0.0
         max_y = 0.0
@@ -915,8 +937,8 @@ def _build_voc_xml_export(
         if not result:
             continue
 
-        width = float(ann.get("width") or 0)
-        height = float(ann.get("height") or 0)
+        width = _to_float(ann.get("width"))
+        height = _to_float(ann.get("height"))
 
         boxes: list[
             tuple[str, float, float, float, float, list[tuple[float, float]] | None]
@@ -998,7 +1020,51 @@ def _looks_normalized(value: float) -> bool:
 
 
 def _numbers(*values: Any) -> bool:
-    return all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+    """全是有限实数（排除 bool / NaN / inf）。"""
+    return all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        for v in values
+    )
+
+
+def _is_point(value: Any) -> bool:
+    """[x, y] 坐标点。"""
+    return (
+        isinstance(value, (list, tuple)) and len(value) == 2 and _numbers(*value)
+    )
+
+
+def _is_ring(value: Any) -> bool:
+    """至少 3 个 [x, y] 点组成的多边形环。"""
+    return (
+        isinstance(value, (list, tuple))
+        and len(value) >= 3
+        and all(_is_point(pt) for pt in value)
+    )
+
+
+def _ring_coords(ring: Any) -> list[float]:
+    """把一个环拍平成 [x1, y1, x2, y2, ...]；兼容 [[x,y],...] 与 [x,y,...]。"""
+    if not isinstance(ring, (list, tuple)):
+        return []
+    if ring and _is_point(ring[0]):
+        return [c for pt in ring if _is_point(pt) for c in (float(pt[0]), float(pt[1]))]
+    coords: list[float] = []
+    for i in range(0, len(ring) - 1, 2):
+        if _numbers(ring[i], ring[i + 1]):
+            coords.extend((float(ring[i]), float(ring[i + 1])))
+    return coords
+
+
+def _to_float(value: Any, default: float = 0.0) -> float:
+    """把图片宽高之类的字段安全转成有限浮点数（接受数字或数字字符串）。"""
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return default
+    return result if math.isfinite(result) else default
 
 
 def _shape_to_pixels(
