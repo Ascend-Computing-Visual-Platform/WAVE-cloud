@@ -799,7 +799,6 @@ def _build_coco_export(
     }
 
 
-
 def _build_annotation_json_export(
     items: list[dict[str, Any]],
     dataset_id: str,
