@@ -61,6 +61,19 @@ ARG PIP_FALLBACK_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ARG PIP_FALLBACK_TRUSTED_HOST=mirrors.aliyun.com
 ENV PIP_DEFAULT_TIMEOUT=300 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# 运行时主机没有 NVIDIA GPU：训练在 ModelArts/云 GPU 上跑，GPU 推理在独立的
+# auto-annotator 服务里。若不做这一步，ultralytics 会从 PyPI 拉 CUDA 版 torch
+# 和 2GB+ 的 nvidia-* 轮子，镜像会膨胀数倍，超出部署主机的磁盘。
+# 先装 CPU 版 torch/torchvision，requirements.txt 里 ultralytics 的
+# `torch>=1.8` / `torchvision>=0.9` 由已安装版本满足，不会再拉 CUDA 版。
+RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PROXY && \
+    pip install --no-cache-dir \
+        --retries 15 \
+        --default-timeout=300 \
+        --index-url https://download.pytorch.org/whl/cpu \
+        torch torchvision
+
 RUN unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY no_proxy NO_PROXY && \
     pip install --no-cache-dir \
         --retries 15 \

@@ -75,7 +75,9 @@ jobs:
   deploy:
     name: Deploy to server
     needs: build
-    if: ${{ !inputs.skip_deploy }}
+    # Only the canonical repo may touch the server: a fork has no deploy
+    # secrets, so running this job there only produces a misleading red run.
+    if: ${{ !inputs.skip_deploy && github.repository == 'Ascend-Computing-Visual-Platform/WAVE-cloud' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -131,6 +133,23 @@ jobs:
           actual=$(sha256sum "$ARCHIVE" | awk '{print $1}')
           [ "$expected" = "$actual" ] || { echo "checksum mismatch"; exit 1; }
           echo "archive ok: $actual"
+
+          echo "== disk preflight =="
+          # Loading expands the archive roughly 2-3x while the previous image
+          # (and its rollback tag) are still on disk. Refuse to start rather
+          # than fill the volume and leave the host in a broken state.
+          archive_bytes=$(stat -c %s "$ARCHIVE")
+          need_kb=$(( archive_bytes * 3 / 1024 + 1048576 ))
+          docker_root=$(docker info -f '{{.DockerRootDir}}')
+          for path in /tmp "$docker_root"; do
+            avail_kb=$(df -Pk "$path" | awk 'NR==2{print $4}')
+            echo "$path: ${avail_kb}KiB free, need ${need_kb}KiB"
+            if [ "$avail_kb" -lt "$need_kb" ]; then
+              echo "!! insufficient disk space on $path; aborting before load"
+              docker system df || true
+              exit 1
+            fi
+          done
 
           echo "== snapshot current image for rollback =="
           have_prev=0
