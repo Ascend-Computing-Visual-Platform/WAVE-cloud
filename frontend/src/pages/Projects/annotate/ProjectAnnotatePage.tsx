@@ -75,6 +75,8 @@ export function ProjectAnnotatePage() {
                 key={labelBatchId ?? "default"}
                 workspaceSlug={workspaceSlug}
                 projectSlug={projectSlug}
+                projectId={resolvedProject.id}
+                projectName={resolvedProject.name}
                 topTab={topTab}
                 batchId={labelBatchId}
                 onSubmitConfigChange={setAnnotationSubmit}
