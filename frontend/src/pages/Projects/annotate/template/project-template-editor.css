@@ -134,13 +134,6 @@
   background: color-mix(in srgb, var(--foreground) 8%, var(--card));
 }
 
-.tpl-inline-copilot__hint {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--muted-foreground);
-}
-
 .tpl-inline-copilot__input {
   display: block;
   width: 100%;

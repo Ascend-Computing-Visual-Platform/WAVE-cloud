@@ -249,10 +249,17 @@ export function usePreviewAnnotation({
     setEdgeSnap(null);
   }, [imageUrl]);
 
+  const templateLabelNames = useMemo(() => new Set(labels.map((l) => l.name)), [labels]);
+
   const visiblePolygons = useMemo(() => {
-    if (visibleLabelNames.size === 0) return [];
-    return renderedPolygons.filter((poly) => visibleLabelNames.has(poly.labelName));
-  }, [renderedPolygons, visibleLabelNames]);
+    // 模板中未定义的标签（例如自动标注返回的检测类别）没有可见性开关，
+    // 必须始终渲染，否则这些标注会被静默过滤掉。
+    return renderedPolygons.filter(
+      (poly) =>
+        !templateLabelNames.has(poly.labelName) ||
+        visibleLabelNames.has(poly.labelName),
+    );
+  }, [renderedPolygons, visibleLabelNames, templateLabelNames]);
 
   const displayPolygons = useMemo(() => {
     if (modeTool === "polygon") {

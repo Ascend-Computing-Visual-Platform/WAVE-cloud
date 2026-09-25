@@ -20,11 +20,14 @@ export function AnnotationJobCard({
   projectSlug,
   onStartAnnotating,
   onViewBatch,
+  reviewMode = false,
 }: {
   batch: ProjectBatch;
   projectSlug: string;
   onStartAnnotating: () => void;
   onViewBatch: () => void;
+  /** 待审核批次：主操作改为进入审核，并显示「待审核」标记 */
+  reviewMode?: boolean;
 }) {
   const { t } = useTranslation("projects");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -77,16 +80,34 @@ export function AnnotationJobCard({
               className="gap-1 text-primary hover:bg-primary/10"
               onClick={(e) => {
                 e.stopPropagation();
-                onStartAnnotating();
+                if (reviewMode) {
+                  onViewBatch();
+                } else {
+                  onStartAnnotating();
+                }
               }}
             >
-              <span className="text-xs">{t("annotateBoard.startAnnotating")}</span>
-              <i className="far fa-arrow-right text-[10px]" aria-hidden />
+              <span className="text-xs">
+                {reviewMode ? t("annotateBoard.reviewAction") : t("annotateBoard.startAnnotating")}
+              </span>
+              <i
+                className={cn(
+                  "text-[10px]",
+                  reviewMode ? "far fa-clipboard-check" : "far fa-arrow-right",
+                )}
+                aria-hidden
+              />
             </Button>
           </div>
         }
       >
         <div className="flex flex-col gap-1">
+          {reviewMode ? (
+            <span className="m3-assist-chip w-fit">
+              <i className="far fa-hourglass-half text-xs" aria-hidden />
+              <span>{t("annotateBoard.reviewPendingBadge")}</span>
+            </span>
+          ) : null}
           <div className="flex flex-row items-center gap-1 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">{t("annotateBoard.labeler")}</span>
             <span>{labeler}</span>

@@ -13,7 +13,7 @@ export type ProjectImage = {
   annotated: boolean;
 };
 
-export type BatchStatus = "unassigned" | "annotating" | "dataset";
+export type BatchStatus = "unassigned" | "annotating" | "review" | "dataset";
 
 export type ProjectBatch = {
   id: string;

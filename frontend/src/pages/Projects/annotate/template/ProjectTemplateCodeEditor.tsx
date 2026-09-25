@@ -139,7 +139,6 @@ export function ProjectTemplateCodeEditor({
   layoutKey?: string | number;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const viewRef = useRef<EditorView | null>(null);
   const [editorHeight, setEditorHeight] = useState(280);
   const [copilotPos, setCopilotPos] = useState<
     | { open: true; top: number; left: number; anchorTop: number; anchorBottom: number }
@@ -184,13 +183,6 @@ export function ProjectTemplateCodeEditor({
     },
     [onChange],
   );
-
-  const handleOpenCopilot = useCallback(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const wrap = view.dom.closest("[data-template-cm-wrap]");
-    openInlineCopilotAtCursor(view, wrap, setCopilotPos);
-  }, []);
 
   const extensions = useMemo(() => {
     const langExt = language === "json" ? json() : xml();
@@ -287,9 +279,6 @@ export function ProjectTemplateCodeEditor({
           extensions={extensions}
           basicSetup={cmBasicSetup}
           onChange={readOnly ? undefined : handleChange}
-          onCreateEditor={(view) => {
-            viewRef.current = view;
-          }}
         />
         {inlineCopilot && language === "xml" && inlineCopilotSubmit ? (
           <ProjectTemplateInlineCopilot
@@ -314,19 +303,6 @@ export function ProjectTemplateCodeEditor({
           />
         ) : null}
       </div>
-      {inlineCopilot && language === "xml" && !readOnly ? (
-        <div className="flex shrink-0 items-center justify-between border-t border-border/30 px-3 py-1.5 text-[10px] text-muted-foreground">
-          <span>输入 &lt; 触发标签建议 · 点击建议或 Ctrl+K 写入 Agent</span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition-colors hover:bg-muted hover:text-foreground"
-            onClick={handleOpenCopilot}
-          >
-            <i className="fas fa-wand-magic text-[9px]" aria-hidden />
-            Ctrl+K Copilot
-          </button>
-        </div>
-      ) : null}
     </div>
   );
 }

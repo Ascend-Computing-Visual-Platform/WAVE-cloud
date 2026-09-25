@@ -31,7 +31,7 @@ type CreateProjectModalProps = {
 
 export function CreateProjectModal({
   workspaceName,
-  initialName = "My First Project",
+  initialName,
   initialType = "object-detection",
   siblingNames = [],
   busy = false,
@@ -41,7 +41,7 @@ export function CreateProjectModal({
   const { t } = useTranslation("projects");
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState(initialName ?? t("create.defaultName"));
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [license, setLicense] = useState<string>(LICENSE_OPTIONS[0]);
   const [tool, setTool] = useState<"traditional" | "rapid">("traditional");
@@ -187,18 +187,20 @@ export function CreateProjectModal({
                           <div className="flex w-full flex-1 flex-col gap-2">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <h3 className="text-sm font-medium text-foreground">
-                                {type.label}
+                                {t(`types.${type.id}`, { defaultValue: type.label })}
                               </h3>
                               <div className="flex flex-wrap justify-start gap-1">
                                 {type.chips.map((chip) => (
                                   <Chip key={chip.label} color="muted" className="gap-1 text-[11px]">
                                     <i className={chip.icon} aria-hidden />
-                                    {chip.label}
+                                    {t(`typeChips.${chip.label}`, { defaultValue: chip.label })}
                                   </Chip>
                                 ))}
                               </div>
                             </div>
-                            <p className={pe.body}>{type.description}</p>
+                            <p className={pe.body}>
+                              {t(`typeDescriptions.${type.id}`, { defaultValue: type.description })}
+                            </p>
                           </div>
                         </button>
                       );
@@ -224,8 +226,14 @@ export function CreateProjectModal({
                   <i className={cn(activeType.chips[0]?.icon ?? "far fa-cube", "text-sm")} aria-hidden />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground">{activeType.label}</p>
-                  <p className={pe.body}>{activeType.description}</p>
+                  <p className="text-sm font-medium text-foreground">
+                    {t(`types.${activeType.id}`, { defaultValue: activeType.label })}
+                  </p>
+                  <p className={pe.body}>
+                    {t(`typeDescriptions.${activeType.id}`, {
+                      defaultValue: activeType.description,
+                    })}
+                  </p>
                 </div>
                 <Button
                   type="button"
