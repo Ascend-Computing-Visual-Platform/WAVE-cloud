@@ -19,7 +19,12 @@ on:
         default: false
 
 concurrency:
-  group: deploy-${{ github.workflow }}-${{ github.ref }}
+  # Deliberately a constant, not keyed on github.ref / inputs.ref: the deploy
+  # job always targets the same single server, and `github.ref` is the ref the
+  # dispatch ran *on*, not the ref being built. A per-ref group would let a
+  # dispatch from another branch run concurrently with a push deploy and
+  # interleave docker load / tag / --force-recreate.
+  group: deploy-wave-cloud
   cancel-in-progress: false
 
 permissions:
@@ -58,6 +63,10 @@ jobs:
 
       - name: Export image archive
         run: |
+          # pipefail: without it a failing `docker save` yields a truncated
+          # archive that still gets hashed and uploaded, and the step stays
+          # green — the failure would only surface later at `docker load`.
+          set -euo pipefail
           docker save wave-cloud:latest | gzip -1 > wave-cloud-image.tar.gz
           ls -lh wave-cloud-image.tar.gz
           sha256sum wave-cloud-image.tar.gz | awk '{print $1}' \
@@ -125,6 +134,11 @@ jobs:
           STAMP=$(date +%Y%m%d-%H%M%S)
           ROLLBACK="wave-cloud:rollback-$STAMP"
 
+          # The archive is only removed on the success path below; without this
+          # trap a failed deploy (e.g. health-check rollback) leaves the
+          # multi-GB file in /tmp — precisely when disk is tightest.
+          trap 'rm -f "$ARCHIVE" "$CHECKSUM"' EXIT
+
           cd "$COMPOSE_DIR"
           # The annotator override is not tracked in git; it only exists on the
           # server. Include it when present so the GPU service stays wired in,
@@ -178,7 +192,10 @@ jobs:
           cid=$("${COMPOSE[@]}" ps -q wave)
 
           healthy=0
-          for i in $(seq 1 60); do
+          # 100 x 2s = 200s, comfortably longer than the compose healthcheck's
+          # worst-case unhealthy window (start_period 20s + 5 x interval 30s =
+          # 170s); a shorter poll would roll back an image that was merely slow.
+          for i in $(seq 1 100); do
             status=$(docker inspect -f \
               '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
               "$cid" 2>/dev/null || echo missing)
@@ -203,7 +220,10 @@ jobs:
           fi
 
           echo "== local health endpoint =="
-          curl -fsS --max-time 10 http://127.0.0.1:5000/health && echo
+          # On its own line, not `curl ... && echo`: a command on the left of
+          # `&&` is exempt from `set -e`, so the chained form could not fail.
+          curl -fsS --max-time 10 http://127.0.0.1:5000/health
+          echo
 
           echo "== prune old rollback images (keep 3 newest) =="
           docker images --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' \
