@@ -590,7 +590,8 @@
     "galleryComingSoon": "模板库即将上线",
     "galleryComingSoonDesc": "可从常用计算机视觉任务模板快速开始；当前请使用「模板构建」自定义配置。",
     "saveSuccessWithPolygons": "已保存 {{imageCount}} 张图像，共 {{polygonCount}} 处标注",
-    "saveSuccessNoPolygons": "已保存 {{imageCount}} 张图像（无标注）"
+    "saveSuccessNoPolygons": "已保存 {{imageCount}} 张图像（无标注）",
+    "saveFailed": "保存失败，请重试"
   },
   "preview": {
     "close": "关闭预览",
