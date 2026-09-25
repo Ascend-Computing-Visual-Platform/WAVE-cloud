@@ -145,55 +145,6 @@ export async function batchPresignImages(
   return urls;
 }
 
-export type AutoAnnotationDetection = {
-  id: string;
-  label: string;
-  confidence: number;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-};
-
-export type AutoAnnotationImage = {
-  image_id: string;
-  filename: string;
-  width: number;
-  height: number;
-  detections: AutoAnnotationDetection[];
-};
-
-export type AutoAnnotationResult = {
-  images: AutoAnnotationImage[];
-  model: string | null;
-  confidence: number;
-  iou: number;
-  review_required: boolean;
-};
-
-export async function autoAnnotateImages(
-  datasetId: string,
-  imageIds: string[],
-  options: { confidence?: number; iou?: number } = {},
-): Promise<AutoAnnotationResult> {
-  if (isMockEnabled()) {
-    return {
-      images: [],
-      model: "mock",
-      confidence: options.confidence ?? 0.25,
-      iou: options.iou ?? 0.45,
-      review_required: true,
-    };
-  }
-  return unwrapApi(
-    api.post<ApiEnvelope<AutoAnnotationResult>>(`/datasets/${datasetId}/auto-annotate`, {
-      image_ids: imageIds,
-      confidence: options.confidence ?? 0.25,
-      iou: options.iou ?? 0.45,
-    }),
-  );
-}
-
 export async function saveAnnotations(datasetId: string, payload: AnnotationPayload): Promise<void> {
   if (isMockEnabled()) {
     const res = await mockSaveAnnotations(datasetId, payload);
@@ -227,26 +178,41 @@ export async function patchAnnotationTask(
   await unwrapApi(api.patch<ApiEnvelope<{ id: string; status: string }>>(`/datasets/${datasetId}/tasks/${taskId}`, body));
 }
 
-export type DatasetExportFormat = "json" | "coco" | "xml";
+export type AnnotationExportFormat = "json" | "coco" | "xml" | "voc";
+
+/** VOC XML 导出返回的是 base64 压缩包，不是 JSON 标注体 */
+export interface AnnotationXmlExport {
+  format: "xml";
+  file_count: number;
+  filename: string;
+  content_base64: string;
+}
+
+export function isAnnotationXmlExport(data: unknown): data is AnnotationXmlExport {
+  if (typeof data !== "object" || data === null) return false;
+  const record = data as Record<string, unknown>;
+  return record.format === "xml" && typeof record.content_base64 === "string";
+}
+
+/**
+ * 导出的图片数量：JSON / XML 标注体都带 file_count，表示实际导出的图片数。
+ * 返回 0 说明数据集里没有任何已标注的图片（没有标注的图片会被忽略），
+ * 这不是错误，调用方应提示 info 而不是报错。缺字段时返回 null。
+ */
+export function annotationExportFileCount(data: unknown): number | null {
+  if (typeof data !== "object" || data === null) return null;
+  const count = (data as Record<string, unknown>).file_count;
+  return typeof count === "number" && Number.isFinite(count) ? count : null;
+}
 
 export async function exportDatasetAnnotations(
   datasetId: string,
-  format: DatasetExportFormat = "json",
+  format: AnnotationExportFormat = "json",
 ): Promise<unknown> {
   if (isMockEnabled()) {
-    if (format === "xml") {
-      return new Blob([], { type: "application/zip" });
-    }
     const res = await mockExportAnnotations(datasetId, format);
     if (!res.ok) throw new Error(res.error);
     return res.data;
-  }
-  if (format === "xml") {
-    const response = await api.get<Blob>(`/datasets/${datasetId}/export`, {
-      params: { format },
-      responseType: "blob",
-    });
-    return response.data;
   }
   return unwrapApi(api.get<ApiEnvelope<unknown>>(`/datasets/${datasetId}/export`, { params: { format } }));
 }

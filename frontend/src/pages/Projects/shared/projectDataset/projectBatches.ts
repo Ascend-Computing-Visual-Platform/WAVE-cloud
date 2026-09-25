@@ -158,6 +158,39 @@ export function assignBatchToAnnotating(
   return true;
 }
 
+/**
+ * 将批次置于「待审核」状态。自动标注在写入结果前调用，
+ * 避免 saveImageAnnotations 触发自动完成同步而直接进入数据集。
+ */
+export function markBatchAwaitingReview(projectSlug: string, batchId: string): boolean {
+  const current = getProjectDataset(projectSlug);
+  const batchIndex = current.batches.findIndex((b) => b.id === batchId);
+  if (batchIndex === -1) return false;
+
+  const newBatches = current.batches.map((b, i) =>
+    i === batchIndex ? { ...b, status: "review" as const } : b,
+  );
+
+  store.set(projectSlug, { ...current, batches: newBatches });
+  emit(projectSlug);
+  return true;
+}
+
+/** 人工审核通过后，将批次纳入数据集。 */
+export function approveBatchReview(projectSlug: string, batchId: string): boolean {
+  const current = getProjectDataset(projectSlug);
+  const batchIndex = current.batches.findIndex((b) => b.id === batchId);
+  if (batchIndex === -1) return false;
+
+  const newBatches = current.batches.map((b, i) =>
+    i === batchIndex ? { ...b, status: "dataset" as const } : b,
+  );
+
+  store.set(projectSlug, { ...current, batches: newBatches });
+  emit(projectSlug);
+  return true;
+}
+
 export function removeImageFromBatch(
   projectSlug: string,
   batchId: string,

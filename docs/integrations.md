@@ -15,6 +15,7 @@
 | 本地媒体 token | 已实现 | 只允许访问 token 指定 storage key |
 | CodeArts Repo | 部分实现 | 仓库绑定和元数据读取；提交、审查和原子版本事务未闭环 |
 | Training Agent HTTP | 已实现 | claim/logs/metrics/finish 已接入 |
+| Auto-Annotator (GPU) | 已实现 | 独立 GPU 微服务，共享 Bearer token；模型缓存与加载锁为进程内，必须单 worker 部署 |
 | Training Agent worker | 已实现（受控） | 显式启用后运行 `tools/wave_train.py`；生产多 worker 协调未解决 |
 | Executor | POC | 与 Training Agent 不同；见 [agent-executor-protocol.md](agent-executor-protocol.md) |
 
@@ -146,6 +147,22 @@ WAVE_TRAINING_AGENT_ENABLED=true
 - worker 跟随 FastAPI lifespan 启动，Gunicorn 多 worker 会启动多份；
 - 缺独立可靠队列、分布式锁、取消/恢复、进程隔离和细粒度任务授权；
 - 生产环境应把训练 worker 与 Web API 分离。
+
+## Auto-Annotator（GPU 自动标注）
+
+「自动标注整个批次」由独立的 GPU 微服务执行，源码见 `services/auto-annotator/`。
+
+```dotenv
+WAVE_ANNOTATOR_URL=http://<gpu-server-ip>:8090
+WAVE_ANNOTATOR_TOKEN=<与服务的 WAVE_ANNOT_AUTH_TOKEN 相同的共享密钥>
+WAVE_ANNOTATOR_MEDIA_BASE=
+```
+
+- 平台 → 服务：`POST /api/predict`、`POST /api/predict/batch`，使用 Bearer 共享密钥。
+- 服务 → 平台：通过 `/api/media/dataset-image?tk=...`（媒体 token）或预签名 URL 回取图像；`WAVE_ANNOTATOR_MEDIA_BASE` 指定服务可达的本平台地址，留空回退 `VELA_PUBLIC_BASE_URL`。
+- 未配置 `WAVE_ANNOTATOR_URL` 时工作流步骤回退到 mock 桩；已配置但请求失败时步骤直接失败，不伪造标注。
+- 返回的框由前端复用既有转换逻辑转成 LabelStudio 结果，保存后进入「待审核」；通过审核才纳入数据集。零检测的图像标记为未标注。
+- 服务端边界：模型缓存、LRU 与加载锁都是进程内状态，必须**单 worker** 运行；`--workers N` 会让显存占用翻 N 倍。横向扩展应改为多进程 + 多 GPU。并发行为与部署要求见 `services/auto-annotator/README.md`。
 
 ## 排查顺序
 

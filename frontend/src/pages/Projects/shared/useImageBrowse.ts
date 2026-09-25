@@ -249,8 +249,12 @@ export function useImageBrowse(projectSlug?: string, options?: UseImageBrowseOpt
       } catch {
         // 忽略：图片可能仅存于前端内存
       }
+
+      // 数据集浏览页渲染的是后端分页结果（remoteImages），
+      // 必须递增 revision 触发重新拉取，否则被删除的图片仍会显示。
+      setBrowseRevision((n) => n + 1);
     },
-    [selectedIds, projectSlug],
+    [selectedIds, projectSlug, setBrowseRevision],
   );
 
   // 加载标注数据

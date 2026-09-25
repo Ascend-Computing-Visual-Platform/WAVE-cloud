@@ -8,6 +8,12 @@ import { Input, InputAffix, InputSlot } from "@/components/ui/input";
 import { M3Select } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ProjectPageHeader } from "./ProjectPageHeader";
 import { ScrollAreaFill } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -55,6 +61,8 @@ export interface ImageBrowseLayoutProps {
 
   // 回调
   onExport: () => void;
+  /** 提供后，导出按钮变为「JSON 标注 / XML 标注 (VOC)」下拉菜单 */
+  onExportAnnotations?: (format: "json" | "xml") => Promise<void>;
   onBulkAction: (action: string) => void;
   onTagConfirm: (tags: string[], mode: "add" | "replace" | "remove") => Promise<void>;
   onSplitConfirm: (split: "train" | "val" | "test" | "unlabeled") => Promise<void>;
@@ -106,6 +114,7 @@ export function ImageBrowseLayout({
   tagOptions,
   bulkActions,
   onExport,
+  onExportAnnotations,
   onBulkAction,
   onTagConfirm,
   onSplitConfirm,
@@ -265,18 +274,55 @@ export function ImageBrowseLayout({
           )}
         </Button>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="gap-1.5"
-          title={t("datasetPage.exportTitle")}
-          onClick={onExport}
-          disabled={images.length === 0}
-        >
-          <i className="far fa-download text-xs" aria-hidden />
-          {t("datasetPage.export")}
-        </Button>
+        {onExportAnnotations ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={cn(
+                  "gap-1.5",
+                  selectedIds.size > 0 && "wave-export-trigger--active",
+                )}
+                title={t("datasetPage.exportTitle")}
+                disabled={images.length === 0}
+              >
+                <i className="far fa-download text-xs" aria-hidden />
+                {t("datasetPage.export")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  void onExportAnnotations("json");
+                }}
+              >
+                {t("datasetPage.exportJsonAnnotations")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  void onExportAnnotations("xml");
+                }}
+              >
+                {t("datasetPage.exportXmlVoc")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="gap-1.5"
+            title={t("datasetPage.exportTitle")}
+            onClick={onExport}
+            disabled={images.length === 0}
+          >
+            <i className="far fa-download text-xs" aria-hidden />
+            {t("datasetPage.export")}
+          </Button>
+        )}
 
         {extraFilters}
 

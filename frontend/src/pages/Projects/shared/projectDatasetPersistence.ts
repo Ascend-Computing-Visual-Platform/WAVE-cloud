@@ -10,7 +10,7 @@ export type PersistedAnnotateWorkflow = {
   datasetJobs: DatasetJob[];
 };
 
-const BATCH_STATUSES = new Set<BatchStatus>(["unassigned", "annotating", "dataset"]);
+const BATCH_STATUSES = new Set<BatchStatus>(["unassigned", "annotating", "review", "dataset"]);
 
 function isString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;

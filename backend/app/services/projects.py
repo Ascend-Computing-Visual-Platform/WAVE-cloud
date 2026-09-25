@@ -18,8 +18,8 @@ DEFAULT_TEMPLATE_XML = """\
 <View>
   <Image name="image" value="$image"/>
   <PolygonLabels name="label" toName="image">
-    <Label value="Airbus" background="blue"/>
-    <Label value="Boeing" background="red"/>
+    <Label value="0" background="blue"/>
+    <Label value="1" background="red"/>
   </PolygonLabels>
 </View>"""
 
