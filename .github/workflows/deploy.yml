@@ -134,10 +134,34 @@ jobs:
           STAMP=$(date +%Y%m%d-%H%M%S)
           ROLLBACK="wave-cloud:rollback-$STAMP"
 
+          # Reclaim disk every run, on every exit path. Each deploy adds a
+          # ~600MB image plus its load/build scratch, and the host is small
+          # enough that leftovers compounded into a full volume in practice.
+          # Safe by construction: only dangling (untagged) images and build
+          # cache go, plus wave-cloud tags other than :latest and the 3 newest
+          # rollbacks. A running container's image is never dangling, so the
+          # live `wave` container cannot be touched here. Containers are
+          # deliberately NOT pruned: the deploy runs `--no-deps`, so a stopped
+          # annotator container would be removed and never recreated.
+          cleanup_images() {
+            docker image prune -f >/dev/null 2>&1 || true
+            docker builder prune -f >/dev/null 2>&1 || true
+            # Keep :latest and the 3 newest rollback tags — the chain this
+            # deploy may still need — and untag anything older. Tags are
+            # zero-padded timestamps, so reverse lexical order is newest-first.
+            docker images --format '{{.Repository}}:{{.Tag}}' \
+              | grep '^wave-cloud:' \
+              | grep -vx 'wave-cloud:latest' \
+              | sort -r \
+              | tail -n +4 \
+              | xargs -r docker rmi >/dev/null 2>&1 || true
+          }
+
           # The archive is only removed on the success path below; without this
           # trap a failed deploy (e.g. health-check rollback) leaves the
-          # multi-GB file in /tmp — precisely when disk is tightest.
-          trap 'rm -f "$ARCHIVE" "$CHECKSUM"' EXIT
+          # multi-GB file in /tmp — precisely when disk is tightest. Cleanup
+          # rides the same trap so even an aborted run leaves space behind.
+          trap 'cleanup_images; rm -f "$ARCHIVE" "$CHECKSUM"' EXIT
 
           cd "$COMPOSE_DIR"
           # The annotator override is not tracked in git; it only exists on the
@@ -157,6 +181,12 @@ jobs:
           actual=$(sha256sum "$ARCHIVE" | awk '{print $1}')
           [ "$expected" = "$actual" ] || { echo "checksum mismatch"; exit 1; }
           echo "archive ok: $actual"
+
+          echo "== reclaim disk from previous runs =="
+          # Before measuring free space, not after: the point is to make room
+          # for this run's image, so the preflight must see the freed bytes.
+          cleanup_images
+          docker system df || true
 
           echo "== disk preflight =="
           # Loading expands the archive roughly 2-3x while the previous image
@@ -224,13 +254,6 @@ jobs:
           # `&&` is exempt from `set -e`, so the chained form could not fail.
           curl -fsS --max-time 10 http://127.0.0.1:5000/health
           echo
-
-          echo "== prune old rollback images (keep 3 newest) =="
-          docker images --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' \
-            | grep '^wave-cloud:rollback-' \
-            | sort -rk2 \
-            | awk 'NR > 3 {print $1}' \
-            | xargs -r docker rmi || true
 
           rm -f "$ARCHIVE" "$CHECKSUM"
           echo "DEPLOY_OK"
