@@ -24,6 +24,7 @@ from app.services.permission_resolver import perm_at_least, resolve_project_perm
 from app.services import obs as obs_service
 from app.services.user_storage import UserStorage
 from app.services.annotation_detection import detect_annotations_batch
+from app.services.annotations import upsert_annotation
 from app.services.dataset_browse import browse_dataset_images
 from app.services.dataset_bulk import fetch_images_by_ids
 from app.storage_local import (
@@ -453,18 +454,17 @@ async def upload_image(
                     mask_raw, label=label or "object"
                 )
                 if polygons:
-                    ls_like = {
-                        "version": 1,
-                        "image_id": img.id,
-                        "width": polygons["width"],
-                        "height": polygons["height"],
-                        "result": [
+                    upsert_annotation(
+                        db,
+                        dataset_id=dataset_id,
+                        image_id=img.id,
+                        width=polygons["width"],
+                        height=polygons["height"],
+                        result=[
                             {"type": "polygonlabels", "value": p}
                             for p in polygons["polygons"]
                         ],
-                    }
-                    task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
-                    task.status = "completed"
+                    )
             except Exception:
                 logging.getLogger("app.routers.datasets").warning(
                     "mask_to_polygon_failed dataset_id=%s", dataset_id
@@ -1302,29 +1302,19 @@ def save_annotations(
     img = db.get(DatasetImage, payload.image_id)
     if not img or img.dataset_id != d.id:
         raise HTTPException(status_code=404, detail="图片不存在")
-    task = db.execute(
-        select(AnnotationTask).where(AnnotationTask.image_id == payload.image_id)
-    ).scalar_one_or_none()
-    if not task:
-        task = AnnotationTask(
-            dataset_id=d.id, image_id=payload.image_id, status="in_progress"
-        )
-        db.add(task)
-        db.flush()
     result: list[dict[str, Any]] = [
         {"type": "rectanglelabels", "value": b} for b in payload.boxes
     ]
     for poly in payload.polygons:
         result.append({"type": "polygonlabels", "value": poly})
-    ls_like = {
-        "version": 1,
-        "image_id": payload.image_id,
-        "width": payload.width,
-        "height": payload.height,
-        "result": result,
-    }
-    task.annotation_json = json.dumps(ls_like, ensure_ascii=False)
-    task.status = "completed"
+    upsert_annotation(
+        db,
+        dataset_id=d.id,
+        image_id=payload.image_id,
+        width=payload.width,
+        height=payload.height,
+        result=result,
+    )
     db.commit()
     return {"ok": True, "data": {"saved": True, "dataset_id": dataset_id}}
 
