@@ -126,7 +126,17 @@ jobs:
           ROLLBACK="wave-cloud:rollback-$STAMP"
 
           cd "$COMPOSE_DIR"
-          COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.annotator.yml)
+          # The annotator override is not tracked in git; it only exists on the
+          # server. Include it when present so the GPU service stays wired in,
+          # but do not fail the deploy (and the rollback that depends on it)
+          # merely because the host was provisioned without it.
+          COMPOSE=(docker compose -f docker-compose.yml)
+          if [ -f docker-compose.annotator.yml ]; then
+            COMPOSE+=(-f docker-compose.annotator.yml)
+            echo "using annotator override"
+          else
+            echo "no annotator override on host; deploying docker-compose.yml only"
+          fi
 
           echo "== verify archive =="
           expected=$(awk '{print $1}' "$CHECKSUM")
