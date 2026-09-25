@@ -395,9 +395,10 @@ function labelChildTagForContainer(container: Element): string {
 
 function uniqueLabelValue(existing: Set<string>, preferred?: string): string {
   if (preferred && !existing.has(preferred)) return preferred;
-  let n = existing.size + 1;
-  while (existing.has(`Label ${n}`)) n += 1;
-  return `Label ${n}`;
+  // 默认标签使用从 0 开始的数字（0、1、2…），与检测类别的惯例一致。
+  let n = 0;
+  while (existing.has(String(n))) n += 1;
+  return String(n);
 }
 
 /** 向模板 XML 的 Labels 容器中追加一个标签 */

@@ -10,8 +10,16 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.auth_utils import create_media_token
+from app.config import get_settings
 from app.database import get_db
-from app.db_models import Project, ProjectCollaborator, ProjectFolder, User
+from app.db_models import (
+    Dataset,
+    DatasetImage,
+    Project,
+    ProjectCollaborator,
+    ProjectFolder,
+    User,
+)
 from app.dependencies import (
     get_current_user,
     require_project_read,
@@ -452,3 +460,108 @@ def update_workflow(
     db.commit()
     db.refresh(project)
     return {"ok": True, "data": body.data}
+
+
+# ---------------------------------------------------------------------------
+# Auto-annotation (GPU service)
+# ---------------------------------------------------------------------------
+
+
+class AutoAnnotateBody(BaseModel):
+    """请求对项目中若干图像执行自动标注。"""
+
+    image_ids: list[str]
+    model_id: str | None = None
+    confidence_threshold: float = 0.5
+
+
+@router.post("/{project_slug}/auto-annotate")
+def auto_annotate_project_images(
+    workspace_slug: str,
+    project_slug: str,
+    body: AutoAnnotateBody,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project: Annotated[Project, Depends(require_project_write)],
+) -> dict:
+    """对项目数据集中的一批图像运行 GPU 自动标注。
+
+    返回每张图像的原始尺寸与像素坐标检测框，前端负责转换为标注结果。
+    """
+    settings = get_settings()
+    if not settings.wave_annotator_url:
+        raise HTTPException(status_code=503, detail="自动标注服务未配置")
+
+    if not body.image_ids:
+        raise HTTPException(status_code=400, detail="未选择任何图像")
+
+    dataset = db.scalar(select(Dataset).where(Dataset.wave_project_id == project.id))
+    if not dataset:
+        raise HTTPException(status_code=404, detail="项目暂无数据集")
+
+    rows = db.scalars(
+        select(DatasetImage).where(
+            DatasetImage.dataset_id == dataset.id,
+            DatasetImage.id.in_(body.image_ids),
+        )
+    ).all()
+    owned = {row.id for row in rows}
+    missing = [iid for iid in body.image_ids if iid not in owned]
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"部分图像不属于该项目: {', '.join(missing[:5])}",
+        )
+
+    from app.services.auto_annotation_client import run_auto_annotation
+
+    model_id = body.model_id or settings.wave_annotator_default_model
+    try:
+        result = run_auto_annotation(
+            images=[{"id": image_id} for image_id in body.image_ids],
+            model_id=str(model_id),
+            confidence_threshold=body.confidence_threshold,
+            task="detect",
+            db=db,
+        )
+    except Exception as exc:
+        logger.error("auto_annotate_project_images failed: %s", exc)
+        raise HTTPException(
+            status_code=502, detail=f"自动标注服务调用失败: {exc}"
+        ) from exc
+
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for ann in result.get("annotations", []):
+        grouped.setdefault(str(ann.get("image_id")), []).append(
+            {
+                "class": ann["class"],
+                "confidence": ann["confidence"],
+                "x": ann["x"],
+                "y": ann["y"],
+                "w": ann["w"],
+                "h": ann["h"],
+            }
+        )
+
+    sizes = result.get("image_sizes") or {}
+    images = []
+    for image_id in body.image_ids:
+        size = sizes.get(image_id) or {}
+        images.append(
+            {
+                "image_id": image_id,
+                "width": size.get("width", 0),
+                "height": size.get("height", 0),
+                "annotations": grouped.get(image_id, []),
+            }
+        )
+
+    return {
+        "ok": True,
+        "data": {
+            "images": images,
+            "annotated_count": result.get("annotated_count", 0),
+            "annotation_total": len(result.get("annotations", [])),
+            "review_queue": result.get("review_queue", []),
+        },
+    }

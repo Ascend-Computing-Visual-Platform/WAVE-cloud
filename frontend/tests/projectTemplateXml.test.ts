@@ -43,7 +43,7 @@ describe("projectTemplateXml", () => {
   <PolygonLabels name="label" toName="image"/>
 </View>`;
     const result = addLabelToTemplateXml(emptyLabels);
-    expect(result).toContain('<Label value="Label 1" background="blue"/>');
+    expect(result).toContain('<Label value="0" background="blue"/>');
     expect(result).not.toMatch(/\n\s*\n/);
   });
 
@@ -53,6 +53,6 @@ describe("projectTemplateXml", () => {
 </View>`;
     const result = addLabelToTemplateXml(noContainer);
     expect(result).toContain("<PolygonLabels");
-    expect(result).toContain('<Label value="Label 1"');
+    expect(result).toContain('<Label value="0"');
   });
 });
