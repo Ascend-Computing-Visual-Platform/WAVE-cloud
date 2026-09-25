@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { ensureDatasetForProject } from "@/api/datasets";
 import { getPreviewTemplate, updatePreviewTemplate } from "@/api/projectPreview";
 import { useTemplateInlineCopilot } from "@/hooks/useTemplateInlineCopilot";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
   getBatchStatus,
   getImageAnnotations,
   getProjectBatch,
+  persistImageAnnotations,
   recordDatasetJobFromSave,
   saveImageAnnotations,
   type ProjectImage,
@@ -202,12 +204,16 @@ export function ProjectTemplateTopControls({
 export function ProjectTemplateBuilder({
   workspaceSlug,
   projectSlug,
+  projectId,
+  projectName,
   topTab,
   batchId,
   onSubmitConfigChange,
 }: {
   workspaceSlug?: string;
   projectSlug?: string;
+  projectId?: string;
+  projectName?: string;
   topTab: TopTab;
   batchId?: string;
   onSubmitConfigChange?: (config: AnnotationSubmitConfig | null) => void;
@@ -226,6 +232,23 @@ export function ProjectTemplateBuilder({
   >(() => buildInitialWorkingAnnotations(projectSlug, batchId));
   const [dataPanelCollapsed, setDataPanelCollapsed] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+  const [datasetId, setDatasetId] = useState<string | null>(null);
+
+  // 手动标注要落库才能被导出（导出只读 AnnotationTask.annotation_json）。数据集按项目解析。
+  useEffect(() => {
+    if (!projectId || !projectName) return;
+    let cancelled = false;
+    void ensureDatasetForProject(projectId, projectName)
+      .then((d) => {
+        if (!cancelled) setDatasetId(d.id);
+      })
+      .catch(() => {
+        if (!cancelled) setDatasetId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, projectName]);
 
   // 模板来源：项目已保存的 label_config_xml（未保存时后端返回默认模板）。
   // 仅在成功加载后记录基准，避免加载失败时用默认模板覆盖服务端配置。
@@ -306,7 +329,7 @@ export function ProjectTemplateBuilder({
     setImageIndex(index);
   }, []);
 
-  const handleSubmitAnnotations = useCallback(() => {
+  const handleSubmitAnnotations = useCallback(async () => {
     if (!projectSlug || !useUploadImages) {
       toast.error(t("template.noImageToSave"));
       return;
@@ -329,9 +352,7 @@ export function ProjectTemplateBuilder({
       return;
     }
 
-    let savedImageCount = 0;
-    let savedPolygonCount = 0;
-    const savedChanges: { imageId: string; polygonCount: number }[] = [];
+    const pending: { img: ProjectImage; working: LabelStudioPolygonResult[] }[] = [];
 
     for (const img of batchImages) {
       const working = mergedWorking[img.id] ?? getImageAnnotations(projectSlug, img.id);
@@ -344,16 +365,36 @@ export function ProjectTemplateBuilder({
         return;
       }
 
-      saveImageAnnotations(projectSlug, img.id, working);
-      savedImageCount += 1;
-      savedPolygonCount += working.length;
-      savedChanges.push({ imageId: img.id, polygonCount: working.length });
+      pending.push({ img, working });
     }
 
-    if (savedImageCount === 0 && !isReviewing) {
+    if (pending.length === 0 && !isReviewing) {
       toast.info(t("template.noChangesToSave"));
       return;
     }
+
+    // 先写服务端再写内存 store：导出（JSON/XML）只读 AnnotationTask.annotation_json，
+    // 只写 store 的话手动画的框导出时是空的。落库失败就中断，保持未保存状态可重试，
+    // 避免出现「界面显示已保存、导出却缺标注」。
+    if (datasetId) {
+      try {
+        for (const { img, working } of pending) {
+          await persistImageAnnotations(datasetId, img.id, working);
+        }
+      } catch {
+        toast.error(t("template.saveFailed"));
+        return;
+      }
+    }
+
+    const savedChanges: { imageId: string; polygonCount: number }[] = [];
+    for (const { img, working } of pending) {
+      saveImageAnnotations(projectSlug, img.id, working);
+      savedChanges.push({ imageId: img.id, polygonCount: working.length });
+    }
+
+    const savedImageCount = pending.length;
+    const savedPolygonCount = pending.reduce((n, p) => n + p.working.length, 0);
 
     if (batchId) {
       recordDatasetJobFromSave(projectSlug, batchId, savedChanges);
@@ -381,6 +422,7 @@ export function ProjectTemplateBuilder({
     batchImages,
     batchId,
     currentBatchImage,
+    datasetId,
     isReview,
     projectSlug,
     t,
@@ -395,7 +437,9 @@ export function ProjectTemplateBuilder({
       return;
     }
     onSubmitConfigChange({
-      onSubmit: handleSubmitAnnotations,
+      onSubmit: () => {
+        void handleSubmitAnnotations();
+      },
       hasUnsaved: isCurrentDirty,
       hasAnyUnsaved,
       saveDisabled: Boolean(getAnnotationResultsParseError(annotationOutputJson)),
