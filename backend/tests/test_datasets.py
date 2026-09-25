@@ -365,20 +365,65 @@ def test_export_annotations_json(
     )
     image_id = upload_res.json()["data"]["image_id"]
 
-    # Save annotations
+    # Save an annotation with no shapes: the image is not annotated, so the
+    # export must skip it instead of failing.
     client.post(
         f"/api/datasets/{dataset_id}/annotations",
         headers=auth_headers,
         json={"image_id": image_id, "width": 640, "height": 480, "boxes": []},
     )
 
-    # Export
+    # Export still succeeds, with nothing to export
     res = client.get(f"/api/datasets/{dataset_id}/export", headers=auth_headers)
     assert res.status_code == 200
     body = res.json()
     assert body["ok"] is True
     assert body["data"]["format"] == "json"
-    assert "tasks" in body["data"]
+    assert body["data"]["file_count"] == 0
+    assert body["data"]["images"] == []
+
+
+def test_export_annotations_json_skips_unannotated(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Only images with shapes are exported; unannotated ones are ignored."""
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Test"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+
+    annotated_id = None
+    for name, boxes in (
+        ("annotated.jpg", [{"x": 10, "y": 20, "width": 100, "height": 50}]),
+        ("plain.jpg", []),
+    ):
+        upload_res = client.post(
+            f"/api/datasets/{dataset_id}/images",
+            headers=auth_headers,
+            files={"file": (name, BytesIO(b"data"), "image/jpeg")},
+        )
+        image_id = upload_res.json()["data"]["image_id"]
+        if boxes:
+            annotated_id = image_id
+        client.post(
+            f"/api/datasets/{dataset_id}/annotations",
+            headers=auth_headers,
+            json={"image_id": image_id, "width": 640, "height": 480, "boxes": boxes},
+        )
+
+    res = client.get(f"/api/datasets/{dataset_id}/export", headers=auth_headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is True
+    assert body["data"]["format"] == "json"
+    assert body["data"]["file_count"] == 1
+    assert len(body["data"]["images"]) == 1
+    exported = body["data"]["images"][0]
+    assert exported["image_id"] == annotated_id
+    assert exported["filename"] == "annotated.jpg"
+    assert len(exported["annotations"]) == 1
 
 
 def test_export_annotations_coco(
