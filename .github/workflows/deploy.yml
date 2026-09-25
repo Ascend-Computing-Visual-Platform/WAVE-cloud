@@ -1,0 +1,194 @@
+name: Deploy
+
+# Build the production image from main in CI, ship the built image to the
+# Huawei Cloud ECS, then recreate the `wave` container so the website serves
+# the new build. Nothing is compiled on the server: the runner builds, the
+# server only `docker load`s the archive.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to build from
+        required: false
+        default: main
+      skip_deploy:
+        description: Build only (do not touch the server)
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build image
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 1
+
+      # The runner ships with ~14GB free; the image and its build cache need
+      # headroom, so drop the preinstalled toolchains we do not use.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo apt-get clean || true
+          docker image prune -af || true
+          df -h /
+
+      - name: Build production image
+        run: |
+          docker build \
+            --file deploy/Dockerfile \
+            --tag wave-cloud:latest \
+            --build-arg NPM_REGISTRY=https://registry.npmmirror.com \
+            --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+            --build-arg PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn \
+            .
+
+      - name: Export image archive
+        run: |
+          docker save wave-cloud:latest | gzip -1 > wave-cloud-image.tar.gz
+          ls -lh wave-cloud-image.tar.gz
+          sha256sum wave-cloud-image.tar.gz | awk '{print $1}' \
+            > wave-cloud-image.tar.gz.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave-cloud-image
+          path: |
+            wave-cloud-image.tar.gz
+            wave-cloud-image.tar.gz.sha256
+          retention-days: 3
+          compression-level: 0
+
+  deploy:
+    name: Deploy to server
+    needs: build
+    if: ${{ !inputs.skip_deploy }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave-cloud-image
+
+      - name: Install deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null
+          ssh-keyscan -T 15 -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload image to server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          scp -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=30 \
+              wave-cloud-image.tar.gz wave-cloud-image.tar.gz.sha256 \
+              "$DEPLOY_USER@$DEPLOY_HOST:/tmp/"
+
+      - name: Load image and recreate container
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=30 \
+              "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+
+          COMPOSE_DIR=/root/acvp-cloud-dev/deploy/huawei-cloud
+          IMAGE=wave-cloud:latest
+          ARCHIVE=/tmp/wave-cloud-image.tar.gz
+          CHECKSUM=/tmp/wave-cloud-image.tar.gz.sha256
+          STAMP=$(date +%Y%m%d-%H%M%S)
+          ROLLBACK="wave-cloud:rollback-$STAMP"
+
+          cd "$COMPOSE_DIR"
+          COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.annotator.yml)
+
+          echo "== verify archive =="
+          expected=$(awk '{print $1}' "$CHECKSUM")
+          actual=$(sha256sum "$ARCHIVE" | awk '{print $1}')
+          [ "$expected" = "$actual" ] || { echo "checksum mismatch"; exit 1; }
+          echo "archive ok: $actual"
+
+          echo "== snapshot current image for rollback =="
+          have_prev=0
+          if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+            docker tag "$IMAGE" "$ROLLBACK"
+            have_prev=1
+            echo "tagged $ROLLBACK"
+          fi
+
+          echo "== load new image =="
+          docker load --input "$ARCHIVE"
+          docker image inspect "$IMAGE" >/dev/null
+
+          echo "== recreate wave container (no build on server) =="
+          "${COMPOSE[@]}" up -d --no-build --no-deps --force-recreate wave
+          cid=$("${COMPOSE[@]}" ps -q wave)
+
+          healthy=0
+          for i in $(seq 1 60); do
+            status=$(docker inspect -f \
+              '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+              "$cid" 2>/dev/null || echo missing)
+            if [ "$status" = healthy ]; then
+              healthy=1
+              echo "container healthy after $i checks"
+              break
+            fi
+            echo "check $i: $status"
+            sleep 2
+          done
+
+          if [ "$healthy" != 1 ]; then
+            echo "!! health check failed; recent logs:"
+            docker logs --tail 80 "$cid" 2>&1 || true
+            if [ "$have_prev" = 1 ]; then
+              echo "!! rolling back to $ROLLBACK"
+              docker tag "$ROLLBACK" "$IMAGE"
+              "${COMPOSE[@]}" up -d --no-build --no-deps --force-recreate wave
+            fi
+            exit 1
+          fi
+
+          echo "== local health endpoint =="
+          curl -fsS --max-time 10 http://127.0.0.1:5000/health && echo
+
+          echo "== prune old rollback images (keep 3 newest) =="
+          docker images --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' \
+            | grep '^wave-cloud:rollback-' \
+            | sort -rk2 \
+            | awk 'NR > 3 {print $1}' \
+            | xargs -r docker rmi || true
+
+          rm -f "$ARCHIVE" "$CHECKSUM"
+          echo "DEPLOY_OK"
+          REMOTE
+
+      - name: Verify public site
+        run: |
+          code=$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 30 https://wave-acvp-cloud.site/)
+          echo "https://wave-acvp-cloud.site/ -> $code"
+          [ "$code" = "200" ]
