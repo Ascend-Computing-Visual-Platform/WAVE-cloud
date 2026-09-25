@@ -38,6 +38,7 @@ from app.schemas.workspace import (
 )
 from app.services import obs as obs_service
 from app.services import projects as project_service
+from app.services.annotations import rectangle_label, upsert_annotation
 from app.logging import get_logger
 from app.services.permission_resolver import perm_at_least, resolve_project_permission
 
@@ -475,6 +476,55 @@ class AutoAnnotateBody(BaseModel):
     confidence_threshold: float = 0.5
 
 
+def _persist_auto_annotations(
+    db: Session,
+    dataset_id: str,
+    grouped: dict[str, list[dict[str, Any]]],
+    sizes: dict[str, Any],
+    image_ids: list[str],
+) -> int:
+    """把 GPU 检测框落库，使自动标注结果可被导出。
+
+    导出只读 AnnotationTask.annotation_json，而自动标注此前只把结果返回给浏览器、
+    存在前端内存 store 里，所以模型标注过的图导出 JSON/XML 是空的。这里只做
+    GPU 结果 → shape 的映射，真正的写入复用 services.annotations（与人工
+    save_annotations 同一条链路、同一种文档格式）。
+    """
+    saved = 0
+    for image_id in image_ids:
+        boxes = grouped.get(image_id) or []
+        if not boxes:
+            # 未检测到目标：保留该图已有标注，不因模型空结果而清空人工标注。
+            continue
+
+        size = sizes.get(image_id) or {}
+        result = [
+            rectangle_label(
+                box.get("class"),
+                box["x"],
+                box["y"],
+                float(box["x"]) + float(box["w"]),
+                float(box["y"]) + float(box["h"]),
+                id=f"auto-{image_id}-{idx}",
+                confidence=box.get("confidence"),
+            )
+            for idx, box in enumerate(boxes)
+        ]
+        upsert_annotation(
+            db,
+            dataset_id=dataset_id,
+            image_id=image_id,
+            width=size.get("width"),
+            height=size.get("height"),
+            result=result,
+        )
+        saved += 1
+
+    if saved:
+        db.commit()
+    return saved
+
+
 @router.post("/{project_slug}/auto-annotate")
 def auto_annotate_project_images(
     workspace_slug: str,
@@ -556,12 +606,18 @@ def auto_annotate_project_images(
             }
         )
 
+    # 落库，否则模型标注的图像在导出 JSON/XML 时是空的（导出只读 AnnotationTask）。
+    persisted = _persist_auto_annotations(
+        db, dataset.id, grouped, sizes, body.image_ids
+    )
+
     return {
         "ok": True,
         "data": {
             "images": images,
             "annotated_count": result.get("annotated_count", 0),
             "annotation_total": len(result.get("annotations", [])),
+            "persisted_count": persisted,
             "review_queue": result.get("review_queue", []),
         },
     }
