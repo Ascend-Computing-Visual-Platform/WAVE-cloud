@@ -35,15 +35,15 @@ const MOCK_TEMPLATE: TemplatePreviewResponse = {
   label_config_xml: `<View>
   <Image name="image" value="$image"/>
   <PolygonLabels name="label" toName="image">
-    <Label value="Airbus" background="blue"/>
-    <Label value="Boeing" background="red"/>
+    <Label value="0" background="blue"/>
+    <Label value="1" background="red"/>
   </PolygonLabels>
 </View>`,
   parsed: {
     title: "Label the image with polygons",
     labels: [
-      { value: "Airbus", background: "blue" },
-      { value: "Boeing", background: "red" },
+      { value: "0", background: "blue" },
+      { value: "1", background: "red" },
     ],
     labels_name: "label",
     image_name: "image",

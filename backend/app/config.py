@@ -250,6 +250,16 @@ class Settings(BaseSettings):
     )
     wave_ssh_remote_root: str = "~/wave-runs"
 
+    # Auto-annotation GPU service
+    wave_annotator_url: str | None = None  # e.g. "http://192.168.1.100:8090"
+    wave_annotator_token: str | None = None  # shared auth token
+    wave_annotator_timeout: float = 300.0  # HTTP timeout seconds
+    wave_annotator_default_model: str = "yolov8n"
+    # Origin the GPU service should use to fetch images/weights we serve via
+    # /api/media/*. On a single host the default works; a separate GPU box needs
+    # this set to an address reachable from that box.
+    wave_annotator_media_base: str | None = None
+
     # 后台云作业同步 worker 轮询间隔 (秒)
     wave_job_sync_interval_seconds: float = 30.0
     # Production should run ``python -m app.tasks.job_sync_worker`` as one

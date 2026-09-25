@@ -303,3 +303,53 @@ export async function updateProjectWorkflow(
     ),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Auto-annotation (GPU service)
+// ---------------------------------------------------------------------------
+
+/** A single detected box in pixel coordinates, relative to the image origin. */
+export type AutoAnnotateBox = {
+  class: string;
+  confidence: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
+export type AutoAnnotateImageResult = {
+  image_id: string;
+  width: number;
+  height: number;
+  annotations: AutoAnnotateBox[];
+};
+
+export type AutoAnnotateResult = {
+  images: AutoAnnotateImageResult[];
+  annotated_count: number;
+  annotation_total: number;
+};
+
+/** Run the GPU auto-annotator over a batch of a project's dataset images. */
+export async function autoAnnotateProjectImages(
+  projectSlug: string,
+  imageIds: string[],
+  opts?: {
+    modelId?: string;
+    confidenceThreshold?: number;
+    workspaceIdOrSlug?: string;
+  },
+): Promise<AutoAnnotateResult> {
+  const slug = await resolveWorkspaceSlug(opts?.workspaceIdOrSlug);
+  return unwrapApi(
+    api.post<ApiEnvelope<AutoAnnotateResult>>(
+      `/workspaces/${slug}/projects/${projectSlug}/auto-annotate`,
+      {
+        image_ids: imageIds,
+        model_id: opts?.modelId,
+        confidence_threshold: opts?.confidenceThreshold ?? 0.5,
+      },
+    ),
+  );
+}

@@ -7,23 +7,17 @@ import { useProjectDataset } from "../shared/useProjectDataset";
 import { useImageBrowse } from "../shared/useImageBrowse";
 import { ImageBrowseLayout } from "../shared/ImageBrowseLayout";
 import {
+  annotationExportFileCount,
   browseDatasetImages,
   bulkMarkEmpty,
   bulkUpdateSplit,
   exportDatasetAnnotations,
   findDatasetByProjectId,
+  isAnnotationXmlExport,
   queryDatasetAnnotations,
-  type DatasetExportFormat,
 } from "@/api/datasets";
-import { resolveMediaUrl } from "@/api/client";
-import { downloadBlobFile, downloadJsonFile } from "@/lib/uiFeedback";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { apiErrorMessage, resolveMediaUrl } from "@/api/client";
+import { downloadBase64File, downloadJsonFile } from "@/lib/uiFeedback";
 import type { DatasetBrowseFacets, DatasetImageItem } from "@/types/api";
 import {
   filterDatasetImages,
@@ -295,7 +289,7 @@ export function DatasetBrowseView({
   }, [actions, images]);
 
   const handleExportAnnotations = useCallback(
-    async (format: DatasetExportFormat = "json") => {
+    async (format: "json" | "xml" = "json") => {
       if (!projectId) {
         toast.error("无法确定项目对应的数据集");
         return;
@@ -307,14 +301,19 @@ export function DatasetBrowseView({
           return;
         }
         const data = await exportDatasetAnnotations(dataset.id, format);
-        if (format === "xml") {
-          if (!(data instanceof Blob)) throw new Error("XML 导出响应格式异常");
-          downloadBlobFile(data, `dataset-${dataset.name}-pascal-voc-xml.zip`);
-        } else {
-          downloadJsonFile(data, `dataset-${dataset.name}-annotations-${format}.json`);
+        // 没有标注的图片会被忽略；file_count 为 0 表示整个数据集都没有可导出的标注
+        if (annotationExportFileCount(data) === 0) {
+          toast.info("数据集中没有已标注的图片，暂无可导出的标注");
+          return;
         }
-      } catch {
-        toast.error("导出标注失败");
+        // XML (VOC) 返回 base64 压缩包，JSON 返回标注体
+        if (isAnnotationXmlExport(data)) {
+          downloadBase64File(data.content_base64, data.filename, "application/zip");
+          return;
+        }
+        downloadJsonFile(data, `dataset-${dataset.name}-annotations.json`);
+      } catch (err) {
+        toast.error(apiErrorMessage(err, "导出标注失败"));
       }
     },
     [projectId],
@@ -357,6 +356,7 @@ export function DatasetBrowseView({
       tagOptions={tagOptions}
       bulkActions={utils.bulkActions}
       onExport={handleExport}
+      onExportAnnotations={handleExportAnnotations}
       onBulkAction={handleBulkAction}
       onTagConfirm={handleTagConfirm}
       onSplitConfirm={handleSplitConfirm}
@@ -365,34 +365,6 @@ export function DatasetBrowseView({
       error={browseError}
       onRetry={handleRetry}
       uploadHref={uploadHref}
-      extraFilters={
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-              title="导出标注"
-            >
-              <i className="far fa-file-arrow-down text-xs" aria-hidden />
-              导出标注
-              <i className="far fa-chevron-down text-[10px]" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem onClick={() => void handleExportAnnotations("json")}>
-              WAVE JSON
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void handleExportAnnotations("coco")}>
-              COCO JSON
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void handleExportAnnotations("xml")}>
-              Pascal VOC XML（ZIP）
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
     />
   );
 }
