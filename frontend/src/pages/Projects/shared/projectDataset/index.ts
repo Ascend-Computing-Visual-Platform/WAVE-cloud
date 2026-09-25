@@ -5,6 +5,7 @@ export * from "./projectBatches";
 export * from "./datasetJobs";
 export * from "./uploadBatches";
 export * from "./annotations";
+export * from "./persistAnnotations";
 
 import { registerBeforeUnloadFlush } from "./storeCore";
 

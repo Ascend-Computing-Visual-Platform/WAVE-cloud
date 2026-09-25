@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import base64
+import io
 import os
+import zipfile
 from io import BytesIO
 from pathlib import Path
 
@@ -564,3 +567,69 @@ def test_other_user_cannot_delete_dataset(
 
     res = client.delete(f"/api/datasets/{dataset_id}", headers=other_headers)
     assert res.status_code == 403
+
+
+def test_export_manual_polygon_annotations(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """标注板手动画的多边形（百分比坐标）必须能被 JSON/XML 导出。
+
+    回归：前端标注板保存只写浏览器内存 store，导出（只读 AnnotationTask）是空的。
+    前端现在把手动多边形 POST 到这里，本测试锁定该 payload 形状（百分比 points、
+    polygonlabels）确实能导出成像素多边形与对应标签。
+    """
+    create_res = client.post(
+        "/api/datasets/",
+        headers=auth_headers,
+        json={"name": "Manual"},
+    )
+    dataset_id = create_res.json()["data"]["id"]
+    upload_res = client.post(
+        f"/api/datasets/{dataset_id}/images",
+        headers=auth_headers,
+        files={"file": ("manual.jpg", BytesIO(b"data"), "image/jpeg")},
+    )
+    image_id = upload_res.json()["data"]["image_id"]
+
+    res = client.post(
+        f"/api/datasets/{dataset_id}/annotations",
+        headers=auth_headers,
+        json={
+            "image_id": image_id,
+            "width": 640,
+            "height": 480,
+            "boxes": [],
+            "polygons": [
+                {
+                    "id": "poly-1",
+                    "polygonlabels": ["cat"],
+                    "closed": True,
+                    "points": [[10, 20], [30, 20], [30, 40]],
+                }
+            ],
+        },
+    )
+    assert res.status_code == 200, res.text
+
+    # JSON 导出：百分比坐标还原成像素多边形
+    data = client.get(f"/api/datasets/{dataset_id}/export", headers=auth_headers).json()[
+        "data"
+    ]
+    assert data["file_count"] == 1
+    image = data["images"][0]
+    assert image["image_id"] == image_id
+    assert image["width"] == 640
+    assert image["height"] == 480
+    shape = image["annotations"][0]
+    assert shape["type"] == "polygon"
+    assert shape["label"] == "cat"
+    assert shape["points"] == [[64, 96], [192, 96], [192, 192]]
+
+    # XML 导出（VOC zip）同样带上该标注
+    xdata = client.get(
+        f"/api/datasets/{dataset_id}/export?format=xml", headers=auth_headers
+    ).json()["data"]
+    assert xdata["file_count"] == 1
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(xdata["content_base64"]))) as zf:
+        xml = zf.read("manual.xml").decode()
+    assert "<name>cat</name>" in xml
