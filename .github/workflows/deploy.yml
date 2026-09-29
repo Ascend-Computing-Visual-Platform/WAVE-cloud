@@ -67,7 +67,12 @@ jobs:
           # archive that still gets hashed and uploaded, and the step stays
           # green — the failure would only surface later at `docker load`.
           set -euo pipefail
-          docker save wave-cloud:latest | gzip -1 > wave-cloud-image.tar.gz
+          # -9, not -1: this archive is the only artefact that crosses the wire
+          # on every deploy, so a few extra seconds of gzip here is paid back
+          # on each transfer. Decompression stays on the server with plain
+          # `gunzip`, which is present on any host — notably this one, which
+          # has no egress and therefore cannot install zstd.
+          docker save wave-cloud:latest | gzip -9 > wave-cloud-image.tar.gz
           ls -lh wave-cloud-image.tar.gz
           sha256sum wave-cloud-image.tar.gz | awk '{print $1}' \
             > wave-cloud-image.tar.gz.sha256
@@ -105,32 +110,40 @@ jobs:
           ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null
           ssh-keyscan -T 15 -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Upload image to server
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      # The archive is hashed here rather than on the server: it is streamed
+      # straight into `docker load` below, so no file ever lands on the server
+      # to hash. This covers the artifact download; SSH's own integrity MAC
+      # covers the wire.
+      - name: Verify archive integrity
         run: |
-          scp -i ~/.ssh/deploy_key \
-              -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
-              -o ConnectTimeout=30 \
-              wave-cloud-image.tar.gz wave-cloud-image.tar.gz.sha256 \
-              "$DEPLOY_USER@$DEPLOY_HOST:/tmp/"
+          set -euo pipefail
+          expected=$(awk '{print $1}' wave-cloud-image.tar.gz.sha256)
+          actual=$(sha256sum wave-cloud-image.tar.gz | awk '{print $1}')
+          [ "$expected" = "$actual" ] || { echo "checksum mismatch"; exit 1; }
+          echo "archive ok: $actual"
 
-      - name: Load image and recreate container
+      - name: Stream image to server and recreate container
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key \
-              -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
-              -o ConnectTimeout=30 \
-              "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          SSH=(ssh -i ~/.ssh/deploy_key \
+               -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+               -o ConnectTimeout=30 \
+               -o Compression=no \
+               "$DEPLOY_USER@$DEPLOY_HOST")
+          archive_bytes=$(stat -c %s wave-cloud-image.tar.gz)
+
+          # Install the remote half of the deploy first. The archive is streamed
+          # on stdin further down, so the script cannot also arrive on stdin via
+          # `bash -s` — the two would collide on the same channel.
+          "${SSH[@]}" 'cat > /tmp/wave-deploy-remote.sh; chmod 700 /tmp/wave-deploy-remote.sh' <<'REMOTE'
           set -euo pipefail
 
           COMPOSE_DIR=/root/acvp-cloud-dev/deploy/huawei-cloud
           IMAGE=wave-cloud:latest
-          ARCHIVE=/tmp/wave-cloud-image.tar.gz
-          CHECKSUM=/tmp/wave-cloud-image.tar.gz.sha256
+          SCRIPT=/tmp/wave-deploy-remote.sh
           STAMP=$(date +%Y%m%d-%H%M%S)
           ROLLBACK="wave-cloud:rollback-$STAMP"
 
@@ -157,11 +170,10 @@ jobs:
               | xargs -r docker rmi >/dev/null 2>&1 || true
           }
 
-          # The archive is only removed on the success path below; without this
-          # trap a failed deploy (e.g. health-check rollback) leaves the
-          # multi-GB file in /tmp — precisely when disk is tightest. Cleanup
-          # rides the same trap so even an aborted run leaves space behind.
-          trap 'cleanup_images; rm -f "$ARCHIVE" "$CHECKSUM"' EXIT
+          # This script's stdin is the streamed archive, so nothing may read
+          # stdin before `gunzip | docker load` below. `cleanup_images` still
+          # rides the same trap, so even an aborted run leaves space behind.
+          trap 'cleanup_images; rm -f "$SCRIPT"' EXIT
 
           cd "$COMPOSE_DIR"
           # The annotator override is not tracked in git; it only exists on the
@@ -176,12 +188,6 @@ jobs:
             echo "no annotator override on host; deploying docker-compose.yml only"
           fi
 
-          echo "== verify archive =="
-          expected=$(awk '{print $1}' "$CHECKSUM")
-          actual=$(sha256sum "$ARCHIVE" | awk '{print $1}')
-          [ "$expected" = "$actual" ] || { echo "checksum mismatch"; exit 1; }
-          echo "archive ok: $actual"
-
           echo "== reclaim disk from previous runs =="
           # Before measuring free space, not after: the point is to make room
           # for this run's image, so the preflight must see the freed bytes.
@@ -189,21 +195,21 @@ jobs:
           docker system df || true
 
           echo "== disk preflight =="
-          # Loading expands the archive roughly 2-3x while the previous image
-          # (and its rollback tag) are still on disk. Refuse to start rather
-          # than fill the volume and leave the host in a broken state.
-          archive_bytes=$(stat -c %s "$ARCHIVE")
-          need_kb=$(( archive_bytes * 3 / 1024 + 1048576 ))
+          # Loading expands the streamed archive roughly 3x while the previous
+          # image (and its rollback tag) are still on disk. Refuse to start
+          # rather than fill the volume and leave the host in a broken state.
+          # There is no landed archive to size from any more — the runner
+          # passes the compressed size in ARCHIVE_BYTES — and nothing is staged
+          # in /tmp, so only the docker root needs checking.
+          need_kb=$(( ARCHIVE_BYTES * 3 / 1024 + 1048576 ))
           docker_root=$(docker info -f '{{.DockerRootDir}}')
-          for path in /tmp "$docker_root"; do
-            avail_kb=$(df -Pk "$path" | awk 'NR==2{print $4}')
-            echo "$path: ${avail_kb}KiB free, need ${need_kb}KiB"
-            if [ "$avail_kb" -lt "$need_kb" ]; then
-              echo "!! insufficient disk space on $path; aborting before load"
-              docker system df || true
-              exit 1
-            fi
-          done
+          avail_kb=$(df -Pk "$docker_root" | awk 'NR==2{print $4}')
+          echo "$docker_root: ${avail_kb}KiB free, need ${need_kb}KiB"
+          if [ "$avail_kb" -lt "$need_kb" ]; then
+            echo "!! insufficient disk space on $docker_root; aborting before load"
+            docker system df || true
+            exit 1
+          fi
 
           echo "== snapshot current image for rollback =="
           have_prev=0
@@ -213,8 +219,8 @@ jobs:
             echo "tagged $ROLLBACK"
           fi
 
-          echo "== load new image =="
-          docker load --input "$ARCHIVE"
+          echo "== load new image (streamed from runner) =="
+          gunzip | docker load
           docker image inspect "$IMAGE" >/dev/null
 
           echo "== recreate wave container (no build on server) =="
@@ -255,9 +261,17 @@ jobs:
           curl -fsS --max-time 10 http://127.0.0.1:5000/health
           echo
 
-          rm -f "$ARCHIVE" "$CHECKSUM"
           echo "DEPLOY_OK"
           REMOTE
+
+          # Stream the compressed archive straight into the remote script's
+          # `gunzip | docker load`. Nothing is written to the server's disk
+          # first, so the multi-GB /tmp copy — and the disk headroom it needed
+          # — are gone. `-o Compression=no` above is deliberate: the payload is
+          # already gzip -9, so SSH's compressor would only burn CPU to save
+          # nothing.
+          "${SSH[@]}" "ARCHIVE_BYTES=$archive_bytes bash /tmp/wave-deploy-remote.sh" \
+            < wave-cloud-image.tar.gz
 
       - name: Verify public site
         run: |
