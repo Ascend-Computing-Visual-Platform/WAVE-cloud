@@ -1,0 +1,25 @@
+# Git .mailmap — 把同一贡献者的多个提交身份归并为一个（只影响显示，不改写历史）
+# 用法：git shortlog -sne / git log --use-mailmap / GitHub 的 Contributors 列表会合并显示。
+# 格式：正式身份 <正式邮箱>    别名 <别名邮箱>
+#
+# 统一使用 GitHub 登录名作为正式身份，避免在公开仓库里新增真实姓名。
+
+# Vedaru（l2859794@gmail.com 的多种写法，含 CI 与 machine user）
+Vedaru <l2859794@gmail.com>   Vedaru <l2859794@gmail>
+Vedaru <l2859794@gmail.com>   Vedaru <vedaru@users.noreply.github.com>
+Vedaru <l2859794@gmail.com>   Loner459 <l2859794@gmail.com>
+Vedaru <l2859794@gmail.com>   vedaru <ci@vedaru.cn>
+
+# Mr.A.T.G（mra.t.g.nothing@gmail.com）
+Mr.A.T.G <mra.t.g.nothing@gmail.com>   陈鹏宇 <mra.t.g.nothing@gmail.com>
+
+# SakiMidare（ssmzhn@163.com）
+SakiMidare <ssmzhn@163.com>   SakiMidare <69438785+sakimidare@users.noreply.github.com>
+
+# PeacefulCloud（19374085998@163.com 的三个身份）
+PeacefulCloud <19374085998@163.com>   Admin <19374085998@163.com>
+PeacefulCloud <19374085998@163.com>   Pinjun Zeng <19374085998@163.com>
+
+# 机器人身份保持原样
+copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>   copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>   github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
