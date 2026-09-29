@@ -80,5 +80,13 @@
     "vite": "^8.0.12",
     "vitest": "^3.2.4"
   },
-  "packageManager": "npm@10.9.9"
+  "packageManager": "npm@10.9.9",
+  "allowScripts": {
+    "esbuild": true
+  },
+  "overrides": {
+    "fmin": {
+      "rollup": "2.80.0"
+    }
+  }
 }
