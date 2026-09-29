@@ -49,7 +49,9 @@ def _run_stub_detection(image_bytes: bytes) -> tuple[list[dict], bool]:
             import io
             from PIL import Image
 
-            img = Image.open(io.BytesIO(image_bytes))
+            # 模型输入为 RGB 三通道；灰度图 (mode "L") 直接送入会因通道数不匹配
+            # 而无法识别，因此统一转换为 RGB（灰度值复制到三个通道）。
+            img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
             results = model(img)
             out = []
             for r in results:
