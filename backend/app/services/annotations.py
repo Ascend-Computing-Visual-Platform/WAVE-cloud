@@ -70,9 +70,7 @@ def upsert_annotation(
 
     事务由调用方负责（commit / rollback），批量场景只提交一次。
     """
-    task = db.scalar(
-        select(AnnotationTask).where(AnnotationTask.image_id == image_id)
-    )
+    task = db.scalar(select(AnnotationTask).where(AnnotationTask.image_id == image_id))
     if task is None:
         task = AnnotationTask(
             dataset_id=dataset_id, image_id=image_id, status=create_status

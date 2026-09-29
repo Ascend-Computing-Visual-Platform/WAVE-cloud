@@ -157,7 +157,13 @@ def test_model_empty_result_keeps_existing_annotation(
                     "result": [
                         {
                             "type": "rectanglelabels",
-                            "value": {"label": "human", "x1": 1, "y1": 2, "x2": 3, "y2": 4},
+                            "value": {
+                                "label": "human",
+                                "x1": 1,
+                                "y1": 2,
+                                "x2": 3,
+                                "y2": 4,
+                            },
                         }
                     ],
                 }
