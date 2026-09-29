@@ -271,9 +271,8 @@ VELA_MCP_ALLOWED_ORIGINS=["http://127.0.0.1:*","http://localhost:*"]
 - 历史 Executor router 已从产品挂载移除，任意命令能力不向 Agent/MCP
   暴露。
 
-安装与安全边界见 [vela-mcp.md](vela-mcp.md)、
-[vela-security.md](vela-security.md) 和
-[agent-executor-protocol.md](agent-executor-protocol.md)。
+安装与安全边界见 [agent.md](agent.md)（MCP、审批与 Executor 边界）
+与 [architecture-overview.md](architecture-overview.md)（Agent 模块划分）。
 
 ## 前端 Vite 变量
 

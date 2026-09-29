@@ -128,4 +128,4 @@ workflowRegistry.registerSchema("wave/special@v1", {
 
 ## GitHub 源码索引
 
-画布步骤工具栏「代码」打开该块 schema 的 blob 链接。路径由 `canvas/workflowBlockSourcePaths.ts` 维护，注册时 `registry.ts` 自动写入 `sourcePath`。详见仓库根目录 [docs/workflows-block-source-index.md](../../../../docs/workflows-block-source-index.md)。
+画布步骤工具栏「代码」打开该块 schema 的 blob 链接。路径由 `canvas/workflowBlockSourcePaths.ts` 维护，注册时 `registry.ts` 自动写入 `sourcePath`。详见仓库根目录 [docs/workflows-block-source-index.md](../../../../../docs/workflows-block-source-index.md)。
