@@ -13,7 +13,7 @@ WAVE-client：昇腾计算视觉一体化平台客户端。该版本保留 WAVE-
 
 ## 启动
 
-先启动 Docker Desktop，然后双击 `启动WAVE-client.cmd`。默认地址：
+先启动 Docker Desktop，然后双击 `start-wave-client.cmd`。默认地址：
 
 - 网页：`http://127.0.0.1:5273`
 - 同源 API：`http://127.0.0.1:5273/api`
@@ -26,7 +26,7 @@ WAVE-client：昇腾计算视觉一体化平台客户端。该版本保留 WAVE-
 2. `D:\Anaconda3\envs\yolo26\python.exe`
 3. PATH 中符合依赖要求的 Python
 
-双击 `验证WAVE-client.cmd` 可复查本地专用模式、云端入口封锁、Docker 外网隔离和 Training Agent 状态。
+双击 `verify-wave-client.cmd` 可复查本地专用模式、云端入口封锁、Docker 外网隔离和 Training Agent 状态。
 
 ## 本地数据
 
@@ -38,7 +38,7 @@ WAVE-client：昇腾计算视觉一体化平台客户端。该版本保留 WAVE-
 | 模型与部署产物 | `backend\data\files\models`、`backend\data\files\deployments` |
 | 本地日志 | `backend\data\logs`、`.wave-client` |
 
-`停止WAVE-client.cmd` 只停止进程和容器，不删除任何数据。
+`stop-wave-client.cmd` 只停止进程和容器，不删除任何数据。
 
 ## 源码构建
 
