@@ -4,10 +4,10 @@
 
 ## 1. 发给团队成员的说明
 
-WAVE 当前后端运行在华为云服务器上，公网 IP 为 `115.120.250.215`。为了让前端、移动端和评委访问时不再直接使用 IP，我们计划通过 Cloudflare Tunnel 提供临时 HTTPS API 域名：
+WAVE 当前后端运行在华为云服务器上，公网 IP 为 `<服务器公网 IP>`。为了让前端、移动端和评委访问时不再直接使用 IP，我们计划通过 Cloudflare Tunnel 提供临时 HTTPS API 域名：
 
 ```text
-https://api.wave.mra-t-g-blog.cn
+https://api.wave.example.com
 ```
 
 访问链路为：
@@ -35,9 +35,9 @@ WAVE API：127.0.0.1:5000
 | 项目 | 建议值 |
 |---|---|
 | Tunnel 名称 | `wave-demo-huawei` |
-| API 域名 | `api.wave.mra-t-g-blog.cn` |
-| 前端域名 | `wave.mra-t-g-blog.cn` |
-| 华为云公网 IP | `115.120.250.215`，仅用于服务器管理和故障排查，不写入前端 |
+| API 域名 | `api.wave.example.com` |
+| 前端域名 | `wave.example.com` |
+| 华为云公网 IP | `<服务器公网 IP>`，仅用于服务器管理和故障排查，不写入前端 |
 | Tunnel 源站 | `http://127.0.0.1:5000` |
 | 健康检查 | `GET /health` |
 | 使用期限 | 竞赛演示期，结束后删除 Tunnel 和 DNS 记录 |
@@ -66,21 +66,21 @@ ss -lntp | grep 5000
 
 竞赛演示推荐使用 Cloudflare 控制台管理的 Tunnel，避免手工保存 Tunnel 凭据文件。
 
-1. 确认 `mra-t-g-blog.cn` 已作为 Active Zone 接入 Cloudflare。
+1. 确认 `example.com` 已作为 Active Zone 接入 Cloudflare。
 2. 进入 Cloudflare Dashboard 的 `Networking → Tunnels`。
 3. 创建 Tunnel，名称使用 `wave-demo-huawei`。
 4. 选择服务器操作系统和架构，复制控制台生成的安装命令到华为云服务器执行。
 5. 为 Tunnel 添加 Public Hostname：
 
 ```text
-Hostname: api.wave.mra-t-g-blog.cn
+Hostname: api.wave.example.com
 Service:  HTTP
 URL:      http://127.0.0.1:5000
 ```
 
 6. 保存后等待 Tunnel 状态变为 `HEALTHY`。
 
-Cloudflare 会自动创建指向 Tunnel 的 DNS 记录。不要另外创建指向 `115.120.250.215` 的橙云 A 记录，否则会形成两套入口，增加排查难度。
+Cloudflare 会自动创建指向 Tunnel 的 DNS 记录。不要另外创建指向 `<服务器公网 IP>` 的橙云 A 记录，否则会形成两套入口，增加排查难度。
 
 官方参考：
 
@@ -95,14 +95,14 @@ Cloudflare 会自动创建指向 Tunnel 的 DNS 记录。不要另外创建指�
 当前推荐结构：
 
 ```text
-前端：https://wave.mra-t-g-blog.cn
-API： https://api.wave.mra-t-g-blog.cn
+前端：https://wave.example.com
+API： https://api.wave.example.com
 ```
 
 前端构建环境：
 
 ```env
-VITE_API_BASE=https://api.wave.mra-t-g-blog.cn/api
+VITE_API_BASE=https://api.wave.example.com/api
 VITE_USE_MOCK=false
 ```
 
@@ -110,9 +110,9 @@ VITE_USE_MOCK=false
 
 ```env
 JWT_SECRET=<使用密码生成器生成的长随机值>
-CORS_ORIGINS=["https://wave.mra-t-g-blog.cn"]
+CORS_ORIGINS=["https://wave.example.com"]
 AUTH_TEST_LOGIN_ENABLED=false
-VELA_PUBLIC_BASE_URL=https://api.wave.mra-t-g-blog.cn
+VELA_PUBLIC_BASE_URL=https://api.wave.example.com
 ```
 
 不要把真实 `JWT_SECRET`、云账号 AK/SK、OAuth Secret、Tunnel Token 或凭据 JSON 提交到 Git。
@@ -124,8 +124,8 @@ VELA_PUBLIC_BASE_URL=https://api.wave.mra-t-g-blog.cn
 如果前端和 API 最终都由服务器上的 Nginx 统一提供：
 
 ```text
-https://wave.mra-t-g-blog.cn/
-https://wave.mra-t-g-blog.cn/api/...
+https://wave.example.com/
+https://wave.example.com/api/...
 ```
 
 则前端可继续使用：
@@ -153,13 +153,13 @@ WAVE 后端已有 JWT、速率限制和 CORS 配置。Cloudflare 不能代替应
 ### 7.1 基础健康检查
 
 ```bash
-curl -i https://api.wave.mra-t-g-blog.cn/health
+curl -i https://api.wave.example.com/health
 ```
 
 ### 7.2 API 路由检查
 
 ```bash
-curl -i https://api.wave.mra-t-g-blog.cn/api/v1/health
+curl -i https://api.wave.example.com/api/v1/health
 ```
 
 若项目没有 `/api/v1/health`，以实际 OpenAPI 路由为准；至少保证 `/health` 可达。
@@ -168,8 +168,8 @@ curl -i https://api.wave.mra-t-g-blog.cn/api/v1/health
 
 ```bash
 curl -i \
-  -H 'Origin: https://wave.mra-t-g-blog.cn' \
-  https://api.wave.mra-t-g-blog.cn/health
+  -H 'Origin: https://wave.example.com' \
+  https://api.wave.example.com/health
 ```
 
 随后在真实前端中完成登录、数据集列表、模型列表、训练任务状态和文件上传的冒烟测试。实时状态功能还应确认 Socket.IO / WebSocket 没有断连。
@@ -179,8 +179,8 @@ curl -i \
 确认前端配置、移动端配置和仓库文档中不再使用：
 
 ```text
-https://115.120.250.215
-http://115.120.250.215:5000
+https://<服务器公网 IP>
+http://<服务器公网 IP>:5000
 ```
 
 ## 8. 故障排查
@@ -211,7 +211,7 @@ curl -i http://127.0.0.1:5000/health
 
 ```bash
 cloudflared tunnel ingress validate
-cloudflared tunnel ingress rule https://api.wave.mra-t-g-blog.cn/health
+cloudflared tunnel ingress rule https://api.wave.example.com/health
 ```
 
 ## 10. 竞赛结束后的清理

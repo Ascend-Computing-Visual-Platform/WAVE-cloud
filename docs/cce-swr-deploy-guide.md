@@ -49,7 +49,7 @@ SWR 区域：cn-east-3
 SWR 组织：acvp-cloud
 后端镜像：swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-backend:<tag>
 前端镜像：swr.cn-east-3.myhuaweicloud.com/acvp-cloud/acvp-cloud-frontend:<tag>
-OBS 桶访问域名：https://test-acvp-cloud.obs.cn-east-3.myhuaweicloud.com
+OBS 桶访问域名：https://<bucket>.obs.cn-east-3.myhuaweicloud.com
 测试账号：由 Secret 中 SHARED_TEST_USERNAME / SHARED_TEST_PASSWORD 控制
 ```
 
@@ -309,7 +309,7 @@ metadata:
   name: acvp-cloud-config
   namespace: acvp-cloud
 data:
-  OBS_URL: "https://test-acvp-cloud.obs.cn-east-3.myhuaweicloud.com"
+  OBS_URL: "https://<bucket>.obs.cn-east-3.myhuaweicloud.com"
   CORS_ORIGINS: '["*"]'
   LOG_LEVEL: "INFO"
   HUAWEI_IAM_DEMO: "true"
@@ -414,7 +414,7 @@ http://<EIP>:<NodePort>
 例如：
 
 ```text
-http://115.120.250.215:30191
+http://<EIP>:30191
 ```
 
 ## 八、不同更新场景怎么选
