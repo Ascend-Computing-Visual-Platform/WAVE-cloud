@@ -10,7 +10,7 @@
     "dev": "node scripts/copy-fontawesome.mjs && vite",
     "build": "node scripts/copy-fontawesome.mjs && tsc -b && vite build",
     "lint": "tsc -b && eslint . --cache",
-    "lint:ci": "eslint src/ tests/ --cache --cache-strategy content",
+    "lint:ci": "tsc -b && eslint src/ tests/ --cache --cache-strategy content",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:ci": "vitest run --reporter=dot",
