@@ -1,0 +1,280 @@
+name: Deploy
+
+# Build the production image from main in CI, ship the built image to the
+# Huawei Cloud ECS, then recreate the `wave` container so the website serves
+# the new build. Nothing is compiled on the server: the runner builds, the
+# server only `docker load`s the archive.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to build from
+        required: false
+        default: main
+      skip_deploy:
+        description: Build only (do not touch the server)
+        type: boolean
+        default: false
+
+concurrency:
+  # Deliberately a constant, not keyed on github.ref / inputs.ref: the deploy
+  # job always targets the same single server, and `github.ref` is the ref the
+  # dispatch ran *on*, not the ref being built. A per-ref group would let a
+  # dispatch from another branch run concurrently with a push deploy and
+  # interleave docker load / tag / --force-recreate.
+  group: deploy-wave-cloud
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build image
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 1
+
+      # The runner ships with ~14GB free; the image and its build cache need
+      # headroom, so drop the preinstalled toolchains we do not use.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo apt-get clean || true
+          docker image prune -af || true
+          df -h /
+
+      - name: Build production image
+        run: |
+          docker build \
+            --file deploy/Dockerfile \
+            --tag wave-cloud:latest \
+            --build-arg NPM_REGISTRY=https://registry.npmmirror.com \
+            --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+            --build-arg PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn \
+            .
+
+      - name: Export image archive
+        run: |
+          # pipefail: without it a failing `docker save` yields a truncated
+          # archive that still gets hashed and uploaded, and the step stays
+          # green — the failure would only surface later at `docker load`.
+          set -euo pipefail
+          # -9, not -1: this archive is the only artefact that crosses the wire
+          # on every deploy, so a few extra seconds of gzip here is paid back
+          # on each transfer. Decompression stays on the server with plain
+          # `gunzip`, which is present on any host — notably this one, which
+          # has no egress and therefore cannot install zstd.
+          docker save wave-cloud:latest | gzip -9 > wave-cloud-image.tar.gz
+          ls -lh wave-cloud-image.tar.gz
+          sha256sum wave-cloud-image.tar.gz | awk '{print $1}' \
+            > wave-cloud-image.tar.gz.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave-cloud-image
+          path: |
+            wave-cloud-image.tar.gz
+            wave-cloud-image.tar.gz.sha256
+          retention-days: 3
+          compression-level: 0
+
+  deploy:
+    name: Deploy to server
+    needs: build
+    # Only the canonical repo may touch the server: a fork has no deploy
+    # secrets, so running this job there only produces a misleading red run.
+    if: ${{ !inputs.skip_deploy && github.repository == 'Ascend-Computing-Visual-Platform/WAVE-cloud' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave-cloud-image
+
+      - name: Install deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null
+          ssh-keyscan -T 15 -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # The archive is hashed here rather than on the server: it is streamed
+      # straight into `docker load` below, so no file ever lands on the server
+      # to hash. This covers the artifact download; SSH's own integrity MAC
+      # covers the wire.
+      - name: Verify archive integrity
+        run: |
+          set -euo pipefail
+          expected=$(awk '{print $1}' wave-cloud-image.tar.gz.sha256)
+          actual=$(sha256sum wave-cloud-image.tar.gz | awk '{print $1}')
+          [ "$expected" = "$actual" ] || { echo "checksum mismatch"; exit 1; }
+          echo "archive ok: $actual"
+
+      - name: Stream image to server and recreate container
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          SSH=(ssh -i ~/.ssh/deploy_key \
+               -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+               -o ConnectTimeout=30 \
+               -o Compression=no \
+               "$DEPLOY_USER@$DEPLOY_HOST")
+          archive_bytes=$(stat -c %s wave-cloud-image.tar.gz)
+
+          # Install the remote half of the deploy first. The archive is streamed
+          # on stdin further down, so the script cannot also arrive on stdin via
+          # `bash -s` — the two would collide on the same channel.
+          "${SSH[@]}" 'cat > /tmp/wave-deploy-remote.sh; chmod 700 /tmp/wave-deploy-remote.sh' <<'REMOTE'
+          set -euo pipefail
+
+          COMPOSE_DIR=/root/acvp-cloud-dev/deploy/huawei-cloud
+          IMAGE=wave-cloud:latest
+          SCRIPT=/tmp/wave-deploy-remote.sh
+          STAMP=$(date +%Y%m%d-%H%M%S)
+          ROLLBACK="wave-cloud:rollback-$STAMP"
+
+          # Reclaim disk every run, on every exit path. Each deploy adds a
+          # ~600MB image plus its load/build scratch, and the host is small
+          # enough that leftovers compounded into a full volume in practice.
+          # Safe by construction: only dangling (untagged) images and build
+          # cache go, plus wave-cloud tags other than :latest and the 3 newest
+          # rollbacks. A running container's image is never dangling, so the
+          # live `wave` container cannot be touched here. Containers are
+          # deliberately NOT pruned: the deploy runs `--no-deps`, so a stopped
+          # annotator container would be removed and never recreated.
+          cleanup_images() {
+            docker image prune -f >/dev/null 2>&1 || true
+            docker builder prune -f >/dev/null 2>&1 || true
+            # Keep :latest and the 3 newest rollback tags — the chain this
+            # deploy may still need — and untag anything older. Tags are
+            # zero-padded timestamps, so reverse lexical order is newest-first.
+            docker images --format '{{.Repository}}:{{.Tag}}' \
+              | grep '^wave-cloud:' \
+              | grep -vx 'wave-cloud:latest' \
+              | sort -r \
+              | tail -n +4 \
+              | xargs -r docker rmi >/dev/null 2>&1 || true
+          }
+
+          # This script's stdin is the streamed archive, so nothing may read
+          # stdin before `gunzip | docker load` below. `cleanup_images` still
+          # rides the same trap, so even an aborted run leaves space behind.
+          trap 'cleanup_images; rm -f "$SCRIPT"' EXIT
+
+          cd "$COMPOSE_DIR"
+          # The annotator override is not tracked in git; it only exists on the
+          # server. Include it when present so the GPU service stays wired in,
+          # but do not fail the deploy (and the rollback that depends on it)
+          # merely because the host was provisioned without it.
+          COMPOSE=(docker compose -f docker-compose.yml)
+          if [ -f docker-compose.annotator.yml ]; then
+            COMPOSE+=(-f docker-compose.annotator.yml)
+            echo "using annotator override"
+          else
+            echo "no annotator override on host; deploying docker-compose.yml only"
+          fi
+
+          echo "== reclaim disk from previous runs =="
+          # Before measuring free space, not after: the point is to make room
+          # for this run's image, so the preflight must see the freed bytes.
+          cleanup_images
+          docker system df || true
+
+          echo "== disk preflight =="
+          # Loading expands the streamed archive roughly 3x while the previous
+          # image (and its rollback tag) are still on disk. Refuse to start
+          # rather than fill the volume and leave the host in a broken state.
+          # There is no landed archive to size from any more — the runner
+          # passes the compressed size in ARCHIVE_BYTES — and nothing is staged
+          # in /tmp, so only the docker root needs checking.
+          need_kb=$(( ARCHIVE_BYTES * 3 / 1024 + 1048576 ))
+          docker_root=$(docker info -f '{{.DockerRootDir}}')
+          avail_kb=$(df -Pk "$docker_root" | awk 'NR==2{print $4}')
+          echo "$docker_root: ${avail_kb}KiB free, need ${need_kb}KiB"
+          if [ "$avail_kb" -lt "$need_kb" ]; then
+            echo "!! insufficient disk space on $docker_root; aborting before load"
+            docker system df || true
+            exit 1
+          fi
+
+          echo "== snapshot current image for rollback =="
+          have_prev=0
+          if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+            docker tag "$IMAGE" "$ROLLBACK"
+            have_prev=1
+            echo "tagged $ROLLBACK"
+          fi
+
+          echo "== load new image (streamed from runner) =="
+          gunzip | docker load
+          docker image inspect "$IMAGE" >/dev/null
+
+          echo "== recreate wave container (no build on server) =="
+          "${COMPOSE[@]}" up -d --no-build --no-deps --force-recreate wave
+          cid=$("${COMPOSE[@]}" ps -q wave)
+
+          healthy=0
+          # 100 x 2s = 200s, comfortably longer than the compose healthcheck's
+          # worst-case unhealthy window (start_period 20s + 5 x interval 30s =
+          # 170s); a shorter poll would roll back an image that was merely slow.
+          for i in $(seq 1 100); do
+            status=$(docker inspect -f \
+              '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+              "$cid" 2>/dev/null || echo missing)
+            if [ "$status" = healthy ]; then
+              healthy=1
+              echo "container healthy after $i checks"
+              break
+            fi
+            echo "check $i: $status"
+            sleep 2
+          done
+
+          if [ "$healthy" != 1 ]; then
+            echo "!! health check failed; recent logs:"
+            docker logs --tail 80 "$cid" 2>&1 || true
+            if [ "$have_prev" = 1 ]; then
+              echo "!! rolling back to $ROLLBACK"
+              docker tag "$ROLLBACK" "$IMAGE"
+              "${COMPOSE[@]}" up -d --no-build --no-deps --force-recreate wave
+            fi
+            exit 1
+          fi
+
+          echo "== local health endpoint =="
+          # On its own line, not `curl ... && echo`: a command on the left of
+          # `&&` is exempt from `set -e`, so the chained form could not fail.
+          curl -fsS --max-time 10 http://127.0.0.1:5000/health
+          echo
+
+          echo "DEPLOY_OK"
+          REMOTE
+
+          # Stream the compressed archive straight into the remote script's
+          # `gunzip | docker load`. Nothing is written to the server's disk
+          # first, so the multi-GB /tmp copy — and the disk headroom it needed
+          # — are gone. `-o Compression=no` above is deliberate: the payload is
+          # already gzip -9, so SSH's compressor would only burn CPU to save
+          # nothing.
+          "${SSH[@]}" "ARCHIVE_BYTES=$archive_bytes bash /tmp/wave-deploy-remote.sh" \
+            < wave-cloud-image.tar.gz
+
+      - name: Verify public site
+        run: |
+          code=$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 30 https://wave-acvp-cloud.site/)
+          echo "https://wave-acvp-cloud.site/ -> $code"
+          [ "$code" = "200" ]
