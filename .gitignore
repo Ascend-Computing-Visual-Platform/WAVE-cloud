@@ -71,3 +71,11 @@ deploy/appgallery/.env.runtime
 .commandcode/
 .venv/
 .venv.*/
+
+# 一次性目录快照与编辑器/运行时产物（勿提交，见发布准备清单）
+output/
+nvim.log
+project-tree.txt
+# 前端只用 npm（CI 与镜像构建均走 npm ci）：阻止再次提交 pnpm 的锁文件/工作区配置
+pnpm-lock.yaml
+pnpm-workspace.yaml
