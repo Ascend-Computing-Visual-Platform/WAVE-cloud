@@ -9,7 +9,7 @@
 > **Status truth:** [project-progress.md](project-progress.md) · **Architecture:**
 > [architecture-overview.md](architecture-overview.md) · **How it was built:**
 > [built-from-scratch.md](built-from-scratch.md) · **Rebuild prompts:**
-> [`repo-rebuild-prompts/`](../repo-rebuild-prompts/README.md)
+> 内部重建套件 `repo-rebuild-prompts/`（未随本仓库发布）
 
 ---
 
@@ -173,7 +173,7 @@ k8s/                     namespace/configmap/deployment/service/pvc/secret/kusto
 scripts/                 docker-dev, ci-local, ci-integration, backup-db, run-local-gpu-train
 docs/                    25+ engineering docs (Chinese; status-truthed)
 demo_cases/              demo case definitions + readiness reports
-repo-rebuild-prompts/    the from-scratch rebuild kit (12 prompts)
+repo-rebuild-prompts/    the from-scratch rebuild kit (internal, not published here)
 .env.example             ~149-variable environment contract
 requirements.txt         pinned backend dependencies
 pyproject.toml           pytest config (pythonpath=backend)
@@ -181,7 +181,8 @@ pyproject.toml           pytest config (pythonpath=backend)
 
 ## 6. Core subsystems (the 11 parts)
 
-See `repo-rebuild-prompts/` for the full contracts; short version:
+The part-by-part contracts live in the internal rebuild kit (not published in this
+repo); short version:
 
 1. **Foundation** — config, DB, models, middleware, logging, realtime, app shell,
    dual API prefix, health, migrations.
