@@ -62,6 +62,8 @@ npm run build
 
 CI 对齐脚本位于 `scripts/ci-local.*` 与 `scripts/ci-integration.*`；完整约定见 [docs/development-and-ci.md](docs/development-and-ci.md)。
 
+第一次参与本仓库请先看 [docs/getting-started.md](docs/getting-started.md)（环境、自检命令、PR 流程、UI 语言范围）。
+
 ## 许可证
 
 本项目以 **Apache-2.0** 发布，完整文本见 [LICENSE](LICENSE)。版权所有 © 2026 The WAVE-cloud Authors。
