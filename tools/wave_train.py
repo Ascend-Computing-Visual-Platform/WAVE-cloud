@@ -13,6 +13,26 @@ from typing import Any
 import yaml
 
 
+def _require_yolo():
+    """Import YOLO lazily.
+
+    ultralytics is AGPL-3.0 and is deliberately kept out of the default
+    install (see requirements-yolo.txt), so this raises an actionable error
+    instead of a bare ImportError. Defined locally rather than in a shared
+    module because this script is uploaded to training environments on its
+    own (backend/Dockerfile COPYs only wave_train.py).
+    """
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:
+        raise RuntimeError(
+            "ultralytics is not installed. It is AGPL-3.0 licensed and therefore not "
+            "part of the default install; install it with "
+            "`pip install -r requirements-yolo.txt` if you can comply with AGPL-3.0."
+        ) from exc
+    return YOLO
+
+
 def write_artifact_manifest(output_dir: Path) -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
     for path in sorted(output_dir.iterdir()):
@@ -249,9 +269,13 @@ def print_runtime(
         "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
     }
     if include_ultralytics:
-        import ultralytics
+        try:
+            import ultralytics
 
-        info["ultralytics"] = getattr(ultralytics, "__version__", "unknown")
+            info["ultralytics"] = getattr(ultralytics, "__version__", "unknown")
+        except ImportError:
+            # ultralytics 是 AGPL-3.0 的可选依赖（requirements-yolo.txt），默认不安装。
+            info["ultralytics"] = "not installed (optional: requirements-yolo.txt)"
     print(json.dumps({"runtime": info}, ensure_ascii=False), flush=True)
     if require_cuda and not info["cuda_available"]:
         raise RuntimeError("CUDA is not available inside the training container")
@@ -305,7 +329,7 @@ def export_trained_model(weight_path: Path | None, formats: list[str], output_di
             for format_ in formats
         ]
 
-    from ultralytics import YOLO
+    YOLO = _require_yolo()
 
     for format_ in formats:
         if format_ == "ascend_om":
@@ -447,7 +471,7 @@ def main() -> int:
     )
     runtime = print_runtime()
 
-    from ultralytics import YOLO
+    YOLO = _require_yolo()
 
     start = time.time()
     model_name = normalize_model(args.model, task=args.task)

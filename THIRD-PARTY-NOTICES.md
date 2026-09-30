@@ -14,14 +14,14 @@ python3 scripts/gen_third_party_notices.py
 
 | 包 | 约束 | 许可证 | 声明于 |
 |---|---|---|---|
-| `Pillow` | `Pillow>=10.0,<11` | MIT-CMU | `requirements.txt` |
+| `Pillow` | `Pillow>=12.3,<13   # 12.3.0 是清掉 13 项公告的最低版本` | MIT-CMU | `requirements.txt` |
 | `PyYAML` | `PyYAML>=6.0,<7` | MIT | `requirements.txt` |
 | `alembic` | `alembic>=1.14,<2` | MIT | `requirements.txt` |
 | `alibabacloud-pai-dlc20201203` | `alibabacloud-pai-dlc20201203==1.4.17` | Apache License 2.0 | `requirements.txt` |
 | `alibabacloud-tea-openapi` | `alibabacloud-tea-openapi>=0.3.15,<0.4` | Apache License 2.0 | `requirements.txt` |
 | `bcrypt` | `bcrypt==4.0.1` | Apache-2.0 | `requirements.txt` |
 | `esdk-obs-python` | `esdk-obs-python==3.24.6.1` | Apache-2.0 | `requirements.txt` |
-| `fastapi` | `fastapi==0.115.6` | MIT | `requirements.txt` |
+| `fastapi` | `fastapi==0.141.1` | MIT | `requirements.txt` |
 | `flake8` | `flake8>=7.1,<8` | MIT | `requirements-dev.txt` |
 | `gunicorn` | `gunicorn>=22,<24` | MIT | `requirements.txt` |
 | `httpx` | `httpx==0.28.1` | BSD-3-Clause | `requirements.txt` |
@@ -42,14 +42,13 @@ python3 scripts/gen_third_party_notices.py
 | `pytest` | `pytest>=8.3,<9` | MIT | `requirements-dev.txt` |
 | `pytest-cov` | `pytest-cov>=5,<6` | MIT | `requirements-dev.txt` |
 | `pytest-xdist` | `pytest-xdist>=3.6,<4` | MIT | `requirements-dev.txt` |
-| `python-jose` | `python-jose[cryptography]==3.3.0` | MIT | `requirements.txt` |
-| `python-multipart` | `python-multipart==0.0.17` | Apache-2.0 | `requirements.txt` |
-| `python-socketio` | `python-socketio==5.11.4` | MIT | `requirements.txt` |
+| `python-jose` | `python-jose[cryptography]==3.5.0` | MIT | `requirements.txt` |
+| `python-multipart` | `python-multipart==0.0.32` | Apache-2.0 | `requirements.txt` |
+| `python-socketio` | `python-socketio==5.17.0` | MIT | `requirements.txt` |
 | `sqlalchemy` | `sqlalchemy==2.0.36` | MIT | `requirements.txt` |
-| `sse-starlette` | `sse-starlette>=2.1,<2.2` | BSD-3-Clause | `requirements.txt` |
-| `starlette` | `starlette>=0.40,<0.42` | BSD-3-Clause | `requirements.txt` |
+| `sse-starlette` | `sse-starlette>=3.4.11,<4   # CI 用 aliyun 镜像作唯一 index，该镜像目前最高 3.4.11；3.4.11 经 pip-audit 复核无已知漏洞` | BSD-3-Clause | `requirements.txt` |
+| `starlette` | `starlette>=1.3.1,<2   # 1.3.1 是清掉 Host/路径校验与 form 限额等 5 项公告的最低版本` | BSD-3-Clause | `requirements.txt` |
 | `structlog` | `structlog>=24.1.0,<25` | MIT OR Apache-2.0 | `requirements.txt` |
-| `ultralytics` | `ultralytics>=8.3,<9` | AGPL-3.0 | `requirements.txt` |
 | `uvicorn` | `uvicorn[standard]==0.32.1` | BSD-3-Clause | `requirements.txt` |
 
 ## npm（直接依赖）
@@ -131,9 +130,11 @@ python3 scripts/gen_third_party_notices.py
 
 ## 需要留意的许可证
 
-- **AGPL-3.0**：`ultralytics` 以 AGPL-3.0 分发，且被 `backend/app/routers/detect.py` 等代码真实导入。
-  以 AGPL 之外的开源许可证发布本仓库时，必须先解决这一冲突（隔离为可选依赖 / 采购商业许可 / 更换实现），
-  详见发布清单中的对应条目。在此之前不要对外宣称仓库采用某一许可证。
+- **AGPL-3.0（已隔离为可选依赖）**：`ultralytics` 以 AGPL-3.0 分发，且被 `backend/app/routers/detect.py`、
+  `tools/wave_train.py` 等代码使用。为保持本仓库在 Apache-2.0 下许可干净，它**不在** `requirements.txt`（默认安装）中，
+  而是放在 `requirements-yolo.txt`：需要 YOLO 训练/推理时显式安装，此时 ultralytics 自身以及你分发/提供网络服务的
+  组合作品需按 AGPL-3.0 履约。代码侧的导入已做惰性化处理，缺失时给出可执行的提示而不是 ImportError。
+  `requirements-dev.txt` 仍包含它，因此 CI 会继续覆盖 YOLO 相关路径（CI 内使用属于内部使用，不构成分发）。
 - **LGPL（弱 copyleft）**：`paramiko`（LGPL-2.1，仅被设备 SSH 工具使用）与 `psycopg`（LGPL-3.0-only）。
   作为独立依赖动态使用不要求本仓库开源，但分发时必须保留其许可证与版权声明，修改其源码需按 LGPL 提供修改部分。
   若希望彻底移除非宽松许可证依赖，可把 `paramiko` 从运行依赖移到 `tools/requirements.txt`（见依赖升级清单）。

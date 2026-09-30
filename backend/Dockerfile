@@ -6,6 +6,11 @@ WORKDIR /app
 
 # 只复制依赖清单
 COPY requirements.txt /app/requirements.txt
+# 注：默认安装不含 ultralytics（AGPL-3.0，见根目录 requirements-yolo.txt）。
+# 若要在本镜像内启用本地 YOLO 训练（WAVE_TRAINING_AGENT_ENABLED=true）或真实检测
+# （WAVE_DETECT_MODEL_PATH 指向模型），需在构建时额外安装：
+#     RUN uv pip install --system -r /app/requirements-yolo.txt
+# 二者默认均为关闭，因此默认镜像与本仓库的 Apache-2.0 许可一致。
 
 WORKDIR /app/backend
 

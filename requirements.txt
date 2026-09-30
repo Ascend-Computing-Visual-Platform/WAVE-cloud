@@ -25,7 +25,8 @@ sse-starlette>=3.4.11,<4   # CI 用 aliyun 镜像作唯一 index，该镜像目�
 Pillow>=12.3,<13   # 12.3.0 是清掉 13 项公告的最低版本
 numpy>=1.26,<3
 onnxruntime>=1.20,<2
-ultralytics>=8.3,<9
+# ultralytics (AGPL-3.0) 属可选依赖，见 requirements-yolo.txt；默认安装不含它，
+# 以保持本仓库在 Apache-2.0 下许可干净。发现调用点会在缺失时给出明确提示。
 paramiko>=3.5,<4
 alibabacloud-pai-dlc20201203==1.4.17
 alibabacloud-tea-openapi>=0.3.15,<0.4
