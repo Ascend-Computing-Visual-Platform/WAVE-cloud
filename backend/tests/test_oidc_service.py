@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from jose import jwt
+import jwt
 
 from app.config import Settings
 from app.services import oidc

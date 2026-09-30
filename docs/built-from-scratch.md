@@ -86,7 +86,7 @@ with a non-negotiable engineering rule learned across all of them:
 | Backend framework | FastAPI 0.115 + uvicorn | Async-first, OpenAPI for free, pydantic validation that doubles as the TaskSpec contract |
 | Realtime | python-socketio 5.11 merged ASGI | Job metrics/logs + agent proposal cards need push; merged ASGI avoids a second server |
 | ORM | SQLAlchemy 2.0 + Alembic | Declarative models + startup `CREATE TABLE IF NOT EXISTS` bootstrap + formal migrations |
-| Auth | python-jose HS256 JWT + passlib/bcrypt | Stateless, simple; lockout + rate limits compensate for no refresh-token machinery |
+| Auth | PyJWT HS256 JWT + passlib/bcrypt | Stateless, simple; lockout + rate limits compensate for no refresh-token machinery |
 | Config | pydantic-settings | `.env` contract with typed groups; tests monkeypatch `Settings` |
 | Logging | structlog | Structured events (`logger.info("event", key=value)`) + DB persistence of ERROR/WARNING |
 | Training runner | Ultralytics YOLO + torch | The de-facto CV training stack; `tools/wave_train.py` wraps it with an honest CLI contract |
