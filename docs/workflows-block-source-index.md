@@ -25,7 +25,7 @@ VITE_WAVE_GITHUB_BRANCH=dev
 当前源码中的硬编码 fallback 仍为历史值：
 
 ```text
-Vedaru/WAVE-cloud
+Ascend-Computing-Visual-Platform/WAVE-cloud
 main
 ```
 

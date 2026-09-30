@@ -10,7 +10,7 @@
     "dev": "node scripts/copy-fontawesome.mjs && vite",
     "build": "node scripts/copy-fontawesome.mjs && tsc -b && vite build",
     "lint": "tsc -b && eslint . --cache",
-    "lint:ci": "eslint src/ tests/ --cache --cache-strategy content",
+    "lint:ci": "tsc -b && eslint src/ tests/ --cache --cache-strategy content",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:ci": "vitest run --reporter=dot",
@@ -66,7 +66,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "@vitest/coverage-v8": "^3.2.4",
+    "@vitest/coverage-v8": "^3.2.7",
     "eslint": "^10.3.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -80,8 +80,13 @@
     "vite": "^8.0.12",
     "vitest": "^3.2.4"
   },
-  "packageManager": "pnpm@11.10.0+sha512.0b7f8b98060031904c017e3a41eb187a16d40eeb829b95c4f8cb03681761fc4ab53dd219115b9b447f4dce1a05a214764461e7d3703392a9f32f9511ce8c86c8",
+  "packageManager": "npm@10.9.9",
   "allowScripts": {
-    "esbuild@0.28.1": true
+    "esbuild": true
+  },
+  "overrides": {
+    "fmin": {
+      "rollup": "2.80.0"
+    }
   }
 }

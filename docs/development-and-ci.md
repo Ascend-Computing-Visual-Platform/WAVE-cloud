@@ -161,4 +161,4 @@ docker compose -f deploy/docker-compose.prod.yml up -d
 python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_intent.py backend/tests/test_copilot_llm.py backend/tests/test_copilot_tools.py -v
 ```
 
-功能与配置见 [copilot.md](copilot.md)。
+功能与配置见 [backend.md](backend.md)（`/api/copilot`）。

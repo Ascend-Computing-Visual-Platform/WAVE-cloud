@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（私密报告）
+    url: https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/security/advisories/new
+    about: 请不要用公开 issue 报告安全问题，使用私密渠道。
+  - name: 文档索引
+    url: https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/blob/main/docs/README.md
+    about: 先看文档索引：架构、Agent、开发与部署、能力边界。
+  - name: 参与贡献
+    url: https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/blob/main/CONTRIBUTING.md
+    about: 开发环境、提交规范与 PR 要求。

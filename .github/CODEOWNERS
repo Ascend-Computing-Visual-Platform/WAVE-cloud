@@ -1,0 +1,10 @@
+# 只为高风险/跨模块目录指定 reviewer；其余路径不自动指派，避免制造噪音。
+# handle 必须是组织成员，否则 GitHub 会在仓库页报错——调整前请确认。
+# 有意使用 GitHub ID 而非真实姓名（见「移除成员真实姓名映射」issue）。
+
+/.github/workflows/   @Vedaru @ichuan256
+/deploy/              @ichuan256
+/k8s/                 @ichuan256
+/backend/app/vela/    @jgwy
+/plugins/wave-agent/  @jgwy
+/tools/atlas_*        @ZBH031
