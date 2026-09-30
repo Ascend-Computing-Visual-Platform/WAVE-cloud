@@ -123,7 +123,7 @@ Data flows:
 
 | Layer | Stack |
 |---|---|
-| Backend | Python 3.11–3.13, FastAPI 0.115, uvicorn, SQLAlchemy 2.0, Alembic, pydantic-settings, python-jose (HS256), passlib/bcrypt, structlog, httpx, python-socketio 5.11 |
+| Backend | Python 3.11–3.13, FastAPI 0.115, uvicorn, SQLAlchemy 2.0, Alembic, pydantic-settings, PyJWT (HS256), passlib/bcrypt, structlog, httpx, python-socketio 5.11 |
 | AI runtime | ultralytics (YOLO) + torch (training runners), onnxruntime CPU (serving), langgraph <0.4 (legacy copilot), mcp SDK, langchain-openai |
 | Cloud SDKs | esdk-obs-python, paramiko, alibabacloud-pai-dlc, oss2, SigV4-style signed HTTP |
 | Frontend | React 19, TypeScript, Vite, React Router 7, Tailwind CSS 4 + Material Design 3 tokens, Radix UI, @xyflow/react 12, Zustand, axios, socket.io-client, i18next (zh-CN), CodeMirror, @antv/g2plot, framer-motion, sonner, react-markdown |

@@ -6,8 +6,8 @@ import time
 from typing import Any
 
 import httpx
-from jose import JWTError, jwk, jwt
-from jose.exceptions import JWKError
+import jwt
+from jwt.exceptions import InvalidKeyError, InvalidTokenError
 
 from app.config import Settings
 
@@ -136,8 +136,10 @@ def verify_id_token(
     if not key_data:
         raise ValueError("JWKS 中无有效密钥")
     try:
-        signing_key = jwk.construct(key_data)
-    except JWKError as e:
+        signing_key = jwt.PyJWK(key_data).key
+    except (InvalidKeyError, KeyError, ValueError) as e:
+        # PyJWT raises InvalidKeyError for a bad JWK, but a JWK missing "alg" can
+        # surface as KeyError before it gets that far - both mean the same thing here.
         raise ValueError(f"解析 JWK 失败: {e}") from e
     try:
         claims = jwt.decode(
@@ -147,7 +149,7 @@ def verify_id_token(
             audience=audience,
             options={"verify_iss": False},
         )
-    except JWTError as e:
+    except InvalidTokenError as e:
         raise ValueError(f"id_token 签名校验失败: {e}") from e
     if not isinstance(claims, dict):
         raise ValueError("id_token payload 无效")
