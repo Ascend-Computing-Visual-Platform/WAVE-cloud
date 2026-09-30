@@ -74,6 +74,7 @@ def test_grayscale_image_is_converted_to_rgb(monkeypatch, tmp_path) -> None:
     assert captured["mode"] == "RGB"
     assert detections == []
 
+
 def test_real_model_path_falls_back_when_ultralytics_absent(monkeypatch, tmp_path, caplog) -> None:
     """默认安装不含 ultralytics（AGPL-3.0，见 requirements-yolo.txt）。
 
