@@ -55,6 +55,12 @@ cd frontend && npm run lint:ci && npm run test:ci && npm run build
 - CI 必须全绿：Frontend、Backend、Docs、Secret scan。
 - 本项目**不需要签署 CLA / DCO**。
 
+## UI 语言与文案
+
+- 当前**只提供 `zh-CN`**：`frontend/src/i18n/index.ts` 的 `lng`/`fallbackLng` 都是 `zh-CN`，资源仅 `i18n/locales/zh-CN/*.json`。
+- 新增/修改 UI 文案写进对应命名空间的 JSON，**不要硬编码**在组件里；在新增语言资源之前不要把文案改成英文。
+- 面向外部贡献者的完整入门（环境、自检命令、PR 流程）见 [docs/getting-started.md](docs/getting-started.md)。
+
 ## 文档约定
 
 - 文档索引见 [`docs/README.md`](docs/README.md)。
