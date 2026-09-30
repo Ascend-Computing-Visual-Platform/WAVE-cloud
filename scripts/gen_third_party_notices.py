@@ -134,9 +134,11 @@ def main() -> int:
     lines.append("""
 ## 需要留意的许可证
 
-- **AGPL-3.0**：`ultralytics` 以 AGPL-3.0 分发，且被 `backend/app/routers/detect.py` 等代码真实导入。
-  以 AGPL 之外的开源许可证发布本仓库时，必须先解决这一冲突（隔离为可选依赖 / 采购商业许可 / 更换实现），
-  详见发布清单中的对应条目。在此之前不要对外宣称仓库采用某一许可证。
+- **AGPL-3.0（已隔离为可选依赖）**：`ultralytics` 以 AGPL-3.0 分发，且被 `backend/app/routers/detect.py`、
+  `tools/wave_train.py` 等代码使用。为保持本仓库在 Apache-2.0 下许可干净，它**不在** `requirements.txt`（默认安装）中，
+  而是放在 `requirements-yolo.txt`：需要 YOLO 训练/推理时显式安装，此时 ultralytics 自身以及你分发/提供网络服务的
+  组合作品需按 AGPL-3.0 履约。代码侧的导入已做惰性化处理，缺失时给出可执行的提示而不是 ImportError。
+  `requirements-dev.txt` 仍包含它，因此 CI 会继续覆盖 YOLO 相关路径（CI 内使用属于内部使用，不构成分发）。
 - **LGPL（弱 copyleft）**：`paramiko`（LGPL-2.1，仅被设备 SSH 工具使用）与 `psycopg`（LGPL-3.0-only）。
   作为独立依赖动态使用不要求本仓库开源，但分发时必须保留其许可证与版权声明，修改其源码需按 LGPL 提供修改部分。
   若希望彻底移除非宽松许可证依赖，可把 `paramiko` 从运行依赖移到 `tools/requirements.txt`（见依赖升级清单）。

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, File, UploadFile
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -83,8 +87,18 @@ def _run_stub_detection(image_bytes: bytes) -> tuple[list[dict], bool]:
                             }
                         )
             return out, False
-        except Exception:
-            pass
+        except ImportError:
+            # ultralytics 是 AGPL-3.0 的可选依赖（见 requirements-yolo.txt），
+            # 默认安装不含它；此处退化为模拟结果，但要把原因说清楚。
+            logger.warning(
+                "WAVE_DETECT_MODEL_PATH is set but ultralytics is not installed; "
+                "falling back to simulated detections. Install the optional extra "
+                "with `pip install -r requirements-yolo.txt` (AGPL-3.0)."
+            )
+        except Exception as exc:  # noqa: BLE001 - keep serving with simulated results
+            logger.warning(
+                "real detection failed (%s); falling back to simulated detections", exc
+            )
 
     return [
         {

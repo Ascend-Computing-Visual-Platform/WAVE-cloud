@@ -79,6 +79,14 @@ docs/       architecture, agent, configuration, deployment and capability docs
 scripts/    local CI, database backup, dev environment helpers
 ```
 
+## License
+
+This project is released under **Apache-2.0**; the full text is in [LICENSE](LICENSE). Copyright © 2026 The WAVE-cloud Authors.
+
+Third-party licences and attribution requirements are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). One caveat is worth repeating:
+
+- `ultralytics` (YOLO training/inference) is distributed under **AGPL-3.0** and is **not part of the default install**. Install it explicitly with `pip install -r requirements-yolo.txt`. Doing so means accepting AGPL-3.0 for ultralytics itself and for any combined work you distribute or offer over a network. The default install (`pip install -r requirements.txt`) contains no AGPL component, so a default deployment is consistent with this repository's Apache-2.0 licence.
+
 ## Documentation
 
 Start at [`docs/README.md`](docs/README.md). The four documents worth reading first are the capability boundary ([`docs/project-progress.md`](docs/project-progress.md)), the architecture ([`docs/architecture-overview.md`](docs/architecture-overview.md)), the agent boundary ([`docs/agent.md`](docs/agent.md)) and the development/CI contract ([`docs/development-and-ci.md`](docs/development-and-ci.md)).
