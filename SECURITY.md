@@ -33,12 +33,38 @@
 
 ## 仓库自身的防护
 
-- CI 对**每次 PR 新增的提交**做 gitleaks 密钥扫描，并对**完整历史**做定时扫描（见 `.github/workflows/ci.yml`、`.github/workflows/secret-scan.yml`）。
+- CI 对**每次 PR 新增的提交**做 gitleaks 密钥扫描（`.github/workflows/ci.yml` 的 `secrets` job，随 PR 与 push 生效）。
+- 对**完整历史**的 gitleaks 扫描在 `.github/workflows/secret-scan.yml`，按周定时 + 手动触发：历史遗留问题任何一次 push 都无法消除，把推送当触发条件只会让 `dev`/`main` 长期红灯，因此它与增量扫描分开。
 - `.gitleaks.toml` 只按精确模式放行已人工确认的误报（测试夹具与文档示例），不放行任何真实凭据。
-- 生产部署密钥仅存在于 GitHub Secrets 与受保护 Environment；fork 不会取得它们。
+
+### CI 与部署的密钥边界（fork 场景）
+
+仓库公开后，任何人都可以 fork 并提交 PR，因此 workflow 的触发方式与权限范围就是安全边界。当前实测状态：
+
+| Workflow | 触发 | `permissions:` | 使用的 Secrets |
+|---|---|---|---|
+| `ci.yml` | `pull_request` [dev, main]、`push` [dev, main] | `contents: read` | 无 |
+| `secret-scan.yml` | 周定时、`workflow_dispatch` | `contents: read` | 无 |
+| `deploy.yml` | `push` [main]、`workflow_dispatch` | `contents: read` | `DEPLOY_SSH_KEY`、`DEPLOY_HOST`、`DEPLOY_USER` |
+
+据此得到的边界结论：
+
+1. **PR 阶段拿不到任何凭据**：三个 workflow 都使用 `pull_request` 而非 `pull_request_target`，仓库中不存在 `pull_request_target`。来自 fork 的 PR 既不会获得 Secrets，`GITHUB_TOKEN` 也是只读的——未受信任的 PR 无法接触到 `DEPLOY_SSH_KEY`。
+2. **部署只可能由本仓库的 `main` 触发**：`deploy.yml` 仅在 `push` 到 `main` 或手动触发时运行，且 deploy job 带有 `github.repository == 'Ascend-Computing-Visual-Platform/WAVE-cloud'` 守卫，fork 中即使手动触发也不会执行。
+3. **权限按最小化显式声明**：三个 workflow 都显式声明 `permissions: contents: read`，不依赖仓库默认权限（后者在新仓库中可能是读写）。
+
+**仓库公开后需要补做的加固**（私有的 Free 计划下无法开启，属 WAV-55）：
+
+- 给 `deploy.yml` 的 deploy job 增加 `environment: production`，并在 Environment 上配置 required reviewers 与分支限制，使生产部署必须经人工批准；
+- 对 `main` 开启分支保护：要求 PR、要求 `ci.yml` 的检查通过、禁止直接推送；
+- 中长期可考虑用 OIDC 短期凭据替代长期 `DEPLOY_SSH_KEY`，消除静态密钥。
+
+**新增 workflow 时的检查清单**：不使用 `pull_request_target`；显式声明最小 `permissions:`；PR 触发的 job 不引用 `secrets.`；部署类 job 必须带仓库守卫。
 
 ---
 
 ## English summary
 
 Only the latest `main` commit is maintained; there is no stable release yet. Report vulnerabilities **privately** via GitHub Security Advisories (repo → Security → Report a vulnerability) — never in a public issue. We acknowledge within 5 business days and give a disposition within 30 days. Highest-value areas: auth/session handling, encrypted cloud credential storage and OBS presigned URLs, the agent tool/approval boundary, tenant isolation, and the code paths that generate remote training/deploy commands.
+
+**CI/deploy secret boundary:** all workflows use `pull_request` (never `pull_request_target`), declare least-privilege `permissions` (`contents: read`) and only `deploy.yml` references secrets (`DEPLOY_*`), which it runs solely on pushes to `main` from this repository (guarded by an explicit `github.repository` check). Fork pull requests therefore receive no secrets and no write token. Branch protection and a protected `production` environment for deployments are scheduled for immediately after the repository becomes public, since GitHub does not offer them on a private repository on the Free plan.
