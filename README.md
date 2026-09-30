@@ -61,3 +61,14 @@ npm run build
 ```
 
 CI 对齐脚本位于 `scripts/ci-local.*` 与 `scripts/ci-integration.*`；完整约定见 [docs/development-and-ci.md](docs/development-and-ci.md)。
+
+## 许可证
+
+本项目以 **Apache-2.0** 发布，完整文本见 [LICENSE](LICENSE)。版权所有 © 2026 The WAVE-cloud Authors。
+
+第三方依赖的许可证与归属要求见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。其中有一点需要留意：
+
+- `ultralytics`（YOLO 训练/推理）以 **AGPL-3.0** 分发，**不包含在默认安装中**。
+  需要该能力时显式安装：`pip install -r requirements-yolo.txt`。
+  安装并使用它即表示你接受 AGPL-3.0：ultralytics 自身、以及你分发或通过网络提供的组合作品，需按 AGPL-3.0 履约。
+  默认安装（`pip install -r requirements.txt`）不含 AGPL 组件，因此默认部署与本仓库的 Apache-2.0 许可一致。
