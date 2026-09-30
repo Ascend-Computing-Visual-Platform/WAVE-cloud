@@ -46,14 +46,14 @@
 |---|---|---|
 | **对外**（项目门面） | 外部读者按它就能理解系统、跑起来、参与贡献 | [getting-started.md](getting-started.md)、[project-progress.md](project-progress.md)、[architecture-overview.md](architecture-overview.md)、[agent.md](agent.md)、[development-and-ci.md](development-and-ci.md)、[project-description.md](project-description.md)、[built-from-scratch.md](built-from-scratch.md)、[members.md](members.md)（已去除真实姓名） |
 | **专题**（技术细节，外部也可读） | 单一主题的深入说明，不含团队内部上下文 | frontend / backend / ui / mobile-guide / train-studio / model-serving / integrations / configuration / deploy-network / storage-file-structure / tenant-tiers / marketplace-community / workflows-block-source-index / ascend-310-vision-8-models |
-| **内部资料**（发布前需逐份决定去留） | 面向团队的过程记录、运维现状、带日期的计划或报告；直接对外会暴露内部上下文或已经过时的结论 | `docs/reports/*`（重构阶段报告 PDF/TeX）、[demo1-platform-fixes.md](demo1-platform-fixes.md)、[cross-disciplinary-6-demo-plan.md](cross-disciplinary-6-demo-plan.md)、[cloudflare-tunnel-demo.md](cloudflare-tunnel-demo.md)、[modelarts-live-operations.md](modelarts-live-operations.md)、[cce-swr-deploy-guide.md](cce-swr-deploy-guide.md)、[release/](release/) 下的 AppGallery 审核与账号删除运维、[production-readiness.md](production-readiness.md)（含生产拓扑与未闭环项） |
+| **内部资料**（发布前需逐份决定去留） | 面向团队的过程记录、运维现状、带日期的计划或报告；直接对外会暴露内部上下文或已经过时的结论 | `docs/internal/reports/*`（重构阶段报告 PDF/TeX，2026-09-30 从 `docs/reports/` 移入）、[demo1-platform-fixes.md](demo1-platform-fixes.md)、[cross-disciplinary-6-demo-plan.md](cross-disciplinary-6-demo-plan.md)、[cloudflare-tunnel-demo.md](cloudflare-tunnel-demo.md)、[modelarts-live-operations.md](modelarts-live-operations.md)、[cce-swr-deploy-guide.md](cce-swr-deploy-guide.md)、[release/](release/) 下的 AppGallery 审核与账号删除运维、[production-readiness.md](production-readiness.md)（含生产拓扑与未闭环项） |
 
 规则与待办：
 
 1. 新增**内部资料**一律放到 `docs/internal/` 下，且 `docs/internal/` 内的文件不得被对外文档引用。
 2. 内部资料的去留逐份决定：能整理成对外文档的整理后移出，不能的删除（Git 历史即归档，见下方维护规则 5）。
-3. `docs/reports/` 目前整目录都属于内部资料，且与本文件维护规则 5（"交付简报和带日期快照不保留在当前文档树"）冲突——去留决定跟踪在 issue #176（内部阶段报告与 PDF 是否随公开发布），本次不擅自删除或搬移，以免破坏既有链接。
-4. 带日期的快照不保留在当前文档树（与下方维护规则 5 一致）。
+3. **2026-09-30 已按决定执行搬移**：`docs/reports/`（2 份 PDF + 2 份 TeX 重构报告）整目录移入 `docs/internal/reports/`，保留而非删除；决定见 issue #176。搬移未破坏任何引用——搬移前已确认全仓库没有任何文档链接到这些文件。
+4. 维护规则 5 约束的是**新增**的交付简报与带日期快照：不要把它们加进当前文档树。已存在的历史报告按上一条处理（归入 `docs/internal/`），不再新增。
 
 ## 维护规则
 
