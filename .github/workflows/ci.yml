@@ -68,5 +68,11 @@ jobs:
         run: uv pip install --system -r requirements-dev.txt
       - name: Lint
         run: flake8 backend/ --config backend/.flake8
+      # 与 .pre-commit-config.yaml 的 black rev 保持一致；此前 black 只在 pre-commit 里声明，
+      # 没有任何 CI 检查，仓库也因此长期不满足该 hook。
+      - name: Format check (black)
+        run: |
+          python -m pip install "black==24.10.0"
+          black --check backend/
       - name: Run tests
         run: cd backend && pytest tests/ -n auto --dist worksteal -q --tb=short
