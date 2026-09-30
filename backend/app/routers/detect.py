@@ -96,7 +96,9 @@ def _run_stub_detection(image_bytes: bytes) -> tuple[list[dict], bool]:
                 "with `pip install -r requirements-yolo.txt` (AGPL-3.0)."
             )
         except Exception as exc:  # noqa: BLE001 - keep serving with simulated results
-            logger.warning("real detection failed (%s); falling back to simulated detections", exc)
+            logger.warning(
+                "real detection failed (%s); falling back to simulated detections", exc
+            )
 
     return [
         {
