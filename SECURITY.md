@@ -10,6 +10,7 @@
 
 1. **GitHub 私密漏洞报告（推荐）**：仓库 → `Security` → `Report a vulnerability`（GitHub Security Advisories 私密通道）。
 2. 若该入口不可用：在仓库开一个**不含任何细节**的 issue，只说明需要私密沟通渠道，维护者会跟进。
+3. **项目 Linear 工作区（团队成员）**：[https://linear.app/wave-cloud](https://linear.app/wave-cloud)。此渠道**仅工作区成员可访问**，用于团队内部跟踪与分派；外部报告者请使用上面两条。
 
 请在报告中尽量包含：受影响版本/提交、复现步骤或 PoC、影响面评估，以及（如果有）建议的修复方向。**不要**附带真实的第三方账号凭据。
 
