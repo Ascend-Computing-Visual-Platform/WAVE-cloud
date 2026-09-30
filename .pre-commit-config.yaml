@@ -7,7 +7,8 @@
 #   pre-commit run --all-files            # 不含 ci-integration（与 CI lint job 一致）
 #   pre-commit run --all-files --hook-stage pre-push
 #   bash scripts/ci-local.sh              # 提交前完整自检（Windows：.\scripts\ci-local.ps1）
-# CI 中 pre-commit job 使用 SKIP=ci-integration，测试由 frontend / backend-test job 执行
+# 注意：CI 目前**没有** pre-commit job（在 perf(ci) #73 中为提速移除），因此这些 hook
+# 只在本地（以及 pre-push 的 ci-integration）生效。ci-integration 由本文件的 pre-push stage 调用。
 default_stages: [pre-commit]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

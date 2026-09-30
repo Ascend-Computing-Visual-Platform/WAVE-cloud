@@ -78,7 +78,7 @@ uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 - 普通查询和 POST/PUT/PATCH 写操作分开计数，并按客户端与接口路径隔离限流桶，避免某一页的请求阻断项目创建等其他功能；删除和停止操作仍使用严格限流桶。
 - 路径级限流之外还有每客户端全局兜底，避免通过不断变化的 job/session ID 绕过限制；多实例生产环境仍应迁移到 Redis 等共享实现。
 
-设备 Executor 当前仍复用普通用户 JWT，设备专用 token 未形成闭环；详见 [agent-executor-protocol.md](agent-executor-protocol.md)。
+设备 Executor 当前仍复用普通用户 JWT，设备专用 token 未形成闭环；详见 [agent.md](agent.md) 的 Executor 边界一节。
 
 ## 存储与数据
 

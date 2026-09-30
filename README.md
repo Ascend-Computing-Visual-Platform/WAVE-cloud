@@ -1,5 +1,9 @@
 # WAVE-cloud
 
+[English](README.en.md) · [文档索引](docs/README.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
+
+[![CI](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/actions/workflows/ci.yml/badge.svg)](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/actions/workflows/ci.yml)
+
 WAVE 的 Web 控制台 monorepo：React（`frontend/`）+ FastAPI（`backend/`）。当前已形成数据集与标注、工作流、训练、模型服务、资源市场和 Agent 控制面；AutoDL、ModelArts 与本地 ONNX 已有真实链路，PAI、可靠任务队列、平台计费和生产化仍未闭环。
 
 - **文档索引**：[docs/README.md](docs/README.md)

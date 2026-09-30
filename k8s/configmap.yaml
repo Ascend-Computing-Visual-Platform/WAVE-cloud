@@ -4,8 +4,8 @@ metadata:
   name: acvp-cloud-config
   namespace: acvp-cloud
 data:
-  OBS_URL: "https://test-acvp-cloud.obs.cn-east-3.myhuaweicloud.com"
-  CORS_ORIGINS: '["*"]'
+  OBS_URL: "https://<bucket>.obs.cn-east-3.myhuaweicloud.com"
+  CORS_ORIGINS: '["https://wave.example.com"]'
   LOG_LEVEL: "INFO"
-  HUAWEI_IAM_DEMO: "true"
+  HUAWEI_IAM_DEMO: "false"
   SHARED_TEST_DISPLAY_NAME: "共享测试账号"

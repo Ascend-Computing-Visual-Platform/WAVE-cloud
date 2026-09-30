@@ -1,6 +1,0 @@
-allowBuilds:
-  esbuild: true
-overrides:
-  socket.io-parser: 4.2.7
-  brace-expansion@1: 1.1.18
-  fmin>rollup: 2.80.0

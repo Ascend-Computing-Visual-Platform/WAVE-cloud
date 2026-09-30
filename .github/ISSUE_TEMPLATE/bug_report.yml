@@ -1,0 +1,60 @@
+name: Bug 报告
+description: 报告可复现的缺陷（安全问题请走 SECURITY.md 的私密渠道）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有 issue，避免重复。**安全漏洞不要用这个表单**，请见 [SECURITY.md](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/blob/main/SECURITY.md)。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 现象
+      description: 发生了什么？期望是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 …
+        2. 点击 …
+        3. 看到 …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      multiple: true
+      options:
+        - 前端 UI / 交互
+        - 后端 API / 数据
+        - 工作流 / 训练 / 模型服务
+        - WAVE Agent / MCP
+        - 部署 / CI
+        - 文档
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交
+      description: tag、commit SHA 或分支名
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 浏览器、Node/Python 版本、Docker 或裸机、是否使用模拟 Provider
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图
+      description: 请**自行脱敏**：不要粘贴凭据、真实 IP、桶名或成员个人信息
+    validations:
+      required: false

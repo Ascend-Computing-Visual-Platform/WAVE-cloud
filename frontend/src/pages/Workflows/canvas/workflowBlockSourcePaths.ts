@@ -1,7 +1,7 @@
 import type { BlockCategory } from "../registry/types";
 
 /** 默认 GitHub 仓库（无 env 时） */
-export const WAVE_GITHUB_DEFAULT_REPO = "Vedaru/WAVE-cloud";
+export const WAVE_GITHUB_DEFAULT_REPO = "Ascend-Computing-Visual-Platform/WAVE-cloud";
 export const WAVE_GITHUB_DEFAULT_BRANCH = "main";
 
 const BLOCKS_ROOT = "frontend/src/pages/Workflows/blocks";
