@@ -73,3 +73,23 @@ def test_grayscale_image_is_converted_to_rgb(monkeypatch, tmp_path) -> None:
     assert is_stub is False
     assert captured["mode"] == "RGB"
     assert detections == []
+
+def test_real_model_path_falls_back_when_ultralytics_absent(monkeypatch, tmp_path, caplog) -> None:
+    """默认安装不含 ultralytics（AGPL-3.0，见 requirements-yolo.txt）。
+
+    WAVE_DETECT_MODEL_PATH 指向真实模型但依赖缺失时，接口必须仍然可用：
+    返回模拟结果并说明原因，而不是抛 ImportError 把端点打挂。
+    """
+    monkeypatch.setitem(sys.modules, "ultralytics", None)  # emulates the default install
+
+    model_file = tmp_path / "weights.pt"
+    model_file.write_bytes(b"not-a-real-model")
+    monkeypatch.setenv("WAVE_DETECT_MODEL_PATH", str(model_file))
+
+    with caplog.at_level("WARNING"):
+        detections, is_stub = _run_stub_detection(_grayscale_png())
+
+    assert is_stub is True, "must degrade to the simulated result instead of raising"
+    assert detections and detections[0]["label"] == "person"
+    assert any("ultralytics is not installed" in r.message for r in caplog.records), \
+        "the fallback must say why, and point at requirements-yolo.txt"

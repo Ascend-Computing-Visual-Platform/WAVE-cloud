@@ -17,6 +17,22 @@ import time
 import yaml
 
 
+def _require_yolo():
+    """Import YOLO lazily. ultralytics is AGPL-3.0 and is deliberately kept out of
+    the default install (see requirements-yolo.txt), so this raises an actionable
+    error instead of a bare ImportError. Kept local so the script stays
+    self-contained when copied into a training environment on its own."""
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:
+        raise RuntimeError(
+            "ultralytics is not installed. It is AGPL-3.0 licensed and therefore not "
+            "part of the default install; install it with "
+            "`pip install -r requirements-yolo.txt` if you can comply with AGPL-3.0."
+        ) from exc
+    return YOLO
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="WAVE local tracking runner")
     parser.add_argument("--model", required=True, help="trained detector .pt path")
@@ -34,7 +50,7 @@ def main() -> int:
     args = parse_args()
     start = time.time()
 
-    from ultralytics import YOLO
+    YOLO = _require_yolo()
 
     model = YOLO(args.model)
     output_dir = Path(args.output)
