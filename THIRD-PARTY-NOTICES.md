@@ -15,6 +15,7 @@ python3 scripts/gen_third_party_notices.py
 | 包 | 约束 | 许可证 | 声明于 |
 |---|---|---|---|
 | `Pillow` | `Pillow>=12.3,<13   # 12.3.0 是清掉 13 项公告的最低版本` | MIT-CMU | `requirements.txt` |
+| `PyJWT` | `PyJWT[crypto]>=2.15,<3` | MIT | `requirements.txt` |
 | `PyYAML` | `PyYAML>=6.0,<7` | MIT | `requirements.txt` |
 | `alembic` | `alembic>=1.14,<2` | MIT | `requirements.txt` |
 | `alibabacloud-pai-dlc20201203` | `alibabacloud-pai-dlc20201203==1.4.17` | Apache License 2.0 | `requirements.txt` |
@@ -25,16 +26,18 @@ python3 scripts/gen_third_party_notices.py
 | `flake8` | `flake8>=7.1,<8` | MIT | `requirements-dev.txt` |
 | `gunicorn` | `gunicorn>=22,<24` | MIT | `requirements.txt` |
 | `httpx` | `httpx==0.28.1` | BSD-3-Clause | `requirements.txt` |
-| `langchain-core` | `langchain-core>=0.3.86,<0.5` | MIT | `requirements.txt` |
-| `langchain-openai` | `langchain-openai>=0.2.0,<0.5` | MIT | `requirements.txt` |
-| `langgraph` | `langgraph>=0.3.34,<0.4` | MIT | `requirements.txt` |
-| `langgraph-checkpoint-sqlite` | `langgraph-checkpoint-sqlite>=2.0.11,<3` | MIT | `requirements.txt` |
+| `langchain-core` | `langchain-core>=1.6.5,<2` | MIT | `requirements.txt` |
+| `langchain-openai` | `langchain-openai>=1.6.6,<2` | MIT | `requirements.txt` |
+| `langgraph` | `langgraph>=1.2.12,<2` | MIT | `requirements.txt` |
+| `langgraph-checkpoint` | `langgraph-checkpoint>=4.1.1,<5` | MIT | `requirements.txt` |
+| `langgraph-checkpoint-sqlite` | `langgraph-checkpoint-sqlite>=3.1.1,<4` | MIT | `requirements.txt` |
+| `langgraph-sdk` | `langgraph-sdk>=0.3.15,<0.5` | MIT | `requirements.txt` |
 | `mcp` | `mcp>=1.27.2,<2` | MIT | `requirements.txt` |
 | `numpy` | `numpy>=1.26,<3` | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | `requirements.txt` |
 | `onnx` | `onnx>=1.17,<2` | Apache-2.0 | `requirements-dev.txt` |
 | `onnxruntime` | `onnxruntime>=1.20,<2` | MIT License | `requirements.txt` |
 | `oss2` | `oss2==2.19.1` | OSI Approved / MIT License | `requirements.txt` |
-| `paramiko` | `paramiko>=3.5,<4` | LGPL-2.1 | `requirements.txt` |
+| `paramiko` | `paramiko>=5.0,<6` | LGPL-2.1 | `requirements.txt` |
 | `passlib` | `passlib[bcrypt]==1.7.4` | BSD | `requirements.txt` |
 | `psycopg` | `psycopg[binary]==3.2.13` | LGPL-3.0-only | `requirements.txt` |
 | `pydantic-settings` | `pydantic-settings==2.6.1` | MIT | `requirements.txt` |
@@ -42,7 +45,6 @@ python3 scripts/gen_third_party_notices.py
 | `pytest` | `pytest>=8.3,<9` | MIT | `requirements-dev.txt` |
 | `pytest-cov` | `pytest-cov>=5,<6` | MIT | `requirements-dev.txt` |
 | `pytest-xdist` | `pytest-xdist>=3.6,<4` | MIT | `requirements-dev.txt` |
-| `python-jose` | `python-jose[cryptography]==3.5.0` | MIT | `requirements.txt` |
 | `python-multipart` | `python-multipart==0.0.32` | Apache-2.0 | `requirements.txt` |
 | `python-socketio` | `python-socketio==5.17.0` | MIT | `requirements.txt` |
 | `sqlalchemy` | `sqlalchemy==2.0.36` | MIT | `requirements.txt` |
