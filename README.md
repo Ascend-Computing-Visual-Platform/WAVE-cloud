@@ -1,6 +1,6 @@
 # WAVE-cloud
 
-[English](README.en.md) · [文档索引](docs/README.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
+[English](README.en.md) · [文档索引](docs/README.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [项目看板 (Linear)](https://linear.app/wave-cloud)
 
 [![CI](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/actions/workflows/ci.yml/badge.svg)](https://github.com/Ascend-Computing-Visual-Platform/WAVE-cloud/actions/workflows/ci.yml)
 
