@@ -612,9 +612,9 @@ def test_export_manual_polygon_annotations(
     assert res.status_code == 200, res.text
 
     # JSON 导出：百分比坐标还原成像素多边形
-    data = client.get(f"/api/datasets/{dataset_id}/export", headers=auth_headers).json()[
-        "data"
-    ]
+    data = client.get(
+        f"/api/datasets/{dataset_id}/export", headers=auth_headers
+    ).json()["data"]
     assert data["file_count"] == 1
     image = data["images"][0]
     assert image["image_id"] == image_id
