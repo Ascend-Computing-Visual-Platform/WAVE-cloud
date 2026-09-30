@@ -3,12 +3,11 @@
 本文件记录本仓库的显著变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-发布状态以 Git tag 与 GitHub Release 为准。首个公开版本为 **1.0.0**；其 tag 打在 `main` 上，
-因此在本文件列出的改动全部进入 `main` 之后才会出现。
+发布状态以 Git tag 与 GitHub Release 为准；首个公开版本尚未确定（见仓库 issue「定版本、写 CHANGELOG 并打首个公开 tag」）。
 
-## [1.0.0] - 2026-09-30
+## [Unreleased]
 
-首个公开版本。以下改动此前积累在 `dev`，随本次发布进入 `main`。
+以下改动已进入 `dev`，尚未发布。
 
 ### Changed
 
