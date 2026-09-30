@@ -72,7 +72,14 @@ cd frontend && npm run lint:ci && npm run test:ci && npm run build
 
 发现漏洞请不要开公开 issue，走 [SECURITY.md](SECURITY.md) 的私密渠道。
 
+## 联系维护者
+
+- **项目 Linear 工作区**：[https://linear.app/wave-cloud](https://linear.app/wave-cloud)——团队的项目看板与内部沟通渠道，**仅工作区成员可访问**。
+- 非成员请走 GitHub：功能与缺陷用对应的 issue 表单；安全问题走 [SECURITY.md](SECURITY.md) 的私密渠道。
+
 ---
+
+## English summary
 
 ## English summary
 
@@ -81,3 +88,4 @@ cd frontend && npm run lint:ci && npm run test:ci && npm run build
 - Run `bash scripts/ci-local.sh` before pushing; it mirrors CI (`.ps1` equivalents exist for Windows).
 - Conventional Commits, one concern per PR, PRs target `dev`. No CLA/DCO required.
 - Report security issues privately via [SECURITY.md](SECURITY.md), not public issues.
+- Maintainers coordinate in the project Linear workspace (https://linear.app/wave-cloud), which is members-only; non-members should use GitHub issues.
