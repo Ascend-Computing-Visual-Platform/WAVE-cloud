@@ -5,8 +5,12 @@ name: Deploy
 # the new build. Nothing is compiled on the server: the runner builds, the
 # server only `docker load`s the archive.
 on:
-  push:
-    branches: [main]
+  # Manual only, deliberately. Until this workflow is removed from the public
+  # repository altogether (the deployment-decoupling work), it no longer fires on
+  # a push to main: with no branch protection on main yet, "whoever can push main
+  # deploys production" is the riskiest possible default — and it would turn a
+  # promotion of dev -> main into a silent production release as a side effect of
+  # moving a branch.
   workflow_dispatch:
     inputs:
       ref:
