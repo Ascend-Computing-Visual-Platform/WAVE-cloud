@@ -46,12 +46,12 @@
 |---|---|---|---|
 | `ci.yml` | `pull_request` [dev, main]、`push` [dev, main] | `contents: read` | 无 |
 | `secret-scan.yml` | 周定时、`workflow_dispatch` | `contents: read` | 无 |
-| `deploy.yml` | `push` [main]、`workflow_dispatch` | `contents: read` | `DEPLOY_SSH_KEY`、`DEPLOY_HOST`、`DEPLOY_USER` |
+| `deploy.yml` | 仅 `workflow_dispatch`（手动） | `contents: read` | `DEPLOY_SSH_KEY`、`DEPLOY_HOST`、`DEPLOY_USER` |
 
 据此得到的边界结论：
 
 1. **PR 阶段拿不到任何凭据**：三个 workflow 都使用 `pull_request` 而非 `pull_request_target`，仓库中不存在 `pull_request_target`。来自 fork 的 PR 既不会获得 Secrets，`GITHUB_TOKEN` 也是只读的——未受信任的 PR 无法接触到 `DEPLOY_SSH_KEY`。
-2. **部署只可能由本仓库的 `main` 触发**：`deploy.yml` 仅在 `push` 到 `main` 或手动触发时运行，且 deploy job 带有 `github.repository == 'Ascend-Computing-Visual-Platform/WAVE-cloud'` 守卫，fork 中即使手动触发也不会执行。
+2. **部署只能由本仓库手动触发**：`deploy.yml` 现仅响应 `workflow_dispatch`，**不再随 `push` 到 `main` 自动运行**——在 `main` 尚无分支保护时，「能推 `main` 即能部署生产」是风险最高的默认值，也会让一次分支晋升变成一次静默发版。deploy job 仍带有 `github.repository == 'Ascend-Computing-Visual-Platform/WAVE-cloud'` 守卫，fork 中即使手动触发也不会执行。
 3. **权限按最小化显式声明**：三个 workflow 都显式声明 `permissions: contents: read`，不依赖仓库默认权限（后者在新仓库中可能是读写）。
 
 **仓库公开后需要补做的加固**（私有的 Free 计划下无法开启，属 WAV-55）：
@@ -68,4 +68,4 @@
 
 Only the latest `main` commit is maintained; there is no stable release yet. Report vulnerabilities **privately** via GitHub Security Advisories (repo → Security → Report a vulnerability) — never in a public issue. We acknowledge within 5 business days and give a disposition within 30 days. Highest-value areas: auth/session handling, encrypted cloud credential storage and OBS presigned URLs, the agent tool/approval boundary, tenant isolation, and the code paths that generate remote training/deploy commands.
 
-**CI/deploy secret boundary:** all workflows use `pull_request` (never `pull_request_target`), declare least-privilege `permissions` (`contents: read`) and only `deploy.yml` references secrets (`DEPLOY_*`), which it runs solely on pushes to `main` from this repository (guarded by an explicit `github.repository` check). Fork pull requests therefore receive no secrets and no write token. Branch protection and a protected `production` environment for deployments are scheduled for immediately after the repository becomes public, since GitHub does not offer them on a private repository on the Free plan.
+**CI/deploy secret boundary:** all workflows use `pull_request` (never `pull_request_target`), declare least-privilege `permissions` (`contents: read`) and only `deploy.yml` references secrets (`DEPLOY_*`), which it now runs only on manual dispatch from this repository, never on a push (guarded by an explicit `github.repository` check). Fork pull requests therefore receive no secrets and no write token. Branch protection and a protected `production` environment for deployments are scheduled for immediately after the repository becomes public, since GitHub does not offer them on a private repository on the Free plan.
