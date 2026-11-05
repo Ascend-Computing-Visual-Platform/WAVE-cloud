@@ -22,6 +22,10 @@ const HomePage = lazy(async () => {
   const m = await import("@/pages/Home/index");
   return { default: m.HomePage };
 });
+const AboutPage = lazy(async () => {
+  const m = await import("@/pages/About");
+  return { default: m.AboutPage };
+});
 const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
   return { default: m.ProjectsHomePage };
@@ -188,6 +192,7 @@ export default function App() {
             >
               <Route index element={<Navigate to="/home" replace />} />
               <Route path="home" element={<HomePage />} />
+              <Route path="about" element={<AboutPage />} />
               <Route path="workspaces" element={<Navigate to="/home" replace />} />
               <Route path="projects" element={<ProjectsHomePage />} />
               <Route path="projects/create" element={<CreateProjectPage />} />
