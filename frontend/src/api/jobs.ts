@@ -86,6 +86,7 @@ export async function getJobResult(jobId: string): Promise<TrainingJobResult> {
 
 export async function createJob(body: {
   name: string;
+  experiment_id?: string | null;
   git_commit?: string;
   status?: JobItem["status"];
   mode?: JobItem["mode"];
@@ -105,6 +106,46 @@ export async function createJob(body: {
     };
   }
   return unwrapApi(api.post<ApiEnvelope<JobItem>>("/jobs", body));
+}
+
+export type ExperimentComparison = {
+  experiment_id: string | null;
+  project_id: number | null;
+  storage: string;
+  runs: Array<{
+    release_id: string;
+    count: number;
+    succeeded: number;
+    failed: number;
+    success_rate: number;
+    queue_duration_ms: { average: number | null; p50: number | null; p95: number | null };
+    training_duration_ms: { average: number | null; p50: number | null; p95: number | null };
+    total_duration_ms: { average: number | null; p50: number | null; p95: number | null };
+    metrics_average: Record<string, number>;
+  }>;
+  jobs: Array<Record<string, unknown>>;
+};
+
+export async function compareExperiment(
+  experimentId: string,
+  projectId?: number,
+): Promise<ExperimentComparison> {
+  return unwrapApi(
+    api.get<ApiEnvelope<ExperimentComparison>>(`/jobs/experiments/${encodeURIComponent(experimentId)}/compare`, {
+      params: projectId === undefined ? undefined : { project_id: projectId },
+    }),
+  );
+}
+
+export async function exportExperiment(
+  experimentId: string,
+  format: "json" | "csv" = "json",
+  projectId?: number,
+) {
+  return api.get(`/jobs/experiments/${encodeURIComponent(experimentId)}/export`, {
+    params: { format, ...(projectId === undefined ? {} : { project_id: projectId }) },
+    responseType: format === "csv" ? "blob" : "json",
+  });
 }
 
 export async function patchJob(
