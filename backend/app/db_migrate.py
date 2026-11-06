@@ -95,6 +95,15 @@ _TRAINING_JOB_MISSING_COLUMNS = {
     "wave_project_id": "INTEGER",
     "wave_version_id": "VARCHAR(64)",
     "team_id": "INTEGER",
+    "experiment_id": "VARCHAR(128)",
+    "release_id": "VARCHAR(128)",
+    "stats_storage_key": "VARCHAR(1024)",
+    "started_at": "DATETIME",
+    "finished_at": "DATETIME",
+    "queue_duration_ms": "INTEGER",
+    "training_duration_ms": "INTEGER",
+    "total_duration_ms": "INTEGER",
+    "stats_upload_error": "TEXT",
 }
 
 # Columns added to saved_workflows after the initial schema

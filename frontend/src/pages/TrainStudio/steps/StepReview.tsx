@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   COMPUTE_MARKET_PROVIDER_LABELS,
   computeChipLabel,
 } from "../trainStudioState";
 import { formatCny } from "../utils";
-import { artifactClass, EmptyLine, StepHeader } from "../ui";
+import { artifactClass, EmptyLine, StepField, StepHeader } from "../ui";
 import { SavedConfigsPanel } from "../panels/SavedConfigsPanel";
 import type { TrainStudioStore } from "../useTrainStudio";
 
@@ -57,6 +58,16 @@ export function StepReview({ store }: { store: TrainStudioStore }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
       <StepHeader title={t("stepReview")} />
+
+      <StepField label={t("experimentId")}>
+        <Input
+          value={form.experimentId}
+          maxLength={128}
+          placeholder={t("experimentIdPlaceholder")}
+          onChange={(event) => store.update({ experimentId: event.target.value })}
+        />
+        <p className="text-xs text-muted-foreground">{t("experimentIdHint")}</p>
+      </StepField>
 
       <SavedConfigsPanel store={store} mode="save" />
 

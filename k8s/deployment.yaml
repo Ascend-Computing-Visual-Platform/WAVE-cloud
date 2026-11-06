@@ -31,6 +31,10 @@ spec:
                 name: wave-cloud-config
             - secretRef:
                 name: wave-cloud-secret
+          env:
+            # CI should replace this with the immutable image tag or Git SHA.
+            - name: WAVE_RELEASE_ID
+              value: REPLACE_TAG
           volumeMounts:
             - name: data
               mountPath: /app/backend/data

@@ -145,6 +145,11 @@ def sync_local_training_output(
                 }
             )
         jobs_service.update_metrics_snapshot(job, patch)
+        from app.services.experiment_stats import persist_run
+
+        # Refresh the OBS copy after artifact registration so the comparison
+        # record includes deployable model and test-result metadata.
+        persist_run(db, job)
         db.commit()
         return {
             "artifacts": artifacts,
