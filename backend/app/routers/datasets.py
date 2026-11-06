@@ -36,6 +36,17 @@ from app.storage_local import (
 router = APIRouter()
 
 
+def _image_preview_url(
+    db: Session, user: User, storage_key: str, expires_seconds: int = 3600
+) -> tuple[str, str]:
+    url = UserStorage(db, user).presign_get_url(storage_key, expires_seconds)
+    expires_at = obs_service.expires_at_iso(expires_seconds)
+    if url:
+        return url, expires_at
+    token = create_media_token(storage_key, expires_seconds)
+    return f"/api/media/dataset-image?tk={token}", expires_at
+
+
 def _mask_to_polygon_annotations(
     mask_raw: bytes, label: str = "object", min_area_ratio: float = 0.001
 ) -> dict[str, Any] | None:
@@ -469,13 +480,21 @@ async def upload_image(
                 logging.getLogger("app.routers.datasets").warning(
                     "mask_to_polygon_failed dataset_id=%s", dataset_id
                 )
+        preview_url, _expires_at = _image_preview_url(db, user, key)
         db.commit()
     except Exception:
         db.rollback()
         if stored is not None:
             storage.delete(stored.key, stored.backend)
         raise
-    return {"ok": True, "data": {"image_id": img.id, "task_id": task.id}}
+    return {
+        "ok": True,
+        "data": {
+            "image_id": img.id,
+            "task_id": task.id,
+            "preview_url": preview_url,
+        },
+    }
 
 
 @router.delete("/{dataset_id}")
@@ -524,14 +543,10 @@ def presign_image(
     img = db.get(DatasetImage, image_id)
     if not img or img.dataset_id != d.id:
         raise HTTPException(status_code=404, detail="图片不存在")
-    url = UserStorage(db, user).presign_get_url(img.storage_key, 3600)
-    exp = obs_service.expires_at_iso(3600)
-    if url:
-        return {"ok": True, "data": {"url": url, "expires_at": exp}}
-    tk = create_media_token(img.storage_key, 3600)
+    url, exp = _image_preview_url(db, user, img.storage_key)
     return {
         "ok": True,
-        "data": {"url": f"/api/media/dataset-image?tk={tk}", "expires_at": exp},
+        "data": {"url": url, "expires_at": exp},
     }
 
 

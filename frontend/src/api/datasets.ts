@@ -100,7 +100,10 @@ export async function listDatasetImages(datasetId: string): Promise<DatasetImage
   return unwrapApi(api.get<ApiEnvelope<DatasetImageItem[]>>(`/datasets/${datasetId}/images`));
 }
 
-export async function uploadDatasetImage(datasetId: string, file: File): Promise<{ image_id: string; task_id: string }> {
+export async function uploadDatasetImage(
+  datasetId: string,
+  file: File,
+): Promise<{ image_id: string; task_id: string; preview_url: string }> {
   if (isMockEnabled()) {
     const res = await mockUploadDatasetImage(datasetId, file.name);
     if (!res.ok) throw new Error(res.error);
@@ -112,7 +115,13 @@ export async function uploadDatasetImage(datasetId: string, file: File): Promise
     ?.trim()
     .replaceAll("\\", "/");
   if (relativePath) fd.set("relative_path", relativePath);
-  return unwrapApi(api.post<ApiEnvelope<{ image_id: string; task_id: string }>>(`/datasets/${datasetId}/images`, fd));
+  const result = await unwrapApi(
+    api.post<ApiEnvelope<{ image_id: string; task_id: string; preview_url: string }>>(
+      `/datasets/${datasetId}/images`,
+      fd,
+    ),
+  );
+  return { ...result, preview_url: resolveMediaUrl(result.preview_url) };
 }
 
 export async function presignDatasetImage(datasetId: string, imageId: string): Promise<PresignResponse> {

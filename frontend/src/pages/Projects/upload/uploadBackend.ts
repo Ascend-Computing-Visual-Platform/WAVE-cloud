@@ -1,7 +1,6 @@
 import {
   ensureDatasetForProject,
   listDatasetImages,
-  presignDatasetImage,
   saveAnnotations,
   uploadDatasetImage,
 } from "@/api/datasets";
@@ -19,7 +18,6 @@ import {
 } from "./uploadAnnotationImport";
 import {
   normalizeStem,
-  UPLOAD_BACKEND_BATCH_MS,
   UPLOAD_TRANSFER_BATCH_SIZE,
   type UploadFileItem,
 } from "./uploadPageUtils";
@@ -170,28 +168,25 @@ export async function uploadItemsToDataset(
   items: UploadFileItem[],
   onProgress: (id: string, patch: Partial<UploadFileItem>) => void,
 ): Promise<ServerUploadedItem[]> {
-  const uploaded: ServerUploadedItem[] = [];
+  const results = new Array<ServerUploadedItem | null>(items.length).fill(null);
+  let nextIndex = 0;
 
-  for (let i = 0; i < items.length; i += UPLOAD_TRANSFER_BATCH_SIZE) {
-    const chunk = items.slice(i, i + UPLOAD_TRANSFER_BATCH_SIZE);
-    const chunkResults = await Promise.all(
-      chunk.map((item) => uploadSingleItem(datasetId, item, onProgress)),
-    );
-
-    for (const entry of chunkResults) {
-      if (entry) uploaded.push(entry);
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      const item = items[index];
+      if (!item) continue;
+      results[index] = await uploadSingleItem(datasetId, item, onProgress);
     }
+  };
 
-    // 批间隔：避免整批请求在 1 秒内打满后端 API 限流配额（429）
-    if (i + UPLOAD_TRANSFER_BATCH_SIZE < items.length) {
-      await sleep(UPLOAD_BACKEND_BATCH_MS);
-    }
-  }
+  const workerCount = Math.min(UPLOAD_TRANSFER_BATCH_SIZE, items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
-  return uploaded;
+  return results.filter((item): item is ServerUploadedItem => item !== null);
 }
 
-/** 单张图片完整上传流程：上传 → 标注 → 预签名。撞上 429 时按 Retry-After 退避重试，直到成功或超限。 */
+/** 单张图片完整上传流程：上传（含预览地址）→ 可选标注。遇到 429 时按 Retry-After 退避重试。 */
 async function uploadSingleItem(
   datasetId: string,
   item: UploadFileItem,
@@ -200,7 +195,7 @@ async function uploadSingleItem(
   try {
     onProgress(item.id, { status: "uploading", progress: 10 });
 
-    const { image_id, task_id } = await withRateLimitRetry(
+    const { image_id, task_id, preview_url } = await withRateLimitRetry(
       () => uploadDatasetImage(datasetId, item.file),
       () => onProgress(item.id, { status: "throttled", progress: 5 }),
     );
@@ -219,21 +214,17 @@ async function uploadSingleItem(
       );
     }
 
-    const presign = await withRateLimitRetry(
-      () => presignDatasetImage(datasetId, image_id),
-      () => onProgress(item.id, { status: "throttled", progress: 5 }),
-    );
     onProgress(item.id, {
       status: "complete",
       progress: 100,
-      previewUrl: presign.url,
+      previewUrl: preview_url,
     });
 
     const uploadedItem: ServerUploadedItem = {
       imageId: image_id,
       taskId: task_id,
       name: item.file.name,
-      previewUrl: presign.url,
+      previewUrl: preview_url,
       annotated: item.annotated,
       ...(item.annotationPayload ? { annotationPayload: item.annotationPayload } : {}),
     };
