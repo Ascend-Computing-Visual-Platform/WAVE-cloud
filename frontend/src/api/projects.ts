@@ -348,7 +348,7 @@ export async function autoAnnotateProjectImages(
       {
         image_ids: imageIds,
         model_id: opts?.modelId,
-        confidence_threshold: opts?.confidenceThreshold ?? 0.5,
+        confidence_threshold: opts?.confidenceThreshold ?? 0.25,
       },
     ),
   );
