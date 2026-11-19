@@ -353,6 +353,7 @@ src/
 ```
 /login                          → LoginPage（公开）
 /auth/callback                  → AuthCallbackPage（公开）
+/demo                           → DemoVideoPage（公开，无需登录或隐私确认）
 /                               → PrivateRoute > AppLayout
   /home                         → HomePage（默认跳转）
   /projects                     → ProjectsHomePage
@@ -389,6 +390,8 @@ src/
 ```
 
 ## 数据访问
+
+答辩视频的资源路径、部署与二维码地址见 [答辩演示视频](../docs/demo-video.md)。
 
 ### REST API（Axios）
 

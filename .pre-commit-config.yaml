@@ -24,6 +24,8 @@ repos:
       - id: check-toml
       - id: check-added-large-files
         args: [--maxkb=1000]
+        # Approved defense recording, bundled with the public demo page.
+        exclude: ^frontend/public/media/wave-defense-demo\.mp4$
       - id: mixed-line-ending
         args: [--fix=lf]
 

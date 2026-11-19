@@ -37,6 +37,7 @@ export const SHELL_NAV_SECTIONS: NavSection[] = [
     items: [
       { to: "/home", labelKey: "agent", icon: "fa-bolt", end: true },
       { to: "/about", labelKey: "about", icon: "fa-circle-info" },
+      { to: "/demo", labelKey: "demoVideo", icon: "fa-video" },
       { to: "/projects", labelKey: "projects", icon: "fa-inbox" },
       { to: "/models", labelKey: "models", icon: "fa-cubes" },
       { to: "/marketplace", labelKey: "marketplace", icon: "fa-store" },
