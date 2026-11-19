@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { IS_WAVE_CLIENT } from "@/brand";
+import { useTheme } from "@/hooks/useTheme";
 import { AboutNavigation } from "@/pages/About/AboutNavigation";
 
-const VIDEO_URL = "/media/wave-defense-demo.mp4";
+const VIDEO_URL = "/media/wave-defense-demo-web-v1.mp4";
+const ORIGINAL_VIDEO_URL = "/media/wave-defense-demo.mp4";
 
 /** Public viewing page: no workspace, account or API requests are needed. */
 export function DemoVideoPage() {
+  const { resolved } = useTheme();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -25,8 +28,7 @@ export function DemoVideoPage() {
     <div className="min-h-full bg-background text-foreground">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-8">
         <Link to="/home" aria-label="进入 WAVE 平台" className="rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
-          <img src="/wave.png" alt="WAVE" className="h-12 w-auto dark:hidden" />
-          <img src="/wave_dark.png" alt="WAVE" className="hidden h-12 w-auto dark:block" />
+          <img src={`/media/wave-logo-${resolved}-v1.webp`} alt="WAVE" className="h-12 w-auto" />
         </Link>
         <Link to="/home" className="inline-flex min-h-11 items-center rounded-full bg-muted px-5 text-sm font-medium hover:bg-accent">
           进入平台
@@ -47,6 +49,7 @@ export function DemoVideoPage() {
           <video
             ref={videoRef}
             src={VIDEO_URL}
+            poster="/media/wave-defense-poster-v1.webp"
             controls
             playsInline
             preload="metadata"
@@ -59,9 +62,14 @@ export function DemoVideoPage() {
           </video>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-sm sm:px-6">
             <span className="text-muted-foreground">建议横屏观看，获得更清晰的演示效果。</span>
-            <a href={VIDEO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
-              直接打开视频
-            </a>
+            <div className="flex flex-wrap gap-4">
+              <a href={VIDEO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
+                直接打开视频
+              </a>
+              <a href={ORIGINAL_VIDEO_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-muted-foreground underline-offset-4 hover:underline">
+                查看原画视频
+              </a>
+            </div>
           </div>
         </section>
 

@@ -9,11 +9,25 @@ import {
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
-import { AuthCallbackPage } from "@/pages/auth/AuthCallback";
-import { LoginPage } from "@/pages/auth/Login";
-import { PrivacyConsentGate } from "@/components/privacy/PrivacyConsentGate";
+
+// Public viewers should not download the workspace shell or login dependencies.
+const AppLayout = lazy(async () => {
+  const m = await import("@/components/AppLayout");
+  return { default: m.AppLayout };
+});
+const AuthCallbackPage = lazy(async () => {
+  const m = await import("@/pages/auth/AuthCallback");
+  return { default: m.AuthCallbackPage };
+});
+const LoginPage = lazy(async () => {
+  const m = await import("@/pages/auth/Login");
+  return { default: m.LoginPage };
+});
+const PrivacyConsentGate = lazy(async () => {
+  const m = await import("@/components/privacy/PrivacyConsentGate");
+  return { default: m.PrivacyConsentGate };
+});
 
 const DemoVideoPage = lazy(async () => {
   const m = await import("@/pages/DemoVideo");
