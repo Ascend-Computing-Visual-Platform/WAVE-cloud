@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getAccountStats } from "@/api/auth";
 import { Card } from "@/components/ui/card";
 import { PageContainer, PageHeader } from "@/components/ui/layout";
+import { AboutNavigation } from "./AboutNavigation";
 
 const teamHighlights = [
   {
@@ -38,6 +39,7 @@ export function AboutPage() {
 
   return (
     <PageContainer className="gap-10 pb-10">
+      <AboutNavigation />
       <PageHeader
         eyebrow="ABOUT WAVE"
         title="关于我们的团队"
