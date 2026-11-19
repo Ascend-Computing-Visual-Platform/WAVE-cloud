@@ -53,9 +53,25 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: acvp_test
+          POSTGRES_PASSWORD: acvp_test
+          POSTGRES_DB: acvp_schema_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acvp_test -d acvp_schema_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       # 默认官方 PyPI；中国区可设仓库变量 PIP_INDEX_URL 覆盖。
       UV_INDEX_URL: ${{ vars.PIP_INDEX_URL || 'https://pypi.org/simple' }}
+      # Each startup regression test creates and removes its own isolated schema.
+      WAVE_TEST_SCHEMA_POSTGRES_URL: postgresql+psycopg://acvp_test:acvp_test@127.0.0.1:5432/acvp_schema_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
