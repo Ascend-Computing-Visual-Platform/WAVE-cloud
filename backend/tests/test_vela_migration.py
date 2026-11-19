@@ -58,6 +58,23 @@ def _create_pre_vela_schema(database_url: str) -> None:
         Column("slug", String(128)),
         Column("name", String(256)),
     )
+    training_jobs = Table(
+        "training_jobs",
+        metadata,
+        Column("id", String(64), primary_key=True),
+        Column("owner_id", Integer, nullable=False),
+        Column("wave_project_id", Integer),
+        Column("name", String(256), nullable=False),
+        Column("status", String(32), nullable=False),
+        Column("mode", String(16), nullable=False),
+        Column("git_commit", String(64)),
+        Column("obs_checkpoint_key", String(1024)),
+        Column("db_meta_version", String(64)),
+        Column("created_at", DateTime),
+        Column("updated_at", DateTime),
+    )
+    Index("ix_training_jobs_owner_id", training_jobs.c.owner_id)
+    Index("ix_training_jobs_wave_project_id", training_jobs.c.wave_project_id)
     Table(
         "saved_workflows",
         metadata,
@@ -230,7 +247,7 @@ def _exercise_vela_migration(database_url: str) -> None:
             connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            == "c0ffee789abc"
+            == "d4e5f6a7b8c9"
         )
         migrated = connection.execute(
             text(
