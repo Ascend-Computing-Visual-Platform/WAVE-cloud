@@ -79,8 +79,8 @@ export function AboutPage() {
 
         <div className="order-1 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--outline-variant)] bg-[var(--surface-container-low)] p-2 lg:order-2">
           <img
-            src="/team-intro.webp"
-            alt="WAVE 视觉 AI 平台团队介绍：八位来自不同学院的团队成员"
+            src="/wave.png"
+            alt="WAVE 视觉 AI 平台"
             className="h-auto w-full rounded-[calc(var(--radius-xl)-8px)] object-contain"
           />
         </div>
