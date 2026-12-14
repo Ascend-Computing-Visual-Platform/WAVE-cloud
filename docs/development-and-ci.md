@@ -1,37 +1,39 @@
-# 开发与 CI
+# Development and CI
 
-本文说明本地/Docker 启动、测试命令和 `.github/workflows/ci.yml` 的**当前实际行为**。环境变量见 [configuration.md](configuration.md)，生产门槛见 [production-readiness.md](production-readiness.md)。
+**English** · [简体中文](i18n/zh-CN/docs/development-and-ci.md) · [繁體中文](i18n/zh-TW/docs/development-and-ci.md) · [日本語](i18n/ja/docs/development-and-ci.md) · [Français](i18n/fr/docs/development-and-ci.md) · [Español](i18n/es/docs/development-and-ci.md)
 
-## 运行环境
+This document explains local/Docker startup, test commands, and the **current actual behavior** of `.github/workflows/ci.yml`. See [configuration.md](configuration.md) for environment variables and [production-readiness.md](production-readiness.md) for production gates.
 
-| 组件 | 约定 |
+## Runtime environment
+
+| Component | Convention |
 |---|---|
-| Python | `.python-version`（3.12）；`pyproject.toml` 要求 `>=3.11,<3.14` |
-| Node.js | `.nvmrc` / GitHub Actions 使用 22.x |
-| Python 依赖 | `requirements.txt`, `requirements-dev.txt` |
-| 前端依赖 | `frontend/package.json`, `frontend/package-lock.json` |
+| Python | `.python-version` (3.12); `pyproject.toml` requires `>=3.11,<3.14` |
+| Node.js | `.nvmrc` / GitHub Actions uses 22.x |
+| Python dependencies | `requirements.txt`, `requirements-dev.txt` |
+| Frontend dependencies | `frontend/package.json`, `frontend/package-lock.json` |
 
-## Docker 开发
+## Docker development
 
 ```bash
 cp .env.example .env
-# 编辑 .env；至少替换 JWT_SECRET
+# Edit .env; replace at least JWT_SECRET
 
 docker compose up --build
-# 后台：docker compose up --build -d
-# 停止：docker compose down
+# Background: docker compose up --build -d
+# Stop:       docker compose down
 ```
 
-| 服务 | URL |
+| Service | URL |
 |---|---|
-| 前端 | `http://127.0.0.1:5173` |
-| 后端健康检查 | `http://127.0.0.1:5000/health` |
+| Frontend | `http://127.0.0.1:5173` |
+| Backend health check | `http://127.0.0.1:5000/health` |
 
-远程访问与防火墙见 [deploy-network.md](deploy-network.md)。
+See [deploy-network.md](deploy-network.md) for remote access and firewall configuration.
 
-## 本地开发
+## Local development
 
-### 后端
+### Backend
 
 ```bash
 python -m venv backend/.venv
@@ -43,9 +45,9 @@ python -m alembic upgrade head
 uvicorn app.main:asgi_app --reload --host 0.0.0.0 --port 5000
 ```
 
-必须使用 `app.main:asgi_app` 才会包含 Socket.IO；`app.main:app` 只有 REST。
+You must use `app.main:asgi_app` to include Socket.IO; `app.main:app` serves REST only.
 
-### 前端
+### Frontend
 
 ```bash
 cd frontend
@@ -53,36 +55,36 @@ npm ci
 npm run dev
 ```
 
-Vite 从仓库根读取 `.env*`，开发代理默认指向 `http://127.0.0.1:5000`。
+Vite reads `.env*` from the repository root, and the dev proxy defaults to `http://127.0.0.1:5000`.
 
-## Training Agent 联调
+## Training Agent debugging
 
-仓库当前同时保留两种方式：
+Two modes are currently retained in the repository:
 
-| 方式 | 用途 | 是否运行真实 runner |
+| Mode | Purpose | Runs real runner? |
 |---|---|---|
-| `backend/scripts/agent_ingest_demo.py` | 仅验证 claim、日志、指标和 finish 协议 | 否，推送演示指标 |
-| `backend/app/tasks/training_agent_worker.py` | 后端 lifespan 中可选启动的本地 worker | 是，拉起 `tools/wave_train.py` |
+| `backend/scripts/agent_ingest_demo.py` | Verifies claim, logs, metrics, and finish protocol only | No, pushes demo metrics |
+| `backend/app/tasks/training_agent_worker.py` | Optional local worker started inside backend lifespan | Yes, launches `tools/wave_train.py` |
 
-真实 worker 需要同时配置：
+Running the real worker requires setting both:
 
 ```dotenv
 JOB_AGENT_SECRET=replace-me
 WAVE_TRAINING_AGENT_ENABLED=true
 ```
 
-它适合单进程受控开发环境。生产 Gunicorn 使用多个 Web worker 时，每个进程都会运行 lifespan；在引入独立队列/分布式锁前，不要据此部署多个 Training Agent。
+This suits controlled single-process development environments. When production Gunicorn runs multiple web workers, every worker process executes lifespan — do not deploy multiple Training Agents this way before introducing a standalone queue or distributed lock.
 
-协议演示：
+Protocol demo:
 
 ```bash
 python backend/scripts/agent_ingest_demo.py --steps 5
 python backend/scripts/agent_ingest_demo.py --steps 5 --fail-at 3
 ```
 
-## 测试与检查
+## Testing & checks
 
-### 前端
+### Frontend
 
 ```bash
 cd frontend
@@ -92,7 +94,7 @@ npm run test:ci
 npm run build
 ```
 
-### 后端
+### Backend
 
 ```bash
 pip install -r requirements-dev.txt
@@ -101,34 +103,38 @@ cd backend
 pytest tests/ -n auto --dist worksteal -q --tb=short
 ```
 
-本地需要 `pytest-xdist`；它由 `requirements-dev.txt` 提供。
+Local execution requires `pytest-xdist`, provided by `requirements-dev.txt`.
 
-### 本地集成脚本
+### Local integration scripts
 
-| 脚本 | 作用 |
+| Script | Purpose |
 |---|---|
-| `scripts/ci-local.ps1` | Windows 本地完整检查 |
-| `scripts/ci-local.sh` | Unix 本地完整检查 |
-| `scripts/ci-integration.sh` | 前端 test/build + 后端 pytest 的集成检查 |
+| `scripts/ci-local.ps1` | Full local checks on Windows |
+| `scripts/ci-local.sh` | Full local checks on Unix |
+| `scripts/ci-integration.sh` | Integration check running frontend test/build + backend pytest |
 
-这些脚本用于提交前自检，但**不是当前 GitHub Actions job 的逐行镜像**；CI 的准确命令以 `.github/workflows/ci.yml` 为准。
+These scripts are for pre-commit self-checks, but they are **not a line-by-line mirror of current GitHub Actions jobs**; `.github/workflows/ci.yml` is the source of truth for exact CI commands.
 
-## GitHub Actions 的实际行为
+## Actual GitHub Actions behavior
 
-触发条件：`pull_request` 或 `push` 到 `dev`、`main`。同一 ref 的新运行会取消旧运行。
+Triggers: `pull_request` or `push` to `dev` and `main`. New runs on the same ref cancel older in-progress runs.
 
-当前只有两个 job，而且**没有路径过滤**：
+Currently all jobs run unconditionally with **no path filtering**:
 
-| Job | 每次是否运行 | 实际步骤 |
+| Job | Runs every time | Actual steps |
 |---|---|---|
-| `frontend` | 是 | Node 22 → `npm ci --ignore-scripts` → `lint:ci` → `test:ci` → `build` |
-| `backend` | 是 | Python 版本文件 → 安装 `uv`/dev 依赖 → Flake8 → `pytest -n auto --dist worksteal` |
+| `frontend` | Yes | Node 22 → `npm ci --ignore-scripts` → `lint:ci` → `test:ci` → `build` |
+| `backend` | Yes | Python version file → install `uv`/dev deps → Flake8 → `black==24.10.0 --check` → `pytest -n auto --dist worksteal` |
+| `docs` | Yes | `python3 scripts/check_md_links.py` |
+| `secrets` | Yes | `gitleaks` scan on commits added by the branch |
+| `hygiene` | Yes | File-hygiene `pre-commit` hooks |
+| `dependencies` | Yes (advisory) | `npm audit --omit=dev` + `pip-audit -r requirements.txt` |
 
-因此仅修改 `docs/**` 时，前后端 job 也会运行。仓库当前**不存在**文档旧版本所写的 `changes`、`pre-commit`、`backend-test` job，也不存在 docs-only 自动 skip。
+Therefore, modifying `docs/**` alone still runs frontend and backend jobs. The repository **no longer** has the legacy `changes` or `backend-test` jobs described in older docs, nor automatic docs-only skipping.
 
 ## pre-commit
 
-`.pre-commit-config.yaml` 是本地钩子配置，不是当前 Actions job：
+`.pre-commit-config.yaml` is the local hook configuration (CI runs only its file-hygiene hooks in the `hygiene` job):
 
 ```bash
 pip install pre-commit
@@ -137,28 +143,28 @@ pre-commit install --hook-type pre-push
 pre-commit run --all-files
 ```
 
-主要钩子包括：文件格式检查、Black、Flake8、前端 ESLint，以及 pre-push 阶段的 `ci-integration.sh`。修改 CI 时应同时决定是否同步本地钩子，不能在文档中假设两者自动一致。
+Main hooks include file-hygiene checks, Black, Flake8, frontend ESLint, frontend tests, and `ci-integration` at the `pre-push` stage. When changing CI, decide explicitly whether local hooks should also be updated rather than assuming automatic parity.
 
-## 生产镜像
+## Production image
 
 ```bash
 docker build -f deploy/Dockerfile -t wave-cloud:latest .
 docker compose -f deploy/docker-compose.prod.yml up -d
 ```
 
-当前生产镜像使用 Gunicorn + 4 个 Uvicorn worker。部署前必须：
+The current production image runs Gunicorn + 4 Uvicorn workers. Before deploying, you must:
 
-- 设置 `WAVE_PRODUCTION=true`；
-- 使用非默认 JWT secret、非通配 CORS 和非 SQLite 数据库；
-- 配置真实 Nginx 域名/证书；
-- 解决进程内限流和每个 Web worker 启动后台任务的问题。
+- Set `WAVE_PRODUCTION=true`;
+- Use a non-default JWT secret, non-wildcard CORS, and a non-SQLite database;
+- Configure a real Nginx domain and TLS certificates;
+- Address in-process rate limiting and background tasks starting per web worker.
 
-完整检查见 [production-readiness.md](production-readiness.md)。
+See [production-readiness.md](production-readiness.md) for the full checklist.
 
-## Copilot 专项测试
+## Copilot targeted tests
 
 ```bash
 python -m pytest backend/tests/test_copilot_api.py backend/tests/test_copilot_intent.py backend/tests/test_copilot_llm.py backend/tests/test_copilot_tools.py -v
 ```
 
-功能与配置见 [backend.md](backend.md)（`/api/copilot`）。
+See [backend.md](backend.md) (`/api/copilot`) for features and configuration.
