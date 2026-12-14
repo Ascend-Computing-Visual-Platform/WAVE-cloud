@@ -61,6 +61,10 @@ export async function getMe(): Promise<UserProfile> {
   return unwrapApi(api.get<ApiEnvelope<UserProfile>>("/auth/me"));
 }
 
+export async function getAccountStats(): Promise<{ account_count: number }> {
+  return unwrapApi(api.get<ApiEnvelope<{ account_count: number }>>("/auth/stats"));
+}
+
 export async function deleteMe(): Promise<{ deleted: boolean }> {
   const response = api.delete<ApiEnvelope<{ deleted: boolean }>>("/auth/me");
   return unwrapApi(response);

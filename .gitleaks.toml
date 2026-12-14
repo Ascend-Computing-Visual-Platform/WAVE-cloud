@@ -1,0 +1,50 @@
+# gitleaks 配置：保留默认规则集，只放行逐个人工确认过的误报，以及已失效的历史密钥。
+#
+# 2026-09-30 更新：本仓库历史上真实泄露过一个 DeepSeek API Key（.github/workflows/openwiki-update.yml，
+# 文件已从当前分支删除，但两个历史提交仍在 dev/main 的祖先里）。该 Key 已由项目负责人在控制台轮换、
+# **现已无效**，因此这里按 **提交 SHA** 精确放行那两个历史提交：同一串密钥若出现在其它提交或任何新提交里，
+# 仍然会被报出来；也没有为它新增任何 regex，未来同形态的新密钥照样会被抓到。增量扫描不受此条影响。
+#
+# 为什么需要这个文件：默认规则集在本仓库历史上报出 13 条，其中 12 条是测试夹具与文档
+# 里的 curl 示例（形如 owner-secret-key-1234、<IAM secret key>、"Authorization: Bearer ***"），
+# 另有 1 条是真实泄露的 DeepSeek API Key（.github/workflows/openwiki-update.yml，该文件已从
+# 当前分支删除但仍存在历史中）。只放行前者，后者必须继续报出来，因此**不要**用宽泛的
+# 路径白名单（例如整个 backend/tests/），只按具体模式放行。
+title = "WAVE-cloud gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "已轮换、现已失效的历史密钥：仅限这两个提交（DeepSeek key，2026-09-30 轮换；见 WAV-60）。放行范围是提交本身，不是密钥模式。"
+commits = [
+  "a6b4b74551b52a1b36a0689123b7569d84275cdb",
+  "b5ab91f3c8a17f33386e61d4f0f1a068f080ab8e",
+]
+
+[[allowlists]]
+description = "测试夹具里的假凭据（owner-*-key-1234 之类的固定串、伪造 JWT）"
+paths = ['''backend/tests/.*''']
+regexTarget = "match"
+regexes = [
+  '''owner-access-key-\d+''',
+  '''owner-secret-key-\d+''',
+  '''eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.sig''',
+]
+
+[[allowlists]]
+description = "文档与界面文案里的 curl 示例：占位符、环境变量插值或本机地址"
+paths = [
+  '''docs/model-serving\.md''',
+  '''docs/huawei-cloud-live-acceptance\.md''',
+  '''frontend/src/pages/VisionEvents/.*\.tsx?''',
+  '''frontend/src/components/upload/BatchUploadDocsDialog\.tsx''',
+]
+regexTarget = "match"
+regexes = [
+  '''Authorization: Bearer''',
+  '''<IAM secret key>''',
+  '''127\.0\.0\.1''',
+  '''\$\{''',
+  '''YOUR_USE_CASE_ID''',
+]

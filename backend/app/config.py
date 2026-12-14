@@ -251,7 +251,7 @@ class Settings(BaseSettings):
     wave_ssh_remote_root: str = "~/wave-runs"
 
     # Auto-annotation GPU service
-    wave_annotator_url: str | None = None  # e.g. "http://192.168.1.100:8090"
+    wave_annotator_url: str | None = None  # e.g. "http://annotator.internal:8090"
     wave_annotator_token: str | None = None  # shared auth token
     wave_annotator_timeout: float = 300.0  # HTTP timeout seconds
     wave_annotator_default_model: str = "yolov8n"

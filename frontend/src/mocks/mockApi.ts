@@ -175,11 +175,18 @@ export async function mockListDatasetImages(datasetId: string): Promise<ApiEnvel
 export async function mockUploadDatasetImage(
   datasetId: string,
   filename: string,
-): Promise<ApiEnvelope<{ image_id: string; task_id: string }>> {
+): Promise<ApiEnvelope<{ image_id: string; task_id: string; preview_url: string }>> {
   await delay(120);
-  void datasetId;
+  const imageId = `img-${Date.now()}`;
   void filename;
-  return { ok: true, data: { image_id: `img-${Date.now()}`, task_id: `task-${Date.now()}` } };
+  return {
+    ok: true,
+    data: {
+      image_id: imageId,
+      task_id: `task-${Date.now()}`,
+      preview_url: `https://picsum.photos/seed/${datasetId}-${imageId}/1200/800`,
+    },
+  };
 }
 
 export async function mockListTasks(datasetId: string): Promise<ApiEnvelope<AnnotationTaskItem[]>> {

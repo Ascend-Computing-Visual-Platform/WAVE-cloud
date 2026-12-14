@@ -108,6 +108,7 @@ export const AUTODL_IMAGE_ENVIRONMENTS = [
 
 export type TrainStudioFormState = {
   taskType: TaskType;
+  experimentId: string;
   datasetId: string;
   datasetVersionId: string;
   datasetFormat: DatasetFormat;
@@ -150,6 +151,7 @@ export type SavedTrainStudioConfig = {
 export function defaultTrainStudioForm(): TrainStudioFormState {
   return {
     taskType: "detect",
+    experimentId: "",
     datasetId: "local-drone-dataset",
     datasetVersionId: "",
     datasetFormat: "yolo",
@@ -196,6 +198,7 @@ export function buildTaskSpec(form: TrainStudioFormState): TaskSpecPayload {
   return {
     task_type: form.taskType,
     execution_mode: form.executionMode,
+    experiment_id: form.experimentId.trim() || null,
     dataset: {
       id: form.datasetId.trim() || "local-drone-dataset",
       version_id: form.datasetVersionId.trim() || null,

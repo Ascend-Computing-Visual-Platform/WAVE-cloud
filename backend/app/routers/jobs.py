@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ _AGENT_ONLINE_SECONDS = 30
 
 class JobCreate(BaseModel):
     name: str
+    experiment_id: str | None = Field(default=None, max_length=128)
     git_commit: str | None = None
     mode: str = "local"
     status: str = "queued"
@@ -175,6 +176,7 @@ def create_job(
         mode=mode,
         status=status,
         git_commit=body.git_commit.strip() if body.git_commit else None,
+        experiment_id=body.experiment_id.strip() if body.experiment_id else None,
         db_meta_version="meta-1",
         config_json=json.dumps(body.hyperparams) if body.hyperparams else None,
     )
@@ -182,6 +184,88 @@ def create_job(
     db.commit()
     db.refresh(job)
     return {"ok": True, "data": jobs_service.job_to_dict(job)}
+
+
+@router.get("/experiments/{experiment_id}/compare")
+def compare_experiment(
+    experiment_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project_id: int | None = None,
+) -> dict:
+    """Compare all runs in one A/B experiment, grouped by deployment release."""
+    from app.services.experiment_stats import compare_runs
+
+    q = select(TrainingJob).where(
+        TrainingJob.owner_id == user.id,
+        TrainingJob.experiment_id == experiment_id.strip(),
+    )
+    if project_id is not None:
+        q = q.where(TrainingJob.wave_project_id == project_id)
+    rows = db.execute(q.order_by(TrainingJob.created_at.asc())).scalars().all()
+    return {
+        "ok": True,
+        "data": {
+            **compare_runs(rows),
+            "project_id": project_id,
+            "storage": "project OBS prefix",
+        },
+    }
+
+
+@router.get("/experiments/{experiment_id}/export", response_model=None)
+def export_experiment(
+    experiment_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    project_id: int | None = None,
+    format: Literal["json", "csv"] = "json",
+) -> Response | dict:
+    """Export raw per-job comparison rows for offline review."""
+    q = select(TrainingJob).where(
+        TrainingJob.owner_id == user.id,
+        TrainingJob.experiment_id == experiment_id.strip(),
+    )
+    if project_id is not None:
+        q = q.where(TrainingJob.wave_project_id == project_id)
+    rows = db.execute(q.order_by(TrainingJob.created_at.asc())).scalars().all()
+    from app.services.experiment_stats import run_payload
+
+    payload = [run_payload(db, row) for row in rows]
+    if format == "json":
+        return {"ok": True, "data": payload}
+    import csv
+    import io
+
+    output = io.StringIO()
+    fields = [
+        "job_id",
+        "project_id",
+        "experiment_id",
+        "release_id",
+        "status",
+        "mode",
+        "provider",
+        "accelerator",
+        "queued_at",
+        "started_at",
+        "finished_at",
+        "queue_duration_ms",
+        "training_duration_ms",
+        "total_duration_ms",
+        "stats_storage_key",
+    ]
+    writer = csv.DictWriter(output, fieldnames=fields)
+    writer.writeheader()
+    for item in payload:
+        writer.writerow({key: item.get(key) for key in fields})
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="experiment-{experiment_id}.csv"'
+        },
+    )
 
 
 @router.post("/agent/claim")
@@ -226,6 +310,9 @@ async def claim_next_job(
 
     runner_id = body.runner_id.strip() if body.runner_id else None
     job.status = "running"
+    from app.services.experiment_stats import mark_started
+
+    mark_started(job)
     jobs_service.update_metrics_snapshot(
         job,
         {
@@ -619,6 +706,9 @@ async def start_local(
             detail=f"当前状态 {job.status} 不可启动，需为 queued 或 paused",
         )
     job.status = "running"
+    from app.services.experiment_stats import mark_started
+
+    mark_started(job)
     db.commit()
     db.refresh(job)
     await emit_job_log(
@@ -648,6 +738,9 @@ async def finish_job(
         )
 
     job.status = status
+    from app.services.experiment_stats import mark_finished, persist_run
+
+    mark_finished(job)
     if body.obs_checkpoint_key is not None:
         job.obs_checkpoint_key = body.obs_checkpoint_key.strip() or None
 
@@ -668,6 +761,7 @@ async def finish_job(
                 patch[key] = body.metrics[key]
 
     jobs_service.update_metrics_snapshot(job, patch)
+    persist_run(db, job)
     db.commit()
     db.refresh(job)
 
@@ -755,8 +849,19 @@ def refresh_job_status(
 
     # 同步状态到 DB
     new_status = result.status
-    if new_status and new_status != job.status:
+    from app.services.experiment_stats import mark_finished, mark_started, persist_run
+
+    changed = bool(new_status and new_status != job.status)
+    if changed:
         job.status = new_status
+    if job.status == "running" and job.started_at is None:
+        mark_started(job)
+        changed = True
+    if job.status in jobs_service.FINAL_JOB_STATUSES and job.finished_at is None:
+        mark_finished(job)
+        persist_run(db, job)
+        changed = True
+    if changed:
         db.commit()
         db.refresh(job)
 
@@ -834,6 +939,11 @@ def stop_cloud_job(
     # 同步状态到 DB
     if result.ok and result.status:
         job.status = result.status
+        from app.services.experiment_stats import mark_finished, persist_run
+
+        if job.status in jobs_service.FINAL_JOB_STATUSES:
+            mark_finished(job)
+            persist_run(db, job)
         db.commit()
         db.refresh(job)
 

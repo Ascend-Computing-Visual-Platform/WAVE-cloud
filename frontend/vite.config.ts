@@ -87,34 +87,6 @@ function gzipAssets(): Plugin {
   };
 }
 
-/** preload 入口 chunk 与主 CSS，缩短首屏加载链 */
-function preloadEntry(): Plugin {
-  return {
-    name: "preload-entry",
-    apply: "build",
-    transformIndexHtml: {
-      order: "post",
-      handler(_html, ctx) {
-        const bundle = ctx.bundle ? Object.values(ctx.bundle) : [];
-        const entryJs = bundle.find(
-          (b) => b.type === "chunk" && b.isEntry && b.name === "index",
-        )?.fileName;
-        const entryCss = bundle.find(
-          (b) => b.type === "asset" && b.name?.startsWith("index") && b.name.endsWith(".css"),
-        )?.fileName;
-        return [
-          ...(entryJs
-            ? [{ tag: "link", attrs: { rel: "preload", as: "script", href: `/${entryJs}` } }]
-            : []),
-          ...(entryCss
-            ? [{ tag: "link", attrs: { rel: "preload", as: "style", href: `/${entryCss}` } }]
-            : []),
-        ];
-      },
-    },
-  };
-}
-
 export default defineConfig(({ mode }) => {
   const envDir = path.resolve(__dirname, "..");
   const env = loadEnv(mode, envDir, "");
@@ -123,7 +95,7 @@ export default defineConfig(({ mode }) => {
   return {
     envDir,
     cacheDir: path.resolve(__dirname, "node_modules/.vite"),
-    plugins: [react(), tailwindcss(), fontAwesomeStylesheet(), gzipAssets(), preloadEntry()],
+    plugins: [react(), tailwindcss(), fontAwesomeStylesheet(), gzipAssets()],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "src"),
@@ -156,21 +128,8 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: false,
       minify: process.env.CI === 'true' ? false : 'esbuild',
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (!id.includes("node_modules")) return undefined;
-            if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return "vendor-react";
-            if (/node_modules\/(@radix-ui|radix-ui)\//.test(id)) return "vendor-radix";
-            if (/node_modules\/(axios|socket\.io-client)\//.test(id)) return "vendor-network";
-            if (/node_modules\/framer-motion\//.test(id)) return "vendor-motion";
-            if (/node_modules\/(i18next|react-i18next)\//.test(id)) return "vendor-i18n";
-            if (/node_modules\/(zustand|sonner|qrcode)\//.test(id)) return "vendor-utils";
-            if (/node_modules\/(lucide-react|class-variance-authority|clsx|tailwind-merge|@fontsource)\//.test(id)) return "vendor-ui";
-            return undefined;
-          },
-        },
-      },
+      // Let Vite split by actual imports. Broad vendor groups also pull lazy
+      // routes' dependencies into the public page through shared React modules.
     },
     test: {
       environment: "jsdom",

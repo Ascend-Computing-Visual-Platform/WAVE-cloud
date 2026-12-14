@@ -11,7 +11,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.auth_utils import create_access_token, hash_password, verify_password
@@ -389,6 +389,21 @@ def auth_providers() -> dict:
             "huawei_consumer": provider_configured(settings, "huawei-consumer"),
         },
     }
+
+
+@router.get("/stats")
+def auth_stats(
+    _current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return aggregate account statistics for signed-in users."""
+    settings = get_settings()
+    statement = select(func.count(User.id))
+    test_username = settings.auth_test_username.strip()
+    if test_username:
+        statement = statement.where(User.username != test_username)
+    account_count = db.scalar(statement) or 0
+    return {"ok": True, "data": {"account_count": account_count}}
 
 
 @router.post("/register")

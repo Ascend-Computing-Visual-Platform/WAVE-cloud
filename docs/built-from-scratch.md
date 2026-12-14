@@ -4,8 +4,8 @@
 > why it exists, how every layer was designed and constructed, the decisions and
 > failures that shaped it, and a step-by-step playbook to rebuild it from zero.
 > This is the "making-of" companion to the reconstruction prompts in
-> [`repo-rebuild-prompts/`](../repo-rebuild-prompts/README.md), which contain the
-> part-by-part contracts. Status truth lives in
+> internal rebuild kit `repo-rebuild-prompts/` (not published in this repo), which
+> contains the part-by-part contracts. Status truth lives in
 > [project-progress.md](project-progress.md); architecture in
 > [architecture-overview.md](architecture-overview.md).
 
@@ -86,7 +86,7 @@ with a non-negotiable engineering rule learned across all of them:
 | Backend framework | FastAPI 0.115 + uvicorn | Async-first, OpenAPI for free, pydantic validation that doubles as the TaskSpec contract |
 | Realtime | python-socketio 5.11 merged ASGI | Job metrics/logs + agent proposal cards need push; merged ASGI avoids a second server |
 | ORM | SQLAlchemy 2.0 + Alembic | Declarative models + startup `CREATE TABLE IF NOT EXISTS` bootstrap + formal migrations |
-| Auth | python-jose HS256 JWT + passlib/bcrypt | Stateless, simple; lockout + rate limits compensate for no refresh-token machinery |
+| Auth | PyJWT HS256 JWT + passlib/bcrypt | Stateless, simple; lockout + rate limits compensate for no refresh-token machinery |
 | Config | pydantic-settings | `.env` contract with typed groups; tests monkeypatch `Settings` |
 | Logging | structlog | Structured events (`logger.info("event", key=value)`) + DB persistence of ERROR/WARNING |
 | Training runner | Ultralytics YOLO + torch | The de-facto CV training stack; `tools/wave_train.py` wraps it with an honest CLI contract |
@@ -581,11 +581,11 @@ placeholder only). This vocabulary is enforced in docs — no optimistic wording
 
 ---
 
-## 8. The rebuild playbook (using `repo-rebuild-prompts/`)
+## 8. The rebuild playbook (using the internal `repo-rebuild-prompts/`)
 
 To rebuild this repository from scratch with minimal divergence:
 
-1. **Read** `repo-rebuild-prompts/00-global-conventions.md` first — it is the
+1. **Read** `repo-rebuild-prompts/00-global-conventions.md` (internal kit) first — it is the
    contract every part obeys (API envelopes, DB quirks, config groups, logging,
    realtime, storage, honesty rules, pitfalls).
 2. **Build in order**, one prompt per agent/session:

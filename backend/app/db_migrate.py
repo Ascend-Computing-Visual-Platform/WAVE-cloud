@@ -1,9 +1,10 @@
-"""Lightweight SQLite schema alignment for dev volumes (create_all does not ALTER)."""
+"""Lightweight startup schema alignment (create_all does not ALTER existing tables)."""
 
 from __future__ import annotations
 
-from sqlalchemy import inspect, text
-from sqlalchemy.engine import Engine
+from sqlalchemy import DateTime, inspect, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.types import TypeEngine
 
 from app.database import Base
 from app.db_models import (
@@ -42,6 +43,29 @@ def _workspace_columns(engine: Engine) -> set[str]:
     return _table_columns(engine, "workspaces")
 
 
+def _add_column(
+    conn: Connection,
+    table: str,
+    column: str,
+    definition: str | TypeEngine,
+    constraints: str = "",
+) -> None:
+    """Compile portable types; tolerate PostgreSQL workers racing to add columns.
+
+    String definitions and constraints are internal constants, never user input.
+    """
+    if isinstance(definition, TypeEngine):
+        definition = definition.compile(dialect=conn.dialect)
+    quote = conn.dialect.identifier_preparer.quote
+    if_missing = "IF NOT EXISTS " if conn.dialect.name == "postgresql" else ""
+    conn.execute(
+        text(
+            f"ALTER TABLE {quote(table)} ADD COLUMN {if_missing}{quote(column)} "
+            f"{definition} {constraints}"
+        )
+    )
+
+
 def _needs_workspace_rebuild(cols: set[str]) -> bool:
     if not cols:
         return False
@@ -61,6 +85,12 @@ def ensure_workspace_schema(engine: Engine) -> None:
     cols = _workspace_columns(engine)
     if not _needs_workspace_rebuild(cols):
         return
+
+    if engine.dialect.name != "sqlite":
+        raise RuntimeError(
+            "Legacy workspace schema requires an explicit database migration; "
+            "automatic workspace rebuild is supported only for SQLite dev volumes."
+        )
 
     logger.warning(
         "legacy_workspace_schema_detected",
@@ -95,19 +125,28 @@ _TRAINING_JOB_MISSING_COLUMNS = {
     "wave_project_id": "INTEGER",
     "wave_version_id": "VARCHAR(64)",
     "team_id": "INTEGER",
+    "experiment_id": "VARCHAR(128)",
+    "release_id": "VARCHAR(128)",
+    "stats_storage_key": "VARCHAR(1024)",
+    "started_at": DateTime(timezone=True),
+    "finished_at": DateTime(timezone=True),
+    "queue_duration_ms": "INTEGER",
+    "training_duration_ms": "INTEGER",
+    "total_duration_ms": "INTEGER",
+    "stats_upload_error": "TEXT",
 }
 
 # Columns added to saved_workflows after the initial schema
 _SAVED_WORKFLOW_MISSING_COLUMNS = {
     "folder_id": "INTEGER",
     "url_slug": "VARCHAR(256)",
-    "deleted_at": "DATETIME",
+    "deleted_at": DateTime(timezone=True),
     "workspace_id": "INTEGER",
 }
 
 
 def ensure_training_jobs_schema(engine: Engine) -> None:
-    """Add missing columns to training_jobs table (SQLite ALTER TABLE ADD COLUMN)."""
+    """Add missing columns to training_jobs using the target database's types."""
     cols = _table_columns(engine, "training_jobs")
     if not cols:
         return
@@ -128,7 +167,7 @@ def ensure_training_jobs_schema(engine: Engine) -> None:
                 column=col,
                 action="ALTER TABLE ADD COLUMN",
             )
-            conn.execute(text(f"ALTER TABLE training_jobs ADD COLUMN {col} {dtype}"))
+            _add_column(conn, "training_jobs", col, dtype)
 
     logger.info("training_jobs_schema_updated", added_columns=list(missing.keys()))
 
@@ -145,18 +184,18 @@ def ensure_datasets_schema(engine: Engine) -> None:
             column="team_id",
             action="ALTER TABLE ADD COLUMN",
         )
-        conn.execute(text("ALTER TABLE datasets ADD COLUMN team_id INTEGER"))
+        _add_column(conn, "datasets", "team_id", "INTEGER")
     logger.info("datasets_schema_updated", added_columns=["team_id"])
 
 
 _ANNOTATION_TASK_MISSING_COLUMNS = {
     "assigned_to": "INTEGER",
     "assigned_by": "INTEGER",
-    "assigned_at": "DATETIME",
+    "assigned_at": DateTime(timezone=True),
     "reviewer_id": "INTEGER",
     "review_status": "VARCHAR(32)",
     "review_notes": "TEXT",
-    "reviewed_at": "DATETIME",
+    "reviewed_at": DateTime(timezone=True),
 }
 
 
@@ -180,9 +219,7 @@ def ensure_annotation_tasks_schema(engine: Engine) -> None:
                 column=column,
                 action="ALTER TABLE ADD COLUMN",
             )
-            conn.execute(
-                text(f"ALTER TABLE annotation_tasks ADD COLUMN {column} {data_type}")
-            )
+            _add_column(conn, "annotation_tasks", column, data_type)
     logger.info(
         "annotation_tasks_schema_updated",
         added_columns=list(missing),
@@ -190,7 +227,7 @@ def ensure_annotation_tasks_schema(engine: Engine) -> None:
 
 
 def ensure_saved_workflows_schema(engine: Engine) -> None:
-    """Add missing columns to saved_workflows table (SQLite ALTER TABLE ADD COLUMN)."""
+    """Add missing columns to saved_workflows and backfill public slugs."""
     cols = _table_columns(engine, "saved_workflows")
     if not cols:
         return
@@ -211,7 +248,7 @@ def ensure_saved_workflows_schema(engine: Engine) -> None:
                 column=col,
                 action="ALTER TABLE ADD COLUMN",
             )
-            conn.execute(text(f"ALTER TABLE saved_workflows ADD COLUMN {col} {dtype}"))
+            _add_column(conn, "saved_workflows", col, dtype)
         # Populate url_slug for existing rows that have NULL.
         if engine.dialect.name == "postgresql":
             slug_expression = "md5(random()::text || clock_timestamp()::text)"
@@ -253,11 +290,12 @@ def ensure_project_collaborators_schema(engine: Engine) -> None:
                 table="project_collaborators",
                 column="added_at",
             )
-            conn.execute(
-                text(
-                    "ALTER TABLE project_collaborators ADD COLUMN added_at "
-                    "DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL"
-                )
+            _add_column(
+                conn,
+                "project_collaborators",
+                "added_at",
+                DateTime(timezone=True),
+                "DEFAULT (CURRENT_TIMESTAMP) NOT NULL",
             )
 
 
@@ -289,7 +327,7 @@ def ensure_project_preview_schema(engine: Engine) -> None:
                 column=col,
                 action="ALTER TABLE ADD COLUMN",
             )
-            conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col} {dtype}"))
+            _add_column(conn, "projects", col, dtype)
 
     logger.info("project_preview_schema_updated", added_columns=list(missing.keys()))
 
@@ -299,13 +337,13 @@ _PROJECT_TRASH_MISSING_COLUMNS = {
 }
 
 _PROJECT_FOLDER_TRASH_MISSING_COLUMNS = {
-    "deleted_at": "DATETIME",
+    "deleted_at": DateTime(timezone=True),
     "deleted_by": "INTEGER",
 }
 
 
 def ensure_project_trash_schema(engine: Engine) -> None:
-    """Add trash/restore columns for projects and project_folders (SQLite dev volumes)."""
+    """Add trash/restore columns for projects and project_folders."""
     project_cols = _table_columns(engine, "projects")
     if project_cols:
         missing = {
@@ -322,7 +360,7 @@ def ensure_project_trash_schema(engine: Engine) -> None:
                         column=col,
                         action="ALTER TABLE ADD COLUMN",
                     )
-                    conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col} {dtype}"))
+                    _add_column(conn, "projects", col, dtype)
             logger.info(
                 "project_trash_schema_updated", added_columns=list(missing.keys())
             )
@@ -343,9 +381,7 @@ def ensure_project_trash_schema(engine: Engine) -> None:
                         column=col,
                         action="ALTER TABLE ADD COLUMN",
                     )
-                    conn.execute(
-                        text(f"ALTER TABLE project_folders ADD COLUMN {col} {dtype}")
-                    )
+                    _add_column(conn, "project_folders", col, dtype)
             logger.info(
                 "project_folder_trash_schema_updated",
                 added_columns=list(missing.keys()),
@@ -357,11 +393,11 @@ def ensure_tier_schema(engine: Engine) -> None:
     ws_cols = _table_columns(engine, "workspaces")
     if ws_cols and "plan_tier" not in ws_cols:
         with engine.begin() as conn:
-            conn.execute(
-                text(
-                    "ALTER TABLE workspaces ADD COLUMN plan_tier VARCHAR(32) "
-                    "DEFAULT 'standard' NOT NULL"
-                )
+            _add_column(
+                conn,
+                "workspaces",
+                "plan_tier",
+                "VARCHAR(32) DEFAULT 'standard' NOT NULL",
             )
         logger.info("workspaces_plan_tier_added")
 
@@ -458,7 +494,7 @@ _DATASET_IMAGE_MISSING_COLUMNS = {
     "tags_json": "TEXT",
     "meta_json": "TEXT",
     "split": "VARCHAR(32)",
-    "is_empty": "BOOLEAN DEFAULT 0",
+    "is_empty": "BOOLEAN DEFAULT FALSE",
 }
 
 
@@ -484,7 +520,7 @@ def ensure_dataset_images_schema(engine: Engine) -> None:
                 column=col,
                 action="ALTER TABLE ADD COLUMN",
             )
-            conn.execute(text(f"ALTER TABLE dataset_images ADD COLUMN {col} {dtype}"))
+            _add_column(conn, "dataset_images", col, dtype)
 
     logger.info("dataset_images_schema_updated", added_columns=list(missing.keys()))
 
@@ -518,7 +554,7 @@ def ensure_user_lockout_schema(engine: Engine) -> None:
     if "failed_login_attempts" not in cols:
         missing["failed_login_attempts"] = "INTEGER DEFAULT 0"
     if "locked_until" not in cols:
-        missing["locked_until"] = "DATETIME"
+        missing["locked_until"] = DateTime(timezone=True)
 
     if not missing:
         return
@@ -531,7 +567,7 @@ def ensure_user_lockout_schema(engine: Engine) -> None:
                 column=col,
                 action="ALTER TABLE ADD COLUMN",
             )
-            conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} {dtype}"))
+            _add_column(conn, "users", col, dtype)
 
     logger.info("user_lockout_schema_updated", added_columns=list(missing.keys()))
 

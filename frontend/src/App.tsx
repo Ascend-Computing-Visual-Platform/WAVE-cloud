@@ -2,17 +2,37 @@ import { lazy, Suspense } from "react";
 import {
   BrowserRouter,
   Navigate,
+  Outlet,
   Route,
   Routes,
   useLocation,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { AppLayout } from "@/components/AppLayout";
 import { PrivateRoute } from "@/components/PrivateRoute";
-import { AuthCallbackPage } from "@/pages/auth/AuthCallback";
-import { LoginPage } from "@/pages/auth/Login";
-import { PrivacyConsentGate } from "@/components/privacy/PrivacyConsentGate";
+
+// Public viewers should not download the workspace shell or login dependencies.
+const AppLayout = lazy(async () => {
+  const m = await import("@/components/AppLayout");
+  return { default: m.AppLayout };
+});
+const AuthCallbackPage = lazy(async () => {
+  const m = await import("@/pages/auth/AuthCallback");
+  return { default: m.AuthCallbackPage };
+});
+const LoginPage = lazy(async () => {
+  const m = await import("@/pages/auth/Login");
+  return { default: m.LoginPage };
+});
+const PrivacyConsentGate = lazy(async () => {
+  const m = await import("@/components/privacy/PrivacyConsentGate");
+  return { default: m.PrivacyConsentGate };
+});
+
+const DemoVideoPage = lazy(async () => {
+  const m = await import("@/pages/DemoVideo");
+  return { default: m.DemoVideoPage };
+});
 
 const CopilotPage = lazy(async () => {
   const m = await import("@/pages/Copilot/index");
@@ -21,6 +41,10 @@ const CopilotPage = lazy(async () => {
 const HomePage = lazy(async () => {
   const m = await import("@/pages/Home/index");
   return { default: m.HomePage };
+});
+const AboutPage = lazy(async () => {
+  const m = await import("@/pages/About");
+  return { default: m.AboutPage };
 });
 const ProjectsHomePage = lazy(async () => {
   const m = await import("@/pages/Projects/index");
@@ -173,67 +197,69 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <PrivacyConsentGate>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/auth/callback" element={<AuthCallbackPage />} />
-            <Route
-              path="/"
-              element={
-                <PrivateRoute>
-                  <AppLayout />
-                </PrivateRoute>
-              }
-            >
-              <Route index element={<Navigate to="/home" replace />} />
-              <Route path="home" element={<HomePage />} />
-              <Route path="workspaces" element={<Navigate to="/home" replace />} />
-              <Route path="projects" element={<ProjectsHomePage />} />
-              <Route path="projects/create" element={<CreateProjectPage />} />
-              <Route path="projects/:projectSlug" element={<ProjectLayout />}>
-                <Route index element={<Navigate to="upload" replace />} />
-                <Route path="upload" element={<ProjectUploadPage />} />
-                <Route path="annotate" element={<ProjectAnnotatePage />} />
-                <Route path="dataset" element={<ProjectDatasetPage />} />
-                <Route path="versions" element={<ProjectVersionsPage />} />
-                <Route path="train" element={<ProjectTrainPage />} />
-                <Route path="analytics" element={<ProjectAnalyticsPage />} />
-                <Route path="test" element={<ProjectTestPage />} />
-                <Route path="deploy" element={<ProjectDeployPage />} />
-                <Route path="models" element={<ProjectModelsPage />} />
+            <Route path="/demo" element={<DemoVideoPage />} />
+            <Route element={<PrivacyConsentGate><Outlet /></PrivacyConsentGate>}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              <Route
+                path="/"
+                element={
+                  <PrivateRoute>
+                    <AppLayout />
+                  </PrivateRoute>
+                }
+              >
+                <Route index element={<Navigate to="/home" replace />} />
+                <Route path="home" element={<HomePage />} />
+                <Route path="about" element={<AboutPage />} />
+                <Route path="workspaces" element={<Navigate to="/home" replace />} />
+                <Route path="projects" element={<ProjectsHomePage />} />
+                <Route path="projects/create" element={<CreateProjectPage />} />
+                <Route path="projects/:projectSlug" element={<ProjectLayout />}>
+                  <Route index element={<Navigate to="upload" replace />} />
+                  <Route path="upload" element={<ProjectUploadPage />} />
+                  <Route path="annotate" element={<ProjectAnnotatePage />} />
+                  <Route path="dataset" element={<ProjectDatasetPage />} />
+                  <Route path="versions" element={<ProjectVersionsPage />} />
+                  <Route path="train" element={<ProjectTrainPage />} />
+                  <Route path="analytics" element={<ProjectAnalyticsPage />} />
+                  <Route path="test" element={<ProjectTestPage />} />
+                  <Route path="deploy" element={<ProjectDeployPage />} />
+                  <Route path="models" element={<ProjectModelsPage />} />
+                </Route>
+                <Route path="workflows" element={<WorkflowsListPage />} />
+                <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
+                <Route path="deploy" element={<DeployPage />} />
+               <Route path="universe" element={<UniversePage />} />
+                <Route path="universe/:id" element={<UniverseDetailPage />} />
+                <Route path="join/:token" element={<JoinWorkspacePage />} />
+                <Route path="workspace-settings/account" element={<AccountLoginTab />} />
+                <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
+                  <Route index element={<Navigate to="members" replace />} />
+                  <Route path="members" element={<WorkspaceMembersTab />} />
+                  <Route path="teams" element={<WorkspaceTeamsTab />} />
+                  <Route path="teams/:teamSlug" element={<TeamDetailPage />} />
+                  <Route path="roles" element={<WorkspaceRolesTab />} />
+                  <Route path="trash" element={<WorkspaceTrashTab />} />
+                  <Route path="plan" element={<Navigate to="../usage" replace />} />
+                  <Route path="usage" element={<WorkspaceUsageTab />} />
+                  <Route path="audit-logs" element={<WorkspaceAuditLogsTab />} />
+                  <Route path="logs" element={<WorkspaceLogsTab />} />
+                  <Route path="storage" element={<WorkspaceStorageTab />} />
+                  <Route path="api" element={<WorkspaceApiKeysTab />} />
+                  <Route path="datasources" element={<WorkspaceDatasourcesTab />} />
+                </Route>
+                <Route path="models" element={<ModelsPage />} />
+                <Route path="marketplace" element={<MarketplacePage />} />
+                <Route path="agent" element={<CopilotPage />} />
+                <Route path="copilot" element={<CopilotCompatibilityRedirect />} />
               </Route>
-              <Route path="workflows" element={<WorkflowsListPage />} />
-              <Route path="workflows/:urlSlug" element={<WorkflowEditorPage />} />
-              <Route path="deploy" element={<DeployPage />} />
-             <Route path="universe" element={<UniversePage />} />
-              <Route path="universe/:id" element={<UniverseDetailPage />} />
-              <Route path="join/:token" element={<JoinWorkspacePage />} />
-              <Route path="workspace-settings/account" element={<AccountLoginTab />} />
-              <Route path="workspace-settings" element={<WorkspaceSettingsPage />}>
-                <Route index element={<Navigate to="members" replace />} />
-                <Route path="members" element={<WorkspaceMembersTab />} />
-                <Route path="teams" element={<WorkspaceTeamsTab />} />
-                <Route path="teams/:teamSlug" element={<TeamDetailPage />} />
-                <Route path="roles" element={<WorkspaceRolesTab />} />
-                <Route path="trash" element={<WorkspaceTrashTab />} />
-                <Route path="plan" element={<Navigate to="../usage" replace />} />
-                <Route path="usage" element={<WorkspaceUsageTab />} />
-                <Route path="audit-logs" element={<WorkspaceAuditLogsTab />} />
-                <Route path="logs" element={<WorkspaceLogsTab />} />
-                <Route path="storage" element={<WorkspaceStorageTab />} />
-                <Route path="api" element={<WorkspaceApiKeysTab />} />
-                <Route path="datasources" element={<WorkspaceDatasourcesTab />} />
-              </Route>
-              <Route path="models" element={<ModelsPage />} />
-              <Route path="marketplace" element={<MarketplacePage />} />
-              <Route path="agent" element={<CopilotPage />} />
-              <Route path="copilot" element={<CopilotCompatibilityRedirect />} />
+              <Route path="*" element={<Navigate to="/home" replace />} />
             </Route>
-            <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </Suspense>
-        </PrivacyConsentGate>
       </BrowserRouter>
     </ErrorBoundary>
   );

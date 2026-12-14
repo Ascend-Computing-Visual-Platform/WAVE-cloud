@@ -1,8 +1,10 @@
 # WAVE Agent
 
-WAVE 面向用户只有一个产品 Agent。代码包名 `vela` 是内部实现名；`/copilot` 和旧 API 仅保留迁移兼容。
+**English** · [简体中文](i18n/zh-CN/docs/agent.md) · [繁體中文](i18n/zh-TW/docs/agent.md) · [日本語](i18n/ja/docs/agent.md) · [Français](i18n/fr/docs/agent.md) · [Español](i18n/es/docs/agent.md)
 
-## 两种入口，一套执行边界
+WAVE exposes a single user-facing product Agent. The Python package name `vela` is an internal implementation name; `/copilot` and older APIs are kept only for migration compatibility.
+
+## Two entry points, one execution boundary
 
 ```mermaid
 flowchart LR
@@ -12,84 +14,80 @@ flowchart LR
   External[Codex / Claude / MCP] --> MCP[/api/v1/mcp]
   Runtime --> Gateway[AgentToolGateway]
   MCP --> Gateway
-  Gateway --> Policy[用户/工作区/项目/scope/tier]
+  Gateway --> Policy["User / Workspace / Project / scope / tier"]
   Policy --> Services[Application Services]
 ```
 
-- Skills 发布源：`plugins/wave-agent/skills/*/SKILL.md`；后端镜像位于
-  `backend/app/plugins/wave-agent/skills`，插件校验要求两边逐文件一致。
-- 内置路线：`backend/app/vela/runtime.py`。
-- 外部路线：Streamable HTTP MCP + 工作区绑定 PAT。
-- 两条路线最终只调用 `backend/app/services/agent_gateway.py`，不直接访问数据库或通用执行器。
+- Skills publishing source: `plugins/wave-agent/skills/*/SKILL.md`; the backend mirror lives at `backend/app/plugins/wave-agent/skills`, and plugin validation requires both sides to match file-for-file.
+- Built-in path: `backend/app/vela/runtime.py`.
+- External path: Streamable HTTP MCP + workspace-bound PAT.
+- Both paths call only `backend/app/services/agent_gateway.py`, with no direct database access or generic executor access.
 
-## 当前 Skills
+## Current Skills
 
-| Skill | 结果与边界 |
+| Skill | Result & boundary |
 |---|---|
-| `wave-build-workflow` | 询问影响 DAG 的关键变量，生成经校验、可编辑、标记为 draft 的工作流；不执行任意生成代码 |
-| `wave-project-overview` | 汇总项目、数据、版本、训练、模型和部署，并保留 real/simulation/poc/placeholder 来源 |
-| `wave-dataset-audit` | 计算现有数据可证明的标注、类别、划分、空标注和异常框；无法证明的指标列为 not measured |
-| `wave-train-yolo` | 校验不可变版本、划分、有效框、Provider/SKU/余额与参数，生成 Tier 2 proposal；批准前不创建资源 |
-| `wave-monitor-training` | 分别读取 WAVE 与 Provider 状态，按需返回有界日志 tail |
-| `wave-publish-onnx` | 只接受当前项目可访问且能由生产 CPU ONNX Runtime 实际加载的模型，生成 Tier 2 proposal |
+| `wave-build-workflow` | Asks about key variables affecting the DAG and produces a validated, editable workflow marked `draft`; never executes arbitrary generated code |
+| `wave-project-overview` | Summarizes project, data, versions, training, models, and deployments while preserving `real`/`simulation`/`poc`/`placeholder` provenance |
+| `wave-dataset-audit` | Computes verifiable annotations, classes, splits, empty labels, and anomalous boxes from existing data; unprovable metrics are reported as `not measured` |
+| `wave-train-yolo` | Validates immutable version, splits, valid boxes, provider/SKU/balance, and parameters to emit a Tier 2 proposal; creates no resources before approval |
+| `wave-monitor-training` | Reads WAVE and provider statuses separately, returning a bounded log tail on demand |
+| `wave-publish-onnx` | Accepts only models accessible to the current project that can actually load in production CPU ONNX Runtime, generating a Tier 2 proposal |
 
-显式 `$skill-name` 优先；其次由已配置 LLM 仅在高置信度下选择 Skill。
-问候、通用计算机视觉问题、能力咨询和目标不明确的请求进入带最近会话上下文的
-自然对话；目标不明确时先提出一个有用的澄清问题，不要求用户记忆 Skill 名称。
-自然对话不会调用工具，也不会声称已经读取或修改项目。LLM 不可用时返回友好的
-确定性说明；明确的平台请求仍可使用有限的中英文规则降级路由。
+Explicit `$skill-name` takes priority; otherwise a configured LLM selects a Skill only under high confidence.
+Greetings, general computer-vision questions, capability inquiries, and ambiguous requests enter natural conversation with recent session context; when intent is unclear, it asks one helpful clarifying question first without requiring users to memorize Skill names.
+Natural conversation never invokes tools and never claims to have read or modified a project. When no LLM is available, it returns a friendly deterministic explanation; explicit platform requests can still fall back to limited bilingual (Chinese/English) rule-based routing.
 
-## 固定工具面
+## Fixed tool surface
 
-当前共 **16 个**固定 schema 工具：
+There are currently **16** fixed-schema tools:
 
-- 项目：`projects_list`、`projects_get`、`project_overview`、`workflow_create`
-- 数据：`datasets_list`、`datasets_get`、`dataset_audit`、`versions_list`
-- 训练：`training_prepare`、`training_status`、`training_logs`
-- 模型/部署：`models_list`、`models_get`、`deployment_prepare`、`deployment_status`
-- 审批查询：`proposals_get`
+- Projects: `projects_list`, `projects_get`, `project_overview`, `workflow_create`
+- Data: `datasets_list`, `datasets_get`, `dataset_audit`, `versions_list`
+- Training: `training_prepare`, `training_status`, `training_logs`
+- Models / Deployment: `models_list`, `models_get`, `deployment_prepare`, `deployment_status`
+- Approval lookup: `proposals_get`
 
-没有 proposal 批准、Shell、任意 Python、Docker、通用 Executor 或密钥读取工具。列表、日志和审计输出均有限长并递归脱敏。
-只读工具通过 MCP 标准 annotations 标记为只读、幂等、非破坏；创建草稿或
-proposal 的工具明确标记为写操作，客户端仍可据此要求确认。
+There are no tools for proposal approval, shell, arbitrary Python, Docker, generic Executor, or secret reads. List, log, and audit outputs are length-bounded and recursively redacted.
+Read-only tools are marked read-only, idempotent, and non-destructive via standard MCP annotations; tools creating drafts or proposals are explicitly marked as write operations so clients can still ask for confirmation.
 
-## API、PAT 与 LLM
+## API, PAT & LLM
 
-| 路径 | 用途 |
+| Path | Purpose |
 |---|---|
-| `/api/v1/agent/status` | 公共安全状态 |
-| `/api/v1/agent/llm/status` | 配置完整性；不证明真实连通 |
-| `/api/v1/agent/llm/test` | 对所选 Provider/模型发出真实测试请求 |
-| `/api/v1/agent/sessions*` | 会话、消息、SSE、历史和审批 |
-| `/api/v1/agent/tokens*` | PAT 创建、轮换、吊销和过期 |
+| `/api/v1/agent/status` | Public-safe status |
+| `/api/v1/agent/llm/status` | Configuration completeness; does not prove live connectivity |
+| `/api/v1/agent/llm/test` | Sends a real test request to the selected provider/model |
+| `/api/v1/agent/sessions*` | Sessions, messages, SSE, history, and approvals |
+| `/api/v1/agent/tokens*` | PAT creation, rotation, revocation, and expiration |
 | `/api/v1/mcp` | Streamable HTTP MCP |
 
-PAT 明文只显示一次，数据库只保存摘要、前缀、scope、过期和吊销状态。可用 scope：`agent:read`、`agent:write`、`training:read`、`training:create`、`deployment:read`、`deployment:create`；任何 create 同时要求 `agent:write`。
+Plaintext PATs are shown once; the database stores only the digest, prefix, scopes, expiration, and revocation status. Available scopes: `agent:read`, `agent:write`, `training:read`, `training:create`, `deployment:read`, `deployment:create`; any `create` scope also requires `agent:write`.
 
-DeepSeek、盘古和 OpenAI-compatible 使用彼此隔离的后端配置。`status` 只表示字段齐全，`test` 或真实会话才是连通证据；确定性降级不绕过权限、参数校验或审批。
+DeepSeek, Pangu, and OpenAI-compatible providers use isolated backend configurations. `status` indicates only that required fields are present; `test` or a real session is required as connectivity proof. Deterministic fallback never bypasses permissions, parameter validation, or approvals.
 
-## 风险与审批
+## Risk & approval
 
-| Tier | 例子 | 行为 |
+| Tier | Examples | Behavior |
 |---|---|---|
-| 0 | 查询项目、数据、任务、模型 | 权限通过后直接读取并记录 Trace |
-| 1 | 创建可编辑工作流草稿等非付费写入 | 要求明确请求、写 scope 和审计 |
-| 2 | 创建训练、算力或部署服务 | 只生成精确 proposal；网页人工批准后幂等执行 |
-| 3 | 释放算力、删除服务、轮换 Key | 当前不向 Agent/MCP 暴露 |
+| 0 | Querying projects, datasets, jobs, models | Reads directly after permission check and records trace |
+| 1 | Non-billing writes such as creating an editable workflow draft | Requires explicit request, write scope, and audit |
+| 2 | Creating training, compute, or deployment services | Emits an exact proposal only; executes idempotently after human approval in web UI |
+| 3 | Releasing compute, deleting services, rotating keys | Currently not exposed to Agent/MCP |
 
-proposal 对规范化参数和作用域计算摘要，数据库原子认领执行状态。重复批准返回已保存结果，不重复创建资源；部署明文 Key 仅在首次执行结果中出现。Fake Provider 测试只证明控制面和幂等协议，不证明真实付费云训练。
+Proposals hash canonicalized parameters and scope, and execution state is claimed atomically in the database. Duplicate approvals return the stored result instead of creating duplicate resources; plaintext deployment API keys appear only in the initial execution result. Fake Provider tests verify only the control plane and idempotency protocol, never real paid cloud training.
 
-## 三种“Agent”不要混用
+## Do not conflate the three "Agents"
 
-| 组件 | 当前定位 |
+| Component | Current role |
 |---|---|
-| WAVE Agent | 自然语言、Skills、固定工具、proposal 和结果展示 |
-| Training Agent | 认领既有 TrainingJob，运行 runner 并回传状态 |
-| Executor | 未挂载的历史任意命令 POC；设备身份、队列、白名单和 sandbox 未闭环 |
+| WAVE Agent | Natural language, Skills, fixed tools, proposals, and result presentation |
+| Training Agent | Claims existing `TrainingJob`, runs the runner, and reports status back |
+| Executor | Unmounted historical arbitrary-command POC; device identity, queue, allowlist, and sandbox are not closed |
 
-Executor 在完成短期设备凭据、持久命令租约、重放保护、命令签名/白名单、容器隔离、资源配额和完整审计前必须保持关闭，也不得接入 Skills 或 MCP。
+Executor must remain disabled — and must never be wired into Skills or MCP — until short-lived device credentials, durable command leases, replay protection, command signing/allowlists, container isolation, resource quotas, and full auditing are complete.
 
-## 验证
+## Verification
 
 ```powershell
 Set-Location backend

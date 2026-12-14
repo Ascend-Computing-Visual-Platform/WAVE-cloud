@@ -103,8 +103,9 @@ def test_huawei_configuration_is_encrypted_owner_scoped_and_updates_readiness(
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.delenv("HW_AK", raising=False)
-    monkeypatch.delenv("HW_SK", raising=False)
+    # Empty overrides prevent Settings from falling back to local .env secrets.
+    monkeypatch.setenv("HW_AK", "")
+    monkeypatch.setenv("HW_SK", "")
     get_settings.cache_clear()
 
     response = client.put(

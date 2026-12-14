@@ -21,7 +21,11 @@ def test_cloud_status_does_not_expose_secrets(client, auth_headers) -> None:
 def test_integration_status_contains_backend_b_targets() -> None:
     data = huawei_cloud.integration_status()
 
-    assert set(data) == {"obs", "sts", "modelarts", "swr", "functiongraph"}
+    # These integrations are required; additional adapters may extend the catalog.
+    assert {"obs", "sts", "modelarts", "swr", "functiongraph"}.issubset(data)
+    for integration in data.values():
+        assert isinstance(integration["configured"], bool)
+        assert isinstance(integration["required"], list)
     assert data["sts"]["required"] == ["AUTHENTICATED_USER"]
     assert data["sts"]["policy_scope"] == (
         "users/{owner}/wave/jobs/{job_id}/checkpoints/"

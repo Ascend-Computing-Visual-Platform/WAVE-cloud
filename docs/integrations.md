@@ -17,7 +17,7 @@
 | Training Agent HTTP | 已实现 | claim/logs/metrics/finish 已接入 |
 | Auto-Annotator (GPU) | 已实现 | 独立 GPU 微服务，共享 Bearer token；模型缓存与加载锁为进程内，必须单 worker 部署 |
 | Training Agent worker | 已实现（受控） | 显式启用后运行 `tools/wave_train.py`；生产多 worker 协调未解决 |
-| Executor | POC | 与 Training Agent 不同；见 [agent-executor-protocol.md](agent-executor-protocol.md) |
+| Executor | POC | 与 Training Agent 不同；见 [agent.md](agent.md) |
 
 ## 应用 JWT 与 OAuth
 

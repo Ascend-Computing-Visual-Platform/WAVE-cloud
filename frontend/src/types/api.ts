@@ -177,6 +177,15 @@ export type JobItem = {
   db_meta_version?: string;
   wave_project_id?: number | null;
   wave_version_id?: string | null;
+  experiment_id?: string | null;
+  release_id?: string | null;
+  stats_storage_key?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  queue_duration_ms?: number | null;
+  training_duration_ms?: number | null;
+  total_duration_ms?: number | null;
+  stats_upload_error?: string | null;
   hyperparams?: Record<string, unknown> | null;
   metrics_summary?: Record<string, unknown> | null;
   updated_at: string | null;

@@ -66,6 +66,7 @@ export type TrainConfig = {
 export type TaskSpecPayload = {
   task_type: TaskType;
   execution_mode: TrainingExecutionMode;
+  experiment_id?: string | null;
   dataset: {
     id: string;
     version_id: string | null;

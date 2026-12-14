@@ -36,6 +36,17 @@ from app.storage_local import (
 router = APIRouter()
 
 
+def _image_preview_url(
+    db: Session, user: User, storage_key: str, expires_seconds: int = 3600
+) -> tuple[str, str]:
+    url = UserStorage(db, user).presign_get_url(storage_key, expires_seconds)
+    expires_at = obs_service.expires_at_iso(expires_seconds)
+    if url:
+        return url, expires_at
+    token = create_media_token(storage_key, expires_seconds)
+    return f"/api/media/dataset-image?tk={token}", expires_at
+
+
 def _mask_to_polygon_annotations(
     mask_raw: bytes, label: str = "object", min_area_ratio: float = 0.001
 ) -> dict[str, Any] | None:
@@ -469,13 +480,21 @@ async def upload_image(
                 logging.getLogger("app.routers.datasets").warning(
                     "mask_to_polygon_failed dataset_id=%s", dataset_id
                 )
+        preview_url, _expires_at = _image_preview_url(db, user, key)
         db.commit()
     except Exception:
         db.rollback()
         if stored is not None:
             storage.delete(stored.key, stored.backend)
         raise
-    return {"ok": True, "data": {"image_id": img.id, "task_id": task.id}}
+    return {
+        "ok": True,
+        "data": {
+            "image_id": img.id,
+            "task_id": task.id,
+            "preview_url": preview_url,
+        },
+    }
 
 
 @router.delete("/{dataset_id}")
@@ -524,14 +543,10 @@ def presign_image(
     img = db.get(DatasetImage, image_id)
     if not img or img.dataset_id != d.id:
         raise HTTPException(status_code=404, detail="图片不存在")
-    url = UserStorage(db, user).presign_get_url(img.storage_key, 3600)
-    exp = obs_service.expires_at_iso(3600)
-    if url:
-        return {"ok": True, "data": {"url": url, "expires_at": exp}}
-    tk = create_media_token(img.storage_key, 3600)
+    url, exp = _image_preview_url(db, user, img.storage_key)
     return {
         "ok": True,
-        "data": {"url": f"/api/media/dataset-image?tk={tk}", "expires_at": exp},
+        "data": {"url": url, "expires_at": exp},
     }
 
 
@@ -871,9 +886,7 @@ def _build_annotation_json_export(
                     {
                         "type": "polygon",
                         "label": label,
-                        "points": [
-                            [int(round(px)), int(round(py))] for px, py in pts
-                        ],
+                        "points": [[int(round(px)), int(round(py))] for px, py in pts],
                     }
                 )
                 max_x = max(max_x, max(p[0] for p in pts))
@@ -999,7 +1012,9 @@ def _build_voc_xml_export(
         for name, content in xml_files:
             archive.writestr(name, content)
 
-    zip_name = f"dataset-{_safe_xml_base(dataset_name or 'dataset')}-annotations-voc.zip"
+    zip_name = (
+        f"dataset-{_safe_xml_base(dataset_name or 'dataset')}-annotations-voc.zip"
+    )
     return buffer.getvalue(), zip_name, len(xml_files)
 
 
@@ -1028,9 +1043,7 @@ def _numbers(*values: Any) -> bool:
 
 def _is_point(value: Any) -> bool:
     """[x, y] 坐标点。"""
-    return (
-        isinstance(value, (list, tuple)) and len(value) == 2 and _numbers(*value)
-    )
+    return isinstance(value, (list, tuple)) and len(value) == 2 and _numbers(*value)
 
 
 def _is_ring(value: Any) -> bool:
@@ -1072,9 +1085,12 @@ def _shape_to_pixels(
     x1, y1, x2, y2 = value.get("x1"), value.get("y1"), value.get("x2"), value.get("y2")
     if _numbers(x1, y1, x2, y2):
         x1, y1, x2, y2 = float(x1), float(y1), float(x2), float(y2)
-        if _looks_normalized(x1) and _looks_normalized(y1) and _looks_normalized(
-            x2
-        ) and _looks_normalized(y2):
+        if (
+            _looks_normalized(x1)
+            and _looks_normalized(y1)
+            and _looks_normalized(x2)
+            and _looks_normalized(y2)
+        ):
             return (x1 * width, y1 * height, x2 * width, y2 * height)
         return (x1, y1, x2, y2)
 
@@ -1082,9 +1098,12 @@ def _shape_to_pixels(
     if not _numbers(x, y, w, h):
         return None
     x, y, w, h = float(x), float(y), float(w), float(h)
-    if _looks_normalized(x) and _looks_normalized(y) and _looks_normalized(
-        w
-    ) and _looks_normalized(h):
+    if (
+        _looks_normalized(x)
+        and _looks_normalized(y)
+        and _looks_normalized(w)
+        and _looks_normalized(h)
+    ):
         return (x * width, y * height, (x + w) * width, (y + h) * height)
     if x <= 100 and y <= 100 and w <= 100 and h <= 100:
         return (
@@ -1238,6 +1257,7 @@ def _render_voc_xml(
         lines.append("  </object>")
     lines.append("</annotation>")
     return "\n".join(lines) + "\n"
+
 
 # ============================================================
 # 标注任务端点

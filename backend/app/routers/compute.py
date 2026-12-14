@@ -1501,6 +1501,22 @@ def _sync_linked_training_job(db: Session, session: ComputeSession) -> None:
     job.remote_job_id = session.instance_id if live_execution else None
     job.accelerator = session.sku_id
     job.status = _training_job_status(session.status) if live_execution else "queued"
+    from app.services.experiment_stats import mark_finished, mark_started, persist_run
+
+    if job.status == "running":
+        mark_started(job)
+    elif session.status.strip().lower() in {
+        "succeeded",
+        "completed",
+        "failed",
+        "error",
+        "stopped",
+        "released",
+    }:
+        if job.finished_at is None:
+            mark_finished(job)
+        if not job.stats_storage_key:
+            persist_run(db, job)
     config = json.loads(job.config_json or "{}")
     task_spec = config.get("task_spec")
     if isinstance(task_spec, dict) and provider in {

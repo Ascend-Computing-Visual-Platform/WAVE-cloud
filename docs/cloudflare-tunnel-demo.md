@@ -4,7 +4,7 @@
 
 ## 1. 发给团队成员的说明
 
-WAVE 当前后端运行在华为云服务器上，公网 IP 为 `203.0.113.10`。为了让前端、移动端和评委访问时不再直接使用 IP，我们计划通过 Cloudflare Tunnel 提供临时 HTTPS API 域名：
+WAVE 当前后端运行在华为云服务器上，公网 IP 为 `<服务器公网 IP>`。为了让前端、移动端和评委访问时不再直接使用 IP，我们计划通过 Cloudflare Tunnel 提供临时 HTTPS API 域名：
 
 ```text
 https://api.wave.example.com
@@ -37,7 +37,7 @@ WAVE API：127.0.0.1:5000
 | Tunnel 名称 | `wave-demo-huawei` |
 | API 域名 | `api.wave.example.com` |
 | 前端域名 | `wave.example.com` |
-| 华为云公网 IP | `203.0.113.10`，仅用于服务器管理和故障排查，不写入前端 |
+| 华为云公网 IP | `<服务器公网 IP>`，仅用于服务器管理和故障排查，不写入前端 |
 | Tunnel 源站 | `http://127.0.0.1:5000` |
 | 健康检查 | `GET /health` |
 | 使用期限 | 竞赛演示期，结束后删除 Tunnel 和 DNS 记录 |
@@ -80,7 +80,7 @@ URL:      http://127.0.0.1:5000
 
 6. 保存后等待 Tunnel 状态变为 `HEALTHY`。
 
-Cloudflare 会自动创建指向 Tunnel 的 DNS 记录。不要另外创建指向 `203.0.113.10` 的橙云 A 记录，否则会形成两套入口，增加排查难度。
+Cloudflare 会自动创建指向 Tunnel 的 DNS 记录。不要另外创建指向 `<服务器公网 IP>` 的橙云 A 记录，否则会形成两套入口，增加排查难度。
 
 官方参考：
 
@@ -179,8 +179,8 @@ curl -i \
 确认前端配置、移动端配置和仓库文档中不再使用：
 
 ```text
-https://203.0.113.10
-http://203.0.113.10:5000
+https://<服务器公网 IP>
+http://<服务器公网 IP>:5000
 ```
 
 ## 8. 故障排查

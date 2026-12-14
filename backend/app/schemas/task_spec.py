@@ -266,12 +266,22 @@ class ExportConfig(BaseModel):
 class TaskSpec(BaseModel):
     task_type: TaskType = "detect"
     execution_mode: ExecutionMode | None = None
+    # Same value is sent to baseline/candidate deployments for A/B comparison.
+    experiment_id: str | None = Field(default=None, max_length=128)
     dataset: DatasetSpec = Field(default_factory=DatasetSpec)
     model: ModelSpec = Field(default_factory=ModelSpec)
     train: TrainConfig = Field(default_factory=TrainConfig)
     compression: CompressionConfig = Field(default_factory=CompressionConfig)
     compute: ComputeConfig = Field(default_factory=ComputeConfig)
     export: ExportConfig = Field(default_factory=ExportConfig)
+
+    @field_validator("experiment_id")
+    @classmethod
+    def _normalize_experiment_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
     @model_validator(mode="after")
     def _apply_task_defaults_and_validate(self) -> "TaskSpec":
