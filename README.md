@@ -126,7 +126,3 @@ Third-party licenses and attribution requirements are listed in [THIRD-PARTY-NOT
 - Report security vulnerabilities privately via [SECURITY.md](SECURITY.md) — never in a public issue.
 - Development setup, commit conventions, and PR expectations: [CONTRIBUTING.md](CONTRIBUTING.md).
 - This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
-
-## Languages
-
-Repository entry points and core documentation default to **English**, with synchronized translations in Simplified Chinese, Traditional Chinese, Japanese, French, and Spanish under `docs/i18n/`. Specialized technical topic docs under `docs/` remain in Simplified Chinese for now. The web UI currently ships a `zh-CN` locale only. Issues and pull requests in English or Chinese are welcome.

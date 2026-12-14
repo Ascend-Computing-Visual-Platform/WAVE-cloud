@@ -126,7 +126,3 @@ scripts/    本地 CI、資料庫備份與開發環境輔助腳本
 - 請透過 [SECURITY.md](SECURITY.md) 私密回報安全漏洞——切勿建立公開 issue。
 - 開發環境建置、提交規範與 PR 要求請見 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 本專案遵循[貢獻者公約（Contributor Covenant）](CODE_OF_CONDUCT.md)。
-
-## 語言範圍
-
-儲存庫入口與核心文件預設採用**英文**，並在 `docs/i18n/` 下同步提供簡體中文、繁體中文、日文、法文與西班牙文譯本。`docs/` 下的專題技術文件目前仍維持簡體中文。Web 使用者介面目前僅內建 `zh-CN` 語系。歡迎以英文或中文提交 issue 與 pull request。

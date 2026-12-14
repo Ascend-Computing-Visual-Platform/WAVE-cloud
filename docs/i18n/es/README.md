@@ -126,7 +126,3 @@ Las licencias de terceros y los requisitos de atribución se enumeran en [THIRD-
 - Informe las vulnerabilidades de seguridad de forma privada a través de [SECURITY.md](SECURITY.md) — nunca en un issue público.
 - Configuración de desarrollo, convenciones de commits y expectativas de PR: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Este proyecto sigue el [Código de Conducta del Colaborador (Contributor Covenant)](CODE_OF_CONDUCT.md).
-
-## Idiomas
-
-Los puntos de entrada del repositorio y la documentación principal están predeterminados en **inglés**, con traducciones sincronizadas en chino simplificado, chino tradicional, japonés, francés y español bajo `docs/i18n/`. La documentación técnica especializada bajo `docs/` permanece por ahora en chino simplificado. La interfaz web actualmente solo distribuye la configuración regional `zh-CN`. Se agradecen los issues y pull requests en inglés o chino.

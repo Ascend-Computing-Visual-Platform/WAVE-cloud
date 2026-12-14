@@ -129,7 +129,3 @@ scripts/    本地 CI、数据库备份与开发环境辅助脚本
 - 发现安全漏洞请通过 [SECURITY.md](SECURITY.md) 私密报告——切勿提交公开 issue。
 - 开发环境、提交规范与 PR 要求见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 本项目遵循[贡献者公约（Code of Conduct）](CODE_OF_CONDUCT.md)。
-
-## 语言范围
-
-仓库入口与核心文档默认提供**英文**，并在 `docs/i18n/` 下同步提供简体中文、繁體中文、日语、法语和西班牙语译本。`docs/` 下的其余专题技术文档目前仍为简体中文。Web 界面当前仅提供 `zh-CN` 语言包。欢迎以英文或中文提交 issue 与 pull request。

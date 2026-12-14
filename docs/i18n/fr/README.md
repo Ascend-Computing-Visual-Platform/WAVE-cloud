@@ -126,7 +126,3 @@ Les licences tierces et mentions d'attribution requises sont listées dans [THIR
 - Signalez les vulnérabilités de sécurité en privé via [SECURITY.md](SECURITY.md) — jamais dans une issue publique.
 - Configuration de développement, conventions de commit et exigences pour les PR : [CONTRIBUTING.md](CONTRIBUTING.md).
 - Ce projet suit le [Contributor Covenant](CODE_OF_CONDUCT.md).
-
-## Langues
-
-Les points d'entrée du dépôt et la documentation principale sont par défaut en **anglais**, avec des traductions synchronisées en chinois simplifié, chinois traditionnel, japonais, français et espagnol sous `docs/i18n/`. Les documents techniques spécialisés sous `docs/` restent actuellement en chinois simplifié. L'interface web ne fournit actuellement que la locale `zh-CN`. Les issues et pull requests en anglais ou en chinois sont les bienvenues.
